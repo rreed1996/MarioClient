@@ -33,6 +33,11 @@ public class NavGraph {
 	public final String gobres;
 	public final Loc gobloc;
 	public final String opt;
+	/* Which part of the gob to click (e.g. a house's door): overlay flag,
+	 * overlay id and mesh id from the recorded click, and where the click
+	 * landed relative to the gob, in the gob's own rotated frame. */
+	public int ovflag = 0, olid = 0, mesh = -1;
+	public Coord2d clickoff = null;
 	Edge(int a, int b) {this(a, b, false, null, null, null);}
 	Edge(int a, int b, boolean portal, String gobres, Loc gobloc, String opt) {
 	    this.a = a; this.b = b; this.portal = portal;
@@ -67,6 +72,16 @@ public class NavGraph {
 		case "W":
 		    edges.add(new Edge(Integer.parseInt(p[1]), Integer.parseInt(p[2])));
 		    break;
+		case "Q": {
+		    Edge e = new Edge(Integer.parseInt(p[1]), Integer.parseInt(p[2]), true, p[3], Loc.decode(p[4]),
+				      (p.length > 10) ? String.join(" ", Arrays.copyOfRange(p, 10, p.length)) : null);
+		    e.ovflag = Integer.parseInt(p[5]);
+		    e.olid = Integer.parseInt(p[6]);
+		    e.mesh = Integer.parseInt(p[7]);
+		    e.clickoff = Coord2d.of(Double.parseDouble(p[8]), Double.parseDouble(p[9]));
+		    edges.add(e);
+		    break;
+		}
 		case "P":
 		    edges.add(new Edge(Integer.parseInt(p[1]), Integer.parseInt(p[2]), true, p[3], Loc.decode(p[4]),
 				       (p.length > 5) ? String.join(" ", Arrays.copyOfRange(p, 5, p.length)) : null));
@@ -83,7 +98,10 @@ public class NavGraph {
 	for(Node n : nodes.values())
 	    out.add("N " + n.id + " " + n.loc.encode() + ((n.name != null) ? (" " + n.name) : ""));
 	for(Edge e : edges) {
-	    if(e.portal)
+	    if(e.portal && (e.clickoff != null))
+		out.add(String.format(Locale.ROOT, "Q %d %d %s %s %d %d %d %.2f %.2f%s", e.a, e.b, e.gobres, e.gobloc.encode(),
+				      e.ovflag, e.olid, e.mesh, e.clickoff.x, e.clickoff.y, (e.opt != null) ? (" " + e.opt) : ""));
+	    else if(e.portal)
 		out.add("P " + e.a + " " + e.b + " " + e.gobres + " " + e.gobloc.encode() + ((e.opt != null) ? (" " + e.opt) : ""));
 	    else
 		out.add("W " + e.a + " " + e.b);
@@ -147,12 +165,12 @@ public class NavGraph {
 	edges.add(new Edge(a.id, b.id));
     }
 
-    public synchronized void portal(Node a, Node b, String gobres, Loc gobloc, String opt) {
-	for(Edge e : edges) {
-	    if(e.portal && (e.a == a.id) && (e.b == b.id))
-		return;
-	}
-	edges.add(new Edge(a.id, b.id, true, gobres, gobloc, opt));
+    /** Adds (or replaces) the portal edge a -> b. */
+    public synchronized Edge portal(Node a, Node b, String gobres, Loc gobloc, String opt) {
+	edges.removeIf(e -> e.portal && (e.a == a.id) && (e.b == b.id));
+	Edge e = new Edge(a.id, b.id, true, gobres, gobloc, opt);
+	edges.add(e);
+	return(e);
     }
 
     public synchronized void removeedge(Edge e) {

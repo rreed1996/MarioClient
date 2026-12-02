@@ -1987,8 +1987,11 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	public final Coord2d rc;
 	public final int button;
 	public final double time;
-	GobClickRec(Gob gob, int button) {
+	public final Coord2d mc;      /* where on the map the click landed */
+	public final Object[] args;   /* gob click args: overlay flag, gob id, gob pos, overlay id, mesh id */
+	GobClickRec(Gob gob, int button, Coord2d mc, Object[] args) {
 	    this.gob = gob; this.rc = gob.rc; this.button = button; this.time = Utils.rtime();
+	    this.mc = mc; this.args = args;
 	}
     }
     public volatile GobClickRec lastclick = null;
@@ -2003,7 +2006,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	
 	protected void hit(Coord pc, Coord2d mc, ClickData inf) {
 	    if((inf != null) && (inf.ci instanceof Gob.GobClick))
-		lastclick = new GobClickRec(((Gob.GobClick)inf.ci).gob, clickb);
+		lastclick = new GobClickRec(((Gob.GobClick)inf.ci).gob, clickb, mc, inf.clickargs());
 	    Object[] args = {pc, mc.floor(posres), clickb, ui.modflags()};
 	    if(inf != null)
 		args = Utils.extend(args, inf.clickargs());

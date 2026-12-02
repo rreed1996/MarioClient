@@ -56,7 +56,7 @@ public class Navigator {
 	    List<NavGraph.Edge> route = plan(target, bad);
 	    if(route == null) {
 		if(tc == null) {
-		    ctx.log("No recorded route to a place in another area; record one first");
+		    ctx.log("Destination is in another area (house, cellar, mine...) and there's no recorded route to it.");
 		    return(false);
 		}
 		return(walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED);
@@ -99,16 +99,20 @@ public class Navigator {
 		q.add(new Object[] {d, n.id});
 	    }
 	}
-	if(q.isEmpty())
+	if(q.isEmpty()) {
+	    ctx.log("No recorded waypoints near you. Record a route starting from here.");
 	    return(null);
+	}
 	Map<Integer, Double> goalcost = new HashMap<>();
 	for(NavGraph.Node n : nodes) {
 	    double d = lc.dist(n.loc, target);
 	    if(d <= NEAR)
 		goalcost.put(n.id, d);
 	}
-	if(goalcost.isEmpty())
+	if(goalcost.isEmpty()) {
+	    ctx.log("No recorded waypoints near the destination. Record a route that ends there.");
 	    return(null);
+	}
 	int bestgoal = -1;
 	double bestcost = Double.MAX_VALUE;
 	Set<Integer> done = new HashSet<>();
@@ -145,8 +149,10 @@ public class Navigator {
 		}
 	    }
 	}
-	if(bestgoal < 0)
+	if(bestgoal < 0) {
+	    ctx.log("Recorded routes don't connect here to the destination (missing a door/stairs crossing?).");
 	    return(null);
+	}
 	LinkedList<NavGraph.Edge> route = new LinkedList<>();
 	for(NavGraph.Edge e = via.get(bestgoal); ; e = via.get(e.a)) {
 	    route.addFirst(e);
@@ -204,26 +210,29 @@ public class Navigator {
 	    }
 	}
 	final Gob dg = door;
-	walker.walk(dg.rc, 2 * MCache.tilesz.x, Collections.singleton(dg.id), 120000);
+	/* Where to click: the recorded spot on the gob (a house's door), else its center. */
+	Coord2d clickc = (e.clickoff != null) ? dg.rc.add(e.clickoff.rot(dg.a)) : dg.rc;
+	/* Get close; the server walks the last bit itself when we click. */
+	walker.walk(clickc, 2.5 * MCache.tilesz.x, Collections.emptySet(), 120000);
 	for(int tries = 0; tries < 3; tries++) {
 	    Coord2d before = ctx.mypos();
 	    long segbefore = lc.cursegment();
-	    if(e.opt != null) {
+	    if(e.clickoff != null)
+		ctx.clickgobpart(dg, 3, clickc, e.ovflag, e.olid, e.mesh);
+	    else
 		ctx.rclick(dg);
-		if(!ctx.choose(e.opt, 3000))
-		    continue;
-	    } else {
-		ctx.rclick(dg);
-	    }
+	    if((e.opt != null) && !ctx.choose(e.opt, 3000))
+		continue;
 	    boolean jumped = ctx.waitfor(() -> {
 		    Coord2d now = ctx.mypos();
+		    long sg = lc.cursegment();
 		    return((now != null) && (before != null) &&
-			   ((now.dist(before) > Recorder.JUMP) || (lc.cursegment() != segbefore)));
+			   ((now.dist(before) > Recorder.JUMP) || ((sg >= 0) && (segbefore >= 0) && (sg != segbefore))));
 		}, 20000);
 	    if(jumped) {
 		/* Let the new area load before planning in it. */
-		ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && lc.loaded(now) && (lc.cursegment() >= 0));}, 15000);
-		ctx.sleep(500);
+		ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && lc.loaded(now));}, 15000);
+		ctx.sleep(1000);
 		return(true);
 	    }
 	}

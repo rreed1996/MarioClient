@@ -274,6 +274,16 @@ public class BotContext {
 
     public void rclick(Gob gob) {clickgob(gob, 3, 0);}
 
+    /**
+     * Clicks a specific part of a gob, e.g. a house's door: mc is where on
+     * the map the click lands; ovflag/olid/mesh say which overlay/mesh
+     * of the gob was hit (as recorded from a real click).
+     */
+    public void clickgobpart(Gob gob, int button, Coord2d mc, int ovflag, int olid, int mesh) {
+	mapmsg("click", Coord.z, mc.floor(OCache.posres), button, 0,
+	       ovflag, (int)gob.id, gob.rc.floor(OCache.posres), olid, mesh);
+    }
+
     /** Uses the item held on the cursor on a map position (e.g. planting seeds). */
     public void itemactmap(Coord2d mc, int mods) {
 	mapmsg("itemact", Coord.z, mc.floor(OCache.posres), mods);
