@@ -48,6 +48,12 @@ public abstract class LayerMeter extends Widget implements ItemInfo.Owner {
 	}
     }
 
+    /* Bot hook: fill fraction of the first layer, or -1. */
+    public double fill() {
+	List<Meter> m = meters;
+	return(m.isEmpty() ? -1 : m.get(0).a);
+    }
+
     public void set(List<Meter> meters) {
 	this.meters = meters;
     }

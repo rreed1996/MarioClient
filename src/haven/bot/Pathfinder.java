@@ -1,0 +1,470 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+
+/**
+ * Grid A* pathfinder over the currently loaded map.
+ *
+ * Obstacle model, built from a snapshot of the world on each search:
+ *  - static gobs: the polygons from their resource's "obst" layer,
+ *    rotated and placed at the gob, inflated by the player's clearance;
+ *  - gobs without obstacle data that the walker has been stuck on before
+ *    (learned hitboxes, saved to disk);
+ *  - creatures and other players: circles;
+ *  - moving gobs: a capsule from where they are to where they are
+ *    predicted to be shortly (from their server-sent velocity or homing
+ *    target), so paths do not cross in front of animals;
+ *  - impassable tiles (deep water, cave walls) and unloaded map;
+ *  - temporary blocks the walker places where it got stuck.
+ *
+ * Robustness:
+ *  - if the start cell is inside an inflated obstacle (common right
+ *    after an interaction, and a classic way pathfinders give up), the
+ *    search is allowed to leave through blocked cells near the start;
+ *  - if the goal is unreachable, the path to the reachable cell closest to
+ *    it is returned and flagged as partial rather than failing outright;
+ *  - the search area and node count are bounded so it can't hang.
+ */
+public class Pathfinder {
+    public static final double CELL = MCache.tilesz.x / 4;
+    public static final int MAXSPAN = 480;      /* cells per side: ~120 tiles */
+    public static final int MAXEXPAND = 400000;
+    public static final double PREDICT = 1.5;   /* seconds to project moving gobs ahead */
+
+    /** Tilesets (by resource name substring) that can't be walked on. */
+    public static final List<String> blocktiles = new ArrayList<>(Arrays.asList(
+	"gfx/tiles/nil", "gfx/tiles/deep", "gfx/tiles/odeep", "gfx/tiles/cave", "gfx/tiles/rocks"));
+
+    public static class Circle {
+	public final Coord2d c;
+	public final double r;
+	public final double expires;
+	public Circle(Coord2d c, double r, double expires) {this.c = c; this.r = r; this.expires = expires;}
+    }
+
+    public static class Result {
+	public final List<Coord2d> path;
+	public final boolean partial;
+	Result(List<Coord2d> path, boolean partial) {this.path = path; this.partial = partial;}
+    }
+
+    /** A moving gob's predicted sweep, for checking a path that's being walked. */
+    public static class Sweep {
+	public final long id;
+	public final Coord2d a, b;
+	public final double r;
+	Sweep(long id, Coord2d a, Coord2d b, double r) {this.id = id; this.a = a; this.b = b; this.r = r;}
+    }
+
+    private final GameUI gui;
+    private final Hitboxes learned;
+    public double clearance = 2.5;
+    public final List<Circle> tempblocks = new ArrayList<>();
+
+    public Pathfinder(GameUI gui, Hitboxes learned) {
+	this.gui = gui;
+	this.learned = learned;
+    }
+
+    MCache map() {return(gui.ui.sess.glob.map);}
+
+    /* ---------------------------------------------------------------- */
+    /* Gob classification                                               */
+    /* ---------------------------------------------------------------- */
+
+    static Resource gobres(Gob g) {
+	try {
+	    Drawable d = g.getattr(Drawable.class);
+	    return((d == null) ? null : d.getres());
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    static boolean creature(String nm) {
+	return((nm != null) && (nm.startsWith("gfx/kritter/") || nm.startsWith("gfx/borka/")));
+    }
+
+    static double creaturer(String nm) {
+	if(nm.startsWith("gfx/borka/"))
+	    return(3.0);
+	return(5.0);
+    }
+
+    /** Where a moving gob is predicted to be in dt seconds, or null if it isn't moving. */
+    public static Coord2d predict(Gob g, double dt) {
+	Moving m = g.getattr(Moving.class);
+	if(m instanceof LinMove) {
+	    LinMove lm = (LinMove)m;
+	    return(g.rc.add(lm.v.mul(dt)));
+	} else if(m instanceof Homing) {
+	    Homing h = (Homing)m;
+	    Coord2d tc = h.tc;
+	    if(tc == null)
+		return(g.rc);
+	    double d = Math.min(g.rc.dist(tc), h.v * dt);
+	    return((d <= 0) ? g.rc : g.rc.add(tc.sub(g.rc).norm(d)));
+	} else if(m != null) {
+	    return(g.rc);
+	}
+	return(null);
+    }
+
+    /** Predicted sweeps of every moving gob near c (except the player). */
+    public List<Sweep> sweeps(Coord2d c, double range) {
+	List<Sweep> ret = new ArrayList<>();
+	Gob pl = gui.map.player();
+	OCache oc = gui.ui.sess.glob.oc;
+	synchronized(oc) {
+	    for(Gob g : oc) {
+		if((pl != null) && (g.id == pl.id))
+		    continue;
+		if(g.rc.dist(c) > range)
+		    continue;
+		Coord2d p = predict(g, PREDICT);
+		if(p == null)
+		    continue;
+		Resource res = gobres(g);
+		String nm = (res == null) ? null : res.name;
+		double r = creature(nm) ? creaturer(nm) : 4.0;
+		ret.add(new Sweep(g.id, g.rc, p, r));
+	    }
+	}
+	return(ret);
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Grid                                                             */
+    /* ---------------------------------------------------------------- */
+
+    private class Grid {
+	final Coord2d origin;
+	final int w, h;
+	final boolean[] blocked;
+	final double clr;
+
+	Grid(Coord2d a, Coord2d b, double margin, double clr) {
+	    this.clr = clr;
+	    Coord2d lo = Coord2d.of(Math.min(a.x, b.x) - margin, Math.min(a.y, b.y) - margin);
+	    Coord2d hi = Coord2d.of(Math.max(a.x, b.x) + margin, Math.max(a.y, b.y) + margin);
+	    int w = (int)Math.ceil((hi.x - lo.x) / CELL), h = (int)Math.ceil((hi.y - lo.y) / CELL);
+	    /* Clamp the window around a if the request is very long. */
+	    if(w > MAXSPAN) {lo = Coord2d.of(Utils.clip(lo.x, a.x - MAXSPAN * CELL / 2, a.x), lo.y); w = MAXSPAN;}
+	    if(h > MAXSPAN) {lo = Coord2d.of(lo.x, Utils.clip(lo.y, a.y - MAXSPAN * CELL / 2, a.y)); h = MAXSPAN;}
+	    this.origin = lo;
+	    this.w = w;
+	    this.h = h;
+	    this.blocked = new boolean[w * h];
+	}
+
+	Coord2d center(int x, int y) {
+	    return(origin.add((x + 0.5) * CELL, (y + 0.5) * CELL));
+	}
+
+	int cx(double x) {return((int)Math.floor((x - origin.x) / CELL));}
+	int cy(double y) {return((int)Math.floor((y - origin.y) / CELL));}
+	boolean in(int x, int y) {return((x >= 0) && (y >= 0) && (x < w) && (y < h));}
+	boolean bl(int x, int y) {return(!in(x, y) || blocked[x + y * w]);}
+
+	void circle(Coord2d c, double r) {
+	    r += clr;
+	    for(int y = cy(c.y - r); y <= cy(c.y + r); y++) {
+		for(int x = cx(c.x - r); x <= cx(c.x + r); x++) {
+		    if(in(x, y) && (center(x, y).dist(c) <= r))
+			blocked[x + y * w] = true;
+		}
+	    }
+	}
+
+	void capsule(Coord2d a, Coord2d b, double r) {
+	    r += clr;
+	    double lx = Math.min(a.x, b.x) - r, hx = Math.max(a.x, b.x) + r;
+	    double ly = Math.min(a.y, b.y) - r, hy = Math.max(a.y, b.y) + r;
+	    for(int y = cy(ly); y <= cy(hy); y++) {
+		for(int x = cx(lx); x <= cx(hx); x++) {
+		    if(in(x, y) && (segdist(center(x, y), a, b) <= r))
+			blocked[x + y * w] = true;
+		}
+	    }
+	}
+
+	void polygon(Coord2d[] p) {
+	    double lx = Double.MAX_VALUE, ly = Double.MAX_VALUE, hx = -Double.MAX_VALUE, hy = -Double.MAX_VALUE;
+	    for(Coord2d v : p) {
+		lx = Math.min(lx, v.x); hx = Math.max(hx, v.x);
+		ly = Math.min(ly, v.y); hy = Math.max(hy, v.y);
+	    }
+	    lx -= clr; ly -= clr; hx += clr; hy += clr;
+	    for(int y = cy(ly); y <= cy(hy); y++) {
+		for(int x = cx(lx); x <= cx(hx); x++) {
+		    if(!in(x, y) || blocked[x + y * w])
+			continue;
+		    Coord2d c = center(x, y);
+		    if(inside(c, p) || (polydist(c, p) <= clr))
+			blocked[x + y * w] = true;
+		}
+	    }
+	}
+    }
+
+    static double segdist(Coord2d p, Coord2d a, Coord2d b) {
+	Coord2d ab = b.sub(a);
+	double l2 = ab.dmul(ab);
+	if(l2 == 0)
+	    return(p.dist(a));
+	double t = Utils.clip(p.sub(a).dmul(ab) / l2, 0, 1);
+	return(p.dist(a.add(ab.mul(t))));
+    }
+
+    static double polydist(Coord2d c, Coord2d[] p) {
+	double d = Double.MAX_VALUE;
+	for(int i = 0; i < p.length; i++)
+	    d = Math.min(d, segdist(c, p[i], p[(i + 1) % p.length]));
+	return(d);
+    }
+
+    static boolean inside(Coord2d c, Coord2d[] p) {
+	boolean in = false;
+	for(int i = 0, j = p.length - 1; i < p.length; j = i++) {
+	    if(((p[i].y > c.y) != (p[j].y > c.y)) &&
+	       (c.x < (p[j].x - p[i].x) * (c.y - p[i].y) / (p[j].y - p[i].y) + p[i].x))
+		in = !in;
+	}
+	return(in);
+    }
+
+    private Grid build(Coord2d start, Coord2d goal, double clr, Set<Long> ignore) {
+	Grid gr = new Grid(start, goal, 20 * MCache.tilesz.x, clr);
+	double now = Utils.rtime();
+
+	/* Tiles */
+	MCache map = map();
+	Map<Integer, Boolean> tcache = new HashMap<>();
+	Coord t0 = gr.origin.floor(MCache.tilesz);
+	Coord t1 = gr.origin.add(gr.w * CELL, gr.h * CELL).floor(MCache.tilesz);
+	for(int ty = t0.y; ty <= t1.y; ty++) {
+	    for(int tx = t0.x; tx <= t1.x; tx++) {
+		boolean bad;
+		try {
+		    int id = map.gettile(Coord.of(tx, ty));
+		    Boolean c = tcache.get(id);
+		    if(c == null) {
+			Resource r = map.tilesetr(id);
+			c = false;
+			for(String b : blocktiles) {
+			    if(r.name.startsWith(b))
+				c = true;
+			}
+			tcache.put(id, c);
+		    }
+		    bad = c;
+		} catch(Loading l) {
+		    bad = true;
+		}
+		if(bad) {
+		    /* Inflate the tile square by the clearance. */
+		    Coord2d ul = Coord2d.of(tx, ty).mul(MCache.tilesz);
+		    gr.polygon(new Coord2d[] {ul, ul.add(MCache.tilesz.x, 0), ul.add(MCache.tilesz), ul.add(0, MCache.tilesz.y)});
+		}
+	    }
+	}
+
+	/* Gobs */
+	Gob pl = gui.map.player();
+	List<Gob> gobs = new ArrayList<>();
+	OCache oc = gui.ui.sess.glob.oc;
+	synchronized(oc) {
+	    for(Gob g : oc)
+		gobs.add(g);
+	}
+	Coord2d lo = gr.origin, hi = gr.origin.add(gr.w * CELL, gr.h * CELL);
+	for(Gob g : gobs) {
+	    if(((pl != null) && (g.id == pl.id)) || ignore.contains(g.id))
+		continue;
+	    Coord2d rc = g.rc;
+	    if((rc.x < lo.x - 50) || (rc.y < lo.y - 50) || (rc.x > hi.x + 50) || (rc.y > hi.y + 50))
+		continue;
+	    Resource res = gobres(g);
+	    String nm = (res == null) ? null : res.name;
+	    Coord2d fut = predict(g, PREDICT);
+	    if(fut != null) {
+		double r = creature(nm) ? creaturer(nm) : 4.0;
+		gr.capsule(rc, fut, r);
+		continue;
+	    }
+	    if(creature(nm)) {
+		gr.circle(rc, creaturer(nm));
+		continue;
+	    }
+	    boolean any = false;
+	    if(res != null) {
+		try {
+		    for(Resource.Obstacle ob : res.layers(Resource.Obstacle.class)) {
+			for(Coord2d[] poly : ob.p) {
+			    Coord2d[] wp = new Coord2d[poly.length];
+			    for(int i = 0; i < poly.length; i++)
+				wp[i] = poly[i].rot(g.a).add(rc);
+			    if(wp.length >= 3)
+				gr.polygon(wp);
+			    else if(wp.length > 0)
+				gr.circle(wp[0], 1);
+			    any = true;
+			}
+		    }
+		} catch(Loading l) {
+		}
+	    }
+	    if(!any && (nm != null)) {
+		double r = learned.radius(nm);
+		if(r > 0)
+		    gr.circle(rc, r);
+	    }
+	}
+
+	/* Places we got stuck at */
+	synchronized(tempblocks) {
+	    tempblocks.removeIf(c -> c.expires < now);
+	    for(Circle c : tempblocks)
+		gr.circle(c.c, c.r);
+	}
+	return(gr);
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Search                                                           */
+    /* ---------------------------------------------------------------- */
+
+    private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1};
+    private static final int[] DY = {0, 0, 1, -1, 1, -1, 1, -1};
+
+    /**
+     * Finds a path from start to within tol of goal. Gobs in ignore are
+     * not obstacles (e.g. the gob being walked to). Returns null only if
+     * not even a partial path exists.
+     */
+    public Result find(Coord2d start, Coord2d goal, double tol, Set<Long> ignore, double clr) {
+	Grid gr = build(start, goal, clr, ignore);
+	int sx = gr.cx(start.x), sy = gr.cy(start.y);
+	if(!gr.in(sx, sy))
+	    return(null);
+	/* Let the search escape from inside inflated obstacles at the start. */
+	double escape = clr + 2 * CELL;
+	int n = gr.w * gr.h;
+	double[] g = new double[n];
+	Arrays.fill(g, Double.MAX_VALUE);
+	int[] from = new int[n];
+	boolean[] closed = new boolean[n];
+	PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
+	int s = sx + sy * gr.w;
+	g[s] = 0;
+	from[s] = -1;
+	open.add(new double[] {start.dist(goal), s});
+	int best = s;
+	double bestd = start.dist(goal);
+	int found = -1, expanded = 0;
+	while(!open.isEmpty() && (expanded++ < MAXEXPAND)) {
+	    int cur = (int)open.poll()[1];
+	    if(closed[cur])
+		continue;
+	    closed[cur] = true;
+	    int x = cur % gr.w, y = cur / gr.w;
+	    Coord2d cc = gr.center(x, y);
+	    double gd = cc.dist(goal);
+	    if(gd < bestd) {bestd = gd; best = cur;}
+	    if(gd <= tol) {found = cur; break;}
+	    for(int d = 0; d < 8; d++) {
+		int nx = x + DX[d], ny = y + DY[d];
+		if(!gr.in(nx, ny))
+		    continue;
+		int ni = nx + ny * gr.w;
+		if(closed[ni])
+		    continue;
+		boolean nearstart = gr.center(nx, ny).dist(start) <= escape;
+		if(gr.blocked[ni] && !nearstart)
+		    continue;
+		if((d >= 4) && !nearstart && (gr.bl(x + DX[d], y) || gr.bl(x, y + DY[d])))
+		    continue; /* no corner cutting */
+		double ng = g[cur] + ((d >= 4) ? Math.sqrt(2) : 1) * CELL;
+		if(ng < g[ni]) {
+		    g[ni] = ng;
+		    from[ni] = cur;
+		    open.add(new double[] {ng + gr.center(nx, ny).dist(goal), ni});
+		}
+	    }
+	}
+	boolean partial = (found < 0);
+	int end = partial ? best : found;
+	if(end == s)
+	    return(partial ? null : new Result(Collections.singletonList(goal), false));
+	List<Integer> cells = new ArrayList<>();
+	for(int c = end; c >= 0; c = from[c])
+	    cells.add(c);
+	Collections.reverse(cells);
+	List<Coord2d> path = smooth(gr, start, cells);
+	if(!partial && (gr.center(end % gr.w, end / gr.w).dist(goal) > 0.5) && los(gr, path.get(path.size() - 1), goal))
+	    path.add(goal);
+	return(new Result(path, partial));
+    }
+
+    public Result find(Coord2d start, Coord2d goal, double tol, Set<Long> ignore) {
+	return(find(start, goal, tol, ignore, clearance));
+    }
+
+    /** String-pulling: keep only the waypoints needed for line of sight. */
+    private List<Coord2d> smooth(Grid gr, Coord2d start, List<Integer> cells) {
+	List<Coord2d> pts = new ArrayList<>();
+	for(int c : cells)
+	    pts.add(gr.center(c % gr.w, c / gr.w));
+	List<Coord2d> ret = new ArrayList<>();
+	Coord2d anchor = start;
+	int i = 0;
+	while(i < pts.size() - 1) {
+	    int j = i + 1;
+	    while((j + 1 < pts.size()) && los(gr, anchor, pts.get(j + 1)))
+		j++;
+	    ret.add(pts.get(j));
+	    anchor = pts.get(j);
+	    i = j;
+	}
+	if(ret.isEmpty())
+	    ret.add(pts.get(pts.size() - 1));
+	return(ret);
+    }
+
+    private boolean los(Grid gr, Coord2d a, Coord2d b) {
+	double d = a.dist(b);
+	int steps = (int)Math.ceil(d / (CELL / 2));
+	for(int i = 1; i <= steps; i++) {
+	    Coord2d p = a.add(b.sub(a).mul((double)i / steps));
+	    int x = gr.cx(p.x), y = gr.cy(p.y);
+	    if(gr.bl(x, y) && (p.dist(a) > clearance + CELL))
+		return(false);
+	}
+	return(true);
+    }
+
+    /** Whether any predicted sweep comes within clearance of the path segments. */
+    public boolean pathblocked(Coord2d from, List<Coord2d> rest, List<Sweep> sweeps, Set<Long> ignore, double lookahead) {
+	Coord2d a = from;
+	double travelled = 0;
+	for(Coord2d b : rest) {
+	    for(Sweep s : sweeps) {
+		if(ignore.contains(s.id))
+		    continue;
+		double r = s.r + clearance;
+		/* Segment-to-segment distance, sampled. */
+		for(int i = 0; i <= 8; i++) {
+		    Coord2d p = s.a.add(s.b.sub(s.a).mul(i / 8.0));
+		    if(segdist(p, a, b) < r)
+			return(true);
+		}
+	    }
+	    travelled += a.dist(b);
+	    if(travelled > lookahead)
+		break;
+	    a = b;
+	}
+	return(false);
+    }
+}

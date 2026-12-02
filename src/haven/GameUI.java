@@ -300,6 +300,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	foldbuttons();
 	portrait = ulpanel.add(Frame.with(new Avaview(Avaview.dasz, plid, "avacam"), false), UI.scale(10, 10));
 	buffs = ulpanel.add(new Bufflist(), portrait.c.x + portrait.sz.x + UI.scale(10), portrait.c.y + ((IMeter.fsz.y + UI.scale(2)) * 2) + UI.scale(5 - 2));
+	ulpanel.add(new Button(portrait.sz.x, "Bots", () -> haven.bot.BotManager.get(this).openwindow()), portrait.c.x, portrait.c.y + portrait.sz.y + UI.scale(5));
 	umpanel.add(new Cal(), Coord.z);
 	syslog = chat.add(new ChatUI.Log("System"));
 	opts = add(new OptWnd());
@@ -308,9 +309,15 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	zerg.hide();
     }
 
+    public void destroy() {
+	haven.bot.BotManager.shutdown(this);
+	super.destroy();
+    }
+
     protected void attached() {
 	iconconf = loadiconconf();
 	super.attached();
+	haven.bot.BotManager.get(this); /* starts the bot scheduler */
     }
 
     public static final KeyBinding kb_srch = KeyBinding.get("scm-srch", KeyMatch.forchar('Z', KeyMatch.C));
@@ -1574,9 +1581,13 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     public static final KeyBinding kb_hide = KeyBinding.get("ui-toggle", KeyMatch.nil);
     public static final KeyBinding kb_logout = KeyBinding.get("logout", KeyMatch.nil);
     public static final KeyBinding kb_switchchr = KeyBinding.get("logout-cs", KeyMatch.nil);
+    public static final KeyBinding kb_bot = KeyBinding.get("bot-menu", KeyMatch.forcode(KeyEvent.VK_B, KeyMatch.C | KeyMatch.S));
     public boolean globtype(GlobKeyEvent ev) {
 	if(ev.c == ':') {
 	    entercmd();
+	    return(true);
+	} else if(kb_bot.key().match(ev)) {
+	    haven.bot.BotManager.get(this).openwindow();
 	    return(true);
 	} else if(kb_shoot.key().match(ev) && (Screenshooter.screenurl.get() != null)) {
 	    Screenshooter.take(this, Screenshooter.screenurl.get());
@@ -1867,6 +1878,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		Utils.setpref("belttype", "n");
 		resize(sz);
 	    }
+	});
+	cmdmap.put("bot", (cons, args) -> {
+	    haven.bot.BotManager.get(this).console(args);
 	});
 	cmdmap.put("chrmap", (cons, args) -> {
 	    Utils.setpref("mapfile/" + GameUI.this.chrid, args[1]);

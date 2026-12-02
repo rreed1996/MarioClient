@@ -1,0 +1,96 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+import java.util.function.*;
+
+/**
+ * store storage=ZONE items=a,b keep=x,y containers=chest,crate
+ *
+ * Takes items from the main inventory to containers inside a zone,
+ * travelling there first if needed. items: resource-name fragments to
+ * store (default: everything not kept). keep: fragments never to store
+ * (default: waterskin, waterflask, kuksa, bucket).
+ */
+public class StoreBot extends Bot {
+    public static final String[] DEFCONTAINERS = {"chest", "crate", "cupboard", "coffer", "box", "basket", "cabinet"};
+    public static final String[] DEFKEEP = {"waterskin", "waterflask", "kuksa", "bucket"};
+
+    public void run(BotContext ctx, Map<String, String> args) {
+	String zone = arg(args, "storage", "storage");
+	String[] items = split(arg(args, "items", ""));
+	String[] keep = args.containsKey("keep") ? split(args.get("keep")) : DEFKEEP;
+	String[] conts = args.containsKey("containers") ? split(args.get("containers")) : DEFCONTAINERS;
+	int left = deposit(ctx, zone, filter(items, keep), conts);
+	if(left > 0)
+	    ctx.log("%d items could not be stored (containers full?)", left);
+    }
+
+    public static String[] split(String s) {
+	if(s.isEmpty())
+	    return(new String[0]);
+	return(s.split(","));
+    }
+
+    public static Predicate<WItem> filter(String[] items, String[] keep) {
+	return(w -> {
+		String nm = BotContext.itemname(w);
+		if(nm == null)
+		    return(false);
+		for(String k : keep) {
+		    if(nm.contains(k))
+			return(false);
+		}
+		if(items.length == 0)
+		    return(true);
+		for(String i : items) {
+		    if(nm.contains(i))
+			return(true);
+		}
+		return(false);
+	    });
+    }
+
+    /** Moves matching main-inventory items into containers in the zone. Returns how many are left. */
+    public static int deposit(BotContext ctx, String zone, Predicate<WItem> what, String[] conts) {
+	Area a = ctx.zone(zone);
+	Set<Long> full = new HashSet<>();
+	while(true) {
+	    ctx.check();
+	    List<WItem> todo = new ArrayList<>();
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(what.test(w))
+		    todo.add(w);
+	    }
+	    if(todo.isEmpty())
+		return(0);
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id)));
+	    Gob c = ctx.nearest(cands);
+	    if(c == null)
+		return(todo.size());
+	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x)) {
+		full.add(c.id); /* Unreachable: skip it this run. */
+		continue;
+	    }
+	    ctx.rclick(c);
+	    if(!ctx.waitfor(() -> !ctx.otherinvs().isEmpty(), 5000)) {
+		full.add(c.id);
+		continue;
+	    }
+	    ctx.sleep(300);
+	    Inventory inv = ctx.otherinvs().get(0);
+	    for(WItem w : todo) {
+		if(ctx.freeslots(inv) == 0)
+		    break;
+		ctx.transfer(w);
+		ctx.sleep(120);
+	    }
+	    ctx.sleep(400);
+	    if(ctx.freeslots(inv) == 0)
+		full.add(c.id);
+	    ctx.closewindow(inv);
+	    ctx.sleep(300);
+	}
+    }
+}

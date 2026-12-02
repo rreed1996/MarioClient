@@ -1,0 +1,538 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+import java.util.function.*;
+
+/**
+ * The API bot scripts use to observe and act on the game.
+ *
+ * Everything here runs on the bot's own thread. Reads of shared client state
+ * take the matching lock briefly; actions are sent to the server the same way
+ * the stock client sends them for mouse clicks. Every wait checks for
+ * interruption so that "stop" is always responsive.
+ */
+public class BotContext {
+    public final GameUI gui;
+    public final UI ui;
+    private final BotManager mgr;
+    public final Locator lc;
+    public final Zones zones;
+    public final NavGraph graph;
+    public final Pathfinder pf;
+    public final Walker walker;
+    public final Navigator nav;
+    private volatile long lastaction = System.currentTimeMillis();
+
+    BotContext(GameUI gui, BotManager mgr) {
+	this.gui = gui;
+	this.ui = gui.ui;
+	this.mgr = mgr;
+	this.lc = mgr.lc;
+	this.zones = mgr.zones;
+	this.graph = mgr.graph;
+	this.pf = new Pathfinder(gui, BotManager.hitboxes());
+	this.walker = new Walker(this, pf, BotManager.hitboxes());
+	this.nav = new Navigator(this, lc, graph, walker);
+    }
+
+    /** Time of the last action sent to the server, for the stall watchdog. */
+    public long lastaction() {return(lastaction);}
+
+    /** Marks progress for the watchdog without sending anything (e.g. long waits). */
+    public void touch() {lastaction = System.currentTimeMillis();}
+
+    /* ---------------------------------------------------------------- */
+    /* Navigation                                                       */
+    /* ---------------------------------------------------------------- */
+
+    /** Goes to a saved place or the center of a zone, from anywhere the route graph reaches. */
+    public boolean go(String name) {
+	if(graph.named(name) != null)
+	    return(nav.go(name, MCache.tilesz.x));
+	Zones.Zone z = zones.get(name);
+	if(z != null)
+	    return(nav.go(z.center(), 2 * MCache.tilesz.x));
+	log("No place or zone named \"%s\"", name);
+	return(false);
+    }
+
+    /**
+     * Tile area of a zone, navigating to it first if it is not in the
+     * current area. Throws if the zone doesn't exist or can't be reached.
+     */
+    public Area zone(String name) {
+	Zones.Zone z = zones.get(name);
+	if(z == null)
+	    throw(new IllegalStateException("No zone named " + name));
+	Area a = z.area(lc);
+	Coord2d me = mypos();
+	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 60 * MCache.tilesz.x)) {
+	    if(!nav.go(z.center(), 3 * MCache.tilesz.x))
+		throw(new IllegalStateException("Can't reach zone " + name));
+	    a = z.area(lc);
+	    if(a == null)
+		throw(new IllegalStateException("Zone " + name + " not found after arriving"));
+	}
+	return(a);
+    }
+
+    /** Walks next to a gob with the pathfinder (the gob itself is not an obstacle). */
+    public boolean approach(Gob g, double tol) {
+	return(walker.walk(g.rc, tol, Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED);
+    }
+
+    /** Walks to a position with the pathfinder. */
+    public boolean walk(Coord2d c, double tol) {
+	return(walker.walk(c, tol, Collections.emptySet(), 300000) == Walker.Outcome.ARRIVED);
+    }
+
+    /** Puts away anything on the cursor and closes menus, after a failure. */
+    public void reset() {
+	FlowerMenu m = flowermenu();
+	if(m != null) {
+	    synchronized(ui) {m.wdgmsg("cl", -1);}
+	}
+	if(holding()) {
+	    Coord sl = freeslot(maininv());
+	    if(sl != null)
+		putheld(maininv(), sl);
+	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Control flow                                                     */
+    /* ---------------------------------------------------------------- */
+
+    public static class Stopped extends RuntimeException {
+	public Stopped() {super("bot stopped");}
+    }
+
+    public void check() {
+	if(Thread.currentThread().isInterrupted())
+	    throw(new Stopped());
+    }
+
+    public void sleep(long ms) {
+	try {
+	    Thread.sleep(ms);
+	} catch(InterruptedException e) {
+	    Thread.currentThread().interrupt();
+	    throw(new Stopped());
+	}
+    }
+
+    /** Waits until cond is true, or until timeout ms pass. Returns cond's final value. */
+    public boolean waitfor(BooleanSupplier cond, long timeout) {
+	long end = System.currentTimeMillis() + timeout;
+	while(true) {
+	    check();
+	    try {
+		if(cond.getAsBoolean())
+		    return(true);
+	    } catch(Loading l) {
+		/* Resource still loading; try again shortly. */
+	    }
+	    if(System.currentTimeMillis() >= end)
+		return(false);
+	    sleep(50);
+	}
+    }
+
+    public void log(String fmt, Object... args) {
+	mgr.log(String.format(fmt, args));
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* World queries                                                    */
+    /* ---------------------------------------------------------------- */
+
+    public Gob player() {
+	MapView map = gui.map;
+	return((map == null) ? null : map.player());
+    }
+
+    public Coord2d mypos() {
+	Gob pl = player();
+	return((pl == null) ? null : pl.rc);
+    }
+
+    /** Resource name of a gob, e.g. "gfx/terobjs/plants/carrot", or null if unknown/loading. */
+    public static String resname(Gob gob) {
+	try {
+	    Drawable d = gob.getattr(Drawable.class);
+	    if(d == null)
+		return(null);
+	    Resource res = d.getres();
+	    return((res == null) ? null : res.name);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    public List<Gob> gobs(Predicate<Gob> filter) {
+	List<Gob> ret = new ArrayList<>();
+	OCache oc = gui.ui.sess.glob.oc;
+	synchronized(oc) {
+	    for(Gob g : oc) {
+		if(filter.test(g))
+		    ret.add(g);
+	    }
+	}
+	return(ret);
+    }
+
+    public static Predicate<Gob> named(String... patterns) {
+	return(g -> {
+		String nm = resname(g);
+		if(nm == null)
+		    return(false);
+		for(String p : patterns) {
+		    if(nm.contains(p))
+			return(true);
+		}
+		return(false);
+	    });
+    }
+
+    public static Coord tileof(Coord2d c) {
+	return(c.floor(MCache.tilesz));
+    }
+
+    public static Predicate<Gob> inarea(Area a) {
+	return(g -> a.contains(tileof(g.rc)));
+    }
+
+    public static Coord2d tilecenter(Coord tc) {
+	return(tc.mul(MCache.tilesz).add(MCache.tilesz.div(2)));
+    }
+
+    public Gob nearest(Collection<Gob> gobs) {
+	Coord2d me = mypos();
+	if(me == null)
+	    return(null);
+	return(gobs.stream().min(Comparator.comparingDouble(g -> g.rc.dist(me))).orElse(null));
+    }
+
+    /**
+     * Crop growth stage stored in the gob's sprite data, or -1 if
+     * unknown. Most crops store it in the first byte.
+     */
+    public static int stage(Gob gob) {
+	ResDrawable rd = gob.getattr(ResDrawable.class);
+	if(rd == null)
+	    return(-1);
+	MessageBuf buf = rd.sdt();
+	return(buf.eom() ? -1 : buf.uint8());
+    }
+
+    /**
+     * Final growth stage of a crop, taken as the highest mesh ID in its
+     * resource. This is the heuristic custom clients commonly use; it
+     * may need per-crop overrides.
+     */
+    public static int maxstage(Gob gob) {
+	try {
+	    ResDrawable rd = gob.getattr(ResDrawable.class);
+	    if(rd == null)
+		return(-1);
+	    int max = -1;
+	    for(FastMesh.MeshRes m : rd.rres.layers(FastMesh.MeshRes.class))
+		max = Math.max(max, m.id);
+	    return(max);
+	} catch(Loading l) {
+	    return(-1);
+	}
+    }
+
+    public static boolean mature(Gob gob) {
+	int s = stage(gob), m = maxstage(gob);
+	return((s >= 0) && (m > 0) && (s >= m));
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Movement and clicking                                            */
+    /* ---------------------------------------------------------------- */
+
+    private void mapmsg(String msg, Object... args) {
+	touch();
+	synchronized(ui) {
+	    gui.map.wdgmsg(msg, args);
+	}
+    }
+
+    /** Left-clicks the ground: walks toward mc in a straight line. */
+    public void clickmap(Coord2d mc) {
+	mapmsg("click", Coord.z, mc.floor(OCache.posres), 1, 0);
+    }
+
+    /** Clicks a gob with the given button (1 = left, 3 = right) and modifier flags. */
+    public void clickgob(Gob gob, int button, int mods) {
+	mapmsg("click", Coord.z, gob.rc.floor(OCache.posres), button, mods,
+	       0, (int)gob.id, gob.rc.floor(OCache.posres), 0, -1);
+    }
+
+    public void rclick(Gob gob) {clickgob(gob, 3, 0);}
+
+    /** Uses the item held on the cursor on a map position (e.g. planting seeds). */
+    public void itemactmap(Coord2d mc, int mods) {
+	mapmsg("itemact", Coord.z, mc.floor(OCache.posres), mods);
+    }
+
+    /** Uses the item held on the cursor on a gob. */
+    public void itemactgob(Gob gob, int mods) {
+	mapmsg("itemact", Coord.z, gob.rc.floor(OCache.posres), mods,
+	       0, (int)gob.id, gob.rc.floor(OCache.posres), 0, -1);
+    }
+
+    /** Drops the item held on the cursor onto the ground at the player's feet. */
+    public void dropheld() {
+	Coord2d me = mypos();
+	if(me != null)
+	    mapmsg("drop", Coord.z, me.floor(OCache.posres), 0);
+    }
+
+    /** Runs a menu action by name, e.g. act("dig") or act("craft", "...") */
+    public void act(String... args) {
+	synchronized(ui) {
+	    gui.act(args);
+	}
+    }
+
+    public boolean moving() {
+	Gob pl = player();
+	return((pl != null) && (pl.getattr(Moving.class) != null));
+    }
+
+    public boolean busy() {
+	return(moving() || (gui.prog != null));
+    }
+
+    /** Waits until the player has stopped moving and no progress bar is shown. */
+    public boolean waitidle(long timeout) {
+	sleep(200); /* Give the server time to start the action. */
+	return(waitfor(() -> {
+		    if(busy()) {
+			touch(); /* Long actions (crafting, harvesting) are progress, not stalls. */
+			return(false);
+		    }
+		    return(true);
+		}, timeout));
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Flower (right-click) menus                                       */
+    /* ---------------------------------------------------------------- */
+
+    public FlowerMenu flowermenu() {
+	for(FlowerMenu m : ui.root.children(FlowerMenu.class))
+	    return(m);
+	return(null);
+    }
+
+    /** Waits for a flower menu and picks the option named opt. Closes the menu if it is missing. */
+    public boolean choose(String opt, long timeout) {
+	if(!waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, timeout))
+	    return(false);
+	FlowerMenu m = flowermenu();
+	synchronized(ui) {
+	    for(FlowerMenu.Petal p : m.opts) {
+		if(p.name.equals(opt)) {
+		    touch();
+		    m.wdgmsg("cl", p.num, 0);
+		    return(true);
+		}
+	    }
+	    m.wdgmsg("cl", -1);
+	}
+	return(false);
+    }
+
+    /** Right-clicks a gob and picks a flower-menu option, e.g. ("Harvest"). */
+    public boolean interact(Gob gob, String opt) {
+	approach(gob, 1.5 * MCache.tilesz.x);
+	rclick(gob);
+	return(choose(opt, 3000));
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Inventory                                                        */
+    /* ---------------------------------------------------------------- */
+
+    public Inventory maininv() {return(gui.maininv);}
+
+    public List<WItem> items(Inventory inv) {
+	List<WItem> ret = new ArrayList<>();
+	if(inv == null)
+	    return(ret);
+	synchronized(ui) {
+	    for(Widget w = inv.child; w != null; w = w.next) {
+		if(w instanceof WItem)
+		    ret.add((WItem)w);
+	    }
+	}
+	return(ret);
+    }
+
+    public static String itemname(WItem w) {
+	try {
+	    return(w.item.resource().name);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    public List<WItem> items(Inventory inv, String... patterns) {
+	List<WItem> ret = new ArrayList<>();
+	for(WItem w : items(inv)) {
+	    String nm = itemname(w);
+	    if(nm == null)
+		continue;
+	    for(String p : patterns) {
+		if(nm.contains(p)) {
+		    ret.add(w);
+		    break;
+		}
+	    }
+	}
+	return(ret);
+    }
+
+    private boolean[][] occupancy(Inventory inv) {
+	boolean[][] used = new boolean[inv.isz.x][inv.isz.y];
+	boolean[] mask = inv.sqmask;
+	if(mask != null) {
+	    for(int i = 0; i < mask.length; i++) {
+		if(mask[i])
+		    used[i % inv.isz.x][i / inv.isz.x] = true;
+	    }
+	}
+	for(WItem w : items(inv)) {
+	    Coord ul = w.c.sub(1, 1).div(Inventory.sqsz);
+	    Coord sz = w.sz.add(Inventory.sqsz).sub(1, 1).div(Inventory.sqsz);
+	    for(int x = ul.x; x < ul.x + sz.x; x++) {
+		for(int y = ul.y; y < ul.y + sz.y; y++) {
+		    if((x >= 0) && (y >= 0) && (x < inv.isz.x) && (y < inv.isz.y))
+			used[x][y] = true;
+		}
+	    }
+	}
+	return(used);
+    }
+
+    /** Free single-tile slots in an inventory, accounting for item sizes. */
+    public int freeslots(Inventory inv) {
+	int n = 0;
+	for(boolean[] col : occupancy(inv)) {
+	    for(boolean u : col) {
+		if(!u)
+		    n++;
+	    }
+	}
+	return(n);
+    }
+
+    /** First free slot in an inventory, or null. */
+    public Coord freeslot(Inventory inv) {
+	boolean[][] used = occupancy(inv);
+	for(int y = 0; y < inv.isz.y; y++) {
+	    for(int x = 0; x < inv.isz.x; x++) {
+		if(!used[x][y])
+		    return(Coord.of(x, y));
+	    }
+	}
+	return(null);
+    }
+
+    /** Item quality, or -1 if unknown. See {@link Quality}. */
+    public static double q(WItem w) {
+	return(Quality.of(w.item));
+    }
+
+    public void take(WItem w) {
+	touch(); synchronized(ui) {w.item.wdgmsg("take", Coord.z);}
+    }
+
+    /** Shift-click: moves the item to the other open inventory (container <-> main). */
+    public void transfer(WItem w) {
+	touch(); synchronized(ui) {w.item.wdgmsg("transfer", Coord.z);}
+    }
+
+    /** Ctrl-click: drops the item on the ground. */
+    public void drop(WItem w) {
+	touch(); synchronized(ui) {w.item.wdgmsg("drop", Coord.z);}
+    }
+
+    /** Right-clicks an inventory item (opens its flower menu, e.g. "Drink"). */
+    public void iact(WItem w) {
+	touch(); synchronized(ui) {w.item.wdgmsg("iact", Coord.z, 0);}
+    }
+
+    /** Puts the held item into an inventory at slot sc. */
+    public void putheld(Inventory inv, Coord sc) {
+	touch(); synchronized(ui) {inv.wdgmsg("drop", sc);}
+    }
+
+    public boolean holding() {
+	return(!gui.hand.isEmpty());
+    }
+
+    /** Inventories in open windows other than the player's own. */
+    public List<Inventory> otherinvs() {
+	List<Inventory> ret = new ArrayList<>();
+	synchronized(ui) {
+	    for(Inventory inv : gui.children(Inventory.class)) {
+		if((inv != gui.maininv) && (inv.getparent(Window.class) != null) && inv.visible())
+		    ret.add(inv);
+	    }
+	}
+	return(ret);
+    }
+
+    public void closewindow(Widget w) {
+	Window wnd = (w instanceof Window) ? (Window)w : w.getparent(Window.class);
+	if(wnd != null) {
+	    synchronized(ui) {wnd.wdgmsg("close");}
+	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Character state                                                  */
+    /* ---------------------------------------------------------------- */
+
+    /** Fill fraction (0..1) of the HUD meter whose resource name contains key ("stam", "hp", "nrj"), or -1. */
+    public double meter(String key) {
+	synchronized(ui) {
+	    for(IMeter m : gui.children(IMeter.class)) {
+		try {
+		    if(m.bg.get().name.contains(key))
+			return(m.fill());
+		} catch(Loading l) {
+		}
+	    }
+	}
+	return(-1);
+    }
+
+    public double stamina() {return(meter("stam"));}
+    public double energy() {return(meter("nrj"));}
+
+    /**
+     * Drinks from the first waterskin/flask/etc. in the main inventory if
+     * stamina is below the threshold. Returns false if it could not drink.
+     */
+    public boolean drinkif(double threshold) {
+	double st = stamina();
+	if((st < 0) || (st >= threshold))
+	    return(true);
+	for(WItem w : items(maininv(), "waterskin", "waterflask", "kuksa", "glassjug", "bucket")) {
+	    iact(w);
+	    if(choose("Drink", 2000)) {
+		waitidle(15000);
+		return(true);
+	    }
+	}
+	log("Stamina low (%.0f%%) and nothing to drink", st * 100);
+	return(false);
+    }
+}

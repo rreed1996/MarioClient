@@ -46,6 +46,11 @@ public class ResDrawable extends Drawable implements Sprite.Owner, EquipTarget {
 	    spr.age();
     }
 
+    /* Bot hook: copy of the sprite data (e.g. crop growth stage). */
+    public MessageBuf sdt() {
+	return(sdt.clone());
+    }
+
     public ResDrawable(Gob gob, Indir<Resource> res, Message sdt) {
 	this(gob, res, sdt, false);
     }

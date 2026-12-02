@@ -1981,6 +1981,18 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	protected void nohit(Coord pc) {}
     }
 
+    /* Bot hook: the last gob the user clicked, for the route recorder. */
+    public static class GobClickRec {
+	public final Gob gob;
+	public final Coord2d rc;
+	public final int button;
+	public final double time;
+	GobClickRec(Gob gob, int button) {
+	    this.gob = gob; this.rc = gob.rc; this.button = button; this.time = Utils.rtime();
+	}
+    }
+    public volatile GobClickRec lastclick = null;
+
     private class Click extends Hittest {
 	int clickb;
 	
@@ -1990,6 +2002,8 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	}
 	
 	protected void hit(Coord pc, Coord2d mc, ClickData inf) {
+	    if((inf != null) && (inf.ci instanceof Gob.GobClick))
+		lastclick = new GobClickRec(((Gob.GobClick)inf.ci).gob, clickb);
 	    Object[] args = {pc, mc.floor(posres), clickb, ui.modflags()};
 	    if(inf != null)
 		args = Utils.extend(args, inf.clickargs());
@@ -2172,8 +2186,19 @@ public class MapView extends PView implements DTarget, Console.Directory {
 
 	    public Material mat() {return(mat);}
 	};
+    /* Bot hook: select a tile area locally without telling the server. */
+    public void localselect(java.util.function.Consumer<Area> cb) {
+	synchronized(this) {
+	    if(selection != null)
+		selection.destroy();
+	    selection = new Selector(null);
+	    selection.localcb = cb;
+	}
+    }
+
     public class Selector implements Grabber {
 	public final Coord max;
+	java.util.function.Consumer<Area> localcb = null;
 	public Coord sc;
 	public int modflags;
 	private MCache.RectOverlay ol;
@@ -2234,6 +2259,17 @@ public class MapView extends PView implements DTarget, Console.Directory {
 		    tt = null;
 		    glob.map.remove(ol);
 		    mgrab.remove();
+		    if(localcb != null) {
+			Coord c1 = new Coord(Math.min(sc.x, ec.x), Math.min(sc.y, ec.y));
+			Coord c2 = new Coord(Math.max(sc.x, ec.x), Math.max(sc.y, ec.y));
+			java.util.function.Consumer<Area> cb = localcb;
+			sc = null;
+			destroy();
+			if(selection == this)
+			    selection = null;
+			cb.accept(new Area(c1, c2.add(1, 1)));
+			return(true);
+		    }
 		    wdgmsg("sel", sc, ec, modflags);
 		    sc = null;
 		}

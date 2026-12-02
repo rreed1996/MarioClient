@@ -1,0 +1,286 @@
+package haven.bot;
+
+import haven.*;
+import haven.bot.scripts.*;
+import java.util.*;
+import java.util.function.*;
+
+/**
+ * Everything bot-related for one logged-in character: the running job,
+ * zones, the route graph and recorder, and the scheduler. At most one
+ * job runs at a time. Opened from the "Bots" button, Ctrl+Shift+B, or
+ * the ":bot" console command.
+ */
+public class BotManager {
+    private static final Map<GameUI, BotManager> managers = new WeakHashMap<>();
+    private static Hitboxes hitboxes;
+
+    /** Bots available by name. Add new scripts here. */
+    public static final Map<String, Supplier<Bot>> registry = new LinkedHashMap<>();
+    static {
+	registry.put("goto", GotoBot::new);
+	registry.put("harvest", HarvestBot::new);
+	registry.put("store", StoreBot::new);
+	registry.put("sortq", SortQualityBot::new);
+    }
+
+    /** Hard time limit per job step, and how long a step may go without doing anything. */
+    public static long steplimit = 90 * 60000L;
+    public static long stalllimit = 5 * 60000L;
+
+    public final GameUI gui;
+    public final Locator lc;
+    public final Zones zones;
+    public final NavGraph graph;
+    public final Recorder recorder;
+    public final Scheduler scheduler;
+    private Thread thread = null;
+    private String current = null;
+    private volatile BotContext curctx = null;
+    private volatile long stepstart = 0;
+    private BotWindow wnd = null;
+
+    private BotManager(GameUI gui) {
+	this.gui = gui;
+	this.lc = new Locator(gui);
+	this.zones = new Zones(gui.chrid);
+	this.graph = new NavGraph(gui.chrid);
+	this.recorder = new Recorder(gui, lc, graph, this);
+	this.scheduler = new Scheduler(gui.chrid, this);
+	scheduler.start();
+    }
+
+    static synchronized Hitboxes hitboxes() {
+	if(hitboxes == null)
+	    hitboxes = new Hitboxes();
+	return(hitboxes);
+    }
+
+    public static synchronized BotManager get(GameUI gui) {
+	return(managers.computeIfAbsent(gui, BotManager::new));
+    }
+
+    /** Called when the GameUI goes away (logout, disconnect). */
+    public static synchronized void shutdown(GameUI gui) {
+	BotManager m = managers.remove(gui);
+	if(m != null) {
+	    m.stop();
+	    m.recorder.stop();
+	    m.scheduler.stop();
+	}
+    }
+
+    public void log(String msg) {
+	Debug.log.println("[bot] " + msg);
+	try {
+	    synchronized(gui.ui) {
+		gui.ui.msg("[bot] " + msg);
+	    }
+	} catch(RuntimeException e) {
+	    /* UI may be going away. */
+	}
+    }
+
+    public synchronized boolean running() {
+	return((thread != null) && thread.isAlive());
+    }
+
+    public synchronized String status() {
+	return(running() ? ("Running: " + current) : "Idle");
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Jobs                                                             */
+    /* ---------------------------------------------------------------- */
+
+    public static class Step {
+	public final String bot;
+	public final Map<String, String> args;
+	Step(String bot, Map<String, String> args) {this.bot = bot; this.args = args;}
+    }
+
+    /** Parses "harvest field=f1 storage=s1 ; sortq" into steps. Throws on an unknown bot. */
+    public List<Step> parsejob(String job) {
+	List<Step> steps = new ArrayList<>();
+	for(String part : job.split(";")) {
+	    String[] w = part.trim().split("\\s+");
+	    if((w.length == 0) || w[0].isEmpty())
+		continue;
+	    if(!registry.containsKey(w[0]))
+		throw(new IllegalArgumentException("No such bot: " + w[0]));
+	    Map<String, String> args = new LinkedHashMap<>();
+	    for(int i = 1; i < w.length; i++) {
+		int eq = w[i].indexOf('=');
+		if(eq > 0)
+		    args.put(w[i].substring(0, eq), w[i].substring(eq + 1));
+		else
+		    args.put(w[i], "");
+	    }
+	    steps.add(new Step(w[0], args));
+	}
+	if(steps.isEmpty())
+	    throw(new IllegalArgumentException("Empty job"));
+	return(steps);
+    }
+
+    public synchronized boolean startjob(String job) {
+	List<Step> steps;
+	try {
+	    steps = parsejob(job);
+	} catch(IllegalArgumentException e) {
+	    log(e.getMessage());
+	    return(false);
+	}
+	if(running()) {
+	    log("Already running " + current + "; stop it first.");
+	    return(false);
+	}
+	current = job.trim();
+	thread = new HackThread(() -> runsteps(steps), "Bot: " + current);
+	thread.setDaemon(true);
+	thread.start();
+	return(true);
+    }
+
+    private void runsteps(List<Step> steps) {
+	for(Step st : steps) {
+	    Bot bot = registry.get(st.bot).get();
+	    BotContext ctx = new BotContext(gui, this);
+	    curctx = ctx;
+	    stepstart = System.currentTimeMillis();
+	    log("Started " + st.bot);
+	    try {
+		bot.run(ctx, st.args);
+		log("Finished " + st.bot);
+	    } catch(BotContext.Stopped e) {
+		log("Stopped " + st.bot);
+		break;
+	    } catch(Throwable t) {
+		t.printStackTrace(Debug.log);
+		log(st.bot + " failed: " + t.getMessage());
+		/* Get out of any half-done state before the next step. */
+		try {ctx.reset();} catch(Throwable t2) {}
+		if(!st.args.containsKey("continue"))
+		    break;
+	    } finally {
+		curctx = null;
+	    }
+	    if(Thread.currentThread().isInterrupted())
+		break;
+	}
+    }
+
+    public synchronized void stop() {
+	if(thread != null)
+	    thread.interrupt();
+    }
+
+    /** Stops a step that has run too long or stopped acting. Called periodically by the scheduler. */
+    void watchdog() {
+	BotContext ctx = curctx;
+	if((ctx == null) || !running())
+	    return;
+	long now = System.currentTimeMillis();
+	if(now - stepstart > steplimit) {
+	    log("Step exceeded time limit; stopping it");
+	    stop();
+	} else if(now - ctx.lastaction() > stalllimit) {
+	    log("Step has done nothing for a while; stopping it");
+	    stop();
+	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Zones and places                                                 */
+    /* ---------------------------------------------------------------- */
+
+    /** Lets the user drag out a tile area on the map and saves it as zone name. */
+    public void selectzone(String name) {
+	if(name.isEmpty() || name.contains(" ")) {
+	    log("Zone names can't be empty or contain spaces");
+	    return;
+	}
+	log("Drag on the map to mark zone \"" + name + "\"");
+	gui.map.localselect(a -> {
+		try {
+		    zones.set(lc, name, a);
+		    log(String.format("Zone \"%s\" set: %dx%d tiles", name, a.sz().x, a.sz().y));
+		} catch(Loading l) {
+		    log("Map not loaded there yet; try again.");
+		}
+	    });
+    }
+
+    /** Saves the player's current position as a named place in the route graph. */
+    public void saveplace(String name) {
+	if(name.isEmpty()) {
+	    log("Give the place a name");
+	    return;
+	}
+	try {
+	    NavGraph.Node n = graph.nearoradd(lc, lc.here(), 0.5);
+	    graph.name(n, name);
+	    log("Saved place \"" + name + "\"");
+	} catch(Loading l) {
+	    log("Map not loaded yet; try again.");
+	}
+    }
+
+    public void openwindow() {
+	synchronized(gui.ui) {
+	    if((wnd == null) || (wnd.parent == null)) {
+		wnd = gui.add(new BotWindow(this), Utils.getprefc("wndc-bot", UI.scale(200, 200)));
+	    } else {
+		wnd.raise();
+	    }
+	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Console                                                          */
+    /* ---------------------------------------------------------------- */
+
+    /* :bot                     open the menu
+     * :bot run JOB             e.g. :bot run harvest field=f1 ; store
+     * :bot stop
+     * :bot zone NAME | unzone NAME
+     * :bot place NAME          save current position as a place
+     * :bot goto NAME           walk to a place or zone
+     * :bot record on|off
+     * :bot sched every 60 JOB | sched daily 06:30 JOB | unsched ID
+     * :bot list */
+    public void console(String[] args) {
+	String cmd = (args.length > 1) ? args[1] : "";
+	String rest = (args.length > 2) ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)) : "";
+	try {
+	    switch(cmd) {
+	    case "": openwindow(); break;
+	    case "run": startjob(rest); break;
+	    case "stop": stop(); break;
+	    case "zone": selectzone(rest); break;
+	    case "unzone": zones.remove(rest); break;
+	    case "place": saveplace(rest); break;
+	    case "goto": startjob("goto to=" + rest); break;
+	    case "record":
+		if(rest.equals("off")) recorder.stop(); else recorder.start();
+		break;
+	    case "sched":
+		log("Scheduled " + scheduler.add(rest).describe());
+		break;
+	    case "unsched": scheduler.remove(Integer.parseInt(rest)); break;
+	    case "list":
+		log("Bots: " + String.join(", ", registry.keySet()));
+		for(Zones.Zone z : zones.all())
+		    log(String.format("Zone %s: %dx%d", z.name, z.sz.x, z.sz.y));
+		log("Places: " + String.join(", ", graph.names()));
+		for(Scheduler.Entry e : scheduler.entries())
+		    log(e.describe());
+		break;
+	    default:
+		log("Usage: :bot [run JOB | stop | zone N | place N | goto N | record on|off | sched ... | list]");
+	    }
+	} catch(RuntimeException e) {
+	    log("Error: " + e.getMessage());
+	}
+    }
+}
