@@ -17,7 +17,7 @@ public class BotContext {
     public final UI ui;
     private final BotManager mgr;
     public final Locator lc;
-    public final Zones zones;
+    public final Areas areas;
     public final NavGraph graph;
     public final Pathfinder pf;
     public final Walker walker;
@@ -29,7 +29,7 @@ public class BotContext {
 	this.ui = gui.ui;
 	this.mgr = mgr;
 	this.lc = mgr.lc;
-	this.zones = mgr.zones;
+	this.areas = mgr.areas;
 	this.graph = mgr.graph;
 	this.pf = new Pathfinder(gui, BotManager.hitboxes());
 	this.walker = new Walker(this, pf, BotManager.hitboxes());
@@ -46,34 +46,49 @@ public class BotContext {
     /* Navigation                                                       */
     /* ---------------------------------------------------------------- */
 
-    /** Goes to a saved place or the center of a zone, from anywhere the route graph reaches. */
+    /** Goes to a saved place or the center of an area, from anywhere the route graph reaches. */
     public boolean go(String name) {
 	if(graph.named(name) != null)
 	    return(nav.go(name, MCache.tilesz.x));
-	Zones.Zone z = zones.get(name);
-	if(z != null)
-	    return(nav.go(z.center(), 2 * MCache.tilesz.x));
-	log("No place or zone named \"%s\"", name);
+	Areas.Area a = areas.byname(name);
+	if(a != null)
+	    return(nav.go(a.center(), 2 * MCache.tilesz.x));
+	log("No place or area named \"%s\"", name);
 	return(false);
     }
 
     /**
-     * Tile area of a zone, navigating to it first if it is not in the
-     * current area. Throws if the zone doesn't exist or can't be reached.
+     * Current tile rectangle of a saved area, travelling there first if it
+     * is far away or in another map area (house, cellar...). Throws if it
+     * can't be reached.
      */
-    public Area zone(String name) {
-	Zones.Zone z = zones.get(name);
-	if(z == null)
-	    throw(new IllegalStateException("No zone named " + name));
-	Area a = z.area(lc);
+    public Area arrive(Areas.Area z) {
+	Area a = z.tiles(lc);
 	Coord2d me = mypos();
 	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 60 * MCache.tilesz.x)) {
 	    if(!nav.go(z.center(), 3 * MCache.tilesz.x))
-		throw(new IllegalStateException("Can't reach zone " + name));
-	    a = z.area(lc);
+		throw(new IllegalStateException("Can't reach area " + z.name));
+	    a = z.tiles(lc);
 	    if(a == null)
-		throw(new IllegalStateException("Zone " + name + " not found after arriving"));
+		throw(new IllegalStateException("Area " + z.name + " not found after arriving"));
 	}
+	return(a);
+    }
+
+    /** Tile rectangle of the area named name (see arrive). */
+    public Area zone(String name) {
+	Areas.Area z = areas.byname(name);
+	if(z == null)
+	    throw(new IllegalStateException("No area named " + name));
+	return(arrive(z));
+    }
+
+    /** The nearest area with a role, e.g. role("crop", "Carrot"). Throws with a clear message if none. */
+    public Areas.Area role(String spec, String sub) {
+	Areas.Area a = areas.spec(lc, spec, sub);
+	if(a == null)
+	    throw(new IllegalStateException("No area with role " + spec + ((sub != null) ? (":" + sub) : "") +
+					    ". Open Bots > Areas and give an area that role."));
 	return(a);
     }
 

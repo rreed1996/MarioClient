@@ -25,11 +25,14 @@ Bot code lives in `src/haven/bot/`. Scripts are in `src/haven/bot/scripts/`.
 ## First-time setup for a base
 1. **Turn on route recording** (menu → "Record routes"). Then walk your usual paths: between fields, storage, houses, cellars and mine levels.
    - Waypoints are dropped every few tiles. Paths that cross get joined into one network.
-   - Going through a door, stairs, ladder or mine hole is recorded as a portal. The recorder uses the object you clicked and any right-click menu option you picked.
+   - Going through a door, stairs or mine hole is recorded when you right-click it.
 2. **Save places:** type a name and press "Save place" (e.g. `home`, `cellar`).
-3. **Mark zones:** type a name (no spaces) and press "Mark zone", then drag a rectangle on the map (e.g. `field`, `storage`).
+3. **Draw areas:** menu → **Areas...**, type a name, click **Draw new**, and drag a rectangle on the map. Then click **Edit** on it and give it:
+   - **Roles** that bots look for, e.g. `crop:Carrot` (the field), `seed:Carrot` (where carrot seeds are kept), `trough`, `storage`.
+   - **Put items**: things that should be brought here, e.g. `Straw, Flax Fibres`.
+   - **Take items**: things that can be fetched from here.
 
-Places and zones are tied to permanent map-grid IDs through the minimap's saved data. That means they still work after relogging and when they're far outside render range. **The minimap must be enabled.**
+Areas are drawn on the map in their color (toggle with "Show on map"). They're shared by all your characters, and they still work after relogging and when out of render range. **The minimap must be enabled.**
 
 ## Jobs
 A job is one or more bot steps separated by `;`:
@@ -38,10 +41,10 @@ A job is one or more bot steps separated by `;`:
 
 | Bot | Arguments |
 |---|---|
-| `goto` | `to=NAME` (place or zone) |
-| `harvest` | `field=ZONE storage=ZONE crop=NAME replant=yes/no seed=NAME` |
-| `store` | `storage=ZONE items=a,b keep=x,y containers=chest,crate` |
-| `sortq` | `item=NAME keep=N storage=ZONE`: keep the N best, store the rest |
+| `goto` | `to=NAME` (place or area) |
+| `harvest` | `field=AREA storage=AREA crop=NAME replant=yes/no seed=NAME` (being replaced by per-crop farming bots) |
+| `store` | `storage=AREA items=a,b keep=x,y containers=chest,crate` |
+| `sortq` | `item=NAME keep=N storage=AREA`: keep the N best, store the rest |
 
 Add `continue` to a step to keep going to the next step if it fails.
 
@@ -65,7 +68,7 @@ In the menu's Schedule box, or with `:bot sched ...`:
 ## Files
 Everything is under `~/.haven-bot/`:
 - `nav-CHR.txt`: routes and places
-- `zones-CHR.txt`: zones
+- `areas.txt`: areas (shared by all characters)
 - `schedule-CHR.txt`: schedules
 - `hitboxes.txt`: learned hitboxes
 

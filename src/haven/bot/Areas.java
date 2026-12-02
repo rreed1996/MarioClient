@@ -1,0 +1,262 @@
+package haven.bot;
+
+import haven.*;
+import haven.bot.Locator.Loc;
+import java.awt.Color;
+import java.nio.file.*;
+import java.util.*;
+
+/**
+ * Saved work areas, shared by all your characters (map grid IDs are
+ * the same for everyone), in ~/.haven-bot/areas.txt.
+ *
+ * An area is a named rectangle of tiles with:
+ *  - roles ("specs"), optionally for a particular thing, e.g.
+ *      crop:Carrot   the field where carrots grow
+ *      seed:Carrot   where the carrot seeds/carrots for replanting are kept
+ *      trough        where surplus seeds go
+ *      storage       general storage
+ *  - "put" items: things that should be taken to this area, e.g. Straw,
+ *    Flax Fibres (stockpiles or containers there);
+ *  - "take" items: things that can be fetched from this area.
+ *
+ * Bots look areas up by role ("the crop area for Carrot") or by item
+ * ("where does Straw go") rather than by name, so you can rename and
+ * redraw areas freely. Positions are stored like every other saved
+ * location (grid ID + offset), so areas work across sessions and out of
+ * render range.
+ */
+public class Areas {
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water");
+
+    public static class Area {
+	public final int id;
+	public String name;
+	public Loc ul;
+	public Coord sz;
+	public Color color;
+	public final List<String> specs = new ArrayList<>();
+	public final List<String> put = new ArrayList<>();
+	public final List<String> take = new ArrayList<>();
+	public boolean hidden = false;
+
+	Area(int id, String name, Loc ul, Coord sz, Color color) {
+	    this.id = id; this.name = name; this.ul = ul; this.sz = sz; this.color = color;
+	}
+
+	/** Current tile area, or null if not in the current map segment. */
+	public haven.Area tiles(Locator lc) {
+	    Coord2d c = lc.resolve(ul);
+	    if(c == null)
+		return(null);
+	    return(haven.Area.sized(c.add(MCache.tilesz.div(2)).floor(MCache.tilesz), sz));
+	}
+
+	public Loc center() {
+	    return(new Loc(ul.grid, ul.off.add(Coord2d.of(sz).mul(MCache.tilesz).div(2))));
+	}
+
+	/** Has role spec, for sub if given ("crop", "Carrot"); case-insensitive. */
+	public boolean has(String spec, String sub) {
+	    for(String s : specs) {
+		int c = s.indexOf(':');
+		String sn = (c < 0) ? s : s.substring(0, c);
+		String ss = (c < 0) ? null : s.substring(c + 1);
+		if(!sn.equalsIgnoreCase(spec))
+		    continue;
+		if((sub == null) || ((ss != null) && ss.equalsIgnoreCase(sub)))
+		    return(true);
+	    }
+	    return(false);
+	}
+
+	static boolean matches(List<String> list, String item) {
+	    String il = item.toLowerCase();
+	    for(String p : list) {
+		if(!p.isEmpty() && il.contains(p.toLowerCase()))
+		    return(true);
+	    }
+	    return(false);
+	}
+
+	public boolean puts(String item) {return(matches(put, item));}
+	public boolean takes(String item) {return(matches(take, item));}
+
+	public String describe() {
+	    StringBuilder b = new StringBuilder(String.format("%s %dx%d", name, sz.x, sz.y));
+	    if(!specs.isEmpty()) b.append(" [").append(String.join(", ", specs)).append("]");
+	    if(!put.isEmpty()) b.append(" put: ").append(String.join(", ", put));
+	    if(!take.isEmpty()) b.append(" take: ").append(String.join(", ", take));
+	    return(b.toString());
+	}
+    }
+
+    private static final String FILE = "areas.txt";
+    private static final Color[] PALETTE = {
+	new Color(230, 200, 60), new Color(80, 200, 90), new Color(70, 150, 230), new Color(220, 90, 70),
+	new Color(170, 100, 220), new Color(60, 200, 200), new Color(230, 140, 40), new Color(200, 200, 200),
+    };
+
+    private final Map<Integer, Area> areas = new LinkedHashMap<>();
+    private int nextid = 1;
+    private int version = 0;
+
+    public Areas(String chrid) {
+	for(String ln : Store.read(FILE)) {
+	    String[] p = ln.split("\t", -1);
+	    try {
+		Area a = new Area(Integer.parseInt(p[0]), p[1], Loc.decode(p[2]),
+				  Coord.of(Integer.parseInt(p[3]), Integer.parseInt(p[4])),
+				  new Color((int)Long.parseLong(p[5], 16), true));
+		list(a.specs, p[6]);
+		list(a.put, p[7]);
+		list(a.take, p[8]);
+		a.hidden = p[9].equals("1");
+		areas.put(a.id, a);
+		nextid = Math.max(nextid, a.id + 1);
+	    } catch(RuntimeException e) {
+	    }
+	}
+	migrate(chrid);
+    }
+
+    private static void list(List<String> dst, String s) {
+	for(String x : s.split(";")) {
+	    if(!x.trim().isEmpty())
+		dst.add(x.trim());
+	}
+    }
+
+    /** Imports zones saved by the earlier version of this client. */
+    private void migrate(String chrid) {
+	String old = "zones-" + Store.safe(chrid) + ".txt";
+	if(!Files.exists(Store.dir().resolve(old)))
+	    return;
+	for(String ln : Store.read(old)) {
+	    String[] p = ln.split(" ");
+	    try {
+		if(byname(p[0]) == null)
+		    add(p[0], Loc.decode(p[1]), Coord.of(Integer.parseInt(p[2]), Integer.parseInt(p[3])));
+	    } catch(RuntimeException e) {
+	    }
+	}
+	try {
+	    Files.move(Store.dir().resolve(old), Store.dir().resolve(old + ".imported"), StandardCopyOption.REPLACE_EXISTING);
+	} catch(java.io.IOException e) {
+	}
+    }
+
+    public synchronized void save() {
+	List<String> out = new ArrayList<>();
+	for(Area a : areas.values()) {
+	    out.add(String.join("\t", String.valueOf(a.id), a.name.replace('\t', ' '), a.ul.encode(),
+				String.valueOf(a.sz.x), String.valueOf(a.sz.y),
+				Integer.toHexString(a.color.getRGB()),
+				String.join(";", a.specs), String.join(";", a.put), String.join(";", a.take),
+				a.hidden ? "1" : "0"));
+	}
+	Store.write(FILE, out);
+	version++;
+    }
+
+    /** Bumped on every change, so displays know to refresh. */
+    public synchronized int version() {return(version);}
+
+    public synchronized List<Area> all() {return(new ArrayList<>(areas.values()));}
+    public synchronized Area get(int id) {return(areas.get(id));}
+
+    public synchronized Area byname(String name) {
+	for(Area a : areas.values()) {
+	    if(a.name.equalsIgnoreCase(name))
+		return(a);
+	}
+	return(null);
+    }
+
+    private Area add(String name, Loc ul, Coord sz) {
+	Area a = new Area(nextid++, name, ul, sz, PALETTE[(nextid - 2) % PALETTE.length]);
+	areas.put(a.id, a);
+	save();
+	return(a);
+    }
+
+    /** Creates an area from a tile rectangle. Throws Loading if the map there isn't loaded. */
+    public synchronized Area create(Locator lc, String name, haven.Area tiles) {
+	return(add(name, lc.loc(Coord2d.of(tiles.ul).mul(MCache.tilesz)), tiles.sz()));
+    }
+
+    /** Moves/resizes an existing area to a new tile rectangle. */
+    public synchronized void redraw(Locator lc, Area a, haven.Area tiles) {
+	a.ul = lc.loc(Coord2d.of(tiles.ul).mul(MCache.tilesz));
+	a.sz = tiles.sz();
+	save();
+    }
+
+    public synchronized void remove(Area a) {
+	areas.remove(a.id);
+	save();
+    }
+
+    /** Sets roles/items from user text: comma- or space-separated lists. */
+    public synchronized void edit(Area a, String name, String specs, String put, String take) {
+	if(!name.trim().isEmpty())
+	    a.name = name.trim();
+	a.specs.clear(); a.put.clear(); a.take.clear();
+	for(String s : specs.split("[,\\s]+")) if(!s.isEmpty()) a.specs.add(s);
+	for(String s : put.split(",")) if(!s.trim().isEmpty()) a.put.add(s.trim());
+	for(String s : take.split(",")) if(!s.trim().isEmpty()) a.take.add(s.trim());
+	save();
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Lookup                                                           */
+    /* ---------------------------------------------------------------- */
+
+    private Area nearest(Locator lc, List<Area> cands) {
+	if(cands.isEmpty())
+	    return(null);
+	Loc here;
+	try {
+	    here = lc.here();
+	} catch(Loading l) {
+	    return(cands.get(0));
+	}
+	Area best = cands.get(0);
+	double bd = Double.MAX_VALUE;
+	for(Area a : cands) {
+	    double d = lc.dist(here, a.center());
+	    if(d < bd) {bd = d; best = a;}
+	}
+	return(best);
+    }
+
+    /** Nearest area with a role, e.g. spec(lc, "crop", "Carrot"); null if none. */
+    public Area spec(Locator lc, String spec, String sub) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.has(spec, sub))
+		c.add(a);
+	}
+	return(nearest(lc, c));
+    }
+
+    /** Nearest area that items named item should be taken to; null if none. */
+    public Area putfor(Locator lc, String item) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.puts(item))
+		c.add(a);
+	}
+	return(nearest(lc, c));
+    }
+
+    /** Nearest area items named item can be fetched from; null if none. */
+    public Area takefrom(Locator lc, String item) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.takes(item))
+		c.add(a);
+	}
+	return(nearest(lc, c));
+    }
+}

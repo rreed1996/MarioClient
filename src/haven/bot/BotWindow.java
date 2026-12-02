@@ -8,8 +8,9 @@ import java.util.*;
  * character portrait, Ctrl+Shift+B, or ":bot".
  *
  *  - Run: pick a bot to fill in its job line, edit, press Run.
- *  - Places & zones: type a name, then mark a zone on the map, save the
- *    current spot as a place, or go to a place/zone.
+ *  - Areas...: open the areas window (draw areas, give them roles).
+ *  - Places: type a name, then save the current spot as a place, or go
+ *    to a place/area.
  *  - Routes: toggle the route recorder.
  *  - Schedule: add "every MIN job" or "daily HH:MM job" entries; toggle,
  *    run now, or delete them.
@@ -57,14 +58,14 @@ public class BotWindow extends Window {
 	add(new Button(bw, "Run", () -> mgr.startjob(job.text())), W - bw, y - UI.scale(2));
 	y += UI.scale(30);
 
-	add(new Label("Places & zones (name):"), 0, y);
+	add(new Button(UI.scale(160), "Areas...", mgr::openareas), 0, y);
+	y += UI.scale(28);
+	add(new Label("Places (name):"), 0, y);
 	y += UI.scale(16);
 	name = add(new TextEntry(W, ""), 0, y);
 	y += UI.scale(22);
-	add(new Button(bw, "Mark zone", () -> mgr.selectzone(name.text().trim())), 0, y);
-	add(new Button(bw, "Save place", () -> mgr.saveplace(name.text().trim())), bw + pad, y);
-	add(new Button(bw, "Go to", () -> mgr.startjob("goto to=" + name.text().trim())), 2 * (bw + pad), y);
-	add(new Button(bw, "Del zone", () -> mgr.zones.remove(name.text().trim())), 3 * (bw + pad), y);
+	add(new Button(bw, "Save place", () -> mgr.saveplace(name.text().trim())), 0, y);
+	add(new Button(bw, "Go to", () -> mgr.startjob("goto to=" + name.text().trim())), bw + pad, y);
 	y += UI.scale(26);
 	zonelbl = add(new Label(""), 0, y);
 	y += UI.scale(16);
@@ -133,9 +134,9 @@ public class BotWindow extends Window {
 	lastupd = 0;
 	status.settext(trunc(mgr.status(), 40));
 	StringBuilder zb = new StringBuilder();
-	for(Zones.Zone z : mgr.zones.all())
-	    zb.append((zb.length() > 0) ? ", " : "").append(String.format("%s %dx%d", z.name, z.sz.x, z.sz.y));
-	zonelbl.settext(trunc("Zones: " + ((zb.length() == 0) ? "none" : zb), 55));
+	for(Areas.Area a : mgr.areas.all())
+	    zb.append((zb.length() > 0) ? ", " : "").append(a.name);
+	zonelbl.settext(trunc("Areas: " + ((zb.length() == 0) ? "none" : zb), 55));
 	List<String> pl = mgr.graph.names();
 	placelbl.settext(trunc("Places: " + (pl.isEmpty() ? "none" : String.join(", ", pl)), 55));
 	rec.change(mgr.recorder.running() ? "Record routes: ON" : "Record routes: off");

@@ -7,7 +7,7 @@ import java.util.function.*;
 
 /**
  * Everything bot-related for one logged-in character: the running job,
- * zones, the route graph and recorder, and the scheduler. At most one
+ * areas, the route graph and recorder, and the scheduler. At most one
  * job runs at a time. Opened from the "Bots" button, Ctrl+Shift+B, or
  * the ":bot" console command.
  */
@@ -30,7 +30,8 @@ public class BotManager {
 
     public final GameUI gui;
     public final Locator lc;
-    public final Zones zones;
+    public final Areas areas;
+    public final AreaOverlays overlays;
     public final NavGraph graph;
     public final Recorder recorder;
     public final Scheduler scheduler;
@@ -43,7 +44,8 @@ public class BotManager {
     private BotManager(GameUI gui) {
 	this.gui = gui;
 	this.lc = new Locator(gui);
-	this.zones = new Zones(gui.chrid);
+	this.areas = new Areas(gui.chrid);
+	this.overlays = new AreaOverlays(gui, areas, lc);
 	this.graph = new NavGraph(gui.chrid);
 	this.recorder = new Recorder(gui, lc, graph, this);
 	this.scheduler = new Scheduler(gui.chrid, this);
@@ -65,6 +67,7 @@ public class BotManager {
 	BotManager m = managers.remove(gui);
 	if(m != null) {
 	    m.stop();
+	    try {m.overlays.clear();} catch(RuntimeException e) {}
 	    m.recorder.stop();
 	    m.scheduler.stop();
 	}
@@ -191,24 +194,62 @@ public class BotManager {
     }
 
     /* ---------------------------------------------------------------- */
-    /* Zones and places                                                 */
+    /* Areas and places                                                 */
     /* ---------------------------------------------------------------- */
 
-    /** Lets the user drag out a tile area on the map and saves it as zone name. */
-    public void selectzone(String name) {
-	if(name.isEmpty() || name.contains(" ")) {
-	    log("Zone names can't be empty or contain spaces");
+    /** Called from GameUI.tick on the UI thread. */
+    public void tick(double dt) {
+	try {
+	    overlays.tick(dt);
+	} catch(RuntimeException e) {
+	    /* Never let bot drawing break the game UI. */
+	}
+    }
+
+    /** Lets the user drag out a tile rectangle on the map and saves it as a new area. */
+    public void newarea(String name, java.util.function.Consumer<Areas.Area> done) {
+	if(name.isEmpty()) {
+	    log("Type a name for the new area first");
 	    return;
 	}
-	log("Drag on the map to mark zone \"" + name + "\"");
-	gui.map.localselect(a -> {
+	if(areas.byname(name) != null) {
+	    log("There is already an area named \"" + name + "\"");
+	    return;
+	}
+	log("Drag on the map to draw area \"" + name + "\"");
+	gui.map.localselect(t -> {
 		try {
-		    zones.set(lc, name, a);
-		    log(String.format("Zone \"%s\" set: %dx%d tiles", name, a.sz().x, a.sz().y));
+		    Areas.Area a = areas.create(lc, name, t);
+		    log(String.format("Area \"%s\" created: %dx%d tiles", name, t.sz().x, t.sz().y));
+		    if(done != null)
+			done.accept(a);
 		} catch(Loading l) {
 		    log("Map not loaded there yet; try again.");
 		}
 	    });
+    }
+
+    /** Lets the user drag out a new rectangle for an existing area. */
+    public void redrawarea(Areas.Area a) {
+	log("Drag on the map to redraw area \"" + a.name + "\"");
+	gui.map.localselect(t -> {
+		try {
+		    areas.redraw(lc, a, t);
+		    log(String.format("Area \"%s\" redrawn: %dx%d tiles", a.name, t.sz().x, t.sz().y));
+		} catch(Loading l) {
+		    log("Map not loaded there yet; try again.");
+		}
+	    });
+    }
+
+    private AreaWindow awnd = null;
+    public void openareas() {
+	synchronized(gui.ui) {
+	    if((awnd == null) || (awnd.parent == null))
+		awnd = gui.add(new AreaWindow(this), Utils.getprefc("wndc-botareas", UI.scale(250, 150)));
+	    else
+		awnd.raise();
+	}
     }
 
     /** Saves the player's current position as a named place in the route graph. */
@@ -243,9 +284,10 @@ public class BotManager {
     /* :bot                     open the menu
      * :bot run JOB             e.g. :bot run harvest field=f1 ; store
      * :bot stop
-     * :bot zone NAME | unzone NAME
+     * :bot area NAME          draw a new area
+     * :bot areas              open the areas window
      * :bot place NAME          save current position as a place
-     * :bot goto NAME           walk to a place or zone
+     * :bot goto NAME           walk to a place or area
      * :bot record on|off
      * :bot sched every 60 JOB | sched daily 06:30 JOB | unsched ID
      * :bot list */
@@ -257,8 +299,8 @@ public class BotManager {
 	    case "": openwindow(); break;
 	    case "run": startjob(rest); break;
 	    case "stop": stop(); break;
-	    case "zone": selectzone(rest); break;
-	    case "unzone": zones.remove(rest); break;
+	    case "area": newarea(rest, null); break;
+	    case "areas": openareas(); break;
 	    case "place": saveplace(rest); break;
 	    case "goto": startjob("goto to=" + rest); break;
 	    case "record":
@@ -270,14 +312,14 @@ public class BotManager {
 	    case "unsched": scheduler.remove(Integer.parseInt(rest)); break;
 	    case "list":
 		log("Bots: " + String.join(", ", registry.keySet()));
-		for(Zones.Zone z : zones.all())
-		    log(String.format("Zone %s: %dx%d", z.name, z.sz.x, z.sz.y));
+		for(Areas.Area a : areas.all())
+		    log("Area " + a.describe());
 		log("Places: " + String.join(", ", graph.names()));
 		for(Scheduler.Entry e : scheduler.entries())
 		    log(e.describe());
 		break;
 	    default:
-		log("Usage: :bot [run JOB | stop | zone N | place N | goto N | record on|off | sched ... | list]");
+		log("Usage: :bot [run JOB | stop | area N | areas | place N | goto N | record on|off | sched ... | list]");
 	    }
 	} catch(RuntimeException e) {
 	    log("Error: " + e.getMessage());

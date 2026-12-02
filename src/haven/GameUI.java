@@ -1334,6 +1334,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     private double lastwndsave = 0;
     public void tick(double dt) {
 	super.tick(dt);
+	haven.bot.BotManager.get(this).tick(dt);
 	double now = Utils.rtime();
 	if(now - lastwndsave > 60) {
 	    savewndpos();
