@@ -1,3 +1,18 @@
+# MarioClient
+
+## Installing and launching
+1. Install the **Java 21 JDK** (https://adoptium.net; tick "Add to PATH" and "Set JAVA_HOME") and **Git** (https://git-scm.com).
+2. Get the client once:
+
+       git clone https://github.com/rreed1996/MarioClient.git
+
+3. From then on, double-click **`Update.bat`** in the `MarioClient` folder (Linux/macOS: run `./update.sh`). Each time, it:
+   - downloads the latest code,
+   - rebuilds the client,
+   - launches the game.
+
+   Apache Ant is downloaded automatically into `tools\` if you don't have it. If the update or build fails, the updater launches your previous build instead.
+
 # Bot framework
 
 Bot code lives in `src/haven/bot/`. Scripts are in `src/haven/bot/scripts/`.
