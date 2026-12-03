@@ -44,6 +44,17 @@ The farming engine works by group: one way of farming per group, each crop a set
 
 White Onion is not in Nurgling's crop table; its plant name and harvest stage still need checking in game.
 
+Bulk routine for this group (owner), done by the `farm` bot:
+1. Pick an area designated as one of these crops (Crop role with the crop's name).
+2. Go to the area.
+3. Harvest the field. How much per trip depends on the character's inventory and the field's size.
+4. When the inventory is close to full, stockpile what was harvested into its storage area (only the harvest; other items stay); this may take several trips.
+5. After all harvestable crops are harvested and stored, count the plowed tiles in the area (those without a plant).
+6. Fetch exactly that many of the item needed to replant them.
+7. Replant (right-click the item, select the area; 1 per tile), and store anything left over.
+
+Quality routine: to be described by the owner.
+
 ## Per-crop data
 
 Columns:

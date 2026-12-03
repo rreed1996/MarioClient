@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.function.*;
 
 /**
- * deposit mode=bulk|quality keep=a,b dry=yes
+ * deposit mode=bulk|quality keep=a,b only=a,b dry=yes
  *
  * Empties the main inventory into the areas set up for each item: every
  * item goes to the nearest area whose "Put" list matches it. In each area
@@ -35,6 +35,8 @@ public class DepositBot extends Bot {
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
 	List<String> keep = new ArrayList<>(Arrays.asList(StoreBot.DEFKEEP));
 	keep.addAll(Arrays.asList(StoreBot.split(arg(args, "keep", ""))));
+	/* only=a,b: store just these (e.g. what a farming bot harvested), keep the rest. */
+	List<String> only = Arrays.asList(StoreBot.split(arg(args, "only", "")));
 
 	/* Work out where everything goes, once, from where we stand. */
 	Map<String, Areas.Area> dest = new HashMap<>();	/* item resource name -> area */
@@ -43,7 +45,7 @@ public class DepositBot extends Bot {
 	Set<String> unassigned = new HashSet<>();	/* resource names with no area of their own */
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm == null) || kept(nm, keep) || dest.containsKey(nm) || unassigned.contains(nm))
+	    if((nm == null) || kept(nm, keep) || (!only.isEmpty() && !kept(nm, only)) || dest.containsKey(nm) || unassigned.contains(nm))
 		continue;
 	    Areas.Area a = ctx.areas.putfor(ctx.lc, nm);
 	    if(a == null) {
@@ -96,7 +98,7 @@ public class DepositBot extends Bot {
 	Map<String, Integer> lows = new TreeMap<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm != null) && !kept(nm, keep) && low.test(w))
+	    if((nm != null) && !kept(nm, keep) && (only.isEmpty() || kept(nm, only)) && low.test(w))
 		lows.merge(short_(nm), 1, Integer::sum);
 	}
 	if(!lows.isEmpty()) {

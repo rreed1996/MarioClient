@@ -84,6 +84,12 @@ public class BotParams {
 	bot("plow", "Hand plow", "Hand-plows an area over and over.",
 	    area("area", "Area", null, true, "The area to plow"),
 	    number("times", "Passes", "0", false, "0: until stopped"));
+	bot("farm", "Farm", "Harvests a field, stores the harvest in trips, then fetches exactly enough to replant the free plowed tiles and replants.",
+	    area("area", "Field", "crop", true, "An area with a Crop role (its crop name says what grows there)"),
+	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the area's Crop role",
+		  "", "redonion", "yellowonion", "garlic"),
+	    choice("mode", "How", "bulk", "Bulk for now; quality farming comes later", "bulk", "quality"),
+	    text("item", "Replant with", "", false, "Only before the first harvest of a crop: the item's resource name"));
 	bot("harvest", "Harvest (old)", "The old harvest bot.",
 	    area("field", "Field", "crop", true, "The field"),
 	    area("storage", "Storage", null, true, "Where the harvest goes"));

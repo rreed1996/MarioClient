@@ -68,6 +68,15 @@ Run **Hand plow** to use up stamina, with milk in a flask or waterskin.
 - [ ] `plow area=NAME` uses the game's Hand plow on the area, pass after pass, logging "stamina A% -> B%".
 - [ ] Stamina keeps dropping on already plowed ground (if not, say so).
 
+## Farming: onions and garlic (bulk)
+Needs: a field area with a Crop role named after the crop (e.g. "Red Onion"), a storage area whose Put list has the onions (stockpiles allowed if you like), and the same item under Take in an area for replanting.
+- [ ] Bot bar → Farming → **Farm a field** (or `farm area=NAME`): it goes to the field and harvests only the ripe plants (green circles).
+- [ ] With a nearly full inventory it stores the harvest ("Inventory nearly full: storing the harvest"), comes back and carries on; your other items stay in the inventory.
+- [ ] The first harvest of a crop logs "… gives gfx/invobjs/… (remembered)".
+- [ ] After the harvest: "N tiles to replant; fetching N …", it fetches exactly that many, and replants the field (right-click, area).
+- [ ] Leftovers are stored; the log ends "Farm: replanted N tiles".
+- [ ] A crop-role name the bot doesn't know gives a clear message listing the crops it knows.
+
 ## Storage
 ### Empty inventory into containers
 - [ ] Bulk: items go into the area's chests or cabinets in one Shift+Ctrl move per kind (a few seconds, not one by one).
