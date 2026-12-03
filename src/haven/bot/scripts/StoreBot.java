@@ -112,6 +112,7 @@ public class StoreBot extends Bot {
 	    if(ctx.freeslots(inv) == 0) {
 		full.add(c.id);
 		FullLooks.learnfull(rn, mk);
+		FullLooks.sawfull(c);
 		ctx.log("The container at %s has no free squares; trying the next one", c.rc);
 		ctx.closewindow(inv);
 		ctx.sleep(200);
@@ -151,6 +152,7 @@ public class StoreBot extends Bot {
 		continue;
 	    }
 	    FullLooks.learnroom(rn, mk);
+	    FullLooks.sawroom(c);
 	    if(order == null) {
 		/* Bulk: Shift+Ctrl-click one item per kind, which moves all of
 		 * that kind at once (one item at a time took ~14 s for 42). Only
@@ -235,8 +237,10 @@ public class StoreBot extends Bot {
 	    ctx.sleep(300);
 	    /* Filled to the last square: remember how it looks now (its look
 	     * changes as it fills), so the next run skips it without opening. */
-	    if(nofree)
+	    if(nofree) {
 		FullLooks.learnfull(rn, BotContext.marker(c));
+		FullLooks.sawfull(c);
+	    }
 	}
     }
 

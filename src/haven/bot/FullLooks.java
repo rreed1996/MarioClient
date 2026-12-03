@@ -139,9 +139,31 @@ public class FullLooks {
 	if(k == null)
 	    return(false);
 	load();
+	/* Seen full this session and its look unchanged since: skip it, even
+	 * before its kind is calibrated (owner: a new computer reopened the
+	 * same full cabinets on every trip). Not if that look was ever seen
+	 * with room: then the look doesn't show fullness. */
+	Long seen = seenfull.get(g.id);
+	if((seen != null) && (seen == BotContext.marker(g)) && !room.contains(k))
+	    return(true);
 	if(!full.contains(k) || room.contains(k))
 	    return(false);
 	return(calibrated(k.substring(0, k.indexOf('\t'))));
+    }
+
+    /* Objects opened and seen full this session: gob id -> its look then. */
+    private static final Map<Long, Long> seenfull = new HashMap<>();
+
+    /** g was just opened and is full. */
+    public static synchronized void sawfull(Gob g) {
+	long m = BotContext.marker(g);
+	if(m >= 0)
+	    seenfull.put(g.id, m);
+    }
+
+    /** g was just opened and has room. */
+    public static synchronized void sawroom(Gob g) {
+	seenfull.remove(g.id);
     }
 
     /** Which pile object an item makes (e.g. intestines -> stockpile-...), learned; null if not yet seen. */

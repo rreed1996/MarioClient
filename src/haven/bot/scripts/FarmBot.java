@@ -235,6 +235,14 @@ public class FarmBot extends Bot {
 	    ctx.sleep(1500);
 	    ctx.waitquiet(3000, 20 * 60 * 1000);
 	    int done = have - count(ctx, it);
+	    /* Tiles left over while we still carry some: the game's walk got
+	     * stuck (e.g. on an object); plant those one at a time. */
+	    if((count(ctx, it) > 0) && (freetiles(ctx, tiles) > 0)) {
+		int extra = plantsingly(ctx, tiles, item);
+		if(extra > 0)
+		    ctx.log("Farm: planted %d more one at a time (the planting walk didn't reach them)", extra);
+		done += extra;
+	    }
 	    planted += done;
 	    ctx.log("Farm: planted %d this trip, %d in all", done, planted);
 	    if(done == 0) {
@@ -250,15 +258,63 @@ public class FarmBot extends Bot {
 
     /** Plowed tiles in the area with no plant on them. */
     private static int freetiles(BotContext ctx, Area tiles) {
+	return(freelist(ctx, tiles).size());
+    }
+
+    /** The plowed tiles in the area with no plant on them. */
+    private static List<Coord> freelist(BotContext ctx, Area tiles) {
 	Set<Coord> taken = new HashSet<>();
 	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named("gfx/terobjs/plants/"))))
 	    taken.add(g.rc.floor(MCache.tilesz));
-	int free = 0;
+	List<Coord> free = new ArrayList<>();
 	for(Coord t : tiles) {
 	    if(ctx.plowed(t) && !taken.contains(t))
-		free++;
+		free.add(t);
 	}
 	return(free);
+    }
+
+    /**
+     * Plants the free tiles the game's planting walk didn't reach (owner: it
+     * got stuck on an object, as it walks straight): one at a time, walking
+     * next to each with our pathfinder (around objects), then planting just
+     * that tile. Returns how many were planted.
+     */
+    private static int plantsingly(BotContext ctx, Area tiles, String item) {
+	Set<String> it = Collections.singleton(item);
+	List<Coord> free = freelist(ctx, tiles);
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    free.sort(Comparator.comparingDouble(t -> BotContext.tilecenter(t).dist(me)));
+	int n = 0;
+	for(Coord t : free) {
+	    ctx.check();
+	    int have = count(ctx, it);
+	    if(have == 0)
+		break;
+	    ctx.note("Planting the tile at %s that the game's planting walk didn't reach", t);
+	    if(!ctx.walk(BotContext.tilecenter(t), 1.2 * MCache.tilesz.x)) {
+		ctx.log("Farm: can't get to the free tile at %s; leaving it", t);
+		continue;
+	    }
+	    WItem w = null;
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(item.equals(BotContext.itemname(o))) {
+		    w = o;
+		    break;
+		}
+	    }
+	    if(w == null)
+		break;
+	    ctx.iactshift(BotContext.single(w));
+	    if(!ctx.selectarea(Area.sized(t, Coord.of(1, 1)), UI.MOD_SHIFT, 3000))
+		continue;
+	    ctx.sleep(800);
+	    ctx.waitquiet(1000, 30000);
+	    if(count(ctx, it) < have)
+		n++;
+	}
+	return(n);
     }
 
     private static String short_(String res) {

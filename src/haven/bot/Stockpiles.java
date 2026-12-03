@@ -279,10 +279,13 @@ public class Stockpiles {
 	String kind = resname(box);
 	int start = box.count;
 	if(box.capacity > 0) {
-	    if(box.count >= box.capacity)
+	    if(box.count >= box.capacity) {
 		FullLooks.learnfull(prn, pmk);
-	    else
+		FullLooks.sawfull(p);
+	    } else {
 		FullLooks.learnroom(prn, pmk);
+		FullLooks.sawroom(p);
+	    }
 	}
 	if((box.capacity > 0) && (box.capacity - box.count <= 0)) {
 	    ctx.closewindow(box);
@@ -396,6 +399,7 @@ public class Stockpiles {
 	     * remember how a full pile of this kind looks. */
 	    skip.add(p.id);
 	    FullLooks.learnfull(prn, BotContext.marker(p));
+	    FullLooks.sawfull(p);
 	}
 	return(true);
     }
@@ -494,12 +498,16 @@ public class Stockpiles {
 	long mk = BotContext.marker(g);
 	ctx.closewindow(b);
 	ctx.sleep(300);
-	if(n >= cap)
+	if(n >= cap) {
 	    FullLooks.learnfull(res, mk);
-	else if(placed)
-	    FullLooks.learnempty(res, mk);
-	else
-	    FullLooks.learnroom(res, mk);
+	    FullLooks.sawfull(g);
+	} else {
+	    if(placed)
+		FullLooks.learnempty(res, mk);
+	    else
+		FullLooks.learnroom(res, mk);
+	    FullLooks.sawroom(g);
+	}
 	return(new int[] {n, cap});
     }
 
