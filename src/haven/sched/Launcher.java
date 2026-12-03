@@ -1,0 +1,109 @@
+package haven.sched;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Starts the client for one scheduled run and waits for it (owner's
+ * scheduler plan): the account's login token goes into a one-time file the
+ * client reads and deletes; the character, job, time limit and result file
+ * go as mario.* properties (see haven.AutoRun). Returns how it went.
+ */
+public class Launcher {
+    public static class Result {
+	public final boolean ok;
+	public final String msg, log;
+	public String file = "";
+	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
+    }
+
+    /** The client folder: the one holding bin\hafen.jar (setting "client", else found from this jar). */
+    public static Path clientdir(SchedData d) {
+	String s = d.settings.getProperty("client", "");
+	if(!s.isEmpty())
+	    return(Paths.get(s));
+	try {
+	    Path jar = Paths.get(Launcher.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+	    Path bin = Files.isDirectory(jar) ? jar : jar.getParent();
+	    return(bin.getParent());
+	} catch(Exception e) {
+	    return(Paths.get(".").toAbsolutePath());
+	}
+    }
+
+    /** The Java to start the client with: setting "java", else the one running the Scheduler. */
+    public static String java(SchedData d) {
+	String s = d.settings.getProperty("java", "");
+	if(!s.isEmpty())
+	    return(s);
+	Path home = Paths.get(System.getProperty("java.home"), "bin");
+	Path jw = home.resolve("javaw.exe"), j = home.resolve("java.exe"), u = home.resolve("java");
+	return(Files.exists(jw) ? jw.toString() : Files.exists(j) ? j.toString() : u.toString());
+    }
+
+    public static Result run(SchedData d, SchedData.Schedule s) {
+	SchedData.Account a = d.account(s.account);
+	if(a == null)
+	    return(new Result(false, "no account called " + s.account, ""));
+	if((a.token == null) || a.token.isEmpty())
+	    return(new Result(false, "account " + a.name + " has no login token", ""));
+	Path dir = clientdir(d);
+	Path jar = dir.resolve("bin").resolve("hafen-run.jar");
+	if(!Files.exists(jar))
+	    jar = dir.resolve("bin").resolve("hafen.jar");
+	if(!Files.exists(jar))
+	    return(new Result(false, "client not found in " + dir + " (set it under Settings)", ""));
+	Path runs = SchedData.dir().resolve("runs");
+	Path result = runs.resolve("run-" + System.currentTimeMillis() + ".txt");
+	Path tok = null;
+	try {
+	    tok = Files.createTempFile(runs, "t", ".tmp");
+	    Files.write(tok, Arrays.asList(a.user, a.token));
+	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx2g", "-Dsun.java2d.uiScale.enabled=false",
+							     "-Dmario.autorun=1",
+							     "-Dmario.tokenfile=" + tok,
+							     "-Dmario.char=" + s.chr,
+							     "-Dmario.job=" + s.job,
+							     "-Dmario.result=" + result,
+							     "-Dmario.maxmin=" + s.limit,
+							     "-jar", jar.toString()));
+	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+	    pb.redirectOutput(runs.resolve("client-out.txt").toFile());
+	    pb.redirectError(runs.resolve("client-err.txt").toFile());
+	    Process p = pb.start();
+	    /* The client ends itself; give it the limit plus a margin. */
+	    if(!p.waitFor(s.limit + 10, TimeUnit.MINUTES)) {
+		p.destroyForcibly();
+		return(new Result(false, "the client didn't close in time and was ended", readlog(result)));
+	    }
+	    if(!Files.exists(result))
+		return(new Result(false, "the client closed without a result (exit code " + p.exitValue() + "; see runs/client-err.txt)", ""));
+	    String log = readlog(result);
+	    String first = log.split("\n", 2)[0];
+	    Result r = new Result(first.startsWith("OK"), first.replaceFirst("^(OK|FAILED): ?", ""), log);
+	    r.file = result.getFileName().toString();
+	    return(r);
+	} catch(IOException e) {
+	    return(new Result(false, "couldn't start the client: " + e.getMessage(), ""));
+	} catch(InterruptedException e) {
+	    return(new Result(false, "the Scheduler was closed during the run", ""));
+	} finally {
+	    if(tok != null) {
+		try {
+		    Files.deleteIfExists(tok);
+		} catch(IOException e) {
+		}
+	    }
+	}
+    }
+
+    private static String readlog(Path p) {
+	try {
+	    return(new String(Files.readAllBytes(p), "UTF-8"));
+	} catch(IOException e) {
+	    return("");
+	}
+    }
+}

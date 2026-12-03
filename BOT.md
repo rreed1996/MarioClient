@@ -104,8 +104,25 @@ While any bot runs, it pauses to **drink** when stamina or energy drops below it
 ## Troubleshooting
 Under the status in the bot menu, **Now:** shows what the bot is doing and for how long (e.g. "Walking: stuck (3 of 10)"); if that time keeps growing, it is stuck on that step. **Copy log** copies the last 200 bot log lines, with times, to paste into a message. The same lines are kept in `.haven-botbotlog.txt` (trimmed automatically).
 
-## Scheduling
-In the menu's Schedule box, or with `:bot sched ...`:
+## Scheduler (runs while you're away)
+The **Scheduler** is a window of its own that starts the game for you at set times, logs in, runs a scenario or bot with the settings you chose, logs out and closes the game. Start it with **`Scheduler.bat`** in the client folder (with MarioClient.exe: in the `client` folder). Closing its window keeps it running in the system tray (right-click the tray icon to quit); `Scheduler.bat --minimized` starts it in the tray.
+
+1. **Accounts** tab → Add: a name for you, the login user name, and a login token. Easiest: log in once in the game with the login saved ("Login saved" on the login screen), then press **Use a login saved in the client** and pick it. Add the character names, comma separated. Tokens stay in the Scheduler's files on this computer and reach the game only through a one-time file it deletes at once.
+2. **Schedules** tab → Add: account, character, what to run, when, and a time limit.
+   - **What to run:** any bot, with its settings as a form (areas from your saved areas, bulk or quality, numbers...), or a **Scenario**. If the scenario's steps use variables like `$AREA` or `$MODE`, a field appears for each, so one scenario ("farm pumpkins") can be scheduled for different fields and modes. The job line below shows what will run.
+   - **When:** every day at a time, on chosen days at a time, every N hours, or once at a date and time.
+   - **Time limit:** the run is ended after that many minutes.
+3. It checks every 20 seconds; due schedules run one at a time. **Run now** runs one straight away. A schedule missed while the computer was off runs once when the Scheduler is next running.
+4. **History** lists every run with its result; double-click one to see its bot log.
+
+Notes: the game must not already be logged in to the same account when a run starts. The computer must be on (not asleep) and the Scheduler running. Data, tokens and run logs are in `.haven-bot\scheduler\` in your user folder.
+
+**Scenario variables.** In a scenario step, `$NAME` is filled in by whoever runs it: `scenario name=Pumpkins AREA="Pumpkin field" MODE=quality` with the step `farm area=$AREA mode=$MODE`. Values with spaces go in quotes. A scenario run without a value it needs says which one is missing.
+
+**Bot settings.** Right-click a bot on the bot bar (or one that opens a Run box) for a form of its settings: area lists (areas with the bot's role first), choices like bulk/quality, yes/no boxes, numbers.
+
+### In-game schedules (the old way)
+In the bot menu's Schedule box, or with `:bot sched ...` (the client must stay logged in; no auto-login):
 
     every 60 harvest field=field storage=storage
     daily 06:30 harvest ; store
@@ -113,7 +130,6 @@ In the menu's Schedule box, or with `:bot sched ...`:
 - Schedules are saved and survive restarts.
 - A job that comes due while another is running waits for it to finish.
 - Each step is limited to 90 minutes, and is stopped if it does nothing for 5 minutes. Both limits are in `BotManager.steplimit` and `BotManager.stalllimit`.
-- The client must stay logged in. There is no auto-relogin.
 
 ## Pathfinding
 - **Obstacle data:** A* over the loaded map, using object hitboxes from the `obst` resource layer. Blocked tiles are listed in `Pathfinder.blocktiles`.

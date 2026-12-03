@@ -4,6 +4,23 @@ Everything built but not yet tried in the game. Tick a box when it works; if it 
 
 Many bots show what they are doing in the bot menu's **Now:** line and in the log; the expected log lines are quoted below.
 
+## Scheduler
+Start `Scheduler.bat` (in the `client` folder with MarioClient.exe).
+- [ ] The Scheduler window opens with Schedules, Accounts, History and Settings tabs; closing it leaves a tray icon (Open / Quit).
+- [ ] Accounts → Add → **Use a login saved in the client** lists your saved login and fills the user name and token.
+- [ ] Schedules → Add: choosing a bot shows its settings as a form; choosing a scenario with `$AREA`/`$MODE` steps shows a field for each; the Job line follows.
+- [ ] **Run now:** the game starts by itself, logs in, picks the character, runs the job, logs out and closes.
+- [ ] History shows the run as OK (or FAILED with why); double-clicking shows its bot log.
+- [ ] A schedule set a few minutes ahead (Every day at HH:MM) starts by itself on time.
+- [ ] Running it twice in a row works (the login token keeps working after the first run).
+- [ ] A wrong character name: the run ends after about 5 minutes with "couldn't log in or pick the character".
+- [ ] A scenario missing a variable value fails with "needs a value for AREA".
+
+## Bot settings forms
+- [ ] Right-clicking a bot on the bot bar opens its Run box as a form (e.g. Empty inventory: How = bulk/quality; Hand plow: Area list).
+- [ ] The area list puts areas with the bot's role first; the Job line updates as you change the form; Run starts it.
+- [ ] An area name with spaces works (it is put in quotes).
+
 ## Bot bar
 - [ ] A column of four steel buttons (Storage, Farming, Travel, Tools) at the left edge, halfway down.
 - [ ] Clicking a category opens a strip of its bots beside it; clicking it again closes it.
@@ -107,7 +124,7 @@ Options → Custom settings.
 - [ ] The roles menu (+) has a scroll bar when it doesn't fit, reaching every role down to Milk source; the scroll bar looks right in the steel style.
 - [ ] Folders, roles, and Put/Take items filled by dropping items work as before.
 
-## Scenarios
+## Scenarios (in game)
 - [ ] A scenario with two or three steps runs them in order (`scenario id=N`), stops at a failed step unless "keep going" is set.
 
 ## HUD (from the original list)
