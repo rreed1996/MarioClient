@@ -339,6 +339,22 @@ public class Stockpiles {
 	return(true);
     }
 
+    /** Waits until items of this kind stop leaving the inventory (at most 10 s). */
+    private void settlekind(String kn) {
+	int last = countkind(kn);
+	long still = System.currentTimeMillis(), end = still + 10000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(100);
+	    int n = countkind(kn);
+	    if(n != last) {
+		last = n;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 800) {
+		break;
+	    }
+	}
+    }
+
     /** Items of this exact kind in the main inventory and on the cursor. */
     private int countkind(String kn) {
 	int n = ctx.holding() ? 1 : 0;
@@ -532,8 +548,21 @@ public class Stockpiles {
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
 	if(made && (kn != null)) {
-	    ctx.sleep(500);
-	    ctx.log("Stockpiles: the new pile at %s took %d %s", spot, before - countkind(kn), shortname(kn));
+	    /* Shift+Ctrl placement keeps moving items in for a while after the
+	     * pile appears: wait until it stops. Moving on early made the next
+	     * fill count those items as its own ("put 25" into a pile that was
+	     * already full), and taught the bot a wrong "has room" look. */
+	    settlekind(kn);
+	    int left = countkind(kn);
+	    ctx.log("Stockpiles: the new pile at %s took %d %s", spot, before - left, shortname(kn));
+	    if(!quality && (left > 0)) {
+		/* Some of that kind stayed behind: it filled up. Don't walk back
+		 * to check it, and remember how a full one looks. */
+		for(Gob g : ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x))) {
+		    skip.add(g.id);
+		    FullLooks.learnfull(BotContext.resname(g), BotContext.marker(g));
+		}
+	    }
 	}
 	if(ctx.holding())
 	    putback();
