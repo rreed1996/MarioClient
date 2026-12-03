@@ -1,0 +1,69 @@
+# MarioClient: project guide for Claude Code
+
+A fork of the official Haven & Hearth client (upstream: github.com/dolda2000/hafen-client) with:
+- a bot framework,
+- a black and steel-grey "machine" UI theme,
+- a movable HUD.
+
+Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
+
+## Build and run
+- Build: `ant`. Downloads go to `lib/ext` over HTTPS; see `ext-lib-base` in `build.xml`.
+- Run: `java -jar bin/hafen.jar`, or double-click `Update.bat` (pulls, builds and launches; downloads Ant into `tools/` if missing).
+- Needs a Java 21 JDK. The jar manifest already carries the needed `--add-exports` flags.
+- Preferences (window and HUD positions, theme toggle) are Java Preferences under the `haven/hafen` node.
+
+## Owner's goals and preferences
+- **Unattended play.** Bots that farm, put items in designated areas, and raise quality over time, with scheduled runs while away.
+- **Look.** Black and steel-grey, machined: straight lines, bevels, rivets; no gold or swirls. The owner approved the current window, button, slider and checkbox styling.
+- **HUD.** Every HUD piece movable and saved. Positions must adapt to different screen resolutions; Nurgling's top-left pixel anchoring is the thing to avoid.
+- **Reference client.** Nurgling 2 (github.com/Katodiy/nurgling2) is the model. Use it for game facts and UX ideas only; don't copy its code or art.
+- **Never ask for or handle the owner's game password.**
+
+## Code map
+**UI theme** (all toggled by pref `ui-theme`, default on, applies after restart):
+- `src/haven/Theme.java`: palette, fonts, frame/rivet/plate drawing, generated close button.
+- Themed paths are in the stock classes:
+  - `Window.DefaultDeco`: `themed`, `drawtheme`;
+  - `Button`, `TextEntry`, `CheckBox`, `HSlider`: a `Theme.on` branch in each.
+- `src/haven/HudSkin.java`: recolors whitelisted `gfx/hud/...` artwork to a steel ramp at load time. Hooked in `Resource.Image`, keeping the original pixel format. Inventory slot colors are in `Inventory`'s static block.
+
+**Movable HUD** (when the theme is on):
+- `src/haven/HudModule.java`: draggable/resizable container. Position is saved as a fraction of free screen space in pref `hud-<id>` and flushed immediately.
+- `GameUI.buildhud()` creates the modules: minimap, mapbuttons, menugrid, mainbuttons, character, buffs, calendar, fight, belt.
+- The `HudCheck` / `HudRow` / `MainBar` / `MapBar` classes build the square steel buttons from cropped stock icons.
+- Edit mode: `GameUI.edithud()`; Ctrl+Shift+H; `:hud`; the Edit HUD buttons.
+- The stock HUD (Hidepanels) is still built when the theme is off.
+- Chat is not movable yet.
+
+**Bots** are in `src/haven/bot/`. See `BOT.md` for usage.
+- `BotManager`: jobs, watchdog, scheduler, recorder; `:bot` console command.
+- `BotWindow` / `AreaWindow`: the menus.
+- `BotContext`: the API scripts use.
+- `Locator`: persistent locations as grid ID + offset, resolved through the minimap's `MapFile.gridinfo`.
+- `Areas`: saved areas with roles (`crop:Carrot`, `seed:Carrot`, `trough`, `storage`) and put/take item lists, in `~/.haven-bot/areas.txt`.
+- `NavGraph` / `Recorder` / `Navigator`: the route graph, including doors and stairs. Portal edges save the exact clicked mesh/overlay.
+- `Pathfinder` / `Walker` / `Hitboxes`: A* with stuck recovery, moving-animal avoidance and learned hitboxes.
+- Scripts are in `scripts/`. `HarvestBot` plants the wrong way and is being replaced.
+
+**Game facts:** `CROPS.md` has crop stages, harvest results and planting mechanics. Planting: right-click the seed item, which gives an area-select cursor, then `sel` a rectangle; 5 seeds per tile.
+
+**Developer preview:** `-Dhaven.devhook=CLASS` calls `CLASS.install(UI)` at the login screen, to preview UI pieces without a server.
+
+## Verified in game by the owner
+- Going to a saved place.
+- Recording and replaying routes through house doors.
+
+Not yet verified in game: the steel HUD recolor, the movable HUD modules, the areas window, any farming.
+
+## Next steps (in the owner's order)
+1. Owner checks the new HUD in game: real minimap, menu grid, meters, buffs, calendar, hotbar and combat in their frames; minimap resize; button tooltips and hotkeys.
+2. Possibly: movable/resizable chat; restyle fonts and text colors for labels and chat.
+3. Bot menu redesign à la Nurgling: categories with icon buttons, a running-bot gear with a stop button, drag bots onto the belt.
+4. Areas window à la Nurgling: folders, role picker, take/put panes filled by dragging items, area names drawn on the ground.
+5. Per-crop farming bots: one shared engine plus a profile per crop from `CROPS.md`, using the area roles. Harvest by stage, clear weeds, collect byproducts to put-areas, plant via iact+sel with the best-quality seeds.
+
+## Conventions
+- Keep stock behavior intact when the theme is off; add themed branches instead of replacing code.
+- Build after every change (`ant`). Test pure logic offline where possible.
+- Commit to `bot` and push. Commit messages explain why.
