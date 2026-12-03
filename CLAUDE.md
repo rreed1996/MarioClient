@@ -83,7 +83,7 @@ How Nurgling does it (ideas only, no code taken), worth copying for exact counts
 - The steel HUD, movable/resizable modules (chat, map buttons on the minimap, vertical bars, extra hotbars), numeric meters and speed buttons.
 - The areas window, and `deposit` emptying the inventory into stockpiles (Entrails and Intestines areas): filling a partly full pile through its window, and placing new piles packed beside it, walking with the ghost up (`place`+Ctrl) and around piles.
 
-Not yet verified in game: `deposit` into containers and quality mode, any farming.
+Not yet verified in game: everything listed in `TESTING.md` (the owner's checklist). Add each new feature's checks there, and move items here when the owner confirms them.
 
 ## Next steps (in the owner's order)
 1. Owner checks the new HUD in game: real minimap, menu grid, meters, buffs, calendar, hotbar and combat in their frames; minimap resize; button tooltips and hotkeys.

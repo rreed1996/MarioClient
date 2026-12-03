@@ -1,0 +1,95 @@
+# In-game checks
+
+Everything built but not yet tried in the game. Tick a box when it works; if it doesn't, send the bot log (bot menu → **Copy log**) and say what you saw. Already confirmed things are listed in CLAUDE.md under "Verified in game by the owner".
+
+Many bots show what they are doing in the bot menu's **Now:** line and in the log; the expected log lines are quoted below.
+
+## Bot bar
+- [ ] A column of four steel buttons (Storage, Farming, Travel, Tools) at the left edge, halfway down.
+- [ ] Clicking a category opens a strip of its bots beside it; clicking it again closes it.
+- [ ] Hovering a bot shows its name and what it does.
+- [ ] Empty inventory starts at once; Hand plow opens a **Run** box with `plow area=AREA times=0`.
+- [ ] In the Run box, clicking an area name fills in AREA; Run (or Enter) starts the bot.
+- [ ] While a bot runs, a gold gear shows at the end of the bar; hovering it shows the job and what it's doing; clicking it stops the bot.
+- [ ] In Edit HUD mode (Ctrl+Shift+H) the bar can be dragged, and right-clicked to turn into a row.
+
+### Organize bots (Tools → Organize bots)
+- [ ] The window lays out properly: categories on the left, bots on the right, buttons and name/icon fields below each.
+- [ ] New category, rename (Name + Set), icon (◀ ▶), Up/Down and Delete all show on the bar straight away.
+- [ ] Deleting a category puts its bots under "Not on the bar"; Move to puts one back.
+- [ ] Bot Up/Down and Move to change the order and category on the bar.
+
+### Your own buttons
+- [ ] In a Run box, fill in the job (e.g. `plow area=field times=0`), name it, press **Add to bar**: a new button appears in the same category.
+- [ ] Clicking it runs the job straight away, without a Run box.
+- [ ] In Organize bots it shows as "(yours)" and can be renamed, re-iconed and deleted.
+
+### Bots on the hotbar
+- [ ] Dragging a bot from the bar's strip onto an empty hotbar slot (any of the three hotbars) shows its icon there.
+- [ ] Clicking the slot, or pressing its key, runs the bot.
+- [ ] Right-clicking the slot clears it.
+- [ ] Dropping a bot on a slot with a game action says "That hotbar slot is in use".
+- [ ] After relogging, the bot is still in its slot.
+
+## Belt as a line
+- [ ] The equipped belt shows as one line of slots above the hotbar; no box window opens for it (also not when hovering the belt in the equipment).
+- [ ] The slots match the belt's items; left-click picks up, dropping a held item puts it in that slot, right-click gives the item's menu, tooltips show.
+- [ ] In Edit HUD mode the line can be dragged and right-clicked to turn vertical.
+
+## Drinking (any bot)
+Run **Hand plow** to use up stamina, with milk in a flask or waterskin.
+- [ ] Below the "Drink below stamina" level the bot pauses: "stamina N%: drinking milk" (the log shows the liquid's name).
+- [ ] It drinks from a flask **in the belt**, not only in the inventory.
+- [ ] It stops drinking at the "Drink up to stamina" level (default 95%) and carries on: "Back to stamina …; carrying on".
+- [ ] With two part-full flasks: "That one is empty; moving on to the next", until the level is reached.
+- [ ] Energy: below "Drink milk below energy" it drinks milk until "Drink milk up to energy"; water is not used for energy.
+- [ ] It never drinks while holding an item on the cursor or with a pile ghost up.
+- [ ] **Milk source:** with an area of milk barrels given the Milk source role and empty flasks, it goes there ("Out of milk: getting more from …"), fills them ("Filled N container(s) with milk"), comes back and drinks.
+
+## Hand plow bot
+- [ ] `plow area=NAME` uses the game's Hand plow on the area, pass after pass, logging "stamina A% -> B%".
+- [ ] Stamina keeps dropping on already plowed ground (if not, say so).
+
+## Storage
+### Empty inventory into containers
+- [ ] Bulk: items go into the area's chests or cabinets in one Shift+Ctrl move per kind (a few seconds, not one by one).
+- [ ] Quality mode (`deposit mode=quality`): lowest quality first, best kept in the inventory.
+- [ ] A container with free squares but no room for a big (e.g. 2x2) item: "has N free square(s), but none of our items fits there", and the bot moves on.
+- [ ] A full container: "has no free squares; trying the next one", without trying an item.
+
+### Overflow, dumping zone, cut-offs
+- [ ] Items with no area of their own, or whose area is full, go to the nearest Overflow area's containers, then the next one when full.
+- [ ] Items on the dump list are dropped on the ground in the Dumping zone.
+- [ ] A dump-list quality cut-off (e.g. q10): copies below it are dumped even if they have an area; better copies are stored.
+
+### Barrels and fetch
+- [ ] Seeds and other bulk items are poured into the area's barrels before chests (bulk mode only).
+- [ ] `fetch item=NAME count=N` takes them from the nearest area that lists the item under Take: barrels, then containers, then stockpiles.
+- [ ] `fetch … mode=quality` skips barrels and takes the best from containers.
+
+### Full piles and containers by their look
+- [ ] After `calibrate`, full piles and full cabinets are skipped without walking over: "Skipping N pile(s) that look full", "Skipping N container(s) that look full".
+- [ ] A new pile of a calibrated kind is placed with Shift+Ctrl and the log says "the new pile at … took N".
+- [ ] A kind that isn't calibrated: the first new pile gets one item, is opened ("calibrating …: new pile holds 3/80"), then filled.
+
+### Calibrate
+- [ ] `calibrate reset=yes`: the pile cycle takes one item out of a full pile, puts it down alone in the Stockpile calibration zone, **takes it back out** (the one-item pile disappears) and **puts it back**: "put the item back into the stockpile-trash".
+- [ ] The container cycle empties the cabinet completely again; the log does not end with "some filling material is still in the metalcabinet".
+- [ ] The summary ends with both kinds "calibrated".
+
+## Display
+- [ ] Hidden houses: the outside door stays standing on the grey box and right-clicking it takes you in; opening and closing the door looks right.
+- [ ] Other house types keep their doors too; nothing else of the house stays visible (if it does, say which house).
+- [ ] Stairs, cellar doors and stairs, ladders, mine holes and gates stay visible when houses or walls are hidden.
+- [ ] With boxes shown, right-clicking a door through the house's yellow box works.
+- [ ] Hidden trees and boulders: their grey boxes can still be clicked (e.g. to chop).
+
+## Areas window
+- [ ] The roles menu (+) has a scroll bar when it doesn't fit, reaching every role down to Milk source; the scroll bar looks right in the steel style.
+- [ ] Folders, roles, and Put/Take items filled by dropping items work as before.
+
+## Scenarios
+- [ ] A scenario with two or three steps runs them in order (`scenario id=N`), stops at a failed step unless "keep going" is set.
+
+## HUD (from the original list)
+- [ ] Minimap, menu grid, meters, buffs, calendar, hotbar and combat view sit properly in their frames; the minimap can be resized; button tooltips and hotkeys work.
