@@ -290,7 +290,14 @@ public class HudModule extends Widget {
 
     /** Shows/hides with the HUD visibility toggle, remembering the user's own choice. */
     public void hudshow(boolean v) {
-	show(v && usershow);
+	show(v && usershow && enabled);
+    }
+
+    /* Optional modules (the extra hotbars) can be switched off entirely. */
+    public boolean enabled = true;
+    public void enable(boolean on) {
+	enabled = on;
+	show(on);
     }
 
     /* ---------------------------------------------------------------- */

@@ -353,7 +353,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public final boolean themedhud = Theme.on;
     public final List<HudModule> hudmods = new ArrayList<>();
-    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat;
+    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat, hbelt2, hbelt3;
     private Coord chatdefsz;
     private Widget charbox;
 
@@ -390,6 +390,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	hfight = hudmod("fight", "Combat", false, 1, 0, m -> Coord.of(sz.x - m.sz.x, 0));
 	hbelt = hudmod("belt", "Hotbar", false, 0.5, 1, m -> Coord.of(blpw + UI.scale(10), sz.y - m.sz.y - UI.scale(5)));
 	hbelt.set(beltwdg);
+	/* Extra hotbars, off until switched on in Edit HUD: by default to the
+	 * right of the main one, the third above the second. */
+	hbelt2 = hudmod("belt2", "Hotbar 2", false, 0.5, 1, m -> Coord.of(hbelt.c.x + hbelt.sz.x + gap, hbelt.c.y));
+	hbelt2.set(new ExtraBelt(2));
+	hbelt2.enable(Utils.getprefb("hud-belt2-on", false));
+	hbelt3 = hudmod("belt3", "Hotbar 3", false, 0.5, 1, m -> Coord.of(hbelt2.c.x, hbelt2.c.y - m.sz.y - gap));
+	hbelt3.set(new ExtraBelt(3));
+	hbelt3.enable(Utils.getprefb("hud-belt3-on", false));
 	/* Chat: by default just above the hotbar, right of the minimap. */
 	chatdefsz = Coord.of(UI.scale(480), UI.scale(Math.max(111, Utils.getprefi("chatsize", 111))));
 	hchat = hudmod("chat", "Chat", false, 0, 1, m -> Coord.of(hmap.c.x + hmap.sz.x + gap, hbelt.c.y - m.sz.y - gap))
@@ -431,6 +439,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	HudModule.editing = on;
 	if(on) {
 	    for(HudModule m : hudmods) {
+		if(!m.enabled)
+		    continue;
 		m.show();
 		m.raise();
 	    }
@@ -479,6 +489,17 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     }
     private int meterbottom = 0;
 
+    /** Switches extra hotbar n (2 or 3) on or off, and remembers it. */
+    private void setxbelt(int n, boolean on) {
+	HudModule m = (n == 2) ? hbelt2 : hbelt3;
+	if(m == null)
+	    return;
+	m.enable(on);
+	if(on)
+	    m.raise();
+	Utils.setprefb("hud-belt" + n + "-on", on);
+    }
+
     private class HudEditWnd extends Window {
 	HudEditWnd() {
 	    super(Coord.z, "Edit HUD", true);
@@ -487,6 +508,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    prev = add(new Label("Right-click the main buttons or the hotbar to turn them vertical or back."), prev.pos("bl").adds(0, 2));
 	    prev = add(new Label("Map buttons stay on the minimap's edges: drag them along or around a corner."), prev.pos("bl").adds(0, 2));
 	    prev = add(new Label("Positions adapt to any screen size."), prev.pos("bl").adds(0, 2));
+	    for(int n = 2; n <= 3; n++) {
+		final int bn = n;
+		HudModule m = (n == 2) ? hbelt2 : hbelt3;
+		CheckBox cb = new CheckBox(String.format("Show hotbar %d (%s+1 to 0, scroll it to change page)", n, (n == 2) ? "Shift" : "Ctrl"));
+		cb.a = (m != null) && m.enabled;
+		cb.changed(on -> setxbelt(bn, on));
+		prev = add(cb, prev.pos("bl").adds(0, (n == 2) ? 8 : 2));
+	    }
 	    Widget r = add(new Button(UI.scale(120), "Reset all", () -> resethud()), prev.pos("bl").adds(0, 10));
 	    add(new Button(UI.scale(120), "Done", () -> edithud(false)), r.pos("ur").adds(UI.scale(10), 0));
 	    pack();
@@ -2233,6 +2262,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	public boolean globtype(GlobKeyEvent ev) {
 	    if((ev.code < KeyEvent.VK_0) || (ev.code > KeyEvent.VK_9))
 		return(super.globtype(ev));
+	    /* Leave Shift/Ctrl+number to the extra hotbars while they are on. */
+	    if((((ev.mods & KeyMatch.S) != 0) && xbelton(2)) || (((ev.mods & KeyMatch.C) != 0) && xbelton(3)))
+		return(super.globtype(ev));
 	    int i = Utils.floormod(ev.code - KeyEvent.VK_0 - 1, 10);
 	    boolean M = (ev.mods & KeyMatch.M) != 0;
 	    if(M) {
@@ -2241,6 +2273,99 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		keyact(i + (curbelt * 12));
 	    }
 	    return(true);
+	}
+    }
+
+    /*
+     * MarioClient: up to two extra number hotbars (themed HUD). Each shows
+     * its own page of the same 144 server-side belt slots the main bar
+     * uses (12 pages of 12), so skills and items are dragged onto them,
+     * used and cleared exactly like on the main bar. Bar 2 answers to
+     * Shift+1..0 and bar 3 to Ctrl+1..0 by default (rebindable as
+     * "belt2/N" and "belt3/N"); the mouse wheel over a bar changes its page.
+     */
+    public static final KeyBinding[][] kb_xbelt = new KeyBinding[2][10];
+    static {
+	for(int b = 0; b < 2; b++) {
+	    for(int i = 0; i < 10; i++) {
+		int code = KeyEvent.VK_0 + ((i + 1) % 10);
+		kb_xbelt[b][i] = KeyBinding.get("belt" + (b + 2) + "/" + i, KeyMatch.forcode(code, (b == 0) ? KeyMatch.S : KeyMatch.C));
+	    }
+	}
+    }
+
+    /** Is extra hotbar n (2 or 3) switched on? */
+    private boolean xbelton(int n) {
+	HudModule m = (n == 2) ? hbelt2 : hbelt3;
+	return((m != null) && m.enabled);
+    }
+
+    public class ExtraBelt extends Belt {
+	public final int n;
+	public int page;
+
+	public ExtraBelt(int n) {
+	    super(tbeltsz());
+	    this.n = n;
+	    this.page = Utils.clip(Utils.getprefi("belt" + n + "-page", n - 1), 0, 11);
+	}
+
+	private Coord beltc(int i) {
+	    int a = TBELTM + UI.scale((36 * i) + (10 * (i / 5)));
+	    return(vertical ? Coord.of(TBELTM, a) : Coord.of(a, TBELTM));
+	}
+
+	public int beltslot(Coord c) {
+	    for(int i = 0; i < 10; i++) {
+		if(c.isect(beltc(i), invsq.sz()))
+		    return(i + (page * 12));
+	    }
+	    return(-1);
+	}
+
+	public void draw(GOut g) {
+	    Theme.panel(g, Coord.z, sz, Theme.BODY);
+	    for(int i = 0; i < 10; i++) {
+		int slot = i + (page * 12);
+		Coord c = beltc(i);
+		g.image(invsq, c);
+		try {
+		    if(belt[slot] != null)
+			belt[slot].draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
+		} catch(Loading e) {}
+		g.chcolor(Theme.TEXTDIM);
+		FastText.aprintf(g, c.add(invsq.sz().sub(UI.scale(2), 0)), 1, 1, "%d", (i + 1) % 10);
+		g.chcolor();
+	    }
+	    /* Page number in the top-left corner of the frame. */
+	    g.chcolor(Theme.TEXT);
+	    FastText.aprintf(g, Coord.of(Theme.BORDER + UI.scale(1), Theme.BORDER), 0, 0, "%d", page + 1);
+	    g.chcolor();
+	    super.draw(g);
+	}
+
+	public boolean mousewheel(MouseWheelEvent ev) {
+	    page = Utils.clip(page + ev.a, 0, 11);
+	    Utils.setprefi("belt" + n + "-page", page);
+	    return(true);
+	}
+
+	public Object tooltip(Coord c, Widget prev) {
+	    return(String.format("Hotbar %d, page %d. Scroll to change page. Keys: %s+1 to 0.",
+				 n, page + 1, (n == 2) ? "Shift" : "Ctrl"));
+	}
+
+	public boolean globtype(GlobKeyEvent ev) {
+	    if(xbelton(n)) {
+		KeyBinding[] keys = kb_xbelt[n - 2];
+		for(int i = 0; i < keys.length; i++) {
+		    if(keys[i].key().match(ev)) {
+			keyact(i + (page * 12));
+			return(true);
+		    }
+		}
+	    }
+	    return(super.globtype(ev));
 	}
     }
     

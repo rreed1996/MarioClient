@@ -30,7 +30,8 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **Movable HUD** (when the theme is on):
 - `src/haven/HudModule.java`: draggable/resizable container. Position is saved as a fraction of free screen space in pref `hud-<id>` and flushed immediately.
-- `GameUI.buildhud()` creates the modules: minimap, mapbuttons, menugrid, mainbuttons, character, buffs, calendar, fight, belt, chat.
+- `GameUI.buildhud()` creates the modules: minimap, mapbuttons, menugrid, mainbuttons, character, buffs, calendar, fight, belt, belt2, belt3, chat.
+- Extra hotbars (`GameUI.ExtraBelt`): off by default, switched on in the Edit HUD window (pref `hud-belt<N>-on`). Each shows its own page of the shared 144 belt slots (mouse wheel changes it, pref `belt<N>-page`); keys Shift+1..0 and Ctrl+1..0 (`kb_xbelt`), which `NKeyBelt` leaves alone while they are on.
 - The `HudCheck` / `HudRow` / `MainBar` / `MapBar` classes build the square steel buttons. Their icons are our own, drawn in code in `src/haven/HudIcons.java` (map bar 24px by default, main bar 30px).
 - Orientation: content implementing `HudModule.Orientable` (`HudRow`, `Belt`) can be turned vertical by right-clicking it in edit mode (pref `hud-<id>-vert`).
 - Map buttons are attached to the minimap (`HudModule.attach`): they slide along its edges and switch sides past a corner (pref `hud-mapbuttons-att` = side,fraction). They are resized by button size (`HudModule.rescalable`, pref `hud-mapbuttons-size`, 16-48px), which rebuilds `MapBar`; overlay toggles live in `GameUI.mapbarol` so they survive that.
