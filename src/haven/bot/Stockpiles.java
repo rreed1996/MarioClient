@@ -307,7 +307,9 @@ public class Stockpiles {
 	    return(false);
 	ctx.itemactgob(p, UI.MOD_SHIFT | UI.MOD_CTRL);
 	/* Wait for items to start going, then until they stop. */
-	ctx.waitfor(() -> countkind(kn) < before, 3000);
+	/* We stand next to it already, so items start moving quickly; a pile
+	 * that takes nothing (full, other kind) cost 4 s with a 3 s wait. */
+	ctx.waitfor(() -> countkind(kn) < before, 1500);
 	int last = countkind(kn);
 	long still = System.currentTimeMillis(), end = still + 8000;
 	while(System.currentTimeMillis() < end) {
@@ -524,9 +526,15 @@ public class Stockpiles {
 	    putback();
 	    return(false);
 	}
+	String kn = BotContext.itemname(w);
+	int before = (kn == null) ? 0 : countkind(kn);
 	ctx.place(spot, quality ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
+	if(made && (kn != null)) {
+	    ctx.sleep(500);
+	    ctx.log("Stockpiles: the new pile at %s took %d %s", spot, before - countkind(kn), shortname(kn));
+	}
 	if(ctx.holding())
 	    putback();
 	ISBox box = ctx.pilewnd();
