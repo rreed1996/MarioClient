@@ -38,6 +38,15 @@ How the owner raises quality by hand (the model for the quality routines):
 - Nurgling's quality mode plants small patches (default 1×4 tiles) from the very best seeds.
 - When putting items back, return crops before seeds. Otherwise "Carrot" tries to stack into "Carrot Seeds".
 
+**Quality routine for seed crops** (owner, flax as the example; design only, not built yet):
+1. Harvesting one quality tile gives **10-18 seeds, all of the same quality**.
+2. Take them to the container where quality seeds are kept and put them in **without stacking them onto any other seeds**: stacking averages the quality and can lose some.
+3. Look through the container for the **highest-quality** seeds. The best stack may be small, e.g. only 3 seeds, which is not enough for a tile (5 seeds).
+4. Take the best seeds and plant them on **one empty plowed tile** in the area designated for quality crops. From a stack of 18, 13 are left over, and these go back into the container. Over time a stack is used down to a remainder (e.g. 3) that can't plant a tile without help from another stack.
+5. Then the script **ends**: no new quality roll for that crop is possible for another 2-4 hours. The next run comes from the Scheduler.
+
+How Nurgling handles small stacks (from reading its `SeedCrop` quality mode): it takes the highest-quality seeds from the container and counts only whole fives per stack (a stack of 3 counts for nothing; 18 counts for 3 tiles). It plants each tile from a single stack that still has 5 or more. Stacks under 5 are skipped, never combined, so a top-quality stub of 3 just sits in the container.
+
 **Stamina.** Below about 35%, drink to about 90% (waterskins), refilling waterskins if needed.
 
 **Work pattern.** The field is worked in strips about 2–3 tiles wide, walking down one side and back up the other.
