@@ -113,7 +113,10 @@ public class FarmBot extends Bot {
 	    ctx.note("Storing the rest of the harvest");
 	    store(ctx, other);
 	}
-	ctx.log("Farm: harvested %d %s", harvested, crop.title);
+	if(harvested == 0)
+	    ctx.log("Farm: nothing ripe in %s; going straight to planting", area.name);
+	else
+	    ctx.log("Farm: harvested %d %s", harvested, crop.title);
 
 	/*
 	 * 6-9: replant, in as many trips as it takes (owner: a big field may
@@ -122,6 +125,16 @@ public class FarmBot extends Bot {
 	 * plant them, and repeat until the field is full or nothing more can
 	 * be fetched or planted.
 	 */
+	/* Never harvested (e.g. a freshly plowed, empty field; owner): the
+	 * crop's item from the areas' item lists, so it can be fetched from
+	 * storage and planted. */
+	if(item == null) {
+	    item = Crops.guessitem(crop, ctx.areas);
+	    if(item != null) {
+		Crops.learnitem(crop, item);
+		ctx.log("Farm: replanting %s with %s (from your areas' item lists)", crop.title, item);
+	    }
+	}
 	Set<String> it = (item == null) ? Collections.emptySet() : Collections.singleton(item);
 	int planted = 0;
 	for(int trip = 1; trip <= 50; trip++) {
@@ -133,7 +146,7 @@ public class FarmBot extends Bot {
 		break;
 	    }
 	    if(item == null)
-		throw(new IllegalStateException("Don't know which item to replant " + crop.title + " with yet: harvest it once, or give item=..."));
+		throw(new IllegalStateException("Don't know which item to replant " + crop.title + " with: put it in an area's Put or Take list (Bots > Areas), harvest it once, or give item=..."));
 	    int have = count(ctx, it);
 	    if(have < free) {
 		ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(item), free - have);

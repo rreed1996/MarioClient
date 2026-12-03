@@ -66,6 +66,31 @@ public class Crops {
 	return(null);
     }
 
+    /**
+     * The crop's item from the areas' Put and Take lists, for a crop never
+     * harvested yet (owner: a freshly plowed field is planted from storage):
+     * an entry whose name has every word of the crop's name ("Red Onion" ->
+     * red and onion), seeds left out. Null if none.
+     */
+    public static String guessitem(Crop c, Areas areas) {
+	String[] words = c.title.toLowerCase().split("\\s+");
+	for(Areas.Area a : areas.all()) {
+	    List<String> es = new ArrayList<>(a.put);
+	    es.addAll(a.take);
+	    for(String e : es) {
+		String p = Areas.itempat(e).toLowerCase();
+		if(p.isEmpty() || p.contains("seed"))
+		    continue;
+		boolean all = true;
+		for(String w : words)
+		    all &= p.contains(w);
+		if(all)
+		    return(Areas.itempat(e));
+	    }
+	}
+	return(null);
+    }
+
     public static synchronized void learnitem(Crop c, String item) {
 	List<String> out = new ArrayList<>();
 	for(String ln : Store.read(FILE)) {

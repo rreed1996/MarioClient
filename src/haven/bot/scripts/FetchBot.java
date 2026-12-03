@@ -9,7 +9,8 @@ import java.util.function.*;
  * fetch item=NAME count=N mode=bulk|quality
  *
  * Fetches an item into the main inventory from the nearest area whose
- * "Take" list includes it: from that area's barrels first, then its
+ * "Take" list includes it (or, if none does, the nearest area that stores
+ * it under "Put"): from that area's barrels first, then its
  * containers (chests and the like), then its stockpiles, until it has
  * count of them or the inventory is full. Without count (or count=0) it
  * takes as many as fit. NAME is part of the item's name or resource,
@@ -34,21 +35,27 @@ public class FetchBot extends Bot {
 	} catch(Loading l) {
 	    here = null;
 	}
-	for(Areas.Area a : ctx.areas.all()) {
-	    for(String e : a.take) {
-		String p = Areas.itempat(e).toLowerCase();
-		if(p.isEmpty() || !(p.contains(q) || q.contains(p.substring(p.lastIndexOf('/') + 1))))
-		    continue;
-		double d = (here == null) ? 0 : ctx.lc.dist(here, a.center());
-		if(d < bd) {
-		    bd = d;
-		    from = a;
-		    pat = p;
+	/* Areas listing it under Take first; if none, the area it is stored in
+	 * (Put): owner, e.g. farming fetches its seed crop from storage. */
+	for(int pass = 0; (pass < 2) && (from == null); pass++) {
+	    for(Areas.Area a : ctx.areas.all()) {
+		for(String e : (pass == 0) ? a.take : a.put) {
+		    String p = Areas.itempat(e).toLowerCase();
+		    if(p.isEmpty() || !(p.contains(q) || q.contains(p.substring(p.lastIndexOf('/') + 1))))
+			continue;
+		    double d = (here == null) ? 0 : ctx.lc.dist(here, a.center());
+		    if(d < bd) {
+			bd = d;
+			from = a;
+			pat = p;
+		    }
 		}
 	    }
+	    if((pass == 0) && (from == null))
+		ctx.note("No area lists %s under Take; looking for where it is stored (Put)", q);
 	}
 	if(from == null)
-	    throw(new IllegalStateException("No area lists \"" + q + "\" under Take. Add it to an area's Take panel in Bots > Areas."));
+	    throw(new IllegalStateException("No area lists \"" + q + "\" under Take or Put. Add it to an area's Take or Put panel in Bots > Areas."));
 	String fpat = pat.substring(pat.lastIndexOf('/') + 1);
 	/* What we want, as a test on resource names: works for items and for what a pile holds. */
 	/* Both must match: "flax" with a Take entry for flax seeds means the seeds, not the fibres. */

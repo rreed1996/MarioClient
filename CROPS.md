@@ -53,6 +53,8 @@ Bulk routine for this group (owner), done by the `farm` bot:
 6. Fetch only what is still missing, as many as there are (if there is nothing to fetch, plant what is carried).
 7. Replant (right-click the item, select the area; 1 per tile). If the field needs more than the inventory holds, repeat 5-7 in trips until every plowed tile is planted (owner). Then store anything left over.
 
+A freshly plowed field with nothing planted (owner): nothing to harvest, so it goes straight to planting: it gets the crop's item from storage (an area listing it under Take, or else the area storing it under Put), as many as are needed or as many as there are, and plants them. If the crop was never harvested, its item is found in the areas' Put/Take lists by the crop's name.
+
 Quality routine: to be described by the owner.
 
 **Owner's decision:** harvested crops are never dropped on the ground. They are carried to storage when the inventory is close to full (5 free squares left), and harvesting continues afterwards. This applies to every group.
