@@ -76,7 +76,7 @@ Needs: a field area with a Crop role named after the crop (e.g. "Red Onion"), a 
 - [ ] After the harvest: "N tiles to replant (trip 1); fetching up to N …", it fetches and replants the field (right-click, area).
 - [ ] A field bigger than the inventory holds: it goes back for more ("trip 2", "trip 3"…) until "the field is fully planted".
 - [ ] A plowed field with only one plant: it harvests it and replants all the onions it got ("… carried"), even with nothing to fetch; running it again plants more.
-- [ ] A freshly plowed field with nothing planted: "nothing ripe …; going straight to planting", then it fetches onions from your storage area and plants them (also before the crop was ever harvested, if the onion is in an area's Put or Take list).
+- [x] A freshly plowed field with nothing planted: "nothing ripe …; going straight to planting", then it fetches onions from your storage area and plants them (also before the crop was ever harvested, if the onion is in an area's Put or Take list).
 - [ ] Leftovers are stored; the log ends "Farm: replanted N tiles".
 - [ ] A crop-role name the bot doesn't know gives a clear message listing the crops it knows.
 
