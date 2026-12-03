@@ -121,26 +121,83 @@ public class StoreBot extends Bot {
 		continue;
 	    }
 	    FullLooks.learnroom(rn, mk);
-	    for(WItem w : todo.subList(1, todo.size())) {
-		if(ctx.freeslots(inv) == 0)
-		    break;
-		ctx.transfer(w);
-		ctx.sleep(120);
+	    if(order == null) {
+		/* Bulk: Shift+Ctrl-click one item per kind, which moves all of
+		 * that kind at once (one item at a time took ~14 s for 42). Only
+		 * for kinds whose every copy is to be stored, so it can't carry
+		 * along copies the job leaves out (e.g. below a dump cut-off). */
+		Set<String> done = new HashSet<>();
+		for(WItem w : todo.subList(1, todo.size())) {
+		    String nm = BotContext.itemname(w);
+		    if((nm == null) || done.contains(nm))
+			continue;
+		    if(ctx.freeslots(inv) == 0)
+			break;
+		    done.add(nm);
+		    boolean allofit = true;
+		    for(WItem o : ctx.items(ctx.maininv())) {
+			if(nm.equals(BotContext.itemname(o)) && !what.test(o)) {
+			    allofit = false;
+			    break;
+			}
+		    }
+		    if(allofit) {
+			ctx.transferall(w);
+			settle(ctx, what);
+		    } else {
+			for(WItem o : ctx.items(ctx.maininv())) {
+			    if(nm.equals(BotContext.itemname(o)) && what.test(o)) {
+				if(ctx.freeslots(inv) == 0)
+				    break;
+				ctx.transfer(o);
+				ctx.sleep(120);
+			    }
+			}
+		    }
+		}
+	    } else {
+		for(WItem w : todo.subList(1, todo.size())) {
+		    if(ctx.freeslots(inv) == 0)
+			break;
+		    ctx.transfer(w);
+		    ctx.sleep(120);
+		}
 	    }
 	    ctx.sleep(400);
-	    int left = 0;
-	    for(WItem w : ctx.items(ctx.maininv()))
-		if(what.test(w)) left++;
-	    /* Full, or it took nothing (free squares but our items don't fit, or
-	     * it won't take them): don't come back to it this run. Without this
-	     * a container with a free square but no room kept being retried. */
-	    if((ctx.freeslots(inv) == 0) || (left >= todo.size())) {
+	    int left = count(ctx, what);
+	    boolean nofree = (ctx.freeslots(inv) == 0);
+	    /* Every item was tried, so anything left didn't fit: don't come back
+	     * to this container this run (it used to be walked to and reopened
+	     * just to find that out). */
+	    if(nofree || (left > 0)) {
 		full.add(c.id);
 		if(left >= todo.size())
 		    ctx.log("The container at %s took nothing; trying the next one", c.rc);
+		else if(left > 0)
+		    ctx.note("The container at %s is full now; trying the next one", c.rc);
 	    }
 	    ctx.closewindow(inv);
 	    ctx.sleep(300);
+	    /* Filled to the last square: remember how it looks now (its look
+	     * changes as it fills), so the next run skips it without opening. */
+	    if(nofree)
+		FullLooks.learnfull(rn, BotContext.marker(c));
+	}
+    }
+
+    /** Waits until items stop leaving the inventory (at most 5 s). */
+    private static void settle(BotContext ctx, Predicate<WItem> what) {
+	int last = count(ctx, what);
+	long still = System.currentTimeMillis(), end = still + 5000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(150);
+	    int n = count(ctx, what);
+	    if(n != last) {
+		last = n;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 600) {
+		break;
+	    }
 	}
     }
 

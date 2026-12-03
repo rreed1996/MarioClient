@@ -693,6 +693,11 @@ public class BotContext {
 	touch(); synchronized(ui) {w.item.wdgmsg("transfer", Coord.z);}
     }
 
+    /** Shift+Ctrl-click: moves every item of this kind to the other open inventory, as far as they fit. */
+    public void transferall(WItem w) {
+	touch(); synchronized(ui) {w.item.wdgmsg("transfer", Coord.z, -1);}
+    }
+
     /** Ctrl-click: drops the item on the ground. */
     public void drop(WItem w) {
 	touch(); synchronized(ui) {w.item.wdgmsg("drop", Coord.z);}

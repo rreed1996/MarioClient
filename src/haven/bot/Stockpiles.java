@@ -243,10 +243,17 @@ public class Stockpiles {
 	}
 	int added = box.count - start;
 	ctx.log("Stockpiles: put %d %s in the pile at %s", Math.max(added, 0), shortname(k), p.rc);
+	boolean filled = (box.capacity > 0) && (box.count >= box.capacity);
 	ISBox w = ctx.pilewnd();
 	if(w != null)
 	    ctx.closewindow(w);
 	ctx.sleep(300);
+	if(filled) {
+	    /* We just saw it fill up: don't walk back to check it, and
+	     * remember how a full pile of this kind looks. */
+	    skip.add(p.id);
+	    FullLooks.learnfull(prn, BotContext.marker(p));
+	}
 	return(true);
     }
 
