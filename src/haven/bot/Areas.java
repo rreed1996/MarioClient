@@ -29,6 +29,30 @@ import java.util.*;
 public class Areas {
     public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water");
 
+    /*
+     * Put/take entries are an item name pattern (or resource path), and
+     * optionally "|pile" when the item is kept in stockpiles in the area
+     * rather than in containers (the default; every item fits in one).
+     */
+    public static final String CONTAINER = "container", STOCKPILE = "stockpile";
+
+    /** The item name pattern of an entry, without its storage mode. */
+    public static String itempat(String entry) {
+	int i = entry.indexOf('|');
+	return((i < 0) ? entry : entry.substring(0, i));
+    }
+
+    /** CONTAINER or STOCKPILE. */
+    public static String storemode(String entry) {
+	int i = entry.indexOf('|');
+	return(((i >= 0) && entry.substring(i + 1).equals("pile")) ? STOCKPILE : CONTAINER);
+    }
+
+    /** The entry with its storage mode set. */
+    public static String withmode(String entry, String mode) {
+	return(itempat(entry) + (STOCKPILE.equals(mode) ? "|pile" : ""));
+    }
+
     public static class Area {
 	public final int id;
 	public String name;
@@ -72,23 +96,50 @@ public class Areas {
 	    return(false);
 	}
 
-	static boolean matches(List<String> list, String item) {
+	/** The entry in list matching item, or null. */
+	static String entryfor(List<String> list, String item) {
 	    String il = item.toLowerCase();
-	    for(String p : list) {
+	    for(String e : list) {
+		String p = itempat(e);
 		if(!p.isEmpty() && il.contains(p.toLowerCase()))
-		    return(true);
+		    return(e);
 	    }
-	    return(false);
+	    return(null);
+	}
+
+	static boolean matches(List<String> list, String item) {
+	    return(entryfor(list, item) != null);
 	}
 
 	public boolean puts(String item) {return(matches(put, item));}
 	public boolean takes(String item) {return(matches(take, item));}
 
+	/** How item is kept here when bringing it (CONTAINER or STOCKPILE), or null if it doesn't go here. */
+	public String putmode(String item) {
+	    String e = entryfor(put, item);
+	    return((e == null) ? null : storemode(e));
+	}
+
+	/** How item is kept here when fetching it (CONTAINER or STOCKPILE), or null if it isn't fetched here. */
+	public String takemode(String item) {
+	    String e = entryfor(take, item);
+	    return((e == null) ? null : storemode(e));
+	}
+
+	private static String pretty(List<String> l) {
+	    List<String> out = new ArrayList<>();
+	    for(String e : l) {
+		String p = itempat(e);
+		out.add(p.substring(p.lastIndexOf('/') + 1) + (STOCKPILE.equals(storemode(e)) ? " (stockpile)" : ""));
+	    }
+	    return(String.join(", ", out));
+	}
+
 	public String describe() {
 	    StringBuilder b = new StringBuilder(String.format("%s %dx%d", name, sz.x, sz.y));
 	    if(!specs.isEmpty()) b.append(" [").append(String.join(", ", specs)).append("]");
-	    if(!put.isEmpty()) b.append(" put: ").append(String.join(", ", put));
-	    if(!take.isEmpty()) b.append(" take: ").append(String.join(", ", take));
+	    if(!put.isEmpty()) b.append(" put: ").append(pretty(put));
+	    if(!take.isEmpty()) b.append(" take: ").append(pretty(take));
 	    return(b.toString());
 	}
     }

@@ -601,8 +601,9 @@ public class AreaWindow extends Window {
 
 	ItemView(String entry) {
 	    this.entry = entry;
-	    this.res = entry.contains("/") ? Resource.remote().load(entry) : null;
-	    this.name = entry.substring(entry.lastIndexOf('/') + 1);
+	    String p = Areas.itempat(entry);
+	    this.res = p.contains("/") ? Resource.remote().load(p) : null;
+	    this.name = p.substring(p.lastIndexOf('/') + 1);
 	}
 
 	/** Loads the icon and proper name when the resource is ready. */
@@ -650,7 +651,7 @@ public class AreaWindow extends Window {
 	}
 
 	private ItemView view(String e) {
-	    return(views.computeIfAbsent(e, ItemView::new));
+	    return(views.computeIfAbsent(Areas.itempat(e), ItemView::new));
 	}
 
 	private int cols() {
@@ -675,7 +676,7 @@ public class AreaWindow extends Window {
 	    if(entry.isEmpty())
 		return;
 	    for(String s : items) {
-		if(s.equalsIgnoreCase(entry))
+		if(Areas.itempat(s).equalsIgnoreCase(entry))
 		    return;
 	    }
 	    boolean first = a.put.isEmpty() && a.take.isEmpty();
@@ -715,6 +716,8 @@ public class AreaWindow extends Window {
 		    Tex t = text(dimf, ab, Theme.TEXT);
 		    g.image(t, c.add((CS - t.sz().x) / 2, (CS - t.sz().y) / 2));
 		}
+		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
+		badge(g, c.add(0, CS - BS), pile, (i == hov) && onbadge(i, mc));
 		if(i == hov) {
 		    g.chcolor(255, 255, 255, 30);
 		    g.frect(c, Coord.of(CS, CS));
@@ -742,12 +745,47 @@ public class AreaWindow extends Window {
 	    if(super.mousedown(ev))
 		return(true);
 	    int i = cellat(ev.c);
+	    if((i >= 0) && (ev.b == 1) && onbadge(i, ev.c)) {
+		/* Switch between containers and a stockpile. */
+		String e = items.get(i);
+		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(e));
+		items.set(i, Areas.withmode(e, pile ? Areas.CONTAINER : Areas.STOCKPILE));
+		areas.save();
+		return(true);
+	    }
 	    if((i >= 0) && ((ev.b == 3) || ((ev.b == 1) && (ev.c.x >= cellc(i).x + CS - UI.scale(12)) && (ev.c.y <= cellc(i).y + UI.scale(12))))) {
 		items.remove(i);
 		areas.save();
 		return(true);
 	    }
 	    return(true);
+	}
+
+	final int BS = UI.scale(14);
+
+	private boolean onbadge(int i, Coord c) {
+	    Coord cc = cellc(i);
+	    return((c.x < cc.x + BS) && (c.y >= cc.y + CS - BS));
+	}
+
+	/** Storage badge: a box (containers) or a heap (stockpile). */
+	private void badge(GOut g, Coord c, boolean pile, boolean hot) {
+	    g.chcolor(0, 0, 0, 200);
+	    g.frect(c, Coord.of(BS, BS));
+	    g.chcolor(hot ? Color.WHITE : (pile ? new Color(230, 190, 90) : new Color(150, 190, 235)));
+	    int m = UI.scale(3), s = BS - 2 * m;
+	    if(pile) {
+		/* Three stacked logs, narrowing upward. */
+		int h = Math.max(2, s / 3);
+		g.frect(c.add(m, m + 2 * h), Coord.of(s, h - 1));
+		g.frect(c.add(m + h / 2, m + h), Coord.of(s - h, h - 1));
+		g.frect(c.add(m + h, m), Coord.of(Math.max(1, s - 2 * h), h - 1));
+	    } else {
+		/* A box with a lid line. */
+		g.rect(c.add(m, m), Coord.of(s, s));
+		g.line(c.add(m, m + s / 3), c.add(m + s - 1, m + s / 3), 1);
+	    }
+	    g.chcolor();
 	}
 
 	/* Drop an item held on the cursor here to add it. */
@@ -765,10 +803,14 @@ public class AreaWindow extends Window {
 
 	public Object tooltip(Coord c, Widget prev) {
 	    int i = cellat(c);
-	    if(i >= 0)
-		return(view(items.get(i)).name + " - right-click or click the x to remove");
+	    if(i >= 0) {
+		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
+		if(onbadge(i, c))
+		    return(pile ? "Kept in a stockpile - click to use containers instead" : "Kept in containers - click to use a stockpile instead");
+		return(view(items.get(i)).name + (pile ? " (stockpile)" : " (containers)") + " - right-click or click the x to remove");
+	    }
 	    if(c.y < TOP)
-		return(tip);
+		return(tip + ". The corner icon of each item switches it between containers (box) and a stockpile (heap).");
 	    return(super.tooltip(c, prev));
 	}
     }
