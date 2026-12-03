@@ -86,7 +86,7 @@ public class CalibrateBot extends Bot {
 	    ctx.log("  nothing (no piles or containers in the storage areas)");
 	for(String s : sum)
 	    ctx.log("  %s", s);
-	ctx.log("Kinds not calibrated yet need one full and one not-full object seen; piles calibrate themselves when deposit makes a new one.");
+	ctx.log("A kind is calibrated once a completely empty one and a completely full one have been seen, looking different. Until then its objects are always opened. Piles get their empty look when deposit makes a new one.");
     }
 
     private static String key(Gob g, boolean quick) {
