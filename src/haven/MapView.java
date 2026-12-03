@@ -2174,7 +2174,45 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    if(selection.tt != null)
 		return(selection.tt);
 	}
+	/* MarioClient "Show internal names": the object under the mouse, by
+	 * its resource name and stage/marker, from a hit-test run a few times
+	 * a second as the mouse moves (owner: name things for the bots). */
+	if(GobView.devnames) {
+	    double now = Utils.rtime();
+	    if(((devtc == null) || !devtc.equals(c)) && (now - devlast > 0.2)) {
+		devlast = now;
+		devtc = c;
+		new Hittest(c) {
+		    protected void hit(Coord pc, Coord2d mc, ClickData inf) {
+			Gob g = null;
+			if((inf != null) && (inf.ci instanceof Gob.GobClick))
+			    g = ((Gob.GobClick)inf.ci).gob;
+			devtip = (g == null) ? null : devtext(g);
+		    }
+		    protected void nohit(Coord pc) {devtip = null;}
+		}.run();
+	    }
+	    if(devtip != null)
+		return(devtip);
+	}
 	return(super.tooltip(c, prev));
+    }
+
+    private double devlast = 0;
+    private Coord devtc = null;
+    private volatile Object devtip = null;
+
+    private static Object devtext(Gob g) {
+	String res = GobView.resname(g);
+	if(res == null)
+	    return(null);
+	long m = -1;
+	ResDrawable d = g.getattr(ResDrawable.class);
+	if(d != null) {
+	    MessageBuf b = d.sdt();
+	    m = b.eom() ? -1 : b.uint8();
+	}
+	return(Text.render(res + ((m >= 0) ? ("   stage/marker " + m) : ""), new java.awt.Color(170, 200, 255)).tex());
     }
 
     public class GrabXL implements Grabber {

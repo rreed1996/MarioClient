@@ -59,6 +59,13 @@ public class WItem extends Widget implements DTarget {
 	    this.info = info;
 	    if(img == null)
 		throw(new Loading());
+	    /* MarioClient: "Show internal names" adds the item's resource name. */
+	    if(GobView.devnames) {
+		try {
+		    img = ItemInfo.catimgs(UI.scale(2), img, Text.render(item.resource().name, new java.awt.Color(170, 200, 255)).img);
+		} catch(Loading l) {
+		}
+	    }
 	    tex = new TexI(img);
 	}
 

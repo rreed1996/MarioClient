@@ -129,6 +129,10 @@ Options → Custom settings.
 - [ ] "Simple crops": after walking away and back, each crop is a single plant in the middle of its tile; fields look much lighter.
 - [ ] The game runs smoother over big fields with Simple crops on.
 
+## Show internal names
+- [ ] Options → Custom settings → "Show internal names": hovering an item shows its internal name (e.g. gfx/invobjs/whiteonion) under its normal tooltip.
+- [ ] Hovering a plant, chest or pile in the world shows its internal name and stage/marker number.
+
 ## Display
 - [ ] Hidden houses: the outside door stays standing on the grey box and right-clicking it takes you in; opening and closing the door looks right.
 - [ ] Other house types keep their doors too; nothing else of the house stays visible (if it does, say which house).
