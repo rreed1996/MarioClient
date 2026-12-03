@@ -128,7 +128,7 @@ Columns:
 From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game before our bots rely on it.
 - **Quality is averaged in a barrel** (from the owner): seeds poured in take on the average quality of everything in the barrel. So barrels are for bulk only, never when quality matters; Nurgling's quality farmers (`*FarmerQ`) keep their seeds in containers in a "seed Q" area and never use barrels. Our `deposit mode=quality` and `fetch mode=quality` leave barrels alone.
 - A barrel holds **one kind** of bulk item, e.g. seeds. Its window is titled **"Barrel"** and shows the contents as text like "1234 seeds of Flax" (note: "seeds of Flax", not "Flax Seeds").
-- **Put in:** hold the seeds and item-act on the barrel (right-click it): with **Shift** the held stack is poured in; with **Shift+Ctrl** every matching stack in the inventory is poured in at once. An empty barrel is started with a Shift item-act first.
+- **Put in:** hold one seed stack and **Shift+Ctrl** right-click the barrel: every stack of that seed in the inventory goes in at once (owner). (Nurgling also uses Shift alone, which pours just the held stack.)
 - Nurgling stops filling a barrel at **9000**, so the usual capacity is a little above that.
 - **Take out:** open the barrel's window and use its take button.
 - Seed stacks carry an amount (the number of seeds), not a count of items, so how much fits is measured in seeds.

@@ -109,33 +109,42 @@ public class Barrels {
 	    final String k = kind;
 	    Predicate<WItem> same = w -> k.equals(BotContext.itemname(w)) && what.test(w);
 	    int before = matching(ctx, same).size();
-	    /* The held stack first (Shift), which also starts an empty barrel... */
+	    /* Hold one stack and Shift+Ctrl right-click the barrel: that pours
+	     * every stack of that kind in at once (owner, for seeds). */
 	    ctx.take(todo.get(0));
 	    if(!ctx.waitfor(ctx::holding, 3000))
 		continue;
-	    ctx.itemactgob(b, UI.MOD_SHIFT);
-	    if(!ctx.waitfor(() -> !ctx.holding(), 3000)) {
+	    ctx.itemactgob(b, UI.MOD_SHIFT | UI.MOD_CTRL);
+	    ctx.waitfor(() -> !ctx.holding(), 3000);
+	    settle(ctx, same);
+	    if(ctx.holding()) {
+		/* Full, or it holds something else: what didn't go in goes back. */
 		ctx.putback();
 		refused.add(b.id + " " + kind);
 		continue;
 	    }
-	    /* ...then everything else of the same kind (Shift+Ctrl). */
-	    List<WItem> rest = matching(ctx, same);
-	    if(!rest.isEmpty()) {
-		ctx.take(rest.get(0));
-		if(ctx.waitfor(ctx::holding, 3000)) {
-		    ctx.itemactgob(b, UI.MOD_SHIFT | UI.MOD_CTRL);
-		    ctx.waitfor(() -> !ctx.holding(), 3000);
-		    ctx.sleep(500);
-		    if(ctx.holding()) {
-			/* Full: what didn't fit goes back. */
-			ctx.putback();
-			refused.add(b.id + " " + kind);
-		    }
-		}
-	    }
+	    /* Judge only once the pouring is over: checked too early, stacks
+	     * still on their way in looked refused, and the last ones were left
+	     * in the inventory (owner's flax run). */
+	    settle(ctx, same);
 	    if(matching(ctx, same).size() >= before)
 		refused.add(b.id + " " + kind);
+	}
+    }
+
+    /** Waits until the number of matching items stops changing (at most 6 s). */
+    private static void settle(BotContext ctx, Predicate<WItem> what) {
+	int last = matching(ctx, what).size();
+	long still = System.currentTimeMillis(), end = still + 6000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(150);
+	    int n = matching(ctx, what).size();
+	    if(n != last) {
+		last = n;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 800) {
+		break;
+	    }
 	}
     }
 

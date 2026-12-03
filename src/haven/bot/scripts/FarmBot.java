@@ -194,11 +194,6 @@ public class FarmBot extends Bot {
 	}
 	Set<String> it = (item == null) ? Collections.emptySet() : Collections.singleton(item);
 
-	/* Seed crops drop an item on the ground (straw, fibres...): picked up
-	 * and stored before planting (owner: valuable; either order works). */
-	if(crop.ground != null)
-	    collect(ctx, area, crop);
-
 	int per = crop.pertile;
 	int planted = 0;
 	for(int trip = 1; trip <= 50; trip++) {
@@ -265,6 +260,13 @@ public class FarmBot extends Bot {
 	/* Whatever is left goes back. */
 	if(!it.isEmpty() && (count(ctx, it) > 0))
 	    store(ctx, it);
+
+	/* Seed crops drop an item on the ground (straw, fibres...): picked up
+	 * and stored last (owner: valuable, either order works), once the
+	 * seeds kept for replanting are planted or stored: before that the
+	 * inventory was too full to pick anything up. */
+	if(crop.ground != null)
+	    collect(ctx, area, crop);
     }
 
     /**
