@@ -85,11 +85,12 @@ Needs: a field area with a Crop role named after the crop (e.g. "Red Onion"), an
 
 ## Farming: wheat, barley, millet, flax, pipeweed (bulk)
 Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put list has the seeds (barrels or containers), and an area whose Put list has the straw / fibres (stockpiles or containers).
-- [ ] It harvests the ripe plants; the seeds go into the inventory and the log remembers them ("Wheat gives gfx/invobjs/seed-…").
-- [ ] At 5 free squares the seeds go to storage (barrels first, all stacks poured with one Shift+Ctrl right-click) and it comes back; at the end no seed stacks are left over.
-- [ ] After replanting and storing the leftover seeds: "Picking up … from the field", then "picked up N item(s) from the field (straw)", and they are stored.
-- [ ] Replanting: "N tiles to replant … fetching up to N×5 more", seeds taken from a barrel (Take, 50 at a time), and it plants pass after pass (a 50-seed stack plants 10 tiles) until "the field is fully planted".
-- [ ] Pipeweed: it picks up the fresh tobacco leaves (gfx/terobjs/items/tobacco-fresh) it dropped.
+- [x] It harvests the ripe plants; the seeds go into the inventory and the log remembers them ("Wheat gives gfx/invobjs/seed-…").
+- [x] At 5 free squares the seeds go to storage (barrels first, all stacks poured with one Shift+Ctrl right-click) and it comes back; at the end no seed stacks are left over.
+- [x] After replanting and storing the leftover seeds: "Picking up … from the field", then "picked up N item(s) from the field (straw)", and they are stored.
+- [x] Replanting: "N tiles to replant … fetching up to N×5 more", seeds taken from a barrel (Take, 50 at a time), and it plants pass after pass (a 50-seed stack plants 10 tiles) until "the field is fully planted".
+- [ ] Pipeweed (not yet: no ripe pipeweed): it picks up the fresh tobacco leaves (gfx/terobjs/items/tobacco-fresh) it dropped.
+- [ ] A new fibre or straw pile placed with the character standing clear of it (or, if the game refuses the spot, the ghost cancelled and the item put back, no hang). Not yet seen: so far the fibres fitted in existing piles.
 
 ## Storage
 ### Empty inventory into containers
