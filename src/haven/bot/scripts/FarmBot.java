@@ -193,9 +193,20 @@ public class FarmBot extends Bot {
 	    ctx.note("Replanting %d of %d tiles (trip %d)", Math.min(have, free), free, trip);
 	    /* Harvested onions come as a stack; Shift+right-click on a single
 	     * one inside it gives the planting cursor (owner), then the area. */
-	    ctx.iactshift(BotContext.single(w));
-	    if(!ctx.selectarea(tiles))
-		throw(new IllegalStateException("Planting didn't ask for an area (Shift+right-click on a single " + short_(item) + " should)"));
+	    /* The owner's way first (a single one from the stack); if no
+	     * planting cursor comes, Nurgling's (Shift+right-click on the
+	     * inventory item itself). Then the area, with Shift as Nurgling
+	     * sends it. */
+	    GItem one = BotContext.single(w);
+	    ctx.iactshift(one);
+	    boolean ok = ctx.selectarea(tiles, UI.MOD_SHIFT, 3000);
+	    if(!ok && (one != w.item)) {
+		ctx.log("Farm: no planting cursor from a single %s; trying the stack itself", short_(item));
+		ctx.iactshift(w.item);
+		ok = ctx.selectarea(tiles, UI.MOD_SHIFT, 3000);
+	    }
+	    if(!ok)
+		throw(new IllegalStateException("Planting didn't start: no planting cursor after Shift+right-clicking " + short_(item)));
 	    ctx.sleep(1500);
 	    ctx.waitquiet(3000, 20 * 60 * 1000);
 	    int done = have - count(ctx, it);

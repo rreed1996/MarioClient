@@ -552,10 +552,32 @@ public class BotContext {
 
     /** Answers the map's area-select cursor (after an action like Hand plow) with tile area a. */
     public boolean selectarea(Area a) {
-	if(!waitfor(() -> gui.map.selecting(), 3000))
+	return(selectarea(a, 0, 3000));
+    }
+
+    /**
+     * Answers an area-select step with tile area a (mods: e.g. UI.MOD_SHIFT,
+     * as Nurgling plants with). Planting may only change the cursor (to
+     * "harvest") without a selection box, so either counts. False if
+     * neither shows within timeout ms.
+     */
+    public boolean selectarea(Area a, int mods, long timeout) {
+	if(!waitfor(() -> gui.map.selecting() || areacursor(), timeout))
 	    return(false);
-	mapmsg("sel", a.ul, a.br.sub(1, 1), 0);
+	mapmsg("sel", a.ul, a.br.sub(1, 1), mods);
 	return(true);
+    }
+
+    /** Is the cursor the area cursor ("harvest", e.g. after right-clicking seeds to plant)? */
+    public boolean areacursor() {
+	for(Widget w : new Widget[] {gui.map, gui, ui.root}) {
+	    try {
+		if((w != null) && (w.cursor != null) && w.cursor.get().name.contains("harvest"))
+		    return(true);
+	    } catch(Loading l) {
+	    }
+	}
+	return(false);
     }
 
     /** Waits until the player has been idle (not moving, no progress bar) for quiet ms; false on timeout. */
