@@ -87,6 +87,15 @@ Options → Custom settings → **Item numbers (count and quality)**.
 - [ ] Unticking "Custom item numbers" brings back the game's own look.
 - [ ] Settings are kept after restarting the client.
 
+## Crops
+Options → Custom settings.
+- [ ] "Show crop stages": a circle over each crop in a field; red when just planted, yellow/lime with the stage number while growing, green when ready to harvest.
+- [ ] Carrots show blue at stage 3, turnips at 1, leeks at 2 (their seed stage).
+- [ ] The stage shown matches what you know of the crop (if a crop turns green too early or never, say which crop and what stage it showed).
+- [ ] Wild plants and crops not in the table show a grey circle with their stage number.
+- [ ] "Simple crops": after walking away and back, each crop is a single plant in the middle of its tile; fields look much lighter.
+- [ ] The game runs smoother over big fields with Simple crops on.
+
 ## Display
 - [ ] Hidden houses: the outside door stays standing on the grey box and right-clicking it takes you in; opening and closing the door looks right.
 - [ ] Other house types keep their doors too; nothing else of the house stays visible (if it does, say which house).

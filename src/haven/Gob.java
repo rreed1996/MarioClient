@@ -651,6 +651,7 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
     /* MarioClient display options (see GobView): hidden model, and the box overlay. */
     private boolean viewhidden = false, viewfilled = false;
     private Overlay viewbox = null;
+    private Overlay viewcrop = null;
 
     /** Applies GobView's hiding and boxes to this object (called periodically). */
     public void refreshview() {
@@ -670,6 +671,14 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 		/* No collision shape to stand in for it: keep it visible. */
 		hid = false;
 	    }
+	}
+	/* Crop stage circle (GobView.cropstage); the marker checks the option itself. */
+	boolean crop = GobView.cropstage && CropMarker.crop(GobView.resname(this));
+	if(crop && (viewcrop == null))
+	    addol(viewcrop = new Overlay(this, new CropMarker(this)));
+	else if(!crop && (viewcrop != null)) {
+	    viewcrop.remove();
+	    viewcrop = null;
 	}
 	Drawable d = getattr(Drawable.class);
 	if(d != null) {

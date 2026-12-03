@@ -41,6 +41,8 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 - The stock HUD (Hidepanels) is still built when the theme is off.
 - Chat is a resizable module too: `ChatUI.hudded` turns off its slide-up animation and top drag handle.
 
+**Crops** (owner; like Nurgling's): `CropMarker` is a `PView.Render2D` sprite added by `Gob.refreshview` as an overlay on every `gfx/terobjs/plants/` gob while `GobView.cropstage` (pref `mc-cropstage`, default on): a circle by stage (sdt first byte) against `CropMarker.STAGES` (final and seed stage per crop, from CROPS.md). Simple crops (`GobView.simplecrops`, `mc-simplecrops`): `resutil/CSprite.addpart` keeps only the first plant of a crop, centred (the plant code comes from the server and builds its cluster through CSprite).
+
 **Item numbers** (`ItemLabels`, window `ItemLabelWnd` from Options → Custom settings; owner, like Nurgling's options): `WItem.draw` skips the stock count overlay (`GItem.NumberInfo`) and any "Quality" overlay and draws count and quality itself (corner, size, color, backing per label; quality decimals, contents color, color rules "from Q up"), from `WItem.mclabels` (count, `Quality.withsource`). Prefs `mc-il-*`; master switch `mc-il-on`. If both pick the same corner, quality moves to the neighbouring corner.
 
 **World view** (`src/haven/GobView.java`; options in Options → **Custom settings** (`OptWnd.CustomPanel`, also `:view` and the bot menu's Display button); hotkeys Ctrl+Shift+N/X/V, listed under Keybindings → MarioClient with our other keys):

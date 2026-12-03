@@ -22,6 +22,9 @@ public class GobView {
     public static boolean night = Utils.getprefb("mc-night", false);
     public static double nightlevel = Utils.getprefd("mc-night-level", 0.65);
     public static boolean boxes = Utils.getprefb("mc-boxes", false);
+    /** Crops: a stage circle over each (owner; like Nurgling), and one plant per crop instead of a cluster. */
+    public static boolean cropstage = Utils.getprefb("mc-cropstage", true);
+    public static boolean simplecrops = Utils.getprefb("mc-simplecrops", false);
     public static boolean hide = Utils.getprefb("mc-hide", false);
 
     /** What can be hidden: a label, and a test on the object's resource name. */
@@ -77,6 +80,8 @@ public class GobView {
     public static void setnight(boolean on) {night = on; Utils.setprefb("mc-night", on);}
     public static void setnightlevel(double l) {nightlevel = Utils.clip(l, 0, 1); Utils.setprefd("mc-night-level", nightlevel);}
     public static void setboxes(boolean on) {boxes = on; Utils.setprefb("mc-boxes", on);}
+    public static void setcropstage(boolean on) {cropstage = on; Utils.setprefb("mc-cropstage", on);}
+    public static void setsimplecrops(boolean on) {simplecrops = on; Utils.setprefb("mc-simplecrops", on);}
     public static void sethide(boolean on) {hide = on; Utils.setprefb("mc-hide", on);}
 
     /* ---------------------------------------------------------------- */

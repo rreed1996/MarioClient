@@ -772,6 +772,8 @@ public class OptWnd extends Window {
 		    public void changed() {GobView.setnightlevel(val / 100.0);}
 		}, UI.scale(100), prev.c.y + UI.scale(2));
 	    prev = add(check("Show object boxes (Ctrl+Shift+X)", GobView.boxes, GobView::setboxes), 0, prev.pos("bl").adds(0, 12).y);
+	    prev = add(check("Show crop stages (circle over each crop; green = ready)", GobView.cropstage, GobView::setcropstage), 0, prev.pos("bl").adds(0, 6).y);
+	    prev = add(check("Simple crops (one plant per crop; for crops loaded from now on)", GobView.simplecrops, GobView::setsimplecrops), 0, prev.pos("bl").adds(0, 6).y);
 	    prev = add(check("Hide objects as boxes (Ctrl+Shift+V):", GobView.hide, GobView::sethide), 0, prev.pos("bl").adds(0, 12).y);
 	    for(GobView.Category c : GobView.categories)
 		prev = add(check(c.label, c.on, c::set), UI.scale(18), prev.pos("bl").adds(0, 4).y);
