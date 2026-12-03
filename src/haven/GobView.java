@@ -135,6 +135,12 @@ public class GobView {
 	return(false);
     }
 
+    /** Does this hidden object keep its numbered parts (a house: its door)? */
+    public static boolean keepparts(Gob gob) {
+	String n = resname(gob);
+	return((n != null) && categories.get(0).test.test(n));
+    }
+
     public static boolean isdoor(String n) {
 	return(n.contains("door"));
     }
