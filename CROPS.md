@@ -1,6 +1,6 @@
 # Crop reference
 
-Facts about crops, collected by reading the farming bots in the open-source Nurgling 2 client (github.com/Katodiy/nurgling2, `CropRegistry.java`, `HarvestCrop.java`, `SeedCrop.java`, `actions/bots/*Farmer*.java`). These are game facts used to configure our own bots; no code was copied. Anything marked "?" still needs checking in game.
+Facts about crops, collected by reading the farming bots in the open-source Nurgling 2 client (github.com/Katodiy/nurgling2, `CropRegistry.java`, `HarvestCrop.java`, `SeedCrop.java`, `TransferToBarrel.java`, `actions/bots/*Farmer*.java`; re-checked 2026-12-03). These are game facts used to configure our own bots; no code was copied. Anything marked "?" still needs checking in game.
 
 ## General mechanics
 
@@ -36,41 +36,53 @@ Columns:
 - **Harvest stage → result** lists each harvestable stage and the item it gives.
 - **Replant with** is the item used to plant.
 - **Byproduct** is what to collect to a stockpile.
+- **Storage** is where Nurgling's bots keep each harvest result: seeds in **barrels**, produce in **stockpiles**, peppercorns in **containers** (see Barrels below).
 
-| Crop | Plant gob | Harvest stage → result | Replant with | Byproduct |
-|---|---|---|---|---|
-| Carrot | `carrot` | 3 → Carrot Seeds; 4 → Carrot | Carrot (seeds or the carrot) | — |
-| Turnip | `turnip` | 1 → Turnip Seeds; 3 → Turnip | Turnip | — |
-| Beetroot | `beet` | 3 → Beetroot | Beetroot | Beetroot Leaves |
-| Red Onion | `redonion` | 3 → Red Onion | Red Onion | — |
-| Yellow Onion | `yellowonion` | 3 → Yellow Onion | Yellow Onion | — |
-| Garlic | `garlic` | 4 → Garlic | Garlic | — |
-| Leek | `leek` | 2 → Leek Seeds; 4 → Leek | Leek | Leek (to pile) |
-| Lettuce | `lettuce` | 4 → Lettuce Seeds | Lettuce | Lettuce Leaf |
-| Green Kale | `greenkale` | 4 → Green Kale Seeds | Green Kale | Green Kale |
-| Pumpkin | `pumpkin` | 4 → Pumpkin Seeds | Pumpkin | — |
-| Flax | `flax` | 3 → Flax Seeds | Flax | Flax Fibres |
-| Hemp | `hemp` | 4 → Hemp Seeds | Hemp | Hemp Fibres |
-| Wheat | `wheat` | 3 → Wheat Seeds | Wheat | Straw |
-| Barley | `barley` | 3 → Barley Seeds | Barley | Straw |
-| Millet | `millet` | 3 → Millet Seeds | Millet | Straw |
-| Poppy | `poppy` | 4 → Poppy Seeds | Poppy | Poppy Flower |
-| Pipeweed | `pipeweed` | 4 → Pipeweed Seeds | Pipeweed | Fresh Leaf of Pipeweed |
-| String Grass | `stringgrass` | 3 → String Grass Seeds | ? | ? |
-| Wild Kale | `wildbrassica` | 3 → Wild Kale Seeds | ? | ? |
-| Wild Onion | `wildonion` | 3 → Wild Onion | ? | ? |
-| Wild Tuber | `tuber` | 3 → Wild Tuber | ? | ? |
-| Wild Flower | `wildflower` | 3 → Wild Flower Seeds | ? | ? |
+| Crop | Plant gob | Harvest stage → result | Replant with | Byproduct | Storage |
+|---|---|---|---|---|---|
+| Carrot | `carrot` | 3 → Carrot Seeds; 4 → Carrot | Carrot (seeds or the carrot) | — | seeds: barrel; carrots: stockpile |
+| Turnip | `turnip` | 1 → Turnip Seeds; 3 → Turnip | Turnip | — | seeds: barrel; turnips: stockpile |
+| Beetroot | `beet` | 3 → Beetroot | Beetroot | Beetroot Leaves | stockpile |
+| Red Onion | `redonion` | 3 → Red Onion | Red Onion | — | stockpile |
+| Yellow Onion | `yellowonion` | 3 → Yellow Onion | Yellow Onion | — | stockpile |
+| Garlic | `garlic` | 4 → Garlic | Garlic | — | stockpile |
+| Leek | `leek` | 2 → Leek Seeds; 4 → Leek | Leek | Leek (to pile) | seeds: barrel; leeks: stockpile |
+| Lettuce | `lettuce` | 4 → Lettuce Seeds | Lettuce | Lettuce Leaf | seeds: barrel |
+| Green Kale | `greenkale` | 4 → Green Kale Seeds | Green Kale | Green Kale | seeds: barrel |
+| Pumpkin | `pumpkin` | 4 → Pumpkin Seeds | Pumpkin | — | seeds: barrel |
+| Flax | `flax` | 3 → Flax Seeds | Flax | Flax Fibres | seeds: barrel |
+| Hemp | `hemp` | 4 → Hemp Seeds | Hemp | Hemp Fibres | seeds: barrel |
+| Wheat | `wheat` | 3 → Wheat Seeds | Wheat | Straw | seeds: barrel |
+| Barley | `barley` | 3 → Barley Seeds | Barley | Straw | seeds: barrel |
+| Millet | `millet` | 3 → Millet Seeds | Millet | Straw | seeds: barrel |
+| Poppy | `poppy` | 4 → Poppy Seeds | Poppy | Poppy Flower | seeds: barrel |
+| Pipeweed | `pipeweed` | 4 → Pipeweed Seeds | Pipeweed | Fresh Leaf of Pipeweed | seeds: barrel |
+| String Grass | `stringgrass` | 3 → String Grass Seeds | ? | ? | seeds: barrel |
+| Wild Kale | `wildbrassica` | 3 → Wild Kale Seeds | ? | ? | seeds: barrel |
+| Wild Onion | `wildonion` | 3 → Wild Onion | ? | ? | stockpile |
+| Wild Tuber | `tuber` | 3 → Wild Tuber | ? | ? | stockpile |
+| Wild Flower | `wildflower` | 3 → Wild Flower Seeds | ? | ? | seeds: barrel |
 
 "Replant with" matches item names by fragment, so "Carrot" matches both "Carrot" and "Carrot Seeds". The bot picks the best-quality match.
 
 ## Trellis crops (different mechanics: planted on trellises, not field tiles)
 
-| Crop | Plant gob | Harvest stage → result | Notes |
-|---|---|---|---|
-| Grape | `wine` | 6 → Grapes | perennial |
-| Hops | `hops` | 6 → Hop Cones, Unusually Large Hop Cone | |
-| Peppercorn | `pepper` | 6 → Peppercorn | goes to container |
-| Pea | `pea` | 4 → Peapods | plant disappears after harvest |
-| Cucumber | `cucumber` | 4 → Seeds of Cucumber + Cucumbers | plant disappears after harvest |
-| Wild Gourd | `wildgourd` | 4 → Wild Gourd Seeds + Wild Gourd | plant disappears after harvest |
+| Crop | Plant gob | Harvest stage → result | Notes | Storage |
+|---|---|---|---|---|
+| Grape | `wine` | 6 → Grapes | perennial | stockpile |
+| Hops | `hops` | 6 → Hop Cones, Unusually Large Hop Cone | | stockpile |
+| Peppercorn | `pepper` | 6 → Peppercorn | | container |
+| Pea | `pea` | 4 → Peapods | plant disappears after harvest | stockpile |
+| Cucumber | `cucumber` | 4 → Seeds of Cucumber + Cucumbers | plant disappears after harvest | seeds: barrel; cucumbers: stockpile |
+| Wild Gourd | `wildgourd` | 4 → Wild Gourd Seeds + Wild Gourd | plant disappears after harvest | seeds: barrel; gourds: stockpile |
+| Wild Gourd (wild plant) | `gourd` | 3 → Wild Gourd | plant disappears after harvest; separate from `wildgourd` in Nurgling's table | stockpile |
+
+## Barrels (where seeds are kept)
+
+From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game before our bots rely on it.
+- A barrel holds **one kind** of bulk item, e.g. seeds. Its window is titled **"Barrel"** and shows the contents as text like "1234 seeds of Flax" (note: "seeds of Flax", not "Flax Seeds").
+- **Put in:** hold the seeds and item-act on the barrel (right-click it): with **Shift** the held stack is poured in; with **Shift+Ctrl** every matching stack in the inventory is poured in at once. An empty barrel is started with a Shift item-act first.
+- Nurgling stops filling a barrel at **9000**, so the usual capacity is a little above that.
+- **Take out:** open the barrel's window and use its take button.
+- Seed stacks carry an amount (the number of seeds), not a count of items, so how much fits is measured in seeds.
+- Our storage code does not handle barrels yet: chests, crates, cupboards and the like are filled by opening them, which is not how barrels work.
