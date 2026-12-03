@@ -297,9 +297,15 @@ public class BotContext {
 
     /** Left-clicks the ground: walks toward mc in a straight line. */
     public void clickmap(Coord2d mc) {
-	/* While a placement ghost is up (a new stockpile...), a plain click
-	 * would place it; Ctrl+left-click walks instead (from the owner). */
-	mapmsg("click", Coord.z, mc.floor(OCache.posres), 1, placing() ? UI.MOD_CTRL : 0);
+	if(placing()) {
+	    /* While a placement ghost is up (a new stockpile...), the client sends
+	     * every map click as "place" (MapView.mousedown); with Ctrl the server
+	     * walks there instead of placing (the owner's Ctrl+left-click). A
+	     * plain "click" is ignored in placement mode, so walking stalled. */
+	    mapmsg("place", mc.floor(OCache.posres), 0, 1, UI.MOD_CTRL);
+	} else {
+	    mapmsg("click", Coord.z, mc.floor(OCache.posres), 1, 0);
+	}
     }
 
     /** Clicks a gob with the given button (1 = left, 3 = right) and modifier flags. */
