@@ -211,13 +211,34 @@ public class Stockpiles {
 		    break;
 	    }
 	} else {
-	    /* "Move one in", as many times as there are items and room. */
+	    /* "Move one in", as many times as there are items and room, sent
+	     * in batches without waiting for each answer (one at a time with a
+	     * wait was ~0.3 s per item: 14 s for 46). A move with nothing left
+	     * or no room just does nothing, so overshooting is harmless. */
 	    while(!mine.get().isEmpty() && isopen(box) && ((box.capacity <= 0) || (box.count < box.capacity))) {
 		ctx.check();
 		int c = box.count;
-		synchronized(ctx.ui) {box.wdgmsg("xfer2", 1, UI.MOD_SHIFT);}
+		int n = 20;
+		if(box.capacity > 0)
+		    n = Math.min(n, box.capacity - c);
+		for(int i = 0; i < n; i++) {
+		    synchronized(ctx.ui) {box.wdgmsg("xfer2", 1, UI.MOD_SHIFT);}
+		    ctx.sleep(30);
+		}
 		if(!ctx.waitfor(() -> box.count > c, 3000))
 		    break;
+		/* Let the rest of the batch land: wait until the count stops moving. */
+		int last = box.count;
+		long still = System.currentTimeMillis(), end = still + 4000;
+		while((box.count < c + n) && (System.currentTimeMillis() < end)) {
+		    ctx.sleep(100);
+		    if(box.count != last) {
+			last = box.count;
+			still = System.currentTimeMillis();
+		    } else if(System.currentTimeMillis() - still >= 500) {
+			break;
+		    }
+		}
 	    }
 	}
 	if(ctx.holding())
