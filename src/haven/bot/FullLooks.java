@@ -23,12 +23,19 @@ import java.util.*;
  *
  * Shared by all characters, in ~/.haven-bot/fulllooks.txt:
  *   full|room<TAB>resource<TAB>marker
+ *   pile<TAB>item resource<TAB>pile resource
+ *
+ * Piles of a kind not calibrated yet are calibrated by Stockpiles while
+ * depositing (one item, look = room, fill, open to confirm x/x, look =
+ * full); the calibrate bot re-checks every kind in the storage areas.
  */
 public class FullLooks {
     private static final String FILE = "fulllooks.txt";
     private static final Set<String> full = new HashSet<>(), room = new HashSet<>();
     /* Looks seen this client run (by opening an object that had it). */
     private static final Set<String> seen = new HashSet<>();
+    /* Item resource -> the pile object it makes. */
+    private static final Map<String, String> piles = new HashMap<>();
     private static boolean loaded = false;
 
     private static synchronized void load() {
@@ -44,6 +51,8 @@ public class FullLooks {
 		full.add(k);
 	    else if(p[0].equals("room"))
 		room.add(k);
+	    else if(p[0].equals("pile"))
+		piles.put(p[1], p[2]);
 	}
     }
 
@@ -53,6 +62,8 @@ public class FullLooks {
 	    out.add("full\t" + k);
 	for(String k : new TreeSet<>(room))
 	    out.add("room\t" + k);
+	for(Map.Entry<String, String> e : new TreeMap<>(piles).entrySet())
+	    out.add("pile\t" + e.getKey() + "\t" + e.getValue());
 	Store.write(FILE, out);
     }
 
@@ -86,9 +97,77 @@ public class FullLooks {
 	    save();
     }
 
-    /** Known looks, a first guess only (see the class comment). */
+    /**
+     * Known looks, a first guess only (see the class comment). Chests and
+     * cupboards only: piles must be calibrated (owner), since a pile's look
+     * was read wrongly once and the bot then can't tell full from not full.
+     */
     private static boolean guess(Gob g) {
-	return(BotContext.pilefull(g) || BotContext.containerfull(g));
+	return(BotContext.containerfull(g));
+    }
+
+    /**
+     * Has this kind been seen both full and with room, under different
+     * looks? Only then can its look be trusted.
+     */
+    public static synchronized boolean calibrated(String res) {
+	if(res == null)
+	    return(false);
+	load();
+	String pre = res + "\t";
+	for(String f : full) {
+	    if(f.startsWith(pre) && !room.contains(f)) {
+		for(String r : room) {
+		    if(r.startsWith(pre))
+			return(true);
+		}
+		return(false);
+	    }
+	}
+	return(false);
+    }
+
+    /** Which pile object an item makes (e.g. intestines -> stockpile-...), learned; null if not yet seen. */
+    public static synchronized String pileres(String item) {
+	load();
+	return(piles.get(item));
+    }
+
+    public static synchronized void learnpile(String item, String res) {
+	if((item == null) || (res == null))
+	    return;
+	load();
+	if(!res.equals(piles.put(item, res)))
+	    save();
+    }
+
+    /** Forgets everything learned (e.g. after a game update), to calibrate again. */
+    public static synchronized void reset() {
+	load();
+	full.clear();
+	room.clear();
+	seen.clear();
+	piles.clear();
+	save();
+    }
+
+    /** One line per kind: its full and room looks, and whether it is calibrated. */
+    public static synchronized List<String> summary() {
+	load();
+	Map<String, String[]> kinds = new TreeMap<>();
+	for(String k : full)
+	    kinds.computeIfAbsent(k.substring(0, k.indexOf('\t')), x -> new String[] {"", ""})[0] += " " + k.substring(k.indexOf('\t') + 1);
+	for(String k : room)
+	    kinds.computeIfAbsent(k.substring(0, k.indexOf('\t')), x -> new String[] {"", ""})[1] += " " + k.substring(k.indexOf('\t') + 1);
+	List<String> out = new ArrayList<>();
+	for(Map.Entry<String, String[]> e : kinds.entrySet()) {
+	    String res = e.getKey();
+	    out.add(String.format("%s: full look%s, room look%s: %s", res.substring(res.lastIndexOf('/') + 1),
+				  e.getValue()[0].isEmpty() ? " none" : e.getValue()[0],
+				  e.getValue()[1].isEmpty() ? " none" : e.getValue()[1],
+				  calibrated(res) ? "calibrated" : "not calibrated yet"));
+	}
+	return(out);
     }
 
     /** Does g look full (and may be skipped without opening)? */

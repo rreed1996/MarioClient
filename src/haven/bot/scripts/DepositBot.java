@@ -313,7 +313,7 @@ public class DepositBot extends Bot {
 	return(false);
     }
 
-    private static Areas.Area nearest(BotContext ctx, Set<Integer> ids) {
+    static Areas.Area nearest(BotContext ctx, Set<Integer> ids) {
 	Areas.Area best = null;
 	double bd = Double.MAX_VALUE;
 	Locator.Loc here;

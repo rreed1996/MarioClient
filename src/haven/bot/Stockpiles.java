@@ -328,15 +328,56 @@ public class Stockpiles {
 	if(after >= before)
 	    return(false);
 	FullLooks.learnroom(prn, pmk);
+	FullLooks.learnpile(kn, prn);
 	ctx.log("Stockpiles: put %d %s in the pile at %s (Shift+Ctrl)", before - after, shortname(kn), p.rc);
-	if(after > 0) {
-	    /* Some of that exact kind stayed behind: the pile is full now.
-	     * Don't come back to it, and remember how a full one looks. */
-	    skip.add(p.id);
-	    ctx.sleep(300);
-	    FullLooks.learnfull(prn, BotContext.marker(p));
+	if(FullLooks.calibrated(prn)) {
+	    if(after > 0) {
+		/* Some of that exact kind stayed behind: the pile is full now.
+		 * Don't come back to it, and remember how a full one looks. */
+		skip.add(p.id);
+		ctx.sleep(300);
+		FullLooks.learnfull(prn, BotContext.marker(p));
+	    }
+	} else {
+	    /* Not calibrated: don't assume, open it and read x/x (owner);
+	     * the items may have run out before it filled. */
+	    int[] r = check(ctx, p);
+	    if(r != null) {
+		ctx.log("Stockpiles: calibrating %s: after filling it holds %d/%d, look %d = %s",
+			shortname(prn), r[0], r[1], BotContext.marker(p), (r[0] >= r[1]) ? "full" : "not full");
+		if(r[0] >= r[1])
+		    skip.add(p.id);
+	    }
 	}
 	return(true);
+    }
+
+    /**
+     * Opens pile g (the player should be next to it), reads its count and
+     * capacity, closes the window again and records how it looks: full at
+     * x/x, else not full. Also which item makes this kind of pile. Returns
+     * {count, capacity}, or null if the window didn't open.
+     */
+    public static int[] check(BotContext ctx, Gob g) {
+	if(ctx.holding())
+	    ctx.putback();
+	String res = BotContext.resname(g);
+	ctx.rclick(g);
+	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 6000))
+	    return(null);
+	ISBox b = ctx.pilewnd();
+	ctx.waitfor(() -> resname(b) != null, 1500);
+	int n = b.count, cap = b.capacity;
+	String item = resname(b);
+	long mk = BotContext.marker(g);
+	ctx.closewindow(b);
+	ctx.sleep(300);
+	if(n >= cap)
+	    FullLooks.learnfull(res, mk);
+	else
+	    FullLooks.learnroom(res, mk);
+	FullLooks.learnpile(item, res);
+	return(new int[] {n, cap});
     }
 
     /** Waits until items of this kind stop leaving the inventory (at most 10 s). */
@@ -544,10 +585,30 @@ public class Stockpiles {
 	}
 	String kn = BotContext.itemname(w);
 	int before = (kn == null) ? 0 : countkind(kn);
-	ctx.place(spot, quality ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
+	/*
+	 * A kind of pile whose full and not-full looks aren't both known yet
+	 * is calibrated first (owner): place it with just what is held (no
+	 * Shift+Ctrl), open it to record the not-full look, close it; the
+	 * next fill (Shift+Ctrl) then opens it again and records the full
+	 * look only when it reads x/x.
+	 */
+	String pres = (kn == null) ? null : FullLooks.pileres(kn);
+	boolean calib = !quality && (kn != null) && ((pres == null) || !FullLooks.calibrated(pres));
+	ctx.place(spot, (quality || calib) ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
-	if(made && (kn != null)) {
+	if(made && calib) {
+	    if(ctx.holding())
+		putback();
+	    ctx.sleep(300);
+	    for(Gob g : ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x))) {
+		int[] r = check(ctx, g);
+		if(r != null)
+		    ctx.log("Stockpiles: calibrating %s: new pile holds %d/%d, look %d = %s",
+			    shortname(BotContext.resname(g)), r[0], r[1], BotContext.marker(g), (r[0] >= r[1]) ? "full" : "not full");
+		break;
+	    }
+	} else if(made && (kn != null)) {
 	    /* Shift+Ctrl placement keeps moving items in for a while after the
 	     * pile appears: wait until it stops. Moving on early made the next
 	     * fill count those items as its own ("put 25" into a pile that was

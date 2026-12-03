@@ -241,7 +241,7 @@ public class StoreBot extends Bot {
     }
 
     /** Waits until an opened container's contents stop arriving (at most 3 s). */
-    private static void waitloaded(BotContext ctx, Inventory inv) {
+    static void waitloaded(BotContext ctx, Inventory inv) {
 	ctx.sleep(300);
 	int last = ctx.items(inv).size();
 	long still = System.currentTimeMillis(), end = still + 3000;
