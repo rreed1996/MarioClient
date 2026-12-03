@@ -257,7 +257,9 @@ public class StoreBot extends Bot {
 	    if(n != last) {
 		last = n;
 		still = System.currentTimeMillis();
-	    } else if(System.currentTimeMillis() - still >= 400) {
+	    } else if(System.currentTimeMillis() - still >= ((n == 0) ? 1200 : 400)) {
+		/* Nothing shown yet: wait longer before calling it empty, the
+		 * contents can arrive late (a full cabinet once read as empty). */
 		break;
 	    }
 	}

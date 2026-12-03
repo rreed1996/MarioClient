@@ -299,6 +299,7 @@ public class CalibrateBot extends Bot {
 	    }
 	} finally {
 	    /* Take back what we put in, then return it all to the filling area. */
+	    int zero = 0;
 	    while(!putin.isEmpty()) {
 		ctx.check();
 		ctx.note("Emptying the %s again", nm);
@@ -312,6 +313,9 @@ public class CalibrateBot extends Bot {
 		StoreBot.waitloaded(ctx, inv);
 		Map<String, Integer> lim = new HashMap<>(putin);
 		int n = takefrom(ctx, inv, lim);
+		if(n == 0)
+		    ctx.log("Calibrate: took nothing out of the %s (it shows %d item(s); %d free square(s) in the inventory)%s",
+			    nm, ctx.items(inv).size(), ctx.freeslots(ctx.maininv()), (zero == 0) ? "; trying again" : "");
 		ctx.closewindow(inv);
 		ctx.sleep(300);
 		for(Map.Entry<String, Integer> e : lim.entrySet()) {
@@ -321,7 +325,7 @@ public class CalibrateBot extends Bot {
 			putin.put(e.getKey(), e.getValue());
 		}
 		returnfiller(ctx, fa, start);
-		if(n == 0)
+		if((n == 0) && (++zero >= 2))
 		    break;
 	    }
 	    returnfiller(ctx, fa, start);
