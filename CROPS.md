@@ -47,6 +47,15 @@ How the owner raises quality by hand (the model for the quality routines):
 
 How Nurgling handles small stacks (from reading its `SeedCrop` quality mode): it takes the highest-quality seeds from the container and counts only whole fives per stack (a stack of 3 counts for nothing; 18 counts for 3 tiles). It plants each tile from a single stack that still has 5 or more. Stacks under 5 are skipped, never combined, so a top-quality stub of 3 just sits in the container.
 
+Nurgling's whole quality run (one bot per crop, e.g. `FlaxFarmerQ`; read for ideas, no code taken):
+- Areas: a "Crop Quality" field and a "Seeds of crop quality" area with containers (only the first container found is used). A trough area is optional, and flax also needs a Put area for its fibres.
+- First it switches on the game's item-combining toggle (menu action `paginae/act/itemcomb`), and puts it back as it was at the end.
+- **Harvest:** every ripe plant in the quality field, plus weeds (`fallowplant`), walking the field in strips. Harvested seeds or produce go into the seed container whenever 7 or fewer inventory squares are free, and again at the end. In quality mode it never uses barrels, a trough or the ground.
+- **Ground items:** flax fibres (and straw etc.) are picked up from the field and stockpiled in their Put area.
+- **Plant:** it finds the first patch of free field tiles in the quality field, 1x4 by default (a setting; either orientation). It takes the highest-quality seeds from the container, plants each tile on its own from a stack with at least 5, then puts everything back (produce before seeds). If the container can't fill the whole patch, it stops with "Not enough seeds".
+- **Cleanup** (optional setting, needs the trough area): first it merges stacks under 5 with each other into stacks of 5 or more (never into big stacks). Then, while seeds fill more than half the container's squares, it takes the lowest-quality ones out and feeds them into the trough.
+- It drinks when stamina falls below 35% (to 90%), and runs again from the scheduler.
+
 **Stamina.** Below about 35%, drink to about 90% (waterskins), refilling waterskins if needed.
 
 **Work pattern.** The field is worked in strips about 2–3 tiles wide, walking down one side and back up the other.
