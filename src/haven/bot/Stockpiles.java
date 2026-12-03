@@ -506,7 +506,6 @@ public class Stockpiles {
 	    FullLooks.learnempty(res, mk);
 	else
 	    FullLooks.learnroom(res, mk);
-	FullLooks.learnpile(item, res);
 	return(new int[] {n, cap});
     }
 
@@ -724,15 +723,24 @@ public class Stockpiles {
 	 */
 	String pres = (kn == null) ? null : FullLooks.pileres(kn);
 	boolean calib = one || (!quality && (kn != null) && ((pres == null) || !FullLooks.calibrated(pres)));
+	/* Only a pile that wasn't there before counts as placed (a pile already
+	 * standing at the spot once passed for the new one: 20 s, "took 0"). */
+	Set<Long> had = new HashSet<>();
+	for(Gob g : ctx.gobs(BotContext.named(PILES)))
+	    had.add(g.id);
+	java.util.function.Predicate<Gob> isnew = g -> !had.contains(g.id) && (g.rc.dist(spot) < MCache.tilesz.x);
 	ctx.place(spot, (quality || calib) ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
-	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
+	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(isnew)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
 	if(made && calib) {
 	    if(ctx.holding())
 		putback();
 	    ctx.sleep(300);
-	    for(Gob g : ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x))) {
+	    for(Gob g : ctx.gobs(BotContext.named(PILES).and(isnew))) {
 		int[] r = check(ctx, g, true);
+		/* Which pile this item makes, by the item itself: the window's
+		 * icon of a shared pile (trash) is not the item. */
+		FullLooks.learnpile(kn, BotContext.resname(g));
 		if(r != null)
 		    ctx.log("Stockpiles: calibrating %s: new pile holds %d/%d, look %d = %s",
 			    shortname(BotContext.resname(g)), r[0], r[1], BotContext.marker(g), (r[0] >= r[1]) ? "full" : "not full");
@@ -750,8 +758,9 @@ public class Stockpiles {
 		/* Some of that kind stayed behind: it filled up. Don't walk back
 		 * to check it this run (its look is only recorded as full when
 		 * the window reads x/x). */
-		for(Gob g : ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x))) {
+		for(Gob g : ctx.gobs(BotContext.named(PILES).and(isnew))) {
 		    skip.add(g.id);
+		    FullLooks.learnpile(kn, BotContext.resname(g));
 		}
 	    }
 	}

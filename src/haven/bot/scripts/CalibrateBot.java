@@ -363,6 +363,7 @@ public class CalibrateBot extends Bot {
 	    ctx.log("Calibrate: nothing came out of the %s", nm);
 	    return;
 	}
+	FullLooks.learnpile(item, res);
 	boolean[] stuck = {false};	/* item left in the one-item pile */
 	try {
 	    Area zt = ctx.arrive(za);
