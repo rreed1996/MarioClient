@@ -83,8 +83,22 @@ public class DepositBot extends Bot {
 	    Predicate<WItem> inpile = w -> mine(w, names) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    int n = 0;
-	    if(any(ctx, incont))
-		n += StoreBot.deposit(ctx, tiles, incont, StoreBot.DEFCONTAINERS, order);
+	    if(any(ctx, incont)) {
+		if(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty()) {
+		    /* Say why, instead of just "did not fit". */
+		    List<String> what = new ArrayList<>();
+		    for(String nm : names)
+			if(!Areas.STOCKPILE.equals(a.putmode(nm))) what.add(short_(nm));
+		    ctx.log("%s has no containers, and %s %s set to go in containers. If %s should be stockpiled, " +
+			    "open Areas, select %s and click the box in the corner of the item to switch it to a stockpile.",
+			    a.name, String.join(", ", what), (what.size() == 1) ? "is" : "are",
+			    (what.size() == 1) ? "it" : "they", a.name);
+		    for(WItem w : ctx.items(ctx.maininv()))
+			if(incont.test(w)) n++;
+		} else {
+		    n += StoreBot.deposit(ctx, tiles, incont, StoreBot.DEFCONTAINERS, order);
+		}
+	    }
 	    if(any(ctx, inpile))
 		n += new Stockpiles(ctx, tiles, quality).store(inpile);
 	    if(n > 0)
