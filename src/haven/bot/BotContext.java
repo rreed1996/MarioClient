@@ -24,6 +24,9 @@ public class BotContext {
     public final Navigator nav;
     private volatile long lastaction = System.currentTimeMillis();
 
+    /** The bot manager running this bot (to run further steps, e.g. scenarios). */
+    public BotManager mgr() {return(mgr);}
+
     BotContext(GameUI gui, BotManager mgr) {
 	this.gui = gui;
 	this.ui = gui.ui;

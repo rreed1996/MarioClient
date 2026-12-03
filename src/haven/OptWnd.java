@@ -800,6 +800,11 @@ public class OptWnd extends Window {
 			if(gui != null)
 			    haven.bot.DumpWindow.open(gui);
 		}), 0, prev.pos("bl").adds(0, 8).y);
+	    prev = add(new Button(UI.scale(260), "Scenarios (bot steps run in order)...", false).action(() -> {
+			GameUI gui = getparent(GameUI.class);
+			if(gui != null)
+			    haven.bot.ScenarioWindow.open(haven.bot.BotManager.get(gui));
+		}), 0, prev.pos("bl").adds(0, 4).y);
 
 	    Label note = add(new Label("Hotkeys can be changed under Keybindings."), 0, prev.pos("bl").adds(0, 12).y);
 	    note.setcolor(Theme.TEXTDIM);

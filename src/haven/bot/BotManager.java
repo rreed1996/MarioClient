@@ -24,6 +24,7 @@ public class BotManager {
 	registry.put("sortq", SortQualityBot::new);
 	registry.put("deposit", DepositBot::new);
 	registry.put("fetch", FetchBot::new);
+	registry.put("scenario", ScenarioBot::new);
     }
 
     /** Hard time limit per job step, and how long a step may go without doing anything. */
@@ -147,31 +148,70 @@ public class BotManager {
 	return(true);
     }
 
+    /**
+     * Runs one step on the current thread, with logging and the watchdog's
+     * timing. A failure is cleaned up after (menus closed, cursor emptied)
+     * and rethrown; being stopped throws BotContext.Stopped.
+     */
+    public void runstep(Step st) throws Exception {
+	Bot bot = registry.get(st.bot).get();
+	BotContext ctx = new BotContext(gui, this);
+	BotContext prev = curctx;
+	long prevstart = stepstart;
+	curctx = ctx;
+	stepstart = System.currentTimeMillis();
+	log("Started " + st.bot);
+	try {
+	    bot.run(ctx, st.args);
+	    log("Finished " + st.bot);
+	} catch(BotContext.Stopped e) {
+	    log("Stopped " + st.bot);
+	    throw(e);
+	} catch(Exception e) {
+	    e.printStackTrace(Debug.log);
+	    log(st.bot + " failed: " + e.getMessage());
+	    /* Get out of any half-done state before whatever comes next. */
+	    try {ctx.reset();} catch(Throwable t2) {}
+	    throw(e);
+	} finally {
+	    curctx = prev;
+	    stepstart = (prev != null) ? System.currentTimeMillis() : prevstart;
+	}
+    }
+
+    /* How the last job ended (null while running or before any), and who wants to know. */
+    public volatile Boolean lastok = null;
+    public final List<java.util.function.Consumer<Boolean>> onjobend = new java.util.concurrent.CopyOnWriteArrayList<>();
+
     private void runsteps(List<Step> steps) {
-	for(Step st : steps) {
-	    Bot bot = registry.get(st.bot).get();
-	    BotContext ctx = new BotContext(gui, this);
-	    curctx = ctx;
-	    stepstart = System.currentTimeMillis();
-	    log("Started " + st.bot);
-	    try {
-		bot.run(ctx, st.args);
-		log("Finished " + st.bot);
-	    } catch(BotContext.Stopped e) {
-		log("Stopped " + st.bot);
-		break;
-	    } catch(Throwable t) {
-		t.printStackTrace(Debug.log);
-		log(st.bot + " failed: " + t.getMessage());
-		/* Get out of any half-done state before the next step. */
-		try {ctx.reset();} catch(Throwable t2) {}
-		if(!st.args.containsKey("continue"))
+	boolean ok = true;
+	lastok = null;
+	try {
+	    for(Step st : steps) {
+		try {
+		    runstep(st);
+		} catch(BotContext.Stopped e) {
+		    ok = false;
 		    break;
-	    } finally {
-		curctx = null;
+		} catch(Throwable t) {
+		    ok = false;
+		    if(!st.args.containsKey("continue"))
+			break;
+		}
+		if(Thread.currentThread().isInterrupted()) {
+		    ok = false;
+		    break;
+		}
 	    }
-	    if(Thread.currentThread().isInterrupted())
-		break;
+	} finally {
+	    lastok = ok;
+	    for(java.util.function.Consumer<Boolean> cb : onjobend) {
+		try {
+		    cb.accept(ok);
+		} catch(Throwable t) {
+		    t.printStackTrace(Debug.log);
+		}
+	    }
 	}
     }
 

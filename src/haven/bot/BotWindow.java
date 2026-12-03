@@ -70,6 +70,8 @@ public class BotWindow extends Window {
 	y += UI.scale(28);
 	add(new Button(UI.scale(160), "Display...", mgr.gui::viewwindow), 0, y)
 	    .settip("Options > Custom settings: night vision, object boxes, hiding houses and walls (also :view)");
+	add(new Button(UI.scale(160), "Scenarios...", () -> ScenarioWindow.open(mgr)), UI.scale(170), y)
+	    .settip("Create and run scenarios: lists of bot steps run in order");
 	y += UI.scale(28);
 	add(new Label("Places (name):"), 0, y);
 	y += UI.scale(16);
