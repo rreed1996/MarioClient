@@ -109,7 +109,9 @@ public class BotContext {
 	    synchronized(ui) {m.wdgmsg("cl", -1);}
 	}
 	if(holding()) {
-	    Coord sl = freeslot(maininv());
+	    /* One try, without waiting (this runs after a stop): the slot the
+	     * item came from, which fits it, else any free slot. */
+	    Coord sl = (takenfrom != null) ? takenfrom : freeslot(maininv());
 	    if(sl != null)
 		putheld(maininv(), sl);
 	}
@@ -583,8 +585,36 @@ public class BotContext {
 	return(Quality.of(w.item));
     }
 
+    /* The main-inventory slot the last taken item came from, so it can go back there. */
+    private Coord takenfrom = null;
+
     public void take(WItem w) {
+	if(w.parent == gui.maininv)
+	    takenfrom = w.c.sub(1, 1).div(Inventory.sqsz);
 	touch(); synchronized(ui) {w.item.wdgmsg("take", Coord.z);}
+    }
+
+    /**
+     * Empties the cursor into the main inventory: first into the slot the
+     * held item was taken from (which fits it, whatever its size), else any
+     * free slot. Returns whether the cursor is empty afterwards.
+     */
+    public boolean putback() {
+	if(!holding())
+	    return(true);
+	List<Coord> tries = new ArrayList<>();
+	if(takenfrom != null)
+	    tries.add(takenfrom);
+	Coord fs = freeslot(maininv());
+	if(fs != null)
+	    tries.add(fs);
+	for(Coord sc : tries) {
+	    putheld(maininv(), sc);
+	    if(waitfor(() -> !holding(), 3000))
+		return(true);
+	}
+	log("Could not put the held item back into the inventory; it is still on the cursor");
+	return(false);
     }
 
     /** Shift-click: moves the item to the other open inventory (container <-> main). */

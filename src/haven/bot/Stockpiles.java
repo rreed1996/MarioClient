@@ -226,12 +226,8 @@ public class Stockpiles {
 	return(made);
     }
 
-    /** Puts whatever is on the cursor back into the main inventory. */
+    /** Puts whatever is on the cursor back into the main inventory, in the slot it came from. */
     private void putback() {
-	Coord sc = ctx.freeslot(ctx.maininv());
-	if(sc != null) {
-	    ctx.putheld(ctx.maininv(), sc);
-	    ctx.waitfor(() -> !ctx.holding(), 3000);
-	}
+	ctx.putback();
     }
 }
