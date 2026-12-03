@@ -57,6 +57,11 @@ public class ChatUI extends Widget {
     private QuickLine qline = null;
     private final LinkedList<Notification> notifs = new LinkedList<Notification>();
     private UI.Grab qgrab;
+    /* Set when the chat lives in a movable HudModule (themed HUD): it then
+     * stays where the module puts it, shows and hides at once instead of
+     * sliding up from the screen bottom, and is resized from the module's
+     * grip in HUD edit mode rather than by its own top handle. */
+    public boolean hudded = false;
 
     public ChatUI() {
 	super(Coord.of(0, UI.scale(Math.max(minh, Utils.getprefi("chatsize", minh)))));
@@ -1501,7 +1506,7 @@ public class ChatUI extends Widget {
 
     public void resize(Coord sz) {
 	super.resize(sz);
-	if(visible)
+	if(visible && !hudded)
 	    this.c = base.add(0, -this.sz.y);
 	chansel.resize(new Coord(selw, this.sz.y - marg.y));
 	if(sel != null)
@@ -1509,12 +1514,18 @@ public class ChatUI extends Widget {
     }
 
     public void presize() {
+	if(hudded)
+	    return;
 	if(sz.y > parent.sz.y - UI.scale(100))
 	    hresize(Math.max(UI.scale(minh), parent.sz.y - UI.scale(100)));
     }
 
     public boolean targetshow = false;
     public void sshow(boolean show) {
+	if(hudded) {
+	    show(show);
+	    return;
+	}
 	clearanims(Spring.class);
 	new Spring(show ? -sz.y : 0);
 	targetshow = show;
@@ -1530,6 +1541,8 @@ public class ChatUI extends Widget {
     }
 
     public void move(Coord base) {
+	if(hudded)
+	    return;
 	this.c = (this.base = base).add(0, visible ? -sz.y : 0);
     }
 
@@ -1586,7 +1599,7 @@ public class ChatUI extends Widget {
     public boolean mousedown(MouseDownEvent ev) {
 	int bmfx = (sz.x - bmf.sz().x) / 2;
 	Coord c= ev.c;
-	if((ev.b == 1) && (c.y < bmf.sz().y) && (c.x >= bmfx) && (c.x <= (bmfx + bmf.sz().x))) {
+	if(!hudded && (ev.b == 1) && (c.y < bmf.sz().y) && (c.x >= bmfx) && (c.x <= (bmfx + bmf.sz().x))) {
 	    dm = ui.grabmouse(this);
 	    doff = c;
 	    return(true);

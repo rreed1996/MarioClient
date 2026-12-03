@@ -261,7 +261,13 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	this.genus = genus;
 	setcanfocus(true);
 	setfocusctl(true);
-	chat = add(new ChatUI());
+	if(themedhud) {
+	    /* Added to its HudModule by buildhud(). */
+	    chat = new ChatUI();
+	    chat.hudded = true;
+	} else {
+	    chat = add(new ChatUI());
+	}
 	chat.show(Utils.getprefb("chatvis", true));
 	/* With the themed HUD the belt is only added later, into its HudModule. */
 	if(beltwdg.parent != null)
@@ -335,7 +341,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public final boolean themedhud = Theme.on;
     public final List<HudModule> hudmods = new ArrayList<>();
-    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight;
+    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat;
+    private Coord chatdefsz;
     private Widget charbox;
 
     private HudModule hudmod(String id, String title, boolean framed, double fx, double fy,
@@ -370,6 +377,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	hfight = hudmod("fight", "Combat", false, 1, 0, m -> Coord.of(sz.x - m.sz.x, 0));
 	hbelt = hudmod("belt", "Hotbar", false, 0.5, 1, m -> Coord.of(blpw + UI.scale(10), sz.y - m.sz.y - UI.scale(5)));
 	hbelt.set(beltwdg);
+	/* Chat: by default just above the hotbar, right of the minimap. */
+	chatdefsz = Coord.of(UI.scale(480), UI.scale(Math.max(111, Utils.getprefi("chatsize", 111))));
+	hchat = hudmod("chat", "Chat", false, 0, 1, m -> Coord.of(hmap.c.x + hmap.sz.x + gap, hbelt.c.y - m.sz.y - gap))
+	    .resizable(UI.scale(Coord.of(250, 111)), UI.scale(Coord.of(1600, 1000)));
+	chat.resize(hchat.savedsize(chatdefsz));
+	hchat.set(chat);
     }
 
     /**
@@ -420,14 +433,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public void resethud() {
 	for(HudModule m : hudmods)
-	    m.reset((m == hmap) ? UI.scale(new Coord(133, 133)) : null);
+	    m.reset((m == hmap) ? UI.scale(new Coord(133, 133)) : (m == hchat) ? chatdefsz : null);
     }
 
     private class HudEditWnd extends Window {
 	HudEditWnd() {
 	    super(Coord.z, "Edit HUD", true);
 	    Widget prev = add(new Label("Drag HUD pieces to move them; they snap to screen edges."), 0, 0);
-	    prev = add(new Label("Drag the minimap's bottom-right corner to resize it."), prev.pos("bl").adds(0, 2));
+	    prev = add(new Label("Drag the bottom-right corner of the minimap or chat to resize it."), prev.pos("bl").adds(0, 2));
 	    prev = add(new Label("Positions adapt to any screen size."), prev.pos("bl").adds(0, 2));
 	    Widget r = add(new Button(UI.scale(120), "Reset all", () -> resethud()), prev.pos("bl").adds(0, 10));
 	    add(new Button(UI.scale(120), "Done", () -> edithud(false)), r.pos("ur").adds(UI.scale(10), 0));
@@ -1480,25 +1493,34 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	if(!themedhud)
 	    beltwdg.c = new Coord(chat.c.x, Math.min(chat.c.y - beltwdg.sz.y, sz.y - beltwdg.sz.y));
 	super.draw(g);
-	int by = sz.y;
-	if(chat.visible())
-	    by = Math.min(by, chat.c.y);
-	if(beltwdg.visible() && !themedhud)
-	    by = Math.min(by, beltwdg.c.y);
+	int by = sz.y, bx = blpw + UI.scale(10);
+	if(themedhud) {
+	    /* Console line and messages go just above the chat, wherever it is
+	     * (below it when it sits at the top of the screen). */
+	    if(chat.visible() && hchat.visible()) {
+		bx = hchat.c.x + UI.scale(10);
+		by = (hchat.c.y > UI.scale(60)) ? hchat.c.y : (hchat.c.y + hchat.sz.y + UI.scale(25));
+	    }
+	} else {
+	    if(chat.visible())
+		by = Math.min(by, chat.c.y);
+	    if(beltwdg.visible())
+		by = Math.min(by, beltwdg.c.y);
+	}
 	if(cmdline != null) {
-	    drawcmd(g, new Coord(blpw + UI.scale(10), by -= UI.scale(20)));
+	    drawcmd(g, new Coord(bx, by -= UI.scale(20)));
 	} else if(lastmsg != null) {
 	    if((Utils.rtime() - msgtime) > 3.0) {
 		lastmsg = null;
 	    } else {
 		g.chcolor(0, 0, 0, 192);
-		g.frect(new Coord(blpw + UI.scale(8), by - UI.scale(22)), lastmsg.sz().add(UI.scale(4), UI.scale(4)));
+		g.frect(new Coord(bx - UI.scale(2), by - UI.scale(22)), lastmsg.sz().add(UI.scale(4), UI.scale(4)));
 		g.chcolor();
-		g.image(lastmsg.tex(), new Coord(blpw + UI.scale(10), by -= UI.scale(20)));
+		g.image(lastmsg.tex(), new Coord(bx, by -= UI.scale(20)));
 	    }
 	}
 	if(!chat.visible()) {
-	    chat.drawsmall(g, new Coord(blpw + UI.scale(10), by), UI.scale(100));
+	    chat.drawsmall(g, new Coord(bx, by), UI.scale(100));
 	}
     }
     
@@ -1945,8 +1967,10 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public void resize(Coord sz) {
 	super.resize(sz);
-	chat.resize(sz.x - blpw - brpw);
-	chat.move(new Coord(blpw, sz.y));
+	if(!themedhud) {
+	    chat.resize(sz.x - blpw - brpw);
+	    chat.move(new Coord(blpw, sz.y));
+	}
 	if(map != null)
 	    map.resize(sz);
 	if(prog != null)
