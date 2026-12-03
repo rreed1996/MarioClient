@@ -64,6 +64,28 @@ public class CheckBox extends ACheckBox {
     }
 
     public void draw(GOut g) {
+	if(Theme.on) {
+	    if(lbl != null)
+		g.image(lbl.tex(), loff.add(box.sz().x, (sz.y - lbl.sz().y) / 2));
+	    Coord bs = box.sz();
+	    int d = Math.min(bs.x, bs.y) - UI.scale(2);
+	    Coord ul = Coord.of((bs.x - d) / 2, (sz.y - d) / 2);
+	    g.chcolor(TextEntry.FIELD);
+	    g.frect(ul, Coord.of(d, d));
+	    g.chcolor(Theme.EDGEOUT);
+	    g.rect(ul, Coord.of(d, d));
+	    g.chcolor(Theme.EDGE);
+	    g.rect(ul.add(1, 1), Coord.of(d - 2, d - 2));
+	    if(state()) {
+		g.chcolor(Theme.ACCENT);
+		double w = Math.max(2, d / 7.0);
+		g.line(ul.add(d / 4, d / 2), ul.add((d * 5) / 12, (d * 3) / 4), w);
+		g.line(ul.add((d * 5) / 12, (d * 3) / 4), ul.add((d * 3) / 4, d / 4), w);
+	    }
+	    g.chcolor();
+	    super.draw(g);
+	    return;
+	}
 	if(lbl != null)
 	    g.image(lbl.tex(), loff.add(box.sz().x, (sz.y - lbl.sz().y) / 2));
         g.image(box, Coord.z.add(0, (sz.y - box.sz().y) / 2));

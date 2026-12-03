@@ -476,6 +476,13 @@ public class OptWnd extends Window {
 			   },
 		       dpy);
 	    }
+	    prev = add(new CheckBox("MarioClient UI theme (requires restart)") {
+		    {a = Utils.getprefb("ui-theme", true);}
+		    public void set(boolean val) {
+			Utils.setprefb("ui-theme", val);
+			a = val;
+		    }
+		}, prev.pos("bl").adds(0, 5));
 	    prev = add(new Label("Object fine-placement granularity"), prev.pos("bl").adds(0, 5));
 	    {
 		Label pos = add(new Label("Position"), prev.pos("bl").adds(5, 2));

@@ -187,9 +187,23 @@ public class Window extends Widget {
 	public int cmw;
 	public Text cap = null;
 
+	/* MarioClient theme: code-drawn Nurgling-like frame (see Theme). */
+	public final boolean themed = Theme.on;
+	private static BufferedImage[] tcbtni = null;
+	private Area body, tab;
+	private TexI tabtex = null;
+	private boolean tabfocus = false;
+
+	private static BufferedImage[] tcbtni() {
+	    if(tcbtni == null)
+		tcbtni = Theme.closebtn();
+	    return(tcbtni);
+	}
+
 	public DefaultDeco(boolean lg) {
 	    this.lg = lg;
-	    cbtn = add(new IButton(cbtni[0], cbtni[1], cbtni[2])).action(() -> ((Window)parent).reqclose());
+	    BufferedImage[] ci = themed ? tcbtni() : cbtni;
+	    cbtn = add(new IButton(ci[0], ci[1], ci[2])).action(() -> ((Window)parent).reqclose());
 	}
 	public DefaultDeco() {this(false);}
 
@@ -199,6 +213,19 @@ public class Window extends Widget {
 	}
 
 	public void iresize(Coord isz) {
+	    if(themed) {
+		Coord mrgn = lg ? Theme.LMRGN : Theme.SMRGN;
+		Coord tl = Coord.of(Theme.BORDER, Theme.TITLEH);
+		Coord br = Coord.of(Theme.BORDER, Theme.BORDER);
+		Coord csz = isz.add(mrgn.mul(2));
+		resize(csz.add(tl).add(br));
+		ca = Area.sized(tl, csz);
+		aa = Area.sized(ca.ul.add(mrgn), isz);
+		body = Area.corn(Coord.of(0, Theme.TITLEH - Theme.BORDER), sz);
+		cbtn.c = Coord.of(sz.x - cbtn.sz.x, Math.max(0, (Theme.TITLEH - Theme.BORDER - cbtn.sz.y) / 2));
+		cap = null;
+		return;
+	    }
 	    Coord mrgn = lg ? dlmrgn : dsmrgn;
 	    Coord asz = isz;
 	    Coord csz = asz.add(mrgn.mul(2));
@@ -218,6 +245,17 @@ public class Window extends Widget {
 	}
 
 	protected void drawbg(GOut g) {
+	    if(themed) {
+		g.usestate(bgblend);
+		g.chcolor(Theme.BODY);
+		g.frect2(body.ul, body.br);
+		g.chcolor();
+		g.defstate();
+		g.chcolor(Theme.BODYHI);
+		g.frect(body.ul.add(Theme.BORDER, Theme.BORDER), Coord.of(body.sz().x - 2 * Theme.BORDER, Math.min(UI.scale(28), body.sz().y / 3)));
+		g.chcolor();
+		return;
+	    }
 	    g.usestate(bgblend);
 	    g.rimage2(bg, ca.ul, ca.br);
 	    g.defstate();
@@ -225,7 +263,36 @@ public class Window extends Widget {
 	    g.rimagev(bgr, Coord.of(ca.br.x - bgr.sz().x, ca.ul.y), ca.br.y - ca.ul.y);
 	}
 
+	protected void drawtheme(GOut g) {
+	    Window wnd = (Window)parent;
+	    if((cap == null) || (cap.text != wnd.cap) || (cfocus != wnd.hasfocus)) {
+		cap = (wnd.cap == null) ? null : ((cfocus = wnd.hasfocus) ? Theme.capf : Theme.capfdim).render(wnd.cap);
+		int pad = UI.scale(10);
+		int tw = (cap == null) ? 0 : (cap.sz().x + 2 * pad);
+		tw = Math.min(tw, sz.x - cbtn.sz.x - UI.scale(4));
+		tab = (tw > 0) ? Area.sized(Coord.z, Coord.of(tw, Theme.TITLEH)) : null;
+	    }
+	    Theme.frame(g, body.ul, body.sz());
+	    if(tab != null) {
+		if((tabtex == null) || !tabtex.sz().equals(tab.sz()) || (tabfocus != wnd.hasfocus)) {
+		    if(tabtex != null)
+			tabtex.dispose();
+		    tabfocus = wnd.hasfocus;
+		    tabtex = new TexI(Theme.plate(tab.sz().x, tab.sz().y, tabfocus ? Theme.TABHI : Theme.TAB, Theme.TABLO,
+						 tabfocus ? Theme.EDGEHI : Theme.EDGE));
+		}
+		g.image(tabtex, tab.ul);
+		g.reclip(tab.ul, tab.sz()).image(cap.tex(), Coord.of(UI.scale(10), (Theme.TITLEH - cap.sz().y) / 2));
+	    }
+	    if(dragsize)
+		Theme.sizer(g, sz.sub(Theme.BORDER, Theme.BORDER));
+	}
+
 	protected void drawframe(GOut g) {
+	    if(themed) {
+		drawtheme(g);
+		return;
+	    }
 	    Window wnd = (Window)parent;
 	    if((cap == null) || (cap.text != wnd.cap) || (cfocus != wnd.hasfocus)) {
 		cap = (wnd.cap == null) ? null : ((cfocus = wnd.hasfocus) ? cf : ncf).render(wnd.cap);
@@ -295,6 +362,8 @@ public class Window extends Widget {
 	}
 
 	public boolean checkhit(Coord c) {
+	    if(themed)
+		return(((body != null) && body.contains(c)) || ((tab != null) && tab.contains(c)));
 	    Coord cpc = c.sub(cptl);
 	    return(ca.contains(c) || (c.isect(cptl, cpsz) && (cm.back.getRaster().getSample(cpc.x % cm.back.getWidth(), cpc.y, 3) >= 128)));
 	}

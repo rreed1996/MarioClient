@@ -112,11 +112,46 @@ public class TextEntry extends Widget implements ReadLine.Owner {
 	}
     }
 
+    /* MarioClient theme: dark field with a bronze edge (see Theme). */
+    public static final Color tdefcol = Theme.TEXT, tdirtycol = Color.WHITE;
+    public static final Color FIELD = new Color(12, 14, 12, 235);
+
     public void draw(GOut g) {
 	Text.Line tcache = this.tcache;
 	if(tcache == null)
-	    this.tcache = tcache = fnd.render(dtext(), (dshow && dirty) ? dirtycol : defcol);
+	    this.tcache = tcache = fnd.render(dtext(), Theme.on ? ((dshow && dirty) ? tdirtycol : tdefcol) : ((dshow && dirty) ? dirtycol : defcol));
 	int point = buf.point(), mark = buf.mark();
+	if(Theme.on) {
+	    g.chcolor(FIELD);
+	    g.frect(Coord.z, sz);
+	    g.chcolor(Theme.EDGEOUT);
+	    g.rect(Coord.z, sz);
+	    g.chcolor(hasfocus ? Theme.EDGEHI : Theme.EDGE);
+	    g.rect(Coord.of(1, 1), sz.sub(2, 2));
+	    g.chcolor();
+	    if(mark >= 0) {
+		int px = tcache.advance(point) - sx, mx = tcache.advance(mark) - sx;
+		g.chcolor(selcol);
+		g.frect2(Coord.of(Math.min(px, mx) + toffx, (sz.y - tcache.sz().y) / 2),
+			 Coord.of(Math.max(px, mx) + toffx, (sz.y + tcache.sz().y) / 2));
+		g.chcolor();
+	    }
+	    GOut tg = g.reclip(Coord.of(2, 0), sz.sub(4, 0));
+	    tg.image(tcache.tex(), Coord.of(toffx - 2 - sx, (sz.y - tcache.sz().y) / 2));
+	    if(hasfocus) {
+		int cx = tcache.advance(point);
+		if(cx < sx) {sx = cx;}
+		if(cx > sx + (sz.x - wmarg)) {sx = cx - (sz.x - wmarg);}
+		int lx = cx - sx;
+		if(((Utils.rtime() - Math.max(focusstart, buf.mtime())) % 1.0) < 0.5) {
+		    int th = tcache.img.getHeight();
+		    g.chcolor(Theme.TEXT);
+		    g.line(Coord.of(toffx + lx, (sz.y - th) / 2 + 1), Coord.of(toffx + lx, (sz.y + th) / 2 - 1), 1);
+		    g.chcolor();
+		}
+	    }
+	    return;
+	}
 	g.image(mext, Coord.z, sz);
 	if(mark >= 0) {
 	    int px = tcache.advance(point) - sx, mx = tcache.advance(mark) - sx;
