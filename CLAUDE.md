@@ -66,8 +66,10 @@ How Nurgling does it (ideas only, no code taken), worth copying for exact counts
 ## Verified in game by the owner
 - Going to a saved place.
 - Recording and replaying routes through house doors.
+- The steel HUD, movable/resizable modules (chat, map buttons on the minimap, vertical bars, extra hotbars), numeric meters and speed buttons.
+- The areas window, and `deposit` emptying the inventory into stockpiles (Entrails and Intestines areas).
 
-Not yet verified in game: the steel HUD recolor, the movable HUD modules, the areas window, any farming.
+Not yet verified in game: `deposit` into containers and quality mode, any farming.
 
 ## Next steps (in the owner's order)
 1. Owner checks the new HUD in game: real minimap, menu grid, meters, buffs, calendar, hotbar and combat in their frames; minimap resize; button tooltips and hotkeys.
