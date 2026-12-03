@@ -25,7 +25,7 @@ public class CropMarker extends Sprite implements PView.Render2D {
     public static final Map<String, int[]> STAGES = new HashMap<>();
     static {
 	Object[][] t = {
-	    {"carrot", 4, 3}, {"turnip", 3, 1}, {"beet", 3, -1}, {"redonion", 3, -1}, {"yellowonion", 3, -1},
+	    {"carrot", 4, 3}, {"turnip", 3, 1}, {"beet", 3, -1}, {"redonion", 3, -1}, {"yellowonion", 3, -1}, {"whiteonion", 3, -1},
 	    {"garlic", 4, -1}, {"leek", 4, 2}, {"lettuce", 4, -1}, {"greenkale", 4, -1}, {"pumpkin", 4, -1},
 	    {"flax", 3, -1}, {"hemp", 4, -1}, {"wheat", 3, -1}, {"barley", 3, -1}, {"millet", 3, -1},
 	    {"poppy", 4, -1}, {"pipeweed", 4, -1}, {"stringgrass", 3, -1}, {"wildbrassica", 3, -1},

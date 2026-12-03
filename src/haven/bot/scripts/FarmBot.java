@@ -151,9 +151,22 @@ public class FarmBot extends Bot {
 	    if(ctx.gobs(g -> g.id == gid).isEmpty())
 		harvested++;
 	}
-	if(harvested == 0)
+	if(harvested == 0) {
 	    ctx.log("Farm: nothing ripe in %s; going straight to planting", area.name);
-	else
+	    /* None of this crop's plants at all, but other plants: say which, in
+	     * case the crop's plant name is wrong (e.g. one not yet confirmed). */
+	    Area ft = ctx.arrive(area);
+	    if(ctx.gobs(BotContext.inarea(ft).and(g -> fc.gob().equals(BotContext.resname(g)))).isEmpty()) {
+		Map<String, Integer> seen = new TreeMap<>();
+		for(Gob g : ctx.gobs(BotContext.inarea(ft).and(BotContext.named("gfx/terobjs/plants/")))) {
+		    String r = BotContext.resname(g);
+		    if(r != null)
+			seen.merge(r + " (stage " + CropMarker.stage(g) + ")", 1, Integer::sum);
+		}
+		if(!seen.isEmpty())
+		    ctx.log("Farm: no %s plants (%s) in %s, but these: %s", crop.title, crop.gob(), area.name, seen);
+	    }
+	} else
 	    ctx.log("Farm: harvested %d %s", harvested, crop.title);
 
 	/*
