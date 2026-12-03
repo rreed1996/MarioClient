@@ -1118,7 +1118,7 @@ public class Resource implements Serializable {
 		}
 		this.info = info.isEmpty() ? Collections.emptyMap() : info;
 		try {
-		    img = readimage(new MessageInputStream(buf));
+		    img = HudSkin.filter(Resource.this.name, readimage(new MessageInputStream(buf)));
 		} catch(IOException e) {
 		    throw(new LoadException(e, Resource.this));
 		}
@@ -1145,7 +1145,7 @@ public class Resource implements Serializable {
 		    }
 		    this.info = info.isEmpty() ? Collections.emptyMap() : info;
 		    try {
-			img = readimage(new MessageInputStream(buf));
+			img = HudSkin.filter(Resource.this.name, readimage(new MessageInputStream(buf)));
 		    } catch(IOException e) {
 			throw(new LoadException(e, Resource.this));
 		    }
