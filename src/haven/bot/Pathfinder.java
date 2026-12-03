@@ -21,13 +21,19 @@ import java.util.*;
  * Robustness:
  *  - if the start cell is inside an inflated obstacle (common right
  *    after an interaction, and a classic way pathfinders give up), the
- *    search is allowed to leave through blocked cells near the start;
+ *    search is allowed to leave through blocked cells near the start, but
+ *    only through the clearance around things, never the things themselves
+ *    plus a small margin (the "core"), so a walk that starts right next to
+ *    a stockpile goes around it rather than straight through it;
  *  - if the goal is unreachable, the path to the reachable cell closest to
  *    it is returned and flagged as partial rather than failing outright;
  *  - the search area and node count are bounded so it can't hang.
  */
 public class Pathfinder {
     public static final double CELL = MCache.tilesz.x / 4;
+    /* The part of the clearance that is never crossed, even escaping from next
+     * to something: about the character's own body, so it can't catch on it. */
+    public static final double COREMARGIN = 1.5;
     public static final int MAXSPAN = 480;      /* cells per side: ~120 tiles */
     public static final int MAXEXPAND = 400000;
     public static final double PREDICT = 1.5;   /* seconds to project moving gobs ahead */
@@ -138,10 +144,13 @@ public class Pathfinder {
     /* Grid                                                             */
     /* ---------------------------------------------------------------- */
 
-    private class Grid {
+    class Grid {
 	final Coord2d origin;
 	final int w, h;
 	final boolean[] blocked;
+	/* The obstacles themselves, without the clearance around them: the start
+	 * escape may cross clearance, never this (or the path goes through the object). */
+	final boolean[] core;
 	final double clr;
 
 	Grid(Coord2d a, Coord2d b, double margin, double clr) {
@@ -156,6 +165,7 @@ public class Pathfinder {
 	    this.w = w;
 	    this.h = h;
 	    this.blocked = new boolean[w * h];
+	    this.core = new boolean[w * h];
 	}
 
 	Coord2d center(int x, int y) {
@@ -167,24 +177,34 @@ public class Pathfinder {
 	boolean in(int x, int y) {return((x >= 0) && (y >= 0) && (x < w) && (y < h));}
 	boolean bl(int x, int y) {return(!in(x, y) || blocked[x + y * w]);}
 
-	void circle(Coord2d c, double r) {
-	    r += clr;
+	void circle(Coord2d c, double r0) {
+	    double r = r0 + clr;
 	    for(int y = cy(c.y - r); y <= cy(c.y + r); y++) {
 		for(int x = cx(c.x - r); x <= cx(c.x + r); x++) {
-		    if(in(x, y) && (center(x, y).dist(c) <= r))
+		    if(!in(x, y))
+			continue;
+		    double d = center(x, y).dist(c);
+		    if(d <= r)
 			blocked[x + y * w] = true;
+		    if(d <= r0 + Math.min(COREMARGIN, clr))
+			core[x + y * w] = true;
 		}
 	    }
 	}
 
-	void capsule(Coord2d a, Coord2d b, double r) {
-	    r += clr;
+	void capsule(Coord2d a, Coord2d b, double r0) {
+	    double r = r0 + clr;
 	    double lx = Math.min(a.x, b.x) - r, hx = Math.max(a.x, b.x) + r;
 	    double ly = Math.min(a.y, b.y) - r, hy = Math.max(a.y, b.y) + r;
 	    for(int y = cy(ly); y <= cy(hy); y++) {
 		for(int x = cx(lx); x <= cx(hx); x++) {
-		    if(in(x, y) && (segdist(center(x, y), a, b) <= r))
+		    if(!in(x, y))
+			continue;
+		    double d = segdist(center(x, y), a, b);
+		    if(d <= r)
 			blocked[x + y * w] = true;
+		    if(d <= r0 + Math.min(COREMARGIN, clr))
+			core[x + y * w] = true;
 		}
 	    }
 	}
@@ -198,11 +218,17 @@ public class Pathfinder {
 	    lx -= clr; ly -= clr; hx += clr; hy += clr;
 	    for(int y = cy(ly); y <= cy(hy); y++) {
 		for(int x = cx(lx); x <= cx(hx); x++) {
-		    if(!in(x, y) || blocked[x + y * w])
+		    if(!in(x, y))
+			continue;
+		    int i = x + y * w;
+		    if(blocked[i] && core[i])
 			continue;
 		    Coord2d c = center(x, y);
-		    if(inside(c, p) || (polydist(c, p) <= clr))
-			blocked[x + y * w] = true;
+		    boolean ins = inside(c, p) || (polydist(c, p) <= Math.min(COREMARGIN, clr));
+		    if(ins)
+			core[i] = true;
+		    if(!blocked[i] && (ins || (polydist(c, p) <= clr)))
+			blocked[i] = true;
 		}
 	    }
 	}
@@ -362,7 +388,11 @@ public class Pathfinder {
      * not even a partial path exists.
      */
     public Result find(Coord2d start, Coord2d goal, double tol, Set<Long> ignore, double clr) {
-	Grid gr = build(start, goal, clr, ignore);
+	return(search(build(start, goal, clr, ignore), start, goal, tol, clr));
+    }
+
+    /** The A* search on a prepared grid (separate so it can be tested offline). */
+    Result search(Grid gr, Coord2d start, Coord2d goal, double tol, double clr) {
 	int sx = gr.cx(start.x), sy = gr.cy(start.y);
 	if(!gr.in(sx, sy))
 	    return(null);
@@ -375,6 +405,7 @@ public class Pathfinder {
 	boolean[] closed = new boolean[n];
 	PriorityQueue<double[]> open = new PriorityQueue<>(Comparator.comparingDouble(a -> a[0]));
 	int s = sx + sy * gr.w;
+	boolean startcore = gr.core[s];
 	g[s] = 0;
 	from[s] = -1;
 	open.add(new double[] {start.dist(goal), s});
@@ -398,7 +429,13 @@ public class Pathfinder {
 		int ni = nx + ny * gr.w;
 		if(closed[ni])
 		    continue;
-		boolean nearstart = gr.center(nx, ny).dist(start) <= escape;
+		/* Near the start, blocked cells may be crossed to get out of the
+		 * clearance around something we're standing next to (e.g. right
+		 * after using a stockpile), but not the object itself, or the path
+		 * would lead straight through it. Only when we start touching it (an
+		 * approximate footprint a bit too big) may the next cell over be core. */
+		double sd = gr.center(nx, ny).dist(start);
+		boolean nearstart = (sd <= escape) && (!gr.core[ni] || (ni == s) || (startcore && (sd <= 1.5 * CELL)));
 		if(gr.blocked[ni] && !nearstart)
 		    continue;
 		if((d >= 4) && !nearstart && (gr.bl(x + DX[d], y) || gr.bl(x, y + DY[d])))
@@ -456,7 +493,8 @@ public class Pathfinder {
 	for(int i = 1; i <= steps; i++) {
 	    Coord2d p = a.add(b.sub(a).mul((double)i / steps));
 	    int x = gr.cx(p.x), y = gr.cy(p.y);
-	    if(gr.bl(x, y) && (p.dist(a) > clearance + CELL))
+	    /* Near a waypoint the clearance may be crossed, never the object itself. */
+	    if(gr.bl(x, y) && ((gr.in(x, y) && gr.core[x + y * gr.w]) || (p.dist(a) > clearance + CELL)))
 		return(false);
 	}
 	return(true);
