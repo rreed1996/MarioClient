@@ -28,7 +28,7 @@ public class AreaWindow extends Window {
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "General storage", "Water source",
-	"Overflow storage: items with no area of their own go to the nearest overflow area's containers (the next nearest when full)",
+	"Overflow storage: items with no area of their own, or whose area is full, go to the nearest overflow area's containers (the next nearest when full)",
     };
 
     private final BotManager mgr;

@@ -22,7 +22,8 @@ import java.util.function.*;
  *                usual drinking vessels (waterskin, waterflask, kuksa, bucket).
  *  dry=yes       only list what would go where, and do nothing.
  *
- * Items with no area of their own go to the nearest area with the
+ * Items with no area of their own, and items whose own area is full, go
+ * to the nearest area with the
  * Overflow role (its containers), then the next nearest while any are
  * left. Without an overflow area they stay in the inventory and are listed.
  */
@@ -75,7 +76,7 @@ public class DepositBot extends Bot {
 		ctx.log("No area for (staying in the inventory): %s. Give an area the Overflow role to take such items.",
 			String.join(", ", nowhere));
 	    } else {
-		ctx.log("To overflow (nearest first, next if full): %s", String.join(", ", nowhere));
+		ctx.log("To overflow (nearest first, next if full): %s, and anything that does not fit its own area", String.join(", ", nowhere));
 	    }
 	}
 	if(dry)
@@ -139,12 +140,16 @@ public class DepositBot extends Bot {
 	    notstored += n;
 	}
 	/*
-	 * Items with no area of their own: the nearest overflow area's
-	 * containers, then the next nearest while any are left.
+	 * Overflow: everything from the plan still in the inventory, i.e. items
+	 * with no area of their own and items whose area was full (or out of
+	 * reach), goes to the nearest overflow area's containers, then the next
+	 * nearest while any are left.
 	 */
+	Set<String> planned = new HashSet<>(unassigned);
+	planned.addAll(dest.keySet());
 	Predicate<WItem> spare = w -> {
 	    String nm = BotContext.itemname(w);
-	    return((nm != null) && unassigned.contains(nm));
+	    return((nm != null) && planned.contains(nm));
 	};
 	if(!overflow.isEmpty() && any(ctx, spare)) {
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
@@ -167,14 +172,18 @@ public class DepositBot extends Bot {
 		StoreBot.deposit(ctx, tiles, spare, StoreBot.DEFCONTAINERS, order);
 		ctx.log(any(ctx, spare) ? "Overflow area %s is full; trying the next one" : "Overflow area %s: done", a.name);
 	    }
-	    if(any(ctx, spare)) {
-		ctx.log("No overflow room left; still in the inventory: %s", String.join(", ", nowhere));
-		notstored++;
-	    }
-	} else if(!nowhere.isEmpty()) {
-	    notstored++;
 	}
-	ctx.log(notstored == 0 ? "Inventory deposited." : "Deposit finished; some items are still in the inventory.");
+	/* What's still here from the plan. */
+	Set<String> still = new TreeSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(spare.test(w))
+		still.add(short_(BotContext.itemname(w)));
+	}
+	if(still.isEmpty())
+	    ctx.log("Inventory deposited.");
+	else
+	    ctx.log("Deposit finished; still in the inventory: %s%s", String.join(", ", still),
+		    overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
     }
 
     private static boolean kept(String nm, List<String> keep) {
