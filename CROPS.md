@@ -38,7 +38,7 @@ How the owner raises quality by hand (the model for the quality routines):
 - Nurgling's quality mode plants small patches (default 1×4 tiles) from the very best seeds.
 - When putting items back, return crops before seeds. Otherwise "Carrot" tries to stack into "Carrot Seeds".
 
-**Quality routine for seed crops** (owner, flax as the example; design only, not built yet):
+**Quality routine for seed crops** (seeds-plus-ground-item group only; owner, flax as the example; design only, not built yet):
 1. Harvesting one quality tile gives **10-18 seeds, all of the same quality**.
 2. Take them to the container where quality seeds are kept and put them in **without stacking them onto any other seeds**: stacking averages the quality and can lose some.
 3. Look through the container for the **highest-quality** seeds. The best stack may be small, e.g. only 3 seeds, which is not enough for a tile (5 seeds).
@@ -47,7 +47,7 @@ How the owner raises quality by hand (the model for the quality routines):
 
 How Nurgling handles small stacks (from reading its `SeedCrop` quality mode): it takes the highest-quality seeds from the container and counts only whole fives per stack (a stack of 3 counts for nothing; 18 counts for 3 tiles). It plants each tile from a single stack that still has 5 or more. Stacks under 5 are skipped, never combined, so a top-quality stub of 3 just sits in the container.
 
-**Decided quality run (owner, 2026-12-03; design only, not built yet):**
+**Decided quality run, for the seeds-plus-ground-item group only (owner, 2026-12-03: wheat, barley, millet, flax, pipeweed; the other groups get their own quality routines, still to be described; design only, not built yet):**
 1. Log in (Scheduler, through AutoRun).
 2. Go to the area with the quality field.
 3. Harvest **every** harvestable plant in it.
@@ -96,13 +96,14 @@ Bulk routine for this group (owner), done by the `farm` bot:
 
 A freshly plowed field with nothing planted (owner): nothing to harvest, so it goes straight to planting: it gets the crop's item from storage (an area listing it under Take, or else the area storing it under Put), as many as are needed or as many as there are, and plants them. If the crop was never harvested, its item is found in the areas' Put/Take lists by the crop's name.
 
-Quality routine: to be described by the owner.
+Quality routine for this group: to be described by the owner (the decided quality run above is for the seeds-plus-ground-item group only).
 
 **Group: seeds plus a ground item** (owner). Harvesting puts seeds into the inventory and drops a single item on the ground. Members (owner): wheat, barley, millet (straw), flax (fibres), pipeweed (fresh leaf). Not in it: poppy, hemp, lettuce, green kale; pumpkin, string grass, wild kale are not in it either.
 - **Seeds:** stack up to 50 in the inventory; one tile gives 10-18; replanting takes 5 per tile. Shift+right-click on a seed stack gives the planting cursor (unlike onions, the stack itself works).
 - **Storage (bulk):** barrels (most efficient) or containers. Taking from a barrel: right-click it, press Take in its window: one press gives 50 seeds (a stack), or what is left if fewer.
 - **Ground item:** straw, flax fibres, fresh leaf of pipeweed (on the ground: `gfx/terobjs/items/tobacco-fresh`, owner) are valuable: picked up and stored, between harvesting and planting or after planting (either works; they take hours to despawn).
 - Bulk routine: as the first group's, with seeds instead of produce, plus picking up and storing the ground items.
+- Quality routine (owner): the "Decided quality run" under Raising quality above.
 
 **Group: multi-stage crops** (owner): carrot, turnip, leek. Several harvestable stages; at least one gives stockpilable produce instead of seeds. Nothing is dropped on the ground. They differ only in which stages are harvestable, and in size: a leek is 1 wide and 3 tall in the inventory, carrots and turnips 1x1. Stages (confirmed by the owner): carrot 3 seeds, 4 carrot; turnip 1 seeds, 3 turnip; leek 2 seeds, 4 leek. Which stage to harvest is a setting: seeds, produce or any (owner). All three can be replanted with either seeds (5 a tile) or the produce (1 a tile); with "any", seeds are preferred (owner: the produce has other uses, seeds few). Storage: produce in its stockpiles or any container; seeds in barrels or containers.
 
