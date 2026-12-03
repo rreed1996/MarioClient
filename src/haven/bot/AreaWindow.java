@@ -768,7 +768,7 @@ public class AreaWindow extends Window {
 	    return((c.x < cc.x + BS) && (c.y >= cc.y + CS - BS));
 	}
 
-	/** Storage badge: a box (containers) or a heap (stockpile). */
+	/** Storage badge: a box (containers only) or a heap (containers first, then stockpiles allowed). */
 	private void badge(GOut g, Coord c, boolean pile, boolean hot) {
 	    g.chcolor(0, 0, 0, 200);
 	    g.frect(c, Coord.of(BS, BS));
@@ -806,11 +806,11 @@ public class AreaWindow extends Window {
 	    if(i >= 0) {
 		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
 		if(onbadge(i, c))
-		    return(pile ? "Kept in a stockpile - click to use containers instead" : "Kept in containers - click to use a stockpile instead");
-		return(view(items.get(i)).name + (pile ? " (stockpile)" : " (containers)") + " - right-click or click the x to remove");
+		    return(pile ? "Containers first, then stockpiles - click to allow containers only" : "Containers only - click to also allow stockpiles when the containers are full or missing");
+		return(view(items.get(i)).name + (pile ? " (containers, then stockpiles)" : " (containers only)") + " - right-click or click the x to remove");
 	    }
 	    if(c.y < TOP)
-		return(tip + ". The corner icon of each item switches it between containers (box) and a stockpile (heap).");
+		return(tip + ". Bots fill the containers here first; the corner badge says whether an item may also go in stockpiles (heap) or only in containers (box).");
 	    return(super.tooltip(c, prev));
 	}
     }

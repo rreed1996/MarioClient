@@ -9,8 +9,9 @@ import java.util.function.*;
  * deposit mode=bulk|quality keep=a,b dry=yes
  *
  * Empties the main inventory into the areas set up for each item: every
- * item goes to the nearest area whose "Put" list matches it, into
- * containers or stockpiles as that area says for the item. Areas are
+ * item goes to the nearest area whose "Put" list matches it. In each area
+ * the containers are filled first; whatever is left of items allowed to be
+ * stockpiled there (the heap badge in Areas) goes into stockpiles. Areas are
  * visited nearest first, travelling between them over the route graph.
  *
  *  mode=bulk     (default) fast: Shift+Ctrl transfers (all of one exact
@@ -55,7 +56,7 @@ public class DepositBot extends Bot {
 	    Areas.Area a = ctx.areas.get(e.getKey());
 	    List<String> what = new ArrayList<>();
 	    for(String nm : e.getValue())
-		what.add(short_(nm) + (Areas.STOCKPILE.equals(a.putmode(nm)) ? " (stockpile)" : ""));
+		what.add(short_(nm) + (Areas.STOCKPILE.equals(a.putmode(nm)) ? " (stockpiles allowed)" : ""));
 	    ctx.log("Deposit to %s: %s", a.name, String.join(", ", what));
 	}
 	if(!nowhere.isEmpty())
@@ -79,32 +80,45 @@ public class DepositBot extends Bot {
 		notstored++;
 		continue;
 	    }
-	    Predicate<WItem> incont = w -> mine(w, names) && !Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
-	    Predicate<WItem> inpile = w -> mine(w, names) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
+	    /*
+	     * Containers first, then stockpiles if allowed:
+	     *  1. if the area has containers, fill them with everything for it;
+	     *  2. what's left, of items allowed to be stockpiled here (the heap
+	     *     badge in Areas), goes into stockpiles;
+	     *  3. anything still left stays in the inventory and is reported.
+	     */
+	    Predicate<WItem> all = w -> mine(w, names);
+	    Predicate<WItem> pileok = w -> mine(w, names) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
+	    boolean conts = !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty();
+	    if(conts)
+		StoreBot.deposit(ctx, tiles, all, StoreBot.DEFCONTAINERS, order);
+	    if(any(ctx, pileok))
+		new Stockpiles(ctx, tiles, quality).store(pileok);
+	    List<String> remain = new ArrayList<>();
 	    int n = 0;
-	    if(any(ctx, incont)) {
-		if(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty()) {
-		    /* Say why, instead of just "did not fit". */
-		    List<String> what = new ArrayList<>();
-		    for(String nm : names)
-			if(!Areas.STOCKPILE.equals(a.putmode(nm))) what.add(short_(nm));
-		    ctx.log("%s has no containers, and %s %s set to go in containers. If %s should be stockpiled, " +
-			    "open Areas, select %s and click the box in the corner of the item to switch it to a stockpile.",
-			    a.name, String.join(", ", what), (what.size() == 1) ? "is" : "are",
-			    (what.size() == 1) ? "it" : "they", a.name);
-		    for(WItem w : ctx.items(ctx.maininv()))
-			if(incont.test(w)) n++;
-		} else {
-		    n += StoreBot.deposit(ctx, tiles, incont, StoreBot.DEFCONTAINERS, order);
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(all.test(w)) {
+		    n++;
+		    String s = short_(BotContext.itemname(w));
+		    if(!remain.contains(s)) remain.add(s);
 		}
 	    }
-	    if(any(ctx, inpile))
-		n += new Stockpiles(ctx, tiles, quality).store(inpile);
-	    if(n > 0)
-		ctx.log("%s: %d item%s did not fit", a.name, n, (n == 1) ? "" : "s");
-	    else
+	    if(n == 0) {
 		ctx.log("%s: done", a.name);
+	    } else {
+		/* Say why: no containers or full, and stockpiles not allowed or full. */
+		List<String> nopile = new ArrayList<>();
+		for(String nm : names)
+		    if(!Areas.STOCKPILE.equals(a.putmode(nm)) && remain.contains(short_(nm))) nopile.add(short_(nm));
+		String why = conts ? "the containers are full" : "there are no containers";
+		if(!nopile.isEmpty())
+		    why += ", and " + String.join(", ", nopile) + ((nopile.size() == 1) ? " is" : " are") +
+			" not allowed in stockpiles (click the box badge on the item in Areas to allow it)";
+		else
+		    why += ", and there was no room for more stockpiles";
+		ctx.log("%s: %d item%s left over (%s): %s", a.name, n, (n == 1) ? "" : "s", String.join(", ", remain), why);
+	    }
 	    notstored += n;
 	}
 	ctx.log(notstored == 0 ? "Inventory deposited." : "Deposit finished; some items are still in the inventory.");

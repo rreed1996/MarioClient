@@ -31,8 +31,9 @@ public class Areas {
 
     /*
      * Put/take entries are an item name pattern (or resource path), and
-     * optionally "|pile" when the item is kept in stockpiles in the area
-     * rather than in containers (the default; every item fits in one).
+     * optionally "|pile" when the item may also be stockpiled in the area:
+     * bots fill the area's containers first and stockpile what is left. Without
+     * it (the default) the item only goes in containers.
      */
     public static final String CONTAINER = "container", STOCKPILE = "stockpile";
 
@@ -114,13 +115,13 @@ public class Areas {
 	public boolean puts(String item) {return(matches(put, item));}
 	public boolean takes(String item) {return(matches(take, item));}
 
-	/** How item is kept here when bringing it (CONTAINER or STOCKPILE), or null if it doesn't go here. */
+	/** CONTAINER (containers only) or STOCKPILE (containers first, then stockpiles) for item brought here; null if it doesn't go here. */
 	public String putmode(String item) {
 	    String e = entryfor(put, item);
 	    return((e == null) ? null : storemode(e));
 	}
 
-	/** How item is kept here when fetching it (CONTAINER or STOCKPILE), or null if it isn't fetched here. */
+	/** CONTAINER or STOCKPILE (also stockpiles) for item fetched here; null if it isn't fetched here. */
 	public String takemode(String item) {
 	    String e = entryfor(take, item);
 	    return((e == null) ? null : storemode(e));
