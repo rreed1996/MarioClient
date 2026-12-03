@@ -29,6 +29,21 @@ Facts about crops, collected by reading the farming bots in the open-source Nurg
 
 **Work pattern.** The field is worked in strips about 2–3 tiles wide, walking down one side and back up the other.
 
+## Crop groups for the farming engine (from the owner)
+
+The farming engine works by group: one way of farming per group, each crop a set of values within it. Groups are the owner's, added as they are decided.
+
+**Group: single-harvest produce.** One harvestable stage; harvesting gives a single non-seed item into the inventory, which is also what is replanted.
+
+| Crop | Plant gob | Harvest stage | Item |
+|---|---|---|---|
+| Red Onion | `redonion` | 3 | Red Onion |
+| Yellow Onion | `yellowonion` | 3 | Yellow Onion |
+| Garlic | `garlic` | 4 | Garlic |
+| White Onion | ? | ? | White Onion |
+
+White Onion is not in Nurgling's crop table; its plant name and harvest stage still need checking in game.
+
 ## Per-crop data
 
 Columns:
