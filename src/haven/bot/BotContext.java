@@ -68,12 +68,16 @@ public class BotContext {
     public Area arrive(Areas.Area z) {
 	Area a = z.tiles(lc);
 	Coord2d me = mypos();
-	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 60 * MCache.tilesz.x)) {
+	/* Objects farther than about a screen away aren't loaded, so an area
+	 * judged from 30+ tiles off looked empty (a new pile was put on top of
+	 * a full one; owner). Go there unless close, then let objects load. */
+	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x)) {
 	    if(!nav.go(z.center(), 3 * MCache.tilesz.x))
 		throw(new IllegalStateException("Can't reach area " + z.name));
 	    a = z.tiles(lc);
 	    if(a == null)
 		throw(new IllegalStateException("Area " + z.name + " not found after arriving"));
+	    sleep(800);
 	}
 	return(a);
     }
