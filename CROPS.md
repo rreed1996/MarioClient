@@ -61,6 +61,8 @@ A freshly plowed field with nothing planted (owner): nothing to harvest, so it g
 
 Quality routine: to be described by the owner.
 
+**Group: seeds plus a ground item** (owner). Harvesting puts seeds into the inventory and drops a single item on the ground. Members to confirm with the owner (from Nurgling's table): wheat, barley, millet (straw), flax, hemp (fibres), poppy (flower), pipeweed (fresh leaf), lettuce (leaf), green kale (kale); maybe pumpkin (seeds only?), string grass and wild kale (ground item unknown). Bulk routine: to be described by the owner.
+
 **Owner's decision:** harvested crops are never dropped on the ground. They are carried to storage when the inventory is close to full (5 free squares left), and harvesting continues afterwards. This applies to every group.
 
 **How Nurgling decides when to store while harvesting** (`HarvestCrop.processHarvestedItems`, checked 2026-12-03). It checks the inventory before and after every single plant it harvests. What it does depends on how the harvested item is stored:
