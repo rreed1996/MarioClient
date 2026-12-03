@@ -22,7 +22,9 @@ import java.util.function.*;
  *                usual drinking vessels (waterskin, waterflask, kuksa, bucket).
  *  dry=yes       only list what would go where, and do nothing.
  *
- * Items with no matching area stay in the inventory and are listed.
+ * Items with no area of their own go to the nearest area with the
+ * Overflow role (its containers), then the next nearest while any are
+ * left. Without an overflow area they stay in the inventory and are listed.
  */
 public class DepositBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
@@ -34,22 +36,31 @@ public class DepositBot extends Bot {
 	/* Work out where everything goes, once, from where we stand. */
 	Map<String, Areas.Area> dest = new HashMap<>();	/* item resource name -> area */
 	Map<Integer, Set<String>> byarea = new LinkedHashMap<>();
-	Set<String> nowhere = new TreeSet<>();
+	Set<String> nowhere = new TreeSet<>();	/* short names, for messages */
+	Set<String> unassigned = new HashSet<>();	/* resource names with no area of their own */
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm == null) || kept(nm, keep) || dest.containsKey(nm) || nowhere.contains(short_(nm)))
+	    if((nm == null) || kept(nm, keep) || dest.containsKey(nm) || unassigned.contains(nm))
 		continue;
 	    Areas.Area a = ctx.areas.putfor(ctx.lc, nm);
 	    if(a == null) {
 		nowhere.add(short_(nm));
+		unassigned.add(nm);
 		continue;
 	    }
 	    dest.put(nm, a);
 	    byarea.computeIfAbsent(a.id, k -> new TreeSet<>()).add(nm);
 	}
-	if(byarea.isEmpty()) {
+	/* Overflow areas take items that have no area of their own. */
+	Set<Integer> overflow = new LinkedHashSet<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has("overflow", null))
+		overflow.add(a.id);
+	}
+	if(byarea.isEmpty() && (unassigned.isEmpty() || overflow.isEmpty())) {
 	    ctx.log("Nothing to deposit: no item in the inventory has an area to go to%s",
-		    nowhere.isEmpty() ? "" : " (no area for: " + String.join(", ", nowhere) + ")");
+		    nowhere.isEmpty() ? "" : " (no area for: " + String.join(", ", nowhere) +
+		    "; give an area the Overflow role to take such items)");
 	    return;
 	}
 	for(Map.Entry<Integer, Set<String>> e : byarea.entrySet()) {
@@ -59,8 +70,14 @@ public class DepositBot extends Bot {
 		what.add(short_(nm) + (Areas.STOCKPILE.equals(a.putmode(nm)) ? " (stockpiles allowed)" : ""));
 	    ctx.log("Deposit to %s: %s", a.name, String.join(", ", what));
 	}
-	if(!nowhere.isEmpty())
-	    ctx.log("No area for (staying in the inventory): %s", String.join(", ", nowhere));
+	if(!nowhere.isEmpty()) {
+	    if(overflow.isEmpty()) {
+		ctx.log("No area for (staying in the inventory): %s. Give an area the Overflow role to take such items.",
+			String.join(", ", nowhere));
+	    } else {
+		ctx.log("To overflow (nearest first, next if full): %s", String.join(", ", nowhere));
+	    }
+	}
 	if(dry)
 	    return;
 
@@ -120,6 +137,42 @@ public class DepositBot extends Bot {
 		ctx.log("%s: %d item%s left over (%s): %s", a.name, n, (n == 1) ? "" : "s", String.join(", ", remain), why);
 	    }
 	    notstored += n;
+	}
+	/*
+	 * Items with no area of their own: the nearest overflow area's
+	 * containers, then the next nearest while any are left.
+	 */
+	Predicate<WItem> spare = w -> {
+	    String nm = BotContext.itemname(w);
+	    return((nm != null) && unassigned.contains(nm));
+	};
+	if(!overflow.isEmpty() && any(ctx, spare)) {
+	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
+	    Set<Integer> ovl = new LinkedHashSet<>(overflow);
+	    while(!ovl.isEmpty() && any(ctx, spare)) {
+		ctx.check();
+		Areas.Area a = nearest(ctx, ovl);
+		ovl.remove(a.id);
+		Area tiles;
+		try {
+		    tiles = ctx.arrive(a);
+		} catch(RuntimeException e) {
+		    ctx.log("Can't reach overflow area %s: %s", a.name, e.getMessage());
+		    continue;
+		}
+		if(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty()) {
+		    ctx.log("Overflow area %s has no containers; trying the next one", a.name);
+		    continue;
+		}
+		StoreBot.deposit(ctx, tiles, spare, StoreBot.DEFCONTAINERS, order);
+		ctx.log(any(ctx, spare) ? "Overflow area %s is full; trying the next one" : "Overflow area %s: done", a.name);
+	    }
+	    if(any(ctx, spare)) {
+		ctx.log("No overflow room left; still in the inventory: %s", String.join(", ", nowhere));
+		notstored++;
+	    }
+	} else if(!nowhere.isEmpty()) {
+	    notstored++;
 	}
 	ctx.log(notstored == 0 ? "Inventory deposited." : "Deposit finished; some items are still in the inventory.");
     }

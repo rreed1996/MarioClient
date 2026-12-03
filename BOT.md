@@ -55,7 +55,7 @@ Bot code lives in `src/haven/bot/`. Scripts are in `src/haven/bot/scripts/`.
    - Going through a door, stairs or mine hole is recorded when you right-click it.
 2. **Save places:** type a name and press "Save place" (e.g. `home`, `cellar`).
 3. **Draw areas:** menu → **Areas...**, click the new-area button (top left) and drag a rectangle on the map. With the area selected:
-   - **Roles** (the + under the list): what bots look for, e.g. Crop with crop "Carrot" (the field), Seed (where its seeds are kept), Trough, Storage.
+   - **Roles** (the + under the list): what bots look for, e.g. Crop with crop "Carrot" (the field), Seed (where its seeds are kept), Trough, Storage, Water, Overflow (takes items that have no area of their own).
    - **Put**: drop items (or type names) that should be brought here. **Take**: items that can be fetched from here.
    - Each item's corner badge: a box means containers only (default); a heap means stockpiles are allowed too. Bots always fill the area's containers first and stockpile what's left only where the heap is set. Click the badge to switch.
    - Folders, colors, show/hide, redraw and delete are all in the same window.
@@ -73,7 +73,7 @@ A job is one or more bot steps separated by `;`:
 | `harvest` | `field=AREA storage=AREA crop=NAME replant=yes/no seed=NAME` (being replaced by per-crop farming bots) |
 | `store` | `storage=AREA items=a,b keep=x,y containers=chest,crate` |
 | `sortq` | `item=NAME keep=N storage=AREA`: keep the N best, store the rest |
-| `deposit` | `mode=bulk/quality keep=a,b dry=yes`: empty the inventory into the areas whose **Put** list matches each item: each area's containers first, then stockpiles for items whose badge allows them. Bulk is fast (Shift+Ctrl transfers: all of one exact item at once); quality stores lowest quality first, exact counts. `dry=yes` only lists the plan. Also the **Empty inventory** buttons in the menu. |
+| `deposit` | `mode=bulk/quality keep=a,b dry=yes`: empty the inventory into the areas whose **Put** list matches each item: each area's containers first, then stockpiles for items whose badge allows them. Items with no area of their own go to the nearest **Overflow** area's containers (role + in Areas), then the next nearest if it is full. Bulk is fast (Shift+Ctrl transfers: all of one exact item at once); quality stores lowest quality first, exact counts. `dry=yes` only lists the plan. Also the **Empty inventory** buttons in the menu. |
 
 Add `continue` to a step to keep going to the next step if it fails.
 
