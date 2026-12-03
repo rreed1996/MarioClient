@@ -113,7 +113,7 @@ The **Scheduler** is a window of its own that starts the game for you at set tim
    - **When:** every day at a time, on chosen days at a time, every N hours, or once at a date and time.
    - **Time limit:** the run is ended after that many minutes.
 3. It checks every 20 seconds; due schedules run one at a time. **Run now** runs one straight away. A schedule missed while the computer was off runs once when the Scheduler is next running.
-4. **History** lists every run with its result; double-click one to see its bot log.
+4. **History** lists every run with its result; double-click one to see its bot log. A failed run also saves a **screenshot** of the game at the moment it failed (Open screenshot).
 
 Notes: the game must not already be logged in to the same account when a run starts. The computer must be on (not asleep) and the Scheduler running. Data, tokens and run logs are in `.haven-bot\scheduler\` in your user folder.
 

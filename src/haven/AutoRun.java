@@ -73,6 +73,8 @@ public class AutoRun {
 
     /** From the character list: play the wanted character once it is listed. */
     public static void pickchar(Charlist cl) {
+	if(on)
+	    lastui = cl.ui;
 	if(!on || picked || (chr == null))
 	    return;
 	synchronized(cl.chars) {
@@ -92,6 +94,7 @@ public class AutoRun {
 	    return;
 	ingame = true;
 	gui = g;
+	lastui = g.ui;
 	Thread t = new HackThread(() -> {
 		try {
 		    /* Wait for the character and the map around it. */
@@ -121,11 +124,60 @@ public class AutoRun {
 	t.start();
     }
 
+    /* The last UI seen (character list or game), for the failure screenshot. */
+    private static volatile UI lastui = null;
+
+    /**
+     * A picture of the client as it is now, saved next to the result as
+     * PNG (owner: on failure, keep the bot log and a screenshot). From the
+     * game's own drawing when there is a UI to ask, else a screen grab of
+     * the client window. Waits at most 8 seconds.
+     */
+    private static void screenshot() {
+	if(result == null)
+	    return;
+	Path png = Paths.get(result.replaceFirst("\\.txt$", "") + ".png");
+	java.awt.image.BufferedImage[] got = {null};
+	UI ui = lastui;
+	if(ui != null) {
+	    Object lock = new Object();
+	    try {
+		ui.drawafter(g -> g.getimage(Coord.z, g.sz(), img -> {
+			    synchronized(lock) {
+				got[0] = img;
+				lock.notifyAll();
+			    }
+			}));
+		synchronized(lock) {
+		    long end = System.currentTimeMillis() + 8000;
+		    while((got[0] == null) && (System.currentTimeMillis() < end))
+			lock.wait(500);
+		}
+	    } catch(Exception e) {
+	    }
+	}
+	try {
+	    if(got[0] == null) {
+		for(java.awt.Frame f : java.awt.Frame.getFrames()) {
+		    if(f.isVisible() && (f.getWidth() > 50)) {
+			got[0] = new java.awt.Robot().createScreenCapture(f.getBounds());
+			break;
+		    }
+		}
+	    }
+	    if(got[0] != null)
+		javax.imageio.ImageIO.write(got[0], "png", png.toFile());
+	} catch(Exception e) {
+	}
+    }
+
     /** Writes the result, logs out and closes the client. */
     public static synchronized void finish(boolean ok, String why) {
 	if(done)
 	    return;
 	done = true;
+	if(!ok)
+	    screenshot();
 	try {
 	    if(result != null) {
 		StringBuilder sb = new StringBuilder();

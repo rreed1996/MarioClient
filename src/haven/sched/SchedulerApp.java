@@ -430,10 +430,21 @@ public class SchedulerApp extends JFrame {
 		    int r = t.getSelectedRow();
 		    if((e.getClickCount() == 2) && (r >= 0) && (r < hfiles.size()) && !hfiles.get(r).isEmpty()) {
 			try {
-			    String log = new String(Files.readAllBytes(SchedData.dir().resolve("runs").resolve(hfiles.get(r))), "UTF-8");
+			    Path runlog = SchedData.dir().resolve("runs").resolve(hfiles.get(r));
+			    String log = new String(Files.readAllBytes(runlog), "UTF-8");
 			    JTextArea ta = new JTextArea(log, 30, 100);
 			    ta.setEditable(false);
-			    JOptionPane.showMessageDialog(SchedulerApp.this, new JScrollPane(ta), "Run log", JOptionPane.PLAIN_MESSAGE);
+			    /* A failed run also has a screenshot of the client (AutoRun). */
+			    Path png = runlog.resolveSibling(hfiles.get(r).replaceFirst("\\.txt$", "") + ".png");
+			    if(Files.exists(png)) {
+				Object[] opts = {"Open screenshot", "Close"};
+				int c = JOptionPane.showOptionDialog(SchedulerApp.this, new JScrollPane(ta), "Run log", JOptionPane.DEFAULT_OPTION,
+								     JOptionPane.PLAIN_MESSAGE, null, opts, opts[1]);
+				if(c == 0)
+				    Desktop.getDesktop().open(png.toFile());
+			    } else {
+				JOptionPane.showMessageDialog(SchedulerApp.this, new JScrollPane(ta), "Run log", JOptionPane.PLAIN_MESSAGE);
+			    }
 			} catch(Exception ex) {
 			    JOptionPane.showMessageDialog(SchedulerApp.this, "That run's log isn't there any more.");
 			}
@@ -441,7 +452,7 @@ public class SchedulerApp extends JFrame {
 		}
 	    });
 	JPanel p = new JPanel(new BorderLayout());
-	JLabel note = new JLabel("Double-click a run to see its bot log.");
+	JLabel note = new JLabel("Double-click a run to see its bot log (and, for a failed run, its screenshot).");
 	note.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
 	p.add(note, BorderLayout.NORTH);
 	p.add(new JScrollPane(t), BorderLayout.CENTER);
