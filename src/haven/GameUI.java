@@ -382,8 +382,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	charbox.add(new Button(portrait.sz.x, "Bots", () -> haven.bot.BotManager.get(this).openwindow()), portrait.c.x, portrait.c.y + portrait.sz.y + UI.scale(5));
 	charbox.pack();
 	hchar.set(charbox);
-	hbuffs = hudmod("buffs", "Buffs", false, 0, 0, m -> Coord.of(hchar.c.x + portrait.c.x + portrait.sz.x + UI.scale(10),
-								   hchar.c.y + portrait.c.y + ((IMeter.fsz.y + UI.scale(2)) * 2) + UI.scale(3)));
+	hbuffs = hudmod("buffs", "Buffs", false, 0, 0, m -> Coord.of(hchar.c.x + portrait.c.x + portrait.sz.x + UI.scale(4),
+								   hchar.c.y + Math.max(meterbottom, portrait.c.y) + UI.scale(3)));
 	buffs = hbuffs.set(new Bufflist());
 	hcal = hudmod("calendar", "Calendar", false, 0.5, 0, m -> Coord.of((sz.x - m.sz.x) / 2, 0));
 	hcal.set(new Cal());
@@ -448,6 +448,32 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	for(HudModule m : hudmods)
 	    m.reset((m == hmap) ? UI.scale(new Coord(133, 133)) : (m == hchat) ? chatdefsz : null);
     }
+
+    /**
+     * Themed HUD: the character's meters as one tight column against the
+     * portrait, each bar a little shorter than the one above. Other kinds of
+     * meter widgets follow below the column.
+     */
+    private static final int METERGAP = UI.scale(2), METERSTEP = UI.scale(12);
+    private void stackmeters() {
+	int x = portrait.c.x + portrait.sz.x + UI.scale(4), y = portrait.c.y, i = 0;
+	for(Widget m : meters) {
+	    if(m instanceof IMeter) {
+		m.resize(Coord.of(IMeter.tsz.x - (i++ * METERSTEP), IMeter.tsz.y));
+		m.c = Coord.of(x, y);
+		y += m.sz.y + METERGAP;
+	    }
+	}
+	for(Widget m : meters) {
+	    if(!(m instanceof IMeter)) {
+		m.c = Coord.of(x, y);
+		y += m.sz.y + METERGAP;
+	    }
+	}
+	meterbottom = y;
+	charbox.pack();
+    }
+    private int meterbottom = 0;
 
     private class HudEditWnd extends Window {
 	HudEditWnd() {
@@ -1349,11 +1375,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    int y = (meters.size() / 3) * (IMeter.fsz.y + UI.scale(2));
 	    if(themedhud) {
 		charbox.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
-		charbox.pack();
 	    } else {
 		ulpanel.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
 	    }
 	    meters.add(child);
+	    if(themedhud)
+		stackmeters();
 	} else if(place == "buff") {
 	    buffs.addchild(child);
 	} else if(place == "qq") {
@@ -1486,7 +1513,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	} else if(w == chrwdg) {
 	    chrwdg = null;
 	}
-	meters.remove(w);
+	if(meters.remove(w) && themedhud)
+	    stackmeters();
     }
 
     public static class Progress extends Widget {
