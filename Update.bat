@@ -81,7 +81,8 @@ if errorlevel 1 (
 
 rem --- Launch ------------------------------------------------------
 echo Starting MarioClient...
-start "" javaw -Xmx2g -Dsun.java2d.uiScale.enabled=false -jar bin\hafen.jar
+rem Output goes to client.log / client-error.log (javaw has no console).
+start "" /min cmd /c "javaw -Xmx2g -Dsun.java2d.uiScale.enabled=false -jar bin\hafen.jar >client.log 2>client-error.log"
 exit /b 0
 
 :fail

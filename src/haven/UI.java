@@ -328,10 +328,18 @@ public class UI {
 	public void drain() {
 	    boolean irq = false;
 	    synchronized(this) {
+		/* MarioClient: a command that failed never finishes, and waiting
+		 * for it forever left the client unable to close. Give up after
+		 * a few seconds instead. */
+		double start = Utils.rtime();
 		while(inflight > 0) {
-		    double st = Utils.rtime();
+		    double left = 5.0 - (Utils.rtime() - start);
+		    if(left <= 0) {
+			System.err.printf("haven: gave up waiting for %d unfinished ui command(s)\n", inflight);
+			break;
+		    }
 		    try {
-			wait();
+			wait(Math.max(1, (long)(left * 1000)));
 		    } catch(InterruptedException e) {
 			irq = true;
 		    }
