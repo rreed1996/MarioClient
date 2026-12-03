@@ -472,6 +472,10 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 	meterbottom = y;
 	charbox.pack();
+	/* The column can grow (riding adds two bars) without the character box
+	 * changing size, so move the buffs below it explicitly. */
+	if(hbuffs != null)
+	    hbuffs.place();
     }
     private int meterbottom = 0;
 

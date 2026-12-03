@@ -88,6 +88,8 @@ public class IMeter extends LayerMeter {
 
     /** Short names for the meters we know, by resource name. */
     private static String knownname(String res) {
+	/* Compare without accents: the mount meter is probably "häst" (horse). */
+	res = java.text.Normalizer.normalize(res, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "");
 	if(res.contains("hp")) return("Health");
 	if(res.contains("stam")) return("Stamina");
 	if(res.contains("nrj")) return("Energy");
