@@ -110,6 +110,10 @@ public class StoreBot extends Bot {
 	     * one after the window opens, and starting at once made a cabinet
 	     * with room look full (owner). Wait until the count stops changing. */
 	    waitloaded(ctx, inv);
+	    /* Completely empty: its look is the "empty" one (needed, with a
+	     * full one, for this kind to count as calibrated). */
+	    if(ctx.items(inv).isEmpty())
+		FullLooks.learnempty(rn, mk);
 	    /* Loaded: no free squares means full, no need to try an item. */
 	    if(ctx.freeslots(inv) == 0) {
 		full.add(c.id);
@@ -132,6 +136,7 @@ public class StoreBot extends Bot {
 	    }
 	    if(first == null) {
 		full.add(c.id);
+		FullLooks.learnroom(rn, mk);
 		ctx.log("The container at %s has %d free square(s), but none of our items fits there; trying the next one", c.rc, ctx.freeslots(inv));
 		ctx.closewindow(inv);
 		ctx.sleep(200);
@@ -143,9 +148,10 @@ public class StoreBot extends Bot {
 	    int have = todo.size();
 	    ctx.transfer(first);
 	    if(!ctx.waitfor(() -> count(ctx, what) < have, 2500)) {
+		/* Not "completely full" (it had free squares), so its look
+		 * isn't recorded as full; just skip it this run. */
 		full.add(c.id);
-		FullLooks.learnfull(rn, mk);
-		ctx.log("The container at %s is full; trying the next one", c.rc);
+		ctx.log("The container at %s took nothing; trying the next one", c.rc);
 		ctx.closewindow(inv);
 		ctx.sleep(200);
 		continue;

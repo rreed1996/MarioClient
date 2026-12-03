@@ -69,7 +69,7 @@ public class CalibrateBot extends Bot {
 		}
 		opened++;
 		if(BotContext.named(Stockpiles.PILES).test(g)) {
-		    int[] r = Stockpiles.check(ctx, g);
+		    int[] r = Stockpiles.check(ctx, g, false);
 		    if(r == null)
 			ctx.log("Calibrate: the %s at %s didn't open", nm, g.rc);
 		    else
@@ -103,13 +103,16 @@ public class CalibrateBot extends Bot {
 	Inventory inv = ctx.otherinvs().get(0);
 	StoreBot.waitloaded(ctx, inv);
 	int free = ctx.freeslots(inv);
+	boolean none = ctx.items(inv).isEmpty();
 	ctx.closewindow(inv);
 	ctx.sleep(300);
 	if(free == 0)
 	    FullLooks.learnfull(res, mk);
+	else if(none)
+	    FullLooks.learnempty(res, mk);
 	else
 	    FullLooks.learnroom(res, mk);
-	ctx.log("Calibrate: %s, look %d: %s", nm, mk, (free == 0) ? "full (no free squares)" : (free + " free square(s)"));
+	ctx.log("Calibrate: %s, look %d: %s", nm, mk, (free == 0) ? "completely full" : none ? "completely empty" : ("partly full, " + free + " free square(s)"));
 	return(true);
     }
 }
