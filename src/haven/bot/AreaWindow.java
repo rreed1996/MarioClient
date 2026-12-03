@@ -370,15 +370,28 @@ public class AreaWindow extends Window {
 		    super.draw(g);
 		}
 	    };
-	int y = UI.scale(4);
+	/* Taller than the room below c in the window: a fixed height with a
+	 * scroll bar (mouse wheel works too), so no option gets cut off. */
+	int pad = UI.scale(4);
+	int full = (opts.size() * bh) + (2 * pad);
+	int room = Math.max(UI.scale(120), sz.y - c.y - UI.scale(60));
+	Widget host = m;
+	int bw = w - (2 * pad);
+	if(full > room) {
+	    Scrollport sp = m.add(new Scrollport(Coord.of(w - (2 * pad), room - (2 * pad))), pad, pad);
+	    host = sp.cont;
+	    bw = sp.cont.sz.x - UI.scale(2);
+	}
+	int y = (host == m) ? pad : 0;
+	int x = (host == m) ? pad : 0;
 	for(int i = 0; i < opts.size(); i++) {
 	    String o = opts.get(i);
-	    Button b = m.add(new Button(w - UI.scale(8), o, () -> {closepopup(); pick.accept(o);}), UI.scale(4), y);
+	    Button b = host.add(new Button(bw, o, () -> {closepopup(); pick.accept(o);}), x, y);
 	    if((tips != null) && (tips.get(i) != null))
 		b.settip(tips.get(i));
 	    y += bh;
 	}
-	m.resize(Coord.of(w, y + UI.scale(4)));
+	m.resize(Coord.of(w, Math.min(full, room)));
 	popup = add(m, c);
 	popup.raise();
     }
