@@ -294,7 +294,17 @@ public class Pathfinder {
 		continue;
 	    }
 	    if(creature(nm)) {
-		gr.circle(rc, creaturer(nm));
+		/* A standing animal or player: its footprint, turned the way it
+		 * faces (long animals like cattle are much longer than wide). */
+		Coord2d[] fp = GobBox.creature(nm);
+		if(fp != null) {
+		    Coord2d[] wp = new Coord2d[fp.length];
+		    for(int i = 0; i < fp.length; i++)
+			wp[i] = fp[i].rot(g.a).add(rc);
+		    gr.polygon(wp);
+		} else {
+		    gr.circle(rc, creaturer(nm));
+		}
 		continue;
 	    }
 	    boolean any = false;

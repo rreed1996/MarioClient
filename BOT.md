@@ -34,7 +34,7 @@ How to rearrange them:
 - Drag the minimap's bottom-right corner to resize it.
 - **Reset all** restores the default layout.
 
-**Display options.** Options → **Custom settings** (or `:view`, or the bot menu's **Display...**): **night vision** (Ctrl+Shift+N) with a brightness slider, **object boxes** (Ctrl+Shift+X): every object's footprint, players included, as a flat filled box on the ground, and **hide objects** (Ctrl+Shift+V): houses, walls, trees, bushes or boulders you tick are drawn as flat grey boxes on the ground instead, still clickable. The hotkeys, and the bot menu, HUD-edit and extra-hotbar keys, can be changed under Options → Keybindings → MarioClient.
+**Display options.** Options → **Custom settings** (or `:view`, or the bot menu's **Display...**): **night vision** (Ctrl+Shift+N) with a brightness slider, **object boxes** (Ctrl+Shift+X): every object's footprint, players and animals included, as a flat filled box on the ground, and **hide objects** (Ctrl+Shift+V): houses, walls, trees, bushes or boulders you tick are drawn as flat grey boxes on the ground instead, still clickable. The hotkeys, and the bot menu, HUD-edit and extra-hotbar keys, can be changed under Options → Keybindings → MarioClient.
 
 **Performance.** Options → **Custom settings** → Performance: hide ground clutter (grass tufts, pebbles), no weather (rain, snow, cloud shadows), and terrain view distance (near, normal, far). Hiding trees and bushes as boxes helps a lot too. Frame-rate limits, shadows and render scale are in Video settings (linked from the same page).
 

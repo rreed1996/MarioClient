@@ -32,6 +32,54 @@ public class GobBox extends Sprite {
     /* Players have no collision shape in their resource: an approximate square footprint. */
     public static final double PLAYERHALF = 2.0;
 
+    /*
+     * Animals have no collision shape in their resources either. Approximate
+     * footprints per species, as x1,y1,x2,y2 in world units around the
+     * animal's center with x along the way it faces (the numbers follow the
+     * sizes Nurgling uses; they are measurements, not code). Other animals
+     * get a small square.
+     */
+    private static final Map<String, double[]> CRITTERS = new HashMap<>();
+    static {
+	CRITTERS.put("gfx/kritter/cattle/cattle", new double[] {-12, -4, 12, 4});
+	CRITTERS.put("gfx/kritter/cattle/calf", new double[] {-9, -3, 9, 3});
+	CRITTERS.put("gfx/kritter/horse/stallion", new double[] {-9, -4, 9, 4});
+	CRITTERS.put("gfx/kritter/horse/mare", new double[] {-9, -4, 9, 4});
+	CRITTERS.put("gfx/kritter/horse/foal", new double[] {-8, -4, 8, 4});
+	CRITTERS.put("gfx/kritter/pig/hog", new double[] {-6, -3, 6, 3});
+	CRITTERS.put("gfx/kritter/pig/sow", new double[] {-6, -3, 6, 3});
+	CRITTERS.put("gfx/kritter/pig/piglet", new double[] {-6, -3, 6, 3});
+	CRITTERS.put("gfx/kritter/boar/boar", new double[] {-10, -4, 7, 4});
+	CRITTERS.put("gfx/kritter/sheep/sheep", new double[] {-5, -2, 5, 2});
+	CRITTERS.put("gfx/kritter/sheep/lamb", new double[] {-5, -2, 5, 2});
+	CRITTERS.put("gfx/kritter/goat/billy", new double[] {-5, -2, 5, 2});
+	CRITTERS.put("gfx/kritter/goat/nanny", new double[] {-4, -2, 5, 2});
+	CRITTERS.put("gfx/kritter/goat/kid", new double[] {-5, -2, 5, 2});
+	CRITTERS.put("gfx/kritter/reindeer/reindeer", new double[] {-12, -2, 6, 2});
+	CRITTERS.put("gfx/kritter/reindeer/teimdeercow", new double[] {-12, -2, 6, 2});
+	CRITTERS.put("gfx/kritter/reindeer/teimdeerbull", new double[] {-12, -2, 6, 2});
+	CRITTERS.put("gfx/kritter/reindeer/teimdeerkid", new double[] {-12, -2, 6, 2});
+	CRITTERS.put("gfx/kritter/reddeer/reddeer", new double[] {-10, -4, 7, 4});
+    }
+    public static final double CRITTERHALF = 3.0;
+
+    /**
+     * Approximate footprint of a player or animal (resource gfx/borka/ or
+     * gfx/kritter/), or null for anything else.
+     */
+    public static Coord2d[] creature(String resname) {
+	if(resname == null)
+	    return(null);
+	double[] b = CRITTERS.get(resname);
+	if(b != null)
+	    return(rect(b[0], b[1], b[2], b[3]));
+	if(resname.startsWith("gfx/borka/"))
+	    return(rect(-PLAYERHALF, -PLAYERHALF, PLAYERHALF, PLAYERHALF));
+	if(resname.startsWith("gfx/kritter/"))
+	    return(rect(-CRITTERHALF, -CRITTERHALF, CRITTERHALF, CRITTERHALF));
+	return(null);
+    }
+
     public final boolean hidden;
     private final Model lines, fill;
     private final Pipe.Op lmat, fmat;
@@ -111,8 +159,11 @@ public class GobBox extends Sprite {
 	if(res == null)
 	    return(null);
 	List<Coord2d[]> polys = shapes(res);
-	if(polys.isEmpty() && res.name.startsWith("gfx/borka/"))
-	    polys.add(rect(-PLAYERHALF, -PLAYERHALF, PLAYERHALF, PLAYERHALF));
+	if(polys.isEmpty()) {
+	    Coord2d[] cr = creature(res.name);
+	    if(cr != null)
+		polys.add(cr);
+	}
 	if(polys.isEmpty())
 	    return(null);
 	return(new GobBox(polys.toArray(new Coord2d[0][]), hidden));
