@@ -97,10 +97,9 @@ public class CalibrateBot extends Bot {
     private static boolean container(BotContext ctx, Gob g, String res, long mk, String nm) {
 	if(ctx.holding())
 	    ctx.putback();
-	ctx.rclick(g);
-	if(!ctx.waitfor(() -> !ctx.otherinvs().isEmpty(), 5000))
+	Inventory inv = ctx.opencontainer(g, 5000);
+	if(inv == null)
 	    return(false);
-	Inventory inv = ctx.otherinvs().get(0);
 	StoreBot.waitloaded(ctx, inv);
 	int free = ctx.freeslots(inv);
 	boolean none = ctx.items(inv).isEmpty();

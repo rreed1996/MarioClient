@@ -94,11 +94,10 @@ public class FetchBot extends Bot {
 	    done.add(c.id);
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;
-	    ctx.rclick(c);
-	    if(!ctx.waitfor(() -> !ctx.otherinvs().isEmpty(), 5000))
+	    Inventory inv = ctx.opencontainer(c, 5000);
+	    if(inv == null)
 		continue;
-	    ctx.sleep(300);
-	    Inventory inv = ctx.otherinvs().get(0);
+	    StoreBot.waitloaded(ctx, inv);
 	    List<WItem> inside = ctx.items(inv);
 	    if(quality)
 		inside.sort(Comparator.comparingDouble((WItem x) -> BotContext.q(x)).reversed());	/* best first */

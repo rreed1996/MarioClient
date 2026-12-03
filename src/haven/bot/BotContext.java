@@ -767,6 +767,29 @@ public class BotContext {
 	return(ret);
     }
 
+    /**
+     * Right-clicks container g and returns the inventory window that opens
+     * for it: one that wasn't open before the click. Never an inventory that
+     * was already open, such as a belt or purse window the player keeps up
+     * (reading one of those, a 3x3, as the container made an empty cabinet
+     * look nearly full). Null if none opens within the timeout.
+     */
+    public Inventory opencontainer(Gob g, int timeout) {
+	Set<Inventory> before = new HashSet<>(otherinvs());
+	rclick(g);
+	Inventory[] got = {null};
+	waitfor(() -> {
+		for(Inventory inv : otherinvs()) {
+		    if(!before.contains(inv)) {
+			got[0] = inv;
+			return(true);
+		    }
+		}
+		return(false);
+	    }, timeout);
+	return(got[0]);
+    }
+
     public void closewindow(Widget w) {
 	Window wnd = (w instanceof Window) ? (Window)w : w.getparent(Window.class);
 	if(wnd != null) {

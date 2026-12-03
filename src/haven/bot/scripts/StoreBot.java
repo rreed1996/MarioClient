@@ -100,12 +100,12 @@ public class StoreBot extends Bot {
 	    String rn = BotContext.resname(c);
 	    long mk = BotContext.marker(c);
 	    ctx.note("Opening the container at %s (%d item(s) to store, marker %d)", c.rc, todo.size(), mk);
-	    ctx.rclick(c);
-	    if(!ctx.waitfor(() -> !ctx.otherinvs().isEmpty(), 5000)) {
+	    Inventory inv = ctx.opencontainer(c, 5000);
+	    if(inv == null) {
 		full.add(c.id);
+		ctx.log("The container at %s didn't open; trying the next one", c.rc);
 		continue;
 	    }
-	    Inventory inv = ctx.otherinvs().get(0);
 	    /* Let its contents arrive before judging it: items come in one by
 	     * one after the window opens, and starting at once made a cabinet
 	     * with room look full (owner). Wait until the count stops changing. */
