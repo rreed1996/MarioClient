@@ -31,7 +31,8 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **Movable HUD** (when the theme is on):
 - `src/haven/HudModule.java`: draggable/resizable container. Position is saved as a fraction of free screen space in pref `hud-<id>` and flushed immediately.
-- `GameUI.buildhud()` creates the modules: minimap, mapbuttons, menugrid, mainbuttons, character, buffs, calendar, fight, belt, belt2, belt3, chat.
+- `GameUI.buildhud()` creates the modules: minimap, mapbuttons, menugrid, mainbuttons, character, buffs, calendar, fight, belt, belt2, belt3, beltinv, chat.
+- `BeltLine` (module `beltinv`, owner; Nurgling shows the belt like this): the equipped belt's contents always shown as one line of slots, horizontal or vertical (Orientable). The real inventory stays in its `GItem.ContentsWindow`; line slot i = belt square (i % w, i / w); clicks, tooltips and item-use go to that square's `WItem`, drops to `inv.wdgmsg("drop", square)`.
 - Extra hotbars (`GameUI.ExtraBelt`): off by default, switched on in the Edit HUD window (pref `hud-belt<N>-on`). Each shows its own page of the shared 144 belt slots (mouse wheel changes it, pref `belt<N>-page`); keys Shift+1..0 and Ctrl+1..0 (`kb_xbelt`), which `NKeyBelt` leaves alone while they are on.
 - The `HudCheck` / `HudRow` / `MainBar` / `MapBar` classes build the square steel buttons. Their icons are our own, drawn in code in `src/haven/HudIcons.java` (map bar 24px by default, main bar 30px).
 - Orientation: content implementing `HudModule.Orientable` (`HudRow`, `Belt`) can be turned vertical by right-clicking it in edit mode (pref `hud-<id>-vert`).

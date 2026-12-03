@@ -30,6 +30,7 @@
 - buffs
 - calendar
 - hotbar
+- belt contents (one line of slots, always open; right-click it in edit mode to turn it vertical)
 - combat view
 
 How to rearrange them:

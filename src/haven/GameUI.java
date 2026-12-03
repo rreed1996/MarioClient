@@ -353,7 +353,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public final boolean themedhud = Theme.on;
     public final List<HudModule> hudmods = new ArrayList<>();
-    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat, hbelt2, hbelt3;
+    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat, hbelt2, hbelt3, hbeltinv;
     private Coord chatdefsz;
     private Widget charbox;
 
@@ -398,6 +398,10 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	hbelt3 = hudmod("belt3", "Hotbar 3", false, 0.5, 1, m -> Coord.of(hbelt2.c.x, hbelt2.c.y - m.sz.y - gap));
 	hbelt3.set(new ExtraBelt(3));
 	hbelt3.enable(Utils.getprefb("hud-belt3-on", false));
+	/* The equipped belt's contents as one line of slots (owner), by default
+	 * just above the hotbar, left end. */
+	hbeltinv = hudmod("beltinv", "Belt", false, 0.5, 1, m -> Coord.of(hbelt.c.x, hbelt.c.y - m.sz.y - gap));
+	hbeltinv.set(new BeltLine());
 	/* Chat: by default just above the hotbar, right of the minimap. */
 	chatdefsz = Coord.of(UI.scale(480), UI.scale(Math.max(111, Utils.getprefi("chatsize", 111))));
 	hchat = hudmod("chat", "Chat", false, 0, 1, m -> Coord.of(hmap.c.x + hmap.sz.x + gap, hbelt.c.y - m.sz.y - gap))
