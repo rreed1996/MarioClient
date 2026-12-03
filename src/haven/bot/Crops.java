@@ -24,8 +24,8 @@ public class Crops {
     /*
      * Single-harvest produce (owner): one harvestable stage, giving a single
      * non-seed item that is also what is replanted. White Onion: harvestable
-     * at stage 3 (owner); plant name whiteonion is assumed from the other
-     * onions, to be confirmed in game.
+     * at stage 3, plant name whiteonion (both confirmed in game by the
+     * owner).
      */
     public static final List<Crop> all = Arrays.asList(
 	new Crop(PRODUCE, "Red Onion", "redonion", 3),

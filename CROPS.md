@@ -44,9 +44,9 @@ The farming engine works by group: one way of farming per group, each crop a set
 | Red Onion | `redonion` | 3 | Red Onion |
 | Yellow Onion | `yellowonion` | 3 | Yellow Onion |
 | Garlic | `garlic` | 4 | Garlic |
-| White Onion | `whiteonion`? | 3 | White Onion |
+| White Onion | `whiteonion` | 3 | White Onion |
 
-White Onion is not in Nurgling's crop table. Harvest stage 3 is from the owner; the plant name `whiteonion` is assumed from the other onions until seen in game.
+White Onion is not in Nurgling's crop table; its plant name and stage were confirmed in the owner's game. A harvest can also give a "crying" white onion (`gfx/invobjs/whiteonion-crying`), which is stored with the others.
 
 Bulk routine for this group (owner), done by the `farm` bot:
 1. Pick an area designated as one of these crops (Crop role with the crop's name).

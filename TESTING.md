@@ -74,10 +74,10 @@ Needs: a field area with a Crop role named after the crop (e.g. "Red Onion"), an
 - [x] With a nearly full inventory it stores the harvest ("Inventory nearly full: storing the harvest"), comes back and carries on; your other items stay in the inventory.
 - [x] The first harvest of a crop logs "… gives gfx/invobjs/… (remembered)".
 - [x] After the harvest: "N tiles to replant (trip 1) …", it replants the field (Shift+right-click a single onion, area), fetching only what is missing.
-- [ ] With the latest update: the log says "harvested N" counting plants (not Harvest clicks), and each Harvest is left to finish before the next plant is clicked.
+- [x] With the latest update: the log says "harvested N" counting plants (not Harvest clicks), and each Harvest is left to finish before the next plant is clicked.
 - [x] A field bigger than the inventory holds: it goes back for more ("trip 2", "trip 3"…) until "the field is fully planted".
-- [ ] A tile the game's planting walk can't reach (an object in the way): "planted N more one at a time (the planting walk didn't reach them)", walking around the object.
-- [ ] On a computer without calibration: after the first storage trip finds full cabinets, later trips skip them ("Skipping N container(s) that look full").
+- [x] A tile the game's planting walk can't reach (an object in the way): "planted N more one at a time (the planting walk didn't reach them)", walking around the object.
+- [x] On a computer without calibration: after the first storage trip finds full cabinets, later trips skip them ("Skipping N container(s) that look full").
 - [x] A plowed field with only one plant: it harvests it and replants all the onions it got ("… carried"), even with nothing to fetch; running it again plants more.
 - [x] A freshly plowed field with nothing planted: "nothing ripe …; going straight to planting", then it fetches onions from your storage area and plants them (also before the crop was ever harvested, if the onion is in an area's Put or Take list).
 - [x] Leftovers are stored after replanting.
