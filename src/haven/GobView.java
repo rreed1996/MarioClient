@@ -141,9 +141,19 @@ public class GobView {
 	return((n != null) && categories.get(0).test.test(n));
     }
 
+    /**
+     * Links to another place (owner: never hidden): doors, stairs, cellar
+     * doors and stairs, ladders, mine holes. Gates stay with the walls.
+     */
     public static boolean isdoor(String n) {
-	return(n.contains("door"));
+	for(String h : LINKS) {
+	    if(n.contains(h))
+		return(true);
+	}
+	return(false);
     }
+
+    private static final String[] LINKS = {"door", "stairs", "ladder", "minehole", "cellar", "hatch"};
 
     /**
      * Should this object's box take clicks? Only when it stands in for a
