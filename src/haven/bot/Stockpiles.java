@@ -100,88 +100,142 @@ public class Stockpiles {
 	}
     }
 
-    /** Fills pile p with items of its kind. False if it took nothing (wrong kind, full or unreachable). */
+    /**
+     * Fills pile p with items of its kind, the way the owner does it by
+     * hand: hold the item and right-click the pile. One item goes first as
+     * a test (a pile only takes its own kind; this also covers shared piles
+     * like entrails and intestines, whatever the pile window calls them).
+     * Then the rest: in bulk, Shift+Ctrl+right-click with one held moves
+     * every item of exactly that kind; in quality mode, one right-click per
+     * item, lowest quality first, until the pile is full. The pile's window
+     * is only read, when it opens, to skip full piles and to know what the
+     * pile holds. False if it took nothing (wrong kind, full, unreachable).
+     */
     private boolean fill(Gob p, List<WItem> todo) {
 	if(ctx.holding())
 	    putback();
-	if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
-	    return(false);
-	ISBox box = openwnd(p);
-	if(box == null)
-	    return(false);
-	ctx.waitfor(() -> resname(box) != null, 3000);
-	String kind = resname(box);
-	int free = box.capacity - box.count;
-	if(free <= 0) {
-	    ctx.closewindow(box);
+	if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
+	    ctx.log("Stockpiles: can't get next to the pile at %s", p.rc);
 	    return(false);
 	}
-	List<WItem> mine = new ArrayList<>();
+	/* Peek at the pile: how full, and what it holds. */
+	String kind = null;
+	ISBox box = openwnd(p);
+	if(box != null) {
+	    ctx.waitfor(() -> resname(box) != null, 2000);
+	    kind = resname(box);
+	    int free = box.capacity - box.count;
+	    ctx.closewindow(box);
+	    ctx.sleep(300);
+	    if((box.capacity > 0) && (free <= 0))
+		return(false);
+	}
+	/* Test with an item of the pile's kind if we have one, else the first. */
+	WItem first = todo.get(0);
 	for(WItem w : todo) {
-	    if((kind != null) && kind.equals(BotContext.itemname(w)))
+	    if((kind != null) && kind.equals(BotContext.itemname(w))) {
+		first = w;
+		break;
+	    }
+	}
+	String tn = BotContext.itemname(first);
+	int before = ctx.items(ctx.maininv()).size();
+	ctx.take(first);
+	if(!ctx.waitfor(ctx::holding, 3000))
+	    return(false);
+	ctx.itemactgob(p, 0);
+	if(!ctx.waitfor(() -> !ctx.holding(), 4000)) {
+	    putback();
+	    ctx.log("Stockpiles: the pile at %s won't take %s (it holds %s, or it's full); leaving it",
+		    p.rc, shortname(tn), shortname(kind));
+	    return(false);
+	}
+	/* It took one: the rest of that kind. */
+	List<WItem> mine = new ArrayList<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if((tn != null) && tn.equals(BotContext.itemname(w)) && todo.stream().anyMatch(x -> x == w || tn.equals(BotContext.itemname(x))))
 		mine.add(w);
 	}
-	if(mine.isEmpty()) {
-	    /*
-	     * The pile window may name its contents differently from our items
-	     * (shared piles such as entrails and intestines, for one), so rather
-	     * than give up on the pile, offer it one item: if it takes it, this
-	     * pile is for that kind of item.
-	     */
-	    WItem t = todo.get(0);
-	    String tn = BotContext.itemname(t);
-	    int before = ctx.items(ctx.maininv()).size();
-	    ctx.take(t);
-	    if(ctx.waitfor(ctx::holding, 3000)) {
-		synchronized(ctx.ui) {box.wdgmsg("drop");}
-		ctx.waitfor(() -> !ctx.holding(), 3000);
-	    }
-	    if(ctx.holding() || (ctx.items(ctx.maininv()).size() >= before)) {
-		putback();
-		ctx.log("Stockpiles: the pile at %s holds %s, not %s; leaving it", p.rc, shortname(kind), shortname(tn));
-		ctx.closewindow(box);
-		return(false);
-	    }
-	    free--;
-	    for(WItem w : ctx.items(ctx.maininv())) {
-		if((tn != null) && tn.equals(BotContext.itemname(w)))
-		    mine.add(w);
-	    }
-	    if(quality)
-		mine.sort(Comparator.comparingDouble(BotContext::q));
-	    if(mine.isEmpty() || (free <= 0)) {
-		ctx.closewindow(box);
-		return(true);
-	    }
-	}
-	int before = ctx.items(ctx.maininv()).size();
 	if(quality) {
-	    /* One at a time, lowest quality first, only as many as fit. */
-	    for(int i = 0; (i < mine.size()) && (i < free); i++) {
+	    mine.sort(Comparator.comparingDouble(BotContext::q));
+	    for(WItem w : mine) {
 		ctx.check();
-		ctx.take(mine.get(i));
+		ctx.take(w);
 		if(!ctx.waitfor(ctx::holding, 3000))
 		    break;
-		synchronized(ctx.ui) {box.wdgmsg("drop");}
+		ctx.itemactgob(p, 0);
 		if(!ctx.waitfor(() -> !ctx.holding(), 3000)) {
+		    /* Full now. */
 		    putback();
 		    break;
 		}
 	    }
-	} else {
-	    /* Bulk: Shift+Ctrl+right-click with one held moves in every item of exactly this kind (plain Shift would also move other kinds a shared pile takes, e.g. entrails with intestines). */
+	} else if(!mine.isEmpty()) {
 	    ctx.take(mine.get(0));
 	    if(ctx.waitfor(ctx::holding, 3000)) {
 		ctx.itemactgob(p, UI.MOD_SHIFT | UI.MOD_CTRL);
 		ctx.waitfor(() -> !ctx.holding(), 5000);
-		ctx.sleep(600);
+		ctx.sleep(800);
 		if(ctx.holding())
 		    putback();
 	    }
 	}
-	ctx.closewindow(box);
 	ctx.sleep(300);
+	ISBox w = ctx.pilewnd();
+	if(w != null)
+	    ctx.closewindow(w);
 	return(ctx.items(ctx.maininv()).size() < before);
+    }
+
+    /**
+     * Walks to a place right beside box at (where a new pile goes), on a
+     * side the player can reach and stand on: outside the pile's footprint
+     * by the player's own half-size plus a margin, and not inside any other
+     * object's footprint. Sides nearest the player are tried first. True
+     * once standing there, clear of the spot.
+     */
+    private boolean standby(Packing.Box at, List<Packing.Box> taken) {
+	double half = GobBox.PLAYERHALF + 1.5;
+	double cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
+	List<Coord2d> cands = new ArrayList<>();
+	for(int dx = -1; dx <= 1; dx++) {
+	    for(int dy = -1; dy <= 1; dy++) {
+		if((dx == 0) && (dy == 0))
+		    continue;
+		double x = (dx < 0) ? (at.x1 - half) : (dx > 0) ? (at.x2 + half) : cx;
+		double y = (dy < 0) ? (at.y1 - half) : (dy > 0) ? (at.y2 + half) : cy;
+		cands.add(Coord2d.of(x, y));
+	    }
+	}
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    cands.sort(Comparator.comparingDouble(c -> c.dist(me)));
+	int tries = 0;
+	for(Coord2d c : cands) {
+	    Packing.Box mine = new Packing.Box(c.x - GobBox.PLAYERHALF, c.y - GobBox.PLAYERHALF, c.x + GobBox.PLAYERHALF, c.y + GobBox.PLAYERHALF);
+	    boolean blocked = false;
+	    for(Packing.Box t : taken) {
+		if(overlaps(mine, t)) {
+		    blocked = true;
+		    break;
+		}
+	    }
+	    if(blocked)
+		continue;
+	    if(tries++ >= 3)
+		break;
+	    if(!ctx.walk(c, MCache.tilesz.x * 0.3))
+		continue;
+	    Coord2d now = ctx.mypos();
+	    if((now != null) && !overlaps(new Packing.Box(now.x - GobBox.PLAYERHALF, now.y - GobBox.PLAYERHALF,
+							   now.x + GobBox.PLAYERHALF, now.y + GobBox.PLAYERHALF), at))
+		return(true);
+	}
+	return(false);
+    }
+
+    private static boolean overlaps(Packing.Box a, Packing.Box b) {
+	return((a.x1 < b.x2) && (b.x1 < a.x2) && (a.y1 < b.y2) && (b.y1 < a.y2));
     }
 
     /** An unplowed tile of the area, nearest the player: where the placement is started. */
@@ -252,8 +306,20 @@ public class Stockpiles {
 	    putback();
 	    return(false);
 	}
-	/* Walk next to the spot with the ghost still up (as Nurgling does), then place it. */
-	ctx.walk(spot, 2 * MCache.tilesz.x);
+	/*
+	 * Stand beside the spot, not on it (the player would block the pile),
+	 * at a reachable place clear of everything else, with the ghost still
+	 * up (as Nurgling does); then place it.
+	 */
+	Packing.Box at = new Packing.Box(spot.x + fp.x1, spot.y + fp.y1, spot.x + fp.x2, spot.y + fp.y2);
+	if(!standby(at, taken)) {
+	    ctx.log("Stockpiles: can't get to a place beside %s to put the pile down; trying another spot", spot);
+	    badspots.add(at);
+	    ctx.cancelplace();
+	    ctx.sleep(300);
+	    putback();
+	    return(false);
+	}
 	ctx.place(spot, quality ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
