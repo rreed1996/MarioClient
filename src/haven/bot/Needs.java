@@ -86,8 +86,7 @@ public class Needs {
 	List<GItem> milk = new ArrayList<>(), wat = new ArrayList<>();
 	synchronized(ctx.ui) {
 	    for(GItem it : ctx.gui.children(GItem.class)) {
-		boolean mine = (it.parent == ctx.gui.maininv) || (it.getparent(Equipory.class) != null);
-		if(!mine)
+		if(!mine(ctx, it))
 		    continue;
 		String l = liquid(it);
 		if(ismilk(l))
@@ -111,8 +110,20 @@ public class Needs {
 	}
     }
 
+    /**
+     * Is this item on the character: in the main inventory, equipped (hands),
+     * or inside something that is (the belt, a bag)? A belt's inventory sits
+     * in its own contents window, not inside the equipment (a flask in the
+     * belt was missed; owner), so follow that window back to its item.
+     */
     private static boolean mine(BotContext ctx, GItem it) {
-	return((it.parent == ctx.gui.maininv) || (it.getparent(Equipory.class) != null));
+	for(int depth = 0; (it != null) && (depth < 4); depth++) {
+	    if((it.parent == ctx.gui.maininv) || (it.getparent(Equipory.class) != null))
+		return(true);
+	    GItem.ContentsWindow cw = it.getparent(GItem.ContentsWindow.class);
+	    it = (cw == null) ? null : cw.cont;
+	}
+	return(false);
     }
 
     /** Our drinking containers that can take milk: empty ones, and ones already holding milk. */
