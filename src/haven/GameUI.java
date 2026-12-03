@@ -926,6 +926,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     protected void added() {
 	resize(parent.sz);
+	AutoRun.ingame(this);
 	ui.cons.out = new java.io.PrintWriter(new java.io.Writer() {
 		StringBuilder buf = new StringBuilder();
 		

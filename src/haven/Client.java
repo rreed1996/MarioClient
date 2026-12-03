@@ -355,6 +355,8 @@ public class Client implements Console.Directory {
     private static void main2(String[] args) {
 	Utils.initlocale();
 	Config.cmdline(args);
+	/* MarioClient: unattended scheduler runs (token, character, job). */
+	AutoRun.init();
 	haven.error.ErrorHandler.addiprops(Utils.useragent);
 	setupres();
 	Client cl = new Client(Toolkit.instance());
