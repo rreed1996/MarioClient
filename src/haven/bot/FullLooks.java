@@ -19,8 +19,7 @@ import java.util.*;
  *  - room: any other look seen with room (empty counts as room). A look
  *    ever seen with room is never treated as full ("room wins"), so a kind
  *    whose look doesn't show fullness is never skipped.
- *  - each full look that gets skipped is re-checked once per client start,
- *    by opening one such object when nothing else is left.
+ *  - after a game update, the calibrate bot re-learns everything.
  *
  * Shared by all characters, in ~/.haven-bot/fulllooks.txt:
  *   full|room|empty<TAB>resource<TAB>marker
@@ -143,15 +142,6 @@ public class FullLooks {
 	if(!full.contains(k) || room.contains(k))
 	    return(false);
 	return(calibrated(k.substring(0, k.indexOf('\t'))));
-    }
-
-    /**
-     * g looks full, but its look hasn't been seen this client run: worth
-     * opening one such object once to make sure, when nothing else is left.
-     */
-    public static synchronized boolean unchecked(Gob g) {
-	String k = key(g);
-	return((k != null) && looksfull(g) && !seen.contains(k));
     }
 
     /** Which pile object an item makes (e.g. intestines -> stockpile-...), learned; null if not yet seen. */

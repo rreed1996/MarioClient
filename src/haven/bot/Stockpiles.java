@@ -205,15 +205,9 @@ public class Stockpiles {
 		if(!fulls.isEmpty())
 		    ctx.note("Skipping %d pile(s) that look full without walking over", fulls.size());
 	    }
-	    /* Piles that look full (learned, see FullLooks) are skipped without
-	     * walking over; each such look is re-checked once per client start
-	     * before making new piles. */
+	    /* Piles that look full (calibrated, see FullLooks) are skipped without
+	     * walking over; after a game update, run the calibrate bot. */
 	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !FullLooks.looksfull(g)));
-	    if(piles.isEmpty()) {
-		piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && FullLooks.unchecked(g)));
-		if(!piles.isEmpty())
-		    ctx.note("All piles look full; checking one to make sure the look still means full");
-	    }
 	    Gob p = ctx.nearest(piles);
 	    if(p != null) {
 		if(!fill(p, todo))
