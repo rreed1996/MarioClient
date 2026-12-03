@@ -85,6 +85,9 @@ A job is one or more bot steps separated by `;`:
 
 Add `continue` to a step to keep going to the next step if it fails.
 
+## Staying alive while bots run
+While any bot runs, it pauses to **drink** when stamina drops below a set level (default 50%), then carries on where it was. It drinks **milk first**, from containers in the inventory, on the belt or in the hands (right-click → Drink), and water only when there is no milk, if allowed. Settings: Options → Custom settings → Bots ("Bots drink when stamina is low", the stamina level, "Drink water when there is no milk"). It never interrupts while an item is on the cursor or a pile ghost is up; it drinks at the next step instead. With nothing to drink it says so and tries again a minute later. Eating (energy) is next.
+
 ## Troubleshooting
 Under the status in the bot menu, **Now:** shows what the bot is doing and for how long (e.g. "Walking: stuck (3 of 10)"); if that time keeps growing, it is stuck on that step. **Copy log** copies the last 200 bot log lines, with times, to paste into a message. The same lines are kept in `.haven-botbotlog.txt` (trimmed automatically).
 

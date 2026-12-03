@@ -805,6 +805,26 @@ public class OptWnd extends Window {
 			if(gui != null)
 			    haven.bot.ScenarioWindow.open(haven.bot.BotManager.get(gui));
 		}), 0, prev.pos("bl").adds(0, 4).y);
+	    /* While any bot runs: pause it to drink when stamina is low (haven.bot.Needs). */
+	    prev = add(new CheckBox("Bots drink when stamina is low") {
+		    {a = haven.bot.Needs.drinkon;}
+		    public void set(boolean val) {haven.bot.Needs.setdrinkon(val); a = val;}
+		}, 0, prev.pos("bl").adds(0, 10).y);
+	    Label da = new Label("");
+	    java.util.function.IntConsumer datext = p -> da.settext(p + "%");
+	    prev = add(new Label("Drink below stamina:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
+	    add(new HSlider(UI.scale(90), 5, 95, haven.bot.Needs.drinkat) {
+		    public void changed() {haven.bot.Needs.setdrinkat(val); datext.accept(val);}
+		}, UI.scale(150), prev.c.y + UI.scale(2));
+	    add(da, UI.scale(250), prev.c.y);
+	    datext.accept(haven.bot.Needs.drinkat);
+	    prev = add(new CheckBox("Drink water when there is no milk") {
+		    {a = haven.bot.Needs.water;}
+		    public void set(boolean val) {haven.bot.Needs.setwater(val); a = val;}
+		}, UI.scale(20), prev.pos("bl").adds(0, 6).y);
+	    Label dn = add(new Label("Milk first, from the inventory, belt or hands."), UI.scale(20), prev.pos("bl").adds(0, 4).y);
+	    dn.setcolor(Theme.TEXTDIM);
+	    prev = dn;
 
 	    Label note = add(new Label("Hotkeys can be changed under Keybindings."), 0, prev.pos("bl").adds(0, 12).y);
 	    note.setcolor(Theme.TEXTDIM);

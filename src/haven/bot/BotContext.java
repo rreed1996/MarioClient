@@ -149,6 +149,8 @@ public class BotContext {
     public void check() {
 	if(Thread.currentThread().isInterrupted())
 	    throw(new Stopped());
+	/* Any bot, at any step: pause to drink when stamina is low (Needs). */
+	Needs.tick(this);
     }
 
     public void sleep(long ms) {
