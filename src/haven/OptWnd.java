@@ -602,6 +602,16 @@ public class OptWnd extends Window {
 	    for(int i = 0; i < Fightsess.kb_acts.length; i++)
 		y = addbtn(cont, String.format("Combat action %d", i + 1), Fightsess.kb_acts[i], y);
 	    y = addbtn(cont, "Switch targets", Fightsess.kb_relcycle, y);
+	    y = cont.adda(new Label("MarioClient"), cont.sz.x / 2, y + UI.scale(10), 0.5, 0.0).pos("bl").adds(0, 5).y;
+	    y = addbtn(cont, "Bot menu", GameUI.kb_bot, y);
+	    y = addbtn(cont, "Edit HUD", GameUI.kb_hudedit, y);
+	    y = addbtn(cont, "Night vision", GameUI.kb_night, y);
+	    y = addbtn(cont, "Object boxes", GameUI.kb_boxes, y);
+	    y = addbtn(cont, "Hide objects", GameUI.kb_hideobj, y);
+	    for(int b = 0; b < GameUI.kb_xbelt.length; b++) {
+		for(int i = 0; i < GameUI.kb_xbelt[b].length; i++)
+		    y = addbtn(cont, String.format("Hotbar %d slot %d", b + 2, (i + 1) % 10), GameUI.kb_xbelt[b][i], y);
+	    }
 	    prev = adda(new PointBind(UI.scale(200)), scroll.pos("bl").adds(0, 10).x(scroll.sz.x / 2), 0.5, 0.0);
 	    prev = adda(new PButton(UI.scale(200), "Back", 27, back), prev.pos("bl").adds(0, 10).x(scroll.sz.x / 2), 0.5, 0.0);
 	    pack();
@@ -747,12 +757,54 @@ public class OptWnd extends Window {
 	}
     }
 
+    /**
+     * MarioClient's own options: night vision, object boxes and hiding
+     * objects as boxes (see GobView). Also opened by ":view" and the bot
+     * menu's Display button.
+     */
+    public class CustomPanel extends Panel {
+	public CustomPanel(Panel back) {
+	    int w = UI.scale(300);
+	    Widget prev = add(new Label("Custom settings"), 0, 0);
+	    prev = add(check("Night vision (Ctrl+Shift+N)", GobView.night, GobView::setnight), 0, prev.pos("bl").adds(0, 10).y);
+	    prev = add(new Label("Brightness:"), UI.scale(18), prev.pos("bl").adds(0, 6).y);
+	    add(new HSlider(w - UI.scale(100), 0, 100, (int)Math.round(GobView.nightlevel * 100)) {
+		    public void changed() {GobView.setnightlevel(val / 100.0);}
+		}, UI.scale(100), prev.c.y + UI.scale(2));
+	    prev = add(check("Show object boxes (Ctrl+Shift+X)", GobView.boxes, GobView::setboxes), 0, prev.pos("bl").adds(0, 12).y);
+	    prev = add(check("Hide objects as boxes (Ctrl+Shift+V):", GobView.hide, GobView::sethide), 0, prev.pos("bl").adds(0, 12).y);
+	    for(GobView.Category c : GobView.categories)
+		prev = add(check(c.label, c.on, c::set), UI.scale(18), prev.pos("bl").adds(0, 4).y);
+	    Label note = add(new Label("Hotkeys can be changed under Keybindings."), 0, prev.pos("bl").adds(0, 12).y);
+	    note.setcolor(Theme.TEXTDIM);
+	    prev = note;
+	    add(new PButton(UI.scale(200), "Back", 27, back), 0, prev.pos("bl").adds(0, 20).y);
+	    pack();
+	    resize(Coord.of(Math.max(sz.x, w), sz.y));
+	}
+
+	private CheckBox check(String label, boolean on, java.util.function.Consumer<Boolean> set) {
+	    CheckBox cb = new CheckBox(label);
+	    cb.a = on;
+	    cb.changed(set);
+	    return(cb);
+	}
+    }
+
+    /** Opens the Custom settings page. */
+    public void showcustom() {
+	chpanel(new CustomPanel(main));
+	show();
+	raise();
+    }
+
     public OptWnd(boolean gopts) {
 	super(Coord.z, "Options", true);
 	main = add(new Panel());
 
 	int y = 0;
 	Widget prev;
+	y = main.add(new PButton(UI.scale(200), "Custom settings", 'c', () -> new CustomPanel(main)), 0, y).pos("bl").adds(0, 5).y;
 	y = main.add(new PButton(UI.scale(200), "Interface settings", 'v', () -> new InterfacePanel(main)), 0, y).pos("bl").adds(0, 5).y;
 	y = main.add(new PButton(UI.scale(200), "Video settings", 'v', () -> new VideoPanel(ui, main)), 0, y).pos("bl").adds(0, 5).y;
 	y = main.add(new PButton(UI.scale(200), "Audio settings", 'a', () -> new AudioPanel(ui, main)), 0, y).pos("bl").adds(0, 5).y;

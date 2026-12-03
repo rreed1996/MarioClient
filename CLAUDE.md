@@ -39,7 +39,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 - The stock HUD (Hidepanels) is still built when the theme is off.
 - Chat is a resizable module too: `ChatUI.hudded` turns off its slide-up animation and top drag handle.
 
-**World view** (`src/haven/GobView.java`, Display window via `:view`, the bot menu or hotkeys Ctrl+Shift+N/X/V):
+**World view** (`src/haven/GobView.java`; options in Options → **Custom settings** (`OptWnd.CustomPanel`, also `:view` and the bot menu's Display button); hotkeys Ctrl+Shift+N/X/V, listed under Keybindings → MarioClient with our other keys):
 - Night vision brightens the game's light toward daylight by a level (`MapView.amblight`), with a plain light where the game gives none.
 - `GobBox` draws an object's collision shape (resource `obst` polygons) as a block: outline only for "show boxes", filled for hidden objects. It is a gob overlay, so it stays clickable as the object.
 - Hiding: `Gob` skips the model of objects in the ticked categories (houses, walls/fences/gates, trees, bushes, boulders; by resource folder) and `GobView.sweep` re-applies it twice a second. Objects without a collision shape are never hidden.
