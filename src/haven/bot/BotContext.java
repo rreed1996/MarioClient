@@ -669,14 +669,28 @@ public class BotContext {
      */
     public static int units(WItem w) {
 	Widget c = w.item.contents;
-	if(c == null)
-	    return(1);
-	int n = 0;
-	for(Widget ch = c.child; ch != null; ch = ch.next) {
-	    if(ch instanceof GItem)
-		n++;
+	if(c != null) {
+	    int n = 0;
+	    for(Widget ch = c.child; ch != null; ch = ch.next) {
+		if(ch instanceof GItem)
+		    n++;
+	    }
+	    if(n > 0)
+		return(n);
 	}
-	return(Math.max(n, 1));
+	/* Seeds and the like: one item with an amount (up to 50 seeds; owner). */
+	try {
+	    for(ItemInfo inf : w.item.info()) {
+		if(inf instanceof GItem.NumberInfo) {
+		    int n = ((GItem.NumberInfo)inf).itemnum();
+		    if(n > 0)
+			return(n);
+		}
+	    }
+	} catch(Loading l) {
+	} catch(RuntimeException e) {
+	}
+	return(1);
     }
 
     /** One single item to act on: one from inside a stack, else w's own item. */

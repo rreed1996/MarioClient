@@ -10,13 +10,21 @@ import java.util.*;
  *   plant<TAB>item resource
  */
 public class Crops {
-    public static final String PRODUCE = "produce";
+    public static final String PRODUCE = "produce", SEEDS = "seeds";
 
     public static class Crop {
 	public final String group, title, plant;
 	public final int stage;
-	Crop(String group, String title, String plant, int stage) {
+	/** Items it takes to plant one tile (5 seeds; 1 onion). */
+	public final int pertile;
+	/** Part of the name of the item a harvest drops on the ground (straw...), "" for any dropped item, null if none. */
+	public final String ground;
+	Crop(String group, String title, String plant, int stage, int pertile, String ground) {
 	    this.group = group; this.title = title; this.plant = plant; this.stage = stage;
+	    this.pertile = pertile; this.ground = ground;
+	}
+	Crop(String group, String title, String plant, int stage) {
+	    this(group, title, plant, stage, 1, null);
 	}
 	public String gob() {return("gfx/terobjs/plants/" + plant);}
     }
@@ -26,12 +34,23 @@ public class Crops {
      * non-seed item that is also what is replanted. White Onion: harvestable
      * at stage 3, plant name whiteonion (both confirmed in game by the
      * owner).
+     *
+     * Seeds plus a ground item (owner): seeds into the inventory (stacks of
+     * up to 50, 10-18 a tile, 5 to plant a tile), and one item dropped on the
+     * ground (straw, flax fibres, pipeweed leaf) to pick up and store. Stages
+     * from Nurgling's table. Pipeweed's ground item name isn't known yet, so
+     * any dropped item in its field is picked up.
      */
     public static final List<Crop> all = Arrays.asList(
 	new Crop(PRODUCE, "Red Onion", "redonion", 3),
 	new Crop(PRODUCE, "Yellow Onion", "yellowonion", 3),
 	new Crop(PRODUCE, "Garlic", "garlic", 4),
-	new Crop(PRODUCE, "White Onion", "whiteonion", 3));
+	new Crop(PRODUCE, "White Onion", "whiteonion", 3),
+	new Crop(SEEDS, "Wheat", "wheat", 3, 5, "straw"),
+	new Crop(SEEDS, "Barley", "barley", 3, 5, "straw"),
+	new Crop(SEEDS, "Millet", "millet", 3, 5, "straw"),
+	new Crop(SEEDS, "Flax", "flax", 3, 5, "flaxfibre"),
+	new Crop(SEEDS, "Pipeweed", "pipeweed", 4, 5, ""));
 
     private static String norm(String s) {
 	return(s.toLowerCase().replaceAll("[^a-z]", ""));
@@ -72,7 +91,7 @@ public class Crops {
      * The crop's item from the areas' Put and Take lists, for a crop never
      * harvested yet (owner: a freshly plowed field is planted from storage):
      * an entry whose name has every word of the crop's name ("Red Onion" ->
-     * red and onion), seeds left out. Null if none.
+     * red and onion): seeds for a seed crop, else not seeds. Null if none.
      */
     public static String guessitem(Crop c, Areas areas) {
 	String[] words = c.title.toLowerCase().split("\\s+");
@@ -81,7 +100,8 @@ public class Crops {
 	    es.addAll(a.take);
 	    for(String e : es) {
 		String p = Areas.itempat(e).toLowerCase();
-		if(p.isEmpty() || p.contains("seed"))
+		/* Produce is replanted with the crop itself, seed crops with seeds. */
+		if(p.isEmpty() || (p.contains("seed") != c.group.equals(SEEDS)))
 		    continue;
 		boolean all = true;
 		for(String w : words)

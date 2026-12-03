@@ -83,6 +83,14 @@ Needs: a field area with a Crop role named after the crop (e.g. "Red Onion"), an
 - [x] Leftovers are stored after replanting.
 - [ ] A crop-role name the bot doesn't know gives a clear message listing the crops it knows.
 
+## Farming: wheat, barley, millet, flax, pipeweed (bulk)
+Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put list has the seeds (barrels or containers), and an area whose Put list has the straw / fibres (stockpiles or containers).
+- [ ] It harvests the ripe plants; the seeds go into the inventory and the log remembers them ("Wheat gives gfx/invobjs/seed-…").
+- [ ] At 5 free squares the seeds go to storage (barrels first) and it comes back.
+- [ ] After the harvest: "Picking up … from the field", then "picked up N item(s) from the field (straw)", and they are stored.
+- [ ] Replanting: "N tiles to replant … fetching up to N×5 more", seeds taken from a barrel (Take, 50 at a time), and it plants pass after pass (a 50-seed stack plants 10 tiles) until "the field is fully planted".
+- [ ] Pipeweed: tell me the name of what it drops (Show internal names on the item on the ground), so the bot only picks that up.
+
 ## Storage
 ### Empty inventory into containers
 - [ ] Bulk: items go into the area's chests or cabinets in one Shift+Ctrl move per kind (a few seconds, not one by one).

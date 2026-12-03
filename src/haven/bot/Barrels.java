@@ -163,7 +163,7 @@ public class Barrels {
     private static int count(BotContext ctx, Predicate<WItem> what) {
 	int n = 0;
 	for(WItem w : ctx.items(ctx.maininv()))
-	    if(what.test(w)) n++;
+	    if(what.test(w)) n += BotContext.units(w);
 	return(n);
     }
 

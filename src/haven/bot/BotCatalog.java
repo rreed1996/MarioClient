@@ -75,7 +75,7 @@ public class BotCatalog {
 		      "bot-store", "store storage=AREA", null, false),
 	    new Entry("sortq", "storage", "Keep the best", "Keeps the N best of an item and stores the rest.",
 		      "bot-sortq", "sortq item=ITEM keep=N storage=AREA", null, false),
-	    new Entry("farm", "farming", "Farm a field", "Harvests the ripe crop in a field (onions, garlic for now), stores it in trips, then fetches exactly enough to replant the free plowed tiles and replants.",
+	    new Entry("farm", "farming", "Farm a field", "Harvests the ripe crop in a field (onions, garlic, wheat, barley, millet, flax, pipeweed), stores it in trips, picks up straw or fibres from the ground, then replants the free plowed tiles, fetching what it needs.",
 		      "bot-harvest", "farm area=AREA", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
