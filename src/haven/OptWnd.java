@@ -806,7 +806,7 @@ public class OptWnd extends Window {
 			    haven.bot.ScenarioWindow.open(haven.bot.BotManager.get(gui));
 		}), 0, prev.pos("bl").adds(0, 4).y);
 	    /* While any bot runs: pause it to drink when stamina is low (haven.bot.Needs). */
-	    prev = add(new CheckBox("Bots drink when stamina is low") {
+	    prev = add(new CheckBox("Bots drink when stamina or energy is low") {
 		    {a = haven.bot.Needs.drinkon;}
 		    public void set(boolean val) {haven.bot.Needs.setdrinkon(val); a = val;}
 		}, 0, prev.pos("bl").adds(0, 10).y);
@@ -827,6 +827,23 @@ public class OptWnd extends Window {
 		}, UI.scale(150), prev.c.y + UI.scale(2));
 	    add(dt, UI.scale(250), prev.c.y);
 	    dttext.accept(haven.bot.Needs.drinkto);
+	    /* Milk raises energy too (owner): low energy is answered with milk. */
+	    Label ea = new Label("");
+	    java.util.function.IntConsumer eatext = p -> ea.settext(p + "%");
+	    prev = add(new Label("Drink milk below energy:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
+	    add(new HSlider(UI.scale(90), 5, 95, haven.bot.Needs.energyat) {
+		    public void changed() {haven.bot.Needs.setenergyat(val); eatext.accept(val);}
+		}, UI.scale(150), prev.c.y + UI.scale(2));
+	    add(ea, UI.scale(250), prev.c.y);
+	    eatext.accept(haven.bot.Needs.energyat);
+	    Label et = new Label("");
+	    java.util.function.IntConsumer ettext = p -> et.settext(p + "%");
+	    prev = add(new Label("Drink milk up to energy:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
+	    add(new HSlider(UI.scale(90), 10, 100, haven.bot.Needs.energyto) {
+		    public void changed() {haven.bot.Needs.setenergyto(val); ettext.accept(val);}
+		}, UI.scale(150), prev.c.y + UI.scale(2));
+	    add(et, UI.scale(250), prev.c.y);
+	    ettext.accept(haven.bot.Needs.energyto);
 	    prev = add(new CheckBox("Drink water when there is no milk") {
 		    {a = haven.bot.Needs.water;}
 		    public void set(boolean val) {haven.bot.Needs.setwater(val); a = val;}

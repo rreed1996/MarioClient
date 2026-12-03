@@ -15,11 +15,13 @@ import java.util.*;
  *
  * Drinking (owner: milk rather than water): a container holding milk, from
  * the main inventory, the belt or the hands, is right-clicked and "Drink"
- * chosen; water only if no milk is left and that is allowed. Eating, for
- * energy, comes next.
+ * chosen; water only if no milk is left and that is allowed. Milk raises
+ * energy too (owner), so low energy is also answered by drinking milk (water
+ * doesn't help energy, so it is only drunk for stamina); no eating needed.
  *
- * Settings (Options > Custom settings > Bots): on/off, the stamina
- * threshold, and whether water may be drunk when there is no milk.
+ * Settings (Options > Custom settings > Bots): on/off, the stamina and
+ * energy levels to start and stop at, and whether water may be drunk when
+ * there is no milk.
  */
 public class Needs {
     public static boolean drinkon = Utils.getprefb("mc-drink-on", true);
@@ -27,17 +29,22 @@ public class Needs {
     public static boolean water = Utils.getprefb("mc-drink-water", true);
     /** Stamina to drink up to; drinking is stopped there (milk never stops by itself). */
     public static int drinkto = Utils.clip(Utils.getprefi("mc-drink-to", 95), 10, 100);
+    /** Energy to start drinking milk at, and to drink up to (milk raises energy too). */
+    public static int energyat = Utils.clip(Utils.getprefi("mc-energy-at", 50), 5, 95);
+    public static int energyto = Utils.clip(Utils.getprefi("mc-energy-to", 90), 10, 100);
 
     public static void setdrinkon(boolean on) {drinkon = on; Utils.setprefb("mc-drink-on", on);}
     public static void setdrinkat(int pct) {drinkat = Utils.clip(pct, 5, 95); Utils.setprefi("mc-drink-at", drinkat);}
     public static void setwater(boolean on) {water = on; Utils.setprefb("mc-drink-water", on);}
     public static void setdrinkto(int pct) {drinkto = Utils.clip(pct, 10, 100); Utils.setprefi("mc-drink-to", drinkto);}
+    public static void setenergyat(int pct) {energyat = Utils.clip(pct, 5, 95); Utils.setprefi("mc-energy-at", energyat);}
+    public static void setenergyto(int pct) {energyto = Utils.clip(pct, 10, 100); Utils.setprefi("mc-energy-to", energyto);}
 
     /* Per bot context: busy (re-entry from checks inside drinking), and timing. */
     private static final Map<BotContext, long[]> state = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<Boolean> busy = ThreadLocal.withInitial(() -> false);
 
-    /** Called from BotContext.check(): drinks if stamina is low. */
+    /** Called from BotContext.check(): drinks if stamina or energy is low. */
     public static void tick(BotContext ctx) {
 	if(!drinkon || busy.get())
 	    return;
@@ -47,8 +54,10 @@ public class Needs {
 	if((now < st[0]) || (now < st[1]))
 	    return;
 	st[0] = now + 500;
-	double stam = ctx.stamina();
-	if((stam < 0) || (stam * 100 >= drinkat))
+	double stam = ctx.stamina(), en = ctx.energy();
+	boolean stamlow = (stam >= 0) && (stam * 100 < drinkat);
+	boolean enlow = (en >= 0) && (en * 100 < energyat);
+	if(!stamlow && !enlow)
 	    return;
 	if(ctx.holding() || ctx.placing())
 	    return;
@@ -249,14 +258,33 @@ public class Needs {
 	return(ok);
     }
 
+    /** Stamina at or above its "drink up to" level? */
+    private static boolean stamok(BotContext ctx) {
+	double s = ctx.stamina();
+	return((s < 0) || (s * 100 >= drinkto));
+    }
+
+    /** Energy at or above its "drink up to" level (or unknown)? */
+    private static boolean enok(BotContext ctx) {
+	double e = ctx.energy();
+	return((e < 0) || (e * 100 >= energyto));
+    }
+
+    private static String levels(BotContext ctx) {
+	double s = ctx.stamina(), e = ctx.energy();
+	return(String.format("stamina %d%%%s", Math.round(s * 100), (e < 0) ? "" : String.format(", energy %d%%", Math.round(e * 100))));
+    }
+
     /**
-     * Drinks until stamina reaches the "drink up to" level, one container
-     * after another (owner: a flask can run dry first; move on to the next),
-     * refilling milk at a Milk source once if all of it runs out. False if
-     * there was nothing to drink.
+     * Drinks until stamina and energy reach their "drink up to" levels, one
+     * container after another (owner: a flask can run dry first; move on to
+     * the next), refilling milk at a Milk source once if all of it runs out.
+     * Milk raises both (owner); water only stamina, so water is drunk only
+     * while stamina is short. False if there was nothing to drink.
      */
     public static boolean drink(BotContext ctx) {
-	double start = ctx.stamina();
+	double s0 = ctx.stamina(), e0 = ctx.energy();
+	String start = levels(ctx);
 	/* No milk on us: fetch more from a Milk source first, if there is one. */
 	boolean anymilk = false;
 	for(GItem it : drinks(ctx))
@@ -267,27 +295,29 @@ public class Needs {
 	    refilled = true;
 	}
 	if(drinks(ctx).isEmpty()) {
-	    ctx.log("Stamina %d%%: nothing to drink (%s). Trying again in a minute.",
-		    Math.round(start * 100), water ? "no milk or water in the inventory, belt or hands" : "no milk in the inventory, belt or hands; water is turned off");
+	    ctx.log("%s: nothing to drink (%s). Trying again in a minute.", start,
+		    water ? "no milk or water in the inventory, belt or hands" : "no milk in the inventory, belt or hands; water is turned off");
 	    return(false);
 	}
-	/* Containers that gave nothing this time (no Drink option, or stamina
-	 * didn't move): not tried again. Empty ones drop out of drinks() by
+	/* Containers that gave nothing this time (no Drink option, or nothing
+	 * moved): not tried again. Empty ones drop out of drinks() by
 	 * themselves, as they hold no liquid any more. */
 	Set<GItem> spent = new HashSet<>();
 	for(int round = 0; round < 12; round++) {
 	    ctx.check();
-	    if(ctx.stamina() * 100 >= drinkto)
+	    if(stamok(ctx) && enok(ctx))
 		break;
+	    /* Only milk helps energy: water only while stamina is short. */
+	    boolean waterok = !stamok(ctx);
 	    GItem it = null;
 	    for(GItem c : drinks(ctx)) {
-		if(!spent.contains(c)) {
+		if(!spent.contains(c) && (waterok || ismilk(liquid(c)))) {
 		    it = c;
 		    break;
 		}
 	    }
 	    if(it == null) {
-		/* All milk gone and still below the level: one more refill. */
+		/* All milk gone and still below the levels: one more refill. */
 		if(!refilled && (milksource(ctx) != null)) {
 		    refilled = true;
 		    if(refill(ctx))
@@ -296,48 +326,50 @@ public class Needs {
 		break;
 	    }
 	    String l = liquid(it);
-	    double before = ctx.stamina();
-	    ctx.log("Stamina %d%%: drinking %s", Math.round(before * 100), (l == null) ? "?" : l.toLowerCase());
+	    double sb = ctx.stamina(), eb = ctx.energy();
+	    ctx.log("%s: drinking %s", levels(ctx), (l == null) ? "?" : l.toLowerCase());
 	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
 	    if(!ctx.choose("Drink", 2500)) {
 		spent.add(it);
 		continue;
 	    }
-	    /* Drinking goes on by itself: wait until stamina reaches the level,
-	     * or stops rising (this container ran dry, or drinking ended). */
-	    double last = ctx.stamina();
-	    long still = System.currentTimeMillis(), end = still + 60000;
+	    boolean milk = ismilk(l);
+	    /* Drinking goes on by itself: wait until the levels are reached, or
+	     * nothing rises any more (this container ran dry, or drinking
+	     * ended). Water: stamina only. */
+	    double ls = ctx.stamina(), le = ctx.energy();
+	    long still = System.currentTimeMillis(), end = still + 90000;
 	    while(System.currentTimeMillis() < end) {
 		ctx.sleep(300);
-		double s = ctx.stamina();
-		if(s * 100 >= drinkto)
+		if(stamok(ctx) && (!milk || enok(ctx)))
 		    break;
-		if(s > last + 0.001) {
-		    last = s;
+		double s = ctx.stamina(), e = ctx.energy();
+		if((s > ls + 0.001) || (e > le + 0.001)) {
+		    ls = Math.max(ls, s);
+		    le = Math.max(le, e);
 		    still = System.currentTimeMillis();
 		} else if(System.currentTimeMillis() - still > 3000) {
 		    break;
 		}
 	    }
-	    /* Milk can be drunk on and on (owner): always end the drinking here,
-	     * whether stamina reached the level or stopped rising. */
+	    /* Milk can be drunk on and on (owner): always end the drinking here. */
 	    ctx.stopaction();
 	    ctx.sleep(400);
-	    if(ctx.stamina() <= before + 0.005)
+	    if((ctx.stamina() <= sb + 0.005) && (ctx.energy() <= eb + 0.005))
 		spent.add(it);	/* Gave nothing: don't keep trying it. */
 	    else if(liquid(it) == null)
 		ctx.log("That one is empty; moving on to the next");
 	}
-	double now = ctx.stamina();
-	if(now * 100 >= drinkto) {
-	    ctx.log("Stamina back to %d%%; carrying on", Math.round(now * 100));
+	if(stamok(ctx) && enok(ctx)) {
+	    ctx.log("Back to %s; carrying on", levels(ctx));
 	    return(true);
 	}
-	if(now > start + 0.05) {
-	    ctx.log("Stamina %d%% after drinking everything there was; carrying on", Math.round(now * 100));
+	if((ctx.stamina() > s0 + 0.05) || (ctx.energy() > e0 + 0.05)) {
+	    ctx.log("%s after drinking everything there was%s; carrying on", levels(ctx),
+		    enok(ctx) ? "" : " (energy needs milk)");
 	    return(true);
 	}
-	ctx.log("Stamina %d%%: couldn't drink (no \"Drink\" option on the containers?)", Math.round(now * 100));
+	ctx.log("%s: couldn't drink%s", levels(ctx), stamok(ctx) ? " (energy is low and there is no milk)" : " (no \"Drink\" option on the containers?)");
 	return(false);
     }
 }
