@@ -23,6 +23,7 @@ public class BotWindow extends Window {
 	templates.put("harvest", "harvest field=field storage=storage");
 	templates.put("store", "store storage=storage");
 	templates.put("sortq", "sortq item=seed- keep=1 storage=storage");
+	templates.put("deposit", "deposit mode=bulk");
     }
 
     private final BotManager mgr;
@@ -60,6 +61,11 @@ public class BotWindow extends Window {
 
 	add(new Button(UI.scale(160), "Areas...", mgr::openareas), 0, y);
 	add(new Button(UI.scale(160), "Edit HUD", () -> mgr.gui.edithud(true)), UI.scale(170), y);
+	y += UI.scale(28);
+	add(new Button(UI.scale(160), "Empty inventory", () -> mgr.startjob("deposit mode=bulk")), 0, y)
+	    .settip("Take every item to the area set up for it (Areas > Put), fast. Job: deposit mode=bulk");
+	add(new Button(UI.scale(160), "Empty (by quality)", () -> mgr.startjob("deposit mode=quality")), UI.scale(170), y)
+	    .settip("Same, but lowest quality first and exact counts, so the best are what's left over. Job: deposit mode=quality");
 	y += UI.scale(28);
 	add(new Label("Places (name):"), 0, y);
 	y += UI.scale(16);

@@ -50,10 +50,11 @@ Bot code lives in `src/haven/bot/`. Scripts are in `src/haven/bot/scripts/`.
    - Waypoints are dropped every few tiles. Paths that cross get joined into one network.
    - Going through a door, stairs or mine hole is recorded when you right-click it.
 2. **Save places:** type a name and press "Save place" (e.g. `home`, `cellar`).
-3. **Draw areas:** menu → **Areas...**, type a name, click **Draw new**, and drag a rectangle on the map. Then click **Edit** on it and give it:
-   - **Roles** that bots look for, e.g. `crop:Carrot` (the field), `seed:Carrot` (where carrot seeds are kept), `trough`, `storage`.
-   - **Put items**: things that should be brought here, e.g. `Straw, Flax Fibres`.
-   - **Take items**: things that can be fetched from here.
+3. **Draw areas:** menu → **Areas...**, click the new-area button (top left) and drag a rectangle on the map. With the area selected:
+   - **Roles** (the + under the list): what bots look for, e.g. Crop with crop "Carrot" (the field), Seed (where its seeds are kept), Trough, Storage.
+   - **Put**: drop items (or type names) that should be brought here. **Take**: items that can be fetched from here.
+   - Each item's corner badge says how it is kept: a box for containers (default), a heap for a stockpile. Click it to switch.
+   - Folders, colors, show/hide, redraw and delete are all in the same window.
 
 Areas are drawn on the map in their color (toggle with "Show on map"). They're shared by all your characters, and they still work after relogging and when out of render range. **The minimap must be enabled.**
 
@@ -68,6 +69,7 @@ A job is one or more bot steps separated by `;`:
 | `harvest` | `field=AREA storage=AREA crop=NAME replant=yes/no seed=NAME` (being replaced by per-crop farming bots) |
 | `store` | `storage=AREA items=a,b keep=x,y containers=chest,crate` |
 | `sortq` | `item=NAME keep=N storage=AREA`: keep the N best, store the rest |
+| `deposit` | `mode=bulk/quality keep=a,b dry=yes`: empty the inventory into the areas whose **Put** list matches each item, in containers or stockpiles as set per item. Bulk is fast (Shift transfers); quality stores lowest quality first, exact counts. `dry=yes` only lists the plan. Also the **Empty inventory** buttons in the menu. |
 
 Add `continue` to a step to keep going to the next step if it fails.
 

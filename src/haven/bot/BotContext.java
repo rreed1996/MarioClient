@@ -310,6 +310,47 @@ public class BotContext {
 	       0, (int)gob.id, gob.rc.floor(OCache.posres), 0, -1);
     }
 
+    /** Is a placement ghost waiting (after item-acting on the ground with a pile-able item)? */
+    public boolean placing() {
+	return(gui.map.placingready());
+    }
+
+    /** Places the current placement ghost at mc (mods: UI.MOD_SHIFT to fill a new pile at once). */
+    public void place(Coord2d mc, int mods) {
+	mapmsg("place", mc.floor(OCache.posres), 0, 1, mods);
+    }
+
+    /** The open stockpile window, or null. */
+    public ISBox pilewnd() {
+	synchronized(ui) {
+	    for(ISBox b : gui.children(ISBox.class)) {
+		if(b.visible())
+		    return(b);
+	    }
+	}
+	return(null);
+    }
+
+    /** Resource name of tile tc, e.g. "gfx/tiles/field"; null if not loaded. */
+    public String tilename(Coord tc) {
+	try {
+	    MCache map = ui.sess.glob.map;
+	    Resource r = map.tilesetr(map.gettile(tc));
+	    return((r == null) ? null : r.name);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    /**
+     * Plowed (or unknown) ground. Right-clicking it with a plantable item
+     * plants it, so items are never item-acted onto such tiles.
+     */
+    public boolean plowed(Coord tc) {
+	String t = tilename(tc);
+	return((t == null) || t.contains("field"));
+    }
+
     /** Drops the item held on the cursor onto the ground at the player's feet. */
     public void dropheld() {
 	Coord2d me = mypos();

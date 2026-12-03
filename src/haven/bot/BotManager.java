@@ -22,6 +22,7 @@ public class BotManager {
 	registry.put("harvest", HarvestBot::new);
 	registry.put("store", StoreBot::new);
 	registry.put("sortq", SortQualityBot::new);
+	registry.put("deposit", DepositBot::new);
     }
 
     /** Hard time limit per job step, and how long a step may go without doing anything. */

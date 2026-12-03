@@ -54,7 +54,15 @@ public class StoreBot extends Bot {
 
     /** Moves matching main-inventory items into containers in the zone. Returns how many are left. */
     public static int deposit(BotContext ctx, String zone, Predicate<WItem> what, String[] conts) {
-	Area a = ctx.zone(zone);
+	return(deposit(ctx, ctx.zone(zone), what, conts, null));
+    }
+
+    /**
+     * Moves matching main-inventory items into containers inside tile area
+     * a (where the player already is), in the given order if any (e.g.
+     * lowest quality first). Returns how many are left.
+     */
+    public static int deposit(BotContext ctx, Area a, Predicate<WItem> what, String[] conts, Comparator<WItem> order) {
 	Set<Long> full = new HashSet<>();
 	while(true) {
 	    ctx.check();
@@ -65,6 +73,8 @@ public class StoreBot extends Bot {
 	    }
 	    if(todo.isEmpty())
 		return(0);
+	    if(order != null)
+		todo.sort(order);
 	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id)));
 	    Gob c = ctx.nearest(cands);
 	    if(c == null)
