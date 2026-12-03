@@ -69,7 +69,7 @@ A job is one or more bot steps separated by `;`:
 | `harvest` | `field=AREA storage=AREA crop=NAME replant=yes/no seed=NAME` (being replaced by per-crop farming bots) |
 | `store` | `storage=AREA items=a,b keep=x,y containers=chest,crate` |
 | `sortq` | `item=NAME keep=N storage=AREA`: keep the N best, store the rest |
-| `deposit` | `mode=bulk/quality keep=a,b dry=yes`: empty the inventory into the areas whose **Put** list matches each item, in containers or stockpiles as set per item. Bulk is fast (Shift transfers); quality stores lowest quality first, exact counts. `dry=yes` only lists the plan. Also the **Empty inventory** buttons in the menu. |
+| `deposit` | `mode=bulk/quality keep=a,b dry=yes`: empty the inventory into the areas whose **Put** list matches each item, in containers or stockpiles as set per item. Bulk is fast (Shift+Ctrl transfers: all of one exact item at once); quality stores lowest quality first, exact counts. `dry=yes` only lists the plan. Also the **Empty inventory** buttons in the menu. |
 
 Add `continue` to a step to keep going to the next step if it fails.
 

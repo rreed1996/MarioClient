@@ -11,13 +11,15 @@ import java.util.function.*;
  *  - Existing piles in the area are filled first. A pile only takes the
  *    item it already holds, which its window shows, so each pile is
  *    opened and checked before anything goes in.
- *  - Bulk: hold one of the items and Shift+right-click the pile; the game
- *    moves every matching item in until the pile is full.
+ *  - Bulk: hold one of the items and Shift+Ctrl+right-click the pile; the
+ *    game moves every item of exactly that kind in until the pile is full
+ *    (plain Shift would also move other kinds a shared pile accepts).
  *  - Quality: with the pile's window open, drop the items in one at a
  *    time, lowest quality first, only as many as fit.
  *  - When no pile has room, a new one is started: hold the item,
  *    right-click a free tile of the area to get the placement ghost, and
- *    place it (with Shift in bulk mode, which fills it at once).
+ *    place it (with Shift+Ctrl in bulk mode, which fills it at once with
+ *    that one kind).
  *
  * New piles only ever go on free tiles that are not plowed: right-clicking
  * plowed ground with a plantable item would plant it instead.
@@ -126,10 +128,10 @@ public class Stockpiles {
 		}
 	    }
 	} else {
-	    /* Bulk: Shift+right-click the pile with one held moves them all in. */
+	    /* Bulk: Shift+Ctrl+right-click with one held moves in every item of exactly this kind (plain Shift would also move other kinds a shared pile takes, e.g. entrails with intestines). */
 	    ctx.take(mine.get(0));
 	    if(ctx.waitfor(ctx::holding, 3000)) {
-		ctx.itemactgob(p, UI.MOD_SHIFT);
+		ctx.itemactgob(p, UI.MOD_SHIFT | UI.MOD_CTRL);
 		ctx.waitfor(() -> !ctx.holding(), 5000);
 		ctx.sleep(600);
 		if(ctx.holding())
@@ -199,7 +201,7 @@ public class Stockpiles {
 	    putback();
 	    return(false);
 	}
-	ctx.place(spot, quality ? 0 : UI.MOD_SHIFT);
+	ctx.place(spot, quality ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
 	if(ctx.holding())

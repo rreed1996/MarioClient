@@ -13,7 +13,8 @@ import java.util.function.*;
  * containers or stockpiles as that area says for the item. Areas are
  * visited nearest first, travelling between them over the route graph.
  *
- *  mode=bulk     (default) fast: Shift transfers, quantity only.
+ *  mode=bulk     (default) fast: Shift+Ctrl transfers (all of one exact
+ *                item at once), quantity only.
  *  mode=quality  exact: lowest quality first into storage, only as many
  *                as fit, so the best are the ones left over.
  *  keep=a,b      item name fragments never to deposit, on top of the
