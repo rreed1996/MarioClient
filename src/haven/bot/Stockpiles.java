@@ -38,6 +38,8 @@ public class Stockpiles {
     /* Set once a new pile was found not to fit: no more attempts this run. */
     private boolean noroom = false;
     private boolean fullnoted = false;
+    /* Calibration: place new piles with just the held item, whatever the kind. */
+    private boolean one = false;
     /* The last ghost footprint seen per item, to check for room before making a ghost. */
     private static final Map<String, Packing.Box> lastfp = new HashMap<>();
 
@@ -45,6 +47,82 @@ public class Stockpiles {
 	this.ctx = ctx;
 	this.a = a;
 	this.quality = quality;
+    }
+
+    /**
+     * Calibration: places a new pile holding only item w (one item, not
+     * Shift+Ctrl) on free ground in this area, opens it to record its look
+     * as the kind's "empty" one, and returns it; null if it couldn't.
+     */
+    public Gob placeone(WItem w) {
+	Set<Long> before = new HashSet<>();
+	for(Gob g : ctx.gobs(BotContext.named(PILES)))
+	    before.add(g.id);
+	one = true;
+	try {
+	    for(int i = 0; (i < 3) && !noroom; i++) {
+		if(newpile(w)) {
+		    for(Gob g : ctx.gobs(BotContext.named(PILES))) {
+			if(!before.contains(g.id))
+			    return(g);
+		    }
+		    return(null);
+		}
+		/* The item went back to the inventory: take it again. */
+		String kn = BotContext.itemname(w);
+		w = null;
+		for(WItem o : ctx.items(ctx.maininv())) {
+		    if((kn != null) && kn.equals(BotContext.itemname(o))) {
+			w = o;
+			break;
+		    }
+		}
+		if(w == null)
+		    return(null);
+	    }
+	    return(null);
+	} finally {
+	    one = false;
+	}
+    }
+
+    /**
+     * Takes one item out of pile g (player next to it) through its window
+     * ("xfer2 -1"). Returns the item's resource name, or null if nothing
+     * came out.
+     */
+    public static String takeone(BotContext ctx, Gob g) {
+	if(ctx.holding())
+	    ctx.putback();
+	ctx.rclick(g);
+	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 6000))
+	    return(null);
+	ISBox b = ctx.pilewnd();
+	ctx.waitfor(() -> resname(b) != null, 1500);
+	String item = resname(b);
+	int before = ctx.items(ctx.maininv()).size();
+	synchronized(ctx.ui) {b.wdgmsg("xfer2", -1, 1);}
+	boolean ok = ctx.waitfor(() -> ctx.items(ctx.maininv()).size() > before, 3000);
+	if(ctx.pilewnd() == b)
+	    ctx.closewindow(b);
+	ctx.sleep(300);
+	return(ok ? item : null);
+    }
+
+    /** Puts one item of the pile's kind from the inventory into pile g (player next to it) through its window. */
+    public static boolean putone(BotContext ctx, Gob g) {
+	if(ctx.holding())
+	    ctx.putback();
+	ctx.rclick(g);
+	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 6000))
+	    return(false);
+	ISBox b = ctx.pilewnd();
+	int c = b.count;
+	synchronized(ctx.ui) {b.wdgmsg("xfer2", 1, UI.MOD_SHIFT);}
+	boolean ok = ctx.waitfor(() -> b.count > c, 3000);
+	ctx.closewindow(b);
+	ctx.sleep(300);
+	return(ok);
     }
 
     private List<WItem> todo(Predicate<WItem> what) {
@@ -597,7 +675,7 @@ public class Stockpiles {
 	 * look only when it reads x/x.
 	 */
 	String pres = (kn == null) ? null : FullLooks.pileres(kn);
-	boolean calib = !quality && (kn != null) && ((pres == null) || !FullLooks.calibrated(pres));
+	boolean calib = one || (!quality && (kn != null) && ((pres == null) || !FullLooks.calibrated(pres)));
 	ctx.place(spot, (quality || calib) ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
