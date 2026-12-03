@@ -41,7 +41,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **World view** (`src/haven/GobView.java`; options in Options → **Custom settings** (`OptWnd.CustomPanel`, also `:view` and the bot menu's Display button); hotkeys Ctrl+Shift+N/X/V, listed under Keybindings → MarioClient with our other keys):
 - Night vision brightens the game's light toward daylight by a level (`MapView.amblight`), with a plain light where the game gives none.
-- `GobBox` draws an object's collision shape (resource `obst` polygons) as a block: outline only for "show boxes", filled for hidden objects. It is a gob overlay, so it stays clickable as the object.
+- `GobBox` draws an object's collision shape as a block: `GobBox.shapes(res)` = the resource's `obst` polygons, or else its `neg` footprint box (`Resource.Neg.ac/bc`, e.g. logs). Outline only for "show boxes", drawn over everything since collision boxes are often smaller than the model (chests, barrels); filled for hidden objects. The bots' Pathfinder uses the same shapes. It is a gob overlay, so it stays clickable as the object.
 - Performance (same page): hide ground clutter (`MapView.Terrain` drops its flavobjs layer, which also stops building it), no weather (`MapView.updweather` gets an empty list: no rain/snow, cloud shadows), terrain view distance 1-3 map cuts (`MapView.view`). The stock Video settings keep frame-rate limits, shadows, render scale, lighting and AA; the page links there.
 - Hiding: `Gob` skips the model of objects in the ticked categories (houses, walls/fences/gates, trees, bushes, boulders; by resource folder) and `GobView.sweep` re-applies it twice a second. Objects without a collision shape are never hidden.
 

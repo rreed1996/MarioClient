@@ -300,17 +300,16 @@ public class Pathfinder {
 	    boolean any = false;
 	    if(res != null) {
 		try {
-		    for(Resource.Obstacle ob : res.layers(Resource.Obstacle.class)) {
-			for(Coord2d[] poly : ob.p) {
-			    Coord2d[] wp = new Coord2d[poly.length];
-			    for(int i = 0; i < poly.length; i++)
-				wp[i] = poly[i].rot(g.a).add(rc);
-			    if(wp.length >= 3)
-				gr.polygon(wp);
-			    else if(wp.length > 0)
-				gr.circle(wp[0], 1);
-			    any = true;
-			}
+		    /* Obstacle polygons, or the "neg" footprint box (barrels, chests...). */
+		    for(Coord2d[] poly : GobBox.shapes(res)) {
+			Coord2d[] wp = new Coord2d[poly.length];
+			for(int i = 0; i < poly.length; i++)
+			    wp[i] = poly[i].rot(g.a).add(rc);
+			if(wp.length >= 3)
+			    gr.polygon(wp);
+			else if(wp.length > 0)
+			    gr.circle(wp[0], 1);
+			any = true;
 		    }
 		} catch(Loading l) {
 		}

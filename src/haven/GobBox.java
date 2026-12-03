@@ -57,8 +57,15 @@ public class GobBox extends Sprite {
 	this.lines = model(Model.Mode.LINES, lv);
 	this.fill = filled ? model(Model.Mode.TRIANGLES, tv) : null;
 	Color ec = filled ? HIDEEDGE : EDGE;
-	this.lmat = Pipe.Op.compose(new Rendered.Order.Default(6000), FragColor.blend(alpha),
-				    new States.LineWidth(2), new BaseColor(ec));
+	/* Plain outlines are drawn over everything: a collision box is often
+	 * smaller than the object's model (chests, barrels), so with depth
+	 * testing the model would hide it. Filled boxes stand in for a model
+	 * that isn't drawn, so they keep normal depth. */
+	this.lmat = filled ?
+	    Pipe.Op.compose(new Rendered.Order.Default(6000), FragColor.blend(alpha),
+			    new States.LineWidth(2), new BaseColor(ec)) :
+	    Pipe.Op.compose(new Rendered.Order.Default(6001), FragColor.blend(alpha), States.Depthtest.none, States.maskdepth,
+			    new States.LineWidth(2), new BaseColor(ec));
 	this.fmat = Pipe.Op.compose(new Rendered.Order.Default(6000), FragColor.blend(alpha),
 				    new States.Facecull(States.Facecull.Mode.NONE), new BaseColor(HIDEFILL));
     }
@@ -69,6 +76,28 @@ public class GobBox extends Sprite {
 	    buf.putFloat(p[0]).putFloat(p[1]).putFloat(p[2]);
 	buf.flip();
 	return(new Model(mode, new VertexArray(fmt, new VertexArray.Buffer(buf, DataBuffer.Usage.STATIC)), null));
+    }
+
+    /**
+     * The collision shape of objects made from res, in world units around
+     * the object's center: the polygons of its "obst" layers, or else the
+     * footprint box of its "neg" layer (barrels, chests and many other
+     * small objects only have that). Empty if it has neither.
+     */
+    public static List<Coord2d[]> shapes(Resource res) {
+	List<Coord2d[]> polys = new ArrayList<>();
+	for(Resource.Obstacle ob : res.layers(Resource.Obstacle.class))
+	    polys.addAll(Arrays.asList(ob.p));
+	if(polys.isEmpty()) {
+	    for(Resource.Neg neg : res.layers(Resource.Neg.class)) {
+		Coord a = neg.ac, b = neg.bc;
+		if((a == null) || (b == null) || (a.x == b.x) || (a.y == b.y))
+		    continue;
+		polys.add(new Coord2d[] {
+			Coord2d.of(a.x, a.y), Coord2d.of(b.x, a.y), Coord2d.of(b.x, b.y), Coord2d.of(a.x, b.y)});
+	    }
+	}
+	return(polys);
     }
 
     /** A box for gob, or null if its resource has no collision shape (or isn't loaded). */
@@ -82,9 +111,7 @@ public class GobBox extends Sprite {
 	}
 	if(res == null)
 	    return(null);
-	List<Coord2d[]> polys = new ArrayList<>();
-	for(Resource.Obstacle ob : res.layers(Resource.Obstacle.class))
-	    polys.addAll(Arrays.asList(ob.p));
+	List<Coord2d[]> polys = shapes(res);
 	if(polys.isEmpty())
 	    return(null);
 	/* Height: tall enough to stand in for a building, low for small things. */
