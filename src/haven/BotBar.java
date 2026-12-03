@@ -165,7 +165,7 @@ public class BotBar extends Widget implements HudModule.Orientable {
 	    BufferedImage[] im = HudIcons.button(e.icon, BS);
 	    up = new TexI(im[0]); down = new TexI(im[1]); hover = new TexI(im[2]);
 	    drag = new TexI(HudIcons.get(e.icon, UI.scale(28)));
-	    tooltip = RichText.render(String.format("$b{%s}\n%s\n$col[200,200,200]{Drag onto a hotbar slot to keep it there.}",
+	    tooltip = RichText.render(String.format("$b{%s}\n%s\n$col[200,200,200]{Right-click to change its settings first. Drag onto a hotbar slot to keep it there.}",
 						    RichText.Parser.quote(e.title), RichText.Parser.quote(e.desc)), UI.scale(260));
 	}
 
@@ -182,6 +182,15 @@ public class BotBar extends Widget implements HudModule.Orientable {
 	}
 
 	public boolean mousedown(MouseDownEvent ev) {
+	    if((ev.b == 3) && (e.job != null)) {
+		/* Right-click: its Run box, to change its settings first. */
+		GameUI gui = getparent(GameUI.class);
+		BotManager m = (gui == null) ? null : BotManager.get(gui);
+		closepopup();
+		if(m != null)
+		    BotRunWnd.open(gui, m, e);
+		return(true);
+	    }
 	    if(ev.b != 1)
 		return(super.mousedown(ev));
 	    pressed = true;

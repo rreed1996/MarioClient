@@ -4,17 +4,21 @@ import java.util.*;
 import haven.bot.*;
 
 /**
- * MarioClient: the small Run box the bot bar opens for a bot that needs
- * details. The job is filled in; the words in capitals (AREA, ITEM, PLACE,
- * N) are to be replaced. Clicking an area name below puts it in place of
- * the next AREA (or PLACE). Run (or Enter) starts it.
+ * MarioClient: the Run box of the bot bar. For a bot with declared settings
+ * (BotParams) it shows a form: areas picked from a list (by role where the
+ * bot wants one), choices stepped through with a button, yes/no boxes,
+ * numbers and text. The job line below follows the form and can also be
+ * edited directly. Run (or Enter) starts it; "Add to bar" keeps it as a
+ * button of its own.
  */
 public class BotRunWnd extends Window {
     private static BotRunWnd cur = null;
     private final BotManager mgr;
-    private final TextEntry job;
-    private final TextEntry name;
     private final BotCatalog.Entry src;
+    private final String botid;
+    private final Map<String, String> vals = new LinkedHashMap<>();
+    private final TextEntry job, name;
+    private Widget menu = null;
 
     public static void open(GameUI gui, BotManager mgr, BotCatalog.Entry e) {
 	if((cur != null) && (cur.parent != null))
@@ -23,68 +27,162 @@ public class BotRunWnd extends Window {
 	cur.raise();
     }
 
+    private static boolean placeholder(String v) {
+	return(v.matches("AREA|ITEM|PLACE|N"));
+    }
+
     private BotRunWnd(BotManager mgr, BotCatalog.Entry e) {
 	super(Coord.z, "Run: " + e.title, true);
 	this.mgr = mgr;
 	this.src = e;
-	int w = UI.scale(340);
-	Widget prev = add(new Label("Replace the words in capitals, then Run."), 0, 0);
-	job = add(new TextEntry(w, e.job) {
-		public void activate(String text) {run();}
-	    }, 0, prev.pos("bl").adds(0, 6).y);
-	prev = job;
-	/* Area names to click in. */
-	List<String> names = new ArrayList<>();
-	for(Areas.Area a : mgr.areas.all())
-	    names.add(a.name);
-	Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
-	if(!names.isEmpty()) {
-	    prev = add(new Label("Areas (click to fill in):"), 0, prev.pos("bl").adds(0, 8).y);
-	    int x = 0, y = prev.pos("bl").adds(0, 4).y, rowh = 0;
-	    for(String nm : names) {
-		Button b = new Button(Math.max(UI.scale(50), Text.std.strsize(nm).x + UI.scale(16)), nm, false).action(() -> fill(nm));
-		if((x > 0) && (x + b.sz.x > w)) {
-		    x = 0;
-		    y += rowh + UI.scale(3);
-		    rowh = 0;
-		}
-		add(b, x, y);
-		x += b.sz.x + UI.scale(3);
-		rowh = Math.max(rowh, b.sz.y);
-	    }
-	    prev = add(new Widget(Coord.of(1, 1)), 0, y + rowh);
+	List<String> w0 = BotManager.words(e.job);
+	this.botid = w0.isEmpty() ? "" : w0.get(0);
+	Map<String, String> init = BotParams.values(e.job);
+	if(init != null) {
+	    for(Map.Entry<String, String> kv : init.entrySet())
+		vals.put(kv.getKey(), placeholder(kv.getValue()) ? "" : kv.getValue());
 	}
+	int W = UI.scale(360), LX = UI.scale(130);
+	Widget prev = null;
+	int y = 0;
+	BotParams.Bot b = BotParams.get(botid);
+	if(b != null) {
+	    for(BotParams.P p : b.params) {
+		vals.putIfAbsent(p.name, p.def);
+		Label l = add(new Label(p.label + (p.required ? " *" : "")), 0, y + UI.scale(3));
+		l.settip(p.desc);
+		Widget ctl = control(p, W - LX);
+		add(ctl, LX, y);
+		y += Math.max(ctl.sz.y, l.sz.y) + UI.scale(6);
+	    }
+	} else {
+	    add(new Label("Replace the words in capitals, then Run."), 0, y);
+	    y += UI.scale(20);
+	}
+	prev = add(new Label("Job:"), 0, y + UI.scale(4));
+	job = add(new TextEntry(W - UI.scale(40), e.job) {
+		public void activate(String text) {run();}
+	    }, UI.scale(40), y);
+	if(b != null)
+	    job.settext(BotParams.job(botid, vals));
+	prev = job;
 	Widget run = add(new Button(UI.scale(100), "Run", false).action(this::run), 0, prev.pos("bl").adds(0, 10).y);
 	add(new Button(UI.scale(100), "Cancel", false).action(this::reqdestroy), run.pos("ur").adds(UI.scale(8), 0).x, run.c.y);
 	/* Save the filled-in job as a button of its own on the bar (owner). */
 	prev = add(new Label("Or keep it as your own button:"), 0, run.pos("bl").adds(0, 12).y);
-	name = add(new TextEntry(w - UI.scale(118), e.title), 0, prev.pos("bl").adds(0, 4).y);
-	add(new Button(UI.scale(110), "Add to bar", false).action(this::addbar), w - UI.scale(110), name.c.y - UI.scale(2));
+	name = add(new TextEntry(W - UI.scale(118), e.title), 0, prev.pos("bl").adds(0, 4).y);
+	add(new Button(UI.scale(110), "Add to bar", false).action(this::addbar), W - UI.scale(110), name.c.y - UI.scale(2));
 	pack();
 	setfocus(job);
     }
 
-    /** Puts name in place of the next AREA (or PLACE) in the job. */
-    private void fill(String name) {
-	String t = job.text();
-	String v = name.contains(" ") ? ("\"" + name + "\"") : name;
-	for(String ph : new String[] {"AREA", "PLACE"}) {
-	    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\b" + ph + "\\b").matcher(t);
-	    if(m.find()) {
-		job.settext(t.substring(0, m.start()) + v + t.substring(m.end()));
-		return;
-	    }
+    private void set(String k, String v) {
+	vals.put(k, v);
+	job.settext(BotParams.job(botid, vals));
+    }
+
+    /** The control for one setting. */
+    private Widget control(BotParams.P p, int w) {
+	String v = vals.getOrDefault(p.name, "");
+	switch(p.kind) {
+	case YESNO:
+	    return(new CheckBox("") {
+		    {a = v.toLowerCase().startsWith("y");}
+		    public void set(boolean on) {a = on; BotRunWnd.this.set(p.name, on ? "yes" : "no");}
+		});
+	case CHOICE: {
+	    Button bt = new Button(Math.min(w, UI.scale(160)), v.isEmpty() ? p.choices[0] : v, false);
+	    bt.action(() -> {
+		    List<String> cs = Arrays.asList(p.choices);
+		    String nv = cs.get(Utils.floormod(cs.indexOf(vals.getOrDefault(p.name, p.choices[0])) + 1, cs.size()));
+		    bt.change(nv);
+		    set(p.name, nv);
+		});
+	    bt.settip(p.desc + " (click to change)");
+	    return(bt);
 	}
+	case AREA:
+	case SCENARIO: {
+	    Button bt = new Button(Math.min(w, UI.scale(220)), v.isEmpty() ? "(choose)" : v, false);
+	    bt.action(() -> pick(bt, p));
+	    bt.settip(p.desc);
+	    return(bt);
+	}
+	default: {
+	    TextEntry te = new TextEntry((p.kind == BotParams.Kind.NUMBER) ? UI.scale(70) : Math.min(w, UI.scale(220)), v) {
+		    protected void changed() {BotRunWnd.this.set(p.name, text());}
+		};
+	    te.settip(p.desc);
+	    return(te);
+	}
+	}
+    }
+
+    /** A list of areas (with the bot's role first) or scenarios to pick from, under the button. */
+    private void pick(Button bt, BotParams.P p) {
+	if(menu != null) {
+	    menu.reqdestroy();
+	    menu = null;
+	    return;
+	}
+	List<String> names = new ArrayList<>();
+	if(p.kind == BotParams.Kind.SCENARIO) {
+	    for(Scenarios.Scenario s : Scenarios.get().all())
+		names.add(s.name);
+	} else {
+	    List<String> withrole = new ArrayList<>(), rest = new ArrayList<>();
+	    for(Areas.Area a : mgr.areas.all())
+		(((p.role != null) && a.has(p.role, null)) ? withrole : rest).add(a.name);
+	    Collections.sort(withrole, String.CASE_INSENSITIVE_ORDER);
+	    Collections.sort(rest, String.CASE_INSENSITIVE_ORDER);
+	    names.addAll(withrole);
+	    names.addAll(rest);
+	}
+	if(names.isEmpty()) {
+	    mgr.log((p.kind == BotParams.Kind.SCENARIO) ? "No scenarios yet" : "No areas yet: draw them in Bots > Areas");
+	    return;
+	}
+	int rows = Math.min(names.size(), 12), w = UI.scale(220), y = UI.scale(4);
+	Widget m = new Widget(Coord.z) {
+		public void draw(GOut g) {
+		    Theme.panel(g, Coord.z, sz, Theme.BODY);
+		    super.draw(g);
+		}
+	    };
+	for(String n : names.subList(0, rows)) {
+	    m.add(new Button(w - UI.scale(8), n, false).action(() -> {
+			bt.change(n);
+			set(p.name, n);
+			menu.reqdestroy();
+			menu = null;
+		    }), UI.scale(4), y);
+	    y += UI.scale(24);
+	}
+	m.resize(Coord.of(w, y + UI.scale(4)));
+	menu = add(m, bt.c.add(0, bt.sz.y + UI.scale(2)));
+	menu.raise();
+    }
+
+    private boolean ready(String t) {
+	if(BotCatalog.Entry.asks(t)) {
+	    mgr.log("Fill in the words in capitals first: " + t);
+	    return(false);
+	}
+	Map<String, String> v = BotParams.values(t);
+	List<String> miss = (v == null) ? Collections.emptyList() : BotParams.missing(botid, v);
+	if(!miss.isEmpty()) {
+	    mgr.log("Fill in first: " + String.join(", ", miss));
+	    return(false);
+	}
+	return(true);
     }
 
     /** Saves the job as a custom bar button, in the same category, with the same icon. */
     private void addbar() {
 	String t = job.text().trim();
 	String n = name.text().trim();
-	if(BotCatalog.Entry.asks(t)) {
-	    mgr.log("Fill in the words in capitals first: " + t);
+	if(!ready(t))
 	    return;
-	}
 	if(n.isEmpty())
 	    n = t;
 	BotCatalog.addcustom(n, t, src.icon, src.cat);
@@ -94,10 +192,8 @@ public class BotRunWnd extends Window {
 
     private void run() {
 	String t = job.text().trim();
-	if(t.matches(".*\\b(AREA|ITEM|PLACE|N)\\b.*")) {
-	    mgr.log("Fill in the words in capitals first: " + t);
+	if(!ready(t))
 	    return;
-	}
 	if(mgr.startjob(t))
 	    reqdestroy();
     }

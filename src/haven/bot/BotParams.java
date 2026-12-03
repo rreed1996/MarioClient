@@ -1,0 +1,155 @@
+package haven.bot;
+
+import java.util.*;
+
+/**
+ * What each bot can be told (owner: bots with settings that change how or
+ * what they do, chosen in a form rather than typed; e.g. a future pumpkin
+ * farmer: which area, quality or bulk). The Run box, the scenario editor
+ * and the Scheduler app build their forms from this, and turn a filled form
+ * into a job line ("plow area=\"North field\" times=0").
+ *
+ * Plain data, no UI: the standalone Scheduler uses it too. A new bot adds
+ * its settings in the static block below.
+ */
+public class BotParams {
+    public enum Kind {
+	AREA,	/* one of the saved areas (optionally with a role) */
+	CHOICE,	/* one of a few words */
+	YESNO,	/* yes or no */
+	NUMBER,	/* a whole number */
+	TEXT,	/* free text, e.g. an item name */
+	SCENARIO, /* a saved scenario's name */
+    }
+
+    public static class P {
+	public final String name, label, desc, def, role;
+	public final Kind kind;
+	public final String[] choices;
+	public final boolean required;
+
+	P(String name, Kind kind, String label, String def, boolean required, String role, String desc, String... choices) {
+	    this.name = name; this.kind = kind; this.label = label; this.def = def; this.required = required;
+	    this.role = role; this.desc = desc; this.choices = choices;
+	}
+    }
+
+    public static class Bot {
+	public final String id, title, desc;
+	public final List<P> params;
+	Bot(String id, String title, String desc, P... params) {
+	    this.id = id; this.title = title; this.desc = desc; this.params = Arrays.asList(params);
+	}
+    }
+
+    private static final Map<String, Bot> bots = new LinkedHashMap<>();
+
+    private static void bot(String id, String title, String desc, P... ps) {
+	bots.put(id, new Bot(id, title, desc, ps));
+    }
+
+    private static P area(String name, String label, String role, boolean req, String desc) {
+	return(new P(name, Kind.AREA, label, "", req, role, desc));
+    }
+    private static P choice(String name, String label, String def, String desc, String... choices) {
+	return(new P(name, Kind.CHOICE, label, def, false, null, desc, choices));
+    }
+    private static P yesno(String name, String label, String def, String desc) {
+	return(new P(name, Kind.YESNO, label, def, false, null, desc));
+    }
+    private static P number(String name, String label, String def, boolean req, String desc) {
+	return(new P(name, Kind.NUMBER, label, def, req, null, desc));
+    }
+    private static P text(String name, String label, String def, boolean req, String desc) {
+	return(new P(name, Kind.TEXT, label, def, req, null, desc));
+    }
+
+    static {
+	bot("deposit", "Empty inventory", "Puts the inventory into the areas set up for each item.",
+	    choice("mode", "How", "bulk", "Bulk: fast, whole kinds at once. Quality: lowest quality first, best kept.", "bulk", "quality"),
+	    text("keep", "Never store", "", false, "Item name fragments to keep in the inventory, comma separated"),
+	    yesno("dry", "Only show the plan", "no", "List what would go where without moving anything"));
+	bot("fetch", "Fetch items", "Takes an item from the nearest area that lists it under Take.",
+	    text("item", "Item", "", true, "Item name, e.g. seed-carrot"),
+	    number("count", "How many", "", false, "Empty: as many as fit"),
+	    choice("mode", "How", "bulk", "Quality: skip barrels, take the best first", "bulk", "quality"));
+	bot("store", "Store in area", "Moves inventory items into the containers of one area.",
+	    area("storage", "Area", null, true, "Where to store"),
+	    text("items", "Only these", "", false, "Item name fragments, comma separated; empty: everything"),
+	    text("keep", "Never store", "", false, "Item name fragments to keep"));
+	bot("sortq", "Keep the best", "Keeps the N best of an item and stores the rest.",
+	    text("item", "Item", "", true, "Item name"),
+	    number("keep", "Keep", "1", true, "How many of the best to keep"),
+	    area("storage", "Store the rest in", null, false, "Area for the rest"));
+	bot("plow", "Hand plow", "Hand-plows an area over and over.",
+	    area("area", "Area", null, true, "The area to plow"),
+	    number("times", "Passes", "0", false, "0: until stopped"));
+	bot("harvest", "Harvest (old)", "The old harvest bot.",
+	    area("field", "Field", "crop", true, "The field"),
+	    area("storage", "Storage", null, true, "Where the harvest goes"));
+	bot("goto", "Go to", "Travels to a saved place or area.",
+	    text("to", "Place or area", "", true, "Name of a saved place or area"));
+	bot("calibrate", "Calibrate", "Re-learns how full and empty piles and containers look.",
+	    yesno("reset", "Start over", "yes", "Forget what was learned first"),
+	    yesno("quick", "Quick", "no", "Open one of each kind and look instead of all"),
+	    yesno("cycle", "Fill and empty to learn", "yes", "Use the Filling material and Stockpile calibration zone areas"));
+	bot("scenario", "Scenario", "Runs a saved scenario's steps in order.",
+	    new P("name", Kind.SCENARIO, "Scenario", "", true, null, "Which scenario"));
+    }
+
+    public static Bot get(String id) {return(bots.get(id));}
+    public static Collection<Bot> all() {return(bots.values());}
+
+    /**
+     * The job line for bot id with these values: empty values and values
+     * equal to the default are left out (the bot uses its default).
+     */
+    public static String job(String id, Map<String, String> vals) {
+	StringBuilder sb = new StringBuilder(id);
+	Bot b = bots.get(id);
+	for(Map.Entry<String, String> e : vals.entrySet()) {
+	    String v = (e.getValue() == null) ? "" : e.getValue().trim();
+	    if(v.isEmpty())
+		continue;
+	    P p = null;
+	    if(b != null) {
+		for(P q : b.params) {
+		    if(q.name.equals(e.getKey()))
+			p = q;
+		}
+	    }
+	    if((p != null) && !p.required && v.equals(p.def))
+		continue;
+	    sb.append(' ').append(e.getKey()).append('=').append(BotManager.quote(v));
+	}
+	return(sb.toString());
+    }
+
+    /** The values in a job line for one bot ("plow area=x" -> {area=x}); null if it isn't that bot. */
+    public static Map<String, String> values(String job) {
+	List<String> w = BotManager.words(job);
+	if(w.isEmpty())
+	    return(null);
+	Map<String, String> ret = new LinkedHashMap<>();
+	for(int i = 1; i < w.size(); i++) {
+	    int eq = w.get(i).indexOf('=');
+	    if(eq > 0)
+		ret.put(w.get(i).substring(0, eq), w.get(i).substring(eq + 1));
+	}
+	return(ret);
+    }
+
+    /** What is missing before the job can run: required values left empty. */
+    public static List<String> missing(String id, Map<String, String> vals) {
+	List<String> ret = new ArrayList<>();
+	Bot b = bots.get(id);
+	if(b == null)
+	    return(ret);
+	for(P p : b.params) {
+	    String v = vals.getOrDefault(p.name, "");
+	    if(p.required && ((v == null) || v.trim().isEmpty()))
+		ret.add(p.label);
+	}
+	return(ret);
+    }
+}

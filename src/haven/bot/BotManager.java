@@ -175,24 +175,74 @@ public class BotManager {
 	Step(String bot, Map<String, String> args) {this.bot = bot; this.args = args;}
     }
 
+    /** Splits a job at ";" outside quotes. */
+    public static List<String> splitjob(String job) {
+	List<String> ret = new ArrayList<>();
+	StringBuilder cur = new StringBuilder();
+	boolean q = false;
+	for(char c : job.toCharArray()) {
+	    if(c == '"')
+		q = !q;
+	    if((c == ';') && !q) {
+		ret.add(cur.toString());
+		cur.setLength(0);
+	    } else {
+		cur.append(c);
+	    }
+	}
+	ret.add(cur.toString());
+	return(ret);
+    }
+
+    /**
+     * Words of one step, split at spaces outside quotes, quotes removed:
+     * farm area="Pumpkin field" mode=quality -> farm, area=Pumpkin field, mode=quality.
+     */
+    public static List<String> words(String step) {
+	List<String> ret = new ArrayList<>();
+	StringBuilder cur = new StringBuilder();
+	boolean q = false, any = false;
+	for(char c : step.trim().toCharArray()) {
+	    if(c == '"') {
+		q = !q;
+		any = true;
+	    } else if(Character.isWhitespace(c) && !q) {
+		if(any || (cur.length() > 0))
+		    ret.add(cur.toString());
+		cur.setLength(0);
+		any = false;
+	    } else {
+		cur.append(c);
+	    }
+	}
+	if(any || (cur.length() > 0))
+	    ret.add(cur.toString());
+	return(ret);
+    }
+
+    /** A value for a job line: quoted if it has spaces. */
+    public static String quote(String v) {
+	return((v.isEmpty() || v.matches(".*[\\s;].*")) ? ("\"" + v.replace("\"", "") + "\"") : v);
+    }
+
     /** Parses "harvest field=f1 storage=s1 ; sortq" into steps. Throws on an unknown bot. */
     public List<Step> parsejob(String job) {
 	List<Step> steps = new ArrayList<>();
-	for(String part : job.split(";")) {
-	    String[] w = part.trim().split("\\s+");
-	    if((w.length == 0) || w[0].isEmpty())
+	for(String part : splitjob(job)) {
+	    List<String> w = words(part);
+	    if(w.isEmpty())
 		continue;
-	    if(!registry.containsKey(w[0]))
-		throw(new IllegalArgumentException("No such bot: " + w[0]));
+	    if(!registry.containsKey(w.get(0)))
+		throw(new IllegalArgumentException("No such bot: " + w.get(0)));
 	    Map<String, String> args = new LinkedHashMap<>();
-	    for(int i = 1; i < w.length; i++) {
-		int eq = w[i].indexOf('=');
+	    for(int i = 1; i < w.size(); i++) {
+		int eq = w.get(i).indexOf('=');
 		if(eq > 0)
-		    args.put(w[i].substring(0, eq), w[i].substring(eq + 1));
+		    args.put(w.get(i).substring(0, eq), w.get(i).substring(eq + 1));
 		else
-		    args.put(w[i], "");
+		    args.put(w.get(i), "");
 	    }
-	    steps.add(new Step(w[0], args));
+	    steps.add(new Step(w.get(0), args));
 	}
 	if(steps.isEmpty())
 	    throw(new IllegalArgumentException("Empty job"));
