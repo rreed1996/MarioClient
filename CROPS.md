@@ -55,7 +55,7 @@ Bulk routine for this group (owner), done by the `farm` bot:
 
 Quality routine: to be described by the owner.
 
-**Owner's decision:** harvested crops are never dropped on the ground. They are carried to storage when the inventory is close to full (2 free squares left), and harvesting continues afterwards. This applies to every group.
+**Owner's decision:** harvested crops are never dropped on the ground. They are carried to storage when the inventory is close to full (5 free squares left), and harvesting continues afterwards. This applies to every group.
 
 **How Nurgling decides when to store while harvesting** (`HarvestCrop.processHarvestedItems`, checked 2026-12-03). It checks the inventory before and after every single plant it harvests. What it does depends on how the harvested item is stored:
 - **Produce kept in stockpiles** (onions, garlic, beetroot, carrots...): dropped on the ground right away (Ctrl-drop, all of that exact item) after every plant, so the inventory never fills. After the whole field is harvested, the bulk farmers (e.g. `GarlicFarmer`) optionally equip traveller's sacks for more room, then `CollectItemsToPile` picks the dropped items up off the field and piles them in the "as seed" area, and `SeedCrop` replants from there.

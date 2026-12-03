@@ -24,8 +24,8 @@ import java.util.*;
  * that, item= gives it. Quality mode is not written yet.
  */
 public class FarmBot extends Bot {
-    /** Store when this few free squares are left. */
-    private static final int RESERVE = 2;
+    /** Store when this few free squares are left (owner: 5). */
+    private static final int RESERVE = 5;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "");
