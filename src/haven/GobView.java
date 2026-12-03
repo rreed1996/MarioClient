@@ -124,11 +124,33 @@ public class GobView {
 	String n = resname(gob);
 	if(n == null)
 	    return(false);
+	/* Doors stay visible and clickable when houses are hidden (owner): the
+	 * door is an object of its own, e.g. gfx/terobjs/arch/stonemansion-door. */
+	if(isdoor(n))
+	    return(false);
 	for(Category c : categories) {
 	    if(c.on && c.test.test(n))
 		return(true);
 	}
 	return(false);
+    }
+
+    public static boolean isdoor(String n) {
+	return(n.contains("door"));
+    }
+
+    /**
+     * Should this object's box take clicks? Only when it stands in for a
+     * hidden object you may want to use (a tree to chop). A box shown over
+     * a visible model must not: it covered the house door, so right-clicks
+     * on the door missed (owner). A hidden house's box neither: its door
+     * stays visible and is clicked instead.
+     */
+    public static boolean boxclickable(Gob gob, boolean hid) {
+	if(!hid)
+	    return(false);
+	String n = resname(gob);
+	return((n != null) && !categories.get(0).test.test(n));
     }
 
     /** Re-applies hiding and boxes to every object; called from MapView about twice a second. */

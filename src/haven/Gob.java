@@ -661,7 +661,7 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 	    viewbox = null;
 	}
 	if(want && (viewbox == null)) {
-	    GobBox b = GobBox.of(this, hid);
+	    GobBox b = GobBox.of(this, hid, GobView.boxclickable(this, hid));
 	    if(b != null) {
 		viewbox = new Overlay(this, b);
 		viewfilled = hid;

@@ -113,9 +113,12 @@ public class GobBox extends Sprite {
     private final Model lines, fill;
     private final Pipe.Op lmat, fmat;
 
-    private GobBox(Coord2d[][] polys, boolean hidden) {
+    private GobBox(Coord2d[][] polys, boolean hidden, boolean clickable) {
 	super(null, null);
 	this.hidden = hidden;
+	/* Not clickable: drop the click id, as the stock Composited does for
+	 * parts it keeps out of clicks, so clicks reach what is under the box. */
+	Pipe.Op noclick = clickable ? null : (p -> p.put(Clickable.slot, null));
 	List<float[]> lv = new ArrayList<>();
 	List<float[]> tv = new ArrayList<>();
 	for(Coord2d[] p : polys) {
@@ -138,9 +141,9 @@ public class GobBox extends Sprite {
 	this.lines = model(Model.Mode.LINES, lv);
 	this.fill = tv.isEmpty() ? null : model(Model.Mode.TRIANGLES, tv);
 	this.fmat = Pipe.Op.compose(new Rendered.Order.Default(6000), FragColor.blend(alpha), States.Depthtest.none, States.maskdepth,
-				    new States.Facecull(States.Facecull.Mode.NONE), new BaseColor(hidden ? HIDEFILL : FILL));
+				    new States.Facecull(States.Facecull.Mode.NONE), new BaseColor(hidden ? HIDEFILL : FILL), noclick);
 	this.lmat = Pipe.Op.compose(new Rendered.Order.Default(6001), FragColor.blend(alpha), States.Depthtest.none, States.maskdepth,
-				    new States.LineWidth(2), new BaseColor(hidden ? HIDEEDGE : EDGE));
+				    new States.LineWidth(2), new BaseColor(hidden ? HIDEEDGE : EDGE), noclick);
     }
 
     private static Model model(Model.Mode mode, List<float[]> v) {
@@ -177,7 +180,7 @@ public class GobBox extends Sprite {
     }
 
     /** A box for gob, or null if it has no collision shape (or isn't loaded yet). */
-    public static GobBox of(Gob gob, boolean hidden) {
+    public static GobBox of(Gob gob, boolean hidden, boolean clickable) {
 	Resource res;
 	try {
 	    Drawable d = gob.getattr(Drawable.class);
@@ -195,7 +198,7 @@ public class GobBox extends Sprite {
 	}
 	if(polys.isEmpty())
 	    return(null);
-	return(new GobBox(polys.toArray(new Coord2d[0][]), hidden));
+	return(new GobBox(polys.toArray(new Coord2d[0][]), hidden, clickable));
     }
 
     public void added(RenderTree.Slot slot) {
