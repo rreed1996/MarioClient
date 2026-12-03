@@ -1,6 +1,10 @@
 # MarioClient
 
 ## Installing and launching
+
+**Easiest (any Windows PC, nothing to install first):** put **`MarioClient.exe`** (from the `installer` folder of the repository) in an empty folder and double-click it. Into that folder it downloads Java 21 and Apache Ant (first run only) and the client's latest code, builds it and starts the game. Run it again any time to start the game; it first checks GitHub and updates and rebuilds only when there is a new version. `--update` forces a rebuild, `--no-launch` skips starting the game. If GitHub can't be reached it starts the installed client; if a build fails it starts the previous one.
+
+**For development (with git):**
 1. Install the **Java 21 JDK** (https://adoptium.net; tick "Add to PATH" and "Set JAVA_HOME") and **Git** (https://git-scm.com).
 2. Get the client once:
 
