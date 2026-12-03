@@ -24,6 +24,25 @@ public class Quality {
 	}
     }
 
+    /**
+     * {quality, 1 if it is the contents' quality (the item has none of its
+     * own, e.g. a bucket of water) else 0}; quality -1 if unknown.
+     */
+    public static double[] withsource(List<ItemInfo> info) {
+	try {
+	    for(ItemInfo ii : info) {
+		if(!(ii instanceof ItemInfo.Contents) && ii.getClass().getSimpleName().contains("Quality")) {
+		    double q = field(ii, "q");
+		    if(q >= 0)
+			return(new double[] {q, 0});
+		}
+	    }
+	    return(new double[] {find(info), 1});
+	} catch(RuntimeException e) {
+	    return(new double[] {-1, 0});
+	}
+    }
+
     static double find(List<ItemInfo> info) {
 	double contents = -1;
 	for(ItemInfo ii : info) {

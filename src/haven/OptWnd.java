@@ -793,6 +793,11 @@ public class OptWnd extends Window {
 	    prev = tip;
 	    prev = add(new PButton(UI.scale(260), "Video settings (frame rate, shadows, scale)", -1, () -> new VideoPanel(ui, this)), 0, prev.pos("bl").adds(0, 8).y);
 
+	    /* Item numbers: where and how the stack count and quality show on items. */
+	    prev = add(new Label("Items"), 0, prev.pos("bl").adds(0, 16).y);
+	    prev = add(new Button(UI.scale(260), "Item numbers (count and quality)...", false).action(() -> ItemLabelWnd.open(this)),
+		       0, prev.pos("bl").adds(0, 8).y);
+
 	    /* Bots */
 	    prev = add(new Label("Bots"), 0, prev.pos("bl").adds(0, 16).y);
 	    prev = add(new Button(UI.scale(260), "Dump list (items to drop in Dumping zones)...", false).action(() -> {

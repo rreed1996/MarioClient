@@ -41,6 +41,8 @@ How to rearrange them:
 
 **Display options.** Options → **Custom settings** (or `:view`, or the bot menu's **Display...**): **night vision** (Ctrl+Shift+N) with a brightness slider, **object boxes** (Ctrl+Shift+X): every object's footprint, players and animals included, as a flat filled box on the ground, and **hide objects** (Ctrl+Shift+V): houses, walls, trees, bushes or boulders you tick are drawn as flat grey boxes on the ground instead, still clickable. The hotkeys, and the bot menu, HUD-edit and extra-hotbar keys, can be changed under Options → Keybindings → MarioClient.
 
+**Item numbers.** Options → Custom settings → **Item numbers (count and quality)**: choose the corner, size, color and a dark backing for the stack count and for quality on items, show quality with one decimal, give the quality of contents (a bucket of water) its own color, and color quality by level with your own rules ("from quality 30 up: green"). A preview shows sample items. Untick "Custom item numbers" for the game's own look.
+
 **Performance.** Options → **Custom settings** → Performance: hide ground clutter (grass tufts, pebbles), no weather (rain, snow, cloud shadows), and terrain view distance (near, normal, far). Hiding trees and bushes as boxes helps a lot too. Frame-rate limits, shadows and render scale are in Video settings (linked from the same page).
 
 **Saved layout.** Positions are saved as fractions of the screen, not pixels, so the layout adapts when you move to a monitor with another resolution. A module in the top-right corner stays in the top-right corner. The map buttons and main buttons stay attached to the minimap and action menu until you move them yourself.

@@ -77,6 +77,16 @@ Run **Hand plow** to use up stamina, with milk in a flask or waterskin.
 - [ ] The container cycle empties the cabinet completely again; the log does not end with "some filling material is still in the metalcabinet".
 - [ ] The summary ends with both kinds "calibrated".
 
+## Item numbers
+Options → Custom settings → **Item numbers (count and quality)**.
+- [ ] Items in the inventory show quality in the chosen corner (default top right, on a dark backing) and stacks show their count (default bottom right); the game's own count is gone.
+- [ ] Changing a corner, size, color or backing changes the items straight away.
+- [ ] Quality colors follow the rules (default: under 10 grey, 10 white, 30 green, 60 blue, 100 purple, 150 gold); editing a number (Enter), clicking a swatch, Add rule and x work.
+- [ ] A bucket or waterskin shows its contents' quality in the contents color.
+- [ ] "Show one decimal" shows e.g. 27.4.
+- [ ] Unticking "Custom item numbers" brings back the game's own look.
+- [ ] Settings are kept after restarting the client.
+
 ## Display
 - [ ] Hidden houses: the outside door stays standing on the grey box and right-clicking it takes you in; opening and closing the door looks right.
 - [ ] Other house types keep their doors too; nothing else of the house stays visible (if it does, say which house).

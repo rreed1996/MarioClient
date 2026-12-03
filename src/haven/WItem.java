@@ -119,7 +119,18 @@ public class WItem extends Widget implements DTarget {
 	    GItem.InfoOverlay<?>[] ret = buf.toArray(new GItem.InfoOverlay<?>[0]);
 	    return(() -> ret);
 	});
-    public final AttrCache<Double> itemmeter = new AttrCache<>(this::info, AttrCache.map1(GItem.MeterInfo.class, minf -> minf::meter));
+    /* MarioClient: {stack count or -1, quality or -1, 1 if contents' quality} for ItemLabels. */
+    public final AttrCache<double[]> mclabels = new AttrCache<>(this::info, info -> {
+	    int num = -1;
+	    for(ItemInfo inf : info) {
+		if(inf instanceof GItem.NumberInfo)
+		    num = ((GItem.NumberInfo)inf).itemnum();
+	    }
+	    double[] q = haven.bot.Quality.withsource(info);
+	    double[] ret = {num, q[0], q[1]};
+	    return(() -> ret);
+	});
+    public final AttrCache<Double> itemmeter =new AttrCache<>(this::info, AttrCache.map1(GItem.MeterInfo.class, minf -> minf::meter));
 
     private Widget contparent() {
 	/* XXX: This is a bit weird, but I'm not sure what the alternative is... */
@@ -153,8 +164,17 @@ public class WItem extends Widget implements DTarget {
 	    g.defstate();
 	    GItem.InfoOverlay<?>[] ols = itemols.get();
 	    if(ols != null) {
-		for(GItem.InfoOverlay<?> ol : ols)
+		for(GItem.InfoOverlay<?> ol : ols) {
+		    /* MarioClient: the count and quality are drawn by ItemLabels instead. */
+		    if(ItemLabels.on && ((ol.inf instanceof GItem.NumberInfo) || ol.inf.getClass().getSimpleName().contains("Quality")))
+			continue;
 		    ol.draw(g);
+		}
+	    }
+	    if(ItemLabels.on) {
+		double[] l = mclabels.get();
+		if(l != null)
+		    ItemLabels.draw(g, sz, (int)l[0], l[1], l[2] > 0);
 	    }
 	    Double meter = (item.meter > 0) ? Double.valueOf(item.meter / 100.0) : itemmeter.get();
 	    if((meter != null) && (meter > 0)) {
