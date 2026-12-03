@@ -283,7 +283,9 @@ public class BotContext {
 
     /** Left-clicks the ground: walks toward mc in a straight line. */
     public void clickmap(Coord2d mc) {
-	mapmsg("click", Coord.z, mc.floor(OCache.posres), 1, 0);
+	/* While a placement ghost is up (a new stockpile...), a plain click
+	 * would place it; Ctrl+left-click walks instead (from the owner). */
+	mapmsg("click", Coord.z, mc.floor(OCache.posres), 1, placing() ? UI.MOD_CTRL : 0);
     }
 
     /** Clicks a gob with the given button (1 = left, 3 = right) and modifier flags. */
