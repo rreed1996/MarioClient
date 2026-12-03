@@ -431,7 +431,21 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
 	    }
 	}
 
+	/* MarioClient: an equipped belt's contents are shown by the HUD's
+	 * BeltLine (one line of slots, owner), so its box window stays hidden. */
+	private boolean lined() {
+	    if(!Theme.on || (cont.getparent(Equipory.class) == null))
+		return(false);
+	    try {
+		return(cont.resource().name.contains("belt"));
+	    } catch(Loading l) {
+		return(false);
+	    }
+	}
+
 	private void chstate(String nst) {
+	    if((nst != "hide") && lined())
+		nst = "hide";
 	    if(nst == st)
 		return;
 	    if(st == "wnd") {
@@ -494,6 +508,8 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
 	private Coord lc = null;
 	public void tick(double dt) {
 	    super.tick(dt);
+	    if((st != "hide") && lined())
+		chstate("hide");
 	    if(st == "hide") {
 		ckhover();
 	    } else if(st == "hover") {
