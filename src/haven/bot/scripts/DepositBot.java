@@ -88,6 +88,21 @@ public class DepositBot extends Bot {
 		ctx.log("To overflow (nearest first, next if full): %s, and anything that does not fit its own area", String.join(", ", toover));
 	    }
 	}
+	/* Copies below a dump-list quality cut-off are dumped, never stored. */
+	DumpList dl = DumpList.get();
+	Predicate<WItem> low = w -> dl.dumpslow(BotContext.itemname(w), BotContext.q(w));
+	Map<String, Integer> lows = new TreeMap<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if((nm != null) && !kept(nm, keep) && low.test(w))
+		lows.merge(short_(nm), 1, Integer::sum);
+	}
+	if(!lows.isEmpty()) {
+	    List<String> l = new ArrayList<>();
+	    for(Map.Entry<String, Integer> e : lows.entrySet())
+		l.add(e.getValue() + " " + e.getKey());
+	    ctx.log("Below their quality cut-off, to the Dumping zone instead of storage: %s", String.join(", ", l));
+	}
 	if(dry)
 	    return;
 
@@ -114,8 +129,8 @@ public class DepositBot extends Bot {
 	     *     badge in Areas), goes into stockpiles;
 	     *  3. anything still left stays in the inventory and is reported.
 	     */
-	    Predicate<WItem> all = w -> mine(w, names);
-	    Predicate<WItem> pileok = w -> mine(w, names) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
+	    Predicate<WItem> all = w -> mine(w, names) && !low.test(w);
+	    Predicate<WItem> pileok = w -> all.test(w) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    boolean conts = !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty();
 	    if(conts)
@@ -160,13 +175,12 @@ public class DepositBot extends Bot {
 	    String nm = BotContext.itemname(w);
 	    return((nm != null) && planned.contains(nm));
 	};
-	DumpList dl = DumpList.get();
 
 	/*
 	 * Dump: what's left of items on the dump list is dropped on the ground
 	 * in the nearest Dumping zone instead of going to overflow.
 	 */
-	Predicate<WItem> junk = w -> fromplan.test(w) && dl.dumps(BotContext.itemname(w));
+	Predicate<WItem> junk = w -> fromplan.test(w) && (dl.dumps(BotContext.itemname(w)) || low.test(w));
 	if(any(ctx, junk)) {
 	    Set<Integer> dumps = new LinkedHashSet<>();
 	    for(Areas.Area a : ctx.areas.all()) {
@@ -181,7 +195,7 @@ public class DepositBot extends Bot {
 	}
 
 	/* Overflow takes the rest, but never dump-list items. */
-	Predicate<WItem> spare = w -> fromplan.test(w) && !dl.dumps(BotContext.itemname(w));
+	Predicate<WItem> spare = w -> fromplan.test(w) && !dl.dumps(BotContext.itemname(w)) && !low.test(w);
 	if(!overflow.isEmpty() && any(ctx, spare)) {
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    Set<Integer> ovl = new LinkedHashSet<>(overflow);

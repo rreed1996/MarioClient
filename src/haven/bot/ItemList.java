@@ -133,6 +133,19 @@ public class ItemList extends Widget implements DTarget {
 		Tex t = text(dimf, ab, Theme.TEXT);
 		g.image(t, c.add((CS - t.sz().x) / 2, (CS - t.sz().y) / 2));
 	    }
+	    String bd = badge(items.get(i));
+	    if(bd != null) {
+		Tex t = text(dimf, bd, new Color(255, 215, 120));
+		g.chcolor(0, 0, 0, 200);
+		g.frect(c.add(0, CS - t.sz().y - UI.scale(2)), t.sz().add(UI.scale(4), UI.scale(2)));
+		g.chcolor();
+		g.image(t, c.add(UI.scale(2), CS - t.sz().y - UI.scale(1)));
+	    }
+	    if(i == sel) {
+		g.chcolor(Color.WHITE);
+		g.rect(c, Coord.of(CS, CS));
+		g.chcolor();
+	    }
 	    if(i == hov) {
 		g.chcolor(255, 255, 255, 30);
 		g.frect(c, Coord.of(CS, CS));
@@ -168,10 +181,24 @@ public class ItemList extends Widget implements DTarget {
 	int i = cellat(ev.c);
 	if((i >= 0) && ((ev.b == 3) || ((ev.b == 1) && (ev.c.x >= cellc(i).x + CS - UI.scale(12)) && (ev.c.y <= cellc(i).y + UI.scale(12))))) {
 	    items.remove(i);
+	    sel = -1;
+	    selected(-1);
 	    onchange.run();
+	} else if((i >= 0) && (ev.b == 1)) {
+	    sel = i;
+	    selected(i);
 	}
 	return(true);
     }
+
+    /** The clicked (selected) entry's index, or -1. */
+    public int sel = -1;
+
+    /** Called when an entry is clicked (i) or the selection goes away (-1). */
+    protected void selected(int i) {}
+
+    /** A short label drawn in the bottom-left corner of an entry's icon, or null. */
+    protected String badge(String entry) {return(null);}
 
     /* Drop an item held on the cursor here to add it. */
     public boolean drop(Drop ev) {
