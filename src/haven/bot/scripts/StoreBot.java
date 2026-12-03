@@ -75,7 +75,15 @@ public class StoreBot extends Bot {
 		return(0);
 	    if(order != null)
 		todo.sort(order);
-	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id)));
+	    /* Containers that look full from outside (known for chests and
+	     * cupboards, learned for other kinds, see FullLooks) are skipped
+	     * without opening. */
+	    if(full.isEmpty()) {
+		int lf = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(FullLooks::looksfull)).size();
+		if(lf > 0)
+		    ctx.note("Skipping %d container(s) that look full without opening them", lf);
+	    }
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id) && !FullLooks.looksfull(g)));
 	    Gob c = ctx.nearest(cands);
 	    if(c == null)
 		return(todo.size());
@@ -83,7 +91,10 @@ public class StoreBot extends Bot {
 		full.add(c.id); /* Unreachable: skip it this run. */
 		continue;
 	    }
-	    ctx.note("Opening the container at %s (%d item(s) to store)", c.rc, todo.size());
+	    /* Its look before we touch it, to learn what full and not-full look like. */
+	    String rn = BotContext.resname(c);
+	    long mk = BotContext.marker(c);
+	    ctx.note("Opening the container at %s (%d item(s) to store, marker %d)", c.rc, todo.size(), mk);
 	    ctx.rclick(c);
 	    if(!ctx.waitfor(() -> !ctx.otherinvs().isEmpty(), 5000)) {
 		full.add(c.id);
@@ -98,11 +109,13 @@ public class StoreBot extends Bot {
 	    ctx.transfer(todo.get(0));
 	    if(!ctx.waitfor(() -> count(ctx, what) < have, 1000)) {
 		full.add(c.id);
+		FullLooks.learnfull(rn, mk);
 		ctx.log("The container at %s is full; trying the next one", c.rc);
 		ctx.closewindow(inv);
 		ctx.sleep(200);
 		continue;
 	    }
+	    FullLooks.learnroom(rn, mk);
 	    for(WItem w : todo.subList(1, todo.size())) {
 		if(ctx.freeslots(inv) == 0)
 		    break;

@@ -342,6 +342,47 @@ public class BotContext {
 	       0, (int)gob.id, gob.rc.floor(OCache.posres), 0, -1);
     }
 
+    /**
+     * The object's "marker": its sprite data read as a little-endian number
+     * (up to 4 bytes), which shows the state of things like stockpiles and
+     * chests (from Nurgling's ResDrawable.calcMarker). -1 if unknown.
+     */
+    public static long marker(Gob g) {
+	try {
+	    ResDrawable d = g.getattr(ResDrawable.class);
+	    if(d == null)
+		return(-1);
+	    MessageBuf m = d.sdt();
+	    long v = 0;
+	    int n = 0;
+	    while(!m.eom() && (n < 4)) {
+		v |= ((long)m.uint8()) << (8 * n);
+		n++;
+	    }
+	    return((n == 0) ? -1 : v);
+	} catch(RuntimeException e) {
+	    return(-1);
+	}
+    }
+
+    /** Does this stockpile look full (marker 31), so it needn't be visited? */
+    public static boolean pilefull(Gob g) {
+	return(marker(g) == 31);
+    }
+
+    /**
+     * Does this chest or cupboard look full from outside (marker bits 4+8+16,
+     * as Nurgling's MaterialFactory reads them)? False for other containers
+     * and when unknown, so they still get opened.
+     */
+    public static boolean containerfull(Gob g) {
+	String nm = resname(g);
+	if((nm == null) || !(nm.equals("gfx/terobjs/chest") || nm.equals("gfx/terobjs/cupboard")))
+	    return(false);
+	long m = marker(g);
+	return((m >= 0) && ((m & 28) == 28));
+    }
+
     /** Is a placement ghost waiting (after item-acting on the ground with a pile-able item)? */
     public boolean placing() {
 	return(gui.map.placingready());

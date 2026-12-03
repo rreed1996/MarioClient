@@ -109,6 +109,7 @@ Everything is under `~/.haven-bot/`:
 - `areas.txt`: areas (shared by all characters)
 - `schedule-CHR.txt`: schedules
 - `hitboxes.txt`: learned hitboxes
+- `fulllooks.txt`: how full containers look (learned; delete it to start over)
 
 ## Writing a bot
 1. Extend `haven.bot.Bot`.

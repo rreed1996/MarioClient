@@ -37,6 +37,7 @@ public class Stockpiles {
     private final List<Packing.Box> badspots = new ArrayList<>();
     /* Set once a new pile was found not to fit: no more attempts this run. */
     private boolean noroom = false;
+    private boolean fullnoted = false;
     /* The last ghost footprint seen per item, to check for room before making a ghost. */
     private static final Map<String, Packing.Box> lastfp = new HashMap<>();
 
@@ -72,7 +73,14 @@ public class Stockpiles {
 		ctx.log("Stockpiles: giving up after repeated failures");
 		return(todo.size());
 	    }
-	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id)));
+	    if(!fullnoted) {
+		fullnoted = true;
+		List<Gob> fulls = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(BotContext::pilefull));
+		if(!fulls.isEmpty())
+		    ctx.note("Skipping %d pile(s) that look full (marker 31) without walking over", fulls.size());
+	    }
+	    /* Full piles (they look it: marker 31) are skipped without walking over. */
+	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !BotContext.pilefull(g)));
 	    Gob p = ctx.nearest(piles);
 	    if(p != null) {
 		if(!fill(p, todo))
