@@ -739,18 +739,35 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	private Terrain() {
 	}
 
+	/* MarioClient: ground clutter (grass tufts, pebbles...) can be switched off (GobView.noflavor). */
+	private RenderTree.Slot tslot = null, fslot = null;
+
 	void tick() {
 	    super.tick();
+	    if((tslot != null) && GobView.noflavor && (fslot != null)) {
+		fslot.remove();
+		fslot = null;
+	    } else if((tslot != null) && !GobView.noflavor && (fslot == null)) {
+		fslot = tslot.add(flavobjs);
+	    }
 	    if(area != null) {
 		main.tick();
-		flavobjs.tick();
+		if(fslot != null)
+		    flavobjs.tick();
 	    }
 	}
 
 	public void added(RenderTree.Slot slot) {
+	    tslot = slot;
 	    slot.add(main);
-	    slot.add(flavobjs);
+	    if(!GobView.noflavor)
+		fslot = slot.add(flavobjs);
 	    super.added(slot);
+	}
+
+	public void removed(RenderTree.Slot slot) {
+	    super.removed(slot);
+	    tslot = fslot = null;
 	}
 
 	public Loading loading() {
@@ -759,7 +776,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 		return(ret);
 	    if((ret = main.lastload) != null)
 		return(ret);
-	    if((ret = flavobjs.lastload) != null)
+	    if((fslot != null) && ((ret = flavobjs.lastload) != null))
 		return(ret);
 	    return(null);
 	}
@@ -1112,7 +1129,8 @@ public class MapView extends PView implements DTarget, Console.Directory {
 
     private final Map<RenderTree.Node, RenderTree.Slot> rweather = new HashMap<>();
     private void updweather() {
-	Glob.Weather[] wls = glob.weather().toArray(new Glob.Weather[0]);
+	/* MarioClient: "no weather" drops rain/snow and sky effects such as cloud shadows. */
+	Glob.Weather[] wls = GobView.noweather ? new Glob.Weather[0] : glob.weather().toArray(new Glob.Weather[0]);
 	Pipe.Op[] wst = new Pipe.Op[wls.length];
 	for(int i = 0; i < wls.length; i++)
 	    wst[i] = wls[i].state();
@@ -1701,6 +1719,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    camload = e;
 	}
 	basic(Camera.class, camera);
+	view = Utils.clip(GobView.viewdist, 1, 4);	/* terrain draw distance, in map cuts */
 	amblight();
 	if((viewsweep -= dt) <= 0) {
 	    viewsweep = 0.5;

@@ -775,6 +775,24 @@ public class OptWnd extends Window {
 	    prev = add(check("Hide objects as boxes (Ctrl+Shift+V):", GobView.hide, GobView::sethide), 0, prev.pos("bl").adds(0, 12).y);
 	    for(GobView.Category c : GobView.categories)
 		prev = add(check(c.label, c.on, c::set), UI.scale(18), prev.pos("bl").adds(0, 4).y);
+
+	    /* Performance */
+	    prev = add(new Label("Performance"), 0, prev.pos("bl").adds(0, 16).y);
+	    prev = add(check("Hide ground clutter (grass tufts, pebbles)", GobView.noflavor, GobView::setnoflavor), 0, prev.pos("bl").adds(0, 8).y);
+	    prev = add(check("No weather (rain, snow, cloud shadows)", GobView.noweather, GobView::setnoweather), 0, prev.pos("bl").adds(0, 4).y);
+	    Label vd = new Label("");
+	    java.util.function.IntConsumer vdtext = d -> vd.settext((d == 1) ? "Near" : (d == 2) ? "Normal" : "Far");
+	    prev = add(new Label("Terrain view distance:"), 0, prev.pos("bl").adds(0, 8).y);
+	    add(new HSlider(UI.scale(90), 1, 3, GobView.viewdist) {
+		    public void changed() {GobView.setviewdist(val); vdtext.accept(val);}
+		}, UI.scale(150), prev.c.y + UI.scale(2));
+	    add(vd, UI.scale(250), prev.c.y);
+	    vdtext.accept(GobView.viewdist);
+	    Label tip = add(new Label("Hiding trees and bushes as boxes (above) also helps a lot."), 0, prev.pos("bl").adds(0, 8).y);
+	    tip.setcolor(Theme.TEXTDIM);
+	    prev = tip;
+	    prev = add(new PButton(UI.scale(260), "Video settings (frame rate, shadows, scale)", -1, () -> new VideoPanel(ui, this)), 0, prev.pos("bl").adds(0, 8).y);
+
 	    Label note = add(new Label("Hotkeys can be changed under Keybindings."), 0, prev.pos("bl").adds(0, 12).y);
 	    note.setcolor(Theme.TEXTDIM);
 	    prev = note;
@@ -792,8 +810,12 @@ public class OptWnd extends Window {
     }
 
     /** Opens the Custom settings page. */
+    private Panel custom = null;
     public void showcustom() {
-	chpanel(new CustomPanel(main));
+	if(custom != null)
+	    custom.destroy();
+	custom = add(new CustomPanel(main), Coord.z);
+	chpanel(custom);
 	show();
 	raise();
     }

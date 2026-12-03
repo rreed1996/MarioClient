@@ -101,7 +101,16 @@ public class IMeter extends LayerMeter {
     }
 
     /** Label and value to show: our name for the meter and a percentage. */
+    private String lastres = null;
+    private long lastpct = -1;
+
     private void tupdate(String res) {
+	/* Runs every frame: only rebuild the text when the meter or its value changed. */
+	long pct = meters.isEmpty() ? -2 : Math.round(meters.get(0).a * 100);
+	if((tvalue != null) && (pct == lastpct) && res.equals(lastres))
+	    return;
+	lastpct = pct;
+	lastres = res;
 	/* Our name for the meter and how full its first layer is. */
 	String label = knownname(res);
 	String value = meters.isEmpty() ? "" : String.format("%d%%", Math.round(meters.get(0).a * 100));

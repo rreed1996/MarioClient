@@ -56,6 +56,24 @@ public class GobView {
 	new Category("rocks", "Boulders", false, n -> n.startsWith("gfx/terobjs/bumlings/"))
     );
 
+    /*
+     * Performance options. The stock Video settings already cover frame-rate
+     * limits, render scale, shadows, lighting and antialiasing; these add:
+     *  - noflavor: don't build or draw ground clutter (grass tufts, pebbles,
+     *    small plants scattered over the terrain);
+     *  - noweather: no rain/snow particles or sky effects like cloud shadows;
+     *  - viewdist: terrain draw distance in map cuts of 25 tiles around the
+     *    player (1 near, 2 normal, 3 far).
+     * Hiding trees and bushes as boxes (above) also saves a lot of drawing.
+     */
+    public static boolean noflavor = Utils.getprefb("mc-noflavor", false);
+    public static boolean noweather = Utils.getprefb("mc-noweather", false);
+    public static int viewdist = Utils.clip(Utils.getprefi("mc-viewdist", 2), 1, 3);
+
+    public static void setnoflavor(boolean on) {noflavor = on; Utils.setprefb("mc-noflavor", on);}
+    public static void setnoweather(boolean on) {noweather = on; Utils.setprefb("mc-noweather", on);}
+    public static void setviewdist(int d) {viewdist = Utils.clip(d, 1, 3); Utils.setprefi("mc-viewdist", viewdist);}
+
     public static void setnight(boolean on) {night = on; Utils.setprefb("mc-night", on);}
     public static void setnightlevel(double l) {nightlevel = Utils.clip(l, 0, 1); Utils.setprefd("mc-night-level", nightlevel);}
     public static void setboxes(boolean on) {boxes = on; Utils.setprefb("mc-boxes", on);}
