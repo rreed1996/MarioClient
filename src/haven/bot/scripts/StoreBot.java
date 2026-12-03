@@ -91,7 +91,19 @@ public class StoreBot extends Bot {
 	    }
 	    ctx.sleep(300);
 	    Inventory inv = ctx.otherinvs().get(0);
-	    for(WItem w : todo) {
+	    /* One item first: if it doesn't leave the inventory quickly, the
+	     * container is full (whatever our count of its free squares says),
+	     * so don't spend seconds trying every item. */
+	    int have = todo.size();
+	    ctx.transfer(todo.get(0));
+	    if(!ctx.waitfor(() -> count(ctx, what) < have, 1000)) {
+		full.add(c.id);
+		ctx.log("The container at %s is full; trying the next one", c.rc);
+		ctx.closewindow(inv);
+		ctx.sleep(200);
+		continue;
+	    }
+	    for(WItem w : todo.subList(1, todo.size())) {
 		if(ctx.freeslots(inv) == 0)
 		    break;
 		ctx.transfer(w);
@@ -112,5 +124,12 @@ public class StoreBot extends Bot {
 	    ctx.closewindow(inv);
 	    ctx.sleep(300);
 	}
+    }
+
+    private static int count(BotContext ctx, Predicate<WItem> what) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(what.test(w)) n++;
+	return(n);
     }
 }

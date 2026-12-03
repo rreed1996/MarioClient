@@ -35,6 +35,10 @@ public class Stockpiles {
     private final Set<Long> skip = new HashSet<>();
     /* Spots where placing a pile failed this run. */
     private final List<Packing.Box> badspots = new ArrayList<>();
+    /* Set once a new pile was found not to fit: no more attempts this run. */
+    private boolean noroom = false;
+    /* The last ghost footprint seen per item, to check for room before making a ghost. */
+    private static final Map<String, Packing.Box> lastfp = new HashMap<>();
 
     public Stockpiles(BotContext ctx, Area a, boolean quality) {
 	this.ctx = ctx;
@@ -74,6 +78,10 @@ public class Stockpiles {
 		if(!fill(p, todo))
 		    skip.add(p.id);
 		continue;
+	    }
+	    if(noroom) {
+		/* Deterministic: retrying won't make room. */
+		return(todo.size());
 	    }
 	    if(!newpile(todo.get(0)))
 		fails++;
@@ -287,6 +295,19 @@ public class Stockpiles {
 	return((a.x1 < b.x2) && (b.x1 < a.x2) && (a.y1 < b.y2) && (b.y1 < a.y2));
     }
 
+    /** The area in world units. */
+    private Packing.Box areabox() {
+	return(new Packing.Box(a.ul.x * MCache.tilesz.x, a.ul.y * MCache.tilesz.y,
+			       a.br.x * MCache.tilesz.x, a.br.y * MCache.tilesz.y));
+    }
+
+    /** Footprints in and around the area, plus spots that failed this run. */
+    private List<Packing.Box> takenboxes() {
+	List<Packing.Box> taken = new ArrayList<>(ctx.footprints(a, 30));
+	taken.addAll(badspots);
+	return(taken);
+    }
+
     /** An unplowed tile of the area, nearest the player: where the placement is started. */
     private Coord2d starttile() {
 	Coord2d here = ctx.mypos(), best = null;
@@ -321,6 +342,17 @@ public class Stockpiles {
 	if(ctx.holding())
 	    putback();
 	ctx.note("Starting a new pile");
+	{
+	    /* Room for one at all? Checked with the size last seen for this item (or a
+	     * usual pile) before picking anything up or making a ghost. */
+	    Packing.Box est;
+	    synchronized(lastfp) {est = lastfp.getOrDefault(BotContext.itemname(w), DEFPILE);}
+	    if(Packing.find(areabox(), est, takenboxes(), ctx::plowed) == null) {
+		ctx.log("Stockpiles: no room left in the area for another pile");
+		noroom = true;
+		return(false);
+	    }
+	}
 	Coord2d start = starttile();
 	if(start == null) {
 	    ctx.log("Stockpiles: no unplowed ground in the area for a new pile");
@@ -344,13 +376,13 @@ public class Stockpiles {
 	Packing.Box fp = ctx.placingfootprint();
 	if(fp == null)
 	    fp = DEFPILE;
-	Packing.Box area = new Packing.Box(a.ul.x * MCache.tilesz.x, a.ul.y * MCache.tilesz.y,
-					   a.br.x * MCache.tilesz.x, a.br.y * MCache.tilesz.y);
-	List<Packing.Box> taken = new ArrayList<>(ctx.footprints(a, 30));
-	taken.addAll(badspots);
+	synchronized(lastfp) {lastfp.put(BotContext.itemname(w), fp);}
+	Packing.Box area = areabox();
+	List<Packing.Box> taken = takenboxes();
 	Coord2d spot = Packing.find(area, fp, taken, ctx::plowed);
 	if(spot == null) {
 	    ctx.log("Stockpiles: no room left in the area for another pile");
+	    noroom = true;
 	    ctx.cancelplace();
 	    ctx.sleep(300);
 	    putback();
