@@ -169,9 +169,21 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	return(new ResBeltSlot(idx, rdt));
     }
 
-    public abstract class Belt extends Widget implements DTarget, DropTarget {
+    public abstract class Belt extends Widget implements DTarget, DropTarget, HudModule.Orientable {
+	private final Coord hsz;
+	/* Slots run downward instead of across (themed HUD only). */
+	protected boolean vertical = false;
+
 	public Belt(Coord sz) {
 	    super(sz);
+	    this.hsz = sz;
+	}
+
+	public void vertical(boolean v) {
+	    if(!Theme.on)
+		return;
+	    vertical = v;
+	    resize(v ? Coord.of(hsz.y, hsz.x) : hsz);
 	}
 
 	public void act(int idx, MenuGrid.Interaction iact) {
@@ -358,8 +370,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	int gap = UI.scale(4);
 	hmap = hudmod("minimap", "Minimap", true, 0, 1, m -> Coord.of(0, sz.y - m.sz.y))
 	    .resizable(UI.scale(Coord.of(100, 100)), UI.scale(Coord.of(700, 700)));
-	hmapbtn = hudmod("mapbuttons", "Map buttons", true, 0, 1, m -> nextto(m, hmap, gap, false));
-	hmapbtn.set(new MapBar());
+	/* Map buttons stick to the minimap: slid along its edges, resized by button size. */
+	hmapbtn = hudmod("mapbuttons", "Map buttons", true, 0, 1, null).attach(hmap, HudModule.TOP, 0, UI.scale(2));
+	hmapbtn.rescalable(UI.scale(24), UI.scale(16), UI.scale(48), s -> hmapbtn.set(new MapBar(s)));
 	hmenu = hudmod("menugrid", "Action menu", true, 1, 1, m -> sz.sub(m.sz));
 	hmainbtn = hudmod("mainbuttons", "Main buttons", true, 1, 1, m -> nextto(m, hmenu, gap, true));
 	hmainbtn.set(new MainBar());
@@ -440,7 +453,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	HudEditWnd() {
 	    super(Coord.z, "Edit HUD", true);
 	    Widget prev = add(new Label("Drag HUD pieces to move them; they snap to screen edges."), 0, 0);
-	    prev = add(new Label("Drag the bottom-right corner of the minimap or chat to resize it."), prev.pos("bl").adds(0, 2));
+	    prev = add(new Label("Drag the bottom-right corner of the minimap, chat or map buttons to resize them."), prev.pos("bl").adds(0, 2));
+	    prev = add(new Label("Right-click the main buttons or the hotbar to turn them vertical or back."), prev.pos("bl").adds(0, 2));
+	    prev = add(new Label("Map buttons stay on the minimap's edges: drag them along or around a corner."), prev.pos("bl").adds(0, 2));
 	    prev = add(new Label("Positions adapt to any screen size."), prev.pos("bl").adds(0, 2));
 	    Widget r = add(new Button(UI.scale(120), "Reset all", () -> resethud()), prev.pos("bl").adds(0, 10));
 	    add(new Button(UI.scale(120), "Done", () -> edithud(false)), r.pos("ur").adds(UI.scale(10), 0));
@@ -461,7 +476,6 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	TexI ic = new TexI(HudIcons.get(name, s - margin));
 	return(squarebtns(new TexI[] {ic, ic, ic, ic}, s, margin));
     }
-    private static BufferedImage[] mapbtns(String name) {return(iconbtns(name, UI.scale(24)));}
     private static BufferedImage[] mainbtns(String name) {return(iconbtns(name, UI.scale(30)));}
 
     /**
@@ -503,19 +517,33 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     }
 
-    /** A straight row of HUD buttons. */
-    public static class HudRow extends Widget {
+    /** A straight row (or, turned, column) of HUD buttons. */
+    public static class HudRow extends Widget implements HudModule.Orientable {
+	private boolean vertical = false;
 	public HudRow() {super(Coord.z);}
 	public <T extends Widget> T push(T w) {
-	    int x = (child == null) ? 0 : (lchild.c.x + lchild.sz.x + UI.scale(3));
-	    add(w, Coord.of(x, 0));
-	    int h = 0;
-	    for(Widget ch = child; ch != null; ch = ch.next)
-		h = Math.max(h, ch.sz.y);
-	    for(Widget ch = child; ch != null; ch = ch.next)
-		ch.c = Coord.of(ch.c.x, (h - ch.sz.y) / 2);
-	    pack();
+	    add(w);
+	    relayout();
 	    return(w);
+	}
+	public void vertical(boolean v) {
+	    vertical = v;
+	    relayout();
+	}
+	private void relayout() {
+	    int gap = UI.scale(3), across = 0, at = 0;
+	    for(Widget ch = child; ch != null; ch = ch.next)
+		across = Math.max(across, vertical ? ch.sz.x : ch.sz.y);
+	    for(Widget ch = child; ch != null; ch = ch.next) {
+		if(vertical) {
+		    ch.c = Coord.of((across - ch.sz.x) / 2, at);
+		    at += ch.sz.y + gap;
+		} else {
+		    ch.c = Coord.of(at, (across - ch.sz.y) / 2);
+		    at += ch.sz.x + gap;
+		}
+	    }
+	    pack();
 	}
     }
 
@@ -555,8 +583,17 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     }
 
+    /* Map overlays switched on from the map buttons; kept here so the
+     * buttons can be rebuilt (resized) without losing their state. */
+    private final Set<String> mapbarol = new HashSet<>();
+
     public class MapBar extends HudRow {
-	private void toggleol(String tag, boolean a) {
+	private void toggleol(String tag) {
+	    boolean a = !mapbarol.contains(tag);
+	    if(a)
+		mapbarol.add(tag);
+	    else
+		mapbarol.remove(tag);
 	    if(map != null) {
 		if(a)
 		    map.enol(tag);
@@ -565,16 +602,22 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    }
 	}
 
-	public MapBar() {
-	    push(new HudCheck(mapbtns("claim"), kb_claim, "Display personal claims")).changed(a -> toggleol("cplot", a));
-	    push(new HudCheck(mapbtns("village"), kb_vil, "Display village claims")).changed(a -> toggleol("vlg", a));
-	    push(new HudCheck(mapbtns("realm"), kb_rlm, "Display provinces")).changed(a -> toggleol("prov", a));
-	    push(new HudCheck(mapbtns("map"), kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
+	private HudCheck olbtn(String icon, int bsz, KeyBinding key, String tip, String tag) {
+	    HudCheck b = new HudCheck(iconbtns(icon, bsz), key, tip);
+	    b.state(() -> mapbarol.contains(tag)).click(() -> toggleol(tag));
+	    return(b);
+	}
+
+	public MapBar(int bsz) {
+	    push(olbtn("claim", bsz, kb_claim, "Display personal claims", "cplot"));
+	    push(olbtn("village", bsz, kb_vil, "Display village claims", "vlg"));
+	    push(olbtn("realm", bsz, kb_rlm, "Display provinces", "prov"));
+	    push(new HudCheck(iconbtns("map", bsz), kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
 		    togglewnd(mapfile);
 		    if(mapfile != null)
 			Utils.setprefb("wndvis-map", mapfile.visible());
 		});
-	    push(new HudCheck(mapbtns("icons"), kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
+	    push(new HudCheck(iconbtns("icons", bsz), kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
 		    if(iconconf == null)
 			return;
 		    if(iconwnd == null) {
@@ -2030,7 +2073,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 
 	private Coord beltc(int i) {
-	    return(new Coord((((invsq.sz().x + UI.scale(2)) * i) + (10 * (i / 4))), 0));
+	    int a = ((invsq.sz().x + UI.scale(2)) * i) + (10 * (i / 4));
+	    return(vertical ? Coord.of(0, a) : Coord.of(a, 0));
 	}
     
 	public int beltslot(Coord c) {
@@ -2118,7 +2162,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	
 	private Coord beltc(int i) {
 	    if(Theme.on)
-		return(Coord.of(TBELTM + UI.scale((36 * i) + (10 * (i / 5))), TBELTM));
+		return(vertical ? Coord.of(TBELTM, TBELTM + UI.scale((36 * i) + (10 * (i / 5)))) : Coord.of(TBELTM + UI.scale((36 * i) + (10 * (i / 5))), TBELTM));
 	    return(pagoff.add(UI.scale((36 * i) + (10 * (i / 5))), 0));
 	}
 
