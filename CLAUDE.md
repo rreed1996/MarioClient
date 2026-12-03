@@ -41,10 +41,10 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **Bots** are in `src/haven/bot/`. See `BOT.md` for usage.
 - `BotManager`: jobs, watchdog, scheduler, recorder; `:bot` console command.
-- `BotWindow` / `AreaWindow`: the menus.
+- `BotWindow`: the bot menu. `AreaWindow`: the areas manager (folder tree with drag-to-folder on the left, editor on the right: name, folder, color, role chips plus crop name, put/take item tags that accept dropped items).
 - `BotContext`: the API scripts use.
 - `Locator`: persistent locations as grid ID + offset, resolved through the minimap's `MapFile.gridinfo`.
-- `Areas`: saved areas with roles (`crop:Carrot`, `seed:Carrot`, `trough`, `storage`) and put/take item lists, in `~/.haven-bot/areas.txt`.
+- `Areas`: saved areas with roles (`crop:Carrot`, `seed:Carrot`, `trough`, `storage`), put/take item lists and a folder, in `~/.haven-bot/areas.txt` (folders as `#folder` lines).
 - `NavGraph` / `Recorder` / `Navigator`: the route graph, including doors and stairs. Portal edges save the exact clicked mesh/overlay.
 - `Pathfinder` / `Walker` / `Hitboxes`: A* with stuck recovery, moving-animal avoidance and learned hitboxes.
 - Scripts are in `scripts/`. `HarvestBot` plants the wrong way and is being replaced.
@@ -63,7 +63,7 @@ Not yet verified in game: the steel HUD recolor, the movable HUD modules, the ar
 1. Owner checks the new HUD in game: real minimap, menu grid, meters, buffs, calendar, hotbar and combat in their frames; minimap resize; button tooltips and hotkeys.
 2. Possibly: restyle fonts and text colors for labels and chat.
 3. Bot menu redesign à la Nurgling: categories with icon buttons, a running-bot gear with a stop button, drag bots onto the belt.
-4. Areas window à la Nurgling: folders, role picker, take/put panes filled by dragging items, area names drawn on the ground.
+4. Areas: the window (folders, role picker, put/take tags filled by dropping items) is done but not yet verified in game. Still to do: area names drawn on the ground.
 5. Per-crop farming bots: one shared engine plus a profile per crop from `CROPS.md`, using the area roles. Harvest by stage, clear weeds, collect byproducts to put-areas, plant via iact+sel with the best-quality seeds.
 
 ## Conventions

@@ -39,6 +39,8 @@ public class Areas {
 	public final List<String> put = new ArrayList<>();
 	public final List<String> take = new ArrayList<>();
 	public boolean hidden = false;
+	/** Folder this area is filed under in the areas window; "" for none. */
+	public String folder = "";
 
 	Area(int id, String name, Loc ul, Coord sz, Color color) {
 	    this.id = id; this.name = name; this.ul = ul; this.sz = sz; this.color = color;
@@ -92,18 +94,26 @@ public class Areas {
     }
 
     private static final String FILE = "areas.txt";
-    private static final Color[] PALETTE = {
+    public static final Color[] PALETTE = {
 	new Color(230, 200, 60), new Color(80, 200, 90), new Color(70, 150, 230), new Color(220, 90, 70),
 	new Color(170, 100, 220), new Color(60, 200, 200), new Color(230, 140, 40), new Color(200, 200, 200),
     };
 
     private final Map<Integer, Area> areas = new LinkedHashMap<>();
+    /* Folder names in display order, including empty folders. Saved as
+     * "#folder<TAB>name" lines, which older versions skip. */
+    private final List<String> folders = new ArrayList<>();
     private int nextid = 1;
     private int version = 0;
 
     public Areas(String chrid) {
 	for(String ln : Store.read(FILE)) {
 	    String[] p = ln.split("\t", -1);
+	    if(p[0].equals("#folder")) {
+		if((p.length > 1) && !p[1].trim().isEmpty() && !folders.contains(p[1].trim()))
+		    folders.add(p[1].trim());
+		continue;
+	    }
 	    try {
 		Area a = new Area(Integer.parseInt(p[0]), p[1], Loc.decode(p[2]),
 				  Coord.of(Integer.parseInt(p[3]), Integer.parseInt(p[4])),
@@ -112,6 +122,10 @@ public class Areas {
 		list(a.put, p[7]);
 		list(a.take, p[8]);
 		a.hidden = p[9].equals("1");
+		if(p.length > 10)
+		    a.folder = p[10].trim();
+		if(!a.folder.isEmpty() && !folders.contains(a.folder))
+		    folders.add(a.folder);
 		areas.put(a.id, a);
 		nextid = Math.max(nextid, a.id + 1);
 	    } catch(RuntimeException e) {
@@ -148,15 +162,85 @@ public class Areas {
 
     public synchronized void save() {
 	List<String> out = new ArrayList<>();
+	for(String f : folders)
+	    out.add("#folder\t" + f);
 	for(Area a : areas.values()) {
 	    out.add(String.join("\t", String.valueOf(a.id), a.name.replace('\t', ' '), a.ul.encode(),
 				String.valueOf(a.sz.x), String.valueOf(a.sz.y),
 				Integer.toHexString(a.color.getRGB()),
 				String.join(";", a.specs), String.join(";", a.put), String.join(";", a.take),
-				a.hidden ? "1" : "0"));
+				a.hidden ? "1" : "0", a.folder.replace('\t', ' ')));
 	}
 	Store.write(FILE, out);
 	version++;
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Folders                                                          */
+    /* ---------------------------------------------------------------- */
+
+    public synchronized List<String> folders() {return(new ArrayList<>(folders));}
+
+    /** Adds a folder with a free name based on name; returns the name used. */
+    public synchronized String newfolder(String name) {
+	String n = name;
+	for(int i = 2; folders.contains(n); i++)
+	    n = name + " " + i;
+	folders.add(n);
+	save();
+	return(n);
+    }
+
+    /** Renames a folder and moves its areas along; false if the new name is taken or empty. */
+    public synchronized boolean renamefolder(String from, String to) {
+	to = to.trim().replace('\t', ' ');
+	int i = folders.indexOf(from);
+	if((i < 0) || to.isEmpty() || (!to.equals(from) && folders.contains(to)))
+	    return(false);
+	folders.set(i, to);
+	for(Area a : areas.values()) {
+	    if(a.folder.equals(from))
+		a.folder = to;
+	}
+	save();
+	return(true);
+    }
+
+    /** Removes a folder; its areas are kept and move out of it. */
+    public synchronized void removefolder(String name) {
+	folders.remove(name);
+	for(Area a : areas.values()) {
+	    if(a.folder.equals(name))
+		a.folder = "";
+	}
+	save();
+    }
+
+    /** Files an area under folder ("" for none), creating the folder if needed. */
+    public synchronized void setfolder(Area a, String folder) {
+	folder = folder.trim().replace('\t', ' ');
+	if(!folder.isEmpty() && !folders.contains(folder))
+	    folders.add(folder);
+	a.folder = folder;
+	save();
+    }
+
+    /** Moves a folder one place up (-1) or down (1) in the list. */
+    public synchronized void movefolder(String name, int dir) {
+	int i = folders.indexOf(name), j = i + dir;
+	if((i < 0) || (j < 0) || (j >= folders.size()))
+	    return;
+	Collections.swap(folders, i, j);
+	save();
+    }
+
+    /** A name not used by any area, based on base ("Area" -> "Area 3"). */
+    public synchronized String freename(String base) {
+	for(int i = 1; ; i++) {
+	    String n = base + " " + i;
+	    if(byname(n) == null)
+		return(n);
+	}
     }
 
     /** Bumped on every change, so displays know to refresh. */
