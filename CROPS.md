@@ -55,6 +55,12 @@ Bulk routine for this group (owner), done by the `farm` bot:
 
 Quality routine: to be described by the owner.
 
+**How Nurgling decides when to store while harvesting** (`HarvestCrop.processHarvestedItems`, checked 2026-12-03). It checks the inventory before and after every single plant it harvests. What it does depends on how the harvested item is stored:
+- **Produce kept in stockpiles** (onions, garlic, beetroot, carrots...): dropped on the ground right away (Ctrl-drop, all of that exact item) after every plant, so the inventory never fills. After the whole field is harvested, the bulk farmers (e.g. `GarlicFarmer`) optionally equip traveller's sacks for more room, then `CollectItemsToPile` picks the dropped items up off the field and piles them in the "as seed" area, and `SeedCrop` replants from there.
+- **Seeds kept in barrels:** carried until fewer than 3 free inventory squares are left, then poured into the barrels (the next barrel when one is full), the rest into a trough or cistern. Whatever is left is stored once more after the field is done.
+- **Quality mode:** carried until 7 or fewer free squares are left, then stored in the containers of the seed area.
+- An option can skip the harvest entirely unless every plant in the field is ready (`ValidateAllCropsReady`).
+
 ## Per-crop data
 
 Columns:
