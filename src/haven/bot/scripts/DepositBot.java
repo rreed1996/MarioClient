@@ -132,7 +132,11 @@ public class DepositBot extends Bot {
 	    Predicate<WItem> all = w -> mine(w, names) && !low.test(w);
 	    Predicate<WItem> pileok = w -> all.test(w) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
-	    boolean conts = !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty();
+	    /* Barrels (for bulk items such as seeds) and chests and the like count as containers. */
+	    boolean barrels = !Barrels.inarea(ctx, tiles).isEmpty();
+	    boolean conts = barrels || !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty();
+	    if(barrels)
+		Barrels.put(ctx, tiles, all);
 	    if(conts)
 		StoreBot.deposit(ctx, tiles, all, StoreBot.DEFCONTAINERS, order);
 	    if(any(ctx, pileok))
@@ -210,10 +214,13 @@ public class DepositBot extends Bot {
 		    ctx.log("Can't reach overflow area %s: %s", a.name, e.getMessage());
 		    continue;
 		}
-		if(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty()) {
+		boolean obarrels = !Barrels.inarea(ctx, tiles).isEmpty();
+		if(!obarrels && ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty()) {
 		    ctx.log("Overflow area %s has no containers; trying the next one", a.name);
 		    continue;
 		}
+		if(obarrels)
+		    Barrels.put(ctx, tiles, spare);
 		StoreBot.deposit(ctx, tiles, spare, StoreBot.DEFCONTAINERS, order);
 		ctx.log(any(ctx, spare) ? "Overflow area %s is full; trying the next one" : "Overflow area %s: done", a.name);
 	    }

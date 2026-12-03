@@ -24,6 +24,7 @@ public class BotWindow extends Window {
 	templates.put("store", "store storage=storage");
 	templates.put("sortq", "sortq item=seed- keep=1 storage=storage");
 	templates.put("deposit", "deposit mode=bulk");
+	templates.put("fetch", "fetch item=flax count=10");
     }
 
     private final BotManager mgr;

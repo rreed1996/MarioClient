@@ -85,4 +85,4 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - Nurgling stops filling a barrel at **9000**, so the usual capacity is a little above that.
 - **Take out:** open the barrel's window and use its take button.
 - Seed stacks carry an amount (the number of seeds), not a count of items, so how much fits is measured in seeds.
-- Our storage code does not handle barrels yet: chests, crates, cupboards and the like are filled by opening them, which is not how barrels work.
+- Our bots handle barrels in `src/haven/bot/Barrels.java` (pouring in for `deposit`, taking out for `fetch`); not yet verified in game.

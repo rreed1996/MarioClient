@@ -1,0 +1,157 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+import java.util.function.*;
+
+/**
+ * fetch item=NAME count=N
+ *
+ * Fetches an item into the main inventory from the nearest area whose
+ * "Take" list includes it: from that area's barrels first, then its
+ * containers (chests and the like), then its stockpiles, until it has
+ * count of them or the inventory is full. Without count (or count=0) it
+ * takes as many as fit. NAME is part of the item's name or resource,
+ * e.g. "flax" or "seed-flax".
+ */
+public class FetchBot extends Bot {
+    public void run(BotContext ctx, Map<String, String> args) {
+	String q = arg(args, "item", "").toLowerCase().trim();
+	if(q.isEmpty())
+	    throw(new IllegalArgumentException("fetch needs item=NAME"));
+	int count = Integer.parseInt(arg(args, "count", "0"));
+
+	/* The nearest area that lists the item to take. */
+	Areas.Area from = null;
+	String pat = null;
+	double bd = Double.MAX_VALUE;
+	Locator.Loc here;
+	try {
+	    here = ctx.lc.here();
+	} catch(Loading l) {
+	    here = null;
+	}
+	for(Areas.Area a : ctx.areas.all()) {
+	    for(String e : a.take) {
+		String p = Areas.itempat(e).toLowerCase();
+		if(p.isEmpty() || !(p.contains(q) || q.contains(p.substring(p.lastIndexOf('/') + 1))))
+		    continue;
+		double d = (here == null) ? 0 : ctx.lc.dist(here, a.center());
+		if(d < bd) {
+		    bd = d;
+		    from = a;
+		    pat = p;
+		}
+	    }
+	}
+	if(from == null)
+	    throw(new IllegalStateException("No area lists \"" + q + "\" under Take. Add it to an area's Take panel in Bots > Areas."));
+	String fpat = pat.substring(pat.lastIndexOf('/') + 1);
+	/* What we want, as a test on resource names: works for items and for what a pile holds. */
+	/* Both must match: "flax" with a Take entry for flax seeds means the seeds, not the fibres. */
+	Predicate<String> wantname = nm -> (nm != null) && nm.toLowerCase().contains(q) && nm.toLowerCase().contains(fpat);
+	Predicate<WItem> want = w -> wantname.test(BotContext.itemname(w));
+	ctx.log("Fetching %s from %s", (count > 0) ? (count + " " + q) : ("all the " + q + " that fits"), from.name);
+
+	Area tiles = ctx.arrive(from);
+	int start = n(ctx, want);
+	IntSupplier need = () -> (count > 0) ? (count - (n(ctx, want) - start)) : Integer.MAX_VALUE;
+
+	if(!Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
+	    Barrels.take(ctx, tiles, want, (count > 0) ? need.getAsInt() : 0);
+	if(need.getAsInt() > 0)
+	    fromcontainers(ctx, tiles, want, need);
+	if(need.getAsInt() > 0)
+	    frompiles(ctx, tiles, wantname, need);
+
+	int got = n(ctx, want) - start;
+	if((count > 0) && (got < count))
+	    ctx.log("Fetched %d of %d %s from %s (no more there, or the inventory is full)", got, count, q, from.name);
+	else
+	    ctx.log("Fetched %d %s from %s", got, q, from.name);
+    }
+
+    static int n(BotContext ctx, Predicate<WItem> want) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(want.test(w)) n++;
+	return(n);
+    }
+
+    /** Opens each container in the area and moves matching items out (Shift-click). */
+    static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need) {
+	Set<Long> done = new HashSet<>();
+	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
+	    ctx.check();
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id)));
+	    Gob c = ctx.nearest(cands);
+	    if(c == null)
+		return;
+	    done.add(c.id);
+	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
+		continue;
+	    ctx.rclick(c);
+	    if(!ctx.waitfor(() -> !ctx.otherinvs().isEmpty(), 5000))
+		continue;
+	    ctx.sleep(300);
+	    Inventory inv = ctx.otherinvs().get(0);
+	    for(WItem w : ctx.items(inv)) {
+		if((need.getAsInt() <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
+		    break;
+		if(want.test(w)) {
+		    ctx.transfer(w);
+		    ctx.sleep(150);
+		}
+	    }
+	    ctx.sleep(400);
+	    ctx.closewindow(inv);
+	    ctx.sleep(300);
+	}
+    }
+
+    /** Takes from stockpiles of the item in the area: exactly via the pile window, or all with Shift+right-click. */
+    static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need) {
+	Set<Long> done = new HashSet<>();
+	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
+	    ctx.check();
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(Stockpiles.PILES)).and(g -> !done.contains(g.id)));
+	    Gob p = ctx.nearest(cands);
+	    if(p == null)
+		return;
+	    done.add(p.id);
+	    if(ctx.holding())
+		ctx.putback();
+	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
+		continue;
+	    ctx.rclick(p);
+	    if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 5000))
+		continue;
+	    ISBox box = ctx.pilewnd();
+	    String kind;
+	    try {
+		kind = box.itemres().get().name.toLowerCase();
+	    } catch(Loading l) {
+		ctx.closewindow(box);
+		continue;
+	    }
+	    /* Only piles of the wanted item. */
+	    boolean ok = wantname.test(kind);
+	    if(!ok || (box.count <= 0)) {
+		ctx.closewindow(box);
+		continue;
+	    }
+	    int n = Math.min(box.count, need.getAsInt());
+	    for(int i = 0; (i < n) && (ctx.freeslots(ctx.maininv()) > 0); i++) {
+		ctx.check();
+		int before = ctx.items(ctx.maininv()).size();
+		synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
+		if(!ctx.waitfor(() -> ctx.items(ctx.maininv()).size() > before, 3000))
+		    break;
+	    }
+	    ctx.closewindow(box);
+	    ctx.sleep(300);
+	}
+    }
+
+}
