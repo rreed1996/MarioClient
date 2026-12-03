@@ -28,6 +28,7 @@ Facts about crops, collected by reading the farming bots in the open-source Nurg
 How the owner raises quality by hand (the model for the quality routines):
 - **The roll:** a planted tile gets a quality roll of **-2 to +5** on the quality of what was planted. Quality 10 seeds give a plant whose harvest (seeds or produce) is quality 8-15.
 - **Fresh rolls take time:** planting again within about **3 hours** gives the same roll; waiting about 3 hours between plantings gives a new one. To get as many different rolls as possible, plantings are spaced about 3 hours apart.
+- **The 3 hours are per crop, over a large region** (owner): planting red onions on the other side of the base within the window gets the same roll, but red onions and white onions planted side by side at the same moment each get their own roll. So every crop keeps its own 3-hour clock, and different crops can be planted in the same visit.
 - **Layout:** quality fields are **1x1 plowed tiles separated by paved tiles**, so a Harvest (which carries on to adjacent tiles) takes just that one tile. Each crop has **2 or more** such tiles.
 - **One tile at a time:** plant one tile, wait about 3 hours, plant the next, and so on. Harvest each tile on its own when it is ready, and replant it with the **highest-quality** seed (or produce) on hand. Repeat.
 
