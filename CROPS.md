@@ -51,7 +51,7 @@ Bulk routine for this group (owner), done by the `farm` bot:
 4. When the inventory is close to full, stockpile what was harvested into its storage area (only the harvest; other items stay); this may take several trips.
 5. After all harvestable crops are harvested and stored, count the plowed tiles in the area (those without a plant).
 6. Fetch exactly that many of the item needed to replant them.
-7. Replant (right-click the item, select the area; 1 per tile), and store anything left over.
+7. Replant (right-click the item, select the area; 1 per tile). If the field needs more than the inventory holds, repeat 5-7 in trips until every plowed tile is planted (owner). Then store anything left over.
 
 Quality routine: to be described by the owner.
 

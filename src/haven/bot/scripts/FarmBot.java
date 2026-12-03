@@ -17,8 +17,9 @@ import java.util.*;
  *     as many trips as it takes;
  *  5. when all ripe plants are done, store the rest of the harvest;
  *  6. count the plowed tiles in the area with no plant on them;
- *  7. fetch exactly that many of the crop's item (fetch count=N);
+ *  7. fetch that many of the crop's item, as many as fit (fetch count=N);
  *  8. replant: right-click the item, select the area (1 per tile);
+ *     repeat 6-8 until the field is full (a big field takes several trips);
  *  9. store any left over.
  * The crop's item is learned at its first harvest (Crops.learnitem); before
  * that, item= gives it. Quality mode is not written yet.
@@ -107,61 +108,79 @@ public class FarmBot extends Bot {
 	}
 	ctx.log("Farm: harvested %d %s", harvested, crop.title);
 
-	/* 6: plowed tiles with no plant on them. */
-	tiles = ctx.arrive(area);
-	int free = 0;
-	List<Gob> plants = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named("gfx/terobjs/plants/")));
+	/*
+	 * 6-9: replant, in as many trips as it takes (owner: a big field may
+	 * need more than the inventory holds): count the free plowed tiles,
+	 * fetch as many as fit (exactly the number still needed at most),
+	 * plant them, and repeat until the field is full or nothing more can
+	 * be fetched or planted.
+	 */
+	Set<String> it = (item == null) ? Collections.emptySet() : Collections.singleton(item);
+	int planted = 0;
+	for(int trip = 1; trip <= 50; trip++) {
+	    ctx.check();
+	    tiles = ctx.arrive(area);
+	    int free = freetiles(ctx, tiles);
+	    if(free == 0) {
+		ctx.log((planted == 0) ? "Farm: no free plowed tiles to replant" : "Farm: the field is fully planted");
+		break;
+	    }
+	    if(item == null)
+		throw(new IllegalStateException("Don't know which item to replant " + crop.title + " with yet: harvest it once, or give item=..."));
+	    int have = count(ctx, it);
+	    if(have < free) {
+		ctx.log("Farm: %d tiles to replant (trip %d); fetching up to %d %s", free, trip, free - have, short_(item));
+		for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + item + " count=" + (free - have)))
+		    ctx.mgr().runstep(st);
+		have = count(ctx, it);
+	    }
+	    if(have == 0) {
+		if(planted == 0)
+		    throw(new IllegalStateException("No " + short_(item) + " to replant with (none fetched)"));
+		ctx.log("Farm: no more %s to fetch; %d tiles stay empty", short_(item), free);
+		break;
+	    }
+	    tiles = ctx.arrive(area);
+	    WItem w = null;
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(item.equals(BotContext.itemname(o))) {
+		    w = o;
+		    break;
+		}
+	    }
+	    if(w == null)
+		throw(new IllegalStateException("The " + short_(item) + " to plant isn't in the inventory"));
+	    ctx.note("Replanting %d of %d tiles (trip %d)", Math.min(have, free), free, trip);
+	    ctx.iact(w);
+	    if(!ctx.selectarea(tiles))
+		throw(new IllegalStateException("Planting didn't ask for an area (right-clicking " + short_(item) + " should)"));
+	    ctx.sleep(1500);
+	    ctx.waitquiet(3000, 20 * 60 * 1000);
+	    int done = have - count(ctx, it);
+	    planted += done;
+	    ctx.log("Farm: planted %d this trip, %d in all", done, planted);
+	    if(done == 0) {
+		ctx.log("Farm: nothing was planted this trip; stopping (tiles blocked?)");
+		break;
+	    }
+	}
+
+	/* Whatever is left goes back. */
+	if(!it.isEmpty() && (count(ctx, it) > 0))
+	    store(ctx, it);
+    }
+
+    /** Plowed tiles in the area with no plant on them. */
+    private static int freetiles(BotContext ctx, Area tiles) {
 	Set<Coord> taken = new HashSet<>();
-	for(Gob g : plants)
+	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named("gfx/terobjs/plants/"))))
 	    taken.add(g.rc.floor(MCache.tilesz));
+	int free = 0;
 	for(Coord t : tiles) {
 	    if(ctx.plowed(t) && !taken.contains(t))
 		free++;
 	}
-	if(free == 0) {
-	    ctx.log("Farm: no free plowed tiles to replant");
-	    return;
-	}
-	if(item == null)
-	    throw(new IllegalStateException("Don't know which item to replant " + crop.title + " with yet: harvest it once, or give item=..."));
-
-	/* 7: exactly as many as there are tiles. */
-	Set<String> it = Collections.singleton(item);
-	int have = count(ctx, it);
-	if(have < free) {
-	    ctx.log("Farm: %d tiles to replant; fetching %d %s", free, free - have, short_(item));
-	    for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + item + " count=" + (free - have)))
-		ctx.mgr().runstep(st);
-	    have = count(ctx, it);
-	}
-	if(have == 0)
-	    throw(new IllegalStateException("No " + short_(item) + " to replant with (none fetched)"));
-	if(have < free)
-	    ctx.log("Farm: only %d of %d %s; planting those", have, free, short_(item));
-
-	/* 8: replant the area. */
-	tiles = ctx.arrive(area);
-	WItem w = null;
-	for(WItem o : ctx.items(ctx.maininv())) {
-	    if(item.equals(BotContext.itemname(o))) {
-		w = o;
-		break;
-	    }
-	}
-	if(w == null)
-	    throw(new IllegalStateException("The " + short_(item) + " to plant isn't in the inventory"));
-	ctx.note("Replanting %d tiles", Math.min(have, free));
-	ctx.iact(w);
-	if(!ctx.selectarea(tiles))
-	    throw(new IllegalStateException("Planting didn't ask for an area (right-clicking " + short_(item) + " should)"));
-	ctx.sleep(1500);
-	ctx.waitquiet(3000, 20 * 60 * 1000);
-	int left = count(ctx, it);
-	ctx.log("Farm: replanted %d tiles", have - left);
-
-	/* 9: whatever is left goes back. */
-	if(left > 0)
-	    store(ctx, it);
+	return(free);
     }
 
     private static String short_(String res) {
