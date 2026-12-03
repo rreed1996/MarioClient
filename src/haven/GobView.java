@@ -50,7 +50,7 @@ public class GobView {
 
     public static final List<Category> categories = Arrays.asList(
 	new Category("houses", "Houses and buildings", true, n -> n.startsWith("gfx/terobjs/arch/") && !wallish(n)),
-	new Category("walls", "Walls, fences and gates", true, n -> n.startsWith("gfx/terobjs/arch/") && wallish(n)),
+	new Category("walls", "Walls and fences", true, n -> n.startsWith("gfx/terobjs/arch/") && wallish(n)),
 	new Category("trees", "Trees", false, n -> n.startsWith("gfx/terobjs/trees/")),
 	new Category("bushes", "Bushes", false, n -> n.startsWith("gfx/terobjs/bushes/")),
 	new Category("rocks", "Boulders", false, n -> n.startsWith("gfx/terobjs/bumlings/"))
@@ -143,7 +143,7 @@ public class GobView {
 
     /**
      * Links to another place (owner: never hidden): doors, stairs, cellar
-     * doors and stairs, ladders, mine holes. Gates stay with the walls.
+     * doors and stairs, ladders, mine holes, gates.
      */
     public static boolean isdoor(String n) {
 	for(String h : LINKS) {
@@ -153,7 +153,7 @@ public class GobView {
 	return(false);
     }
 
-    private static final String[] LINKS = {"door", "stairs", "ladder", "minehole", "cellar", "hatch"};
+    private static final String[] LINKS = {"door", "stairs", "ladder", "minehole", "cellar", "hatch", "gate"};
 
     /**
      * Should this object's box take clicks? Only when it stands in for a
