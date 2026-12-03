@@ -61,7 +61,11 @@ A freshly plowed field with nothing planted (owner): nothing to harvest, so it g
 
 Quality routine: to be described by the owner.
 
-**Group: seeds plus a ground item** (owner). Harvesting puts seeds into the inventory and drops a single item on the ground. Members so far (owner): wheat, barley, millet (straw), flax (fibres), pipeweed (fresh leaf). Not in it (owner): poppy, hemp, lettuce, green kale. Still open: pumpkin, string grass, wild kale. Bulk routine: to be described by the owner.
+**Group: seeds plus a ground item** (owner). Harvesting puts seeds into the inventory and drops a single item on the ground. Members (owner): wheat, barley, millet (straw), flax (fibres), pipeweed (fresh leaf). Not in it: poppy, hemp, lettuce, green kale; pumpkin, string grass, wild kale are not in it either.
+- **Seeds:** stack up to 50 in the inventory; one tile gives 10-18; replanting takes 5 per tile. Shift+right-click on a seed stack gives the planting cursor (unlike onions, the stack itself works).
+- **Storage (bulk):** barrels (most efficient) or containers. Taking from a barrel: right-click it, press Take in its window: one press gives 50 seeds (a stack), or what is left if fewer.
+- **Ground item:** straw, flax fibres, fresh leaf of pipeweed are valuable: picked up and stored, between harvesting and planting or after planting (either works; they take hours to despawn).
+- Bulk routine: as the first group's, with seeds instead of produce, plus picking up and storing the ground items.
 
 **Owner's decision:** harvested crops are never dropped on the ground. They are carried to storage when the inventory is close to full (5 free squares left), and harvesting continues afterwards. This applies to every group.
 
