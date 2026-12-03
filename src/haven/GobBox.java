@@ -63,6 +63,35 @@ public class GobBox extends Sprite {
     }
     public static final double CRITTERHALF = 3.0;
 
+    /*
+     * Stockpiles have no collision shape in their resources either: about a
+     * tile, a little less for some kinds (sizes as Nurgling uses them).
+     */
+    private static final Map<String, Double> PILES = new HashMap<>();
+    static {
+	PILES.put("gfx/terobjs/stockpile-lemon", 4.0);
+	PILES.put("gfx/terobjs/stockpile-nut", 4.0);
+	PILES.put("gfx/terobjs/stockpile-cavebulb", 4.0);
+	PILES.put("gfx/terobjs/stockpile-orange", 4.0);
+	PILES.put("gfx/terobjs/stockpile-bark", 3.0);
+    }
+    public static final double PILEHALF = 5.0;
+
+    /**
+     * Approximate footprint of something whose resource has no collision
+     * shape: players, animals and stockpiles; null for anything else.
+     */
+    public static Coord2d[] fallback(String resname) {
+	Coord2d[] cr = creature(resname);
+	if(cr != null)
+	    return(cr);
+	if((resname != null) && resname.startsWith("gfx/terobjs/stockpile")) {
+	    double h = PILES.getOrDefault(resname, PILEHALF);
+	    return(rect(-h, -h, h, h));
+	}
+	return(null);
+    }
+
     /**
      * Approximate footprint of a player or animal (resource gfx/borka/ or
      * gfx/kritter/), or null for anything else.
@@ -160,7 +189,7 @@ public class GobBox extends Sprite {
 	    return(null);
 	List<Coord2d[]> polys = shapes(res);
 	if(polys.isEmpty()) {
-	    Coord2d[] cr = creature(res.name);
+	    Coord2d[] cr = fallback(res.name);
 	    if(cr != null)
 		polys.add(cr);
 	}

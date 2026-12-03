@@ -376,7 +376,7 @@ public class BotContext {
 		    continue;
 		sh = GobBox.shapes(res);
 		if(sh.isEmpty()) {
-		    Coord2d[] cr = GobBox.creature(res.name);
+		    Coord2d[] cr = GobBox.fallback(res.name);
 		    if(cr != null)
 			sh = Collections.singletonList(cr);
 		}

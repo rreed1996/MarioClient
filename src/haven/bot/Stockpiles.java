@@ -33,6 +33,8 @@ public class Stockpiles {
     private final Area a;
     private final boolean quality;
     private final Set<Long> skip = new HashSet<>();
+    /* Spots where placing a pile failed this run. */
+    private final List<Packing.Box> badspots = new ArrayList<>();
 
     public Stockpiles(BotContext ctx, Area a, boolean quality) {
 	this.ctx = ctx;
@@ -86,6 +88,10 @@ public class Stockpiles {
 	return(ctx.pilewnd());
     }
 
+    private static String shortname(String res) {
+	return((res == null) ? "something unknown" : res.substring(res.lastIndexOf('/') + 1));
+    }
+
     private static String resname(ISBox b) {
 	try {
 	    return(b.itemres().get().name);
@@ -105,15 +111,48 @@ public class Stockpiles {
 	    return(false);
 	ctx.waitfor(() -> resname(box) != null, 3000);
 	String kind = resname(box);
+	int free = box.capacity - box.count;
+	if(free <= 0) {
+	    ctx.closewindow(box);
+	    return(false);
+	}
 	List<WItem> mine = new ArrayList<>();
 	for(WItem w : todo) {
 	    if((kind != null) && kind.equals(BotContext.itemname(w)))
 		mine.add(w);
 	}
-	int free = box.capacity - box.count;
-	if(mine.isEmpty() || (free <= 0)) {
-	    ctx.closewindow(box);
-	    return(false);
+	if(mine.isEmpty()) {
+	    /*
+	     * The pile window may name its contents differently from our items
+	     * (shared piles such as entrails and intestines, for one), so rather
+	     * than give up on the pile, offer it one item: if it takes it, this
+	     * pile is for that kind of item.
+	     */
+	    WItem t = todo.get(0);
+	    String tn = BotContext.itemname(t);
+	    int before = ctx.items(ctx.maininv()).size();
+	    ctx.take(t);
+	    if(ctx.waitfor(ctx::holding, 3000)) {
+		synchronized(ctx.ui) {box.wdgmsg("drop");}
+		ctx.waitfor(() -> !ctx.holding(), 3000);
+	    }
+	    if(ctx.holding() || (ctx.items(ctx.maininv()).size() >= before)) {
+		putback();
+		ctx.log("Stockpiles: the pile at %s holds %s, not %s; leaving it", p.rc, shortname(kind), shortname(tn));
+		ctx.closewindow(box);
+		return(false);
+	    }
+	    free--;
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if((tn != null) && tn.equals(BotContext.itemname(w)))
+		    mine.add(w);
+	    }
+	    if(quality)
+		mine.sort(Comparator.comparingDouble(BotContext::q));
+	    if(mine.isEmpty() || (free <= 0)) {
+		ctx.closewindow(box);
+		return(true);
+	    }
 	}
 	int before = ctx.items(ctx.maininv()).size();
 	if(quality) {
@@ -203,7 +242,9 @@ public class Stockpiles {
 	    fp = DEFPILE;
 	Packing.Box area = new Packing.Box(a.ul.x * MCache.tilesz.x, a.ul.y * MCache.tilesz.y,
 					   a.br.x * MCache.tilesz.x, a.br.y * MCache.tilesz.y);
-	Coord2d spot = Packing.find(area, fp, ctx.footprints(a, 30), ctx::plowed);
+	List<Packing.Box> taken = new ArrayList<>(ctx.footprints(a, 30));
+	taken.addAll(badspots);
+	Coord2d spot = Packing.find(area, fp, taken, ctx::plowed);
 	if(spot == null) {
 	    ctx.log("Stockpiles: no room left in the area for another pile");
 	    ctx.cancelplace();
@@ -221,6 +262,10 @@ public class Stockpiles {
 	ISBox box = ctx.pilewnd();
 	if(box != null)
 	    ctx.closewindow(box);
+	if(!made) {
+	    /* Don't try that exact spot again this run. */
+	    badspots.add(new Packing.Box(spot.x + fp.x1, spot.y + fp.y1, spot.x + fp.x2, spot.y + fp.y2));
+	}
 	if(!made)
 	    ctx.log("Stockpiles: the pile at %s was not placed", spot);
 	return(made);

@@ -325,9 +325,18 @@ public class Pathfinder {
 		}
 	    }
 	    if(!any && (nm != null)) {
-		double r = learned.radius(nm);
-		if(r > 0)
-		    gr.circle(rc, r);
+		/* No shape in the resource: an approximate one (stockpiles), else a learned radius. */
+		Coord2d[] fb = GobBox.fallback(nm);
+		if(fb != null) {
+		    Coord2d[] wp = new Coord2d[fb.length];
+		    for(int i = 0; i < fb.length; i++)
+			wp[i] = fb[i].rot(g.a).add(rc);
+		    gr.polygon(wp);
+		} else {
+		    double r = learned.radius(nm);
+		    if(r > 0)
+			gr.circle(rc, r);
+		}
 	    }
 	}
 
