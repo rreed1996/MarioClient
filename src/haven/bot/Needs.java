@@ -249,30 +249,62 @@ public class Needs {
 	return(ok);
     }
 
-    /** Drinks until stamina is nearly full or the drink runs out. False if there was nothing to drink. */
+    /**
+     * Drinks until stamina reaches the "drink up to" level, one container
+     * after another (owner: a flask can run dry first; move on to the next),
+     * refilling milk at a Milk source once if all of it runs out. False if
+     * there was nothing to drink.
+     */
     public static boolean drink(BotContext ctx) {
 	double start = ctx.stamina();
 	/* No milk on us: fetch more from a Milk source first, if there is one. */
 	boolean anymilk = false;
 	for(GItem it : drinks(ctx))
 	    anymilk |= ismilk(liquid(it));
-	if(!anymilk && (milksource(ctx) != null))
+	boolean refilled = false;
+	if(!anymilk && (milksource(ctx) != null)) {
 	    refill(ctx);
-	List<GItem> cands = drinks(ctx);
-	if(cands.isEmpty()) {
+	    refilled = true;
+	}
+	if(drinks(ctx).isEmpty()) {
 	    ctx.log("Stamina %d%%: nothing to drink (%s). Trying again in a minute.",
 		    Math.round(start * 100), water ? "no milk or water in the inventory, belt or hands" : "no milk in the inventory, belt or hands; water is turned off");
 	    return(false);
 	}
-	for(GItem it : cands) {
+	/* Containers that gave nothing this time (no Drink option, or stamina
+	 * didn't move): not tried again. Empty ones drop out of drinks() by
+	 * themselves, as they hold no liquid any more. */
+	Set<GItem> spent = new HashSet<>();
+	for(int round = 0; round < 12; round++) {
 	    ctx.check();
+	    if(ctx.stamina() * 100 >= drinkto)
+		break;
+	    GItem it = null;
+	    for(GItem c : drinks(ctx)) {
+		if(!spent.contains(c)) {
+		    it = c;
+		    break;
+		}
+	    }
+	    if(it == null) {
+		/* All milk gone and still below the level: one more refill. */
+		if(!refilled && (milksource(ctx) != null)) {
+		    refilled = true;
+		    if(refill(ctx))
+			continue;
+		}
+		break;
+	    }
 	    String l = liquid(it);
-	    ctx.log("Stamina %d%%: pausing to drink %s", Math.round(ctx.stamina() * 100), (l == null) ? "?" : l.toLowerCase());
+	    double before = ctx.stamina();
+	    ctx.log("Stamina %d%%: drinking %s", Math.round(before * 100), (l == null) ? "?" : l.toLowerCase());
 	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
-	    if(!ctx.choose("Drink", 2500))
+	    if(!ctx.choose("Drink", 2500)) {
+		spent.add(it);
 		continue;
-	    /* Drinking goes on by itself: wait until stamina is nearly full,
-	     * or stops rising (the drink ran out, or drinking ended). */
+	    }
+	    /* Drinking goes on by itself: wait until stamina reaches the level,
+	     * or stops rising (this container ran dry, or drinking ended). */
 	    double last = ctx.stamina();
 	    long still = System.currentTimeMillis(), end = still + 60000;
 	    while(System.currentTimeMillis() < end) {
@@ -288,16 +320,19 @@ public class Needs {
 		}
 	    }
 	    /* Milk can be drunk on and on (owner): always end the drinking here,
-	     * whether stamina reached the level or stopped rising (at 100%). */
+	     * whether stamina reached the level or stopped rising. */
 	    ctx.stopaction();
-	    ctx.sleep(300);
-	    double now = ctx.stamina();
-	    if((now * 100 >= drinkto) || (now * 100 >= Math.max(drinkat + 10, 60))) {
-		ctx.log("Stamina back to %d%%; carrying on", Math.round(now * 100));
-		return(true);
-	    }
+	    ctx.sleep(400);
+	    if(ctx.stamina() <= before + 0.005)
+		spent.add(it);	/* Gave nothing: don't keep trying it. */
+	    else if(liquid(it) == null)
+		ctx.log("That one is empty; moving on to the next");
 	}
 	double now = ctx.stamina();
+	if(now * 100 >= drinkto) {
+	    ctx.log("Stamina back to %d%%; carrying on", Math.round(now * 100));
+	    return(true);
+	}
 	if(now > start + 0.05) {
 	    ctx.log("Stamina %d%% after drinking everything there was; carrying on", Math.round(now * 100));
 	    return(true);
