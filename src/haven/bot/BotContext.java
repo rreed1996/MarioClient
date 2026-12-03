@@ -521,6 +521,53 @@ public class BotContext {
 	return(moving() || (gui.prog != null));
     }
 
+    /**
+     * Uses a menu action as its menu button would, by resource name (e.g.
+     * "paginae/act/handplow"). False if the character has no such action.
+     */
+    public boolean menuact(String resname) {
+	synchronized(ui) {
+	    if(gui.menu == null)
+		return(false);
+	    for(MenuGrid.Pagina p : gui.menu.paginae) {
+		try {
+		    if(resname.equals(p.res().name) && (p.button() != null)) {
+			touch();
+			p.button().use(new MenuGrid.Interaction(1, 0));
+			return(true);
+		    }
+		} catch(Loading l) {
+		}
+	    }
+	}
+	return(false);
+    }
+
+    /** Answers the map's area-select cursor (after an action like Hand plow) with tile area a. */
+    public boolean selectarea(Area a) {
+	if(!waitfor(() -> gui.map.selecting(), 3000))
+	    return(false);
+	mapmsg("sel", a.ul, a.br.sub(1, 1), 0);
+	return(true);
+    }
+
+    /** Waits until the player has been idle (not moving, no progress bar) for quiet ms; false on timeout. */
+    public boolean waitquiet(long quiet, long timeout) {
+	long end = System.currentTimeMillis() + timeout;
+	long since = System.currentTimeMillis();
+	while(System.currentTimeMillis() < end) {
+	    check();
+	    if(busy()) {
+		touch();
+		since = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - since >= quiet) {
+		return(true);
+	    }
+	    sleep(200);
+	}
+	return(false);
+    }
+
     /** Waits until the player has stopped moving and no progress bar is shown. */
     public boolean waitidle(long timeout) {
 	sleep(200); /* Give the server time to start the action. */

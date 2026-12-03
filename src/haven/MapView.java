@@ -62,6 +62,8 @@ public class MapView extends PView implements DTarget, Console.Directory {
     }
     private Grabber grab;
     private Selector selection;
+    /** MarioClient: is the map asking for an area (e.g. after Hand plow)? For bots. */
+    public boolean selecting() {return(selection != null);}
     private Coord3f camoff = new Coord3f(Coord3f.o);
     public double shake = 0.0;
     public static double plobpgran = Utils.getprefd("plobpgran", 8);

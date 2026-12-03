@@ -26,6 +26,7 @@ public class BotWindow extends Window {
 	templates.put("deposit", "deposit mode=bulk");
 	templates.put("fetch", "fetch item=flax count=10");
 	templates.put("calibrate", "calibrate reset=yes");
+	templates.put("plow", "plow area=field times=0");
     }
 
     private final BotManager mgr;

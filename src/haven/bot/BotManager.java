@@ -25,6 +25,7 @@ public class BotManager {
 	registry.put("deposit", DepositBot::new);
 	registry.put("fetch", FetchBot::new);
 	registry.put("calibrate", CalibrateBot::new);
+	registry.put("plow", PlowBot::new);
 	registry.put("scenario", ScenarioBot::new);
     }
 
