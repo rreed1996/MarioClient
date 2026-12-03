@@ -99,7 +99,7 @@ Not yet verified in game: everything listed in `TESTING.md` (the owner's checkli
 2. Possibly: restyle fonts and text colors for labels and chat.
 3. Bot menu redesign à la Nurgling: done as the bot bar (categories, icons, running gear with stop, Organize bots, custom buttons, bots on hotbar slots); not verified in game.
 4. Areas: the window (folders, role picker, put/take tags filled by dropping items) is done but not yet verified in game. Still to do: area names drawn on the ground.
-5. Per-crop farming bots: one shared engine plus a profile per crop from `CROPS.md`, using the area roles. Harvest by stage, clear weeds, collect byproducts to put-areas, plant via iact+sel with the best-quality seeds.
+5. Farming engine (`farm`), group by group as the owner describes them in CROPS.md: bulk routines for every group first (single-harvest produce done and verified), then the quality routines, built from what the groups share. Still to do in it: clearing weeds, byproducts.
 
 ## Conventions
 - Keep stock behavior intact when the theme is off; add themed branches instead of replacing code.

@@ -35,7 +35,7 @@ Facts about crops, collected by reading the farming bots in the open-source Nurg
 
 ## Crop groups for the farming engine (from the owner)
 
-The farming engine works by group: one way of farming per group, each crop a set of values within it. Groups are the owner's, added as they are decided.
+The farming engine works by group: one way of farming per group, each crop a set of values within it. Groups are the owner's, added as they are decided. Order (owner): the bulk routine of every group first; the quality routines come after, built from what the groups share.
 
 **Group: single-harvest produce.** One harvestable stage; harvesting gives a single non-seed item into the inventory, which is also what is replanted.
 
