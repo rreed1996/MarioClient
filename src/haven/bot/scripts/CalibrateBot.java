@@ -359,6 +359,7 @@ public class CalibrateBot extends Bot {
 	    ctx.log("Calibrate: nothing came out of the %s", nm);
 	    return;
 	}
+	boolean[] stuck = {false};	/* item left in the one-item pile */
 	try {
 	    Area zt = ctx.arrive(za);
 	    WItem w = null;
@@ -378,20 +379,32 @@ public class CalibrateBot extends Bot {
 		ctx.log("Calibrate: couldn't put a pile down in %s (no free unplowed ground?)", za.name);
 		return;
 	    }
-	    if(ctx.approach(np, 1.5 * MCache.tilesz.x))
-		Stockpiles.takeone(ctx, np);
+	    /* Take it out of the one-item pile again (the pile disappears). */
+	    String back = null;
+	    for(int i = 0; (i < 2) && (back == null); i++) {
+		if(!ctx.approach(np, 1.5 * MCache.tilesz.x))
+		    continue;
+		back = Stockpiles.takeone(ctx, np);
+	    }
+	    if(back == null) {
+		stuck[0] = true;
+		ctx.log("Calibrate: couldn't take the %s back out of the one-item pile in %s; it is still there", shortn(item), za.name);
+	    }
 	} finally {
-	    /* Put the item back where it came from. */
-	    ctx.arrive(pa);
-	    Gob back = byid(ctx, id);
-	    boolean ok = false;
-	    if(back == null)
-		ctx.log("Calibrate: can't see the %s the item came from", nm);
-	    else if(!ctx.approach(back, 1.5 * MCache.tilesz.x))
-		ctx.log("Calibrate: can't get next to the %s the item came from", nm);
-	    else
-		ok = Stockpiles.putone(ctx, back, item);
-	    ctx.log(ok ? "Calibrate: put the item back into the %s" : "Calibrate: couldn't put the item back into the %s; it is in the inventory", nm);
+	    /* Put the item back where it came from (unless it stayed in the
+	     * one-item pile: then there is nothing in hand to put back). */
+	    if(!stuck[0]) {
+		ctx.arrive(pa);
+		Gob back = byid(ctx, id);
+		boolean ok = false;
+		if(back == null)
+		    ctx.log("Calibrate: can't see the %s the item came from", nm);
+		else if(!ctx.approach(back, 1.5 * MCache.tilesz.x))
+		    ctx.log("Calibrate: can't get next to the %s the item came from", nm);
+		else
+		    ok = Stockpiles.putone(ctx, back, item);
+		ctx.log(ok ? "Calibrate: put the item back into the %s" : "Calibrate: couldn't put the item back into the %s; it is in the inventory", nm);
+	    }
 	}
     }
 
