@@ -53,6 +53,13 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **Stockpiles** (from the owner): pick the item up onto the cursor, then right-click the ground to start a stockpile there, and left-click to place it. Hold Shift on that left-click to move all matching items from the inventory into the pile at once, until it is full (the fastest way). Adding to an existing pile: hold the same item and right-click the pile (the player walks to it first); Shift+right-click moves all matching items in. Taking out: right-click the pile with an empty cursor to open its window, which has a Take button; Shift+right-click takes as many as fit into the main inventory. Never right-click plowed ground while holding a plantable item: that plants it instead. Every item fits in a container; only some items can be stockpiled, and an area says per item which to use (`Areas.putmode`).
 
+How Nurgling does it (ideas only, no code taken), worth copying for exact counts and quality control:
+- Make: hold the item, item-act on the ground to get the placement ghost (`map.placing`), use the ghost's hitbox to find a free spot inside the area, walk next to it, `map.wdgmsg("place", pos, 0, 1, 0)` (no Shift), wait for a `stockpile` gob there and its window.
+- The pile window is the stock `ISBox`: label `count/capacity`, so free space = capacity - count. Messages: `xfer2` with -1 takes one, with +1 puts one; `drop` puts the held item; Shift+click sends `xfer`.
+- Fill: skip full piles, fill existing piles of the right kind in the area first, then make new ones. Stackable items go one at a time by holding and `drop`, lowest quality first, so the best stay in the inventory.
+- Take: open the window and take exactly the number needed with `xfer2 -1`.
+- Pile objects differ by item: `gfx/terobjs/stockpile-soil`, `-board`, `-brick`, `-metal`, `-coal`, `-bone`, `-cloth`, `-onion`, `-pumpkin`, `-trash`, `-pipeleaves`, otherwise a name containing `stockpile`.
+
 **Developer preview:** `-Dhaven.devhook=CLASS` calls `CLASS.install(UI)` at the login screen, to preview UI pieces without a server.
 
 ## Verified in game by the owner
