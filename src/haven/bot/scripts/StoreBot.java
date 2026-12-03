@@ -105,14 +105,17 @@ public class StoreBot extends Bot {
 		full.add(c.id);
 		continue;
 	    }
-	    ctx.sleep(300);
 	    Inventory inv = ctx.otherinvs().get(0);
+	    /* Let its contents arrive before judging it: items come in one by
+	     * one after the window opens, and starting at once made a cabinet
+	     * with room look full (owner). Wait until the count stops changing. */
+	    waitloaded(ctx, inv);
 	    /* One item first: if it doesn't leave the inventory quickly, the
 	     * container is full (whatever our count of its free squares says),
 	     * so don't spend seconds trying every item. */
 	    int have = todo.size();
 	    ctx.transfer(todo.get(0));
-	    if(!ctx.waitfor(() -> count(ctx, what) < have, 1000)) {
+	    if(!ctx.waitfor(() -> count(ctx, what) < have, 2500)) {
 		full.add(c.id);
 		FullLooks.learnfull(rn, mk);
 		ctx.log("The container at %s is full; trying the next one", c.rc);
@@ -142,8 +145,24 @@ public class StoreBot extends Bot {
 			}
 		    }
 		    if(allofit) {
-			ctx.transferall(w);
-			settle(ctx, what);
+			/* Again while it keeps taking some and has free squares:
+			 * one Shift+Ctrl click sometimes stops short. */
+			for(int tries = 0; tries < 3; tries++) {
+			    int b = count(ctx, what);
+			    WItem one = null;
+			    for(WItem o : ctx.items(ctx.maininv())) {
+				if(nm.equals(BotContext.itemname(o)) && what.test(o)) {
+				    one = o;
+				    break;
+				}
+			    }
+			    if((one == null) || (ctx.freeslots(inv) == 0))
+				break;
+			    ctx.transferall(one);
+			    settle(ctx, what);
+			    if(count(ctx, what) >= b)
+				break;
+			}
 		    } else {
 			for(WItem o : ctx.items(ctx.maininv())) {
 			    if(nm.equals(BotContext.itemname(o)) && what.test(o)) {
@@ -182,6 +201,23 @@ public class StoreBot extends Bot {
 	     * changes as it fills), so the next run skips it without opening. */
 	    if(nofree)
 		FullLooks.learnfull(rn, BotContext.marker(c));
+	}
+    }
+
+    /** Waits until an opened container's contents stop arriving (at most 3 s). */
+    private static void waitloaded(BotContext ctx, Inventory inv) {
+	ctx.sleep(300);
+	int last = ctx.items(inv).size();
+	long still = System.currentTimeMillis(), end = still + 3000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(100);
+	    int n = ctx.items(inv).size();
+	    if(n != last) {
+		last = n;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 400) {
+		break;
+	    }
 	}
     }
 
