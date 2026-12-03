@@ -110,6 +110,15 @@ public class StoreBot extends Bot {
 	     * one after the window opens, and starting at once made a cabinet
 	     * with room look full (owner). Wait until the count stops changing. */
 	    waitloaded(ctx, inv);
+	    /* Loaded: no free squares means full, no need to try an item. */
+	    if(ctx.freeslots(inv) == 0) {
+		full.add(c.id);
+		FullLooks.learnfull(rn, mk);
+		ctx.log("The container at %s has no free squares; trying the next one", c.rc);
+		ctx.closewindow(inv);
+		ctx.sleep(200);
+		continue;
+	    }
 	    /* One item first: if it doesn't leave the inventory quickly, the
 	     * container is full (whatever our count of its free squares says),
 	     * so don't spend seconds trying every item. */
