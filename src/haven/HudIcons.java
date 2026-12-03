@@ -22,6 +22,7 @@ public class HudIcons {
     public static final String[] NAMES = {
 	"claim", "village", "realm", "map", "icons",
 	"inventory", "equipment", "character", "kin", "options", "search", "chat",
+	"newfolder", "newarea",
     };
 
     /** The icon called name, sz pixels square. */
@@ -45,6 +46,8 @@ public class HudIcons {
 	case "options":   options(g); break;
 	case "search":    search(g); break;
 	case "chat":      chat(g); break;
+	case "newfolder": newfolder(g); break;
+	case "newarea":   newarea(g); break;
 	default: throw(new IllegalArgumentException("no HUD icon " + name));
 	}
 	g.dispose();
@@ -226,5 +229,56 @@ public class HudIcons {
 	g.setColor(new Color(70, 78, 90));
 	for(double x : new double[] {10, 16, 22})
 	    g.fill(new Ellipse2D.Double(x - 1.8, 11.7, 3.6, 3.6));
+    }
+
+    /* A small green plus badge in the bottom-right corner. */
+    private static void plus(Graphics2D g) {
+	shape(g, new Ellipse2D.Double(18, 18, 13, 13), new Color(72, 170, 84));
+	line(g, WHITE, 2.2f, 24.5, 21, 24.5, 28);
+	line(g, WHITE, 2.2f, 21, 24.5, 28, 24.5);
+    }
+
+    /* New folder: a folder with a plus. */
+    private static void newfolder(Graphics2D g) {
+	Color f = new Color(206, 176, 104);
+	shape(g, poly(3, 8, 12, 8, 15, 11, 27, 11, 27, 26, 3, 26), f);
+	g.setColor(new Color(255, 255, 255, 60));
+	g.fill(new Rectangle2D.Double(4, 12, 22, 3));
+	plus(g);
+    }
+
+    /* New area: a dashed marked-out rectangle with a plus. */
+    private static void newarea(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(3, 5, 22, 19), new Color(70, 96, 70, 200));
+	Stroke o = g.getStroke();
+	g.setColor(new Color(236, 230, 200));
+	g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1f, new float[] {3f, 2f}, 0f));
+	g.draw(new Rectangle2D.Double(6, 8, 16, 13));
+	g.setStroke(o);
+	plus(g);
+    }
+
+    /**
+     * Steel button images {up, down, hover} of size s showing icon name,
+     * for IButton: the same plates as the HUD buttons.
+     */
+    public static BufferedImage[] button(String name, int s) {
+	int m = Math.max(UI.scale(4), s / 6);
+	BufferedImage ic = get(name, s - m);
+	Color[][] st = {
+	    {Theme.CTRL, Theme.CTRLLO, Theme.EDGE},
+	    {Theme.CTRL, Theme.CTRLDN, Color.WHITE},
+	    {Theme.CTRLHI, Theme.CTRLLO, Theme.EDGEHI},
+	};
+	BufferedImage[] ret = new BufferedImage[3];
+	for(int i = 0; i < 3; i++) {
+	    BufferedImage p = Theme.plate(s, s, st[i][0], st[i][1], st[i][2]);
+	    Graphics2D g = p.createGraphics();
+	    int o = (i == 1) ? 1 : 0;
+	    g.drawImage(ic, (m / 2) + o, (m / 2) + o, null);
+	    g.dispose();
+	    ret[i] = p;
+	}
+	return(ret);
     }
 }

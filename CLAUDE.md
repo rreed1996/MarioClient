@@ -41,7 +41,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **Bots** are in `src/haven/bot/`. See `BOT.md` for usage.
 - `BotManager`: jobs, watchdog, scheduler, recorder; `:bot` console command.
-- `BotWindow`: the bot menu. `AreaWindow`: the areas manager (folder tree with drag-to-folder on the left, editor on the right: name, folder, color, role chips plus crop name, put/take item tags that accept dropped items).
+- `BotWindow`: the bot menu. `AreaWindow`: the areas manager, laid out like Nurgling's: icon buttons and search on top; area list (folders, drag-to-folder, eye and delete per row) and roles list on the left; name/folder/color/crop and side-by-side Take and Put item panels (drop items, shown as icons) on the right.
 - `BotContext`: the API scripts use.
 - `Locator`: persistent locations as grid ID + offset, resolved through the minimap's `MapFile.gridinfo`.
 - `Areas`: saved areas with roles (`crop:Carrot`, `seed:Carrot`, `trough`, `storage`), put/take item lists and a folder, in `~/.haven-bot/areas.txt` (folders as `#folder` lines).

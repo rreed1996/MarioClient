@@ -3,20 +3,19 @@ package haven.bot;
 import haven.*;
 import java.awt.Color;
 import java.util.*;
-import java.util.function.*;
 
 /**
- * Manage saved areas: a folder tree on the left, and an editor for the
- * selected area or folder on the right.
+ * Manage saved areas. Laid out like Nurgling's area window (layout idea
+ * only; drawn in our own steel style):
  *
- *  - Create areas (drawn on the map) and folders from the toolbar.
- *  - Organize: drag an area onto a folder (or onto the empty space below
- *    the list to take it out of its folder), or use "Move to folder".
- *    Folders can be renamed, reordered and deleted (their areas stay).
- *  - Edit an area's name, color, roles (with the crop they are for), and
- *    the items that should be put in or taken from it: type a name, or
- *    drop an item you are holding onto the list.
- *  - Show/hide areas on the map, redraw them, walk there, or delete them.
+ *  - top: icon buttons for a new folder and a new area, and a search box;
+ *  - left: the area list (folders, with show/hide and delete on every
+ *    row; drag an area onto a folder to file it), and under it the
+ *    selected area's roles with + to add one;
+ *  - right: the selected area's name, folder, color and crop, and two
+ *    panels, "Take" and "Put", holding the items bots fetch from and
+ *    bring to the area. Drop items from the cursor into a panel to add
+ *    them (a new area is named after the first item), or type a name.
  *
  * Everything is saved as you change it. Opened from the bot menu's
  * "Areas" button or ":bot areas".
@@ -24,19 +23,21 @@ import java.util.function.*;
 public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
-    private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 14, Theme.TEXT).aa(true);
+    private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
     public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water"};
     private static final String[] ROLETIPS = {
-	"Field where this crop grows", "Where seeds for replanting this crop are kept",
+	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "General storage", "Water source",
     };
 
     private final BotManager mgr;
     private final Areas areas;
+    private final int W = UI.scale(700), LW = UI.scale(230), GAP = UI.scale(10);
+    private final int RX = LW + GAP, RW = W - RX;
     private final AreaList list;
-    private Widget detail = null;
-    private final Coord detc;
-    private final int DW = UI.scale(340), DH = UI.scale(400);
+    private final RoleList roles;
+    private final TextEntry search;
+    private Widget right = null;
 
     /* Selection: an area id, or a folder name. */
     private int selarea = -1;
@@ -48,20 +49,58 @@ public class AreaWindow extends Window {
 	super(Coord.z, "Areas", true);
 	this.mgr = mgr;
 	this.areas = mgr.areas;
-	int LW = UI.scale(250), gap = UI.scale(10), bw = (LW - UI.scale(4)) / 2;
-	add(new Button(bw, "New area", this::newarea), 0, 0).settip("Draw a new area on the map");
-	add(new Button(bw, "New folder", this::newfolder), bw + UI.scale(4), 0);
-	list = add(new AreaList(Coord.of(LW, DH - UI.scale(58))), 0, UI.scale(30));
+	int bs = UI.scale(26);
+	add(iconbutton("newfolder", bs, "New folder", this::newfolder), 0, 0);
+	add(iconbutton("newarea", bs, "New area: drag a rectangle on the map", this::newarea), bs + UI.scale(4), 0);
+	int sx = (bs + UI.scale(4)) * 2 + UI.scale(6);
+	add(new Label("Search:"), sx, UI.scale(5));
+	search = add(new TextEntry(W - sx - UI.scale(56), "") {
+		protected void changed() {
+		    super.changed();
+		}
+	    }, sx + UI.scale(54), UI.scale(2));
+	search.settip("Find areas by name, role or item");
+	int y = bs + UI.scale(8);
+	list = add(new AreaList(Coord.of(LW, UI.scale(250))), 0, y);
+	y += list.sz.y + UI.scale(8);
+	Label rl = add(new Label("Roles"), 0, y + UI.scale(4));
+	rl.setcolor(Theme.TEXT);
+	add(iconbutton("plus", UI.scale(20), "Add a role", this::rolepopup), LW - UI.scale(20), y);
+	y += UI.scale(24);
+	roles = add(new RoleList(Coord.of(LW, UI.scale(112))), 0, y);
+	y += roles.sz.y + UI.scale(8);
 	CheckBox show = new CheckBox("Show areas on the map");
 	show.a = mgr.overlays.enabled;
 	show.changed(on -> mgr.overlays.setenabled(on));
-	add(show, 0, list.c.y + list.sz.y + UI.scale(8));
-	detc = Coord.of(LW + gap, 0);
+	add(show, 0, y);
 	rebuild();
     }
 
+    private static IButton iconbutton(String icon, int s, String tip, Runnable action) {
+	java.awt.image.BufferedImage[] b;
+	if(icon.equals("plus")) {
+	    /* A plain plus, drawn on the same plates. */
+	    b = new java.awt.image.BufferedImage[3];
+	    for(int i = 0; i < 3; i++) {
+		b[i] = Theme.plate(s, s, (i == 2) ? Theme.CTRLHI : Theme.CTRL, (i == 1) ? Theme.CTRLDN : Theme.CTRLLO,
+				   (i == 1) ? Color.WHITE : (i == 2) ? Theme.EDGEHI : Theme.EDGE);
+		java.awt.Graphics2D g = b[i].createGraphics();
+		g.setColor(new Color(120, 210, 120));
+		int m = s / 4, t = Math.max(2, s / 8), o = (i == 1) ? 1 : 0;
+		g.fillRect(m + o, (s - t) / 2 + o, s - 2 * m, t);
+		g.fillRect((s - t) / 2 + o, m + o, t, s - 2 * m);
+		g.dispose();
+	    }
+	} else {
+	    b = HudIcons.button(icon, s);
+	}
+	IButton ret = new IButton(b[0], b[1], b[2], action);
+	ret.settip(tip);
+	return(ret);
+    }
+
     /* ---------------------------------------------------------------- */
-    /* Selection and the right-hand pane                                */
+    /* Selection and the right-hand side                                */
     /* ---------------------------------------------------------------- */
 
     private Areas.Area selected() {
@@ -83,16 +122,20 @@ public class AreaWindow extends Window {
     }
 
     private void rebuild() {
-	if(detail != null)
-	    detail.destroy();
-	detail = add(new Widget(Coord.of(DW, DH)), detc);
+	if(right != null)
+	    right.destroy();
+	if(popup != null) {
+	    popup.destroy();
+	    popup = null;
+	}
+	right = add(new Widget(Coord.of(RW, list.c.y + list.sz.y + UI.scale(8) + UI.scale(24) + roles.sz.y)), Coord.of(RX, list.c.y));
 	Areas.Area a = selected();
 	if(a != null)
-	    areaeditor(detail, a);
+	    areaeditor(right, a);
 	else if((selfolder != null) && areas.folders().contains(selfolder))
-	    foldereditor(detail, selfolder);
+	    foldereditor(right, selfolder);
 	else
-	    emptyeditor(detail);
+	    emptyeditor(right);
 	pack();
     }
 
@@ -116,17 +159,18 @@ public class AreaWindow extends Window {
     }
 
     private void emptyeditor(Widget p) {
-	p.add(new Img(headf.render("Areas").tex()), 0, 0);
-	int y = UI.scale(30);
+	int y = 0;
+	p.add(new Img(headf.render("No area selected").tex()), 0, y);
+	y += UI.scale(28);
 	for(String s : new String[] {
-		"Areas tell the bots where things are: fields,",
-		"seed storage, troughs, where to put the harvest.",
+		"Areas tell the bots where things are: fields, seed storage,",
+		"troughs, and where to take or fetch items.",
 		"",
-		"Pick an area on the left to edit it, or click",
-		"\"New area\" and drag a rectangle on the map.",
+		"Click the area button at the top left and drag a rectangle",
+		"on the map to make one, or pick an area on the left.",
 		"",
-		"Drag areas onto a folder to file them; drag one",
-		"below the list to take it out of its folder.",
+		"Drag areas onto a folder to file them; drag one below the",
+		"list to take it out of its folder.",
 	    }) {
 	    hint(p, s, 0, y);
 	    y += UI.scale(16);
@@ -134,11 +178,11 @@ public class AreaWindow extends Window {
     }
 
     private void foldereditor(Widget p, String folder) {
-	int y = 0, lw = UI.scale(70);
+	int y = 0, lw = UI.scale(60);
 	p.add(new Img(headf.render("Folder").tex()), 0, y);
-	y += UI.scale(30);
+	y += UI.scale(28);
 	p.add(new Label("Name:"), 0, y + UI.scale(3));
-	p.add(new TextEntry(DW - lw, folder) {
+	p.add(new TextEntry(UI.scale(260), folder) {
 		protected void changed() {
 		    super.changed();
 		    String nm = text().trim();
@@ -152,22 +196,28 @@ public class AreaWindow extends Window {
 	    if(a.folder.equals(folder)) n++;
 	hint(p, String.format("%d area%s in this folder.", n, (n == 1) ? "" : "s"), 0, y);
 	y += UI.scale(26);
-	int bw = (DW - UI.scale(8)) / 3;
+	int bw = UI.scale(110);
 	p.add(new Button(bw, "Move up", () -> areas.movefolder(selfolder, -1)), 0, y);
 	p.add(new Button(bw, "Move down", () -> areas.movefolder(selfolder, 1)), bw + UI.scale(4), y);
 	p.add(new Button(bw, "New area here", this::newarea), (bw + UI.scale(4)) * 2, y);
 	y += UI.scale(34);
-	confirmbutton(p, DW, "Delete folder", "Really delete? (areas are kept)", () -> {
+	confirmbutton(p, bw * 2 + UI.scale(4), "Delete folder", "Really? (its areas are kept)", () -> {
 		areas.removefolder(selfolder);
 		select((String)null);
 	    }, 0, y);
     }
 
     private void areaeditor(Widget p, Areas.Area a) {
-	int y = 0, lw = UI.scale(70), ew = DW - lw;
-	/* Name */
+	int y = 0, lw = UI.scale(52);
+	/* Name and folder */
 	p.add(new Label("Name:"), 0, y + UI.scale(3));
-	p.add(new TextEntry(ew, a.name) {
+	p.add(new TextEntry(UI.scale(250), a.name) {
+		public void tick(double dt) {
+		    super.tick(dt);
+		    /* Follow renames from elsewhere (e.g. named after a dropped item). */
+		    if(!hasfocus && !text().equals(a.name))
+			settext(a.name);
+		}
 		protected void changed() {
 		    super.changed();
 		    String nm = text().trim();
@@ -178,50 +228,40 @@ public class AreaWindow extends Window {
 		    }
 		}
 	    }, lw, y);
-	y += UI.scale(28);
-	/* Folder */
-	p.add(new Label("Folder:"), 0, y + UI.scale(4));
-	Button fb = p.add(new Button(ew, a.folder.isEmpty() ? "(none)" : a.folder, (Runnable)null), lw, y);
+	int fx = lw + UI.scale(260);
+	p.add(new Label("Folder:"), fx, y + UI.scale(3));
+	Button fb = p.add(new Button(RW - fx - UI.scale(52), a.folder.isEmpty() ? "(none)" : a.folder, (Runnable)null), fx + UI.scale(50), y - UI.scale(2));
 	fb.action(() -> folderpopup(a, fb));
 	fb.settip("Move this area to another folder");
 	y += UI.scale(30);
-	/* Color */
+	/* Color and crop */
 	p.add(new Label("Color:"), 0, y + UI.scale(3));
-	p.add(new Swatches(a), lw, y);
-	y += UI.scale(30);
-	/* Roles */
-	p.add(new Label("Roles:"), 0, y + UI.scale(4));
-	RoleChips roles = p.add(new RoleChips(a, ew), lw, y);
-	y += roles.sz.y + UI.scale(4);
-	p.add(new Label("Crop:"), 0, y + UI.scale(3));
-	p.add(new TextEntry(UI.scale(120), roles.croptype()) {
+	Swatches sw = p.add(new Swatches(a), lw, y);
+	p.add(new Label("Crop:"), fx, y + UI.scale(3));
+	p.add(new TextEntry(RW - fx - UI.scale(52), croptype(a)) {
 		protected void changed() {
 		    super.changed();
-		    roles.setcroptype(text().trim());
+		    setcroptype(a, text().trim());
 		}
-	    }, lw, y).settip("Which crop the crop and seed roles are for, e.g. Carrot");
-	hint(p, "for crop / seed", lw + UI.scale(126), y + UI.scale(3));
-	y += UI.scale(30);
-	/* Put and take */
-	y = itemsection(p, a, a.put, "Put here", "Items bots should bring to this area", y);
-	y = itemsection(p, a, a.take, "Take from", "Items bots may fetch from this area", y);
-	/* Size and actions */
+	    }, fx + UI.scale(50), y).settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
+	y += UI.scale(32);
+	/* Take and Put */
+	int pw = (RW - UI.scale(8)) / 2, ph = UI.scale(250);
+	p.add(new ItemPanel(a, a.take, "Take", "Items bots may fetch from this area", Coord.of(pw, ph)), 0, y);
+	p.add(new ItemPanel(a, a.put, "Put", "Items bots should bring to this area", Coord.of(pw, ph)), pw + UI.scale(8), y);
+	y += ph + UI.scale(8);
+	/* Actions */
 	p.add(new Label("") {
 		public void tick(double dt) {
-		    settext(String.format("Size: %d x %d tiles%s", a.sz.x, a.sz.y, a.hidden ? ", hidden on the map" : ""));
+		    settext(String.format("%d x %d tiles", a.sz.x, a.sz.y));
 		}
-	    }, 0, y + UI.scale(2)).setcolor(Theme.TEXTDIM);
-	y += UI.scale(22);
-	int bw = (DW - UI.scale(12)) / 4, x = 0;
+	    }, 0, y + UI.scale(4)).setcolor(Theme.TEXTDIM);
+	int bw = UI.scale(100), x = RW - (bw * 3) - UI.scale(8);
 	p.add(new Button(bw, "Redraw", () -> mgr.redrawarea(a)), x, y).settip("Drag a new rectangle on the map for this area");
 	x += bw + UI.scale(4);
 	p.add(new Button(bw, "Go there", () -> mgr.startjob("goto area=" + a.id)), x, y);
 	x += bw + UI.scale(4);
-	Button hb = p.add(new Button(bw, a.hidden ? "Show" : "Hide", (Runnable)null), x, y);
-	hb.action(() -> {a.hidden = !a.hidden; hb.change(a.hidden ? "Show" : "Hide"); areas.save();});
-	hb.settip("Show or hide this area on the map");
-	x += bw + UI.scale(4);
-	confirmbutton(p, bw, "Delete", "Sure?", () -> {
+	confirmbutton(p, bw, "Delete area", "Sure?", () -> {
 		areas.remove(a);
 		selarea = -1;
 		rebuild();
@@ -242,20 +282,131 @@ public class AreaWindow extends Window {
 	    });
     }
 
-    private int itemsection(Widget p, Areas.Area a, List<String> items, String title, String tip, int y) {
-	int lw = UI.scale(70), ew = DW - lw;
-	p.add(new Label(title + ":"), 0, y + UI.scale(3)).settip(tip);
-	ItemChips chips = p.add(new ItemChips(items, ew), lw, y);
-	y += chips.sz.y + UI.scale(4);
-	TextEntry in = p.add(new TextEntry(ew - UI.scale(54), "") {
-		public void activate(String text) {
-		    chips.addname(text);
-		    settext("");
+    /* ---------------------------------------------------------------- */
+    /* Roles (stored as specs; crop and seed carry the crop: "crop:Carrot") */
+    /* ---------------------------------------------------------------- */
+
+    static String rolename(String spec) {
+	int c = spec.indexOf(':');
+	return(((c < 0) ? spec : spec.substring(0, c)).toLowerCase());
+    }
+
+    static String croptype(Areas.Area a) {
+	for(String s : a.specs) {
+	    int c = s.indexOf(':');
+	    if(c > 0)
+		return(s.substring(c + 1));
+	}
+	return("");
+    }
+
+    private static String spec(String role, String type) {
+	return(((role.equals("crop") || role.equals("seed")) && !type.isEmpty()) ? (role + ":" + type) : role);
+    }
+
+    static boolean hasrole(Areas.Area a, String role) {
+	for(String s : a.specs)
+	    if(rolename(s).equals(role)) return(true);
+	return(false);
+    }
+
+    private void setcroptype(Areas.Area a, String type) {
+	for(int i = 0; i < a.specs.size(); i++) {
+	    String r = rolename(a.specs.get(i));
+	    if(r.equals("crop") || r.equals("seed"))
+		a.specs.set(i, spec(r, type));
+	}
+	touch();
+    }
+
+    private void addrole(Areas.Area a, String role) {
+	if(!hasrole(a, role)) {
+	    a.specs.add(spec(role, croptype(a)));
+	    areas.save();
+	}
+    }
+
+    private static String pretty(String s) {
+	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Pop-up menus                                                     */
+    /* ---------------------------------------------------------------- */
+
+    private Widget popup = null;
+
+    private void closepopup() {
+	if(popup != null) {
+	    popup.destroy();
+	    popup = null;
+	}
+    }
+
+    /** A small menu of choices at c (window coordinates). */
+    private void menu(Coord c, int w, List<String> opts, List<String> tips, java.util.function.Consumer<String> pick) {
+	closepopup();
+	int bh = UI.scale(24);
+	Widget m = new Widget(Coord.z) {
+		public void draw(GOut g) {
+		    Theme.panel(g, Coord.z, sz, Theme.BODY);
+		    super.draw(g);
 		}
-	    }, lw, y);
-	in.settip("Type part of an item name (e.g. straw) and press Enter, or drop a held item on the list");
-	p.add(new Button(UI.scale(50), "Add", () -> {chips.addname(in.text()); in.settext("");}), lw + ew - UI.scale(50), y - UI.scale(1));
-	return(y + UI.scale(30));
+	    };
+	int y = UI.scale(4);
+	for(int i = 0; i < opts.size(); i++) {
+	    String o = opts.get(i);
+	    Button b = m.add(new Button(w - UI.scale(8), o, () -> {closepopup(); pick.accept(o);}), UI.scale(4), y);
+	    if((tips != null) && (tips.get(i) != null))
+		b.settip(tips.get(i));
+	    y += bh;
+	}
+	m.resize(Coord.of(w, y + UI.scale(4)));
+	popup = add(m, c);
+	popup.raise();
+    }
+
+    private void folderpopup(Areas.Area a, Button under) {
+	if(popup != null) {
+	    closepopup();
+	    return;
+	}
+	List<String> opts = new ArrayList<>();
+	opts.add("(none)");
+	opts.addAll(areas.folders());
+	opts.add("+ New folder");
+	menu(right.c.add(under.c).add(0, under.sz.y), under.sz.x, opts, null, o -> {
+		if(o.equals("(none)"))
+		    areas.setfolder(a, "");
+		else if(o.equals("+ New folder"))
+		    areas.setfolder(a, areas.newfolder("New folder"));
+		else
+		    areas.setfolder(a, o);
+		list.expand(a.folder, true);
+		rebuild();
+	    });
+    }
+
+    private void rolepopup() {
+	Areas.Area a = selected();
+	if(a == null) {
+	    mgr.log("Select an area first");
+	    return;
+	}
+	if(popup != null) {
+	    closepopup();
+	    return;
+	}
+	List<String> opts = new ArrayList<>(), tips = new ArrayList<>();
+	for(int i = 0; i < ROLES.length; i++) {
+	    if(!hasrole(a, ROLES[i])) {
+		opts.add(pretty(ROLES[i]));
+		tips.add(ROLETIPS[i]);
+	    }
+	}
+	if(opts.isEmpty())
+	    return;
+	menu(roles.c.add(UI.scale(40), 0), UI.scale(150), opts, tips, o -> addrole(a, o.toLowerCase()));
     }
 
     /* ---------------------------------------------------------------- */
@@ -272,7 +423,7 @@ public class AreaWindow extends Window {
 
     private void newarea() {
 	String folder = curfolder();
-	mgr.newarea(areas.freename("Area"), a -> {
+	mgr.newarea(areas.freename("New Area"), a -> {
 		if(!folder.isEmpty())
 		    areas.setfolder(a, folder);
 		select(a);
@@ -284,54 +435,13 @@ public class AreaWindow extends Window {
 	list.expand(selfolder, true);
     }
 
-    private Widget popup = null;
-
-    /** A little menu under the folder button: (none), each folder, or a new one. */
-    private void folderpopup(Areas.Area a, Button under) {
-	if(popup != null) {
-	    popup.destroy();
-	    popup = null;
-	    return;
-	}
-	List<String> fs = areas.folders();
-	List<String> opts = new ArrayList<>();
-	opts.add("(none)");
-	opts.addAll(fs);
-	opts.add("+ New folder");
-	int w = under.sz.x, bh = UI.scale(24);
-	Widget m = new Widget(Coord.of(w, opts.size() * bh)) {
-		public void draw(GOut g) {
-		    Theme.panel(g, Coord.z, sz, Theme.BODY);
-		    super.draw(g);
-		}
-	    };
-	int y = 0;
-	for(String o : opts) {
-	    m.add(new Button(w - UI.scale(8), o, () -> {
-			if(o.equals("(none)"))
-			    areas.setfolder(a, "");
-			else if(o.equals("+ New folder"))
-			    areas.setfolder(a, areas.newfolder("New folder"));
-			else
-			    areas.setfolder(a, o);
-			popup.destroy();
-			popup = null;
-			list.expand(a.folder, true);
-			rebuild();
-		    }), UI.scale(4), y + UI.scale(1));
-	    y += bh;
-	}
-	m.resize(Coord.of(w, y + UI.scale(4)));
-	popup = add(m, under.parentpos(this).add(0, under.sz.y));
-    }
-
     /* ---------------------------------------------------------------- */
     /* Colors                                                           */
     /* ---------------------------------------------------------------- */
 
     private class Swatches extends Widget {
 	final Areas.Area a;
-	final int S = UI.scale(22), G = UI.scale(5);
+	final int S = UI.scale(20), G = UI.scale(4);
 
 	Swatches(Areas.Area a) {
 	    super(Coord.z);
@@ -342,11 +452,10 @@ public class AreaWindow extends Window {
 	public void draw(GOut g) {
 	    for(int i = 0; i < Areas.PALETTE.length; i++) {
 		Coord c = Coord.of(i * (S + G), 0);
-		Color col = Areas.PALETTE[i];
-		boolean on = col.getRGB() == a.color.getRGB();
+		boolean on = Areas.PALETTE[i].getRGB() == a.color.getRGB();
 		g.chcolor(on ? Color.WHITE : Theme.EDGELO);
 		g.frect(c, Coord.of(S, S));
-		g.chcolor(col);
+		g.chcolor(Areas.PALETTE[i]);
 		g.frect(c.add(2, 2), Coord.of(S - 4, S - 4));
 	    }
 	    g.chcolor();
@@ -364,202 +473,289 @@ public class AreaWindow extends Window {
     }
 
     /* ---------------------------------------------------------------- */
-    /* Chips: small steel tags                                          */
+    /* Shared drawing                                                   */
     /* ---------------------------------------------------------------- */
 
-    private static final int CHIPH = UI.scale(20), CHIPGAP = UI.scale(4);
-
-    private static void chip(GOut g, Coord c, int w, boolean on, Tex txt) {
-	g.chcolor(on ? Theme.CTRLHI : Theme.CTRL);
-	g.frect(c, Coord.of(w, CHIPH));
-	g.chcolor(on ? Color.WHITE : Theme.EDGE);
-	g.rect(c, Coord.of(w, CHIPH));
+    /** Dark inset box with a steel edge, used behind lists and panels. */
+    private static void well(GOut g, Coord sz) {
+	g.chcolor(10, 11, 13, 210);
+	g.frect(Coord.z, sz);
+	g.chcolor(Theme.EDGELO);
+	g.rect(Coord.z, sz);
 	g.chcolor();
-	g.image(txt, c.add(UI.scale(6), (CHIPH - txt.sz().y) / 2));
     }
 
-    /** Role toggles. Crop and seed roles carry the crop name ("crop:Carrot"). */
-    private class RoleChips extends Widget {
-	final Areas.Area a;
-	final Tex[] on = new Tex[ROLES.length], off = new Tex[ROLES.length];
-	final Coord[] pos = new Coord[ROLES.length];
-	final int[] wid = new int[ROLES.length];
+    private static void cross(GOut g, Coord c, int s, Color col) {
+	g.chcolor(col);
+	g.line(c, c.add(s, s), 2);
+	g.line(c.add(s, 0), c.add(0, s), 2);
+	g.chcolor();
+    }
 
-	RoleChips(Areas.Area a, int w) {
-	    super(Coord.z);
-	    this.a = a;
-	    int x = 0, y = 0;
-	    for(int i = 0; i < ROLES.length; i++) {
-		String nm = Character.toUpperCase(ROLES[i].charAt(0)) + ROLES[i].substring(1);
-		on[i] = rowf.render(nm, Color.WHITE).tex();
-		off[i] = rowf.render(nm, Theme.TEXTDIM).tex();
-		wid[i] = on[i].sz().x + UI.scale(12);
-		if((x > 0) && (x + wid[i] > w)) {
-		    x = 0;
-		    y += CHIPH + CHIPGAP;
-		}
-		pos[i] = Coord.of(x, y);
-		x += wid[i] + CHIPGAP;
-	    }
-	    resize(Coord.of(w, y + CHIPH));
-	}
+    private static void eye(GOut g, Coord c, int s, boolean open, Color col) {
+	g.chcolor(col);
+	int h = s / 2;
+	g.line(c.add(0, h), c.add(h, h / 2), 1);
+	g.line(c.add(h, h / 2), c.add(s, h), 1);
+	g.line(c.add(0, h), c.add(h, s - h / 2), 1);
+	g.line(c.add(h, s - h / 2), c.add(s, h), 1);
+	if(open)
+	    g.frect(c.add(h - 1, h - 1), Coord.of(3, 3));
+	else
+	    g.line(c.add(1, s - 1), c.add(s - 1, 1), 1);
+	g.chcolor();
+    }
 
-	String croptype() {
-	    for(String s : a.specs) {
-		int c = s.indexOf(':');
-		if(c > 0)
-		    return(s.substring(c + 1));
-	    }
-	    return("");
-	}
+    private final Map<String, Tex> tcache = new HashMap<>();
+    private Tex text(Text.Foundry f, String s, Color c) {
+	if(tcache.size() > 500)
+	    tcache.clear();
+	return(tcache.computeIfAbsent(c.getRGB() + "\0" + f.hashCode() + "\0" + s, k -> f.render(s, c).tex()));
+    }
 
-	boolean has(String role) {
-	    for(String s : a.specs) {
-		if(s.equalsIgnoreCase(role) || s.toLowerCase().startsWith(role + ":"))
-		    return(true);
-	    }
-	    return(false);
-	}
+    /* ---------------------------------------------------------------- */
+    /* Roles list (left, under the areas)                               */
+    /* ---------------------------------------------------------------- */
 
-	private String spec(String role, String type) {
-	    return(((role.equals("crop") || role.equals("seed")) && !type.isEmpty()) ? (role + ":" + type) : role);
-	}
+    private class RoleList extends Widget {
+	final int RH = UI.scale(22);
+	private Coord mc = Coord.z;
 
-	void toggle(String role) {
-	    String type = croptype();
-	    if(has(role)) {
-		a.specs.removeIf(s -> s.equalsIgnoreCase(role) || s.toLowerCase().startsWith(role + ":"));
-	    } else {
-		a.specs.add(spec(role, type));
-	    }
-	    touch();
-	}
+	RoleList(Coord sz) {super(sz);}
 
-	void setcroptype(String type) {
-	    for(int i = 0; i < a.specs.size(); i++) {
-		String s = a.specs.get(i);
-		String r = s.contains(":") ? s.substring(0, s.indexOf(':')) : s;
-		if(r.equalsIgnoreCase("crop") || r.equalsIgnoreCase("seed"))
-		    a.specs.set(i, spec(r.toLowerCase(), type));
-	    }
-	    touch();
+	private List<String> specs() {
+	    Areas.Area a = selected();
+	    return((a == null) ? Collections.emptyList() : new ArrayList<>(a.specs));
 	}
 
 	public void draw(GOut g) {
-	    for(int i = 0; i < ROLES.length; i++) {
-		boolean h = has(ROLES[i]);
-		chip(g, pos[i], wid[i], h, h ? on[i] : off[i]);
+	    well(g, sz);
+	    List<String> sp = specs();
+	    if(selected() == null) {
+		g.image(text(dimf, "Select an area", Theme.TEXTDIM), Coord.of(UI.scale(6), UI.scale(5)));
+		return;
+	    }
+	    if(sp.isEmpty()) {
+		g.image(text(dimf, "No roles - add one with +", Theme.TEXTDIM), Coord.of(UI.scale(6), UI.scale(5)));
+		return;
+	    }
+	    for(int i = 0; i < sp.size(); i++) {
+		int y = i * RH;
+		if(y + RH > sz.y)
+		    break;
+		String s = sp.get(i), r = rolename(s);
+		String label = pretty(r) + (s.contains(":") ? "  (" + s.substring(s.indexOf(':') + 1) + ")" : "");
+		boolean hov = mc.isect(Coord.of(0, y), Coord.of(sz.x, RH));
+		if(hov) {
+		    g.chcolor(255, 255, 255, 14);
+		    g.frect(Coord.of(1, y + 1), Coord.of(sz.x - 2, RH - 2));
+		    g.chcolor();
+		}
+		Tex t = text(rowf, label, Theme.TEXT);
+		g.image(t, Coord.of(UI.scale(8), y + (RH - t.sz().y) / 2));
+		int xs = UI.scale(8);
+		cross(g, Coord.of(sz.x - xs - UI.scale(8), y + (RH - xs) / 2), xs, hov ? new Color(240, 120, 110) : Theme.TEXTDIM);
 	    }
 	}
 
-	private int at(Coord c) {
-	    for(int i = 0; i < ROLES.length; i++) {
-		if(c.isect(pos[i], Coord.of(wid[i], CHIPH)))
+	public void mousemove(MouseMoveEvent ev) {
+	    mc = ev.c;
+	    super.mousemove(ev);
+	}
+
+	public boolean mousedown(MouseDownEvent ev) {
+	    Areas.Area a = selected();
+	    if((a == null) || (ev.b != 1))
+		return(super.mousedown(ev));
+	    int i = ev.c.y / RH;
+	    if((i < a.specs.size()) && (ev.c.x >= sz.x - UI.scale(24))) {
+		a.specs.remove(i);
+		areas.save();
+		return(true);
+	    }
+	    return(true);
+	}
+
+	public Object tooltip(Coord c, Widget prev) {
+	    Areas.Area a = selected();
+	    if(a == null)
+		return(null);
+	    int i = c.y / RH;
+	    if(i >= a.specs.size())
+		return(null);
+	    int k = Arrays.asList(ROLES).indexOf(rolename(a.specs.get(i)));
+	    return(((k >= 0) ? ROLETIPS[k] + ". " : "") + "Click the x to remove.");
+	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Take / Put item panels                                           */
+    /* ---------------------------------------------------------------- */
+
+    /** Shown name and icon for an item entry: a resource path (dropped item) or typed text. */
+    private static class ItemView {
+	final String entry;
+	final Indir<Resource> res;
+	String name;
+	Tex icon;
+
+	ItemView(String entry) {
+	    this.entry = entry;
+	    this.res = entry.contains("/") ? Resource.remote().load(entry) : null;
+	    this.name = entry.substring(entry.lastIndexOf('/') + 1);
+	}
+
+	/** Loads the icon and proper name when the resource is ready. */
+	void update() {
+	    if((res == null) || (icon != null))
+		return;
+	    try {
+		Resource r = res.get();
+		Resource.Image img = r.layer(Resource.imgc);
+		if(img != null)
+		    icon = img.tex();
+		Resource.Tooltip tt = r.layer(Resource.tooltip);
+		if(tt != null)
+		    name = tt.t;
+	    } catch(Loading l) {
+	    } catch(RuntimeException e) {
+		icon = null;
+	    }
+	}
+    }
+
+    private class ItemPanel extends Widget implements DTarget {
+	final Areas.Area a;
+	final List<String> items;
+	final String title, tip;
+	final int CS = UI.scale(36), CG = UI.scale(4), TOP = UI.scale(24), BOT = UI.scale(30);
+	final Map<String, ItemView> views = new HashMap<>();
+	final TextEntry in;
+	private Coord mc = Coord.of(-1, -1);
+
+	ItemPanel(Areas.Area a, List<String> items, String title, String tip, Coord sz) {
+	    super(sz);
+	    this.a = a;
+	    this.items = items;
+	    this.title = title;
+	    this.tip = tip;
+	    in = add(new TextEntry(sz.x - UI.scale(64), "") {
+		    public void activate(String text) {
+			additem(text);
+			settext("");
+		    }
+		}, UI.scale(4), sz.y - BOT + UI.scale(4));
+	    in.settip("Type part of an item name (e.g. straw) and press Enter");
+	    add(new Button(UI.scale(52), "Add", () -> {additem(in.text()); in.settext("");}), sz.x - UI.scale(56), sz.y - BOT + UI.scale(3));
+	}
+
+	private ItemView view(String e) {
+	    return(views.computeIfAbsent(e, ItemView::new));
+	}
+
+	private int cols() {
+	    return(Math.max(1, (sz.x - UI.scale(8) + CG) / (CS + CG)));
+	}
+
+	private Coord cellc(int i) {
+	    int c = cols();
+	    return(Coord.of(UI.scale(4) + (i % c) * (CS + CG), TOP + UI.scale(4) + (i / c) * (CS + CG)));
+	}
+
+	private int cellat(Coord c) {
+	    for(int i = 0; i < items.size(); i++) {
+		if(c.isect(cellc(i), Coord.of(CS, CS)))
 		    return(i);
 	    }
 	    return(-1);
 	}
 
-	public boolean mousedown(MouseDownEvent ev) {
-	    int i = at(ev.c);
-	    if((ev.b == 1) && (i >= 0)) {
-		toggle(ROLES[i]);
-		return(true);
-	    }
-	    return(super.mousedown(ev));
-	}
-
-	public Object tooltip(Coord c, Widget prev) {
-	    int i = at(c);
-	    return((i >= 0) ? ROLETIPS[i] : null);
-	}
-    }
-
-    /**
-     * Item names as removable tags (click the x to remove). Holding an item
-     * and clicking or dropping it here adds its name.
-     */
-    private class ItemChips extends Widget implements DTarget {
-	final List<String> items;
-	final int w;
-	final Map<String, Tex> texs = new HashMap<>();
-	final List<Coord> pos = new ArrayList<>();
-	final List<Integer> wid = new ArrayList<>();
-	private final Tex none = dimf.render("none - type a name below or drop an item here").tex();
-	private int seen = -1;
-
-	ItemChips(List<String> items, int w) {
-	    super(Coord.of(w, CHIPH));
-	    this.items = items;
-	    this.w = w;
-	    layout();
-	}
-
-	private Tex tex(String s) {
-	    return(texs.computeIfAbsent(s, k -> rowf.render(k + "  ×").tex()));
-	}
-
-	private void layout() {
-	    pos.clear();
-	    wid.clear();
-	    int x = 0, y = 0;
-	    for(String s : items) {
-		int cw = Math.min(tex(s).sz().x + UI.scale(12), w);
-		if((x > 0) && (x + cw > w)) {
-		    x = 0;
-		    y += CHIPH + CHIPGAP;
-		}
-		pos.add(Coord.of(x, y));
-		wid.add(cw);
-		x += cw + CHIPGAP;
-	    }
-	    seen = items.size();
-	    resize(Coord.of(w, y + CHIPH));
-	}
-
-	void addname(String name) {
-	    name = name.trim();
-	    if(name.isEmpty())
+	void additem(String entry) {
+	    entry = entry.trim();
+	    if(entry.isEmpty())
 		return;
 	    for(String s : items) {
-		if(s.equalsIgnoreCase(name))
+		if(s.equalsIgnoreCase(entry))
 		    return;
 	    }
-	    items.add(name);
+	    boolean first = a.put.isEmpty() && a.take.isEmpty();
+	    items.add(entry);
+	    /* Like Nurgling: a still-unnamed area takes the name of its first item. */
+	    if(first && a.name.startsWith("New Area")) {
+		ItemView v = view(entry);
+		v.update();
+		String nm = v.name;
+		if(!nm.isEmpty() && (areas.byname(nm) == null))
+		    a.name = nm;
+	    }
 	    areas.save();
-	    rebuild();	/* the list may need more room */
 	}
 
 	public void draw(GOut g) {
-	    if(items.size() != seen)
-		layout();
-	    if(items.isEmpty()) {
-		g.image(none, Coord.of(0, (CHIPH - none.sz().y) / 2));
-		return;
+	    well(g, sz);
+	    g.chcolor(Theme.TAB);
+	    g.frect(Coord.of(1, 1), Coord.of(sz.x - 2, TOP - 2));
+	    g.chcolor();
+	    g.image(text(headf, title, Theme.TEXT), Coord.of(UI.scale(8), UI.scale(4)));
+	    Tex n = text(dimf, items.size() + ((items.size() == 1) ? " item" : " items"), Theme.TEXTDIM);
+	    g.image(n, Coord.of(sz.x - n.sz().x - UI.scale(8), UI.scale(5)));
+	    int hov = cellat(mc);
+	    for(int i = 0; i < items.size(); i++) {
+		Coord c = cellc(i);
+		if(c.y + CS > sz.y - BOT)
+		    break;
+		ItemView v = view(items.get(i));
+		v.update();
+		g.image(Inventory.invsq, c, Coord.of(CS, CS));
+		if(v.icon != null) {
+		    g.image(v.icon, c.add(UI.scale(2), UI.scale(2)), Coord.of(CS - UI.scale(4), CS - UI.scale(4)));
+		} else {
+		    /* Typed name: show its first letters. */
+		    String ab = v.name.length() > 4 ? v.name.substring(0, 4) : v.name;
+		    Tex t = text(dimf, ab, Theme.TEXT);
+		    g.image(t, c.add((CS - t.sz().x) / 2, (CS - t.sz().y) / 2));
+		}
+		if(i == hov) {
+		    g.chcolor(255, 255, 255, 30);
+		    g.frect(c, Coord.of(CS, CS));
+		    g.chcolor(0, 0, 0, 190);
+		    g.frect(c.add(CS - UI.scale(12), 0), Coord.of(UI.scale(12), UI.scale(12)));
+		    cross(g, c.add(CS - UI.scale(10), UI.scale(2)), UI.scale(8), new Color(240, 120, 110));
+		}
 	    }
-	    for(int i = 0; i < items.size(); i++)
-		chip(g, pos.get(i), wid.get(i), false, tex(items.get(i)));
+	    if(items.isEmpty()) {
+		g.image(text(dimf, "Drop items here", Theme.TEXTDIM), Coord.of(UI.scale(8), TOP + UI.scale(8)));
+		g.image(text(dimf, "or type a name below", Theme.TEXTDIM), Coord.of(UI.scale(8), TOP + UI.scale(24)));
+	    }
+	    g.chcolor(Theme.EDGELO);
+	    g.line(Coord.of(1, sz.y - BOT), Coord.of(sz.x - 2, sz.y - BOT), 1);
+	    g.chcolor();
+	    super.draw(g);
+	}
+
+	public void mousemove(MouseMoveEvent ev) {
+	    mc = ev.c;
+	    super.mousemove(ev);
 	}
 
 	public boolean mousedown(MouseDownEvent ev) {
-	    if(ev.b == 1) {
-		for(int i = 0; i < items.size(); i++) {
-		    if(ev.c.isect(pos.get(i), Coord.of(wid.get(i), CHIPH))) {
-			items.remove(i);
-			areas.save();
-			rebuild();
-			return(true);
-		    }
-		}
+	    if(super.mousedown(ev))
+		return(true);
+	    int i = cellat(ev.c);
+	    if((i >= 0) && ((ev.b == 3) || ((ev.b == 1) && (ev.c.x >= cellc(i).x + CS - UI.scale(12)) && (ev.c.y <= cellc(i).y + UI.scale(12))))) {
+		items.remove(i);
+		areas.save();
+		return(true);
 	    }
-	    return(super.mousedown(ev));
+	    return(true);
 	}
 
-	/* An item held on the cursor and dropped here adds its name. */
+	/* Drop an item held on the cursor here to add it. */
 	public boolean drop(Drop ev) {
-	    String nm = BotContext.itemname(ev.src);
-	    if(nm != null)
-		addname(nm.substring(nm.lastIndexOf('/') + 1));
+	    try {
+		additem(ev.src.item.resource().name);
+	    } catch(Loading l) {
+	    }
 	    return(true);
 	}
 
@@ -568,7 +764,12 @@ public class AreaWindow extends Window {
 	}
 
 	public Object tooltip(Coord c, Widget prev) {
-	    return("Click a tag to remove it. Hold an item and click here to add it.");
+	    int i = cellat(c);
+	    if(i >= 0)
+		return(view(items.get(i)).name + " - right-click or click the x to remove");
+	    if(c.y < TOP)
+		return(tip);
+	    return(super.tooltip(c, prev));
 	}
     }
 
@@ -577,14 +778,14 @@ public class AreaWindow extends Window {
     /* ---------------------------------------------------------------- */
 
     private class AreaList extends Widget {
-	final int RH = UI.scale(22), IND = UI.scale(16);
+	final int RH = UI.scale(22), IND = UI.scale(14), ICON = UI.scale(10);
 	final Scrollbar sb;
 	final Set<String> collapsed = new HashSet<>();
-	final Map<String, Tex> tcache = new HashMap<>();
 	List<Object> rows = new ArrayList<>();	/* String folder or Areas.Area */
 	private UI.Grab grab = null;
 	private Areas.Area dragging = null, pressed = null;
-	private Coord pressc = null, mc = Coord.z;
+	private Coord pressc = null, mc = Coord.of(-1, -1);
+	private int armed = -1;	/* area id whose delete x was clicked once */
 
 	AreaList(Coord sz) {
 	    super(sz);
@@ -600,28 +801,38 @@ public class AreaWindow extends Window {
 	    Utils.setpref("bot-areas-collapsed", String.join("\t", collapsed));
 	}
 
-	private Tex text(Text.Foundry f, String s, Color c) {
-	    return(tcache.computeIfAbsent(c.getRGB() + "\0" + f.hashCode() + "\0" + s, k -> f.render(s, c).tex()));
+	private boolean matches(Areas.Area a, String q) {
+	    if(q.isEmpty())
+		return(true);
+	    if(a.name.toLowerCase().contains(q) || a.folder.toLowerCase().contains(q))
+		return(true);
+	    for(List<String> l : Arrays.asList(a.specs, a.put, a.take)) {
+		for(String s : l)
+		    if(s.toLowerCase().contains(q)) return(true);
+	    }
+	    return(false);
 	}
 
 	private void layoutrows() {
+	    String q = search.text().trim().toLowerCase();
 	    List<Object> r = new ArrayList<>();
 	    List<Areas.Area> all = areas.all();
 	    for(String f : areas.folders()) {
+		List<Areas.Area> in = new ArrayList<>();
+		for(Areas.Area a : all)
+		    if(a.folder.equals(f) && matches(a, q)) in.add(a);
+		if(!q.isEmpty() && in.isEmpty() && !f.toLowerCase().contains(q))
+		    continue;
 		r.add(f);
-		if(!collapsed.contains(f)) {
-		    for(Areas.Area a : all)
-			if(a.folder.equals(f)) r.add(a);
-		}
+		if(!collapsed.contains(f) || !q.isEmpty())
+		    r.addAll(in);
 	    }
 	    for(Areas.Area a : all)
-		if(a.folder.isEmpty()) r.add(a);
+		if(a.folder.isEmpty() && matches(a, q)) r.add(a);
 	    rows = r;
 	    sb.max = Math.max(0, rows.size() * RH - sz.y);
 	    sb.val = Utils.clip(sb.val, 0, sb.max);
 	    sb.show(sb.max > 0);
-	    if(tcache.size() > 400)
-		tcache.clear();
 	}
 
 	private int rowat(Coord c) {
@@ -630,6 +841,14 @@ public class AreaWindow extends Window {
 	    int i = (c.y + sb.val) / RH;
 	    return((i < rows.size()) ? i : -2);	/* -2: empty space below the list */
 	}
+
+	private int width() {
+	    return(sz.x - (sb.visible() ? UI.scale(12) : 0));
+	}
+
+	/* Hit areas of an area row's buttons, from the right: delete x, then the eye. */
+	private boolean ondelete(Coord c) {return(c.x >= width() - UI.scale(22));}
+	private boolean oneye(Coord c) {return(!ondelete(c) && (c.x >= width() - UI.scale(44)));}
 
 	private int count(String folder) {
 	    int n = 0;
@@ -640,11 +859,9 @@ public class AreaWindow extends Window {
 
 	public void draw(GOut g) {
 	    layoutrows();
-	    g.chcolor(10, 11, 13, 200);
-	    g.frect(Coord.z, sz);
-	    int w = sz.x - (sb.visible() ? UI.scale(12) : 0);
+	    well(g, sz);
+	    int w = width();
 	    int hover = rowat(mc);
-	    int target = (dragging != null) ? hover : -3;
 	    for(int i = sb.val / RH; i < rows.size(); i++) {
 		int y = i * RH - sb.val;
 		if(y >= sz.y)
@@ -653,21 +870,20 @@ public class AreaWindow extends Window {
 		boolean sel = (r instanceof String) ? r.equals(selfolder) : (((Areas.Area)r).id == selarea);
 		if(sel) {
 		    g.chcolor(Theme.CTRLHI);
-		    g.frect(Coord.of(0, y), Coord.of(w, RH));
+		    g.frect(Coord.of(1, y), Coord.of(w - 2, RH));
 		    g.chcolor(Theme.EDGEHI);
-		    g.line(Coord.of(0, y), Coord.of(w - 1, y), 1);
-		} else if((i == target) && (r instanceof String)) {
+		    g.line(Coord.of(1, y), Coord.of(w - 2, y), 1);
+		} else if((dragging != null) && (i == hover) && (r instanceof String)) {
 		    g.chcolor(90, 130, 200, 120);
-		    g.frect(Coord.of(0, y), Coord.of(w, RH));
+		    g.frect(Coord.of(1, y), Coord.of(w - 2, RH));
 		} else if(i == hover) {
 		    g.chcolor(255, 255, 255, 14);
-		    g.frect(Coord.of(0, y), Coord.of(w, RH));
+		    g.frect(Coord.of(1, y), Coord.of(w - 2, RH));
 		}
 		g.chcolor();
 		if(r instanceof String) {
 		    String f = (String)r;
-		    boolean open = !collapsed.contains(f);
-		    /* Arrow */
+		    boolean open = !collapsed.contains(f) || !search.text().trim().isEmpty();
 		    g.chcolor(Theme.EDGEHI);
 		    int ax = UI.scale(6), ay = y + RH / 2;
 		    for(int k = 0; k < UI.scale(4); k++) {
@@ -678,34 +894,36 @@ public class AreaWindow extends Window {
 		    Tex t = text(rowf, f, Theme.TEXT);
 		    g.image(t, Coord.of(UI.scale(20), y + (RH - t.sz().y) / 2));
 		    Tex n = text(dimf, Integer.toString(count(f)), Theme.TEXTDIM);
-		    g.image(n, Coord.of(w - n.sz().x - UI.scale(6), y + (RH - n.sz().y) / 2));
+		    g.image(n, Coord.of(w - n.sz().x - UI.scale(8), y + (RH - n.sz().y) / 2));
 		} else {
 		    Areas.Area a = (Areas.Area)r;
 		    int x = a.folder.isEmpty() ? UI.scale(6) : IND + UI.scale(6);
-		    int s = UI.scale(10);
 		    g.chcolor(a.hidden ? Theme.EDGELO : a.color);
-		    g.frect(Coord.of(x, y + (RH - s) / 2), Coord.of(s, s));
+		    g.frect(Coord.of(x, y + (RH - ICON) / 2), Coord.of(ICON, ICON));
 		    g.chcolor();
 		    Tex t = text(rowf, a.name, a.hidden ? Theme.TEXTDIM : Theme.TEXT);
-		    g.image(t, Coord.of(x + s + UI.scale(6), y + (RH - t.sz().y) / 2));
-		    Tex d = text(dimf, a.sz.x + "×" + a.sz.y, Theme.TEXTDIM);
-		    g.image(d, Coord.of(w - d.sz().x - UI.scale(6), y + (RH - d.sz().y) / 2));
+		    /* Long names are cut off before the row's buttons. */
+		    int tx = x + ICON + UI.scale(6);
+		    g.reclip(Coord.of(tx, y), Coord.of(Math.max(1, w - tx - UI.scale(48)), RH)).image(t, Coord.of(0, (RH - t.sz().y) / 2));
+		    boolean rowhov = (i == hover);
+		    int es = UI.scale(12);
+		    eye(g, Coord.of(w - UI.scale(40), y + (RH - es) / 2), es, !a.hidden,
+			(rowhov && oneye(mc)) ? Color.WHITE : (a.hidden ? Theme.EDGELO : Theme.TEXTDIM));
+		    int xs = UI.scale(8);
+		    Color dc = (armed == a.id) ? new Color(255, 90, 70) : (rowhov && ondelete(mc)) ? new Color(240, 120, 110) : Theme.TEXTDIM;
+		    cross(g, Coord.of(w - UI.scale(16), y + (RH - xs) / 2), xs, dc);
 		}
 	    }
 	    if((dragging != null) && (hover == -2)) {
-		/* Dropping below the list takes the area out of its folder. */
 		int y = rows.size() * RH - sb.val;
 		g.chcolor(90, 130, 200, 90);
-		g.frect(Coord.of(0, y), Coord.of(w, sz.y - y));
+		g.frect(Coord.of(1, y), Coord.of(w - 2, sz.y - y - 1));
 		g.chcolor();
 	    }
 	    if(rows.isEmpty()) {
-		Tex t = text(dimf, "No areas yet - click \"New area\".", Theme.TEXTDIM);
-		g.image(t, Coord.of(UI.scale(8), UI.scale(8)));
+		String m = search.text().trim().isEmpty() ? "No areas yet." : "Nothing matches.";
+		g.image(text(dimf, m, Theme.TEXTDIM), Coord.of(UI.scale(8), UI.scale(6)));
 	    }
-	    g.chcolor(Theme.EDGELO);
-	    g.rect(Coord.z, sz);
-	    g.chcolor();
 	    super.draw(g);
 	    if(dragging != null) {
 		Tex t = text(rowf, dragging.name, Color.WHITE);
@@ -720,23 +938,43 @@ public class AreaWindow extends Window {
 	    if(super.mousedown(ev))
 		return(true);
 	    if(ev.b != 1)
-		return(false);
+		return(true);
 	    int i = rowat(ev.c);
 	    if(i < 0)
 		return(true);
 	    Object r = rows.get(i);
 	    if(r instanceof String) {
+		armed = -1;
 		String f = (String)r;
 		if((ev.c.x < UI.scale(20)) || f.equals(selfolder))
 		    expand(f, collapsed.contains(f));
 		select(f);
-	    } else {
-		Areas.Area a = (Areas.Area)r;
-		select(a);
-		pressed = a;
-		pressc = ev.c;
-		grab = ui.grabmouse(this);
+		return(true);
 	    }
+	    Areas.Area a = (Areas.Area)r;
+	    if(ondelete(ev.c)) {
+		if(armed == a.id) {
+		    armed = -1;
+		    areas.remove(a);
+		    if(selarea == a.id) {
+			selarea = -1;
+			rebuild();
+		    }
+		} else {
+		    armed = a.id;
+		}
+		return(true);
+	    }
+	    armed = -1;
+	    if(oneye(ev.c)) {
+		a.hidden = !a.hidden;
+		areas.save();
+		return(true);
+	    }
+	    select(a);
+	    pressed = a;
+	    pressc = ev.c;
+	    grab = ui.grabmouse(this);
 	    return(true);
 	}
 
@@ -744,6 +982,8 @@ public class AreaWindow extends Window {
 	    mc = ev.c;
 	    if((pressed != null) && (dragging == null) && (pressc.dist(ev.c) > UI.scale(5)))
 		dragging = pressed;
+	    if(!ev.c.isect(Coord.z, sz))
+		armed = -1;
 	    super.mousemove(ev);
 	}
 
@@ -776,7 +1016,12 @@ public class AreaWindow extends Window {
 	    int i = rowat(c);
 	    if((i < 0) || !(rows.get(i) instanceof Areas.Area))
 		return(null);
-	    return(((Areas.Area)rows.get(i)).describe());
+	    Areas.Area a = (Areas.Area)rows.get(i);
+	    if(ondelete(c))
+		return((armed == a.id) ? "Click again to delete \"" + a.name + "\"" : "Delete area");
+	    if(oneye(c))
+		return(a.hidden ? "Show on the map" : "Hide on the map");
+	    return(a.describe());
 	}
     }
 
