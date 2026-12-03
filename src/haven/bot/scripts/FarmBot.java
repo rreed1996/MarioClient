@@ -117,7 +117,7 @@ public class FarmBot extends Bot {
 		}
 		if(ctx.busy())
 		    since = System.currentTimeMillis();
-		else if(System.currentTimeMillis() - since >= 1500)
+		else if(System.currentTimeMillis() - since >= 500)	/* owner: 1.5 s was far too long a wait */
 		    break;
 	    }
 	    /* What came into the inventory is the harvest. */

@@ -553,7 +553,9 @@ public class Stockpiles {
     private boolean standby(Packing.Box at, List<Packing.Box> taken) {
 	/* Far enough out that the walk's own clearance around the spot (now an
 	 * obstacle) still leaves the stand point reachable. */
-	double half = GobBox.PLAYERHALF + 3.0;
+	/* With room to spare: at +3 the character still stood partly in the
+	 * spot and the game refused the pile (owner). */
+	double half = GobBox.PLAYERHALF + 6.0;
 	double cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
 	List<Coord2d> cands = new ArrayList<>();
 	for(int dx = -1; dx <= 1; dx++) {
@@ -592,11 +594,14 @@ public class Stockpiles {
 		continue;
 	    if(tries++ >= 3)
 		break;
-	    if(!ctx.walk(c, MCache.tilesz.x * 0.3, spotpoly))
+	    /* Get right to the stand point (a loose finish could end up short,
+	     * toward the spot), then check the character is clear of the spot
+	     * with a margin: its real body is bigger than our player box. */
+	    if(!ctx.walk(c, 1.0, spotpoly))
 		continue;
 	    Coord2d now = ctx.mypos();
-	    if((now != null) && !overlaps(new Packing.Box(now.x - GobBox.PLAYERHALF, now.y - GobBox.PLAYERHALF,
-							   now.x + GobBox.PLAYERHALF, now.y + GobBox.PLAYERHALF), at))
+	    double m = GobBox.PLAYERHALF + 2.0;
+	    if((now != null) && !overlaps(new Packing.Box(now.x - m, now.y - m, now.x + m, now.y + m), at))
 		return(true);
 	}
 	return(false);
@@ -765,6 +770,14 @@ public class Stockpiles {
 		    FullLooks.learnpile(kn, BotContext.resname(g));
 		}
 	    }
+	}
+	if(!made && ctx.placing()) {
+	    /* The game refused the spot (e.g. the character stood partly in
+	     * it): the ghost is still up. Cancel it, or the bot hangs with it
+	     * (owner had to clear it by hand). */
+	    ctx.cancelplace();
+	    ctx.waitfor(() -> !ctx.placing(), 3000);
+	    ctx.sleep(300);
 	}
 	if(ctx.holding())
 	    putback();
