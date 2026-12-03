@@ -102,14 +102,18 @@ public class Stockpiles {
 
     /**
      * Fills pile p with items of its kind, the way the owner does it by
-     * hand: hold the item and right-click the pile. One item goes first as
-     * a test (a pile only takes its own kind; this also covers shared piles
-     * like entrails and intestines, whatever the pile window calls them).
-     * Then the rest: in bulk, Shift+Ctrl+right-click with one held moves
-     * every item of exactly that kind; in quality mode, one right-click per
-     * item, lowest quality first, until the pile is full. The pile's window
-     * is only read, when it opens, to skip full piles and to know what the
-     * pile holds. False if it took nothing (wrong kind, full, unreachable).
+     * hand: hold the item and right-click the pile. Items stack (e.g. three
+     * intestines in one), and a right-click puts in one item and leaves the
+     * rest of the stack on the cursor, so success is judged by the pile's
+     * own count (its window stays open meanwhile), not by an empty cursor.
+     *
+     * One right-click first as a test: a pile only takes its own kind,
+     * which also settles shared piles like entrails and intestines. Then,
+     * in bulk, Shift+Ctrl+right-click moves every item of exactly that
+     * kind; in quality mode, one right-click per item, lowest quality
+     * first, until the pile stops counting up (full). Whatever is left on
+     * the cursor goes back where it came from. False if the pile took
+     * nothing (wrong kind, full, unreachable).
      */
     private boolean fill(Gob p, List<WItem> todo) {
 	if(ctx.holding())
@@ -118,18 +122,18 @@ public class Stockpiles {
 	    ctx.log("Stockpiles: can't get next to the pile at %s", p.rc);
 	    return(false);
 	}
-	/* Peek at the pile: how full, and what it holds. */
-	String kind = null;
 	ISBox box = openwnd(p);
-	if(box != null) {
-	    ctx.waitfor(() -> resname(box) != null, 2000);
-	    kind = resname(box);
-	    int free = box.capacity - box.count;
-	    ctx.closewindow(box);
-	    ctx.sleep(300);
-	    if((box.capacity > 0) && (free <= 0))
-		return(false);
+	if(box == null) {
+	    ctx.log("Stockpiles: the pile at %s didn't open", p.rc);
+	    return(false);
 	}
+	ctx.waitfor(() -> resname(box) != null, 2000);
+	String kind = resname(box);
+	if((box.capacity > 0) && (box.capacity - box.count <= 0)) {
+	    ctx.closewindow(box);
+	    return(false);
+	}
+	int start = box.count;
 	/* Test with an item of the pile's kind if we have one, else the first. */
 	WItem first = todo.get(0);
 	for(WItem w : todo) {
@@ -139,52 +143,86 @@ public class Stockpiles {
 	    }
 	}
 	String tn = BotContext.itemname(first);
-	int before = ctx.items(ctx.maininv()).size();
 	ctx.take(first);
-	if(!ctx.waitfor(ctx::holding, 3000))
+	if(!ctx.waitfor(ctx::holding, 3000)) {
+	    ctx.closewindow(box);
 	    return(false);
-	ctx.itemactgob(p, 0);
-	if(!ctx.waitfor(() -> !ctx.holding(), 4000)) {
+	}
+	if(!putone(p, box)) {
 	    putback();
 	    ctx.log("Stockpiles: the pile at %s won't take %s (it holds %s, or it's full); leaving it",
 		    p.rc, shortname(tn), shortname(kind));
+	    ctx.closewindow(box);
 	    return(false);
 	}
-	/* It took one: the rest of that kind. */
-	List<WItem> mine = new ArrayList<>();
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if((tn != null) && tn.equals(BotContext.itemname(w)) && todo.stream().anyMatch(x -> x == w || tn.equals(BotContext.itemname(x))))
-		mine.add(w);
-	}
 	if(quality) {
-	    mine.sort(Comparator.comparingDouble(BotContext::q));
-	    for(WItem w : mine) {
+	    /* One at a time: the rest of the held stack, then the other items, lowest quality first. */
+	    boolean full = false;
+	    while(ctx.holding() && !(full = !putone(p, box)))
 		ctx.check();
-		ctx.take(w);
-		if(!ctx.waitfor(ctx::holding, 3000))
-		    break;
-		ctx.itemactgob(p, 0);
-		if(!ctx.waitfor(() -> !ctx.holding(), 3000)) {
-		    /* Full now. */
-		    putback();
-		    break;
+	    if(!full) {
+		List<WItem> mine = new ArrayList<>();
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    if((tn != null) && tn.equals(BotContext.itemname(w)))
+			mine.add(w);
+		}
+		mine.sort(Comparator.comparingDouble(BotContext::q));
+		for(WItem w : mine) {
+		    if(full)
+			break;
+		    ctx.check();
+		    ctx.take(w);
+		    if(!ctx.waitfor(ctx::holding, 3000))
+			break;
+		    while(ctx.holding() && !(full = !putone(p, box)))
+			ctx.check();
 		}
 	    }
-	} else if(!mine.isEmpty()) {
-	    ctx.take(mine.get(0));
-	    if(ctx.waitfor(ctx::holding, 3000)) {
+	} else {
+	    /* Bulk: Shift+Ctrl+right-click with one held moves in all of exactly this kind. */
+	    if(!ctx.holding()) {
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    if((tn != null) && tn.equals(BotContext.itemname(w))) {
+			ctx.take(w);
+			ctx.waitfor(ctx::holding, 3000);
+			break;
+		    }
+		}
+	    }
+	    if(ctx.holding()) {
 		ctx.itemactgob(p, UI.MOD_SHIFT | UI.MOD_CTRL);
-		ctx.waitfor(() -> !ctx.holding(), 5000);
-		ctx.sleep(800);
-		if(ctx.holding())
-		    putback();
+		settle(box, 8000);
 	    }
 	}
+	if(ctx.holding())
+	    putback();
+	int added = box.count - start;
+	ctx.closewindow(box);
 	ctx.sleep(300);
-	ISBox w = ctx.pilewnd();
-	if(w != null)
-	    ctx.closewindow(w);
-	return(ctx.items(ctx.maininv()).size() < before);
+	return(added > 0);
+    }
+
+    /** Right-clicks the pile with the held item; true if the pile's count went up. */
+    private boolean putone(Gob p, ISBox box) {
+	int c = box.count;
+	ctx.itemactgob(p, 0);
+	return(ctx.waitfor(() -> box.count > c, 4000));
+    }
+
+    /** Waits until the pile's count has stopped changing for a second (or timeout ms). */
+    private void settle(ISBox box, long timeout) {
+	long end = System.currentTimeMillis() + timeout;
+	int last = box.count;
+	long still = System.currentTimeMillis();
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(200);
+	    if(box.count != last) {
+		last = box.count;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still > 1000) {
+		return;
+	    }
+	}
     }
 
     /**
