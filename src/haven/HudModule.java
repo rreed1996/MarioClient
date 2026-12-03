@@ -89,6 +89,17 @@ public class HudModule extends Widget {
 	synchronized(all) {all.add(this);}
     }
 
+    /* Orientation when nothing is saved (and after Reset). */
+    private boolean dvert = false;
+
+    /** Starts out vertical unless the user turned it; call before set(). */
+    public HudModule vertdefault(boolean v) {
+	dvert = v;
+	if(Utils.getpref("hud-" + id + "-vert", null) == null)
+	    vertical = v;
+	return(this);
+    }
+
     /** Saved content size, if the user resized this module; else def. */
     public Coord savedsize(Coord def) {
 	String saved = Utils.getpref("hud-" + id, null);
@@ -275,7 +286,7 @@ public class HudModule extends Widget {
 	    side = dside;
 	    along = dalong;
 	}
-	boolean v = (anchor != null) && ((side == LEFT) || (side == RIGHT));
+	boolean v = (anchor != null) ? ((side == LEFT) || (side == RIGHT)) : dvert;
 	if(rescale != null) {
 	    vertical = v;
 	    size = dsize;

@@ -49,6 +49,9 @@ How to rearrange them:
 
 Bot code lives in `src/haven/bot/`. Scripts are in `src/haven/bot/scripts/`.
 
+## Bot bar
+A column of steel buttons at the left edge of the screen, one per category: **Storage**, **Farming**, **Travel**, **Tools**. Click one and a row of that category's bots opens beside it; hover a bot to see what it does. Bots that need nothing more (Empty inventory, Calibrate) start at once; the others open a small **Run** box with the job filled in: replace the words in capitals (AREA, ITEM, PLACE, N), or click an area name to fill in the next AREA, then **Run** (or Enter). Tools also opens the Scenarios, Areas and full bot menu windows. While a bot runs, a gold gear shows at the end of the bar: hover it to see what it is doing, click it to stop. The bar is a HUD module: move it in Edit HUD mode, and right-click it there to turn it into a row.
+
 ## Opening the menu
 - Click the **Bots** button under your character portrait, or
 - press **Ctrl+Shift+B**, or

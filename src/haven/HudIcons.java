@@ -14,10 +14,10 @@ import java.awt.image.BufferedImage;
  * Original artwork; not taken from the stock client or other clients.
  */
 public class HudIcons {
-    private static final Color OUTLINE = new Color(8, 8, 10, 235);
-    private static final Color STEEL = new Color(196, 202, 212);
-    private static final Color STEELDK = new Color(120, 127, 137);
-    private static final Color WHITE = new Color(236, 238, 242);
+    static final Color OUTLINE = new Color(8, 8, 10, 235);
+    static final Color STEEL = new Color(196, 202, 212);
+    static final Color STEELDK = new Color(120, 127, 137);
+    static final Color WHITE = new Color(236, 238, 242);
 
     public static final String[] NAMES = {
 	"claim", "village", "realm", "map", "icons",
@@ -48,21 +48,23 @@ public class HudIcons {
 	case "chat":      chat(g); break;
 	case "newfolder": newfolder(g); break;
 	case "newarea":   newarea(g); break;
-	default: throw(new IllegalArgumentException("no HUD icon " + name));
+	default:
+	    if(!BotIcons.draw(name, g))
+		throw(new IllegalArgumentException("no HUD icon " + name));
 	}
 	g.dispose();
 	return(img);
     }
 
     /** Fills s with c and outlines it. */
-    private static void shape(Graphics2D g, Shape s, Color c) {
+    static void shape(Graphics2D g, Shape s, Color c) {
 	g.setColor(c);
 	g.fill(s);
 	g.setColor(OUTLINE);
 	g.draw(s);
     }
 
-    private static void line(Graphics2D g, Color c, float w, double x1, double y1, double x2, double y2) {
+    static void line(Graphics2D g, Color c, float w, double x1, double y1, double x2, double y2) {
 	Stroke o = g.getStroke();
 	Line2D l = new Line2D.Double(x1, y1, x2, y2);
 	g.setColor(OUTLINE);
@@ -74,7 +76,7 @@ public class HudIcons {
 	g.setStroke(o);
     }
 
-    private static Path2D poly(double... xy) {
+    static Path2D poly(double... xy) {
 	Path2D p = new Path2D.Double();
 	p.moveTo(xy[0], xy[1]);
 	for(int i = 2; i < xy.length; i += 2)

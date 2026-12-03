@@ -49,7 +49,8 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **Bots** are in `src/haven/bot/`. See `BOT.md` for usage.
 - `BotManager`: jobs, watchdog, scheduler, recorder; `:bot` console command. `log()` (chat) and `note()` (quiet progress steps, `BotContext.note`) both feed the bot menu's "Now:" line, its "Copy log" button (last 200 lines) and `~/.haven-bot/botlog.txt` (capped at 512 KB). Walker, Navigator, StoreBot, Stockpiles, Barrels and DepositBot note their steps.
-- `BotWindow`: the bot menu. `AreaWindow`: the areas manager, laid out like Nurgling's: icon buttons and search on top; area list (folders, drag-to-folder, eye and delete per row) and roles list on the left; name/folder/color/crop and side-by-side Take and Put item panels (drop items, shown as icons) on the right.
+- `BotBar` (module `bots`, left edge, vertical by default via `HudModule.vertdefault`): the owner's bot picker, laid out like Nurgling's (ideas only): category buttons; a category opens a `Popup` row of its bots (tooltips with title and description); a running-job gear (`bot-running`, hover shows job and activity, click stops). Entries are in `haven.bot.BotCatalog` (category, title, description, icon, job template or a window to open); a job with AREA/ITEM/PLACE/N opens `BotRunWnd` (job text, area-name buttons fill the next AREA/PLACE). Icons are drawn in code in `BotIcons` (reached through `HudIcons.get`/`button`). Add a bot: register it in `BotManager.registry`, add an entry to `BotCatalog`, and an icon to `BotIcons`.
+- `BotWindow`: the full bot menu (status, log, routes, places, schedules). `AreaWindow`: the areas manager, laid out like Nurgling's: icon buttons and search on top; area list (folders, drag-to-folder, eye and delete per row) and roles list on the left; name/folder/color/crop and side-by-side Take and Put item panels (drop items, shown as icons) on the right.
 - `BotContext`: the API scripts use.
 - `Locator`: persistent locations as grid ID + offset, resolved through the minimap's `MapFile.gridinfo`.
 - `Areas`: saved areas with roles (`crop:Carrot`, `seed:Carrot`, `trough`, `storage`), put/take item lists (entry `pattern`: containers only, or `pattern|pile`: containers first, then stockpiles allowed; bots ask `putmode`/`takemode`) and a folder, in `~/.haven-bot/areas.txt` (folders as `#folder` lines).
@@ -87,7 +88,7 @@ Not yet verified in game: `deposit` into containers and quality mode, any farmin
 ## Next steps (in the owner's order)
 1. Owner checks the new HUD in game: real minimap, menu grid, meters, buffs, calendar, hotbar and combat in their frames; minimap resize; button tooltips and hotkeys.
 2. Possibly: restyle fonts and text colors for labels and chat.
-3. Bot menu redesign à la Nurgling: categories with icon buttons, a running-bot gear with a stop button, drag bots onto the belt.
+3. Bot menu redesign à la Nurgling: done as the bot bar (categories, icons, running gear with stop); not verified in game. Still to do: drag bots onto the belt.
 4. Areas: the window (folders, role picker, put/take tags filled by dropping items) is done but not yet verified in game. Still to do: area names drawn on the ground.
 5. Per-crop farming bots: one shared engine plus a profile per crop from `CROPS.md`, using the area roles. Harvest by stage, clear weeds, collect byproducts to put-areas, plant via iact+sel with the best-quality seeds.
 

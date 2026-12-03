@@ -42,6 +42,8 @@ public class BotManager {
     public final Scheduler scheduler;
     private Thread thread = null;
     private String current = null;
+    /** The job running now, or null. */
+    public synchronized String currentjob() {return(running() ? current : null);}
     private volatile BotContext curctx = null;
     private volatile long stepstart = 0;
     private BotWindow wnd = null;

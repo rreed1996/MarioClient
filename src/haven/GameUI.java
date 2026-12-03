@@ -353,7 +353,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public final boolean themedhud = Theme.on;
     public final List<HudModule> hudmods = new ArrayList<>();
-    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat, hbelt2, hbelt3, hbeltinv;
+    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat, hbelt2, hbelt3, hbeltinv, hbots;
     private Coord chatdefsz;
     private Widget charbox;
 
@@ -402,6 +402,10 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	 * just above the hotbar, left end. */
 	hbeltinv = hudmod("beltinv", "Belt", false, 0.5, 1, m -> Coord.of(hbelt.c.x, hbelt.c.y - m.sz.y - gap));
 	hbeltinv.set(new BeltLine());
+	/* The bot bar (owner; like Nurgling's): a column of category buttons at
+	 * the left edge, middle. */
+	hbots = hudmod("bots", "Bots", false, 0, 0.5, m -> Coord.of(0, (sz.y - m.sz.y) / 2)).vertdefault(true);
+	hbots.set(new BotBar());
 	/* Chat: by default just above the hotbar, right of the minimap. */
 	chatdefsz = Coord.of(UI.scale(480), UI.scale(Math.max(111, Utils.getprefi("chatsize", 111))));
 	hchat = hudmod("chat", "Chat", false, 0, 1, m -> Coord.of(hmap.c.x + hmap.sz.x + gap, hbelt.c.y - m.sz.y - gap))
