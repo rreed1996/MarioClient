@@ -97,8 +97,17 @@ public class StoreBot extends Bot {
 		ctx.sleep(120);
 	    }
 	    ctx.sleep(400);
-	    if(ctx.freeslots(inv) == 0)
+	    int left = 0;
+	    for(WItem w : ctx.items(ctx.maininv()))
+		if(what.test(w)) left++;
+	    /* Full, or it took nothing (free squares but our items don't fit, or
+	     * it won't take them): don't come back to it this run. Without this
+	     * a container with a free square but no room kept being retried. */
+	    if((ctx.freeslots(inv) == 0) || (left >= todo.size())) {
 		full.add(c.id);
+		if(left >= todo.size())
+		    ctx.log("The container at %s took nothing; trying the next one", c.rc);
+	    }
 	    ctx.closewindow(inv);
 	    ctx.sleep(300);
 	}
