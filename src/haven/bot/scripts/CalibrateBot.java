@@ -5,14 +5,14 @@ import haven.bot.*;
 import java.util.*;
 
 /**
- * calibrate reset=yes/no
+ * calibrate reset=yes/no quick=yes/no
  *
  * Re-learns how full and not-full piles and containers look (FullLooks),
  * e.g. after a game update (owner). Visits every storage area (one with
- * Put or Take items, or the Storage, Overflow or Seed role), and opens one
- * pile or container of each kind and look found there: a pile is full at
- * x/x, a container when it has no free squares. Nothing is moved.
- * reset=yes (default) forgets everything learned first.
+ * Put or Take items, or the Storage, Overflow or Seed role), and opens
+ * every pile and container there (quick=yes: one per kind and look): a
+ * pile is full at x/x, a container when it has no free squares. Nothing
+ * is moved. reset=yes (default) forgets everything learned first.
  */
 public class CalibrateBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
@@ -20,6 +20,7 @@ public class CalibrateBot extends Bot {
 	    FullLooks.reset();
 	    ctx.log("Calibrate: forgot every learned look; checking again");
 	}
+	boolean quick = arg(args, "quick", "no").toLowerCase().startsWith("y");
 	Set<Integer> left = new LinkedHashSet<>();
 	for(Areas.Area a : ctx.areas.all()) {
 	    if(!a.put.isEmpty() || !a.take.isEmpty() || a.has("storage", null) || a.has("overflow", null) || a.has("seed", null))
@@ -45,11 +46,14 @@ public class CalibrateBot extends Bot {
 	    }
 	    while(true) {
 		ctx.check();
-		/* Nearest object of a kind and look not opened yet. */
+		/* Nearest object not opened yet (quick: of a kind and look not
+		 * opened yet). By default every one is opened: a look that shows
+		 * up on a full one and on one with room is then caught ("room"
+		 * wins), so a kind whose look doesn't really show fullness never
+		 * ends up trusted. */
 		List<Gob> todo = new ArrayList<>();
 		for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES).or(BotContext.named(StoreBot.DEFCONTAINERS))))) {
-		    String k = BotContext.resname(g) + "\t" + BotContext.marker(g);
-		    if((BotContext.resname(g) != null) && !done.contains(k))
+		    if((BotContext.resname(g) != null) && !done.contains(key(g, quick)))
 			todo.add(g);
 		}
 		Gob g = ctx.nearest(todo);
@@ -57,7 +61,7 @@ public class CalibrateBot extends Bot {
 		    break;
 		String res = BotContext.resname(g);
 		long mk = BotContext.marker(g);
-		done.add(res + "\t" + mk);
+		done.add(key(g, quick));
 		String nm = res.substring(res.lastIndexOf('/') + 1);
 		if(!ctx.approach(g, 1.5 * MCache.tilesz.x)) {
 			ctx.log("Calibrate: can't get to the %s at %s", nm, g.rc);
@@ -83,6 +87,10 @@ public class CalibrateBot extends Bot {
 	for(String s : sum)
 	    ctx.log("  %s", s);
 	ctx.log("Kinds not calibrated yet need one full and one not-full object seen; piles calibrate themselves when deposit makes a new one.");
+    }
+
+    private static String key(Gob g, boolean quick) {
+	return(quick ? (BotContext.resname(g) + "\t" + BotContext.marker(g)) : ("#" + g.id));
     }
 
     /** Opens container g, waits for its contents, and records its look: full with no free squares. */
