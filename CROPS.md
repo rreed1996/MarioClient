@@ -52,7 +52,9 @@ How Nurgling handles small stacks (from reading its `SeedCrop` quality mode): it
 2. Go to the area with the quality field.
 3. Harvest **every** harvestable plant in it.
 4. Put the harvest in the storage container **without mixing stacks**.
-5. Pick **at least 5** of the highest-quality seeds and plant them on **one** empty tile. Assumed meaning, to confirm: the best stack that has 5 or more.
+5. Pick **at least 5** of the highest-quality seeds and plant them on **one** empty tile.
+   - **Top stack too small (owner):** if the best stack has fewer than 5 seeds (e.g. 3), add it to the next-best stack that still has room. A stack holds at most 50, so a stub of 3 can only go onto a stack of 47 or fewer. Then plant from the combined stack.
+   - Why: stacking averages quality, so the combined stack comes out above the next-best stack's own quality, and seeds that couldn't plant a tile alone aren't wasted.
 6. Log out. The Scheduler repeats the run every 2-4 hours.
 
 Nurgling's whole quality run (one bot per crop, e.g. `FlaxFarmerQ`; read for ideas, no code taken):
