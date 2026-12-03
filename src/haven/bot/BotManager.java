@@ -455,7 +455,47 @@ public class BotManager {
      * :bot goto NAME           walk to a place or area
      * :bot record on|off
      * :bot sched every 60 JOB | sched daily 06:30 JOB | unsched ID
-     * :bot list */
+     * :bot list
+     * :bot near [TILES]        objects around the character: names and stages */
+    /**
+     * :bot near [TILES]: logs the objects within TILES tiles (default 2) of
+     * the character, nearest first, with their resource name and stage
+     * (first sprite-data number), and the item on the cursor if any; for
+     * finding a crop's plant name and stages (owner: white onions).
+     */
+    private void near(String rest) {
+	double r = 2;
+	try {
+	    if(!rest.trim().isEmpty())
+		r = Double.parseDouble(rest.trim());
+	} catch(NumberFormatException e) {
+	}
+	Gob pl = gui.map.player();
+	if(pl == null) {
+	    log("Not in the world yet");
+	    return;
+	}
+	List<Gob> near = new ArrayList<>();
+	synchronized(gui.ui.sess.glob.oc) {
+	    for(Gob g : gui.ui.sess.glob.oc) {
+		if((g != pl) && (g.rc.dist(pl.rc) <= r * MCache.tilesz.x))
+		    near.add(g);
+	    }
+	}
+	near.sort(Comparator.comparingDouble(g -> g.rc.dist(pl.rc)));
+	log(String.format("Within %s tiles: %d object(s)", (r == Math.floor(r)) ? Integer.toString((int)r) : Double.toString(r), near.size()));
+	for(Gob g : near.subList(0, Math.min(near.size(), 25))) {
+	    String res = BotContext.resname(g);
+	    log(String.format("  %s  stage/marker %d  (%.1f tiles away)", (res == null) ? "(still loading)" : res,
+			      BotContext.marker(g), g.rc.dist(pl.rc) / MCache.tilesz.x));
+	}
+	if(near.size() > 25)
+	    log("  ... and " + (near.size() - 25) + " more");
+	WItem h = gui.vhand;
+	if(h != null)
+	    log("Holding: " + BotContext.itemname(h));
+    }
+
     public void console(String[] args) {
 	String cmd = (args.length > 1) ? args[1] : "";
 	String rest = (args.length > 2) ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)) : "";
@@ -475,6 +515,7 @@ public class BotManager {
 		log("Scheduled " + scheduler.add(rest).describe());
 		break;
 	    case "unsched": scheduler.remove(Integer.parseInt(rest)); break;
+	    case "near": near(rest); break;
 	    case "list":
 		log("Bots: " + String.join(", ", registry.keySet()));
 		for(Areas.Area a : areas.all())
@@ -484,7 +525,7 @@ public class BotManager {
 		    log(e.describe());
 		break;
 	    default:
-		log("Usage: :bot [run JOB | stop | area N | areas | place N | goto N | record on|off | sched ... | list]");
+		log("Usage: :bot [run JOB | stop | area N | areas | place N | goto N | record on|off | sched ... | list | near [TILES]]");
 	    }
 	} catch(RuntimeException e) {
 	    log("Error: " + e.getMessage());
