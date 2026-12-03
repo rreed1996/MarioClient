@@ -4,16 +4,22 @@ import haven.*;
 import java.util.*;
 
 /**
- * Which containers can be told full from the outside, by their "marker"
- * (BotContext.marker: the sprite data number that also changes their look).
- *
- * Chests and cupboards use known bits (from Nurgling). For other kinds, e.g.
- * cabinets, the bot learns: when a container takes nothing, its kind and
- * marker are remembered as "looks full"; when it takes items, the marker it
- * had is remembered as "has room", which always wins. A container of that
- * kind showing a known full marker is skipped without opening, but only
- * once the kind has also been seen with room under a different marker
- * (so a look that never changes is never taken as "full").
+ * Which piles and containers can be told full from the outside, by their
+ * "marker" (BotContext.marker: the sprite data number that also changes
+ * their look). Learned while the bots run, for every kind, so new kinds and
+ * game updates are picked up without code changes:
+ *  - whenever a bot opens one, the look it had is remembered as "full" (a
+ *    pile at count = capacity, a container that took nothing) or "room" (it
+ *    took items); "room" always wins;
+ *  - a learned "full" look is trusted only once the same kind has also been
+ *    seen with room under a different look, so a kind that looks the same
+ *    full or empty is never skipped;
+ *  - known looks (pile marker 31, chest/cupboard bits from Nurgling) are only
+ *    a first guess until the bot has seen that look itself, and are dropped
+ *    as soon as one turns out to have room;
+ *  - each look that would be skipped is re-checked once per client start
+ *    (verify/checked), by opening one such object when nothing else is
+ *    left, so a stale "full" can't hide room for ever.
  *
  * Shared by all characters, in ~/.haven-bot/fulllooks.txt:
  *   full|room<TAB>resource<TAB>marker
@@ -21,6 +27,8 @@ import java.util.*;
 public class FullLooks {
     private static final String FILE = "fulllooks.txt";
     private static final Set<String> full = new HashSet<>(), room = new HashSet<>();
+    /* Looks seen this client run (by opening an object that had it). */
+    private static final Set<String> seen = new HashSet<>();
     private static boolean loaded = false;
 
     private static synchronized void load() {
@@ -48,51 +56,65 @@ public class FullLooks {
 	Store.write(FILE, out);
     }
 
-    /** Remember that this kind of container showing this marker was full. */
+    private static String key(Gob g) {
+	String res = BotContext.resname(g);
+	long m = BotContext.marker(g);
+	return(((res == null) || (m < 0)) ? null : (res + "\t" + m));
+    }
+
+    /** Remember that this kind showing this marker was full. */
     public static synchronized void learnfull(String res, long marker) {
 	if((res == null) || (marker < 0))
 	    return;
 	load();
 	String k = res + "\t" + marker;
+	seen.add(k);
 	if(!room.contains(k) && full.add(k))
 	    save();
     }
 
-    /** Remember that this kind of container showing this marker had room. */
+    /** Remember that this kind showing this marker had room. */
     public static synchronized void learnroom(String res, long marker) {
 	if((res == null) || (marker < 0))
 	    return;
 	load();
 	String k = res + "\t" + marker;
+	seen.add(k);
 	boolean ch = room.add(k);
 	ch |= full.remove(k);
 	if(ch)
 	    save();
     }
 
-    /** Does container g look full (known bits for chests and cupboards, else learned)? */
-    public static boolean looksfull(Gob g) {
-	if(BotContext.containerfull(g))
-	    return(true);
-	String res = BotContext.resname(g);
-	long m = BotContext.marker(g);
-	if((res == null) || (m < 0))
+    /** Known looks, a first guess only (see the class comment). */
+    private static boolean guess(Gob g) {
+	return(BotContext.pilefull(g) || BotContext.containerfull(g));
+    }
+
+    /** Does g look full (and may be skipped without opening)? */
+    public static synchronized boolean looksfull(Gob g) {
+	String k = key(g);
+	if(k == null)
 	    return(false);
-	synchronized(FullLooks.class) {
-	    load();
-	    String k = res + "\t" + m;
-	    if(!full.contains(k) || room.contains(k))
-		return(false);
-	    /* Trust it only once this kind has also been seen with room under a
-	     * different marker: proof that its look really changes when full.
-	     * Otherwise a kind that looks the same full or empty would have every
-	     * one of its containers skipped after the first full one. */
-	    String pre = res + "\t";
+	load();
+	if(room.contains(k))
+	    return(false);
+	if(full.contains(k)) {
+	    String pre = k.substring(0, k.indexOf('\t') + 1);
 	    for(String r : room) {
 		if(r.startsWith(pre))
 		    return(true);
 	    }
-	    return(false);
 	}
+	return(guess(g));
+    }
+
+    /**
+     * g looks full, but its look hasn't been seen this client run: worth
+     * opening one such object once to make sure, when nothing else is left.
+     */
+    public static synchronized boolean unchecked(Gob g) {
+	String k = key(g);
+	return((k != null) && looksfull(g) && !seen.contains(k));
     }
 }

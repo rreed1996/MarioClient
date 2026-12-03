@@ -75,12 +75,19 @@ public class Stockpiles {
 	    }
 	    if(!fullnoted) {
 		fullnoted = true;
-		List<Gob> fulls = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(BotContext::pilefull));
+		List<Gob> fulls = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(FullLooks::looksfull));
 		if(!fulls.isEmpty())
-		    ctx.note("Skipping %d pile(s) that look full (marker 31) without walking over", fulls.size());
+		    ctx.note("Skipping %d pile(s) that look full without walking over", fulls.size());
 	    }
-	    /* Full piles (they look it: marker 31) are skipped without walking over. */
-	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !BotContext.pilefull(g)));
+	    /* Piles that look full (learned, see FullLooks) are skipped without
+	     * walking over; each such look is re-checked once per client start
+	     * before making new piles. */
+	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !FullLooks.looksfull(g)));
+	    if(piles.isEmpty()) {
+		piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && FullLooks.unchecked(g)));
+		if(!piles.isEmpty())
+		    ctx.note("All piles look full; checking one to make sure the look still means full");
+	    }
 	    Gob p = ctx.nearest(piles);
 	    if(p != null) {
 		if(!fill(p, todo))
@@ -137,7 +144,10 @@ public class Stockpiles {
 	    ctx.log("Stockpiles: can't get next to the pile at %s", p.rc);
 	    return(false);
 	}
-	ctx.note("Filling the pile at %s", p.rc);
+	/* Its look before we touch it, to learn what full and not-full look like. */
+	String prn = BotContext.resname(p);
+	long pmk = BotContext.marker(p);
+	ctx.note("Filling the pile at %s (marker %d)", p.rc, pmk);
 	ISBox box = openwnd(p);
 	if(box == null) {
 	    ctx.log("Stockpiles: the pile at %s didn't open", p.rc);
@@ -146,6 +156,12 @@ public class Stockpiles {
 	ctx.waitfor(() -> resname(box) != null, 2000);
 	String kind = resname(box);
 	int start = box.count;
+	if(box.capacity > 0) {
+	    if(box.count >= box.capacity)
+		FullLooks.learnfull(prn, pmk);
+	    else
+		FullLooks.learnroom(prn, pmk);
+	}
 	if((box.capacity > 0) && (box.capacity - box.count <= 0)) {
 	    ctx.closewindow(box);
 	    return(false);

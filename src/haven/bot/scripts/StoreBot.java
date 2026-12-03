@@ -75,15 +75,20 @@ public class StoreBot extends Bot {
 		return(0);
 	    if(order != null)
 		todo.sort(order);
-	    /* Containers that look full from outside (known for chests and
-	     * cupboards, learned for other kinds, see FullLooks) are skipped
-	     * without opening. */
+	    /* Containers that look full from outside (learned, see FullLooks)
+	     * are skipped without opening, except that each such look is
+	     * re-checked once per client start when nothing else is left. */
 	    if(full.isEmpty()) {
 		int lf = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(FullLooks::looksfull)).size();
 		if(lf > 0)
 		    ctx.note("Skipping %d container(s) that look full without opening them", lf);
 	    }
 	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id) && !FullLooks.looksfull(g)));
+	    if(cands.isEmpty()) {
+		cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id) && FullLooks.unchecked(g)));
+		if(!cands.isEmpty())
+		    ctx.note("All containers look full; opening one to make sure the look still means full");
+	    }
 	    Gob c = ctx.nearest(cands);
 	    if(c == null)
 		return(todo.size());
