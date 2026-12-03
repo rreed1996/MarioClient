@@ -483,6 +483,13 @@ public class OptWnd extends Window {
 			a = val;
 		    }
 		}, prev.pos("bl").adds(0, 5));
+	    prev = add(new Button(UI.scale(200), "Edit HUD layout (Ctrl+Shift+H)", false).action(() -> {
+			GameUI gui = getparent(GameUI.class);
+			if(gui != null)
+			    gui.edithud(true);
+			else
+			    error("Log in first to edit the HUD layout.");
+		}), prev.pos("bl").adds(0, 5));
 	    prev = add(new Label("Object fine-placement granularity"), prev.pos("bl").adds(0, 5));
 	    {
 		Label pos = add(new Label("Position"), prev.pos("bl").adds(5, 2));

@@ -31,6 +31,7 @@ import java.util.function.*;
 import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.awt.image.WritableRaster;
+import java.awt.image.BufferedImage;
 import haven.render.Location;
 import static haven.Inventory.invsq;
 import static haven.PType.*;
@@ -288,6 +289,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	ulpanel = add(new Hidepanel("gui-ul", null, new Coord(-1, -1)));
 	umpanel = add(new Hidepanel("gui-um", null, new Coord( 0, -1)));
 	urpanel = add(new Hidepanel("gui-ur", null, new Coord( 1, -1)));
+	if(themedhud) {
+	    minimapc = Coord.z;
+	    menugridc = Coord.z;
+	    buildhud();
+	} else {
 	mapmenupanel.add(new MapMenu(), 0, 0);
 	blpanel.add(new Img(Resource.loadtex("gfx/hud/blframe")), 0, 0);
 	minimapc = new Coord(UI.scale(4), UI.scale(34));
@@ -302,6 +308,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	buffs = ulpanel.add(new Bufflist(), portrait.c.x + portrait.sz.x + UI.scale(10), portrait.c.y + ((IMeter.fsz.y + UI.scale(2)) * 2) + UI.scale(5 - 2));
 	ulpanel.add(new Button(portrait.sz.x, "Bots", () -> haven.bot.BotManager.get(this).openwindow()), portrait.c.x, portrait.c.y + portrait.sz.y + UI.scale(5));
 	umpanel.add(new Cal(), Coord.z);
+	}
 	syslog = chat.add(new ChatUI.Log("System"));
 	opts = add(new OptWnd());
 	opts.hide();
@@ -319,6 +326,265 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	super.attached();
 	haven.bot.BotManager.get(this); /* starts the bot scheduler */
     }
+
+    /* ---------------------------------------------------------------- */
+    /* MarioClient movable HUD (used when the UI theme is on)            */
+    /* ---------------------------------------------------------------- */
+
+    public final boolean themedhud = Theme.on;
+    public final List<HudModule> hudmods = new ArrayList<>();
+    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight;
+    private Widget charbox;
+
+    private HudModule hudmod(String id, String title, boolean framed, double fx, double fy,
+			     java.util.function.Function<HudModule, Coord> defpos) {
+	HudModule m = add(new HudModule(id, title, framed, fx, fy));
+	m.defpos = defpos;
+	hudmods.add(m);
+	return(m);
+    }
+
+    private void buildhud() {
+	HudModule.editing = false;
+	int gap = UI.scale(4);
+	hmap = hudmod("minimap", "Minimap", true, 0, 1, m -> Coord.of(0, sz.y - m.sz.y))
+	    .resizable(UI.scale(Coord.of(100, 100)), UI.scale(Coord.of(700, 700)));
+	hmapbtn = hudmod("mapbuttons", "Map buttons", true, 0, 1, m -> nextto(m, hmap, gap, false));
+	hmapbtn.set(new MapBar());
+	hmenu = hudmod("menugrid", "Action menu", true, 1, 1, m -> sz.sub(m.sz));
+	hmainbtn = hudmod("mainbuttons", "Main buttons", true, 1, 1, m -> nextto(m, hmenu, gap, true));
+	hmainbtn.set(new MainBar());
+	hchar = hudmod("character", "Character", false, 0, 0, m -> Coord.z);
+	charbox = new Widget(Coord.z);
+	portrait = charbox.add(Frame.with(new Avaview(Avaview.dasz, plid, "avacam"), false), UI.scale(10, 10));
+	charbox.add(new Button(portrait.sz.x, "Bots", () -> haven.bot.BotManager.get(this).openwindow()), portrait.c.x, portrait.c.y + portrait.sz.y + UI.scale(5));
+	charbox.pack();
+	hchar.set(charbox);
+	hbuffs = hudmod("buffs", "Buffs", false, 0, 0, m -> Coord.of(hchar.c.x + portrait.c.x + portrait.sz.x + UI.scale(10),
+								   hchar.c.y + portrait.c.y + ((IMeter.fsz.y + UI.scale(2)) * 2) + UI.scale(3)));
+	buffs = hbuffs.set(new Bufflist());
+	hcal = hudmod("calendar", "Calendar", false, 0.5, 0, m -> Coord.of((sz.x - m.sz.x) / 2, 0));
+	hcal.set(new Cal());
+	hfight = hudmod("fight", "Combat", false, 1, 0, m -> Coord.of(sz.x - m.sz.x, 0));
+	hbelt = hudmod("belt", "Hotbar", false, 0.5, 1, m -> Coord.of(blpw + UI.scale(10), sz.y - m.sz.y - UI.scale(5)));
+	hbelt.set(beltwdg);
+    }
+
+    /**
+     * Default spot for module m attached to module to: just above it
+     * (below if there is no room above), aligned to its left edge, or to
+     * its right edge if right is set.
+     */
+    private static Coord nextto(HudModule m, HudModule to, int gap, boolean right) {
+	int x = right ? (to.c.x + to.sz.x - m.sz.x) : to.c.x;
+	int y = to.c.y - m.sz.y - gap;
+	if(y < 0)
+	    y = to.c.y + to.sz.y + gap;
+	return(Coord.of(x, y));
+    }
+
+    private void setbelt(Belt nb) {
+	if(themedhud) {
+	    beltwdg = hbelt.set(nb);
+	} else {
+	    beltwdg.destroy();
+	    beltwdg = add(nb);
+	}
+	resize(sz);
+    }
+
+    /** Enters/leaves HUD edit mode (drag modules around, resize the minimap). */
+    private HudEditWnd hudedit = null;
+    public void edithud(boolean on) {
+	if(!themedhud) {
+	    error("The movable HUD needs the MarioClient UI theme (Options > Interface settings).");
+	    return;
+	}
+	HudModule.editing = on;
+	if(on) {
+	    for(HudModule m : hudmods) {
+		m.show();
+		m.raise();
+	    }
+	    if((hudedit == null) || (hudedit.parent == null))
+		hudedit = add(new HudEditWnd(), Utils.getprefc("wndc-hudedit", UI.scale(300, 120)));
+	    hudedit.raise();
+	} else if(hudedit != null) {
+	    Utils.setprefc("wndc-hudedit", hudedit.c);
+	    hudedit.reqdestroy();
+	    hudedit = null;
+	}
+    }
+
+    public void resethud() {
+	for(HudModule m : hudmods)
+	    m.reset((m == hmap) ? UI.scale(new Coord(133, 133)) : null);
+    }
+
+    private class HudEditWnd extends Window {
+	HudEditWnd() {
+	    super(Coord.z, "Edit HUD", true);
+	    Widget prev = add(new Label("Drag HUD pieces to move them; they snap to screen edges."), 0, 0);
+	    prev = add(new Label("Drag the minimap's bottom-right corner to resize it."), prev.pos("bl").adds(0, 2));
+	    prev = add(new Label("Positions adapt to any screen size."), prev.pos("bl").adds(0, 2));
+	    Widget r = add(new Button(UI.scale(120), "Reset all", () -> resethud()), prev.pos("bl").adds(0, 10));
+	    add(new Button(UI.scale(120), "Done", () -> edithud(false)), r.pos("ur").adds(UI.scale(10), 0));
+	    pack();
+	}
+	public void wdgmsg(Widget sender, String msg, Object... args) {
+	    if((sender == this) && (msg == "close")) {
+		edithud(false);
+		return;
+	    }
+	    super.wdgmsg(sender, msg, args);
+	}
+    }
+
+    /** Cuts a HUD button's images down to the visible icon (they come padded to the old cluster layout). */
+    private static TexI[] cropicons(String base, String... sfx) {
+	BufferedImage[] imgs = new BufferedImage[sfx.length];
+	int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = -1, y1 = -1;
+	for(int i = 0; i < sfx.length; i++) {
+	    imgs[i] = Resource.loadsimg(base + sfx[i]);
+	    BufferedImage im = imgs[i];
+	    for(int y = 0; y < im.getHeight(); y++) {
+		for(int x = 0; x < im.getWidth(); x++) {
+		    if(((im.getRGB(x, y) >>> 24) & 0xff) > 16) {
+			x0 = Math.min(x0, x); y0 = Math.min(y0, y);
+			x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+		    }
+		}
+	    }
+	}
+	TexI[] ret = new TexI[sfx.length];
+	for(int i = 0; i < sfx.length; i++) {
+	    BufferedImage im = imgs[i];
+	    if(x1 < 0) {
+		ret[i] = new TexI(im);
+		continue;
+	    }
+	    int w = Math.min(x1 + 1, im.getWidth()) - x0, h = Math.min(y1 + 1, im.getHeight()) - y0;
+	    BufferedImage c = new BufferedImage(Math.max(1, w), Math.max(1, h), BufferedImage.TYPE_INT_ARGB);
+	    c.getGraphics().drawImage(im, -x0, -y0, null);
+	    ret[i] = new TexI(c);
+	}
+	return(ret);
+    }
+
+    /**
+     * Square steel button images with an icon fitted inside: states are
+     * {up, down/on, hover, hover-on}. icons are the icon images per state.
+     */
+    private static BufferedImage[] squarebtns(TexI[] icons) {
+	int s = UI.scale(30), in = s - UI.scale(6);
+	BufferedImage[] ret = new BufferedImage[icons.length];
+	for(int i = 0; i < icons.length; i++) {
+	    boolean on = (i == 1) || (i == 3), hov = (i >= 2);
+	    BufferedImage plate = on ?
+		Theme.plate(s, s, hov ? Theme.CTRLHI : Theme.CTRL, Theme.CTRLDN, Color.WHITE) :
+		Theme.plate(s, s, hov ? Theme.CTRLHI : Theme.CTRL, Theme.CTRLLO, hov ? Theme.EDGEHI : Theme.EDGE);
+	    java.awt.Graphics2D g = plate.createGraphics();
+	    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+	    g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+	    BufferedImage ic = icons[i].back;
+	    double sc = Math.min((double)in / ic.getWidth(), (double)in / ic.getHeight());
+	    int w = (int)Math.round(ic.getWidth() * sc), h = (int)Math.round(ic.getHeight() * sc);
+	    int o = on ? 1 : 0;
+	    g.drawImage(ic, (s - w) / 2 + o, (s - h) / 2 + o, w, h, null);
+	    g.dispose();
+	    ret[i] = plate;
+	}
+	return(ret);
+    }
+
+    public static class HudCheck extends ICheckBox {
+	public HudCheck(String base, KeyBinding gkey, String tooltip) {
+	    this(squarebtns(cropicons("gfx/hud/" + base, "", "-d", "-h", "-dh")), gkey, tooltip);
+	}
+	private HudCheck(BufferedImage[] t, KeyBinding gkey, String tooltip) {
+	    super(new TexI(t[0]), new TexI(t[1]), new TexI(t[2]), new TexI(t[3]));
+	    if(gkey != null)
+		setgkey(gkey);
+	    settip(tooltip);
+	}
+    }
+
+    /** A straight row of HUD buttons. */
+    public static class HudRow extends Widget {
+	public HudRow() {super(Coord.z);}
+	public <T extends Widget> T push(T w) {
+	    int x = (child == null) ? 0 : (lchild.c.x + lchild.sz.x + UI.scale(3));
+	    add(w, Coord.of(x, 0));
+	    int h = 0;
+	    for(Widget ch = child; ch != null; ch = ch.next)
+		h = Math.max(h, ch.sz.y);
+	    for(Widget ch = child; ch != null; ch = ch.next)
+		ch.c = Coord.of(ch.c.x, (h - ch.sz.y) / 2);
+	    pack();
+	    return(w);
+	}
+    }
+
+    public class MainBar extends HudRow {
+	public MainBar() {
+	    push(new HudCheck("rbtn-inv", kb_inv, "Inventory")).state(() -> wndstate(invwnd)).click(() -> togglewnd(invwnd));
+	    push(new HudCheck("rbtn-equ", kb_equ, "Equipment")).state(() -> wndstate(equwnd)).click(() -> togglewnd(equwnd));
+	    push(new HudCheck("rbtn-chr", kb_chr, "Character Sheet")).state(() -> wndstate(chrwdg)).click(() -> togglewnd(chrwdg));
+	    push(new HudCheck("rbtn-bud", kb_bud, "Kith & Kin")).state(() -> wndstate(zerg)).click(() -> togglewnd(zerg));
+	    push(new HudCheck("rbtn-opt", kb_opt, "Options")).state(() -> wndstate(opts)).click(() -> togglewnd(opts));
+	    BufferedImage[] s = squarebtns(cropicons("gfx/hud/csearch", "", "-d", "-h", "-h"));
+	    IButton srch = push(new IButton(s[0], s[1], s[2]) {
+		    public void click() {
+			if(srchwnd == null)
+			    return;
+			if(srchwnd.visible() && !srchwnd.hasfocus)
+			    this.setfocus(srchwnd);
+			else
+			    togglewnd(srchwnd);
+		    }
+		});
+	    srch.setgkey(kb_srch);
+	    srch.settip("Search actions...");
+	}
+    }
+
+    public class MapBar extends HudRow {
+	private void toggleol(String tag, boolean a) {
+	    if(map != null) {
+		if(a)
+		    map.enol(tag);
+		else
+		    map.disol(tag);
+	    }
+	}
+
+	public MapBar() {
+	    push(new HudCheck("lbtn-claim", kb_claim, "Display personal claims")).changed(a -> toggleol("cplot", a));
+	    push(new HudCheck("lbtn-vil", kb_vil, "Display village claims")).changed(a -> toggleol("vlg", a));
+	    push(new HudCheck("lbtn-rlm", kb_rlm, "Display provinces")).changed(a -> toggleol("prov", a));
+	    push(new HudCheck("lbtn-map", kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
+		    togglewnd(mapfile);
+		    if(mapfile != null)
+			Utils.setprefb("wndvis-map", mapfile.visible());
+		});
+	    push(new HudCheck("lbtn-ico", kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
+		    if(iconconf == null)
+			return;
+		    if(iconwnd == null) {
+			iconwnd = new GobIcon.SettingsWindow(iconconf).reqclose(() -> {
+			    if(iconwnd != null)
+				iconwnd.reqdestroy();
+			    iconwnd = null;
+			});
+			fitwdg(GameUI.this.add(iconwnd, Utils.getprefc("wndc-icon", new Coord(200, 200))));
+		    } else {
+			iconwnd.reqclose();
+		    }
+		});
+	}
+    }
+
+    public static final KeyBinding kb_hudedit = KeyBinding.get("hud-edit", KeyMatch.forcode(KeyEvent.VK_H, KeyMatch.C | KeyMatch.S));
 
     public static final KeyBinding kb_srch = KeyBinding.get("scm-srch", KeyMatch.forchar('Z', KeyMatch.C));
     private void menubuttons(Widget bg) {
@@ -939,8 +1205,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		     * existing mapfile with a new one is better. */
 		    throw(new RuntimeException("failed to load mapfile", e));
 		}
-		mmap = blpanel.add(new CornerMap(UI.scale(new Coord(133, 133)), file), minimapc);
-		mmap.lower();
+		if(themedhud) {
+		    mmap = hmap.set(new CornerMap(hmap.savedsize(UI.scale(new Coord(133, 133))), file));
+		} else {
+		    mmap = blpanel.add(new CornerMap(UI.scale(new Coord(133, 133)), file), minimapc);
+		    mmap.lower();
+		}
 		mapfile = new MapWnd(file, map, Utils.getprefc("wndsz-map", UI.scale(new Coord(700, 500))), "Map");
 		mapfile.reqclose(() -> {
 		    Utils.setprefb("wndvis-map", false);
@@ -950,11 +1220,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		add(mapfile, Utils.getprefc("wndc-map", new Coord(50, 50)));
 	    }
 	} else if(place == "menu") {
-	    menu = (MenuGrid)brpanel.add(child, menugridc);
+	    menu = (MenuGrid)(themedhud ? hmenu.set(child) : brpanel.add(child, menugridc));
 	    fitwdg(srchwnd = GameUI.this.add(new MenuSearch.Main(menu), Utils.getprefc("wndc-srch", UI.scale(200, 200))));
 	    srchwnd.reqclose(srchwnd::hide).hide();
 	} else if(place == "fight") {
-	    fv = urpanel.add((Fightview)child, 0, 0);
+	    fv = themedhud ? hfight.set((Fightview)child) : urpanel.add((Fightview)child, 0, 0);
 	} else if(place == "fsess") {
 	    add(child, Coord.z);
 	} else if(place == "inv") {
@@ -1021,7 +1291,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	} else if(place == "meter") {
 	    int x = (meters.size() % 3) * (IMeter.fsz.x + UI.scale(5));
 	    int y = (meters.size() / 3) * (IMeter.fsz.y + UI.scale(2));
-	    ulpanel.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
+	    if(themedhud) {
+		charbox.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
+		charbox.pack();
+	    } else {
+		ulpanel.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
+	    }
 	    meters.add(child);
 	} else if(place == "buff") {
 	    buffs.addchild(child);
@@ -1194,12 +1469,13 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     }
 
     public void draw(GOut g) {
-	beltwdg.c = new Coord(chat.c.x, Math.min(chat.c.y - beltwdg.sz.y, sz.y - beltwdg.sz.y));
+	if(!themedhud)
+	    beltwdg.c = new Coord(chat.c.x, Math.min(chat.c.y - beltwdg.sz.y, sz.y - beltwdg.sz.y));
 	super.draw(g);
 	int by = sz.y;
 	if(chat.visible())
 	    by = Math.min(by, chat.c.y);
-	if(beltwdg.visible())
+	if(beltwdg.visible() && !themedhud)
 	    by = Math.min(by, beltwdg.c.y);
 	if(cmdline != null) {
 	    drawcmd(g, new Coord(blpw + UI.scale(10), by -= UI.scale(20)));
@@ -1590,6 +1866,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	} else if(kb_bot.key().match(ev)) {
 	    haven.bot.BotManager.get(this).openwindow();
 	    return(true);
+	} else if(kb_hudedit.key().match(ev)) {
+	    edithud(!HudModule.editing);
+	    return(true);
 	} else if(kb_shoot.key().match(ev) && (Screenshooter.screenurl.get() != null)) {
 	    Screenshooter.take(this, Screenshooter.screenurl.get());
 	    return(true);
@@ -1625,6 +1904,10 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     private int uimode = 1;
     public void toggleui(int mode) {
 	Hidepanel[] panels = {blpanel, brpanel, ulpanel, umpanel, urpanel, menupanel, mapmenupanel};
+	if(themedhud) {
+	    for(HudModule m : hudmods)
+		m.hudshow(mode != 2);
+	}
 	switch(uimode = mode) {
 	case 0:
 	    for(Hidepanel p : panels)
@@ -1660,7 +1943,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    map.resize(sz);
 	if(prog != null)
 	    prog.move(sz.sub(prog.sz).mul(0.5, 0.35));
-	beltwdg.c = new Coord(blpw + UI.scale(10), sz.y - beltwdg.sz.y - UI.scale(5));
+	if(!themedhud)
+	    beltwdg.c = new Coord(blpw + UI.scale(10), sz.y - beltwdg.sz.y - UI.scale(5));
     }
     
     public void presize() {
@@ -1847,13 +2131,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     
     {
 	String val = Utils.getpref("belttype", "n");
-	if(val.equals("n")) {
-	    beltwdg = add(new NKeyBelt());
-	} else if(val.equals("f")) {
-	    beltwdg = add(new FKeyBelt());
-	} else {
-	    beltwdg = add(new NKeyBelt());
-	}
+	Belt nb = val.equals("f") ? new FKeyBelt() : new NKeyBelt();
+	beltwdg = Theme.on ? nb : add(nb);
     }
     
     private Map<String, Console.Command> cmdmap = new TreeMap<String, Console.Command>();
@@ -1869,16 +2148,20 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	});
 	cmdmap.put("belt", (cons, args) -> {
 	    if(args[1].equals("f")) {
-		beltwdg.destroy();
-		beltwdg = add(new FKeyBelt());
+		setbelt(new FKeyBelt());
 		Utils.setpref("belttype", "f");
 		resize(sz);
 	    } else if(args[1].equals("n")) {
-		beltwdg.destroy();
-		beltwdg = add(new NKeyBelt());
+		setbelt(new NKeyBelt());
 		Utils.setpref("belttype", "n");
 		resize(sz);
 	    }
+	});
+	cmdmap.put("hud", (cons, args) -> {
+	    if((args.length > 1) && args[1].equals("reset"))
+		resethud();
+	    else
+		edithud(!HudModule.editing);
 	});
 	cmdmap.put("bot", (cons, args) -> {
 	    haven.bot.BotManager.get(this).console(args);

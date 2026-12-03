@@ -13,6 +13,29 @@
 
    Apache Ant is downloaded automatically into `tools\` if you don't have it. If the update or build fails, the updater launches your previous build instead.
 
+# Interface
+
+**Theme.** A black and steel-grey theme covers the parts of the UI drawn in code: windows, buttons, text fields, checkboxes and sliders. The HUD artwork is recolored to steel to match. To switch back to the stock look, untick **Options → Interface settings → "MarioClient UI theme"** and restart.
+
+**Movable HUD.** With the theme on, the HUD is a set of straight steel modules you can rearrange:
+- minimap
+- map buttons
+- action menu
+- main buttons
+- character portrait and meters
+- buffs
+- calendar
+- hotbar
+- combat view
+
+How to rearrange them:
+- Open edit mode with **Ctrl+Shift+H**, the **Edit HUD** button in the bot menu, Options → Interface settings, or `:hud`.
+- Drag any module to move it. Modules snap to the screen edges.
+- Drag the minimap's bottom-right corner to resize it.
+- **Reset all** restores the default layout.
+
+**Saved layout.** Positions are saved as fractions of the screen, not pixels, so the layout adapts when you move to a monitor with another resolution. A module in the top-right corner stays in the top-right corner. The map buttons and main buttons stay attached to the minimap and action menu until you move them yourself.
+
 # Bot framework
 
 Bot code lives in `src/haven/bot/`. Scripts are in `src/haven/bot/scripts/`.

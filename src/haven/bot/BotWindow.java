@@ -59,6 +59,7 @@ public class BotWindow extends Window {
 	y += UI.scale(30);
 
 	add(new Button(UI.scale(160), "Areas...", mgr::openareas), 0, y);
+	add(new Button(UI.scale(160), "Edit HUD", () -> mgr.gui.edithud(true)), UI.scale(170), y);
 	y += UI.scale(28);
 	add(new Label("Places (name):"), 0, y);
 	y += UI.scale(16);

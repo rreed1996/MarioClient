@@ -366,6 +366,15 @@ public class Bootstrap implements UI.Receiver, UI.Runner {
     public UI.Runner run(UI ui) throws InterruptedException {
 	ui.setreceiver(this);
 	ui.newwidgetp(1, ($1, $2) -> new LoginScreen(confname), 0, new Object[] {Coord.z});
+	/* Developer hook for UI previews: -Dhaven.devhook=CLASS calls CLASS.install(UI). Unused in normal play. */
+	String devhook = System.getProperty("haven.devhook");
+	if(devhook != null) {
+	    try {
+		Class.forName(devhook).getMethod("install", UI.class).invoke(null, ui);
+	    } catch(Exception e) {
+		e.printStackTrace();
+	    }
+	}
 	Session sess;
 	while(true) {
 	    Connector c = initauth();
