@@ -47,7 +47,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 - Hiding: `Gob` skips the model of objects in the ticked categories (houses, walls/fences/gates, trees, bushes, boulders; by resource folder) and `GobView.sweep` re-applies it twice a second. Objects without a collision shape are never hidden.
 
 **Bots** are in `src/haven/bot/`. See `BOT.md` for usage.
-- `BotManager`: jobs, watchdog, scheduler, recorder; `:bot` console command.
+- `BotManager`: jobs, watchdog, scheduler, recorder; `:bot` console command. `log()` (chat) and `note()` (quiet progress steps, `BotContext.note`) both feed the bot menu's "Now:" line, its "Copy log" button (last 200 lines) and `~/.haven-bot/botlog.txt` (capped at 512 KB). Walker, Navigator, StoreBot, Stockpiles, Barrels and DepositBot note their steps.
 - `BotWindow`: the bot menu. `AreaWindow`: the areas manager, laid out like Nurgling's: icon buttons and search on top; area list (folders, drag-to-folder, eye and delete per row) and roles list on the left; name/folder/color/crop and side-by-side Take and Put item panels (drop items, shown as icons) on the right.
 - `BotContext`: the API scripts use.
 - `Locator`: persistent locations as grid ID + offset, resolved through the minimap's `MapFile.gridinfo`.

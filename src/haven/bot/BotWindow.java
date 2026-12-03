@@ -28,7 +28,7 @@ public class BotWindow extends Window {
     }
 
     private final BotManager mgr;
-    private final Label status, zonelbl, placelbl, routelbl;
+    private final Label status, activity, zonelbl, placelbl, routelbl;
     private final TextEntry job, name, sched;
     private final Button rec;
     private Widget schedrows;
@@ -44,7 +44,20 @@ public class BotWindow extends Window {
 
 	status = add(new Label("Idle"), 0, y);
 	add(new Button(bw, "Stop", mgr::stop), W - bw, y);
-	y += UI.scale(26);
+	y += UI.scale(24);
+	/* What the bot is doing right now, and the recent log to paste for troubleshooting. */
+	activity = add(new Label(""), 0, y + UI.scale(3));
+	activity.setcolor(Theme.TEXTDIM);
+	add(new Button(bw, "Copy log", () -> {
+		    try {
+			java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+			    .setContents(new java.awt.datatransfer.StringSelection(mgr.recentlog()), null);
+			mgr.gui.ui.msg("Bot log copied: paste it into a message (also in .haven-bot\\botlog.txt)");
+		    } catch(Exception e) {
+			mgr.gui.ui.msg("Could not copy the log; it is in .haven-bot\\botlog.txt");
+		    }
+		}), W - bw, y).settip("Copy the recent bot log (last 200 lines) to the clipboard");
+	y += UI.scale(28);
 
 	add(new Label("Run a job:"), 0, y);
 	y += UI.scale(16);
@@ -146,6 +159,9 @@ public class BotWindow extends Window {
 	    return;
 	lastupd = 0;
 	status.settext(trunc(mgr.status(), 40));
+	String act = mgr.activity();
+	activity.settext((act == null) ? "" : trunc("Now: " + act, 46));
+	activity.settip((act == null) ? null : act);
 	StringBuilder zb = new StringBuilder();
 	for(Areas.Area a : mgr.areas.all())
 	    zb.append((zb.length() > 0) ? ", " : "").append(a.name);

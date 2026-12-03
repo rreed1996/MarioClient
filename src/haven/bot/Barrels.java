@@ -90,6 +90,7 @@ public class Barrels {
 		nowhere.add(kind);
 		continue;
 	    }
+	    ctx.note("Pouring %s into the barrel at %s", kind, b.rc);
 	    if(!ctx.approach(b, 1.5 * MCache.tilesz.x)) {
 		refused.add(b.id + " " + kind);
 		continue;

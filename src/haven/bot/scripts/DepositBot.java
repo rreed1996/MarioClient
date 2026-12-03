@@ -118,6 +118,7 @@ public class DepositBot extends Bot {
 	    Set<String> names = byarea.get(a.id);
 	    Area tiles;
 	    try {
+		ctx.note("Going to %s", a.name);
 		tiles = ctx.arrive(a);
 	    } catch(RuntimeException e) {
 		ctx.log("Can't reach %s: %s", a.name, e.getMessage());
@@ -212,6 +213,7 @@ public class DepositBot extends Bot {
 		ovl.remove(a.id);
 		Area tiles;
 		try {
+		    ctx.note("Going to overflow area %s", a.name);
 		    tiles = ctx.arrive(a);
 		} catch(RuntimeException e) {
 		    ctx.log("Can't reach overflow area %s: %s", a.name, e.getMessage());

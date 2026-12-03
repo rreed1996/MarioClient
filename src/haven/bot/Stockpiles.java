@@ -121,6 +121,7 @@ public class Stockpiles {
 	    ctx.log("Stockpiles: can't get next to the pile at %s", p.rc);
 	    return(false);
 	}
+	ctx.note("Filling the pile at %s", p.rc);
 	ISBox box = openwnd(p);
 	if(box == null) {
 	    ctx.log("Stockpiles: the pile at %s didn't open", p.rc);
@@ -319,6 +320,7 @@ public class Stockpiles {
     private boolean newpile(WItem w) {
 	if(ctx.holding())
 	    putback();
+	ctx.note("Starting a new pile");
 	Coord2d start = starttile();
 	if(start == null) {
 	    ctx.log("Stockpiles: no unplowed ground in the area for a new pile");
@@ -360,6 +362,7 @@ public class Stockpiles {
 	 * up (as Nurgling does); then place it.
 	 */
 	Packing.Box at = new Packing.Box(spot.x + fp.x1, spot.y + fp.y1, spot.x + fp.x2, spot.y + fp.y2);
+	ctx.note("New pile goes at %s; walking beside it", spot);
 	if(!standby(at, taken)) {
 	    ctx.log("Stockpiles: can't get to a place beside %s to put the pile down; trying another spot", spot);
 	    badspots.add(at);

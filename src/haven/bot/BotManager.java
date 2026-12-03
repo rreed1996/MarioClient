@@ -76,7 +76,73 @@ public class BotManager {
 	}
     }
 
+    /* ---------------------------------------------------------------- */
+    /* Activity and log, for troubleshooting                            */
+    /* ---------------------------------------------------------------- */
+
+    private static final int LOGKEEP = 200;
+    private static final long LOGFILEMAX = 512 * 1024;
+    private final LinkedList<String> recent = new LinkedList<>();
+    private volatile String activity = null;
+    private volatile long activityat = 0;
+
+    /**
+     * Records a line for the bot menu's activity line, its "Copy log" and
+     * ~/.haven-bot/botlog.txt, without showing it in chat: for progress
+     * steps such as "walking to ..." that would be noise in chat.
+     */
+    public void note(String msg) {
+	String line = String.format("%tT %s", new Date(), msg);
+	synchronized(recent) {
+	    recent.add(line);
+	    while(recent.size() > LOGKEEP)
+		recent.removeFirst();
+	}
+	activity = msg;
+	activityat = System.currentTimeMillis();
+	tofile(line);
+    }
+
+    private static void tofile(String line) {
+	try {
+	    java.nio.file.Path f = Store.dir().resolve("botlog.txt");
+	    java.nio.file.Files.createDirectories(f.getParent());
+	    if(java.nio.file.Files.exists(f) && (java.nio.file.Files.size(f) > LOGFILEMAX)) {
+		/* Keep the newer half. */
+		List<String> all = java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8);
+		java.nio.file.Files.write(f, all.subList(all.size() / 2, all.size()), java.nio.charset.StandardCharsets.UTF_8);
+	    }
+	    java.nio.file.Files.write(f, Collections.singletonList(line), java.nio.charset.StandardCharsets.UTF_8,
+				      java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+	} catch(Exception e) {
+	}
+    }
+
+    /** What the bot is doing now and how long ago that started, or null when idle. */
+    public String activity() {
+	if(!running() || (activity == null))
+	    return(null);
+	long s = (System.currentTimeMillis() - activityat) / 1000;
+	return(activity + " (" + s + "s ago)");
+    }
+
+    /** The recent bot log, ready to paste into a message. */
+    public String recentlog() {
+	StringBuilder b = new StringBuilder();
+	b.append("MarioClient bot log, ").append(status());
+	String a = activity();
+	if(a != null)
+	    b.append(" - now: ").append(a);
+	b.append('\n');
+	synchronized(recent) {
+	    for(String l : recent)
+		b.append(l).append('\n');
+	}
+	return(b.toString());
+    }
+
     public void log(String msg) {
+	note(msg);
 	Debug.log.println("[bot] " + msg);
 	try {
 	    synchronized(gui.ui) {
@@ -142,6 +208,7 @@ public class BotManager {
 	    return(false);
 	}
 	current = job.trim();
+	note("Job started: " + current);
 	thread = new HackThread(() -> runsteps(steps), "Bot: " + current);
 	thread.setDaemon(true);
 	thread.start();
@@ -205,6 +272,7 @@ public class BotManager {
 	    }
 	} finally {
 	    lastok = ok;
+	    note("Job " + (ok ? "finished" : "ended with a failure or stop") + ": " + current);
 	    for(java.util.function.Consumer<Boolean> cb : onjobend) {
 		try {
 		    cb.accept(ok);

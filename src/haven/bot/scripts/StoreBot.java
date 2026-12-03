@@ -83,6 +83,7 @@ public class StoreBot extends Bot {
 		full.add(c.id); /* Unreachable: skip it this run. */
 		continue;
 	    }
+	    ctx.note("Opening the container at %s (%d item(s) to store)", c.rc, todo.size());
 	    ctx.rclick(c);
 	    if(!ctx.waitfor(() -> !ctx.otherinvs().isEmpty(), 5000)) {
 		full.add(c.id);

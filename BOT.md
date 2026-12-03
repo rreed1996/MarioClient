@@ -83,6 +83,9 @@ A job is one or more bot steps separated by `;`:
 
 Add `continue` to a step to keep going to the next step if it fails.
 
+## Troubleshooting
+Under the status in the bot menu, **Now:** shows what the bot is doing and for how long (e.g. "Walking: stuck (3 of 10)"); if that time keeps growing, it is stuck on that step. **Copy log** copies the last 200 bot log lines, with times, to paste into a message. The same lines are kept in `.haven-botbotlog.txt` (trimmed automatically).
+
 ## Scheduling
 In the menu's Schedule box, or with `:bot sched ...`:
 

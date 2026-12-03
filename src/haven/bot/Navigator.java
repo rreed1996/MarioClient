@@ -46,6 +46,7 @@ public class Navigator {
     }
 
     public boolean go(Loc target, double tol) {
+	ctx.note("Travelling to %s over the route graph", target);
 	Set<NavGraph.Edge> bad = new HashSet<>();
 	for(int attempt = 0; attempt <= MAXREPLANS; attempt++) {
 	    ctx.check();

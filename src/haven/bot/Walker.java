@@ -39,6 +39,7 @@ public class Walker {
     }
 
     public Outcome walk(Coord2d goal, double tol, Set<Long> ignore, long timeout) {
+	ctx.note("Walking to %s", goal);
 	long deadline = System.currentTimeMillis() + timeout;
 	int stuck = 0, replans = 0, side = 1;
 	double bestgoal = Double.MAX_VALUE;
@@ -71,6 +72,7 @@ public class Walker {
 		continue;
 	    }
 	    if(res == null) {
+		ctx.note("Walking: no path from %s to %s (%d of %d), stepping aside", me, goal, stuck + 1, MAXSTUCK);
 		if(++stuck > MAXSTUCK)
 		    return(fail("no path"));
 		side = -side;
@@ -81,6 +83,7 @@ public class Walker {
 	    case DONE:
 		break;
 	    case STUCK:
+		ctx.note("Walking: stuck (%d of %d), stepping aside and re-planning", stuck + 1, MAXSTUCK);
 		if(++stuck > MAXSTUCK)
 		    return(fail("stuck too many times"));
 		side = -side;
@@ -89,6 +92,7 @@ public class Walker {
 		    sidestep(at, goal, side);
 		break;
 	    case REPLAN:
+		ctx.note("Walking: something crossed the path; re-planning (%d)", replans + 1);
 		if(++replans % 4 == 0)
 		    ctx.sleep(1500); /* Something keeps crossing our path: let it pass. */
 		break;

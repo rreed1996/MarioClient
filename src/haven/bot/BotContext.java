@@ -173,6 +173,11 @@ public class BotContext {
 	}
     }
 
+    /** A progress step for the bot menu's activity line and log, not shown in chat. */
+    public void note(String fmt, Object... args) {
+	mgr.note(String.format(fmt, args));
+    }
+
     public void log(String fmt, Object... args) {
 	mgr.log(String.format(fmt, args));
     }
