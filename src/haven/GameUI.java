@@ -263,7 +263,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	setfocusctl(true);
 	chat = add(new ChatUI());
 	chat.show(Utils.getprefb("chatvis", true));
-	beltwdg.raise();
+	/* With the themed HUD the belt is only added later, into its HudModule. */
+	if(beltwdg.parent != null)
+	    beltwdg.raise();
 	blpanel = add(new Hidepanel("gui-bl", null, new Coord(-1,  1)) {
 		public void move(double a) {
 		    super.move(a);
@@ -604,6 +606,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     private final IButton[] fold_br = new IButton[4];
     private final IButton[] fold_bl = new IButton[4];
     private void updfold(boolean reset) {
+	if(themedhud) {
+	    /* The themed HUD has no fold buttons (foldbuttons() is never called). */
+	    if(reset)
+		resetui();
+	    return;
+	}
 	int br;
 	if(brpanel.tvis && menupanel.tvis)
 	    br = 0;
