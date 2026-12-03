@@ -148,6 +148,8 @@ public class Stockpiles {
 	String prn = BotContext.resname(p);
 	long pmk = BotContext.marker(p);
 	ctx.note("Filling the pile at %s (marker %d)", p.rc, pmk);
+	if(!quality && quickfill(p, todo, prn, pmk))
+	    return(true);
 	ISBox box = openwnd(p);
 	if(box == null) {
 	    ctx.log("Stockpiles: the pile at %s didn't open", p.rc);
@@ -276,6 +278,73 @@ public class Stockpiles {
 	    FullLooks.learnfull(prn, BotContext.marker(p));
 	}
 	return(true);
+    }
+
+    /**
+     * Bulk: hold one item and Shift+Ctrl right-click the pile (window
+     * closed), the owner's shortcut that moves every item of that exact
+     * kind in at once. Judged by how many of that kind leave the inventory,
+     * not by the cursor (a stack may stay partly held). False if nothing
+     * moved (another kind's pile, or full): the window way then finds out
+     * which, and learns the pile's look from its count.
+     */
+    private boolean quickfill(Gob p, List<WItem> todo, String prn, long pmk) {
+	String kn = BotContext.itemname(todo.get(0));
+	if(kn == null)
+	    return(false);
+	int before = countkind(kn);
+	/* Only when every copy of that kind is to go in (the shortcut takes
+	 * them all, e.g. also copies below a dump cut-off). */
+	int want = 0;
+	for(WItem w : todo) {
+	    if(kn.equals(BotContext.itemname(w)))
+		want++;
+	}
+	if(want < before)
+	    return(false);
+	ctx.take(todo.get(0));
+	if(!ctx.waitfor(ctx::holding, 2000))
+	    return(false);
+	ctx.itemactgob(p, UI.MOD_SHIFT | UI.MOD_CTRL);
+	/* Wait for items to start going, then until they stop. */
+	ctx.waitfor(() -> countkind(kn) < before, 3000);
+	int last = countkind(kn);
+	long still = System.currentTimeMillis(), end = still + 8000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(100);
+	    int n = countkind(kn);
+	    if(n != last) {
+		last = n;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 600) {
+		break;
+	    }
+	}
+	if(ctx.holding())
+	    putback();
+	int after = countkind(kn);
+	if(after >= before)
+	    return(false);
+	FullLooks.learnroom(prn, pmk);
+	ctx.log("Stockpiles: put %d %s in the pile at %s (Shift+Ctrl)", before - after, shortname(kn), p.rc);
+	if(after > 0) {
+	    /* Some of that exact kind stayed behind: the pile is full now.
+	     * Don't come back to it, and remember how a full one looks. */
+	    skip.add(p.id);
+	    ctx.sleep(300);
+	    FullLooks.learnfull(prn, BotContext.marker(p));
+	}
+	return(true);
+    }
+
+    /** Items of this exact kind in the main inventory and on the cursor. */
+    private int countkind(String kn) {
+	int n = ctx.holding() ? 1 : 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(kn.equals(BotContext.itemname(w)))
+		n++;
+	}
+	return(n);
     }
 
     /** Is this pile window still open? */
