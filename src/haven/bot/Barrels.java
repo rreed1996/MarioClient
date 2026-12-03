@@ -40,6 +40,17 @@ public class Barrels {
 	return(false);
     }
 
+    /** What barrel b holds: its contents overlay's resource name (e.g. one with "milk" in it), or null. */
+    public static String contents(Gob b) {
+	synchronized(b) {
+	    for(Gob.Overlay ol : b.ols) {
+		if((ol.spr != null) && (ol.spr.res != null))
+		    return(ol.spr.res.name);
+	    }
+	}
+	return(null);
+    }
+
     /** Does barrel b hold anything? */
     public static boolean filled(Gob b) {
 	synchronized(b) {

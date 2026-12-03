@@ -100,9 +100,150 @@ public class Needs {
 	return(milk);
     }
 
+    /* Drinking containers (resource name fragments). */
+    public static final String[] VESSELS = {"waterskin", "waterflask", "kuksa", "glassjug", "jug", "bucket"};
+
+    private static String resname(GItem it) {
+	try {
+	    return(it.resource().name);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    private static boolean mine(BotContext ctx, GItem it) {
+	return((it.parent == ctx.gui.maininv) || (it.getparent(Equipory.class) != null));
+    }
+
+    /** Our drinking containers that can take milk: empty ones, and ones already holding milk. */
+    public static List<GItem> vessels(BotContext ctx) {
+	List<GItem> ret = new ArrayList<>();
+	synchronized(ctx.ui) {
+	    for(GItem it : ctx.gui.children(GItem.class)) {
+		String nm = resname(it);
+		if((nm == null) || !mine(ctx, it))
+		    continue;
+		boolean v = false;
+		for(String s : VESSELS)
+		    v |= nm.contains(s);
+		String l = liquid(it);
+		if(v && ((l == null) || ismilk(l)))
+		    ret.add(it);
+	    }
+	}
+	return(ret);
+    }
+
+    /** Nearest area with the Milk source role, or null. */
+    public static Areas.Area milksource(BotContext ctx) {
+	Locator.Loc here;
+	try {
+	    here = ctx.lc.here();
+	} catch(Loading l) {
+	    here = null;
+	}
+	Areas.Area best = null;
+	double bd = Double.MAX_VALUE;
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(!a.has("milk", null))
+		continue;
+	    double d = (here == null) ? 0 : ctx.lc.dist(here, a.center());
+	    if((best == null) || (d < bd)) {
+		best = a;
+		bd = d;
+	    }
+	}
+	return(best);
+    }
+
+    /**
+     * Out of milk: go to the nearest Milk source, fill our empty (or part
+     * milk) waterskins, jugs and buckets from a barrel of milk there, each
+     * put back where it came from (inventory slot, belt, hands), and walk
+     * back to where the bot was. False if nothing could be filled.
+     */
+    public static boolean refill(BotContext ctx) {
+	Areas.Area src = milksource(ctx);
+	if(src == null)
+	    return(false);
+	if(vessels(ctx).isEmpty()) {
+	    ctx.log("Out of milk, but no waterskin, jug or bucket to fill at %s", src.name);
+	    return(false);
+	}
+	Locator.Loc back;
+	try {
+	    back = ctx.lc.here();
+	} catch(Loading l) {
+	    back = null;
+	}
+	ctx.log("Out of milk: getting more from %s", src.name);
+	int filled = 0;
+	try {
+	    Area tiles = ctx.arrive(src);
+	    List<Gob> barrels = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Barrels.BARRELS)).and(g -> ismilk(Barrels.contents(g))));
+	    Gob b = ctx.nearest(barrels);
+	    if(b == null) {
+		ctx.log("No barrel with milk in %s", src.name);
+	    } else if(!ctx.approach(b, 1.5 * MCache.tilesz.x)) {
+		ctx.log("Can't get to the milk barrel in %s", src.name);
+	    } else {
+		for(GItem v : vessels(ctx)) {
+		    ctx.check();
+		    if(fill(ctx, v, b))
+			filled++;
+		    if(!ismilk(Barrels.contents(b)))
+			break;	/* The barrel ran dry. */
+		}
+		ctx.log("Filled %d container(s) with milk", filled);
+	    }
+	} catch(RuntimeException e) {
+	    if(e instanceof BotContext.Stopped)
+		throw(e);
+	    ctx.log("Couldn't get milk from %s: %s", src.name, e.getMessage());
+	}
+	if(back != null) {
+	    ctx.note("Going back to where the bot was");
+	    ctx.nav.go(back, 2 * MCache.tilesz.x);
+	}
+	return(filled > 0);
+    }
+
+    /** Fills container v from barrel b (player next to it) and puts it back where it was. */
+    private static boolean fill(BotContext ctx, GItem v, Gob b) {
+	Widget home = v.parent;
+	Coord slot = null;
+	if(home instanceof Inventory) {
+	    for(WItem w : ctx.items((Inventory)home)) {
+		if(w.item == v)
+		    slot = w.c.sub(1, 1).div(Inventory.sqsz);
+	    }
+	}
+	synchronized(ctx.ui) {v.wdgmsg("take", Coord.z);}
+	if(!ctx.waitfor(ctx::holding, 3000))
+	    return(false);
+	ctx.itemactgob(b, 0);
+	boolean ok = ctx.waitfor(() -> {WItem h = ctx.gui.vhand; return((h != null) && ismilk(liquid(h.item)));}, 4000);
+	/* Back where it came from: its inventory slot (main or belt), or the equipment (hands). */
+	synchronized(ctx.ui) {
+	    if((home instanceof Inventory) && (slot != null))
+		home.wdgmsg("drop", slot);
+	    else if(home instanceof Equipory)
+		home.wdgmsg("drop", -1);
+	}
+	if(!ctx.waitfor(() -> !ctx.holding(), 3000))
+	    ctx.putback();
+	return(ok);
+    }
+
     /** Drinks until stamina is nearly full or the drink runs out. False if there was nothing to drink. */
     public static boolean drink(BotContext ctx) {
 	double start = ctx.stamina();
+	/* No milk on us: fetch more from a Milk source first, if there is one. */
+	boolean anymilk = false;
+	for(GItem it : drinks(ctx))
+	    anymilk |= ismilk(liquid(it));
+	if(!anymilk && (milksource(ctx) != null))
+	    refill(ctx);
 	List<GItem> cands = drinks(ctx);
 	if(cands.isEmpty()) {
 	    ctx.log("Stamina %d%%: nothing to drink (%s). Trying again in a minute.",
