@@ -51,6 +51,8 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 
 **Game facts:** `CROPS.md` has crop stages, harvest results and planting mechanics. Planting: right-click the seed item, which gives an area-select cursor, then `sel` a rectangle; 5 seeds per tile.
 
+**Stockpiles** (from the owner): pick the item up onto the cursor, then right-click the ground to start a stockpile there. Never right-click plowed ground while holding a plantable item: that plants it instead. Every item fits in a container; only some items can be stockpiled, and an area says per item which to use (`Areas.putmode`).
+
 **Developer preview:** `-Dhaven.devhook=CLASS` calls `CLASS.install(UI)` at the login screen, to preview UI pieces without a server.
 
 ## Verified in game by the owner
