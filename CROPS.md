@@ -47,6 +47,14 @@ How the owner raises quality by hand (the model for the quality routines):
 
 How Nurgling handles small stacks (from reading its `SeedCrop` quality mode): it takes the highest-quality seeds from the container and counts only whole fives per stack (a stack of 3 counts for nothing; 18 counts for 3 tiles). It plants each tile from a single stack that still has 5 or more. Stacks under 5 are skipped, never combined, so a top-quality stub of 3 just sits in the container.
 
+**Decided quality run (owner, 2026-12-03; design only, not built yet):**
+1. Log in (Scheduler, through AutoRun).
+2. Go to the area with the quality field.
+3. Harvest **every** harvestable plant in it.
+4. Put the harvest in the storage container **without mixing stacks**.
+5. Pick **at least 5** of the highest-quality seeds and plant them on **one** empty tile. Assumed meaning, to confirm: the best stack that has 5 or more.
+6. Log out. The Scheduler repeats the run every 2-4 hours.
+
 Nurgling's whole quality run (one bot per crop, e.g. `FlaxFarmerQ`; read for ideas, no code taken):
 - Areas: a "Crop Quality" field and a "Seeds of crop quality" area with containers (only the first container found is used). A trough area is optional, and flax also needs a Put area for its fibres.
 - First it switches on the game's item-combining toggle (menu action `paginae/act/itemcomb`), and puts it back as it was at the end.
