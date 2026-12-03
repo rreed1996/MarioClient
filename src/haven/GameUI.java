@@ -560,6 +560,19 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		});
 	    srch.setgkey(kb_srch);
 	    srch.settip("Search actions...");
+	    /* Chat toggle, moved here from the stock hotbar artwork. Ctrl+C is
+	     * handled in GameUI.keydown, so no key binding here. */
+	    push(new HudCheck(squarebtns(cropicons("gfx/hud/hb-btn-chat", "", "-d", "-h", "-h")), null, "Chat (Ctrl+C)"))
+		.state(() -> chat.targetshow)
+		.click(() -> {
+			if(chat.targetshow) {
+			    chat.sshow(false);
+			} else {
+			    chat.sshow(true);
+			    setfocus(chat);
+			}
+			Utils.setprefb("chatvis", chat.targetshow);
+		    });
 	}
     }
 
@@ -2082,12 +2095,19 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     }
     
     private static final Tex nkeybg = Resource.loadtex("gfx/hud/hb-main");
+    /* Themed number-key hotbar: ten slots in a plain steel box. */
+    private static final int TBELTM = Theme.BORDER + UI.scale(8);
+    private static Coord tbeltsz() {
+	return(Coord.of(UI.scale((36 * 9) + 10) + invsq.sz().x + (TBELTM * 2), invsq.sz().y + (TBELTM * 2)));
+    }
     public class NKeyBelt extends Belt {
 	public int curbelt = 0;
 	final Coord pagoff = UI.scale(new Coord(5, 25));
 
 	public NKeyBelt() {
-	    super(nkeybg.sz());
+	    super(Theme.on ? tbeltsz() : nkeybg.sz());
+	    /* Themed HUD: the chat button is on the main button bar instead. */
+	    if(!Theme.on)
 	    adda(new IButton("gfx/hud/hb-btn-chat", "", "-d", "-h") {
 		    Tex glow;
 		    {
@@ -2118,9 +2138,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 	
 	private Coord beltc(int i) {
+	    if(Theme.on)
+		return(Coord.of(TBELTM + UI.scale((36 * i) + (10 * (i / 5))), TBELTM));
 	    return(pagoff.add(UI.scale((36 * i) + (10 * (i / 5))), 0));
 	}
-    
+
 	public int beltslot(Coord c) {
 	    for(int i = 0; i < 10; i++) {
 		if(c.isect(beltc(i), invsq.sz()))
@@ -2130,7 +2152,10 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     
 	public void draw(GOut g) {
-	    g.image(nkeybg, Coord.z);
+	    if(Theme.on)
+		Theme.panel(g, Coord.z, sz, Theme.BODY);	/* plain steel box, no ornament */
+	    else
+		g.image(nkeybg, Coord.z);
 	    for(int i = 0; i < 10; i++) {
 		int slot = i + (curbelt * 12);
 		Coord c = beltc(i);
@@ -2140,7 +2165,10 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 			belt[slot].draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
 		    }
 		} catch(Loading e) {}
-		g.chcolor(156, 180, 158, 255);
+		if(Theme.on)
+		    g.chcolor(Theme.TEXTDIM);
+		else
+		    g.chcolor(156, 180, 158, 255);
 		FastText.aprintf(g, c.add(invsq.sz().sub(UI.scale(2), 0)), 1, 1, "%d", (i + 1) % 10);
 		g.chcolor();
 	    }
