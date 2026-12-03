@@ -102,9 +102,16 @@ public class FarmBot extends Bot {
 		}
 	    }
 	}
-	if(!got.isEmpty() && (count(ctx, got) > 0)) {
+	/* The crop's own item is kept to replant with (owner: a mostly empty
+	 * field fills up over runs: 1 plant -> its 1-4 onions all replanted);
+	 * anything else harvested is stored now. Leftovers are stored after
+	 * replanting. */
+	Set<String> other = new LinkedHashSet<>(got);
+	if(item != null)
+	    other.remove(item);
+	if(!other.isEmpty() && (count(ctx, other) > 0)) {
 	    ctx.note("Storing the rest of the harvest");
-	    store(ctx, got);
+	    store(ctx, other);
 	}
 	ctx.log("Farm: harvested %d %s", harvested, crop.title);
 
@@ -129,9 +136,16 @@ public class FarmBot extends Bot {
 		throw(new IllegalStateException("Don't know which item to replant " + crop.title + " with yet: harvest it once, or give item=..."));
 	    int have = count(ctx, it);
 	    if(have < free) {
-		ctx.log("Farm: %d tiles to replant (trip %d); fetching up to %d %s", free, trip, free - have, short_(item));
-		for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + item + " count=" + (free - have)))
-		    ctx.mgr().runstep(st);
+		ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(item), free - have);
+		/* Not fatal: with nothing (or no area) to fetch from, plant what is carried. */
+		try {
+		    for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + item + " count=" + (free - have)))
+			ctx.mgr().runstep(st);
+		} catch(BotContext.Stopped e) {
+		    throw(e);
+		} catch(Exception e) {
+		    ctx.log("Farm: couldn't fetch more %s (%s); planting what there is", short_(item), e.getMessage());
+		}
 		have = count(ctx, it);
 	    }
 	    if(have == 0) {
