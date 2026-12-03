@@ -25,9 +25,14 @@ using System.Text;
 class MarioClientInstaller {
     const string Repo = "rreed1996/MarioClient";
     const string Branch = "bot";
-    const string AntVer = "1.10.15";
     const string JdkUrl = "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse";
-    static readonly string AntUrl = "https://archive.apache.org/dist/ant/binaries/apache-ant-" + AntVer + "-bin.zip";
+    /* Any Ant 1.10 builds the client. Apache's main download site only keeps
+     * the newest release, so its archive (which keeps them all) is the fallback. */
+    static readonly string[] AntUrls = {
+	"https://dlcdn.apache.org/ant/binaries/apache-ant-1.10.18-bin.zip",
+	"https://archive.apache.org/dist/ant/binaries/apache-ant-1.10.18-bin.zip",
+	"https://archive.apache.org/dist/ant/binaries/apache-ant-1.10.15-bin.zip",
+    };
     const string UserAgent = "MarioClient-Installer";
 
     static string Root, Runtime, ClientDir;
@@ -44,7 +49,7 @@ class MarioClientInstaller {
 	Console.Title = "MarioClient";
 	try {
 	    /* GitHub and the downloads need TLS 1.2. */
-	    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+	    UseModernTls();
 	    Console.WriteLine("MarioClient in " + Root);
 	    Directory.CreateDirectory(Runtime);
 	    string java = EnsureJdk();
@@ -84,7 +89,7 @@ class MarioClientInstaller {
 	    return home;
 	Console.WriteLine("Getting Java 21 (first run only)...");
 	string zip = Path.Combine(Runtime, "jdk.zip");
-	Download(JdkUrl, zip);
+	Download(new string[] {JdkUrl}, zip);
 	string dir = Path.Combine(Runtime, "jdk");
 	if(Directory.Exists(dir))
 	    Directory.Delete(dir, true);
@@ -97,18 +102,28 @@ class MarioClientInstaller {
 	return home;
     }
 
+    /** runtime\apache-ant-*\bin\ant.bat, whichever version is there, or null. */
+    static string FindAnt() {
+	foreach(string d in Directory.GetDirectories(Runtime, "apache-ant-*")) {
+	    string bat = Path.Combine(d, "bin", "ant.bat");
+	    if(File.Exists(bat))
+		return bat;
+	}
+	return null;
+    }
+
     static string EnsureAnt() {
-	string dir = Path.Combine(Runtime, "apache-ant-" + AntVer);
-	string bat = Path.Combine(dir, "bin", "ant.bat");
-	if(File.Exists(bat))
+	string bat = FindAnt();
+	if(bat != null)
 	    return bat;
 	Console.WriteLine("Getting Apache Ant (first run only)...");
 	string zip = Path.Combine(Runtime, "ant.zip");
-	Download(AntUrl, zip);
+	Download(AntUrls, zip);
 	Console.WriteLine("Unpacking Ant...");
 	ZipFile.ExtractToDirectory(zip, Runtime);
 	File.Delete(zip);
-	if(!File.Exists(bat))
+	bat = FindAnt();
+	if(bat == null)
 	    throw new Exception("the Ant download did not contain ant.bat");
 	return bat;
     }
@@ -230,7 +245,64 @@ class MarioClientInstaller {
     /* Helpers                                                       */
     /* ------------------------------------------------------------ */
 
+    /**
+     * TLS 1.2, plus TLS 1.3 where this Windows/.NET supports it (some
+     * servers, e.g. Apache's, refuse older handshakes).
+     */
+    static void UseModernTls() {
+	try {
+	    ServicePointManager.SecurityProtocol = (SecurityProtocolType)(3072 | 12288);
+	} catch(Exception) {
+	    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+	}
+    }
+
+    /**
+     * Downloads the first of urls that works, trying each twice: with .NET's
+     * own downloader, then with Windows' curl.exe (Windows 10 and later),
+     * which uses the system's TLS and gets through where .NET can't.
+     */
+    static void Download(string[] urls, string to) {
+	Exception last = null;
+	foreach(string url in urls) {
+	    for(int attempt = 0; attempt < 2; attempt++) {
+		try {
+		    DownloadNet(url, to);
+		    return;
+		} catch(Exception e) {
+		    last = e;
+		    Console.WriteLine("  (" + e.Message + ")");
+		}
+		if(DownloadCurl(url, to))
+		    return;
+	    }
+	}
+	throw new Exception("download failed: " + ((last != null) ? last.Message : "no source worked"));
+    }
+
     static void Download(string url, string to) {
+	Download(new string[] {url}, to);
+    }
+
+    /** With Windows' own curl.exe; false if it isn't there or failed. */
+    static bool DownloadCurl(string url, string to) {
+	string curl = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "curl.exe");
+	if(!File.Exists(curl))
+	    return false;
+	Console.WriteLine("  Trying with curl...");
+	ProcessStartInfo psi = new ProcessStartInfo(curl, "-L -f --retry 2 -o \"" + to + "\" \"" + url + "\"");
+	psi.UseShellExecute = false;
+	try {
+	    using(Process p = Process.Start(psi)) {
+		p.WaitForExit();
+		return (p.ExitCode == 0) && File.Exists(to) && (new FileInfo(to).Length > 0);
+	    }
+	} catch(Exception) {
+	    return false;
+	}
+    }
+
+    static void DownloadNet(string url, string to) {
 	HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
 	req.UserAgent = UserAgent;
 	req.AllowAutoRedirect = true;

@@ -10,7 +10,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 ## Build and run
 - Build: `ant`. Downloads go to `lib/ext` over HTTPS; see `ext-lib-base` in `build.xml`.
 - Run: `java -jar bin/hafen.jar`, or double-click `Update.bat` (pulls, builds and launches; downloads Ant into `tools/` if missing).
-- Installer: `installer/MarioClient.exe` (built from `installer/MarioClient.cs` by `installer/build.bat` with the .NET Framework 4 C# compiler that ships with Windows; C# 5 only). Run from any folder, it downloads a Temurin JDK 21 and Ant into `runtime`, the `bot` branch source zip from GitHub into `client`, builds and launches; later runs update only when the branch's latest commit differs from `client.mario-commit`, keep `bin` and `lib` until the new build succeeds, and run a copy of the jar. Rebuild the exe after changing the .cs.
+- Installer: `installer/MarioClient.exe` (built from `installer/MarioClient.cs` by `installer/build.bat` with the .NET Framework 4 C# compiler that ships with Windows; C# 5 only). Run from any folder, it downloads a Temurin JDK 21 and Ant (any 1.10; dlcdn 1.10.18 first, then the archive) into `runtime`, each with .NET (TLS 1.2/1.3) and then Windows' curl.exe as a fallback, the `bot` branch source zip from GitHub into `client`, builds and launches; later runs update only when the branch's latest commit differs from `client.mario-commit`, keep `bin` and `lib` until the new build succeeds, and run a copy of the jar. Rebuild the exe after changing the .cs.
 - Needs a Java 21 JDK. The jar manifest already carries the needed `--add-exports` flags.
 - Preferences (window and HUD positions, theme toggle) are Java Preferences under the `haven/hafen` node.
 
