@@ -639,6 +639,44 @@ public class BotContext {
 	return(n);
     }
 
+    /** An item's size in inventory squares. */
+    public static Coord itemsize(WItem w) {
+	return(w.sz.add(Inventory.sqsz).sub(1, 1).div(Inventory.sqsz));
+    }
+
+    /**
+     * How many items of this size fit into the free squares, filling the
+     * grid in order (an item needs a free rectangle its size, not just that
+     * many free squares).
+     */
+    public int fitcount(Inventory inv, Coord sz) {
+	if((sz.x < 1) || (sz.y < 1))
+	    return(0);
+	boolean[][] used = occupancy(inv);
+	int n = 0;
+	for(int y = 0; y + sz.y <= inv.isz.y; y++) {
+	    for(int x = 0; x + sz.x <= inv.isz.x; x++) {
+		boolean free = true;
+		for(int i = x; free && (i < x + sz.x); i++) {
+		    for(int j = y; j < y + sz.y; j++) {
+			if(used[i][j]) {
+			    free = false;
+			    break;
+			}
+		    }
+		}
+		if(free) {
+		    n++;
+		    for(int i = x; i < x + sz.x; i++) {
+			for(int j = y; j < y + sz.y; j++)
+			    used[i][j] = true;
+		    }
+		}
+	    }
+	}
+	return(n);
+    }
+
     /** First free slot in an inventory, or null. */
     public Coord freeslot(Inventory inv) {
 	boolean[][] used = occupancy(inv);

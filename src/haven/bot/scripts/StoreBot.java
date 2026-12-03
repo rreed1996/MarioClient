@@ -119,11 +119,29 @@ public class StoreBot extends Bot {
 		ctx.sleep(200);
 		continue;
 	    }
+	    /* Free squares, but maybe not in a shape our items fit (a 2x2 item
+	     * needs a free 2x2 block): only items with a place go, as Nurgling
+	     * does. None fits: full for this job, though not "looks full",
+	     * since smaller items may still go in. */
+	    WItem first = null;
+	    for(WItem w : todo) {
+		if(ctx.fitcount(inv, BotContext.itemsize(w)) > 0) {
+		    first = w;
+		    break;
+		}
+	    }
+	    if(first == null) {
+		full.add(c.id);
+		ctx.log("The container at %s has %d free square(s), but none of our items fits there; trying the next one", c.rc, ctx.freeslots(inv));
+		ctx.closewindow(inv);
+		ctx.sleep(200);
+		continue;
+	    }
 	    /* One item first: if it doesn't leave the inventory quickly, the
 	     * container is full (whatever our count of its free squares says),
 	     * so don't spend seconds trying every item. */
 	    int have = todo.size();
-	    ctx.transfer(todo.get(0));
+	    ctx.transfer(first);
 	    if(!ctx.waitfor(() -> count(ctx, what) < have, 2500)) {
 		full.add(c.id);
 		FullLooks.learnfull(rn, mk);
@@ -139,12 +157,16 @@ public class StoreBot extends Bot {
 		 * for kinds whose every copy is to be stored, so it can't carry
 		 * along copies the job leaves out (e.g. below a dump cut-off). */
 		Set<String> done = new HashSet<>();
-		for(WItem w : todo.subList(1, todo.size())) {
+		for(WItem w : todo) {
+		    if(w == first)
+			continue;
 		    String nm = BotContext.itemname(w);
 		    if((nm == null) || done.contains(nm))
 			continue;
 		    if(ctx.freeslots(inv) == 0)
 			break;
+		    if(ctx.fitcount(inv, BotContext.itemsize(w)) == 0)
+			continue;
 		    done.add(nm);
 		    boolean allofit = true;
 		    for(WItem o : ctx.items(ctx.maininv())) {
@@ -165,7 +187,7 @@ public class StoreBot extends Bot {
 				    break;
 				}
 			    }
-			    if((one == null) || (ctx.freeslots(inv) == 0))
+			    if((one == null) || (ctx.fitcount(inv, BotContext.itemsize(one)) == 0))
 				break;
 			    ctx.transferall(one);
 			    settle(ctx, what);
@@ -175,7 +197,7 @@ public class StoreBot extends Bot {
 		    } else {
 			for(WItem o : ctx.items(ctx.maininv())) {
 			    if(nm.equals(BotContext.itemname(o)) && what.test(o)) {
-				if(ctx.freeslots(inv) == 0)
+				if(ctx.fitcount(inv, BotContext.itemsize(o)) == 0)
 				    break;
 				ctx.transfer(o);
 				ctx.sleep(120);
@@ -184,9 +206,14 @@ public class StoreBot extends Bot {
 		    }
 		}
 	    } else {
-		for(WItem w : todo.subList(1, todo.size())) {
+		for(WItem w : todo) {
+		    if(w == first)
+			continue;
 		    if(ctx.freeslots(inv) == 0)
 			break;
+		    /* Too big for what's left: skip it, smaller ones may still go. */
+		    if(ctx.fitcount(inv, BotContext.itemsize(w)) == 0)
+			continue;
 		    ctx.transfer(w);
 		    ctx.sleep(120);
 		}
