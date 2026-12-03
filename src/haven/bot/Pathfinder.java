@@ -66,6 +66,8 @@ public class Pathfinder {
     private final GameUI gui;
     private final Hitboxes learned;
     public double clearance = 2.5;
+    /** Extra obstacles for the next searches (set around one walk by BotContext.walk). */
+    public volatile List<Coord2d[]> extra = Collections.emptyList();
     public final List<Circle> tempblocks = new ArrayList<>();
 
     public Pathfinder(GameUI gui, Hitboxes learned) {
@@ -366,6 +368,10 @@ public class Pathfinder {
 	    }
 	}
 
+	/* Extra obstacles a bot added for this walk (e.g. where a new stockpile will go) */
+	for(Coord2d[] p : extra)
+	    gr.polygon(p);
+
 	/* Places we got stuck at */
 	synchronized(tempblocks) {
 	    tempblocks.removeIf(c -> c.expires < now);
@@ -431,16 +437,16 @@ public class Pathfinder {
 		    continue;
 		/* Near the start, blocked cells may be crossed to get out of the
 		 * clearance around something we're standing next to (e.g. right
-		 * after using a stockpile), but not the object itself, or the path
-		 * would lead straight through it. Only when we start touching it (an
-		 * approximate footprint a bit too big) may the next cell over be core. */
+		 * after using a stockpile), at a high cost: clearance x4, the object
+		 * itself (only when we start touching it, as approximate footprints can
+		 * be a bit big) x25, so the way out is the shortest, never through it. */
 		double sd = gr.center(nx, ny).dist(start);
-		boolean nearstart = (sd <= escape) && (!gr.core[ni] || (ni == s) || (startcore && (sd <= 1.5 * CELL)));
+		boolean nearstart = (sd <= escape) && (!gr.core[ni] || (ni == s) || startcore);
 		if(gr.blocked[ni] && !nearstart)
 		    continue;
 		if((d >= 4) && !nearstart && (gr.bl(x + DX[d], y) || gr.bl(x, y + DY[d])))
 		    continue; /* no corner cutting */
-		double ng = g[cur] + ((d >= 4) ? Math.sqrt(2) : 1) * CELL;
+		double ng = g[cur] + ((d >= 4) ? Math.sqrt(2) : 1) * CELL * (!gr.blocked[ni] ? 1 : gr.core[ni] ? 25 : 4);
 		if(ng < g[ni]) {
 		    g[ni] = ng;
 		    from[ni] = cur;

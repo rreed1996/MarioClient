@@ -105,6 +105,20 @@ public class BotContext {
 	return(walker.walk(c, tol, Collections.emptySet(), 300000) == Walker.Outcome.ARRIVED);
     }
 
+    /**
+     * Walks to a position treating extra as obstacles too, e.g. where a new
+     * stockpile is about to go, so the path doesn't cross that spot (as
+     * Nurgling paths to a placement with a dummy of the object).
+     */
+    public boolean walk(Coord2d c, double tol, List<Coord2d[]> extra) {
+	pf.extra = extra;
+	try {
+	    return(walker.walk(c, tol, Collections.emptySet(), 120000) == Walker.Outcome.ARRIVED);
+	} finally {
+	    pf.extra = Collections.emptyList();
+	}
+    }
+
     /** Puts away anything on the cursor and closes menus, after a failure. */
     public void reset() {
 	FlowerMenu m = flowermenu();

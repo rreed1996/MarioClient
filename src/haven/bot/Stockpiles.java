@@ -101,19 +101,18 @@ public class Stockpiles {
     }
 
     /**
-     * Fills pile p with items of its kind, the way the owner does it by
-     * hand: hold the item and right-click the pile. Items stack (e.g. three
-     * intestines in one), and a right-click puts in one item and leaves the
-     * rest of the stack on the cursor, so success is judged by the pile's
-     * own count (its window stays open meanwhile), not by an empty cursor.
-     *
-     * One right-click first as a test: a pile only takes its own kind,
-     * which also settles shared piles like entrails and intestines. Then,
-     * in bulk, Shift+Ctrl+right-click moves every item of exactly that
-     * kind; in quality mode, one right-click per item, lowest quality
-     * first, until the pile stops counting up (full). Whatever is left on
-     * the cursor goes back where it came from. False if the pile took
-     * nothing (wrong kind, full, unreachable).
+     * Fills pile p with items of its kind through the pile's own window, as
+     * Nurgling does: open it, then move items in with the window's commands,
+     * judging every move by the window's count (items stack, e.g. three
+     * intestines in one, so the cursor says little):
+     *  - bulk: the window's "move one in" (xfer2, like Shift+scrolling over
+     *    it), one item per command, as many as fit;
+     *  - quality: hold one item at a time, lowest quality first, and drop
+     *    it on the window.
+     * If the window's commands move nothing, the owner's way is tried once
+     * (hold the item and right-click the pile). A pile only takes its own
+     * kind, so a first move that doesn't count means "not this pile".
+     * False if the pile took nothing (wrong kind, full, unreachable).
      */
     private boolean fill(Gob p, List<WItem> todo) {
 	if(ctx.holding())
@@ -129,101 +128,100 @@ public class Stockpiles {
 	}
 	ctx.waitfor(() -> resname(box) != null, 2000);
 	String kind = resname(box);
+	int start = box.count;
 	if((box.capacity > 0) && (box.capacity - box.count <= 0)) {
 	    ctx.closewindow(box);
 	    return(false);
 	}
-	int start = box.count;
-	/* Test with an item of the pile's kind if we have one, else the first. */
-	WItem first = todo.get(0);
+	/* Which of our items go here: the pile's kind if we have it, else try the first. */
+	String tn = null;
 	for(WItem w : todo) {
 	    if((kind != null) && kind.equals(BotContext.itemname(w))) {
-		first = w;
+		tn = kind;
 		break;
 	    }
 	}
-	String tn = BotContext.itemname(first);
-	ctx.take(first);
-	if(!ctx.waitfor(ctx::holding, 3000)) {
-	    ctx.closewindow(box);
-	    return(false);
-	}
-	if(!putone(p, box)) {
-	    putback();
-	    ctx.log("Stockpiles: the pile at %s won't take %s (it holds %s, or it's full); leaving it",
-		    p.rc, shortname(tn), shortname(kind));
-	    ctx.closewindow(box);
-	    return(false);
-	}
+	if(tn == null)
+	    tn = BotContext.itemname(todo.get(0));
+	final String k = tn;
+	Supplier<List<WItem>> mine = () -> {
+	    List<WItem> l = new ArrayList<>();
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if((k != null) && k.equals(BotContext.itemname(w)))
+		    l.add(w);
+	    }
+	    if(quality)
+		l.sort(Comparator.comparingDouble(BotContext::q));
+	    return(l);
+	};
 	if(quality) {
-	    /* One at a time: the rest of the held stack, then the other items, lowest quality first. */
-	    boolean full = false;
-	    while(ctx.holding() && !(full = !putone(p, box)))
+	    /* Hold one at a time and drop it on the window, until it stops counting. */
+	    for(WItem w : mine.get()) {
 		ctx.check();
-	    if(!full) {
-		List<WItem> mine = new ArrayList<>();
-		for(WItem w : ctx.items(ctx.maininv())) {
-		    if((tn != null) && tn.equals(BotContext.itemname(w)))
-			mine.add(w);
-		}
-		mine.sort(Comparator.comparingDouble(BotContext::q));
-		for(WItem w : mine) {
-		    if(full)
+		if(!isopen(box))
+		    break;
+		int c = box.count;
+		ctx.take(w);
+		if(!ctx.waitfor(ctx::holding, 3000))
+		    break;
+		synchronized(ctx.ui) {box.wdgmsg("drop");}
+		if(!ctx.waitfor(() -> box.count > c, 3000))
+		    break;
+		/* What is still held (the rest of a stack) goes the same way. */
+		while(ctx.holding() && isopen(box)) {
+		    int c2 = box.count;
+		    synchronized(ctx.ui) {box.wdgmsg("drop");}
+		    if(!ctx.waitfor(() -> box.count > c2, 3000))
 			break;
-		    ctx.check();
-		    ctx.take(w);
-		    if(!ctx.waitfor(ctx::holding, 3000))
-			break;
-		    while(ctx.holding() && !(full = !putone(p, box)))
-			ctx.check();
 		}
+		if(ctx.holding())
+		    break;
 	    }
 	} else {
-	    /* Bulk: Shift+Ctrl+right-click with one held moves in all of exactly this kind. */
-	    if(!ctx.holding()) {
-		for(WItem w : ctx.items(ctx.maininv())) {
-		    if((tn != null) && tn.equals(BotContext.itemname(w))) {
-			ctx.take(w);
-			ctx.waitfor(ctx::holding, 3000);
-			break;
-		    }
-		}
-	    }
-	    if(ctx.holding()) {
-		ctx.itemactgob(p, UI.MOD_SHIFT | UI.MOD_CTRL);
-		settle(box, 8000);
+	    /* "Move one in", as many times as there are items and room. */
+	    while(!mine.get().isEmpty() && isopen(box) && ((box.capacity <= 0) || (box.count < box.capacity))) {
+		ctx.check();
+		int c = box.count;
+		synchronized(ctx.ui) {box.wdgmsg("xfer2", 1, UI.MOD_SHIFT);}
+		if(!ctx.waitfor(() -> box.count > c, 3000))
+		    break;
 	    }
 	}
 	if(ctx.holding())
 	    putback();
-	int added = box.count - start;
-	ctx.closewindow(box);
-	ctx.sleep(300);
-	return(added > 0);
-    }
-
-    /** Right-clicks the pile with the held item; true if the pile's count went up. */
-    private boolean putone(Gob p, ISBox box) {
-	int c = box.count;
-	ctx.itemactgob(p, 0);
-	return(ctx.waitfor(() -> box.count > c, 4000));
-    }
-
-    /** Waits until the pile's count has stopped changing for a second (or timeout ms). */
-    private void settle(ISBox box, long timeout) {
-	long end = System.currentTimeMillis() + timeout;
-	int last = box.count;
-	long still = System.currentTimeMillis();
-	while(System.currentTimeMillis() < end) {
-	    ctx.sleep(200);
-	    if(box.count != last) {
-		last = box.count;
-		still = System.currentTimeMillis();
-	    } else if(System.currentTimeMillis() - still > 1000) {
-		return;
+	if((box.count == start) && !mine.get().isEmpty()) {
+	    /* The window moved nothing: the owner's way, once, as a last try. */
+	    ctx.take(mine.get().get(0));
+	    if(ctx.waitfor(ctx::holding, 3000)) {
+		ctx.itemactgob(p, quality ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
+		ctx.sleep(2500);
+		if(ctx.holding())
+		    putback();
+	    }
+	    ISBox nb = ctx.pilewnd();
+	    boolean took = (nb != null) ? (nb.count > start) : (mine.get().size() < todo.size());
+	    if(!took) {
+		ctx.log("Stockpiles: the pile at %s won't take %s (it holds %s, or it's full); leaving it",
+			p.rc, shortname(k), shortname(kind));
+		if(nb != null)
+		    ctx.closewindow(nb);
+		return(false);
 	    }
 	}
+	int added = box.count - start;
+	ctx.log("Stockpiles: put %d %s in the pile at %s", Math.max(added, 0), shortname(k), p.rc);
+	ISBox w = ctx.pilewnd();
+	if(w != null)
+	    ctx.closewindow(w);
+	ctx.sleep(300);
+	return(true);
     }
+
+    /** Is this pile window still open? */
+    private boolean isopen(ISBox box) {
+	return((box.parent != null) && (ctx.pilewnd() == box));
+    }
+
 
     /**
      * Walks to a place right beside box at (where a new pile goes), on a
@@ -233,7 +231,9 @@ public class Stockpiles {
      * once standing there, clear of the spot.
      */
     private boolean standby(Packing.Box at, List<Packing.Box> taken) {
-	double half = GobBox.PLAYERHALF + 1.5;
+	/* Far enough out that the walk's own clearance around the spot (now an
+	 * obstacle) still leaves the stand point reachable. */
+	double half = GobBox.PLAYERHALF + 3.0;
 	double cx = (at.x1 + at.x2) / 2, cy = (at.y1 + at.y2) / 2;
 	List<Coord2d> cands = new ArrayList<>();
 	for(int dx = -1; dx <= 1; dx++) {
@@ -248,6 +248,16 @@ public class Stockpiles {
 	Coord2d me = ctx.mypos();
 	if(me != null)
 	    cands.sort(Comparator.comparingDouble(c -> c.dist(me)));
+	/* The four straight sides first, corners last: from a side the game's own
+	 * last step onto the placement goes straight, not across a corner. */
+	List<Coord2d> sides = new ArrayList<>(), corners = new ArrayList<>();
+	for(Coord2d c : cands)
+	    (((Math.abs(c.x - cx) < 1e-6) || (Math.abs(c.y - cy) < 1e-6)) ? sides : corners).add(c);
+	cands = new ArrayList<>(sides);
+	cands.addAll(corners);
+	/* The spot itself is an obstacle on the way there. */
+	List<Coord2d[]> spotpoly = Collections.singletonList(new Coord2d[] {
+		Coord2d.of(at.x1, at.y1), Coord2d.of(at.x2, at.y1), Coord2d.of(at.x2, at.y2), Coord2d.of(at.x1, at.y2)});
 	int tries = 0;
 	for(Coord2d c : cands) {
 	    Packing.Box mine = new Packing.Box(c.x - GobBox.PLAYERHALF, c.y - GobBox.PLAYERHALF, c.x + GobBox.PLAYERHALF, c.y + GobBox.PLAYERHALF);
@@ -262,7 +272,7 @@ public class Stockpiles {
 		continue;
 	    if(tries++ >= 3)
 		break;
-	    if(!ctx.walk(c, MCache.tilesz.x * 0.3))
+	    if(!ctx.walk(c, MCache.tilesz.x * 0.3, spotpoly))
 		continue;
 	    Coord2d now = ctx.mypos();
 	    if((now != null) && !overlaps(new Packing.Box(now.x - GobBox.PLAYERHALF, now.y - GobBox.PLAYERHALF,
