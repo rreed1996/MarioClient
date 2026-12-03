@@ -13,6 +13,8 @@ public class BotRunWnd extends Window {
     private static BotRunWnd cur = null;
     private final BotManager mgr;
     private final TextEntry job;
+    private final TextEntry name;
+    private final BotCatalog.Entry src;
 
     public static void open(GameUI gui, BotManager mgr, BotCatalog.Entry e) {
 	if((cur != null) && (cur.parent != null))
@@ -24,6 +26,7 @@ public class BotRunWnd extends Window {
     private BotRunWnd(BotManager mgr, BotCatalog.Entry e) {
 	super(Coord.z, "Run: " + e.title, true);
 	this.mgr = mgr;
+	this.src = e;
 	int w = UI.scale(340);
 	Widget prev = add(new Label("Replace the words in capitals, then Run."), 0, 0);
 	job = add(new TextEntry(w, e.job) {
@@ -53,6 +56,10 @@ public class BotRunWnd extends Window {
 	}
 	Widget run = add(new Button(UI.scale(100), "Run", false).action(this::run), 0, prev.pos("bl").adds(0, 10).y);
 	add(new Button(UI.scale(100), "Cancel", false).action(this::reqdestroy), run.pos("ur").adds(UI.scale(8), 0).x, run.c.y);
+	/* Save the filled-in job as a button of its own on the bar (owner). */
+	prev = add(new Label("Or keep it as your own button:"), 0, run.pos("bl").adds(0, 12).y);
+	name = add(new TextEntry(w - UI.scale(118), e.title), 0, prev.pos("bl").adds(0, 4).y);
+	add(new Button(UI.scale(110), "Add to bar", false).action(this::addbar), w - UI.scale(110), name.c.y - UI.scale(2));
 	pack();
 	setfocus(job);
     }
@@ -68,6 +75,21 @@ public class BotRunWnd extends Window {
 		return;
 	    }
 	}
+    }
+
+    /** Saves the job as a custom bar button, in the same category, with the same icon. */
+    private void addbar() {
+	String t = job.text().trim();
+	String n = name.text().trim();
+	if(BotCatalog.Entry.asks(t)) {
+	    mgr.log("Fill in the words in capitals first: " + t);
+	    return;
+	}
+	if(n.isEmpty())
+	    n = t;
+	BotCatalog.addcustom(n, t, src.icon, src.cat);
+	mgr.log("Added \"" + n + "\" to the bot bar");
+	reqdestroy();
     }
 
     private void run() {

@@ -10,9 +10,11 @@ import haven.bot.*;
  * category; clicking one opens a row of that category's bots next to it.
  * Hovering a bot shows what it does. A bot that needs details (an area, an
  * item) opens a small Run box with its job filled in; the others start at
- * once. While a bot runs, a gear shows at the end of the bar: hover it to
- * see what it is doing, click it to stop. Right-click the bar in Edit HUD
- * mode to turn it between a column and a row.
+ * once. A bot can be dragged onto a hotbar slot. While a bot runs, a gear
+ * shows at the end of the bar: hover it to see what it is doing, click it
+ * to stop. Right-click the bar in Edit HUD mode to turn it between a
+ * column and a row. Categories and their bots are arranged in the
+ * Organize bots window (Tools); see BotCatalog.
  */
 public class BotBar extends Widget implements HudModule.Orientable {
     private static final int BS = UI.scale(30), GAP = UI.scale(3);
@@ -20,14 +22,10 @@ public class BotBar extends Widget implements HudModule.Orientable {
     private final Map<IButton, BotCatalog.Cat> catbtns = new LinkedHashMap<>();
     private final IButton runbtn;
     private Popup popup = null;
+    private int ver = -1;
 
     public BotBar() {
 	super(Coord.z);
-	for(BotCatalog.Cat cat : BotCatalog.cats) {
-	    IButton[] b = {null};
-	    b[0] = add(button(cat.icon, cat.title, () -> toggle(b[0])));
-	    catbtns.put(b[0], cat);
-	}
 	BufferedImage[] gear = HudIcons.button("bot-running", BS), stop = HudIcons.button("bot-stop", BS);
 	runbtn = add(new IButton(gear[0], stop[1], stop[2], () -> {
 		    BotManager m = mgr();
@@ -44,13 +42,30 @@ public class BotBar extends Widget implements HudModule.Orientable {
 		}
 	    });
 	runbtn.hide();
+	rebuild();
+    }
+
+    /** (Re)makes the category buttons from the saved layout. */
+    private void rebuild() {
+	closepopup();
+	for(IButton b : catbtns.keySet())
+	    b.reqdestroy();
+	catbtns.clear();
+	ver = BotCatalog.version();
+	for(BotCatalog.Cat cat : BotCatalog.cats()) {
+	    IButton[] b = {null};
+	    b[0] = add(button(cat.icon, cat.title, () -> toggle(b[0])));
+	    catbtns.put(b[0], cat);
+	}
+	runbtn.raise();
 	relayout();
     }
 
-    private static IButton button(String icon, String tip, Runnable action) {
+    static IButton button(String icon, String tip, Runnable action) {
 	BufferedImage[] im = HudIcons.button(icon, BS);
 	IButton b = new IButton(im[0], im[1], im[2], action);
-	b.settip(tip);
+	if(tip != null)
+	    b.settip(tip);
 	return(b);
     }
 
@@ -67,7 +82,9 @@ public class BotBar extends Widget implements HudModule.Orientable {
 
     private void relayout() {
 	int at = 0;
-	for(Widget ch = child; ch != null; ch = ch.next) {
+	List<Widget> order = new ArrayList<>(catbtns.keySet());
+	order.add(runbtn);
+	for(Widget ch : order) {
 	    if(!ch.visible)
 		continue;
 	    ch.c = vertical ? Coord.of(0, at) : Coord.of(at, 0);
@@ -79,6 +96,8 @@ public class BotBar extends Widget implements HudModule.Orientable {
 
     public void tick(double dt) {
 	super.tick(dt);
+	if(BotCatalog.version() != ver)
+	    rebuild();
 	BotManager m = mgr();
 	boolean run = (m != null) && m.running();
 	if(run != runbtn.visible) {
@@ -116,6 +135,89 @@ public class BotBar extends Widget implements HudModule.Orientable {
 	popup.raise();
     }
 
+    /** Runs a bar entry: opens its window, its Run box, or starts its job. */
+    public static void run(GameUI gui, BotCatalog.Entry e) {
+	BotManager m = BotManager.get(gui);
+	if((m == null) || (e == null))
+	    return;
+	if(e.open != null)
+	    e.open.accept(m);
+	else if(e.asks())
+	    BotRunWnd.open(gui, m, e);
+	else
+	    m.startjob(e.job);
+    }
+
+    /**
+     * A bot's button: click runs it; drag it (out of the button) and drop it
+     * on a hotbar slot to put it there.
+     */
+    class BotButton extends Widget {
+	final BotCatalog.Entry e;
+	final Tex up, down, hover, drag;
+	private UI.Grab grab = null;
+	private boolean pressed = false, dragging = false;
+	private Coord pc;
+
+	BotButton(BotCatalog.Entry e) {
+	    super(Coord.of(BS, BS));
+	    this.e = e;
+	    BufferedImage[] im = HudIcons.button(e.icon, BS);
+	    up = new TexI(im[0]); down = new TexI(im[1]); hover = new TexI(im[2]);
+	    drag = new TexI(HudIcons.get(e.icon, UI.scale(28)));
+	    tooltip = RichText.render(String.format("$b{%s}\n%s\n$col[200,200,200]{Drag onto a hotbar slot to keep it there.}",
+						    RichText.Parser.quote(e.title), RichText.Parser.quote(e.desc)), UI.scale(260));
+	}
+
+	public void draw(GOut g) {
+	    boolean in = ui.mc.isect(rootpos(), sz);
+	    g.image((pressed && in && !dragging) ? down : (in ? hover : up), Coord.z);
+	    if(dragging) {
+		ui.drawafter(new UI.AfterDraw() {
+			public void draw(GOut g) {
+			    g.image(drag, ui.mc.sub(drag.sz().div(2)));
+			}
+		    });
+	    }
+	}
+
+	public boolean mousedown(MouseDownEvent ev) {
+	    if(ev.b != 1)
+		return(super.mousedown(ev));
+	    pressed = true;
+	    dragging = false;
+	    pc = ev.c;
+	    grab = ui.grabmouse(this);
+	    return(true);
+	}
+
+	public void mousemove(MouseMoveEvent ev) {
+	    if(pressed && !dragging && !ev.c.isect(Coord.z, sz))
+		dragging = true;
+	    super.mousemove(ev);
+	}
+
+	public boolean mouseup(MouseUpEvent ev) {
+	    if((ev.b != 1) || !pressed)
+		return(super.mouseup(ev));
+	    pressed = false;
+	    if(grab != null) {
+		grab.remove();
+		grab = null;
+	    }
+	    GameUI gui = getparent(GameUI.class);
+	    if(dragging) {
+		dragging = false;
+		DropTarget.dropthing(ui.root, ui.mc, e);
+		closepopup();
+	    } else if(ev.c.isect(Coord.z, sz) && (gui != null)) {
+		closepopup();
+		run(gui, e);
+	    }
+	    return(true);
+	}
+    }
+
     /** A steel strip with the bots of one category, next to the bar. */
     private class Popup extends Widget {
 	final BotCatalog.Cat cat;
@@ -125,10 +227,8 @@ public class BotBar extends Widget implements HudModule.Orientable {
 	    super(Coord.z);
 	    this.cat = cat;
 	    int at = 0;
-	    List<BotCatalog.Entry> es = BotCatalog.of(cat.id);
-	    for(BotCatalog.Entry e : es) {
-		IButton b = add(button(e.icon, null, () -> pick(e)), vertical ? Coord.of(pad + at, pad) : Coord.of(pad, pad + at));
-		b.tooltip = RichText.render(String.format("$b{%s}\n%s", RichText.Parser.quote(e.title), RichText.Parser.quote(e.desc)), UI.scale(260));
+	    for(BotCatalog.Entry e : BotCatalog.of(cat.id)) {
+		add(new BotButton(e), vertical ? Coord.of(pad + at, pad) : Coord.of(pad, pad + at));
 		at += BS + GAP;
 	    }
 	    int len = Math.max(at - GAP, BS) + (2 * pad);
@@ -156,20 +256,6 @@ public class BotBar extends Widget implements HudModule.Orientable {
 	public void draw(GOut g) {
 	    Theme.panel(g, Coord.z, sz, Theme.BODY);
 	    super.draw(g);
-	}
-
-	private void pick(BotCatalog.Entry e) {
-	    BotManager m = mgr();
-	    GameUI gui = getparent(GameUI.class);
-	    closepopup();
-	    if((m == null) || (gui == null))
-		return;
-	    if(e.open != null)
-		e.open.accept(m);
-	    else if(e.asks())
-		BotRunWnd.open(gui, m, e);
-	    else
-		m.startjob(e.job);
 	}
     }
 }

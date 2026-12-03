@@ -157,6 +157,77 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     }
 
+    /*
+     * MarioClient: bots dragged from the bot bar onto hotbar slots, kept by
+     * the client per character (haven.bot.BeltBots), since the server only
+     * keeps its own actions. A slot shows its server action if it has one,
+     * else its bot.
+     */
+    private Map<Integer, String> botbelt = null;
+
+    private Map<Integer, String> botbelt() {
+	if(botbelt == null)
+	    botbelt = haven.bot.BeltBots.load(chrid);
+	return(botbelt);
+    }
+
+    private final Map<Integer, BotBeltSlot> botslots = new HashMap<>();
+
+    /** What hotbar slot i holds: the server's action, else a bot put there, else null. */
+    public BeltSlot beltat(int i) {
+	if(belt[i] != null)
+	    return(belt[i]);
+	String id = botbelt().get(i);
+	if(id == null)
+	    return(null);
+	BotBeltSlot s = botslots.get(i);
+	if((s == null) || !s.entry.equals(id))
+	    botslots.put(i, s = new BotBeltSlot(i, id));
+	return(s);
+    }
+
+    /** Puts bot bar entry id on hotbar slot i (null clears it). */
+    public void setbeltbot(int i, String id) {
+	if(id == null) {
+	    if(botbelt().remove(i) == null)
+		return;
+	} else {
+	    botbelt().put(i, id);
+	}
+	haven.bot.BeltBots.save(chrid, botbelt());
+    }
+
+    public class BotBeltSlot extends BeltSlot {
+	public final String entry;
+	private Tex tex = null;
+	private String texkey = null;
+
+	public BotBeltSlot(int idx, String entry) {
+	    super(idx);
+	    this.entry = entry;
+	}
+
+	public void draw(GOut g) {
+	    haven.bot.BotCatalog.Entry e = haven.bot.BotCatalog.byid(entry);
+	    String icon = (e == null) ? "bot-stop" : e.icon;
+	    String key = icon + "/" + g.sz().x;
+	    if(!key.equals(texkey)) {
+		tex = new TexI(HudIcons.get(icon, Math.max(g.sz().x, 8)));
+		texkey = key;
+	    }
+	    g.image(tex, Coord.z);
+	}
+
+	public void use(MenuGrid.Interaction iact) {
+	    haven.bot.BotCatalog.Entry e = haven.bot.BotCatalog.byid(entry);
+	    if(e == null) {
+		haven.bot.BotManager.get(GameUI.this).log("That bot isn't on the bot bar any more (right-click the slot to clear it)");
+		return;
+	    }
+	    BotBar.run(GameUI.this, e);
+	}
+    }
+
     /* XXX: Remove me */
     public BeltSlot mkbeltslot(int idx, ResData rdt) {
 	Resource res = rdt.res.get();
@@ -187,13 +258,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 
 	public void act(int idx, MenuGrid.Interaction iact) {
-	    if(belt[idx] != null)
-		belt[idx].use(iact);
+	    BeltSlot s = beltat(idx);
+	    if(s != null)
+		s.use(iact);
 	}
 
 	public void keyact(int slot) {
 	    if(map != null) {
-		BeltSlot si = belt[slot];
+		BeltSlot si = beltat(slot);
 		Coord mvc = map.rootxlate(ui.mc);
 		if(mvc.isect(Coord.z, map.sz)) {
 		    map.new Hittest(mvc) {
@@ -216,8 +288,13 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(slot != -1) {
 		if(ev.b == 1)
 		    act(slot, new MenuGrid.Interaction(1, ui.modflags()));
-		if(ev.b == 3)
-		    GameUI.this.wdgmsg("setbelt", slot, null);
+		if(ev.b == 3) {
+		    /* A bot put here by us is cleared here; the rest by the server. */
+		    if((belt[slot] == null) && (beltat(slot) != null))
+			setbeltbot(slot, null);
+		    else
+			GameUI.this.wdgmsg("setbelt", slot, null);
+		}
 		return(true);
 	    }
 	    return(super.mousedown(ev));
@@ -237,6 +314,16 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	public boolean dropthing(Coord c, Object thing) {
 	    int slot = beltslot(c);
 	    if(slot != -1) {
+		if(thing instanceof haven.bot.BotCatalog.Entry) {
+		    /* A bot dragged from the bot bar: kept by the client, in an
+		     * empty slot only (a game action there would hide it). */
+		    if(belt[slot] != null) {
+			haven.bot.BotManager.get(GameUI.this).log("That hotbar slot is in use; right-click it to clear it first");
+			return(true);
+		    }
+		    setbeltbot(slot, ((haven.bot.BotCatalog.Entry)thing).id);
+		    return(true);
+		}
 		if(thing instanceof MenuGrid.Pagina) {
 		    MenuGrid.Pagina pag = (MenuGrid.Pagina)thing;
 		    try {
@@ -1785,6 +1872,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(args.length < 2) {
 		belt[slot] = null;
 	    } else {
+		setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
 		Indir<Resource> res = ui.sess.getresv(args[1]);
 		Message sdt = Message.nil;
 		if(args.length > 2)
@@ -1799,6 +1887,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(args.length < 2) {
 		belt[slot] = null;
 	    } else {
+		setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
 		switch((String)args[1]) {
 		case "p": {
 		    Object id = args[2];
@@ -2182,8 +2271,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		Coord c = beltc(i);
 		g.image(invsq, beltc(i));
 		try {
-		    if(belt[slot] != null)
-			belt[slot].draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
+		    if(beltat(slot) != null)
+			beltat(slot).draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
 		} catch(Loading e) {}
 		g.chcolor(156, 180, 158, 255);
 		FastText.aprintf(g, c.add(invsq.sz().sub(UI.scale(2), 0)), 1, 1, "F%d", i + 1);
@@ -2275,8 +2364,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		Coord c = beltc(i);
 		g.image(invsq, beltc(i));
 		try {
-		    if(belt[slot] != null) {
-			belt[slot].draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
+		    if(beltat(slot) != null) {
+			beltat(slot).draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
 		    }
 		} catch(Loading e) {}
 		if(Theme.on)
@@ -2360,8 +2449,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		Coord c = beltc(i);
 		g.image(invsq, c);
 		try {
-		    if(belt[slot] != null)
-			belt[slot].draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
+		    if(beltat(slot) != null)
+			beltat(slot).draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
 		} catch(Loading e) {}
 		g.chcolor(Theme.TEXTDIM);
 		FastText.aprintf(g, c.add(invsq.sz().sub(UI.scale(2), 0)), 1, 1, "%d", (i + 1) % 10);

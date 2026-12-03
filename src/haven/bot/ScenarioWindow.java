@@ -26,7 +26,7 @@ public class ScenarioWindow extends Window {
     private int selid = -1;
 
     /** A simple list of text rows with a selection and a scrollbar. */
-    private static class Rows extends Widget {
+    static class Rows extends Widget {
 	final int RH = UI.scale(22);
 	final Scrollbar sb;
 	final Supplier<List<String>> rows;

@@ -52,6 +52,10 @@ Bot code lives in `src/haven/bot/`. Scripts are in `src/haven/bot/scripts/`.
 ## Bot bar
 A column of steel buttons at the left edge of the screen, one per category: **Storage**, **Farming**, **Travel**, **Tools**. Click one and a row of that category's bots opens beside it; hover a bot to see what it does. Bots that need nothing more (Empty inventory, Calibrate) start at once; the others open a small **Run** box with the job filled in: replace the words in capitals (AREA, ITEM, PLACE, N), or click an area name to fill in the next AREA, then **Run** (or Enter). Tools also opens the Scenarios, Areas and full bot menu windows. While a bot runs, a gold gear shows at the end of the bar: hover it to see what it is doing, click it to stop. The bar is a HUD module: move it in Edit HUD mode, and right-click it there to turn it into a row.
 
+**Organizing.** Tools → **Organize bots**: categories on the left, in bar order (plus "Not on the bar"), the selected category's bots on the right. Add, rename, re-icon, move up/down and delete categories (a deleted category's bots go to "Not on the bar"); move bots up/down or to another category, or take them off the bar. **Your own buttons:** in a Run box, fill in the job and press **Add to bar** to keep it as a button of its own (e.g. "plow area=field" as "Plow field"); these can be renamed, given another icon or deleted in Organize bots. The layout is saved in `.haven-bot/botbar.txt`, shared by all characters.
+
+**On the hotbar.** Drag a bot from the bar onto an empty hotbar slot (any of the three hotbars); its icon shows there, and clicking the slot or pressing its key runs it, like clicking it on the bar. Right-click the slot to clear it. These slots are kept by the client per character (`.haven-bot/beltbots-NAME.txt`), since the game only keeps its own actions on the hotbar; putting a game action in that slot replaces the bot.
+
 ## Opening the menu
 - Click the **Bots** button under your character portrait, or
 - press **Ctrl+Shift+B**, or
