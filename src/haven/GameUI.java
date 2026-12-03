@@ -455,6 +455,88 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     }
 
+    /**
+     * A stock map button's picture in its own colors, cut out of the gold
+     * wooden disc it is painted on: starting from outside, everything
+     * connected that is dark (the rim and outlines) or wood-colored is
+     * removed, which stops at the picture's own colors. A thin dark edge
+     * is then put around the picture so it stands out on steel. Uses the
+     * image as stored, not HudSkin's grey version.
+     */
+    private static BufferedImage cuticon(String name) {
+	Resource.Image ri = Resource.loadrimg(name);
+	BufferedImage src = (ri.orig != null) ? ri.orig : ri.img;
+	int w = src.getWidth(), h = src.getHeight();
+	BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+	im.getGraphics().drawImage(src, 0, 0, null);
+	int[] px = im.getRGB(0, 0, w, h, null, 0, w);
+	boolean[] bg = new boolean[w * h];
+	ArrayDeque<Integer> q = new ArrayDeque<>();
+	for(int x = 0; x < w; x++) {q.add(x); q.add((h - 1) * w + x);}
+	for(int y = 0; y < h; y++) {q.add(y * w); q.add(y * w + w - 1);}
+	float[] hsv = new float[3];
+	while(!q.isEmpty()) {
+	    int i = q.poll();
+	    if(bg[i])
+		continue;
+	    int c = px[i];
+	    if((c >>> 24) > 16) {
+		Color.RGBtoHSB((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, hsv);
+		float hue = hsv[0] * 360;
+		boolean dark = hsv[2] < 0.30f;
+		boolean wood = (hue >= 12) && (hue <= 44) && (hsv[1] >= 0.22f) && (hsv[2] <= 0.82f);
+		if(!dark && !wood)
+		    continue;
+	    }
+	    bg[i] = true;
+	    int x = i % w, y = i / w;
+	    if(x > 0) q.add(i - 1);
+	    if(x < w - 1) q.add(i + 1);
+	    if(y > 0) q.add(i - w);
+	    if(y < h - 1) q.add(i + w);
+	}
+	int x0 = w, y0 = h, x1 = -1, y1 = -1;
+	for(int y = 0; y < h; y++) {
+	    for(int x = 0; x < w; x++) {
+		if(!bg[y * w + x]) {
+		    x0 = Math.min(x0, x); y0 = Math.min(y0, y);
+		    x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+		}
+	    }
+	}
+	if(x1 < 0)
+	    return(HudSkin.filter(name, im));	/* nothing recognizable left: fall back to grey */
+	int e = 2, cw = x1 - x0 + 1 + (e * 2), ch = y1 - y0 + 1 + (e * 2);
+	int[] out = new int[cw * ch];
+	for(int y = 0; y < ch; y++) {
+	    for(int x = 0; x < cw; x++) {
+		int sx = x + x0 - e, sy = y + y0 - e;
+		if((sx >= 0) && (sy >= 0) && (sx < w) && (sy < h) && !bg[sy * w + sx]) {
+		    out[y * cw + x] = px[sy * w + sx];
+		    continue;
+		}
+		edge: for(int dy = -e; dy <= e; dy++) {
+		    for(int dx = -e; dx <= e; dx++) {
+			int nx = sx + dx, ny = sy + dy;
+			if((nx >= 0) && (ny >= 0) && (nx < w) && (ny < h) && !bg[ny * w + nx]) {
+			    out[y * cw + x] = 0xe0080808;
+			    break edge;
+			}
+		    }
+		}
+	    }
+	}
+	BufferedImage ret = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_ARGB);
+	ret.setRGB(0, 0, cw, ch, out, 0, cw);
+	return(ret);
+    }
+
+    /** Small square map-overlay buttons with full-color pictures (see cuticon). */
+    private static BufferedImage[] mapbtns(String base) {
+	TexI ic = new TexI(cuticon("gfx/hud/" + base));
+	return(squarebtns(new TexI[] {ic, ic, ic, ic}, UI.scale(24), UI.scale(4)));
+    }
+
     /** Cuts a HUD button's images down to the visible icon (they come padded to the old cluster layout). */
     private static TexI[] cropicons(String base, String... sfx) {
 	BufferedImage[] imgs = new BufferedImage[sfx.length];
@@ -491,7 +573,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
      * {up, down/on, hover, hover-on}. icons are the icon images per state.
      */
     private static BufferedImage[] squarebtns(TexI[] icons) {
-	int s = UI.scale(30), in = s - UI.scale(6);
+	return(squarebtns(icons, UI.scale(30), UI.scale(6)));
+    }
+
+    private static BufferedImage[] squarebtns(TexI[] icons, int s, int margin) {
+	int in = s - margin;
 	BufferedImage[] ret = new BufferedImage[icons.length];
 	for(int i = 0; i < icons.length; i++) {
 	    boolean on = (i == 1) || (i == 3), hov = (i >= 2);
@@ -587,15 +673,15 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 
 	public MapBar() {
-	    push(new HudCheck("lbtn-claim", kb_claim, "Display personal claims")).changed(a -> toggleol("cplot", a));
-	    push(new HudCheck("lbtn-vil", kb_vil, "Display village claims")).changed(a -> toggleol("vlg", a));
-	    push(new HudCheck("lbtn-rlm", kb_rlm, "Display provinces")).changed(a -> toggleol("prov", a));
-	    push(new HudCheck("lbtn-map", kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
+	    push(new HudCheck(mapbtns("lbtn-claim"), kb_claim, "Display personal claims")).changed(a -> toggleol("cplot", a));
+	    push(new HudCheck(mapbtns("lbtn-vil"), kb_vil, "Display village claims")).changed(a -> toggleol("vlg", a));
+	    push(new HudCheck(mapbtns("lbtn-rlm"), kb_rlm, "Display provinces")).changed(a -> toggleol("prov", a));
+	    push(new HudCheck(mapbtns("lbtn-map"), kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
 		    togglewnd(mapfile);
 		    if(mapfile != null)
 			Utils.setprefb("wndvis-map", mapfile.visible());
 		});
-	    push(new HudCheck("lbtn-ico", kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
+	    push(new HudCheck(mapbtns("lbtn-ico"), kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
 		    if(iconconf == null)
 			return;
 		    if(iconwnd == null) {
