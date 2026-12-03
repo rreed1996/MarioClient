@@ -59,6 +59,7 @@ How Nurgling does it (ideas only, no code taken), worth copying for exact counts
 - Fill: skip full piles, fill existing piles of the right kind in the area first, then make new ones. Stackable items go one at a time by holding and `drop`, lowest quality first, so the best stay in the inventory.
 - Take: open the window and take exactly the number needed with `xfer2 -1`.
 - Pile objects differ by item: `gfx/terobjs/stockpile-soil`, `-board`, `-brick`, `-metal`, `-coal`, `-bone`, `-cloth`, `-onion`, `-pumpkin`, `-trash`, `-pipeleaves`, otherwise a name containing `stockpile`.
+- Owner's decision: keep both methods. **Bulk** (quantity only, e.g. harvesting big fields for resources): the Shift shortcuts, fast. **Quality** (when quality matters): exact counts, lowest quality first into storage, best kept. Each job should say which it wants.
 
 **Developer preview:** `-Dhaven.devhook=CLASS` calls `CLASS.install(UI)` at the login screen, to preview UI pieces without a server.
 
