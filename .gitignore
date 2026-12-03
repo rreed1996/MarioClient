@@ -5,3 +5,6 @@
 /build.properties
 *~
 /tools
+
+# Personal Claude Code settings
+.claude/settings.local.json
