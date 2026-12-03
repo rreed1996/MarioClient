@@ -90,7 +90,7 @@ How Nurgling does it (ideas only, no code taken), worth copying for exact counts
 - The steel HUD, movable/resizable modules (chat, map buttons on the minimap, vertical bars, extra hotbars), numeric meters and speed buttons.
 - The areas window, and `deposit` emptying the inventory into stockpiles (Entrails and Intestines areas): filling a partly full pile through its window, and placing new piles packed beside it, walking with the ghost up (`place`+Ctrl) and around piles.
 
-- `farm` (yellow onions, bulk): an empty plowed field planted from the storage area (fetched from Put, planted by Shift+right-click on a single onion from the stack, leftovers stored); a ripe field harvested and replanted from its own harvest without fetching, the spare onions stored.
+- `farm` (yellow onions, bulk): an empty plowed field planted from the storage area (fetched from Put, planted by Shift+right-click on a single onion from the stack, leftovers stored); a ripe field harvested and replanted from its own harvest without fetching, the spare onions stored; a 14x5 field: storage trip at 5 free squares mid-harvest, then 52 tiles replanted in one trip.
 
 Not yet verified in game: everything listed in `TESTING.md` (the owner's checklist). Add each new feature's checks there, and move items here when the owner confirms them.
 
