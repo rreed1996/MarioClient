@@ -25,10 +25,13 @@ public class Needs {
     public static boolean drinkon = Utils.getprefb("mc-drink-on", true);
     public static int drinkat = Utils.clip(Utils.getprefi("mc-drink-at", 50), 5, 95);
     public static boolean water = Utils.getprefb("mc-drink-water", true);
+    /** Stamina to drink up to; drinking is stopped there (milk never stops by itself). */
+    public static int drinkto = Utils.clip(Utils.getprefi("mc-drink-to", 95), 10, 100);
 
     public static void setdrinkon(boolean on) {drinkon = on; Utils.setprefb("mc-drink-on", on);}
     public static void setdrinkat(int pct) {drinkat = Utils.clip(pct, 5, 95); Utils.setprefi("mc-drink-at", drinkat);}
     public static void setwater(boolean on) {water = on; Utils.setprefb("mc-drink-water", on);}
+    public static void setdrinkto(int pct) {drinkto = Utils.clip(pct, 10, 100); Utils.setprefi("mc-drink-to", drinkto);}
 
     /* Per bot context: busy (re-entry from checks inside drinking), and timing. */
     private static final Map<BotContext, long[]> state = Collections.synchronizedMap(new WeakHashMap<>());
@@ -275,7 +278,7 @@ public class Needs {
 	    while(System.currentTimeMillis() < end) {
 		ctx.sleep(300);
 		double s = ctx.stamina();
-		if(s >= 0.97)
+		if(s * 100 >= drinkto)
 		    break;
 		if(s > last + 0.001) {
 		    last = s;
@@ -284,8 +287,12 @@ public class Needs {
 		    break;
 		}
 	    }
+	    /* Milk can be drunk on and on (owner): always end the drinking here,
+	     * whether stamina reached the level or stopped rising (at 100%). */
+	    ctx.stopaction();
+	    ctx.sleep(300);
 	    double now = ctx.stamina();
-	    if(now >= 0.97 || (now * 100 >= Math.max(drinkat + 10, 60))) {
+	    if((now * 100 >= drinkto) || (now * 100 >= Math.max(drinkat + 10, 60))) {
 		ctx.log("Stamina back to %d%%; carrying on", Math.round(now * 100));
 		return(true);
 	    }

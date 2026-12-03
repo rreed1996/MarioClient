@@ -299,6 +299,13 @@ public class BotContext {
     /* Movement and clicking                                            */
     /* ---------------------------------------------------------------- */
 
+    /** Stops what the character is doing (e.g. drinking): a click on the ground where it stands. */
+    public void stopaction() {
+	Coord2d me = mypos();
+	if(me != null)
+	    mapmsg("click", Coord.z, me.floor(OCache.posres), 1, 0);
+    }
+
     private void mapmsg(String msg, Object... args) {
 	touch();
 	synchronized(ui) {

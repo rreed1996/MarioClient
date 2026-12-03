@@ -818,6 +818,15 @@ public class OptWnd extends Window {
 		}, UI.scale(150), prev.c.y + UI.scale(2));
 	    add(da, UI.scale(250), prev.c.y);
 	    datext.accept(haven.bot.Needs.drinkat);
+	    /* Milk can be drunk on and on, so drinking is stopped at this level. */
+	    Label dt = new Label("");
+	    java.util.function.IntConsumer dttext = p -> dt.settext(p + "%");
+	    prev = add(new Label("Drink up to stamina:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
+	    add(new HSlider(UI.scale(90), 10, 100, haven.bot.Needs.drinkto) {
+		    public void changed() {haven.bot.Needs.setdrinkto(val); dttext.accept(val);}
+		}, UI.scale(150), prev.c.y + UI.scale(2));
+	    add(dt, UI.scale(250), prev.c.y);
+	    dttext.accept(haven.bot.Needs.drinkto);
 	    prev = add(new CheckBox("Drink water when there is no milk") {
 		    {a = haven.bot.Needs.water;}
 		    public void set(boolean val) {haven.bot.Needs.setwater(val); a = val;}
