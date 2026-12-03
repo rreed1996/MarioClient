@@ -45,8 +45,12 @@ public class FarmBot extends Bot {
 	if(arg(args, "mode", "bulk").equalsIgnoreCase("quality"))
 	    throw(new IllegalArgumentException("Quality farming isn't written yet; use mode=bulk"));
 	String item = arg(args, "item", "");
-	if(item.isEmpty())
+	/* An item given here wins for this run; else the remembered one, which
+	 * the first harvest of this run confirms or corrects (below). */
+	boolean given = !item.isEmpty();
+	if(!given)
 	    item = Crops.item(crop);
+	boolean confirmed = given;
 	ctx.log("Farm: %s in %s (bulk)", crop.title, area.name);
 
 	/* 2-5: harvest, storing in trips. */
@@ -94,10 +98,19 @@ public class FarmBot extends Bot {
 	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
 		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
 		    got.add(e.getKey());
-		    if(item == null) {
-			item = e.getKey();
-			Crops.learnitem(crop, item);
-			ctx.log("Farm: %s gives %s (remembered)", crop.title, item);
+		    /* What the plant really gives is what is remembered: a harvest
+		     * always sets it, so an item guessed from the areas' lists
+		     * can't stay wrong. */
+		    if(!confirmed) {
+			confirmed = true;
+			if(!e.getKey().equals(item)) {
+			    if(item == null)
+				ctx.log("Farm: %s gives %s (remembered)", crop.title, e.getKey());
+			    else
+				ctx.log("Farm: %s gives %s, not %s as remembered; remembering %s now", crop.title, e.getKey(), item, e.getKey());
+			    item = e.getKey();
+			    Crops.learnitem(crop, item);
+			}
 		    }
 		}
 	    }
