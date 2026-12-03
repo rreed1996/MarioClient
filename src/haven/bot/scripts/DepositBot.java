@@ -17,7 +17,9 @@ import java.util.function.*;
  *  mode=bulk     (default) fast: Shift+Ctrl transfers (all of one exact
  *                item at once), quantity only.
  *  mode=quality  exact: lowest quality first into storage, only as many
- *                as fit, so the best are the ones left over.
+ *                as fit, so the best are the ones left over; and never
+ *                into barrels, which average the quality of what is
+ *                poured in with what is already there.
  *  keep=a,b      item name fragments never to deposit, on top of the
  *                usual drinking vessels (waterskin, waterflask, kuksa, bucket).
  *  dry=yes       only list what would go where, and do nothing.
@@ -133,7 +135,8 @@ public class DepositBot extends Bot {
 	    Predicate<WItem> pileok = w -> all.test(w) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    /* Barrels (for bulk items such as seeds) and chests and the like count as containers. */
-	    boolean barrels = !Barrels.inarea(ctx, tiles).isEmpty();
+	    /* Quality mode never uses barrels: seeds poured in are averaged with the barrel's contents. */
+	    boolean barrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
 	    boolean conts = barrels || !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty();
 	    if(barrels)
 		Barrels.put(ctx, tiles, all);
@@ -214,7 +217,7 @@ public class DepositBot extends Bot {
 		    ctx.log("Can't reach overflow area %s: %s", a.name, e.getMessage());
 		    continue;
 		}
-		boolean obarrels = !Barrels.inarea(ctx, tiles).isEmpty();
+		boolean obarrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
 		if(!obarrels && ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty()) {
 		    ctx.log("Overflow area %s has no containers; trying the next one", a.name);
 		    continue;

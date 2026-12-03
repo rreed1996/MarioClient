@@ -6,14 +6,15 @@ import java.util.*;
 import java.util.function.*;
 
 /**
- * fetch item=NAME count=N
+ * fetch item=NAME count=N mode=bulk|quality
  *
  * Fetches an item into the main inventory from the nearest area whose
  * "Take" list includes it: from that area's barrels first, then its
  * containers (chests and the like), then its stockpiles, until it has
  * count of them or the inventory is full. Without count (or count=0) it
  * takes as many as fit. NAME is part of the item's name or resource,
- * e.g. "flax" or "seed-flax".
+ * e.g. "flax" or "seed-flax". mode=quality skips barrels (their contents
+ * are averaged) and takes the highest-quality items from containers first.
  */
 public class FetchBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
@@ -21,6 +22,7 @@ public class FetchBot extends Bot {
 	if(q.isEmpty())
 	    throw(new IllegalArgumentException("fetch needs item=NAME"));
 	int count = Integer.parseInt(arg(args, "count", "0"));
+	boolean quality = arg(args, "mode", "bulk").equalsIgnoreCase("quality");
 
 	/* The nearest area that lists the item to take. */
 	Areas.Area from = null;
@@ -58,10 +60,11 @@ public class FetchBot extends Bot {
 	int start = n(ctx, want);
 	IntSupplier need = () -> (count > 0) ? (count - (n(ctx, want) - start)) : Integer.MAX_VALUE;
 
-	if(!Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
+	/* Barrels average the quality of everything in them, so quality mode leaves them alone. */
+	if(!quality && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
 	    Barrels.take(ctx, tiles, want, (count > 0) ? need.getAsInt() : 0);
 	if(need.getAsInt() > 0)
-	    fromcontainers(ctx, tiles, want, need);
+	    fromcontainers(ctx, tiles, want, need, quality);
 	if(need.getAsInt() > 0)
 	    frompiles(ctx, tiles, wantname, need);
 
@@ -80,7 +83,7 @@ public class FetchBot extends Bot {
     }
 
     /** Opens each container in the area and moves matching items out (Shift-click). */
-    static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need) {
+    static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, boolean quality) {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
@@ -96,7 +99,10 @@ public class FetchBot extends Bot {
 		continue;
 	    ctx.sleep(300);
 	    Inventory inv = ctx.otherinvs().get(0);
-	    for(WItem w : ctx.items(inv)) {
+	    List<WItem> inside = ctx.items(inv);
+	    if(quality)
+		inside.sort(Comparator.comparingDouble((WItem x) -> BotContext.q(x)).reversed());	/* best first */
+	    for(WItem w : inside) {
 		if((need.getAsInt() <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
 		    break;
 		if(want.test(w)) {

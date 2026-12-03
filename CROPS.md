@@ -20,7 +20,7 @@ Facts about crops, collected by reading the farming bots in the open-source Nurg
 - Only `field` tiles (tilled ground) can be planted, and the tile must be free of other objects. Straw left on a tile can optionally be ignored.
 
 **Raising quality.**
-- Keep seeds and produce together in containers in a "seed" area.
+- Keep seeds and produce together in **containers** in a "seed" area, **never in barrels**: a barrel averages the quality of everything poured into it (see Barrels below).
 - Each cycle, take the **highest-quality** items to plant with, and plant those first.
 - Nurgling's quality mode plants small patches (default 1×4 tiles) from the very best seeds.
 - When putting items back, return crops before seeds. Otherwise "Carrot" tries to stack into "Carrot Seeds".
@@ -80,6 +80,7 @@ Columns:
 ## Barrels (where seeds are kept)
 
 From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game before our bots rely on it.
+- **Quality is averaged in a barrel** (from the owner): seeds poured in take on the average quality of everything in the barrel. So barrels are for bulk only, never when quality matters; Nurgling's quality farmers (`*FarmerQ`) keep their seeds in containers in a "seed Q" area and never use barrels. Our `deposit mode=quality` and `fetch mode=quality` leave barrels alone.
 - A barrel holds **one kind** of bulk item, e.g. seeds. Its window is titled **"Barrel"** and shows the contents as text like "1234 seeds of Flax" (note: "seeds of Flax", not "Flax Seeds").
 - **Put in:** hold the seeds and item-act on the barrel (right-click it): with **Shift** the held stack is poured in; with **Shift+Ctrl** every matching stack in the inventory is poured in at once. An empty barrel is started with a Shift item-act first.
 - Nurgling stops filling a barrel at **9000**, so the usual capacity is a little above that.

@@ -18,6 +18,9 @@ import java.util.function.*;
  *    "Take" button once per item; anything left on the cursor goes back
  *    with a plain item-act on the barrel.
  *
+ * Barrels average the quality of what is poured in with what is already
+ * there, so they are for bulk only: quality-minded bots must not use them.
+ *
  * Only bulk items (ones with an amount, like a stack of seeds) are tried,
  * since a barrel refuses anything else.
  */
