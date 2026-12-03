@@ -24,6 +24,13 @@ Facts about crops, collected by reading the farming bots in the open-source Nurg
 - Only `field` tiles (tilled ground) can be planted, and the tile must be free of other objects. Straw left on a tile can optionally be ignored.
 
 **Raising quality.**
+
+How the owner raises quality by hand (the model for the quality routines):
+- **The roll:** a planted tile gets a quality roll of **-2 to +5** on the quality of what was planted. Quality 10 seeds give a plant whose harvest (seeds or produce) is quality 8-15.
+- **Fresh rolls take time:** planting again within about **3 hours** gives the same roll; waiting about 3 hours between plantings gives a new one. To get as many different rolls as possible, plantings are spaced about 3 hours apart.
+- **Layout:** quality fields are **1x1 plowed tiles separated by paved tiles**, so a Harvest (which carries on to adjacent tiles) takes just that one tile. Each crop has **2 or more** such tiles.
+- **One tile at a time:** plant one tile, wait about 3 hours, plant the next, and so on. Harvest each tile on its own when it is ready, and replant it with the **highest-quality** seed (or produce) on hand. Repeat.
+
 - Keep seeds and produce together in **containers** in a "seed" area, **never in barrels**: a barrel averages the quality of everything poured into it (see Barrels below).
 - Each cycle, take the **highest-quality** items to plant with, and plant those first.
 - Nurgling's quality mode plants small patches (default 1×4 tiles) from the very best seeds.
