@@ -96,7 +96,7 @@ Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put li
 Right-click Farming → Farm a field for the settings: **Harvest at** (any / seeds / produce) and **Replant with** (any / seeds / produce).
 - [ ] Harvest at "seeds" harvests only plants at the seed stage (carrots 3, turnips 1, leeks 2); "produce" only at the produce stage; "any" both. Plants in between are left.
 - [ ] Seeds and produce are remembered separately ("Carrot gives gfx/invobjs/seed-…" and "… gives gfx/invobjs/carrot").
-- [ ] Replant with "seeds" uses 5 seeds a tile, "produce" 1 a tile; "any" plants with what it carries first, then fetches seeds, then produce.
+- [ ] Replant with "seeds" uses 5 seeds a tile, "produce" 1 a tile; "any" uses seeds first (carried, or fetched from storage) and the produce only when there are no seeds.
 - [ ] Leeks (1x3): it goes to storage before the inventory can't take two more leeks, not only at 5 free squares.
 - [ ] Produce goes to its stockpiles or containers, seeds to barrels or containers, as the areas' Put lists say.
 

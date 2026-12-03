@@ -236,21 +236,16 @@ public class FarmBot extends Bot {
 	    }
 	    if(order.isEmpty())
 		throw(new IllegalStateException("Don't know which item to replant " + crop.title + " with: put it in an area's Put or Take list (Bots > Areas), harvest it once, or give item=..."));
-	    /* Plant with what is carried, in order; if nothing is carried, fetch
-	     * the first item that can be fetched (seeds before produce). */
+	    /* Seeds first (owner: produce has other uses, seeds few), then the
+	     * produce: for each in that order, top up from storage what is short
+	     * of the tiles left, and use the first one there is enough of. */
 	    Seed use = null;
 	    for(Seed s : order) {
-		if(count(ctx, Collections.singleton(s.item)) >= s.per) {
-		    use = s;
-		    break;
-		}
-	    }
-	    if(use == null) {
-		for(Seed s : order) {
-		    Set<String> si = Collections.singleton(s.item);
-		    int have = count(ctx, si), need = free * s.per;
+		Set<String> si = Collections.singleton(s.item);
+		int have = count(ctx, si), need = free * s.per;
+		if(have < need) {
 		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(s.item), need - have);
-		    /* Not fatal: try the next item, or stop below. */
+		    /* Not fatal: plant what there is, or try the next item. */
 		    try {
 			for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + s.item + " count=" + (need - have)))
 			    ctx.mgr().runstep(st);
@@ -259,23 +254,10 @@ public class FarmBot extends Bot {
 		    } catch(Exception e) {
 			ctx.log("Farm: couldn't fetch %s (%s)", short_(s.item), e.getMessage());
 		    }
-		    if(count(ctx, si) >= s.per) {
-			use = s;
-			break;
-		    }
 		}
-	    } else if(count(ctx, Collections.singleton(use.item)) < free * use.per) {
-		/* Carrying some, but not enough: top up the same item first. */
-		Set<String> si = Collections.singleton(use.item);
-		int have = count(ctx, si), need = free * use.per;
-		ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(use.item), need - have);
-		try {
-		    for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + use.item + " count=" + (need - have)))
-			ctx.mgr().runstep(st);
-		} catch(BotContext.Stopped e) {
-		    throw(e);
-		} catch(Exception e) {
-		    ctx.log("Farm: couldn't fetch more %s (%s); planting what there is", short_(use.item), e.getMessage());
+		if(count(ctx, si) >= s.per) {
+		    use = s;
+		    break;
 		}
 	    }
 	    if(use == null) {
