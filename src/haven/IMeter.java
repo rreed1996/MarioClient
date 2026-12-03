@@ -85,71 +85,24 @@ public class IMeter extends LayerMeter {
     private static final Color TRACK = new Color(12, 13, 15, 235);
     private String ttext = null;
     private Tex tlabel, tvalue;
-    private boolean logged = false;
 
     /** Short names for the meters we know, by resource name. */
     private static String knownname(String res) {
 	if(res.contains("hp")) return("Health");
 	if(res.contains("stam")) return("Stamina");
 	if(res.contains("nrj")) return("Energy");
+	if(res.contains("hast")) return("Power");	/* mount's stamina */
+	if(res.contains("mount")) return("Satiety");	/* mount's food */
 	int p = res.lastIndexOf('/');
 	String n = (p >= 0) ? res.substring(p + 1) : res;
 	return(n.isEmpty() ? "?" : (Character.toUpperCase(n.charAt(0)) + n.substring(1)));
     }
 
-    /** The tooltip as plain text, from its text parts (or raw strings), or null. */
-    private String tiptext() {
-	if(rawinfo == null)
-	    return(null);
-	StringBuilder buf = new StringBuilder();
-	try {
-	    for(ItemInfo inf : info()) {
-		Text t = null;
-		if(inf instanceof ItemInfo.Name) t = ((ItemInfo.Name)inf).str;
-		else if(inf instanceof ItemInfo.AdHoc) t = ((ItemInfo.AdHoc)inf).str;
-		if(t != null) {
-		    if(buf.length() > 0) buf.append(' ');
-		    buf.append(t.text);
-		}
-	    }
-	} catch(Loading l) {
-	    return(null);
-	} catch(RuntimeException e) {
-	}
-	if(buf.length() == 0)
-	    rawstrings(rawinfo.data, buf);
-	String s = buf.toString().replaceAll("\\$\\w+\\[[^\\]]*\\]\\{([^}]*)\\}", "$1").trim();
-	return(s.isEmpty() ? null : s);
-    }
-
-    private static void rawstrings(Object[] data, StringBuilder buf) {
-	for(Object o : data) {
-	    if(o instanceof String) {
-		if(buf.length() > 0) buf.append(' ');
-		buf.append((String)o);
-	    } else if(o instanceof Object[]) {
-		rawstrings((Object[])o, buf);
-	    }
-	}
-    }
-
-    /** Label and value to show: "Name: values" from the tooltip, else our name and a percentage. */
+    /** Label and value to show: our name for the meter and a percentage. */
     private void tupdate(String res) {
-	String tip = tiptext();
-	String label, value;
-	int colon = (tip == null) ? -1 : tip.indexOf(':');
-	if(colon > 0) {
-	    label = tip.substring(0, colon).trim();
-	    value = tip.substring(colon + 1).trim().replaceAll("\\s*/\\s*", " / ");
-	} else {
-	    label = knownname(res);
-	    value = meters.isEmpty() ? "" : String.format("%d%%", Math.round(meters.get(0).a * 100));
-	}
-	if(!logged && (tip != null)) {
-	    /* One line per meter, so the tooltip formats can be checked in client.log. */
-	    System.err.println("meter " + res + ": tooltip \"" + tip + "\"");
-	    logged = true;
-	}
+	/* Our name for the meter and how full its first layer is. */
+	String label = knownname(res);
+	String value = meters.isEmpty() ? "" : String.format("%d%%", Math.round(meters.get(0).a * 100));
 	String key = label + "\0" + value;
 	if(!key.equals(ttext)) {
 	    ttext = key;
