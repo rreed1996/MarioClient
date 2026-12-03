@@ -384,7 +384,13 @@ public class CalibrateBot extends Bot {
 	    /* Put the item back where it came from. */
 	    ctx.arrive(pa);
 	    Gob back = byid(ctx, id);
-	    boolean ok = (back != null) && ctx.approach(back, 1.5 * MCache.tilesz.x) && Stockpiles.putone(ctx, back);
+	    boolean ok = false;
+	    if(back == null)
+		ctx.log("Calibrate: can't see the %s the item came from", nm);
+	    else if(!ctx.approach(back, 1.5 * MCache.tilesz.x))
+		ctx.log("Calibrate: can't get next to the %s the item came from", nm);
+	    else
+		ok = Stockpiles.putone(ctx, back, item);
 	    ctx.log(ok ? "Calibrate: put the item back into the %s" : "Calibrate: couldn't put the item back into the %s; it is in the inventory", nm);
 	}
     }

@@ -94,9 +94,16 @@ public class Stockpiles {
     public static String takeone(BotContext ctx, Gob g) {
 	if(ctx.holding())
 	    ctx.putback();
+	ISBox old = ctx.pilewnd();
+	if(old != null) {
+	    ctx.closewindow(old);
+	    ctx.sleep(300);
+	}
 	ctx.rclick(g);
-	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 6000))
+	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b != old) && (b.capacity > 0));}, 6000)) {
+	    ctx.log("Stockpiles: the pile at %s didn't open to take an item out", g.rc);
 	    return(null);
+	}
 	ISBox b = ctx.pilewnd();
 	/* The item is told by what newly appears in the inventory, not by the
 	 * window's icon: a shared pile (e.g. trash) shows its own icon while
@@ -123,17 +130,45 @@ public class Stockpiles {
     }
 
     /** Puts one item of the pile's kind from the inventory into pile g (player next to it) through its window. */
-    public static boolean putone(BotContext ctx, Gob g) {
+    public static boolean putone(BotContext ctx, Gob g, String item) {
 	if(ctx.holding())
 	    ctx.putback();
+	/* A window still up from another pile (e.g. the one-item pile that
+	 * just vanished) must not be mistaken for this one's: close it and
+	 * wait for a new window. */
+	ISBox old = ctx.pilewnd();
+	if(old != null) {
+	    ctx.closewindow(old);
+	    ctx.sleep(300);
+	}
 	ctx.rclick(g);
-	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 6000))
+	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b != old) && (b.capacity > 0));}, 6000)) {
+	    ctx.log("Stockpiles: the pile at %s didn't open to take the item back", g.rc);
 	    return(false);
+	}
 	ISBox b = ctx.pilewnd();
 	int c = b.count;
 	synchronized(ctx.ui) {b.wdgmsg("xfer2", 1, UI.MOD_SHIFT);}
-	boolean ok = ctx.waitfor(() -> b.count > c, 3000);
-	ctx.closewindow(b);
+	boolean ok = ctx.waitfor(() -> b.count > c, 2500);
+	if(!ok && (item != null)) {
+	    /* Second way: hold the item and drop it on the pile's window. */
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(item.equals(BotContext.itemname(w))) {
+		    ctx.take(w);
+		    if(ctx.waitfor(ctx::holding, 2000)) {
+			synchronized(ctx.ui) {b.wdgmsg("drop");}
+			ok = ctx.waitfor(() -> b.count > c, 2500);
+		    }
+		    if(ctx.holding())
+			ctx.putback();
+		    break;
+		}
+	    }
+	}
+	if(!ok)
+	    ctx.log("Stockpiles: the pile at %s (%d/%d) didn't take the item back", g.rc, c, b.capacity);
+	if(ctx.pilewnd() == b)
+	    ctx.closewindow(b);
 	ctx.sleep(300);
 	return(ok);
     }
