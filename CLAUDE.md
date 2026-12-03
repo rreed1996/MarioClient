@@ -76,7 +76,7 @@ How Nurgling does it (ideas only, no code taken), worth copying for exact counts
 - Going to a saved place.
 - Recording and replaying routes through house doors.
 - The steel HUD, movable/resizable modules (chat, map buttons on the minimap, vertical bars, extra hotbars), numeric meters and speed buttons.
-- The areas window, and `deposit` emptying the inventory into stockpiles (Entrails and Intestines areas).
+- The areas window, and `deposit` emptying the inventory into stockpiles (Entrails and Intestines areas): filling a partly full pile through its window, and placing new piles packed beside it, walking with the ghost up (`place`+Ctrl) and around piles.
 
 Not yet verified in game: `deposit` into containers and quality mode, any farming.
 
