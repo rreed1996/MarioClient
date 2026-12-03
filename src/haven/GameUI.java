@@ -455,118 +455,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     }
 
-    /**
-     * A stock map button's picture in its own colors, cut out of the gold
-     * wooden disc it is painted on: starting from outside, everything
-     * connected that is dark (the rim and outlines) or wood-colored is
-     * removed, which stops at the picture's own colors. A thin dark edge
-     * is then put around the picture so it stands out on steel. Uses the
-     * image as stored, not HudSkin's grey version.
-     */
-    private static BufferedImage cuticon(String name) {
-	Resource.Image ri = Resource.loadrimg(name);
-	BufferedImage src = (ri.orig != null) ? ri.orig : ri.img;
-	int w = src.getWidth(), h = src.getHeight();
-	BufferedImage im = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-	im.getGraphics().drawImage(src, 0, 0, null);
-	int[] px = im.getRGB(0, 0, w, h, null, 0, w);
-	boolean[] bg = new boolean[w * h];
-	ArrayDeque<Integer> q = new ArrayDeque<>();
-	for(int x = 0; x < w; x++) {q.add(x); q.add((h - 1) * w + x);}
-	for(int y = 0; y < h; y++) {q.add(y * w); q.add(y * w + w - 1);}
-	float[] hsv = new float[3];
-	while(!q.isEmpty()) {
-	    int i = q.poll();
-	    if(bg[i])
-		continue;
-	    int c = px[i];
-	    if((c >>> 24) > 16) {
-		Color.RGBtoHSB((c >> 16) & 0xff, (c >> 8) & 0xff, c & 0xff, hsv);
-		float hue = hsv[0] * 360;
-		boolean dark = hsv[2] < 0.30f;
-		boolean wood = (hue >= 12) && (hue <= 44) && (hsv[1] >= 0.22f) && (hsv[2] <= 0.82f);
-		if(!dark && !wood)
-		    continue;
-	    }
-	    bg[i] = true;
-	    int x = i % w, y = i / w;
-	    if(x > 0) q.add(i - 1);
-	    if(x < w - 1) q.add(i + 1);
-	    if(y > 0) q.add(i - w);
-	    if(y < h - 1) q.add(i + w);
-	}
-	int x0 = w, y0 = h, x1 = -1, y1 = -1;
-	for(int y = 0; y < h; y++) {
-	    for(int x = 0; x < w; x++) {
-		if(!bg[y * w + x]) {
-		    x0 = Math.min(x0, x); y0 = Math.min(y0, y);
-		    x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-		}
-	    }
-	}
-	if(x1 < 0)
-	    return(HudSkin.filter(name, im));	/* nothing recognizable left: fall back to grey */
-	int e = 2, cw = x1 - x0 + 1 + (e * 2), ch = y1 - y0 + 1 + (e * 2);
-	int[] out = new int[cw * ch];
-	for(int y = 0; y < ch; y++) {
-	    for(int x = 0; x < cw; x++) {
-		int sx = x + x0 - e, sy = y + y0 - e;
-		if((sx >= 0) && (sy >= 0) && (sx < w) && (sy < h) && !bg[sy * w + sx]) {
-		    out[y * cw + x] = px[sy * w + sx];
-		    continue;
-		}
-		edge: for(int dy = -e; dy <= e; dy++) {
-		    for(int dx = -e; dx <= e; dx++) {
-			int nx = sx + dx, ny = sy + dy;
-			if((nx >= 0) && (ny >= 0) && (nx < w) && (ny < h) && !bg[ny * w + nx]) {
-			    out[y * cw + x] = 0xe0080808;
-			    break edge;
-			}
-		    }
-		}
-	    }
-	}
-	BufferedImage ret = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_ARGB);
-	ret.setRGB(0, 0, cw, ch, out, 0, cw);
-	return(ret);
+    /** Square steel button images (s pixels) showing one of our own HudIcons. */
+    private static BufferedImage[] iconbtns(String name, int s) {
+	int margin = Math.max(UI.scale(4), s / 6);
+	TexI ic = new TexI(HudIcons.get(name, s - margin));
+	return(squarebtns(new TexI[] {ic, ic, ic, ic}, s, margin));
     }
-
-    /** Small square map-overlay buttons with full-color pictures (see cuticon). */
-    private static BufferedImage[] mapbtns(String base) {
-	TexI ic = new TexI(cuticon("gfx/hud/" + base));
-	return(squarebtns(new TexI[] {ic, ic, ic, ic}, UI.scale(24), UI.scale(4)));
-    }
-
-    /** Cuts a HUD button's images down to the visible icon (they come padded to the old cluster layout). */
-    private static TexI[] cropicons(String base, String... sfx) {
-	BufferedImage[] imgs = new BufferedImage[sfx.length];
-	int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = -1, y1 = -1;
-	for(int i = 0; i < sfx.length; i++) {
-	    imgs[i] = Resource.loadsimg(base + sfx[i]);
-	    BufferedImage im = imgs[i];
-	    for(int y = 0; y < im.getHeight(); y++) {
-		for(int x = 0; x < im.getWidth(); x++) {
-		    if(((im.getRGB(x, y) >>> 24) & 0xff) > 16) {
-			x0 = Math.min(x0, x); y0 = Math.min(y0, y);
-			x1 = Math.max(x1, x); y1 = Math.max(y1, y);
-		    }
-		}
-	    }
-	}
-	TexI[] ret = new TexI[sfx.length];
-	for(int i = 0; i < sfx.length; i++) {
-	    BufferedImage im = imgs[i];
-	    if(x1 < 0) {
-		ret[i] = new TexI(im);
-		continue;
-	    }
-	    int w = Math.min(x1 + 1, im.getWidth()) - x0, h = Math.min(y1 + 1, im.getHeight()) - y0;
-	    BufferedImage c = new BufferedImage(Math.max(1, w), Math.max(1, h), BufferedImage.TYPE_INT_ARGB);
-	    c.getGraphics().drawImage(im, -x0, -y0, null);
-	    ret[i] = new TexI(c);
-	}
-	return(ret);
-    }
+    private static BufferedImage[] mapbtns(String name) {return(iconbtns(name, UI.scale(24)));}
+    private static BufferedImage[] mainbtns(String name) {return(iconbtns(name, UI.scale(30)));}
 
     /**
      * Square steel button images with an icon fitted inside: states are
@@ -599,9 +495,6 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     }
 
     public static class HudCheck extends ICheckBox {
-	public HudCheck(String base, KeyBinding gkey, String tooltip) {
-	    this(squarebtns(cropicons("gfx/hud/" + base, "", "-d", "-h", "-dh")), gkey, tooltip);
-	}
 	private HudCheck(BufferedImage[] t, KeyBinding gkey, String tooltip) {
 	    super(new TexI(t[0]), new TexI(t[1]), new TexI(t[2]), new TexI(t[3]));
 	    if(gkey != null)
@@ -628,12 +521,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public class MainBar extends HudRow {
 	public MainBar() {
-	    push(new HudCheck("rbtn-inv", kb_inv, "Inventory")).state(() -> wndstate(invwnd)).click(() -> togglewnd(invwnd));
-	    push(new HudCheck("rbtn-equ", kb_equ, "Equipment")).state(() -> wndstate(equwnd)).click(() -> togglewnd(equwnd));
-	    push(new HudCheck("rbtn-chr", kb_chr, "Character Sheet")).state(() -> wndstate(chrwdg)).click(() -> togglewnd(chrwdg));
-	    push(new HudCheck("rbtn-bud", kb_bud, "Kith & Kin")).state(() -> wndstate(zerg)).click(() -> togglewnd(zerg));
-	    push(new HudCheck("rbtn-opt", kb_opt, "Options")).state(() -> wndstate(opts)).click(() -> togglewnd(opts));
-	    BufferedImage[] s = squarebtns(cropicons("gfx/hud/csearch", "", "-d", "-h", "-h"));
+	    push(new HudCheck(mainbtns("inventory"), kb_inv, "Inventory")).state(() -> wndstate(invwnd)).click(() -> togglewnd(invwnd));
+	    push(new HudCheck(mainbtns("equipment"), kb_equ, "Equipment")).state(() -> wndstate(equwnd)).click(() -> togglewnd(equwnd));
+	    push(new HudCheck(mainbtns("character"), kb_chr, "Character Sheet")).state(() -> wndstate(chrwdg)).click(() -> togglewnd(chrwdg));
+	    push(new HudCheck(mainbtns("kin"), kb_bud, "Kith & Kin")).state(() -> wndstate(zerg)).click(() -> togglewnd(zerg));
+	    push(new HudCheck(mainbtns("options"), kb_opt, "Options")).state(() -> wndstate(opts)).click(() -> togglewnd(opts));
+	    BufferedImage[] s = mainbtns("search");
 	    IButton srch = push(new IButton(s[0], s[1], s[2]) {
 		    public void click() {
 			if(srchwnd == null)
@@ -648,7 +541,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    srch.settip("Search actions...");
 	    /* Chat toggle, moved here from the stock hotbar artwork. Ctrl+C is
 	     * handled in GameUI.keydown, so no key binding here. */
-	    push(new HudCheck(squarebtns(cropicons("gfx/hud/hb-btn-chat", "", "-d", "-h", "-h")), null, "Chat (Ctrl+C)"))
+	    push(new HudCheck(mainbtns("chat"), null, "Chat (Ctrl+C)"))
 		.state(() -> chat.targetshow)
 		.click(() -> {
 			if(chat.targetshow) {
@@ -673,15 +566,15 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 
 	public MapBar() {
-	    push(new HudCheck(mapbtns("lbtn-claim"), kb_claim, "Display personal claims")).changed(a -> toggleol("cplot", a));
-	    push(new HudCheck(mapbtns("lbtn-vil"), kb_vil, "Display village claims")).changed(a -> toggleol("vlg", a));
-	    push(new HudCheck(mapbtns("lbtn-rlm"), kb_rlm, "Display provinces")).changed(a -> toggleol("prov", a));
-	    push(new HudCheck(mapbtns("lbtn-map"), kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
+	    push(new HudCheck(mapbtns("claim"), kb_claim, "Display personal claims")).changed(a -> toggleol("cplot", a));
+	    push(new HudCheck(mapbtns("village"), kb_vil, "Display village claims")).changed(a -> toggleol("vlg", a));
+	    push(new HudCheck(mapbtns("realm"), kb_rlm, "Display provinces")).changed(a -> toggleol("prov", a));
+	    push(new HudCheck(mapbtns("map"), kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
 		    togglewnd(mapfile);
 		    if(mapfile != null)
 			Utils.setprefb("wndvis-map", mapfile.visible());
 		});
-	    push(new HudCheck(mapbtns("lbtn-ico"), kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
+	    push(new HudCheck(mapbtns("icons"), kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
 		    if(iconconf == null)
 			return;
 		    if(iconwnd == null) {

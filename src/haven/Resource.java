@@ -1067,8 +1067,6 @@ public class Resource implements Serializable {
     @LayerName("image")
     public class Image extends Layer implements IDLayer<Integer>, Metadata {
 	public transient BufferedImage img;
-	/* The image as stored, before HudSkin recolored it (same object as img when not recolored). */
-	public transient BufferedImage orig;
 	private transient BufferedImage scaled;
 	private transient Tex tex, rawtex;
 	public final int z, subz;
@@ -1120,7 +1118,7 @@ public class Resource implements Serializable {
 		}
 		this.info = info.isEmpty() ? Collections.emptyMap() : info;
 		try {
-		    img = HudSkin.filter(Resource.this.name, orig = readimage(new MessageInputStream(buf)));
+		    img = HudSkin.filter(Resource.this.name, readimage(new MessageInputStream(buf)));
 		} catch(IOException e) {
 		    throw(new LoadException(e, Resource.this));
 		}
@@ -1147,7 +1145,7 @@ public class Resource implements Serializable {
 		    }
 		    this.info = info.isEmpty() ? Collections.emptyMap() : info;
 		    try {
-			img = HudSkin.filter(Resource.this.name, orig = readimage(new MessageInputStream(buf)));
+			img = HudSkin.filter(Resource.this.name, readimage(new MessageInputStream(buf)));
 		    } catch(IOException e) {
 			throw(new LoadException(e, Resource.this));
 		    }

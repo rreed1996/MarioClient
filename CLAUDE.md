@@ -31,7 +31,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 **Movable HUD** (when the theme is on):
 - `src/haven/HudModule.java`: draggable/resizable container. Position is saved as a fraction of free screen space in pref `hud-<id>` and flushed immediately.
 - `GameUI.buildhud()` creates the modules: minimap, mapbuttons, menugrid, mainbuttons, character, buffs, calendar, fight, belt, chat.
-- The `HudCheck` / `HudRow` / `MainBar` / `MapBar` classes build the square steel buttons from cropped stock icons.
+- The `HudCheck` / `HudRow` / `MainBar` / `MapBar` classes build the square steel buttons. Their icons are our own, drawn in code in `src/haven/HudIcons.java` (map bar 24px, main bar 30px).
 - Edit mode: `GameUI.edithud()`; Ctrl+Shift+H; `:hud`; the Edit HUD buttons.
 - The stock HUD (Hidepanels) is still built when the theme is off.
 - Chat is a resizable module too: `ChatUI.hudded` turns off its slide-up animation and top drag handle.
