@@ -16,13 +16,15 @@ import java.util.function.*;
  *    (plain Shift would also move other kinds a shared pile accepts).
  *  - Quality: with the pile's window open, drop the items in one at a
  *    time, lowest quality first, only as many as fit.
- *  - When no pile has room, a new one is started: hold the item,
- *    right-click a free tile of the area to get the placement ghost, and
- *    place it (with Shift+Ctrl in bulk mode, which fills it at once with
- *    that one kind).
+ *  - When no pile has room, a new one is started: hold the item, right-click
+ *    an unplowed tile of the area to get the placement ghost, and place it
+ *    (with Shift+Ctrl in bulk mode, which fills it at once with that one
+ *    kind). New piles are packed tightly: the ghost's footprint goes at the
+ *    first spot from the area's top-left corner where it fits beside every
+ *    other object's footprint (Packing), so the area fills edge to edge.
  *
- * New piles only ever go on free tiles that are not plowed: right-clicking
- * plowed ground with a plantable item would plant it instead.
+ * Nothing is ever item-acted onto plowed ground, and new piles never cover
+ * it: right-clicking plowed ground with a plantable item would plant it.
  */
 public class Stockpiles {
     public static final String[] PILES = {"stockpile"};
@@ -143,28 +145,16 @@ public class Stockpiles {
 	return(ctx.items(ctx.maininv()).size() < before);
     }
 
-    /** A free tile in the area for a new pile: not plowed, nothing standing on or next to it. */
-    private Coord2d freespot() {
-	Gob me = ctx.player();
-	List<Gob> near = ctx.gobs(g -> (me == null) || (g.id != me.id));
-	Coord2d best = null;
+    /** An unplowed tile of the area, nearest the player: where the placement is started. */
+    private Coord2d starttile() {
+	Coord2d here = ctx.mypos(), best = null;
 	double bd = Double.MAX_VALUE;
-	Coord2d here = ctx.mypos();
 	for(int y = a.ul.y; y < a.br.y; y++) {
 	    for(int x = a.ul.x; x < a.br.x; x++) {
 		Coord tc = Coord.of(x, y);
 		if(ctx.plowed(tc))
 		    continue;
 		Coord2d c = BotContext.tilecenter(tc);
-		boolean blocked = false;
-		for(Gob g : near) {
-		    if(g.rc.dist(c) < MCache.tilesz.x * 1.2) {
-			blocked = true;
-			break;
-		    }
-		}
-		if(blocked)
-		    continue;
 		double d = (here == null) ? 0 : here.dist(c);
 		if(d < bd) {
 		    bd = d;
@@ -175,32 +165,54 @@ public class Stockpiles {
 	return(best);
     }
 
-    /** Starts a new pile with item w. False if it couldn't. */
+    /* Footprint assumed for a pile whose ghost has no collision shape. */
+    private static final Packing.Box DEFPILE = new Packing.Box(-5, -5, 5, 5);
+
+    /**
+     * Starts a new pile with item w, packed tightly: hold the item and
+     * right-click an unplowed tile of the area to get the placement ghost,
+     * read the ghost's footprint, find the first spot from the area's
+     * top-left corner where it fits next to everything already there
+     * (Packing), walk there and place it. False if it couldn't.
+     */
     private boolean newpile(WItem w) {
 	if(ctx.holding())
 	    putback();
-	Coord2d spot = freespot();
-	if(spot == null) {
-	    ctx.log("Stockpiles: no free unplowed tile left in the area for a new pile");
+	Coord2d start = starttile();
+	if(start == null) {
+	    ctx.log("Stockpiles: no unplowed ground in the area for a new pile");
 	    return(false);
 	}
-	if(!ctx.walk(spot, 1.5 * MCache.tilesz.x))
-	    return(false);
 	ctx.take(w);
 	if(!ctx.waitfor(ctx::holding, 3000))
 	    return(false);
 	/* Last check right before the right-click: never on plowed ground. */
-	if(ctx.plowed(BotContext.tileof(spot))) {
+	if(ctx.plowed(BotContext.tileof(start))) {
 	    putback();
 	    return(false);
 	}
-	ctx.itemactmap(spot, 0);
+	ctx.itemactmap(start, 0);
 	if(!ctx.waitfor(ctx::placing, 4000)) {
 	    /* This item can't be stockpiled (or not here). */
 	    ctx.log("Stockpiles: %s can't be stockpiled here", BotContext.itemname(w));
 	    putback();
 	    return(false);
 	}
+	Packing.Box fp = ctx.placingfootprint();
+	if(fp == null)
+	    fp = DEFPILE;
+	Packing.Box area = new Packing.Box(a.ul.x * MCache.tilesz.x, a.ul.y * MCache.tilesz.y,
+					   a.br.x * MCache.tilesz.x, a.br.y * MCache.tilesz.y);
+	Coord2d spot = Packing.find(area, fp, ctx.footprints(a, 30), ctx::plowed);
+	if(spot == null) {
+	    ctx.log("Stockpiles: no room left in the area for another pile");
+	    ctx.cancelplace();
+	    ctx.sleep(300);
+	    putback();
+	    return(false);
+	}
+	/* Walk next to the spot with the ghost still up (as Nurgling does), then place it. */
+	ctx.walk(spot, 2 * MCache.tilesz.x);
 	ctx.place(spot, quality ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(g -> g.rc.dist(spot) < MCache.tilesz.x)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
@@ -209,6 +221,8 @@ public class Stockpiles {
 	ISBox box = ctx.pilewnd();
 	if(box != null)
 	    ctx.closewindow(box);
+	if(!made)
+	    ctx.log("Stockpiles: the pile at %s was not placed", spot);
 	return(made);
     }
 

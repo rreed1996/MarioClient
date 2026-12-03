@@ -55,6 +55,11 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	Loader.Future<Plob> p = placing;
 	return((p != null) && p.done());
     }
+    /** MarioClient bots: the placement ghost itself (to read its footprint), or null. */
+    public Gob placingob() {
+	Loader.Future<Plob> p = placing;
+	return(((p != null) && p.done()) ? p.get() : null);
+    }
     private Grabber grab;
     private Selector selection;
     private Coord3f camoff = new Coord3f(Coord3f.o);

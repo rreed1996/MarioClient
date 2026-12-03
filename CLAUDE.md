@@ -53,7 +53,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 - `Areas`: saved areas with roles (`crop:Carrot`, `seed:Carrot`, `trough`, `storage`), put/take item lists (entry `pattern` or `pattern|pile`: containers by default, stockpile with `|pile`; bots ask `putmode`/`takemode`) and a folder, in `~/.haven-bot/areas.txt` (folders as `#folder` lines).
 - `NavGraph` / `Recorder` / `Navigator`: the route graph, including doors and stairs. Portal edges save the exact clicked mesh/overlay.
 - `Pathfinder` / `Walker` / `Hitboxes`: A* with stuck recovery, moving-animal avoidance and learned hitboxes.
-- Scripts are in `src/haven/bot/scripts/`. `HarvestBot` plants the wrong way and is being replaced. `DepositBot` (`deposit`) empties the inventory into the areas set up for each item; it uses `StoreBot.deposit` for containers and `Stockpiles` (bulk Shift+Ctrl fill of one exact item, or quality one-by-one; new piles only on unplowed free tiles) for piles.
+- Scripts are in `src/haven/bot/scripts/`. `HarvestBot` plants the wrong way and is being replaced. `DepositBot` (`deposit`) empties the inventory into the areas set up for each item; it uses `StoreBot.deposit` for containers and `Stockpiles` (bulk Shift+Ctrl fill of one exact item, or quality one-by-one; new piles packed edge to edge by `Packing`, using the ghost's footprint and every object's footprint, never on plowed tiles) for piles.
 
 **Game facts:** `CROPS.md` has crop stages, harvest results and planting mechanics. Planting: right-click the seed item, which gives an area-select cursor, then `sel` a rectangle; 5 seeds per tile.
 

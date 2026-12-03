@@ -320,6 +320,74 @@ public class BotContext {
 	mapmsg("place", mc.floor(OCache.posres), 0, 1, mods);
     }
 
+    /** Cancels the current placement (as a right-click would). */
+    public void cancelplace() {
+	Coord2d me = mypos();
+	mapmsg("place", ((me == null) ? Coord2d.z : me).floor(OCache.posres), 0, 3, 0);
+    }
+
+    /** Footprint box of the placement ghost relative to its center, or null if unknown. */
+    public Packing.Box placingfootprint() {
+	Gob pg = gui.map.placingob();
+	if(pg == null)
+	    return(null);
+	try {
+	    Drawable d = pg.getattr(Drawable.class);
+	    Resource res = (d == null) ? null : d.getres();
+	    if(res == null)
+		return(null);
+	    List<Coord2d[]> sh = GobBox.shapes(res);
+	    if(sh.isEmpty())
+		return(null);
+	    Packing.Box b = null;
+	    for(Coord2d[] p : sh) {
+		Packing.Box pb = Packing.Box.of(p);
+		b = (b == null) ? pb : new Packing.Box(Math.min(b.x1, pb.x1), Math.min(b.y1, pb.y1), Math.max(b.x2, pb.x2), Math.max(b.y2, pb.y2));
+	    }
+	    return(b);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    /**
+     * World footprint boxes of the objects around tile area a (grown by a
+     * margin): collision shapes, or players'/animals' approximate ones,
+     * turned the way each faces. The player is left out (it moves).
+     */
+    public List<Packing.Box> footprints(Area a, double margin) {
+	List<Packing.Box> ret = new ArrayList<>();
+	Gob me = player();
+	double x1 = a.ul.x * MCache.tilesz.x - margin, y1 = a.ul.y * MCache.tilesz.y - margin;
+	double x2 = a.br.x * MCache.tilesz.x + margin, y2 = a.br.y * MCache.tilesz.y + margin;
+	for(Gob g : gobs(g -> (me == null) || (g.id != me.id))) {
+	    if((g.rc.x < x1) || (g.rc.x > x2) || (g.rc.y < y1) || (g.rc.y > y2))
+		continue;
+	    List<Coord2d[]> sh;
+	    try {
+		Drawable d = g.getattr(Drawable.class);
+		Resource res = (d == null) ? null : d.getres();
+		if(res == null)
+		    continue;
+		sh = GobBox.shapes(res);
+		if(sh.isEmpty()) {
+		    Coord2d[] cr = GobBox.creature(res.name);
+		    if(cr != null)
+			sh = Collections.singletonList(cr);
+		}
+	    } catch(Loading l) {
+		continue;
+	    }
+	    for(Coord2d[] p : sh) {
+		Coord2d[] wp = new Coord2d[p.length];
+		for(int i = 0; i < p.length; i++)
+		    wp[i] = p[i].rot(g.a).add(g.rc);
+		ret.add(Packing.Box.of(wp));
+	    }
+	}
+	return(ret);
+    }
+
     /** The open stockpile window, or null. */
     public ISBox pilewnd() {
 	synchronized(ui) {
