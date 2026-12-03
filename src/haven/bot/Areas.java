@@ -27,7 +27,7 @@ import java.util.*;
  * render range.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and

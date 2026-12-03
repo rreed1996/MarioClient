@@ -24,11 +24,12 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "General storage", "Water source",
 	"Overflow storage: items with no area of their own, or whose area is full, go to the nearest overflow area's containers (the next nearest when full)",
+	"Dumping zone: items on the dump list (Options > Custom settings) that would go to overflow are dropped on the ground here",
     };
 
     private final BotManager mgr;
@@ -328,7 +329,16 @@ public class AreaWindow extends Window {
     }
 
     private static String pretty(String s) {
+	if(s.equals("dump"))
+	    return("Dumping zone");
 	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
+    }
+
+    /** The role id for a label shown in the role picker. */
+    private static String roleid(String label) {
+	for(String r : ROLES)
+	    if(pretty(r).equals(label)) return(r);
+	return(label.toLowerCase());
     }
 
     /* ---------------------------------------------------------------- */
@@ -407,7 +417,7 @@ public class AreaWindow extends Window {
 	}
 	if(opts.isEmpty())
 	    return;
-	menu(roles.c.add(UI.scale(40), 0), UI.scale(150), opts, tips, o -> addrole(a, o.toLowerCase()));
+	menu(roles.c.add(UI.scale(40), 0), UI.scale(150), opts, tips, o -> addrole(a, roleid(o)));
     }
 
     /* ---------------------------------------------------------------- */

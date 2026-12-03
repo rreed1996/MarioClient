@@ -58,7 +58,10 @@ public class DepositBot extends Bot {
 	    if(a.has("overflow", null))
 		overflow.add(a.id);
 	}
-	if(byarea.isEmpty() && (unassigned.isEmpty() || overflow.isEmpty())) {
+	boolean anydump = false;
+	for(Areas.Area a : ctx.areas.all())
+	    anydump |= a.has("dump", null);
+	if(byarea.isEmpty() && (unassigned.isEmpty() || (overflow.isEmpty() && !anydump))) {
 	    ctx.log("Nothing to deposit: no item in the inventory has an area to go to%s",
 		    nowhere.isEmpty() ? "" : " (no area for: " + String.join(", ", nowhere) +
 		    "; give an area the Overflow role to take such items)");
@@ -71,12 +74,18 @@ public class DepositBot extends Bot {
 		what.add(short_(nm) + (Areas.STOCKPILE.equals(a.putmode(nm)) ? " (stockpiles allowed)" : ""));
 	    ctx.log("Deposit to %s: %s", a.name, String.join(", ", what));
 	}
-	if(!nowhere.isEmpty()) {
+	/* Items with no area: dump-list ones to a dumping zone, the rest to overflow. */
+	Set<String> todump = new TreeSet<>(), toover = new TreeSet<>();
+	for(String nm : unassigned)
+	    (DumpList.get().dumps(nm) ? todump : toover).add(short_(nm));
+	if(!todump.isEmpty())
+	    ctx.log("To the nearest Dumping zone (dropped on the ground): %s", String.join(", ", todump));
+	if(!toover.isEmpty()) {
 	    if(overflow.isEmpty()) {
 		ctx.log("No area for (staying in the inventory): %s. Give an area the Overflow role to take such items.",
-			String.join(", ", nowhere));
+			String.join(", ", toover));
 	    } else {
-		ctx.log("To overflow (nearest first, next if full): %s, and anything that does not fit its own area", String.join(", ", nowhere));
+		ctx.log("To overflow (nearest first, next if full): %s, and anything that does not fit its own area", String.join(", ", toover));
 	    }
 	}
 	if(dry)
@@ -147,10 +156,32 @@ public class DepositBot extends Bot {
 	 */
 	Set<String> planned = new HashSet<>(unassigned);
 	planned.addAll(dest.keySet());
-	Predicate<WItem> spare = w -> {
+	Predicate<WItem> fromplan = w -> {
 	    String nm = BotContext.itemname(w);
 	    return((nm != null) && planned.contains(nm));
 	};
+	DumpList dl = DumpList.get();
+
+	/*
+	 * Dump: what's left of items on the dump list is dropped on the ground
+	 * in the nearest Dumping zone instead of going to overflow.
+	 */
+	Predicate<WItem> junk = w -> fromplan.test(w) && dl.dumps(BotContext.itemname(w));
+	if(any(ctx, junk)) {
+	    Set<Integer> dumps = new LinkedHashSet<>();
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has("dump", null))
+		    dumps.add(a.id);
+	    }
+	    if(dumps.isEmpty()) {
+		ctx.log("No Dumping zone: keeping the dump-list items (give an area the Dumping zone role in Areas)");
+	    } else {
+		dump(ctx, nearest(ctx, dumps), junk);
+	    }
+	}
+
+	/* Overflow takes the rest, but never dump-list items. */
+	Predicate<WItem> spare = w -> fromplan.test(w) && !dl.dumps(BotContext.itemname(w));
 	if(!overflow.isEmpty() && any(ctx, spare)) {
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    Set<Integer> ovl = new LinkedHashSet<>(overflow);
@@ -176,7 +207,7 @@ public class DepositBot extends Bot {
 	/* What's still here from the plan. */
 	Set<String> still = new TreeSet<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(spare.test(w))
+	    if(fromplan.test(w))
 		still.add(short_(BotContext.itemname(w)));
 	}
 	if(still.isEmpty())
@@ -184,6 +215,51 @@ public class DepositBot extends Bot {
 	else
 	    ctx.log("Deposit finished; still in the inventory: %s%s", String.join(", ", still),
 		    overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
+    }
+
+    /**
+     * Drops the junk items on the ground inside dumping zone z: walk onto
+     * the zone's tile nearest the player, then drop them at the feet.
+     */
+    private static void dump(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
+	Area tiles;
+	try {
+	    tiles = ctx.arrive(z);
+	} catch(RuntimeException e) {
+	    ctx.log("Can't reach dumping zone %s: %s", z.name, e.getMessage());
+	    return;
+	}
+	Coord2d here = ctx.mypos(), spot = null;
+	double bd = Double.MAX_VALUE;
+	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
+	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
+		Coord2d c = BotContext.tilecenter(Coord.of(x, y));
+		double d = (here == null) ? 0 : here.dist(c);
+		if(d < bd) {
+		    bd = d;
+		    spot = c;
+		}
+	    }
+	}
+	if((spot == null) || !ctx.walk(spot, MCache.tilesz.x * 0.4)) {
+	    ctx.log("Can't get into dumping zone %s", z.name);
+	    return;
+	}
+	Coord2d me = ctx.mypos();
+	if((me == null) || !tiles.contains(BotContext.tileof(me))) {
+	    ctx.log("Not inside dumping zone %s; not dropping anything", z.name);
+	    return;
+	}
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(junk.test(w)) {
+		ctx.drop(w);
+		n++;
+		ctx.sleep(120);
+	    }
+	}
+	ctx.waitfor(() -> !any(ctx, junk), 5000);
+	ctx.log("Dropped %d item%s in dumping zone %s", n, (n == 1) ? "" : "s", z.name);
     }
 
     private static boolean kept(String nm, List<String> keep) {

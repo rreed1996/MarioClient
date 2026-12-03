@@ -793,6 +793,14 @@ public class OptWnd extends Window {
 	    prev = tip;
 	    prev = add(new PButton(UI.scale(260), "Video settings (frame rate, shadows, scale)", -1, () -> new VideoPanel(ui, this)), 0, prev.pos("bl").adds(0, 8).y);
 
+	    /* Bots */
+	    prev = add(new Label("Bots"), 0, prev.pos("bl").adds(0, 16).y);
+	    prev = add(new Button(UI.scale(260), "Dump list (items to drop in Dumping zones)...", false).action(() -> {
+			GameUI gui = getparent(GameUI.class);
+			if(gui != null)
+			    haven.bot.DumpWindow.open(gui);
+		}), 0, prev.pos("bl").adds(0, 8).y);
+
 	    Label note = add(new Label("Hotkeys can be changed under Keybindings."), 0, prev.pos("bl").adds(0, 12).y);
 	    note.setcolor(Theme.TEXTDIM);
 	    prev = note;
