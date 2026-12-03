@@ -59,13 +59,17 @@ public class FarmBot extends Bot {
 	if(item != null)
 	    got.add(item);
 	Set<Long> skip = new HashSet<>();
-	int harvested = 0;
+	/* Ripe plants seen; those gone at the end were harvested (one Harvest
+	 * can take several: the game carries on to neighbouring ripe ones). */
+	Set<Long> seenripe = new HashSet<>();
 	final Crops.Crop fc = crop;
 	while(true) {
 	    ctx.check();
 	    final Area ft = tiles;
 	    List<Gob> ripe = ctx.gobs(BotContext.inarea(ft).and(g -> fc.gob().equals(BotContext.resname(g)))
 				      .and(g -> !skip.contains(g.id) && (CropMarker.stage(g) >= fc.stage)));
+	    for(Gob g : ripe)
+		seenripe.add(g.id);
 	    if(ripe.isEmpty())
 		break;
 	    if(ctx.freeslots(ctx.maininv()) <= RESERVE) {
@@ -92,8 +96,24 @@ public class FarmBot extends Bot {
 	    }
 	    long id = p.id;
 	    ctx.waitfor(() -> ctx.gobs(g -> g.id == id).isEmpty(), 15000);
-	    ctx.sleep(300);
-	    harvested++;
+	    /* The game may go on harvesting the neighbouring ripe plants by
+	     * itself (owner: one Harvest took a whole 2x2 field); let it finish
+	     * rather than interrupt it with the next right-click. */
+	    /* ...but stop it at 5 free squares, so nothing is ever left over
+	     * for lack of room (owner: carry to storage, never drop). */
+	    long since = System.currentTimeMillis(), end = since + (10 * 60 * 1000);
+	    while(System.currentTimeMillis() < end) {
+		ctx.sleep(200);
+		if(ctx.freeslots(ctx.maininv()) <= RESERVE) {
+		    if(ctx.busy())
+			ctx.stopaction();
+		    break;
+		}
+		if(ctx.busy())
+		    since = System.currentTimeMillis();
+		else if(System.currentTimeMillis() - since >= 1500)
+		    break;
+	    }
 	    /* What came into the inventory is the harvest. */
 	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
 		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
@@ -125,6 +145,11 @@ public class FarmBot extends Bot {
 	if(!other.isEmpty() && (count(ctx, other) > 0)) {
 	    ctx.note("Storing the rest of the harvest");
 	    store(ctx, other);
+	}
+	int harvested = 0;
+	for(long gid : seenripe) {
+	    if(ctx.gobs(g -> g.id == gid).isEmpty())
+		harvested++;
 	}
 	if(harvested == 0)
 	    ctx.log("Farm: nothing ripe in %s; going straight to planting", area.name);

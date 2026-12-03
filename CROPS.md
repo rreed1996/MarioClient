@@ -8,6 +8,7 @@ Facts about crops, collected by reading the farming bots in the open-source Nurg
 
 **Harvesting.**
 - Right-click the plant and pick **"Harvest"** from the flower menu. The plant disappears when done.
+- One "Harvest" can take several plants (owner's test: a whole 2x2 onion field): the game carries on to neighbouring ripe plants by itself. Bots let it finish (wait until the character is idle) instead of clicking the next plant, but stop it when only 5 inventory squares are free, to store the harvest.
 - **The stage you harvest at changes what you get**, so each crop has a list of (stage → result item) pairs. Example: carrots give Carrot Seeds at stage 3 and Carrots at stage 4.
 - Byproducts (straw, fibres, leaves, flowers) end up on the ground in the field and are collected into a stockpile afterwards.
 
