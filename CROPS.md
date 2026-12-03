@@ -67,6 +67,8 @@ Quality routine: to be described by the owner.
 - **Ground item:** straw, flax fibres, fresh leaf of pipeweed (on the ground: `gfx/terobjs/items/tobacco-fresh`, owner) are valuable: picked up and stored, between harvesting and planting or after planting (either works; they take hours to despawn).
 - Bulk routine: as the first group's, with seeds instead of produce, plus picking up and storing the ground items.
 
+**Group: multi-stage crops** (owner): carrot, turnip, leek. Several harvestable stages; at least one gives stockpilable produce instead of seeds. Nothing is dropped on the ground. They differ only in which stages are harvestable, and in size: a leek is 1 wide and 3 tall in the inventory, carrots and turnips 1x1. Stages from Nurgling's table (to confirm): carrot 3 seeds, 4 carrot; turnip 1 seeds, 3 turnip; leek 2 seeds, 4 leek. Bulk routine: to be described by the owner.
+
 **Owner's decision:** harvested crops are never dropped on the ground. They are carried to storage when the inventory is close to full (5 free squares left), and harvesting continues afterwards. This applies to every group.
 
 **How Nurgling decides when to store while harvesting** (`HarvestCrop.processHarvestedItems`, checked 2026-12-03). It checks the inventory before and after every single plant it harvests. What it does depends on how the harvested item is stored:
