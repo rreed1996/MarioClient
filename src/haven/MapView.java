@@ -1023,11 +1023,19 @@ public class MapView extends PView implements DTarget, Console.Directory {
     }
 
     public DirLight amblight = null;
+    private double viewsweep = 0;	/* time to the next GobView sweep */
     private RenderTree.Slot s_amblight = null;
     private void amblight() {
 	synchronized(glob) {
 	    if(glob.lightamb != null) {
-		amblight = new DirLight(glob.lightamb, glob.lightdif, glob.lightspc, Coord3f.o.sadd((float)glob.lightelev, (float)glob.lightang, 1f));
+		/* MarioClient night vision brightens the game's light toward daylight (no-op when off). */
+		amblight = new DirLight(GobView.bright(glob.lightamb), GobView.bright(glob.lightdif), GobView.bright(glob.lightspc),
+					Coord3f.o.sadd((float)glob.lightelev, (float)glob.lightang, 1f));
+		amblight.prio(100);
+	    } else if(GobView.night) {
+		/* No light from the game here (e.g. some caves): give a plain one. */
+		Color c = GobView.fallback(GobView.nightlevel);
+		amblight = new DirLight(c, c, c, Coord3f.o.sadd((float)(Math.PI / 4), 0f, 1f));
 		amblight.prio(100);
 	    } else {
 		amblight = null;
@@ -1694,6 +1702,10 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	}
 	basic(Camera.class, camera);
 	amblight();
+	if((viewsweep -= dt) <= 0) {
+	    viewsweep = 0.5;
+	    GobView.sweep(glob);
+	}
 	updsmap(amblight);
 	updweather();
 	synchronized(glob.map) {

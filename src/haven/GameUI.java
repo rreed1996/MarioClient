@@ -1985,6 +1985,55 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     public static final KeyBinding kb_logout = KeyBinding.get("logout", KeyMatch.nil);
     public static final KeyBinding kb_switchchr = KeyBinding.get("logout-cs", KeyMatch.nil);
     public static final KeyBinding kb_bot = KeyBinding.get("bot-menu", KeyMatch.forcode(KeyEvent.VK_B, KeyMatch.C | KeyMatch.S));
+    /* MarioClient display toggles (see GobView). */
+    public static final KeyBinding kb_night = KeyBinding.get("mc-night", KeyMatch.forcode(KeyEvent.VK_N, KeyMatch.C | KeyMatch.S));
+    public static final KeyBinding kb_boxes = KeyBinding.get("mc-boxes", KeyMatch.forcode(KeyEvent.VK_X, KeyMatch.C | KeyMatch.S));
+    public static final KeyBinding kb_hideobj = KeyBinding.get("mc-hide", KeyMatch.forcode(KeyEvent.VK_V, KeyMatch.C | KeyMatch.S));
+
+    /** The Display window: night vision, object boxes and hiding. */
+    private Window viewwnd = null;
+    public void viewwindow() {
+	if((viewwnd != null) && (viewwnd.parent != null)) {
+	    viewwnd.reqdestroy();
+	    viewwnd = null;
+	    return;
+	}
+	viewwnd = add(new ViewWnd(), Utils.getprefc("wndc-view", UI.scale(300, 200)));
+    }
+
+    private class ViewWnd extends Window {
+	ViewWnd() {
+	    super(Coord.z, "Display", true);
+	    int y = 0, w = UI.scale(280);
+	    Widget prev = add(check("Night vision (Ctrl+Shift+N)", GobView.night, GobView::setnight), 0, y);
+	    prev = add(new Label("Brightness:"), UI.scale(18), prev.pos("bl").adds(0, 6).y);
+	    add(new HSlider(w - UI.scale(100), 0, 100, (int)Math.round(GobView.nightlevel * 100)) {
+		    public void changed() {GobView.setnightlevel(val / 100.0);}
+		}, UI.scale(100), prev.c.y + UI.scale(2));
+	    prev = add(check("Show object boxes (Ctrl+Shift+X)", GobView.boxes, GobView::setboxes), 0, prev.pos("bl").adds(0, 12).y);
+	    prev = add(check("Hide objects as boxes (Ctrl+Shift+V):", GobView.hide, GobView::sethide), 0, prev.pos("bl").adds(0, 12).y);
+	    for(GobView.Category c : GobView.categories)
+		prev = add(check(c.label, c.on, c::set), UI.scale(18), prev.pos("bl").adds(0, 4).y);
+	    pack();
+	}
+
+	private CheckBox check(String label, boolean on, java.util.function.Consumer<Boolean> set) {
+	    CheckBox cb = new CheckBox(label);
+	    cb.a = on;
+	    cb.changed(set);
+	    return(cb);
+	}
+
+	public void wdgmsg(Widget sender, String msg, Object... args) {
+	    if((sender == this) && (msg == "close")) {
+		Utils.setprefc("wndc-view", this.c);
+		reqdestroy();
+		viewwnd = null;
+		return;
+	    }
+	    super.wdgmsg(sender, msg, args);
+	}
+    }
     public boolean globtype(GlobKeyEvent ev) {
 	if(ev.c == ':') {
 	    entercmd();
@@ -1994,6 +2043,18 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    return(true);
 	} else if(kb_hudedit.key().match(ev)) {
 	    edithud(!HudModule.editing);
+	    return(true);
+	} else if(kb_night.key().match(ev)) {
+	    GobView.setnight(!GobView.night);
+	    ui.msg("Night vision " + (GobView.night ? "on" : "off"));
+	    return(true);
+	} else if(kb_boxes.key().match(ev)) {
+	    GobView.setboxes(!GobView.boxes);
+	    ui.msg("Object boxes " + (GobView.boxes ? "shown" : "hidden"));
+	    return(true);
+	} else if(kb_hideobj.key().match(ev)) {
+	    GobView.sethide(!GobView.hide);
+	    ui.msg("Hiding objects " + (GobView.hide ? "on" : "off"));
 	    return(true);
 	} else if(kb_shoot.key().match(ev) && (Screenshooter.screenurl.get() != null)) {
 	    Screenshooter.take(this, Screenshooter.screenurl.get());
@@ -2397,6 +2458,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		resize(sz);
 	    }
 	});
+	cmdmap.put("view", (cons, args) -> viewwindow());
 	cmdmap.put("hud", (cons, args) -> {
 	    if((args.length > 1) && args[1].equals("reset"))
 		resethud();

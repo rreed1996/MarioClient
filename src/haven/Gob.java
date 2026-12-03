@@ -640,9 +640,45 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 	    if(a instanceof SetupMod)
 		setupmods.add((SetupMod)a);
 	    attr.put(ac, a);
+	    /* MarioClient: a new model for an object that is hidden stays hidden. */
+	    if(viewhidden && (a instanceof Drawable) && (a.slots != null))
+		RUtils.multirem(new ArrayList<>(a.slots));
 	}
 	if(prev != null)
 	    prev.dispose();
+    }
+
+    /* MarioClient display options (see GobView): hidden model, and the box overlay. */
+    private boolean viewhidden = false, viewfilled = false;
+    private Overlay viewbox = null;
+
+    /** Applies GobView's hiding and boxes to this object (called periodically). */
+    public void refreshview() {
+	boolean hid = GobView.hidden(this);
+	boolean want = hid || GobView.boxes;
+	if((viewbox != null) && (!want || (viewfilled != hid))) {
+	    viewbox.remove();
+	    viewbox = null;
+	}
+	if(want && (viewbox == null)) {
+	    GobBox b = GobBox.of(this, hid);
+	    if(b != null) {
+		viewbox = new Overlay(this, b);
+		viewfilled = hid;
+		addol(viewbox);
+	    } else if(hid) {
+		/* No collision shape to stand in for it: keep it visible. */
+		hid = false;
+	    }
+	}
+	Drawable d = getattr(Drawable.class);
+	if(d != null) {
+	    if(hid && (d.slots != null) && !d.slots.isEmpty())
+		RUtils.multirem(new ArrayList<>(d.slots));
+	    else if(!hid && viewhidden && ((d.slots == null) || d.slots.isEmpty()))
+		RUtils.multiadd(this.slots, d);
+	}
+	viewhidden = hid;
     }
 
     public void setattr(GAttrib a) {
@@ -759,6 +795,8 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 		slot.add(ol);
 	}
 	for(GAttrib a : attr.values()) {
+	    if(viewhidden && (a instanceof Drawable))
+		continue;
 	    if(a instanceof RenderTree.Node)
 		slot.add((RenderTree.Node)a);
 	}

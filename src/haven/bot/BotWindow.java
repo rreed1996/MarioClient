@@ -67,6 +67,9 @@ public class BotWindow extends Window {
 	add(new Button(UI.scale(160), "Empty (by quality)", () -> mgr.startjob("deposit mode=quality")), UI.scale(170), y)
 	    .settip("Same, but lowest quality first and exact counts, so the best are what's left over. Job: deposit mode=quality");
 	y += UI.scale(28);
+	add(new Button(UI.scale(160), "Display...", mgr.gui::viewwindow), 0, y)
+	    .settip("Night vision, object boxes, hiding houses and walls (also :view)");
+	y += UI.scale(28);
 	add(new Label("Places (name):"), 0, y);
 	y += UI.scale(16);
 	name = add(new TextEntry(W, ""), 0, y);

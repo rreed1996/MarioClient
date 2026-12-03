@@ -34,6 +34,8 @@ How to rearrange them:
 - Drag the minimap's bottom-right corner to resize it.
 - **Reset all** restores the default layout.
 
+**Display options.** Bot menu → **Display...** (or `:view`): **night vision** (Ctrl+Shift+N) with a brightness slider, **object boxes** (Ctrl+Shift+X) outlining every object's footprint, and **hide objects** (Ctrl+Shift+V): houses, walls, trees, bushes or boulders you tick are drawn as solid boxes instead, still clickable.
+
 **Saved layout.** Positions are saved as fractions of the screen, not pixels, so the layout adapts when you move to a monitor with another resolution. A module in the top-right corner stays in the top-right corner. The map buttons and main buttons stay attached to the minimap and action menu until you move them yourself.
 
 # Bot framework

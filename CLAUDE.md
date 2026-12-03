@@ -39,6 +39,11 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 - The stock HUD (Hidepanels) is still built when the theme is off.
 - Chat is a resizable module too: `ChatUI.hudded` turns off its slide-up animation and top drag handle.
 
+**World view** (`src/haven/GobView.java`, Display window via `:view`, the bot menu or hotkeys Ctrl+Shift+N/X/V):
+- Night vision brightens the game's light toward daylight by a level (`MapView.amblight`), with a plain light where the game gives none.
+- `GobBox` draws an object's collision shape (resource `obst` polygons) as a block: outline only for "show boxes", filled for hidden objects. It is a gob overlay, so it stays clickable as the object.
+- Hiding: `Gob` skips the model of objects in the ticked categories (houses, walls/fences/gates, trees, bushes, boulders; by resource folder) and `GobView.sweep` re-applies it twice a second. Objects without a collision shape are never hidden.
+
 **Bots** are in `src/haven/bot/`. See `BOT.md` for usage.
 - `BotManager`: jobs, watchdog, scheduler, recorder; `:bot` console command.
 - `BotWindow`: the bot menu. `AreaWindow`: the areas manager, laid out like Nurgling's: icon buttons and search on top; area list (folders, drag-to-folder, eye and delete per row) and roles list on the left; name/folder/color/crop and side-by-side Take and Put item panels (drop items, shown as icons) on the right.
