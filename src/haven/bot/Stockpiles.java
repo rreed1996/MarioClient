@@ -98,15 +98,28 @@ public class Stockpiles {
 	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 6000))
 	    return(null);
 	ISBox b = ctx.pilewnd();
-	ctx.waitfor(() -> resname(b) != null, 1500);
-	String item = resname(b);
-	int before = ctx.items(ctx.maininv()).size();
+	/* The item is told by what newly appears in the inventory, not by the
+	 * window's icon: a shared pile (e.g. trash) shows its own icon while
+	 * what comes out is entrails or intestines. */
+	Set<WItem> before = new HashSet<>(ctx.items(ctx.maininv()));
 	synchronized(ctx.ui) {b.wdgmsg("xfer2", -1, 1);}
-	boolean ok = ctx.waitfor(() -> ctx.items(ctx.maininv()).size() > before, 3000);
+	WItem[] got = {null};
+	ctx.waitfor(() -> {
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    if(!before.contains(w)) {
+			got[0] = w;
+			return(true);
+		    }
+		}
+		return(false);
+	    }, 3000);
 	if(ctx.pilewnd() == b)
 	    ctx.closewindow(b);
 	ctx.sleep(300);
-	return(ok ? item : null);
+	if(got[0] == null)
+	    return(null);
+	ctx.waitfor(() -> BotContext.itemname(got[0]) != null, 1500);
+	return(BotContext.itemname(got[0]));
     }
 
     /** Puts one item of the pile's kind from the inventory into pile g (player next to it) through its window. */

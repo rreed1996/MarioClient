@@ -368,8 +368,11 @@ public class CalibrateBot extends Bot {
 		    break;
 		}
 	    }
-	    if(w == null)
+	    if(w == null) {
+		ctx.log("Calibrate: the %s taken out of the %s isn't in the inventory", shortn(item), nm);
 		return;
+	    }
+	    ctx.log("Calibrate: took one %s out; putting it down alone in %s", shortn(item), za.name);
 	    Gob np = new Stockpiles(ctx, zt, false).placeone(w);
 	    if(np == null) {
 		ctx.log("Calibrate: couldn't put a pile down in %s (no free unplowed ground?)", za.name);
