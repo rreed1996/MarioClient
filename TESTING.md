@@ -92,6 +92,14 @@ Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put li
 - [ ] Pipeweed (not yet: no ripe pipeweed): it picks up the fresh tobacco leaves (gfx/terobjs/items/tobacco-fresh) it dropped.
 - [ ] A new fibre or straw pile placed with the character standing clear of it (or, if the game refuses the spot, the ghost cancelled and the item put back, no hang). Not yet seen: so far the fibres fitted in existing piles.
 
+## Farming: carrots, turnips, leeks (bulk)
+Right-click Farming → Farm a field for the settings: **Harvest at** (any / seeds / produce) and **Replant with** (any / seeds / produce).
+- [ ] Harvest at "seeds" harvests only plants at the seed stage (carrots 3, turnips 1, leeks 2); "produce" only at the produce stage; "any" both. Plants in between are left.
+- [ ] Seeds and produce are remembered separately ("Carrot gives gfx/invobjs/seed-…" and "… gives gfx/invobjs/carrot").
+- [ ] Replant with "seeds" uses 5 seeds a tile, "produce" 1 a tile; "any" plants with what it carries first, then fetches seeds, then produce.
+- [ ] Leeks (1x3): it goes to storage before the inventory can't take two more leeks, not only at 5 free squares.
+- [ ] Produce goes to its stockpiles or containers, seeds to barrels or containers, as the areas' Put lists say.
+
 ## Storage
 ### Empty inventory into containers
 - [ ] Bulk: items go into the area's chests or cabinets in one Shift+Ctrl move per kind (a few seconds, not one by one).

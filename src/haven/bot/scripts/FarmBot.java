@@ -5,11 +5,13 @@ import haven.bot.*;
 import java.util.*;
 
 /**
- * farm area=NAME crop=NAME mode=bulk item=RES
+ * farm area=NAME crop=NAME mode=bulk harvest=any|seeds|produce replant=any|seeds|produce item=RES
  *
  * The farming engine (owner's design, CROPS.md "Crop groups"). For now the
  * single-harvest produce group (onions, garlic) and the seeds-plus-ground-
- * item group (wheat, barley, millet, flax, pipeweed), bulk:
+ * item group (wheat, barley, millet, flax, pipeweed) and the multi-stage
+ * group (carrot, turnip, leek: harvest at the seed stage, the produce
+ * stage or any; replant with seeds, produce or any), bulk:
  *  1. the area: one with a crop role; the crop from crop= or the role;
  *  2. go there;
  *  3. harvest the ripe plants ("Harvest"), nearest first;
@@ -34,6 +36,13 @@ public class FarmBot extends Bot {
     /** Store when this few free squares are left (owner: 5). */
     private static final int RESERVE = 5;
 
+    /** An item to replant with and how many of it make one tile. */
+    private static class Seed {
+	final String item;
+	final int per;
+	Seed(String item, int per) {this.item = item; this.per = per;}
+    }
+
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "");
 	Areas.Area area = ctx.areas.byname(an);
@@ -50,39 +59,55 @@ public class FarmBot extends Bot {
 	    throw(new IllegalArgumentException("Which crop? Give the area a Crop role with the crop's name, or crop= one of: " + String.join(", ", Crops.names())));
 	if(arg(args, "mode", "bulk").equalsIgnoreCase("quality"))
 	    throw(new IllegalArgumentException("Quality farming isn't written yet; use mode=bulk"));
-	String item = arg(args, "item", "");
-	/* An item given here wins for this run; else the remembered one, which
-	 * the first harvest of this run confirms or corrects (below). */
-	boolean given = !item.isEmpty();
-	if(!given)
-	    item = Crops.item(crop);
-	boolean confirmed = given;
-	ctx.log("Farm: %s in %s (bulk)", crop.title, area.name);
+	boolean multi = crop.group.equals(Crops.MULTI);
+	/* Multi-stage crops (owner): which stage to harvest and what to replant
+	 * with are settings: seeds, produce or any. */
+	String hmode = multi ? arg(args, "harvest", "any").toLowerCase() : "any";
+	String rmode = multi ? arg(args, "replant", "any").toLowerCase() : "any";
+	/* The crop's items: seeds and produce (one of them for the other groups).
+	 * An item given here wins for this run; else the remembered ones, which
+	 * a harvest confirms or corrects. */
+	boolean seedmain = crop.group.equals(Crops.SEEDS);
+	String given = arg(args, "item", "");
+	Map<Boolean, String> items = new HashMap<>();
+	Set<Boolean> confirmed = new HashSet<>();
+	for(boolean seed : multi ? new boolean[] {true, false} : new boolean[] {seedmain}) {
+	    String it = Crops.item(crop, seed);
+	    if(!given.isEmpty() && (given.contains("seed") == seed)) {
+		it = given;
+		confirmed.add(seed);
+	    }
+	    items.put(seed, it);
+	}
+	ctx.log("Farm: %s in %s (bulk%s)", crop.title, area.name, multi ? (", harvest " + hmode + ", replant with " + rmode) : "");
 
 	/* 2-5: harvest, storing in trips. */
 	Area tiles = ctx.arrive(area);
 	Set<String> got = new LinkedHashSet<>();
-	if(item != null)
-	    got.add(item);
+	for(String it : items.values()) {
+	    if(it != null)
+		got.add(it);
+	}
 	Set<Long> skip = new HashSet<>();
 	/* Ripe plants seen; those gone at the end were harvested (one Harvest
 	 * can take several: the game carries on to neighbouring ripe ones). */
 	Set<Long> seenripe = new HashSet<>();
 	final Crops.Crop fc = crop;
+	final String fh = hmode;
 	while(true) {
 	    ctx.check();
 	    final Area ft = tiles;
 	    List<Gob> ripe = ctx.gobs(BotContext.inarea(ft).and(g -> fc.gob().equals(BotContext.resname(g)))
-				      .and(g -> !skip.contains(g.id) && (CropMarker.stage(g) >= fc.stage)));
+				      .and(g -> !skip.contains(g.id) && harvestable(fc, fh, CropMarker.stage(g))));
 	    for(Gob g : ripe)
 		seenripe.add(g.id);
 	    if(ripe.isEmpty())
 		break;
-	    if(ctx.freeslots(ctx.maininv()) <= RESERVE) {
+	    if(full(ctx, got)) {
 		ctx.note("Inventory nearly full: storing the harvest");
 		store(ctx, got);
 		tiles = ctx.arrive(area);
-		if(ctx.freeslots(ctx.maininv()) <= RESERVE) {
+		if(full(ctx, got)) {
 		    ctx.log("Farm: the inventory is still full after storing (no room in storage?); stopping the harvest");
 		    break;
 		}
@@ -104,13 +129,13 @@ public class FarmBot extends Bot {
 	    ctx.waitfor(() -> ctx.gobs(g -> g.id == id).isEmpty(), 15000);
 	    /* The game may go on harvesting the neighbouring ripe plants by
 	     * itself (owner: one Harvest took a whole 2x2 field); let it finish
-	     * rather than interrupt it with the next right-click. */
-	    /* ...but stop it at 5 free squares, so nothing is ever left over
-	     * for lack of room (owner: carry to storage, never drop). */
+	     * rather than interrupt it with the next right-click, but stop it
+	     * when room runs short, so nothing is ever left over (owner: carry
+	     * to storage, never drop). */
 	    long since = System.currentTimeMillis(), end = since + (10 * 60 * 1000);
 	    while(System.currentTimeMillis() < end) {
 		ctx.sleep(200);
-		if(ctx.freeslots(ctx.maininv()) <= RESERVE) {
+		if(full(ctx, got)) {
 		    if(ctx.busy())
 			ctx.stopaction();
 		    break;
@@ -120,37 +145,27 @@ public class FarmBot extends Bot {
 		else if(System.currentTimeMillis() - since >= 500)	/* owner: 1.5 s was far too long a wait */
 		    break;
 	    }
-	    /* What came into the inventory is the harvest. */
+	    /* What came into the inventory is the harvest; a harvest always
+	     * sets the remembered item of its kind (seeds if "seed" is in the
+	     * name), so a guessed item can't stay wrong. */
 	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
-		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
-		    got.add(e.getKey());
-		    /* What the plant really gives is what is remembered: a harvest
-		     * always sets it, so an item guessed from the areas' lists
-		     * can't stay wrong. */
-		    if(!confirmed) {
-			confirmed = true;
-			if(!e.getKey().equals(item)) {
-			    if(item == null)
-				ctx.log("Farm: %s gives %s (remembered)", crop.title, e.getKey());
-			    else
-				ctx.log("Farm: %s gives %s, not %s as remembered; remembering %s now", crop.title, e.getKey(), item, e.getKey());
-			    item = e.getKey();
-			    Crops.learnitem(crop, item);
-			}
+		if(e.getValue() <= before.getOrDefault(e.getKey(), 0))
+		    continue;
+		got.add(e.getKey());
+		boolean seed = multi ? e.getKey().contains("seed") : seedmain;
+		if(!confirmed.contains(seed)) {
+		    confirmed.add(seed);
+		    String was = items.get(seed);
+		    if(!e.getKey().equals(was)) {
+			if(was == null)
+			    ctx.log("Farm: %s gives %s (remembered)", crop.title, e.getKey());
+			else
+			    ctx.log("Farm: %s gives %s, not %s as remembered; remembering %s now", crop.title, e.getKey(), was, e.getKey());
+			items.put(seed, e.getKey());
+			Crops.learnitem(crop, seed, e.getKey());
 		    }
 		}
 	    }
-	}
-	/* The crop's own item is kept to replant with (owner: a mostly empty
-	 * field fills up over runs: 1 plant -> its 1-4 onions all replanted);
-	 * anything else harvested is stored now. Leftovers are stored after
-	 * replanting. */
-	Set<String> other = new LinkedHashSet<>(got);
-	if(item != null)
-	    other.remove(item);
-	if(!other.isEmpty() && (count(ctx, other) > 0)) {
-	    ctx.note("Storing the rest of the harvest");
-	    store(ctx, other);
 	}
 	int harvested = 0;
 	for(long gid : seenripe) {
@@ -158,7 +173,7 @@ public class FarmBot extends Bot {
 		harvested++;
 	}
 	if(harvested == 0) {
-	    ctx.log("Farm: nothing ripe in %s; going straight to planting", area.name);
+	    ctx.log("Farm: nothing to harvest in %s; going straight to planting", area.name);
 	    /* None of this crop's plants at all, but other plants: say which, in
 	     * case the crop's plant name is wrong (e.g. one not yet confirmed). */
 	    Area ft = ctx.arrive(area);
@@ -172,29 +187,44 @@ public class FarmBot extends Bot {
 		if(!seen.isEmpty())
 		    ctx.log("Farm: no %s plants (%s) in %s, but these: %s", crop.title, crop.gob(), area.name, seen);
 	    }
-	} else
+	} else {
 	    ctx.log("Farm: harvested %d %s", harvested, crop.title);
+	}
 
 	/*
-	 * 6-9: replant, in as many trips as it takes (owner: a big field may
-	 * need more than the inventory holds): count the free plowed tiles,
-	 * fetch as many as fit (exactly the number still needed at most),
-	 * plant them, and repeat until the field is full or nothing more can
-	 * be fetched or planted.
+	 * 6-9: replant, in as many trips as it takes. What with: the crop's
+	 * item (onions; seeds for seed crops), or for multi-stage crops the
+	 * seeds (5 a tile) and/or the produce (1 a tile), per the setting.
+	 * Never harvested (e.g. a freshly plowed, empty field; owner): the item
+	 * comes from the areas' Put/Take lists by the crop's name.
 	 */
-	/* Never harvested (e.g. a freshly plowed, empty field; owner): the
-	 * crop's item from the areas' item lists, so it can be fetched from
-	 * storage and planted. */
-	if(item == null) {
-	    item = Crops.guessitem(crop, ctx.areas);
-	    if(item != null) {
-		Crops.learnitem(crop, item);
-		ctx.log("Farm: replanting %s with %s (from your areas' item lists)", crop.title, item);
+	List<Seed> order = new ArrayList<>();
+	for(boolean seed : multi ? new boolean[] {true, false} : new boolean[] {seedmain}) {
+	    if(multi && (rmode.equals("seeds") != seed) && !rmode.equals("any"))
+		continue;
+	    String it = items.get(seed);
+	    if(it == null) {
+		it = Crops.guessitem(crop, ctx.areas, seed);
+		if(it != null) {
+		    Crops.learnitem(crop, seed, it);
+		    items.put(seed, it);
+		    ctx.log("Farm: replanting %s with %s (from your areas' item lists)", crop.title, it);
+		}
 	    }
+	    if(it != null)
+		order.add(new Seed(it, multi ? crop.pertile(seed) : crop.pertile));
 	}
-	Set<String> it = (item == null) ? Collections.emptySet() : Collections.singleton(item);
+	/* The replant items are kept; anything else harvested is stored now. */
+	Set<String> keep = new HashSet<>();
+	for(Seed s : order)
+	    keep.add(s.item);
+	Set<String> other = new LinkedHashSet<>(got);
+	other.removeAll(keep);
+	if(!other.isEmpty() && (count(ctx, other) > 0)) {
+	    ctx.note("Storing the rest of the harvest");
+	    store(ctx, other);
+	}
 
-	int per = crop.pertile;
 	int planted = 0;
 	for(int trip = 1; trip <= 50; trip++) {
 	    ctx.check();
@@ -204,47 +234,75 @@ public class FarmBot extends Bot {
 		ctx.log((planted == 0) ? "Farm: no free plowed tiles to replant" : "Farm: the field is fully planted");
 		break;
 	    }
-	    if(item == null)
+	    if(order.isEmpty())
 		throw(new IllegalStateException("Don't know which item to replant " + crop.title + " with: put it in an area's Put or Take list (Bots > Areas), harvest it once, or give item=..."));
-	    /* Seeds: 5 a tile; produce: 1 a tile. Counted by amount (stacks). */
-	    int need = free * per, have = count(ctx, it);
-	    if(have < need) {
-		ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(item), need - have);
-		/* Not fatal: with nothing (or no area) to fetch from, plant what is carried. */
+	    /* Plant with what is carried, in order; if nothing is carried, fetch
+	     * the first item that can be fetched (seeds before produce). */
+	    Seed use = null;
+	    for(Seed s : order) {
+		if(count(ctx, Collections.singleton(s.item)) >= s.per) {
+		    use = s;
+		    break;
+		}
+	    }
+	    if(use == null) {
+		for(Seed s : order) {
+		    Set<String> si = Collections.singleton(s.item);
+		    int have = count(ctx, si), need = free * s.per;
+		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(s.item), need - have);
+		    /* Not fatal: try the next item, or stop below. */
+		    try {
+			for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + s.item + " count=" + (need - have)))
+			    ctx.mgr().runstep(st);
+		    } catch(BotContext.Stopped e) {
+			throw(e);
+		    } catch(Exception e) {
+			ctx.log("Farm: couldn't fetch %s (%s)", short_(s.item), e.getMessage());
+		    }
+		    if(count(ctx, si) >= s.per) {
+			use = s;
+			break;
+		    }
+		}
+	    } else if(count(ctx, Collections.singleton(use.item)) < free * use.per) {
+		/* Carrying some, but not enough: top up the same item first. */
+		Set<String> si = Collections.singleton(use.item);
+		int have = count(ctx, si), need = free * use.per;
+		ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(use.item), need - have);
 		try {
-		    for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + item + " count=" + (need - have)))
+		    for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + use.item + " count=" + (need - have)))
 			ctx.mgr().runstep(st);
 		} catch(BotContext.Stopped e) {
 		    throw(e);
 		} catch(Exception e) {
-		    ctx.log("Farm: couldn't fetch more %s (%s); planting what there is", short_(item), e.getMessage());
+		    ctx.log("Farm: couldn't fetch more %s (%s); planting what there is", short_(use.item), e.getMessage());
 		}
-		have = count(ctx, it);
 	    }
-	    if(have < per) {
+	    if(use == null) {
 		if(planted == 0)
-		    throw(new IllegalStateException("Not enough " + short_(item) + " to replant with (none fetched)"));
-		ctx.log("Farm: no more %s to fetch; %d tiles stay empty", short_(item), free);
+		    throw(new IllegalStateException("Nothing to replant " + crop.title + " with (none carried or fetched)"));
+		ctx.log("Farm: nothing more to replant with; %d tiles stay empty", free);
 		break;
 	    }
+	    Set<String> it = Collections.singleton(use.item);
 	    tiles = ctx.arrive(area);
-	    ctx.note("Replanting up to %d of %d tiles (trip %d)", Math.min(have / per, free), free, trip);
+	    ctx.note("Replanting up to %d of %d tiles with %s (trip %d)", Math.min(count(ctx, it) / use.per, free), free, short_(use.item), trip);
 	    /* Planting passes: each plants the field from one stack (a seed stack
-	     * of 50 does 10 tiles), so go again while seeds and tiles remain. */
+	     * of 50 does 10 tiles), so go again while it lasts and tiles remain. */
 	    for(int pass = 0; pass < 30; pass++) {
 		ctx.check();
 		int f0 = freetiles(ctx, tiles);
-		if((f0 == 0) || (count(ctx, it) < per))
+		if((f0 == 0) || (count(ctx, it) < use.per))
 		    break;
-		if(!plantpass(ctx, tiles, item, pass == 0))
+		if(!plantpass(ctx, tiles, use.item, pass == 0))
 		    break;
 		if(freetiles(ctx, tiles) >= f0)
 		    break;	/* No progress: blocked tiles, done below one by one. */
 	    }
 	    /* Tiles left over while we still carry enough: the game's walk got
 	     * stuck (e.g. on an object); plant those one at a time. */
-	    if((count(ctx, it) >= per) && (freetiles(ctx, tiles) > 0)) {
-		int extra = plantsingly(ctx, tiles, item, per);
+	    if((count(ctx, it) >= use.per) && (freetiles(ctx, tiles) > 0)) {
+		int extra = plantsingly(ctx, tiles, use.item, use.per);
 		if(extra > 0)
 		    ctx.log("Farm: planted %d more one at a time (the planting walk didn't reach them)", extra);
 	    }
@@ -258,8 +316,8 @@ public class FarmBot extends Bot {
 	}
 
 	/* Whatever is left goes back. */
-	if(!it.isEmpty() && (count(ctx, it) > 0))
-	    store(ctx, it);
+	if(!keep.isEmpty() && (count(ctx, keep) > 0))
+	    store(ctx, keep);
 
 	/* Seed crops drop an item on the ground (straw, fibres...): picked up
 	 * and stored last (owner: valuable, either order works), once the
@@ -267,6 +325,37 @@ public class FarmBot extends Bot {
 	 * inventory was too full to pick anything up. */
 	if(crop.ground != null)
 	    collect(ctx, area, crop);
+    }
+
+    /** Is a plant at this stage to be harvested? Multi-stage: per the setting (seeds, produce or any). */
+    private static boolean harvestable(Crops.Crop c, String mode, int stage) {
+	if(!c.group.equals(Crops.MULTI))
+	    return(stage >= c.stage);
+	boolean seeds = (stage == c.seedstage), produce = (stage >= c.stage);
+	if(mode.startsWith("seed"))
+	    return(seeds);
+	if(mode.startsWith("prod"))
+	    return(produce);
+	return(seeds || produce);
+    }
+
+    /**
+     * Time to store: 5 or fewer free squares (owner), or no room left for
+     * two more of the biggest item being carried (a leek is 1x3: five free
+     * squares scattered about don't hold one).
+     */
+    private static boolean full(BotContext ctx, Set<String> got) {
+	Inventory inv = ctx.maininv();
+	if(ctx.freeslots(inv) <= RESERVE)
+	    return(true);
+	for(WItem w : ctx.items(inv)) {
+	    if(got.contains(BotContext.itemname(w))) {
+		Coord sz = BotContext.itemsize(w);
+		if(((sz.x > 1) || (sz.y > 1)) && (ctx.fitcount(inv, sz) < 2))
+		    return(true);
+	    }
+	}
+	return(false);
     }
 
     /**
