@@ -82,7 +82,10 @@ if errorlevel 1 (
 rem --- Launch ------------------------------------------------------
 echo Starting MarioClient...
 rem Output goes to client.log / client-error.log (javaw has no console).
-start "" /min cmd /c "javaw -Xmx2g -Dsun.java2d.uiScale.enabled=false -jar bin\hafen.jar >client.log 2>client-error.log"
+rem Run a copy of the jar: rebuilding while the game runs replaces bin\hafen.jar,
+rem and a running client that loads code from a replaced jar breaks (e.g. the X button).
+copy /y bin\hafen.jar bin\hafen-run.jar >nul
+start "" /min cmd /c "javaw -Xmx2g -Dsun.java2d.uiScale.enabled=false -jar bin\hafen-run.jar >client.log 2>client-error.log"
 exit /b 0
 
 :fail
