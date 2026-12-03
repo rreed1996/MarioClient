@@ -38,8 +38,8 @@ public class Crops {
      * Seeds plus a ground item (owner): seeds into the inventory (stacks of
      * up to 50, 10-18 a tile, 5 to plant a tile), and one item dropped on the
      * ground (straw, flax fibres, pipeweed leaf) to pick up and store. Stages
-     * from Nurgling's table. Pipeweed's ground item name isn't known yet, so
-     * any dropped item in its field is picked up.
+     * from Nurgling's table. Pipeweed drops gfx/terobjs/items/tobacco-fresh
+     * (owner; items on the ground are gfx/terobjs/items/...).
      */
     public static final List<Crop> all = Arrays.asList(
 	new Crop(PRODUCE, "Red Onion", "redonion", 3),
@@ -50,7 +50,7 @@ public class Crops {
 	new Crop(SEEDS, "Barley", "barley", 3, 5, "straw"),
 	new Crop(SEEDS, "Millet", "millet", 3, 5, "straw"),
 	new Crop(SEEDS, "Flax", "flax", 3, 5, "flaxfibre"),
-	new Crop(SEEDS, "Pipeweed", "pipeweed", 4, 5, ""));
+	new Crop(SEEDS, "Pipeweed", "pipeweed", 4, 5, "tobacco-fresh"));
 
     private static String norm(String s) {
 	return(s.toLowerCase().replaceAll("[^a-z]", ""));

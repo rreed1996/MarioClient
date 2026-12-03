@@ -89,7 +89,7 @@ Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put li
 - [ ] At 5 free squares the seeds go to storage (barrels first) and it comes back.
 - [ ] After the harvest: "Picking up … from the field", then "picked up N item(s) from the field (straw)", and they are stored.
 - [ ] Replanting: "N tiles to replant … fetching up to N×5 more", seeds taken from a barrel (Take, 50 at a time), and it plants pass after pass (a 50-seed stack plants 10 tiles) until "the field is fully planted".
-- [ ] Pipeweed: tell me the name of what it drops (Show internal names on the item on the ground), so the bot only picks that up.
+- [ ] Pipeweed: it picks up the fresh tobacco leaves (gfx/terobjs/items/tobacco-fresh) it dropped.
 
 ## Storage
 ### Empty inventory into containers
