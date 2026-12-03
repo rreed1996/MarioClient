@@ -17,6 +17,7 @@ Facts about crops, collected by reading the farming bots in the open-source Nurg
 - You don't click the ground with a held seed. Right-click the seed item in your inventory (`iact`). The cursor turns into an area selector (cursor `harvest`).
 - Then send a rectangle selection (`sel ul br 1`) of field tiles. Every free tile in it is planted in one action.
 - Seeds plant **5 per tile** from a stack. Crops replanted from the produce itself (carrots, onions, beetroot…) use **1 item per tile**.
+- **Produce comes in stacks** (owner, checked in game): harvested onions land in the inventory as one stacked item holding several onions. Shift+right-click on the stack does not plant. Hover it until its contents show (the single onions, to the bottom right of the stack), then Shift+right-click one single onion: that gives the planting (harvest) cursor, then select the area. Bots do this by sending Shift+`iact` to a single item from the stack's contents (`BotContext.single`, `iactshift`), and count a stack by what is in it (`BotContext.units`).
 - Only `field` tiles (tilled ground) can be planted, and the tile must be free of other objects. Straw left on a tile can optionally be ignored.
 
 **Raising quality.**

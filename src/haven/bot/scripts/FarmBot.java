@@ -191,9 +191,11 @@ public class FarmBot extends Bot {
 	    if(w == null)
 		throw(new IllegalStateException("The " + short_(item) + " to plant isn't in the inventory"));
 	    ctx.note("Replanting %d of %d tiles (trip %d)", Math.min(have, free), free, trip);
-	    ctx.iact(w);
+	    /* Harvested onions come as a stack; Shift+right-click on a single
+	     * one inside it gives the planting cursor (owner), then the area. */
+	    ctx.iactshift(BotContext.single(w));
 	    if(!ctx.selectarea(tiles))
-		throw(new IllegalStateException("Planting didn't ask for an area (right-clicking " + short_(item) + " should)"));
+		throw(new IllegalStateException("Planting didn't ask for an area (Shift+right-click on a single " + short_(item) + " should)"));
 	    ctx.sleep(1500);
 	    ctx.waitquiet(3000, 20 * 60 * 1000);
 	    int done = have - count(ctx, it);
@@ -227,13 +229,13 @@ public class FarmBot extends Bot {
 	return(res.substring(res.lastIndexOf('/') + 1));
     }
 
-    /** How many of each item the main inventory holds. */
+    /** How many of each item the main inventory holds (a stack counts what is in it). */
     private static Map<String, Integer> counts(BotContext ctx) {
 	Map<String, Integer> ret = new HashMap<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if(nm != null)
-		ret.merge(nm, 1, Integer::sum);
+		ret.merge(nm, BotContext.units(w), Integer::sum);
 	}
 	return(ret);
     }
@@ -242,7 +244,7 @@ public class FarmBot extends Bot {
 	int n = 0;
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(names.contains(BotContext.itemname(w)))
-		n++;
+		n += BotContext.units(w);
 	}
 	return(n);
     }

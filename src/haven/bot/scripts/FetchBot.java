@@ -84,8 +84,9 @@ public class FetchBot extends Bot {
 
     static int n(BotContext ctx, Predicate<WItem> want) {
 	int n = 0;
+	/* Single items: a stack counts what is in it (taken items may stack up). */
 	for(WItem w : ctx.items(ctx.maininv()))
-	    if(want.test(w)) n++;
+	    if(want.test(w)) n += BotContext.units(w);
 	return(n);
     }
 

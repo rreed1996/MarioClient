@@ -641,6 +641,39 @@ public class BotContext {
 	return(ret);
     }
 
+    /**
+     * How many single items w is: a stack (e.g. harvested onions, one
+     * inventory item holding several) counts the items inside it.
+     */
+    public static int units(WItem w) {
+	Widget c = w.item.contents;
+	if(c == null)
+	    return(1);
+	int n = 0;
+	for(Widget ch = c.child; ch != null; ch = ch.next) {
+	    if(ch instanceof GItem)
+		n++;
+	}
+	return(Math.max(n, 1));
+    }
+
+    /** One single item to act on: one from inside a stack, else w's own item. */
+    public static GItem single(WItem w) {
+	Widget c = w.item.contents;
+	if(c != null) {
+	    for(Widget ch = c.child; ch != null; ch = ch.next) {
+		if(ch instanceof GItem)
+		    return((GItem)ch);
+	    }
+	}
+	return(w.item);
+    }
+
+    /** Shift+right-click on an item (e.g. a single onion from a stack, to plant it: owner). */
+    public void iactshift(GItem it) {
+	touch(); synchronized(ui) {it.wdgmsg("iact", Coord.z, UI.MOD_SHIFT);}
+    }
+
     public static String itemname(WItem w) {
 	try {
 	    return(w.item.resource().name);
