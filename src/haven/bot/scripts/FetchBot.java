@@ -73,7 +73,11 @@ public class FetchBot extends Bot {
 	IntSupplier need = () -> (count > 0) ? (count - (n(ctx, want) - start)) : Integer.MAX_VALUE;
 
 	/* Barrels average the quality of everything in them, so quality mode leaves them alone. */
-	if(!quality && !best && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
+	/* A Bulk seed sorting area: from its top barrel down (owner). */
+	boolean sorted = from.has(SeedSort.ROLE, null) && !quality;
+	if(sorted && (need.getAsInt() > 0))
+	    SeedSort.take(ctx, tiles, want, q, (count > 0) ? need.getAsInt() : 0, true);
+	if(!sorted && !quality && !best && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
 	    Barrels.take(ctx, tiles, want, (count > 0) ? need.getAsInt() : 0);
 	if((quality || best) && (need.getAsInt() > 0)) {
 	    /* The area's best copies, wherever they are (owner): every
@@ -84,7 +88,7 @@ public class FetchBot extends Bot {
 	    fromcontainers(ctx, tiles, want, need, false);
 	}
 	/* best: barrels after the containers (bulk seeds are often kept there). */
-	if(best && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
+	if(best && !sorted && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
 	    Barrels.take(ctx, tiles, want, (count > 0) ? need.getAsInt() : 0);
 	if(need.getAsInt() > 0)
 	    frompiles(ctx, tiles, wantname, need);

@@ -184,6 +184,11 @@ public class Barrels {
      * items were gained.
      */
     public static int take(BotContext ctx, Area a, Predicate<WItem> want, int count) {
+	return(take(ctx, a, want, count, null));
+    }
+
+    /** As take(), but trying the barrels in the given order (SeedSort: top or lowest quality first) instead of nearest first. */
+    public static int take(BotContext ctx, Area a, Predicate<WItem> want, int count, List<Gob> order) {
 	int start = count(ctx, want);
 	Set<Long> tried = new HashSet<>();
 	while(true) {
@@ -198,7 +203,15 @@ public class Barrels {
 		if(filled(b) && !tried.contains(b.id))
 		    cands.add(b);
 	    }
-	    Gob b = ctx.nearest(cands);
+	    Gob pick = null;
+	    if(order != null) {
+		for(Gob o : order) {
+		    if(cands.contains(o)) {pick = o; break;}
+		}
+	    } else {
+		pick = ctx.nearest(cands);
+	    }
+	    final Gob b = pick;
 	    if(b == null)
 		return(got);
 	    tried.add(b.id);

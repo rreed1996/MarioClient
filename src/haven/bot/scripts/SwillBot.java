@@ -48,7 +48,7 @@ public class SwillBot extends Bot {
 		ctx.log("Swill: %s holds %d %s, keeps %d%s", a.name, have, short_(pat), keep, (extra > 0) ? (": " + extra + " to swill") : "");
 		if((extra <= 0) || dry)
 		    continue;
-		total += takeout(ctx, a, isit, extra, seen);
+		total += takeout(ctx, a, isit, pat, extra, seen);
 	    }
 	}
 
@@ -214,7 +214,7 @@ public class SwillBot extends Bot {
      * each load to swill (below the minimum quality: to the Dumping zone).
      * Returns how many went.
      */
-    static int takeout(BotContext ctx, Areas.Area a, Predicate<String> isit, int need, Map<Long, List<double[]>> seen) {
+    static int takeout(BotContext ctx, Areas.Area a, Predicate<String> isit, String pat, int need, Map<Long, List<double[]>> seen) {
 	Predicate<WItem> want = w -> isit.test(BotContext.itemname(w));
 	/* Owner: newer harvests are better than the oldest in storage, so the
 	 * area's lowest quality goes first, wherever it is: from what every
@@ -231,7 +231,10 @@ public class SwillBot extends Bot {
 	    IntSupplier more = () -> left - (count(ctx, want) - base);
 	    fromcontainers(ctx, tiles, want, more, plan, false);
 	    if(more.getAsInt() > 0)
-		Barrels.take(ctx, tiles, want, more.getAsInt());
+		if(a.has(SeedSort.ROLE, null))
+		    SeedSort.take(ctx, tiles, want, pat, more.getAsInt(), false);	/* the lowest barrel first (owner) */
+		else
+		    Barrels.take(ctx, tiles, want, more.getAsInt());
 	    if(more.getAsInt() > 0)
 		FetchBot.frompiles(ctx, tiles, isit, more);
 	    int got = count(ctx, want) - base;

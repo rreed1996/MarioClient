@@ -226,3 +226,9 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] `deposit` never puts bulk harvest into the excess area; `fetch` never takes from it.
 - [ ] Bulk `farm` on any crop: after harvesting, it stores the harvested seeds/produce first, then replants with the best in storage (the fresh harvest included). With an excess area: it, takes the excess ("N excess quality … taken"), plants with it, and gets the rest from bulk storage, best quality first ("no more there; the rest comes from bulk storage").
 - [ ] With seeds in several chests of a storage area, the farm's fetch takes the highest-quality ones wherever they are; the swill bot takes the lowest-quality ones wherever they are.
+
+## Bulk seed sorting (quality-sorted barrels)
+- [ ] Bots → Areas: an area with 5-10 barrels, role **Bulk seed sorting**, one seed in its Put and Take lists. `deposit` (or a farm's storing): the log lists every barrel ("N barrel(s): 3730 at q12.0; empty; …"), then each stack goes in on its own: into the best barrel not better than it; better than all: an empty barrel; worse than all: the lowest. Check one barrel's quality before and after a pour.
+- [ ] A barrel that gets full mid-pour: the rest of the stack goes to the next barrel by the rule.
+- [ ] Bulk `farm` replanting that crop: "taking from the top barrel first (q…)".
+- [ ] Swill (with a keep amount on the seed in that area): "taking from the lowest barrel first".

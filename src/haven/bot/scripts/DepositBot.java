@@ -144,7 +144,9 @@ public class DepositBot extends Bot {
 	    /* Quality mode never uses barrels: seeds poured in are averaged with the barrel's contents. */
 	    boolean barrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
 	    boolean conts = barrels || !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty();
-	    if(barrels)
+	    if(a.has(SeedSort.ROLE, null) && barrels)
+		SeedSort.put(ctx, tiles, all);	/* Barrels kept apart by quality (owner). */
+	    else if(barrels)
 		Barrels.put(ctx, tiles, all);
 	    if(conts)
 		StoreBot.deposit(ctx, tiles, all, StoreBot.DEFCONTAINERS, order);
