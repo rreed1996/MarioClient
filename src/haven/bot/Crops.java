@@ -80,7 +80,7 @@ public class Crops {
 	new Crop(SEEDS, "Barley", "barley", 3, 5, "straw"),
 	new Crop(SEEDS, "Millet", "millet", 3, 5, "straw"),
 	new Crop(SEEDS, "Flax", "flax", 3, 5, "flaxfibre"),
-	new Crop(SEEDS, "Hemp", "hemp", 4, 5, "hemp"),
+	new Crop(SEEDS, "Hemp", "hemp", 4, 5, "hempfibre"),
 	new Crop(SEEDS, "Pipeweed", "pipeweed", 4, 5, "tobacco-fresh"),
 	/* Owner, 2026-12-03 (CROPS.md "Owner's harvest notes"). */
 	new Crop(SEEDS, "Green Kale", "greenkale", 4, 5, "kale"),
