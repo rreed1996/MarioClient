@@ -15,7 +15,7 @@ public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-goto", "bot-scenario", "bot-calibrate",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate",
 	"bot-areas", "bot-log", "bot-running", "bot-stop",
     };
 
@@ -39,6 +39,7 @@ public class BotIcons {
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
 	case "bot-swill":     swill(g); return(true);
+	case "bot-feed":      swill(g); line(g, RED, 2.2f, 27, 18, 31, 12); return(true);
 	case "bot-goto":      flag(g); return(true);
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);

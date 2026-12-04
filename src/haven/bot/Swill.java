@@ -29,11 +29,11 @@ public class Swill {
     public static final long TROUGHFULL = 7;
 
     /** What a cistern holds, read from its window. */
-    static class Cistern {
-	final Gob g;
-	final double litres, q;
-	Cistern(Gob g, double litres, double q) {this.g = g; this.litres = litres; this.q = q;}
-	boolean room() {return(litres < CISTERNFULL - 0.5);}
+    public static class Cistern {
+	public final Gob g;
+	public final double litres, q;
+	public Cistern(Gob g, double litres, double q) {this.g = g; this.litres = litres; this.q = q;}
+	public boolean room() {return(litres < CISTERNFULL - 0.5);}
 	public String toString() {return(String.format("%.0f l%s", litres, (q >= 0) ? String.format(" q%.1f", q) : ""));}
     }
 
@@ -151,7 +151,7 @@ public class Swill {
     }
 
     /** Opens each cistern in the area and reads it. */
-    static List<Cistern> survey(BotContext ctx, Area tiles) {
+    public static List<Cistern> survey(BotContext ctx, Area tiles) {
 	List<Cistern> ret = new ArrayList<>();
 	List<Gob> cs = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(CISTERN)));
 	Coord2d me = ctx.mypos();
@@ -177,14 +177,16 @@ public class Swill {
     }
 
     /** Window titles (owner's window log). */
-    static final String CISTERNWND = "Cistern", TROUGHWND = "Food trough";
+    public static final String CISTERNWND = "Cistern", TROUGHWND = "Food trough";
+    /** A feeding trough is full at this many litres (owner). */
+    public static final double TROUGHFULL_L = 200;
 
     private static Window opencistern(BotContext ctx, Gob c) {
 	return(openwnd(ctx, c, CISTERNWND));
     }
 
     /** Right-clicks g and returns its window titled cap once its text has arrived, or null. */
-    private static Window openwnd(BotContext ctx, Gob g, String cap) {
+    public static Window openwnd(BotContext ctx, Gob g, String cap) {
 	if(ctx.holding())
 	    ctx.putback();
 	if(!ctx.approach(g, 1.5 * MCache.tilesz.x))
@@ -200,7 +202,7 @@ public class Swill {
     }
 
     /** The trough's {litres, quality} from its window, or null if it won't open. */
-    static double[] readtrough(BotContext ctx, Gob trough) {
+    public static double[] readtrough(BotContext ctx, Gob trough) {
 	Window w = openwnd(ctx, trough, TROUGHWND);
 	if(w == null)
 	    return(null);
@@ -261,7 +263,7 @@ public class Swill {
     }
 
     /** Lifts the trough (Nurgling: the carry action, then a click on it). */
-    private static boolean lift(BotContext ctx, Gob trough) {
+    public static boolean lift(BotContext ctx, Gob trough) {
 	if(ctx.holding())
 	    ctx.putback();
 	if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
@@ -273,7 +275,7 @@ public class Swill {
     }
 
     /** Puts the carried trough back at pos facing a. */
-    private static boolean putdown(BotContext ctx, Gob trough, Coord2d pos, double a) {
+    public static boolean putdown(BotContext ctx, Gob trough, Coord2d pos, double a) {
 	ctx.walk(pos, 2.5 * MCache.tilesz.x);
 	ctx.clickgob(trough, 3, 0);
 	if(!ctx.waitfor(ctx::placing, 4000))

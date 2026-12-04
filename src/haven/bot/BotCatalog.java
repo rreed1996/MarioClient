@@ -54,7 +54,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-goto", "bot-scenario", "bot-calibrate", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -81,6 +81,8 @@ public class BotCatalog {
 		      "bot-farmq", "farmq field=AREA seeds=AREA", null, false),
 	    new Entry("swill", "farming", "Surplus to swill", "Pours farming surplus into the swill trough: what an area holds above the keep amount set on its Put items (Swill list items only), and quality seed chests past half full (lowest quality first). A full trough is carried to a cistern; when all are full the lowest-quality cistern is emptied. Right-click for its settings.",
 		      "bot-swill", "swill", null, false),
+	    new Entry("feed", "farming", "Feed swill", "Fills the feeding troughs in Swill consumer areas (200 l each) with swill from the lowest-quality cistern, carrying the Swill area trough; then compost bins, only once every trough is full and the cisterns hold more than the threshold. Right-click for its settings.",
+		      "bot-feed", "feed", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
 	    new Entry("harvest", "farming", "Harvest (old)", "The old harvest bot; being replaced by per-crop farming bots.",

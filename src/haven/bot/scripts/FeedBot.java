@@ -1,0 +1,299 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/**
+ * feed threshold=LITRES
+ *
+ * Feeds swill from the cisterns (owner's design, CROPS.md "Feeding
+ * swill"):
+ *  1. every feeding trough in the areas with the Swill consumers role is
+ *     read (its window: "N l of Swill"; full at 200 l, owner);
+ *  2. trips: the trough of the Swill area is put down at its own spot
+ *     between trips and read there; if it still holds swill that is
+ *     carried on, else it is lifted and filled from the lowest-quality
+ *     cistern holding any (right-click the cistern while carrying it,
+ *     owner). It is carried to the troughs that need swill, nearest area
+ *     first, and poured into each (right-click it while carrying, owner)
+ *     until it runs dry, then back to refill; at the end it is put back
+ *     where it stood, facing the same way;
+ *  3. compost bins (areas with the Compost role) are filled only when every
+ *     consumer trough is full and the cisterns hold more than threshold
+ *     litres in all, checked again on every trip back (owner). A bin's
+ *     fill is the bar in its window (its units aren't litres, owner): full
+ *     at the top.
+ * If the cisterns run dry, the trough goes back and the troughs left
+ * unfilled are reported (owner). Chicken coops and rabbit hutches come
+ * later.
+ */
+public class FeedBot extends Bot {
+    static final String BIN = "gfx/terobjs/compostbin", BINWND = "Compost Bin";
+
+    /** A trough or bin to fill: where, and how much it still takes (bins: 1 until visited). */
+    static class Target {
+	final int area;
+	final long id;
+	final Coord2d rc;
+	double need;
+	Target(int area, long id, Coord2d rc, double need) {this.area = area; this.id = id; this.rc = rc; this.need = need;}
+    }
+
+    private long troughid;
+    private Coord2d tpos;
+    private double tang;
+    private Areas.Area sa;
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	double threshold;
+	try {
+	    threshold = Double.parseDouble(arg(args, "threshold", "1000"));
+	} catch(NumberFormatException e) {
+	    throw(new IllegalArgumentException("threshold= must be a number of litres"));
+	}
+	sa = Swill.area(ctx);
+	List<Areas.Area> consumers = new ArrayList<>(), composts = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has("consumer", null))
+		consumers.add(a);
+	    if(a.has("compost", null))
+		composts.add(a);
+	}
+	if(consumers.isEmpty() && composts.isEmpty())
+	    throw(new IllegalStateException("No area has the Swill consumers or Compost role (Bots > Areas)"));
+
+	/* The Swill area's trough, and where it stands. */
+	Area st = ctx.arrive(sa);
+	Gob trough = ctx.nearest(ctx.gobs(BotContext.inarea(st).and(BotContext.named(Swill.TROUGH))));
+	if(trough == null)
+	    throw(new IllegalStateException("No trough in swill area " + sa.name));
+	troughid = trough.id;
+	tpos = trough.rc;
+	tang = trough.a;
+
+	try {
+	    /* 1-2: the consumer troughs. */
+	    List<Target> todo = troughs(ctx, consumers);
+	    boolean dry = false;
+	    for(int trip = 1; (trip <= 60) && open(todo); trip++) {
+		ctx.check();
+		ctx.note("Feeding trip %d: %d trough(s) still need swill", trip, count(todo));
+		if(!trip(ctx, todo, false)) {
+		    dry = true;
+		    break;
+		}
+	    }
+	    List<String> left = new ArrayList<>();
+	    for(Target t : todo) {
+		if(t.need > 0.5)
+		    left.add(String.format("%s at %s (%.0f l short)", ctx.areas.get(t.area).name, t.rc, t.need));
+	    }
+	    if(!left.isEmpty()) {
+		ctx.log("Feed: %s; not filled: %s", dry ? "the cisterns ran dry" : "stopped", String.join(", ", left));
+		return;
+	    }
+	    if(!todo.isEmpty())
+		ctx.log("Feed: every consumer trough is full");
+
+	    /* 3: compost, only above the threshold, checked every trip. */
+	    for(int trip = 1; (trip <= 30) && !composts.isEmpty(); trip++) {
+		ctx.check();
+		double total = stored(ctx);
+		if(total <= threshold) {
+		    ctx.log("Feed: %.0f l of swill stored, not above the compost threshold of %.0f l; no compost this time", total, threshold);
+		    break;
+		}
+		List<Target> bins = bins(ctx, composts);
+		if(bins.isEmpty()) {
+		    ctx.log("Feed: every compost bin is full");
+		    break;
+		}
+		ctx.note("Compost trip %d: %.0f l stored, %d bin(s) not full", trip, total, bins.size());
+		if(!trip(ctx, bins, true)) {
+		    ctx.log("Feed: the cisterns ran dry while filling compost bins");
+		    break;
+		}
+	    }
+	} finally {
+	    /* Never leave the trough on the character's head. */
+	    Gob t = trough(ctx);
+	    if(BotContext.carried(t)) {
+		try {
+		    ctx.arrive(sa);
+		    Swill.putdown(ctx, t, tpos, tang);
+		} catch(RuntimeException e) {
+		    ctx.log("Feed: couldn't put the trough back (%s)", e.getMessage());
+		}
+	    }
+	}
+    }
+
+    private static boolean open(List<Target> ts) {
+	return(count(ts) > 0);
+    }
+
+    private static int count(List<Target> ts) {
+	int n = 0;
+	for(Target t : ts) {
+	    if(t.need > 0.5)
+		n++;
+	}
+	return(n);
+    }
+
+    private Gob trough(BotContext ctx) {
+	List<Gob> g = ctx.gobs(x -> x.id == troughid);
+	return(g.isEmpty() ? null : g.get(0));
+    }
+
+    /** Reads every feeding trough in the consumer areas; those below 200 l need swill. */
+    private List<Target> troughs(BotContext ctx, List<Areas.Area> consumers) {
+	List<Target> ret = new ArrayList<>();
+	for(Areas.Area a : consumers) {
+	    ctx.check();
+	    Area t = ctx.arrive(a);
+	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(Swill.TROUGH)).and(x -> x.id != troughid))) {
+		double[] lq = Swill.readtrough(ctx, g);
+		if(lq == null) {
+		    ctx.log("Feed: the trough at %s in %s didn't open", g.rc, a.name);
+		    continue;
+		}
+		ctx.note("Trough at %s in %s: %.0f l", g.rc, a.name, lq[0]);
+		if(lq[0] < Swill.TROUGHFULL_L - 0.5)
+		    ret.add(new Target(a.id, g.id, g.rc, Swill.TROUGHFULL_L - lq[0]));
+	    }
+	}
+	ctx.log("Feed: %d consumer trough(s) need swill", ret.size());
+	return(ret);
+    }
+
+    /** Compost bins whose bar isn't at the top. */
+    private List<Target> bins(BotContext ctx, List<Areas.Area> composts) {
+	List<Target> ret = new ArrayList<>();
+	for(Areas.Area a : composts) {
+	    ctx.check();
+	    Area t = ctx.arrive(a);
+	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(BIN)))) {
+		Window w = Swill.openwnd(ctx, g, BINWND);
+		if(w == null) {
+		    ctx.log("Feed: the compost bin at %s didn't open", g.rc);
+		    continue;
+		}
+		ctx.waitfor(() -> fill(ctx, w) >= 0, 2000);
+		double f = fill(ctx, w);
+		ctx.closewindow(w);
+		ctx.sleep(300);
+		ctx.note("Compost bin at %s: %.0f%% full", g.rc, f * 100);
+		if((f >= 0) && (f < 0.99))
+		    ret.add(new Target(a.id, g.id, g.rc, 1));
+	    }
+	}
+	return(ret);
+    }
+
+    /** The first fill bar's level in window w (0-1), or -1. */
+    static double fill(BotContext ctx, Window w) {
+	synchronized(ctx.ui) {
+	    for(LayerMeter m : w.children(LayerMeter.class))
+		return(m.fill());
+	}
+	return(-1);
+    }
+
+    /** Litres in all the Swill area's cisterns. */
+    private double stored(BotContext ctx) {
+	Area st = ctx.arrive(sa);
+	double n = 0;
+	for(Swill.Cistern c : Swill.survey(ctx, st))
+	    n += c.litres;
+	return(n);
+    }
+
+    /**
+     * One trip: at the Swill area the trough stands at its spot; read it.
+     * Still holding swill: carry that. Empty: lift it and fill it at the
+     * lowest-quality cistern with swill in it. Then pour into the targets
+     * in turn until it is (by our count) dry, and put it back at its spot.
+     * Bins: each not-full bin is visited once (how much a bin takes isn't
+     * known in litres). False if there was no swill to be had.
+     */
+    private boolean trip(BotContext ctx, List<Target> targets, boolean bins) {
+	Area st = ctx.arrive(sa);
+	Gob tr = trough(ctx);
+	if(tr == null)
+	    throw(new IllegalStateException("The swill trough is gone from " + sa.name));
+	double[] lq = Swill.readtrough(ctx, tr);
+	double carried = (lq == null) ? 0 : lq[0];
+	if(carried >= 1) {
+	    ctx.note("The trough still holds %.0f l; taking that first", carried);
+	    if(!Swill.lift(ctx, tr))
+		throw(new IllegalStateException("Couldn't lift the trough"));
+	} else {
+	    Swill.Cistern from = null;
+	    for(Swill.Cistern c : Swill.survey(ctx, st)) {
+		if((c.litres >= 1) && ((from == null) || (c.q < from.q)))
+		    from = c;
+	    }
+	    if(from == null)
+		return(false);
+	    ctx.log("Feed: filling the trough from the cistern at %s (%s)", from.g.rc, from);
+	    if(!Swill.lift(ctx, tr))
+		throw(new IllegalStateException("Couldn't lift the trough"));
+	    if(!ctx.approach(from.g, 1.5 * MCache.tilesz.x))
+		throw(new IllegalStateException("Can't get to the cistern at " + from.g.rc));
+	    ctx.rclick(from.g);
+	    ctx.sleep(1500);
+	    ctx.waitidle(5000);
+	    carried = Math.min(Swill.TROUGHFULL_L, from.litres);
+	}
+
+	/* Pour, nearest area first. */
+	List<Target> order = new ArrayList<>();
+	for(Target t : targets) {
+	    if(t.need > 0.5)
+		order.add(t);
+	}
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    order.sort(Comparator.comparingDouble(t -> t.rc.dist(me)));
+	for(Target t : order) {
+	    ctx.check();
+	    if(carried < 0.5)
+		break;
+	    Areas.Area a = ctx.areas.get(t.area);
+	    ctx.arrive(a);
+	    List<Gob> gs = ctx.gobs(x -> x.id == t.id);
+	    if(gs.isEmpty()) {
+		ctx.log("Feed: the %s at %s in %s is gone", bins ? "compost bin" : "trough", t.rc, a.name);
+		t.need = 0;
+		continue;
+	    }
+	    Gob g = gs.get(0);
+	    if(!ctx.approach(g, 1.5 * MCache.tilesz.x)) {
+		ctx.log("Feed: can't get to the %s at %s", bins ? "compost bin" : "trough", g.rc);
+		t.need = 0;
+		continue;
+	    }
+	    ctx.rclick(g);
+	    ctx.sleep(1500);
+	    ctx.waitidle(5000);
+	    if(bins) {
+		t.need = 0;
+		ctx.note("Poured into the compost bin at %s", g.rc);
+	    } else {
+		double x = Math.min(carried, t.need);
+		carried -= x;
+		t.need -= x;
+		ctx.note("Poured about %.0f l into the trough at %s", x, g.rc);
+	    }
+	}
+
+	/* Back to its spot; what is left in it is read there next trip. */
+	ctx.arrive(sa);
+	Gob back = trough(ctx);
+	if((back == null) || !Swill.putdown(ctx, back, tpos, tang))
+	    throw(new IllegalStateException("Couldn't put the trough back down (it may still be carried)"));
+	return(true);
+    }
+}

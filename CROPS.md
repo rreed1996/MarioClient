@@ -221,7 +221,7 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - From the second window log: an empty cistern shows "Contents: Empty." and has no Empty button. A barrel can hold swill too ("65.23 l of Swill", with Quality and an Empty button). The quality reader returns the trough's and the barrel's quality (516, 550).
 - First full trip (owner's run, 2026-12-03): 500 wheat seeds made about 10 l of swill (the trough already held 4 l; the empty cistern went 0 -> 14 l). The bot read both cisterns (1250 l q552.2, and the empty one), carried the trough to the empty one, and put it back.
 
-## Feeding swill (owner's request, 2026-12-03; design only, not built)
+## Feeding swill (owner's design; built as `FeedBot` (`feed`); not yet verified in game)
 
 **Goal (owner):** a bot that takes swill from the cisterns and fills feeding troughs, chicken coops, rabbit hutches and compost bins. Compost bins are only filled while the total stored swill is above a threshold.
 
