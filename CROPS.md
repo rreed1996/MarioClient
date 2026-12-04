@@ -197,3 +197,7 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 4. **Quality seeds:** surplus goes to swill too, the lowest quality first, much as Nurgling does.
 5. **Where:** one area holding the trough and the cistern(s).
 6. **Full cisterns:** a second area, a "dump cistern". When the normal swill area's cisterns are full, the trough is emptied there. When the dump cistern is full, the bot empties it (owner: a button in the cistern's window, which opens on right-click) and carries on. If nothing works, it stops and reports.
+7. **Quality seeds:** keep the quality chest at most half full; the lowest-quality piles above that go to swill (owner).
+8. **Which items:** a **Swill list** window (like the Dump list, built on the same `ItemList` widget): the owner adds the items that can be made into swill. Only items on that list ever go to swill, and only the part above the area's keep amount.
+9. **Dump cistern:** its window has a button that empties it, and the swill just disappears (owner). The button's exact label is to be checked in game.
+10. **Trough full partway:** empty it into a cistern, come back, and carry on until all the surplus is in (owner).
