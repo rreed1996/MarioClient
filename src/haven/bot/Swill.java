@@ -142,8 +142,11 @@ public class Swill {
 	    ctx.note("The trough took nothing: emptying it into a cistern");
 	    trough = empty(ctx, sa, tiles, trough);
 	}
-	if(poured > 0)
+	if(poured > 0) {
 	    ctx.log("Swill: poured %d item(s) into the trough in %s", poured, sa.name);
+	    /* Owner: empty the trough into a cistern after every trip. */
+	    empty(ctx, sa, tiles, trough);
+	}
 	return(count(ctx, what));
     }
 
@@ -248,10 +251,16 @@ public class Swill {
     }
 
     /**
-     * Empties a full trough into a cistern of the area, and puts it back.
-     * Cisterns with room are tried first (most room first); if the trough
-     * is still full after those, the cistern with the lowest-quality swill
-     * is emptied (Empty button) and used. Returns the trough (same gob).
+     * Empties the trough into the area's cisterns and puts it back (owner:
+     * after every trip, and whenever it is full). Cisterns with room go
+     * first, most room first; each try lifts the trough, right-clicks the
+     * cistern with it, puts it back where it stood (same spot and angle)
+     * and reopens the cistern: only a rise in its litres counts, not the
+     * trough's look. A cistern that filled up is followed by the next. Only
+     * when every cistern has been read as full is the one with the
+     * lowest-quality swill emptied (its Empty button, owner) and used; a
+     * cistern with room that took nothing means the trough was empty, and
+     * nothing is thrown away. Returns the trough (same gob).
      */
     static Gob empty(BotContext ctx, Areas.Area sa, Area tiles, Gob trough) {
 	List<Cistern> cs = survey(ctx, tiles);
@@ -260,52 +269,71 @@ public class Swill {
 	ctx.log("Swill: cisterns in %s: %s", sa.name, cs);
 	Coord2d pos = trough.rc;
 	double a = trough.a;
+	Map<Gob, Double> litres = new LinkedHashMap<>();
+	for(Cistern c : cs)
+	    litres.put(c.g, c.litres);
 	List<Cistern> room = new ArrayList<>();
 	for(Cistern c : cs) {
 	    if(c.room())
 		room.add(c);
 	}
 	room.sort(Comparator.comparingDouble(c -> c.litres));
-	boolean done = false;
-	if(!room.isEmpty())
-	    done = carryto(ctx, trough, pos, a, room);
-	if(!done) {
-	    /* All full (owner): empty the one with the worst swill and use it. */
-	    Cistern worst = null;
-	    for(Cistern c : cs) {
-		if((worst == null) || (c.q < worst.q))
-		    worst = c;
+	for(Cistern c : room) {
+	    ctx.check();
+	    double before = litres.get(c.g);
+	    double after = tryone(ctx, trough, pos, a, c.g);
+	    if(after < 0) {
+		ctx.log("Swill: couldn't read the cistern at %s after pouring; stopping here", c.g.rc);
+		return(trough);
 	    }
-	    ctx.log("Swill: every cistern is full; emptying the one with the lowest quality (%s)", worst);
-	    if(!emptycistern(ctx, worst.g))
-		throw(new IllegalStateException("Every cistern in " + sa.name + " is full and the lowest-quality one couldn't be emptied"));
-	    done = carryto(ctx, trough, pos, a, Collections.singletonList(new Cistern(worst.g, 0, -1)));
-	    if(!done)
-		throw(new IllegalStateException("Couldn't empty the trough into the cistern at " + worst.g.rc));
+	    litres.put(c.g, after);
+	    if(after > before + 0.01) {
+		ctx.log("Swill: emptied the trough into the cistern at %s (%.0f l -> %.0f l)", c.g.rc, before, after);
+		if(after < CISTERNFULL - 0.5)
+		    return(trough);	/* It had room left over: the trough is empty. */
+		continue;	/* It filled up: the rest goes in the next one. */
+	    }
+	    /* A cistern with room that took nothing: nothing was in the trough. */
+	    ctx.log("Swill: the cistern at %s took nothing; the trough must be empty", c.g.rc);
+	    return(trough);
 	}
+	/* Every cistern is full now (owner): empty the one with the worst swill and use it. */
+	for(double l : litres.values()) {
+	    if(l < CISTERNFULL - 0.5)
+		return(trough);
+	}
+	Cistern worst = null;
+	for(Cistern c : cs) {
+	    if((worst == null) || (c.q < worst.q))
+		worst = c;
+	}
+	ctx.log("Swill: every cistern is full; emptying the one with the lowest quality (%s)", worst);
+	if(!emptycistern(ctx, worst.g))
+	    throw(new IllegalStateException("Every cistern in " + sa.name + " is full and the lowest-quality one couldn't be emptied"));
+	double after = tryone(ctx, trough, pos, a, worst.g);
+	ctx.log("Swill: emptied the trough into the emptied cistern at %s (now %.0f l)", worst.g.rc, after);
 	return(trough);
     }
 
-    /** Lifts the trough, pours it into the first of these cisterns that takes it, puts it back. True if it was emptied. */
-    private static boolean carryto(BotContext ctx, Gob trough, Coord2d pos, double a, List<Cistern> to) {
-	long full = BotContext.marker(trough);
+    /** One pour: lift the trough, right-click cistern c with it, put it back, and read c's litres again (-1 if it won't open). */
+    private static double tryone(BotContext ctx, Gob trough, Coord2d pos, double a, Gob c) {
 	if(!lift(ctx, trough))
 	    throw(new IllegalStateException("Couldn't lift the trough"));
-	boolean done = false;
-	for(Cistern c : to) {
-	    ctx.check();
-	    if(!ctx.approach(c.g, 1.5 * MCache.tilesz.x))
-		continue;
-	    ctx.rclick(c.g);
-	    if(ctx.waitfor(() -> BotContext.marker(trough) != full, 5000)) {
-		done = true;
-		ctx.log("Swill: emptied the trough into the cistern at %s", c.g.rc);
-		break;
-	    }
+	if(ctx.approach(c, 1.5 * MCache.tilesz.x)) {
+	    ctx.rclick(c);
+	    ctx.sleep(1500);
+	    ctx.waitidle(5000);
 	}
 	if(!putdown(ctx, trough, pos, a))
 	    throw(new IllegalStateException("Couldn't put the trough back down (it may still be carried)"));
-	return(done);
+	ctx.sleep(300);
+	Window w = opencistern(ctx, c);
+	if(w == null)
+	    return(-1);
+	double l = readcistern(ctx.texts(w))[0];
+	ctx.closewindow(w);
+	ctx.sleep(300);
+	return(l);
     }
 
     private static void settle(BotContext ctx, Predicate<WItem> what) {
