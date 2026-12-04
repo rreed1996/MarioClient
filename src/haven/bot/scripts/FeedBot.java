@@ -44,6 +44,9 @@ public class FeedBot extends Bot {
     }
 
     private long troughid;
+    /** Troughs and coops read as full this run, and the areas that still needed swill last round (null: first round). */
+    private final Set<Long> full = new HashSet<>();
+    private Set<Integer> needed = null;
     private Coord2d tpos;
     private double tang;
     private Areas.Area sa;
@@ -88,6 +91,9 @@ public class FeedBot extends Bot {
 	    for(int round = 1; round <= 6; round++) {
 		ctx.check();
 		todo = consumers(ctx, consumers);
+		needed = new HashSet<>();
+		for(Target x : todo)
+		    needed.add(x.area);
 		if(todo.isEmpty())
 		    break;
 		if(round == 6)
@@ -175,8 +181,13 @@ public class FeedBot extends Bot {
 	List<Target> ret = new ArrayList<>();
 	for(Areas.Area a : consumers) {
 	    ctx.check();
+	    /* After the first round: only areas that still needed swill, and
+	     * not what was already read as full (owner: round 2 re-read every
+	     * full trough). */
+	    if((needed != null) && !needed.contains(a.id))
+		continue;
 	    Area t = ctx.arrive(a);
-	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(Swill.TROUGH)).and(x -> x.id != troughid))) {
+	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(Swill.TROUGH)).and(x -> (x.id != troughid) && !full.contains(x.id)))) {
 		double[] lq = Swill.readtrough(ctx, g);
 		if(lq == null) {
 		    ctx.log("Feed: the trough at %s in %s didn't open", g.rc, a.name);
@@ -185,10 +196,12 @@ public class FeedBot extends Bot {
 		ctx.note("Trough at %s in %s: %.0f l", g.rc, a.name, lq[0]);
 		if(lq[0] < Swill.TROUGHFULL_L - 0.5)
 		    ret.add(new Target(a.id, g.id, g.rc, Swill.TROUGHFULL_L - lq[0]));
+		else
+		    full.add(g.id);
 	    }
 	    /* Chicken coops: the Fodder bar (owner's window log; the Drink bar
 	     * is water, for later). */
-	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP)))) {
+	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP)).and(x -> !full.contains(x.id)))) {
 		ctx.check();
 		Window w = Swill.openwnd(ctx, g, COOPWND);
 		if(w == null) {
@@ -208,6 +221,8 @@ public class FeedBot extends Bot {
 		    Target c = new Target(a.id, g.id, g.rc, 1);
 		    c.coop = true;
 		    ret.add(c);
+		} else {
+		    full.add(g.id);
 		}
 	    }
 	}
