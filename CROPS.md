@@ -191,7 +191,7 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - Nurgling doesn't lift barrels; it pours seeds into the trough from the inventory.
 
 **Owner's decisions (2026-12-03):**
-1. **Amount to keep:** set in the Areas window, per area, for each item.
+1. **Amount to keep:** set in the Areas window, per area, for each item. It counts only what is in that area (owner): two areas each set to keep 500 flax seeds keep 500 each.
 2. **When:** a swill bot of its own, which can be scheduled.
 3. **Moving surplus:** carried in the inventory (taken out of barrels, chests and stockpiles), not by lifting barrels.
 4. **Quality seeds:** surplus goes to swill too, the lowest quality first, much as Nurgling does.
