@@ -89,12 +89,18 @@ public class BotParams {
 	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the area's Crop role",
 		  "", "redonion", "yellowonion", "whiteonion", "garlic", "wheat", "barley", "millet", "flax", "pipeweed",
 		  "carrot", "turnip", "leek"),
-	    choice("mode", "How", "bulk", "Bulk for now; quality farming comes later", "bulk", "quality"),
+	    choice("mode", "How", "bulk", "Bulk; for quality use the Farm for quality bot (farmq)", "bulk"),
 	    choice("harvest", "Harvest at", "any", "Carrots, turnips, leeks: the seed stage, the produce stage, or any harvestable stage",
 		   "any", "seeds", "produce"),
 	    choice("replant", "Replant with", "any", "Carrots, turnips, leeks: seeds (5 a tile), the produce (1 a tile), or any (what is carried first)",
 		   "any", "seeds", "produce"),
 	    text("item", "Replant item", "", false, "Only before the first harvest of a crop: the item's resource name"));
+	bot("farmq", "Farm for quality", "Wheat, barley, millet, flax, pipeweed: harvests the ripe tiles of the quality field, stores each harvest's seeds apart, plants one empty tile with the best seeds. Schedule it every 2-4 hours.",
+	    area("field", "Quality field", null, true, "The quality field: 1x1 plowed tiles between paved ones"),
+	    area("seeds", "Quality seeds", null, true, "The area with the container(s) the quality seeds are kept in (never barrels)"),
+	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the field's Crop role",
+		  "", "wheat", "barley", "millet", "flax", "pipeweed"),
+	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves: store them in their areas, or leave them on the ground to decay", "store", "leave"));
 	bot("harvest", "Harvest (old)", "The old harvest bot.",
 	    area("field", "Field", "crop", true, "The field"),
 	    area("storage", "Storage", null, true, "Where the harvest goes"));

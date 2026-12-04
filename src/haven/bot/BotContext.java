@@ -875,6 +875,11 @@ public class BotContext {
 	touch(); synchronized(ui) {w.item.wdgmsg("iact", Coord.z, 0);}
     }
 
+    /** Uses the held item on inventory item w (a held seed pile onto another merges them). */
+    public void itemact(WItem w) {
+	touch(); synchronized(ui) {w.item.wdgmsg("itemact", 0);}
+    }
+
     /** Puts the held item into an inventory at slot sc. */
     public void putheld(Inventory inv, Coord sc) {
 	touch(); synchronized(ui) {inv.wdgmsg("drop", sc);}

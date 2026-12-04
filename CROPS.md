@@ -38,7 +38,7 @@ How the owner raises quality by hand (the model for the quality routines):
 - Nurgling's quality mode plants small patches (default 1×4 tiles) from the very best seeds.
 - When putting items back, return crops before seeds. Otherwise "Carrot" tries to stack into "Carrot Seeds".
 
-**Quality routine for seed crops** (seeds-plus-ground-item group only; owner, flax as the example; design only, not built yet):
+**Quality routine for seed crops** (seeds-plus-ground-item group only; owner, flax as the example; built as `farmq`, see below):
 1. Harvesting one quality tile gives **10-18 seeds, all of the same quality**.
 2. Take them to the container where quality seeds are kept and put them in **without stacking them onto any other seeds**: stacking averages the quality and can lose some.
 3. Look through the container for the **highest-quality** seeds. The best stack may be small, e.g. only 3 seeds, which is not enough for a tile (5 seeds).
@@ -47,7 +47,7 @@ How the owner raises quality by hand (the model for the quality routines):
 
 How Nurgling handles small stacks (from reading its `SeedCrop` quality mode): it takes the highest-quality seeds from the container and counts only whole fives per stack (a stack of 3 counts for nothing; 18 counts for 3 tiles). It plants each tile from a single stack that still has 5 or more. Stacks under 5 are skipped, never combined, so a top-quality stub of 3 just sits in the container.
 
-**Decided quality run, for the seeds-plus-ground-item group only (owner, 2026-12-03: wheat, barley, millet, flax, pipeweed; the other groups get their own quality routines, still to be described; design only, not built yet):**
+**Decided quality run, for the seeds-plus-ground-item group only (owner, 2026-12-03: wheat, barley, millet, flax, pipeweed; the other groups get their own quality routines, still to be described; built as `QualityFarmBot`, job `farmq`, not yet verified in game):**
 1. Log in (Scheduler, through AutoRun).
 2. Go to the area with the quality field.
 3. Harvest **every** harvestable plant in it.

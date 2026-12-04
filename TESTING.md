@@ -100,6 +100,16 @@ Right-click Farming → Farm a field for the settings: **Harvest at** (any / see
 - [ ] Leeks (1x3): it goes to storage before the inventory can't take two more leeks, not only at 5 free squares.
 - [ ] Produce goes to its stockpiles or containers, seeds to barrels or containers, as the areas' Put lists say.
 
+## Farming for quality: wheat, barley, millet, flax, pipeweed
+Bot bar → Farming → **Farm for quality** (right-click for its settings): **Quality field**, **Quality seeds** (the area with the seed chest), Crop (empty: the field's Crop role), **The rest of the harvest** (store / leave). Or `farmq field=NAME seeds=NAME`.
+- [ ] It harvests every ripe plant in the quality field, and stores each harvest's seeds in the chest in a square of its own (never on top of other seeds).
+- [ ] With two ripe tiles, the seeds of the first are stored before the second is harvested, so the two harvests never merge in the inventory.
+- [ ] It plants one empty tile with the best pile of 5 or more, and puts the rest back in a square of its own. The log says which pile ("planting from 18 at q20.0").
+- [ ] Best pile under 5 (e.g. 3): it takes that pile and the next-best pile with room into the inventory, drops the small one onto the other (log: "planting from [3 at q…, 15 at q…]"), plants one tile, and puts the rest back.
+- [ ] Not enough seeds for a tile: the log says so and nothing is planted.
+- [ ] Extras "store": the straw, fibres or leaves on the ground are picked up and stored. "leave": they stay on the ground.
+- [ ] Scheduled every 2-4 hours through the Scheduler: it logs in, does one run, logs out.
+
 ## Storage
 ### Empty inventory into containers
 - [ ] Bulk: items go into the area's chests or cabinets in one Shift+Ctrl move per kind (a few seconds, not one by one).

@@ -30,7 +30,7 @@ import java.util.*;
  *     repeat 6-8 until the field is full (a big field takes several trips);
  *  9. store any left over.
  * The crop's item is learned at its first harvest (Crops.learnitem); before
- * that, item= gives it. Quality mode is not written yet.
+ * that, item= gives it. Quality farming is QualityFarmBot (farmq).
  */
 public class FarmBot extends Bot {
     /** Store when this few free squares are left (owner: 5). */
@@ -58,7 +58,7 @@ public class FarmBot extends Bot {
 	if(crop == null)
 	    throw(new IllegalArgumentException("Which crop? Give the area a Crop role with the crop's name, or crop= one of: " + String.join(", ", Crops.names())));
 	if(arg(args, "mode", "bulk").equalsIgnoreCase("quality"))
-	    throw(new IllegalArgumentException("Quality farming isn't written yet; use mode=bulk"));
+	    throw(new IllegalArgumentException("For quality use the farmq bot (Farm for quality)"));
 	boolean multi = crop.group.equals(Crops.MULTI);
 	/* Multi-stage crops (owner): which stage to harvest and what to replant
 	 * with are settings: seeds, produce or any. */
@@ -377,7 +377,7 @@ public class FarmBot extends Bot {
      * (straw, fibres...; owner: valuable, hours before they despawn) and
      * stores them, in trips at 5 free squares like the harvest.
      */
-    private static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
+    static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
 	Set<String> names = new LinkedHashSet<>();
 	Set<Long> skip = new HashSet<>();
 	int picked = 0;
@@ -445,7 +445,7 @@ public class FarmBot extends Bot {
     }
 
     /** The plowed tiles in the area with no plant on them. */
-    private static List<Coord> freelist(BotContext ctx, Area tiles) {
+    static List<Coord> freelist(BotContext ctx, Area tiles) {
 	Set<Coord> taken = new HashSet<>();
 	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named("gfx/terobjs/plants/"))))
 	    taken.add(g.rc.floor(MCache.tilesz));
@@ -499,12 +499,12 @@ public class FarmBot extends Bot {
 	return(n);
     }
 
-    private static String short_(String res) {
+    static String short_(String res) {
 	return(res.substring(res.lastIndexOf('/') + 1));
     }
 
     /** How many of each item the main inventory holds (a stack counts what is in it). */
-    private static Map<String, Integer> counts(BotContext ctx) {
+    static Map<String, Integer> counts(BotContext ctx) {
 	Map<String, Integer> ret = new HashMap<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
@@ -514,7 +514,7 @@ public class FarmBot extends Bot {
 	return(ret);
     }
 
-    private static int count(BotContext ctx, Set<String> names) {
+    static int count(BotContext ctx, Set<String> names) {
 	int n = 0;
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(names.contains(BotContext.itemname(w)))
@@ -524,7 +524,7 @@ public class FarmBot extends Bot {
     }
 
     /** Stores just these items in their areas (deposit only=...). */
-    private static void store(BotContext ctx, Set<String> names) throws Exception {
+    static void store(BotContext ctx, Set<String> names) throws Exception {
 	if(names.isEmpty())
 	    return;
 	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
