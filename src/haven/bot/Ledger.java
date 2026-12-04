@@ -319,7 +319,9 @@ public class Ledger {
 		if(!(w instanceof WItem))
 		    continue;
 		WItem wi = (WItem)w;
-		eq.add(itemrec(wi, slotname(wi)));
+		Map<String, Object> r = itemrec(wi, slotname(wi));
+		r.put("slot", (double)slotindex(wi));
+		eq.add(r);
 	    }
 	}
 	c.put("equip", eq);
@@ -398,6 +400,15 @@ public class Ledger {
 	if(where != null)
 	    r.put("in", where);
 	return(r);
+    }
+
+    /** The equipment slot number (as Equipory.ecoords), or -1. */
+    private static int slotindex(WItem wi) {
+	for(int i = 0; i < Equipory.ecoords.length; i++) {
+	    if(wi.c.equals(Equipory.ecoords[i].add(1, 1)))
+		return(i);
+	}
+	return(-1);
     }
 
     private static String slotname(WItem wi) {

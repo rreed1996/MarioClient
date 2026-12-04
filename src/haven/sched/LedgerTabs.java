@@ -87,12 +87,6 @@ public class LedgerTabs {
     /* Characters                                                       */
     /* ---------------------------------------------------------------- */
 
-    static final String[][] ATTRS = {{"str", "Strength"}, {"agi", "Agility"}, {"int", "Intelligence"}, {"con", "Constitution"}, {"prc", "Perception"},
-				     {"csm", "Charisma"}, {"dex", "Dexterity"}, {"wil", "Will"}, {"psy", "Psyche"}};
-    static final String[][] SKILLS = {{"unarmed", "Unarmed Combat"}, {"melee", "Melee Combat"}, {"ranged", "Marksmanship"}, {"explore", "Exploration"},
-				      {"stealth", "Stealth"}, {"sewing", "Sewing"}, {"smithing", "Smithing"}, {"masonry", "Masonry"}, {"carpentry", "Carpentry"},
-				      {"cooking", "Cooking"}, {"farming", "Farming"}, {"survive", "Survival"}, {"lore", "Lore"}};
-
     public static JComponent characters() {
 	DefaultListModel<String> names = new DefaultListModel<>();
 	JList<String> list = new JList<>(names);
@@ -133,215 +127,18 @@ public class LedgerTabs {
     }
 
     static JComponent charview(Map<String, Object> c) {
-	JScrollPane sp = new JScrollPane(charpanel(c));
+	/* The same card as Discord !char (owner: one good-looking sheet). */
+	JLabel card = new JLabel(new ImageIcon(CharCard.draw(c)));
+	card.setVerticalAlignment(JLabel.TOP);
+	card.setHorizontalAlignment(JLabel.LEFT);
+	JScrollPane sp = new JScrollPane(card);
 	sp.setBorder(BorderFactory.createEmptyBorder());
 	return(sp);
     }
 
-    /** A character sheet: portrait, meters, attributes and skills, equipment, inventory, belt. */
-    static JPanel charpanel(Map<String, Object> c) {
-	JPanel p = new JPanel();
-	p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
-	/* Top: portrait, name, meters. */
-	JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
-	Object pb = c.get("portrait");
-	if(pb != null) {
-	    try {
-		BufferedImage img = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(Json.str(pb))));
-		if(img != null)
-		    top.add(new JLabel(new ImageIcon(img)));
-	    } catch(Exception e) {
-	    }
-	}
-	JPanel nm = new JPanel(new GridLayout(0, 1, 0, 3));
-	JLabel name = new JLabel(Json.str(c.get("name")));
-	name.setFont(SteelLaf.BOLD.deriveFont(16f));
-	nm.add(name);
-	nm.add(dim("Updated " + ago(c.get("at"))));
-	Map<String, Object> m = Json.obj(c.get("meters"));
-	for(Map.Entry<String, Object> e : m.entrySet())
-	    nm.add(meter(e.getKey(), (e.getValue() instanceof Double) ? (Double)e.getValue() : 0));
-	top.add(nm);
-	top.setAlignmentX(0);
-	top.setMaximumSize(new Dimension(Integer.MAX_VALUE, top.getPreferredSize().height));
-	p.add(top);
-	/* Attributes and skills. */
-	JPanel at = new JPanel(new GridLayout(0, 6, 14, 2));
-	Map<String, Object> a = Json.obj(c.get("attrs"));
-	for(String[][] set : new String[][][] {ATTRS, SKILLS}) {
-	    for(String[] an : set) {
-		Object v = a.get(an[0]);
-		if(!(v instanceof List))
-		    continue;
-		List<?> bc = (List<?>)v;
-		long base = Math.round((Double)bc.get(0)), comp = Math.round((Double)bc.get(1));
-		at.add(new JLabel(an[1] + ":"));
-		at.add(new JLabel((comp != base) ? (base + " (" + comp + ")") : String.valueOf(base)));
-	    }
-	}
-	JLabel ah = head("Attributes and skills (base, with gear and buffs in brackets)");
-	ah.setAlignmentX(0);
-	p.add(ah);
-	/* At its own size, not stretched over the whole width. */
-	JPanel atw = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-	atw.add(at);
-	atw.setAlignmentX(0);
-	atw.setMaximumSize(new Dimension(Integer.MAX_VALUE, at.getPreferredSize().height));
-	p.add(atw);
-	/* Equipment, inventory, belt: side by side, tops lined up. */
-	JPanel row = new JPanel();
-	row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
-	row.setAlignmentX(0);
-	for(JComponent s : new JComponent[] {section("Equipment", itemlist(c.get("equip"), true)), section("Inventory", invgrid(c)),
-					     section("Belt and bags", itemlist(c.get("carried"), false))}) {
-	    s.setAlignmentY(0);
-	    s.setMaximumSize(s.getPreferredSize());
-	    row.add(s);
-	    row.add(Box.createHorizontalStrut(24));
-	}
-	row.add(Box.createHorizontalGlue());
-	p.add(row);
-	return(p);
-    }
-
-    /** A character sheet as a PNG file (Discord !char), drawn like the Characters tab; null if it couldn't be made. */
+    /** A character card as a PNG file (Discord !char). */
     public static java.nio.file.Path charpng(Map<String, Object> c) {
-	java.nio.file.Path[] out = {null};
-	Runnable draw = () -> {
-	    try {
-		JPanel p = charpanel(c);
-		JPanel frame = new JPanel(new BorderLayout());
-		frame.setBorder(new javax.swing.border.CompoundBorder(new SteelLaf.Riveted(0), BorderFactory.createEmptyBorder(14, 16, 12, 16)));
-		frame.add(p, BorderLayout.CENTER);
-		Dimension d = frame.getPreferredSize();
-		d.width = Math.max(d.width, 760);
-		frame.setSize(d);
-		layoutall(frame);
-		BufferedImage img = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_RGB);
-		Graphics2D g = img.createGraphics();
-		g.setColor(SteelLaf.BODY);
-		g.fillRect(0, 0, d.width, d.height);
-		SwingUtilities.paintComponent(g, frame, new JPanel(), 0, 0, d.width, d.height);
-		g.dispose();
-		java.nio.file.Path f = SchedData.dir().resolve("char-" + Json.str(c.get("name")).replaceAll("[^A-Za-z0-9_-]", "_") + ".png");
-		javax.imageio.ImageIO.write(img, "png", f.toFile());
-		out[0] = f;
-	    } catch(Exception e) {
-		e.printStackTrace();
-	    }
-	};
-	try {
-	    if(SwingUtilities.isEventDispatchThread())
-		draw.run();
-	    else
-		SwingUtilities.invokeAndWait(draw);
-	} catch(Exception e) {
-	}
-	return(out[0]);
-    }
-
-    static void layoutall(Component c) {
-	synchronized(c.getTreeLock()) {
-	    c.doLayout();
-	    if(c instanceof Container) {
-		for(Component k : ((Container)c).getComponents())
-		    layoutall(k);
-	    }
-	}
-    }
-
-    static JComponent section(String title, JComponent body) {
-	JPanel p = new JPanel(new BorderLayout());
-	p.add(head(title), BorderLayout.NORTH);
-	p.add(body, BorderLayout.CENTER);
-	return(p);
-    }
-
-    static JComponent meter(String name, double pct) {
-	Color col = name.contains("hp") ? new Color(200, 60, 52) : name.contains("stam") ? new Color(70, 130, 220) : name.contains("nrj") ? new Color(220, 190, 70) : SteelLaf.EDGE;
-	String label = name.contains("hp") ? "Health" : name.contains("stam") ? "Stamina" : name.contains("nrj") ? "Energy" : name;
-	return(new JComponent() {
-		{setPreferredSize(new Dimension(240, 18));}
-		protected void paintComponent(Graphics g0) {
-		    Graphics2D g = (Graphics2D)g0;
-		    g.setColor(Color.BLACK);
-		    g.fillRect(0, 0, getWidth(), getHeight());
-		    g.setColor(col);
-		    g.fillRect(1, 1, (int)((getWidth() - 2) * Math.max(0, Math.min(100, pct)) / 100), getHeight() - 2);
-		    g.setColor(Color.WHITE);
-		    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		    g.drawString(String.format("%s %.0f%%", label, pct), 6, getHeight() - 5);
-		}
-	    });
-    }
-
-    static JComponent itemlist(Object items, boolean slots) {
-	JPanel p = new JPanel(new GridLayout(0, 1, 0, 2));
-	if(items instanceof List) {
-	    for(Object o : (List<?>)items) {
-		Map<String, Object> it = Json.obj(o);
-		String res = Json.str(it.get("res"));
-		if(res == null)
-		    continue;
-		StringBuilder t = new StringBuilder();
-		if(slots && (it.get("in") != null) && !Json.str(it.get("in")).isEmpty())
-		    t.append(Json.str(it.get("in"))).append(": ");
-		t.append(itemname(res));
-		if(it.get("n") instanceof Double)
-		    t.append(" x").append(Math.round((Double)it.get("n")));
-		if(it.get("q") instanceof Double)
-		    t.append(String.format("  q%.1f", (Double)it.get("q")));
-		JLabel l = new JLabel(t.toString(), icon(res, 24), JLabel.LEFT);
-		p.add(l);
-	    }
-	}
-	if(p.getComponentCount() == 0)
-	    p.add(dim("(nothing)"));
-	return(p);
-    }
-
-    /** The inventory as the game shows it: a grid with each item's picture at its place, quality in the corner. */
-    static JComponent invgrid(Map<String, Object> c) {
-	List<?> isz = (c.get("invsz") instanceof List) ? (List<?>)c.get("invsz") : Arrays.asList(4.0, 4.0);
-	int w = (int)Math.round((Double)isz.get(0)), h = (int)Math.round((Double)isz.get(1)), cs = 34;
-	List<?> items = (c.get("inv") instanceof List) ? (List<?>)c.get("inv") : new ArrayList<>();
-	return(new JComponent() {
-		{setPreferredSize(new Dimension(w * cs + 1, h * cs + 1));}
-		protected void paintComponent(Graphics g0) {
-		    Graphics2D g = (Graphics2D)g0;
-		    g.setColor(SteelLaf.FIELD);
-		    g.fillRect(0, 0, w * cs, h * cs);
-		    g.setColor(SteelLaf.GRID);
-		    for(int x = 0; x <= w; x++) g.drawLine(x * cs, 0, x * cs, h * cs);
-		    for(int y = 0; y <= h; y++) g.drawLine(0, y * cs, w * cs, y * cs);
-		    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-		    g.setFont(SteelLaf.BOLD.deriveFont(10f));
-		    for(Object o : items) {
-			Map<String, Object> it = Json.obj(o);
-			String res = Json.str(it.get("res"));
-			if(res == null) continue;
-			int x = (int)Math.round((Double)it.get("x")) * cs, y = (int)Math.round((Double)it.get("y")) * cs;
-			Map<String, Object> e = cat().get(res);
-			int iw = ((e != null) && (e.get("w") instanceof Double)) ? (int)Math.round((Double)e.get("w")) : 1;
-			int ih = ((e != null) && (e.get("h") instanceof Double)) ? (int)Math.round((Double)e.get("h")) : 1;
-			ImageIcon ic = icon(res, 0);
-			if(ic != null)
-			    g.drawImage(ic.getImage(), x + 1, y + 1, iw * cs - 2, ih * cs - 2, null);
-			if(it.get("q") instanceof Double) {
-			    String q = String.valueOf(Math.round((Double)it.get("q")));
-			    g.setColor(new Color(0, 0, 0, 170));
-			    g.fillRect(x + iw * cs - g.getFontMetrics().stringWidth(q) - 4, y + 1, g.getFontMetrics().stringWidth(q) + 3, 12);
-			    g.setColor(Color.WHITE);
-			    g.drawString(q, x + iw * cs - g.getFontMetrics().stringWidth(q) - 2, y + 11);
-			}
-			if(it.get("n") instanceof Double) {
-			    String n = String.valueOf(Math.round((Double)it.get("n")));
-			    g.setColor(Color.WHITE);
-			    g.drawString(n, x + 3, y + ih * cs - 4);
-			}
-		    }
-		}
-	    });
+	return(CharCard.png(c));
     }
 
     /* ---------------------------------------------------------------- */
