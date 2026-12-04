@@ -413,17 +413,6 @@ public class FarmBot extends Bot {
 	    List<Gob> items = ctx.gobs(BotContext.inarea(t).and(g -> !skip.contains(g.id) && ground(g, crop)));
 	    if(items.isEmpty())
 		break;
-	    if(noroom(ctx, crop)) {
-		ctx.note("Inventory nearly full: storing what was picked up");
-		storepicked(ctx, names, keepseeds);
-		if(noroom(ctx, crop) && keepseeds)
-		    store(ctx, names);
-		if(noroom(ctx, crop)) {
-		    ctx.log("Farm: the inventory is still full after storing; leaving the rest on the ground");
-		    break;
-		}
-		continue;
-	    }
 	    Gob g = ctx.nearest(items);
 	    ctx.note("Picking up %s from the field (%d left)", short_(BotContext.resname(g)), items.size());
 	    if(!ctx.approach(g, 1.0 * MCache.tilesz.x)) {
@@ -441,10 +430,22 @@ public class FarmBot extends Bot {
 		continue;
 	    }
 	    ctx.sleep(200);
-	    /* A big item with no room went to the cursor: put it in, or store first. */
-	    if(ctx.holding() && !ctx.putback()) {
-		ctx.log("Farm: no room for %s; it is on the cursor", short_(BotContext.resname(g)));
-		break;
+	    /* Owner: no checking for room first. An item that doesn't fit lands
+	     * on the cursor: drop it back on the ground, empty the inventory,
+	     * and come back for it. */
+	    if(ctx.holding()) {
+		ctx.dropheld();
+		ctx.waitfor(() -> !ctx.holding(), 3000);
+		ctx.note("No room for %s: dropped it again, storing first", short_(BotContext.resname(g)));
+		int free = ctx.freeslots(ctx.maininv());
+		storepicked(ctx, names, keepseeds);
+		if(keepseeds && (ctx.freeslots(ctx.maininv()) <= free))
+		    store(ctx, names);	/* Still no room: the seeds go too. */
+		if(ctx.freeslots(ctx.maininv()) <= free) {
+		    ctx.log("Farm: storing made no room; leaving the rest on the ground");
+		    break;
+		}
+		continue;
 	    }
 	    n++;
 	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
@@ -461,14 +462,6 @@ public class FarmBot extends Bot {
 	if(crop.proc != null)
 	    names.addAll(process(ctx, crop, picked, noproc));
 	storepicked(ctx, names, keepseeds);
-    }
-
-    /** No room to pick up another: 5 free squares or fewer, or no space the size of the crop's ground item. */
-    private static boolean noroom(BotContext ctx, Crops.Crop crop) {
-	Inventory inv = ctx.maininv();
-	if(ctx.freeslots(inv) <= RESERVE)
-	    return(true);
-	return((crop.proc != null) && (ctx.fitcount(inv, crop.procsz) < 1));
     }
 
     /** Stores what was picked up (and what opening it gave); seeds stay when keepseeds. */

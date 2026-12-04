@@ -99,7 +99,7 @@ Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put li
 - [ ] Beetroot: like the onions (1 a tile), leaves picked up afterwards.
 - [ ] Lettuce: after the harvest it picks up every head, Splits each one in the inventory (seeds and leaves), stores the leaves, replants with the seeds.
 - [ ] Watermelon: picks up the melons (2x2), Slices each (3 slices and seeds), stores the slices, replants with the seeds.
-- [ ] Pumpkin: picks up each pumpkin (3x3; stores first when no 3x3 space is left), Slices it (8 slices and seeds), stores the slices, replants with the seeds.
+- [ ] Pumpkin: picks up each pumpkin (3x3; if it lands on the cursor for lack of room, it drops it, stores, and comes back for it), Slices it (8 slices and seeds), stores the slices, replants with the seeds.
 
 ## Farming: carrots, turnips, leeks (bulk)
 Right-click Farming → Farm a field for the settings: **Harvest at** (any / seeds / produce) and **Replant with** (any / seeds / produce).
