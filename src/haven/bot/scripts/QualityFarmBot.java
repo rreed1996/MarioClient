@@ -184,7 +184,7 @@ public class QualityFarmBot extends Bot {
 
     /** Shift+clicks every carried pile of the seed into the seed area's containers, each in its own square. */
     private static void storeseeds(BotContext ctx, Areas.Area seeds, String seed) {
-	ctx.note("Storing the harvested seeds, each pile apart");
+	ctx.note("Storing the carried seed piles (harvested, or left from planting), each pile apart");
 	Area t = ctx.arrive(seeds);
 	/* A non-null order makes deposit Shift+click one pile at a time
 	 * (Shift+Ctrl would move every pile; the piles still never merge). */
