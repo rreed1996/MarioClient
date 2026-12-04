@@ -202,3 +202,9 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 9. **Dump cistern:** its window has a button that empties it, and the swill just disappears (owner). The button's exact label is to be checked in game.
 10. **Trough full partway:** empty it into a cistern, come back, and carry on until all the surplus is in (owner).
 11. **On the Swill list but no keep amount set in an area:** nothing in that area goes to swill while it still has room. Only what can no longer be put there goes to swill: there's no free spot for a new stockpile and the piles are full, or the containers are full (owner). In practice that means harvest left in the inventory after storing, because its area is full. **Swill comes first** (owner): a Swill-listed item that doesn't fit its area goes to swill, never to Overflow.
+
+**The cistern, as seen in game (owner's screenshot, 2026-12-03):**
+- Object `gfx/terobjs/cistern`. Right-click opens a window titled "Cistern".
+- The window shows the contents, e.g. "1050.46 l of Swill", and their quality ("Quality: 547.9"; swill has a quality of its own).
+- It has an **Empty** button, which throws the contents away (owner).
+- A cistern is **full at 2000 l** (owner). So: room = 2000 - the litres shown.
