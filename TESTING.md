@@ -190,4 +190,4 @@ Set up: Options → Custom settings → **Swill list** (drop items; click one fo
 - [ ] `deposit` (and the farm bots' storing): a Swill-list item that doesn't fit its area goes to the trough, before Overflow.
 
 ## Window log
-- [ ] Options → Custom settings → Bots → tick "Log every window that opens". Open a cistern by hand, then bot menu → Copy log: a line like `Window "Cistern": parts [...1050.46 l of Swill..., ...Quality...]; buttons [Empty]`.
+- [x] Options → Custom settings → Bots → tick "Log every window that opens". Open a cistern by hand, then bot menu → Copy log: a line like `Window "Cistern": parts [...1050.46 l of Swill..., ...Quality...]; buttons [Empty]`.
