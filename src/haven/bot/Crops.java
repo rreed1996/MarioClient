@@ -64,6 +64,7 @@ public class Crops {
 	new Crop(SEEDS, "Barley", "barley", 3, 5, "straw"),
 	new Crop(SEEDS, "Millet", "millet", 3, 5, "straw"),
 	new Crop(SEEDS, "Flax", "flax", 3, 5, "flaxfibre"),
+	new Crop(SEEDS, "Hemp", "hemp", 4, 5, "hemp"),
 	new Crop(SEEDS, "Pipeweed", "pipeweed", 4, 5, "tobacco-fresh"),
 	new Crop(MULTI, "Carrot", "carrot", 4, 3, 1, null),
 	new Crop(MULTI, "Turnip", "turnip", 3, 1, 1, null),

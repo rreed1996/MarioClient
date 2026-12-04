@@ -87,7 +87,7 @@ public class BotParams {
 	bot("farm", "Farm", "Harvests a field, stores the harvest in trips, then fetches exactly enough to replant the free plowed tiles and replants.",
 	    area("area", "Field", "crop", true, "An area with a Crop role (its crop name says what grows there)"),
 	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the area's Crop role",
-		  "", "redonion", "yellowonion", "whiteonion", "garlic", "wheat", "barley", "millet", "flax", "pipeweed",
+		  "", "redonion", "yellowonion", "whiteonion", "garlic", "wheat", "barley", "millet", "flax", "hemp", "pipeweed",
 		  "carrot", "turnip", "leek"),
 	    choice("mode", "How", "bulk", "Bulk; for quality use the Farm for quality bot (farmq)", "bulk"),
 	    choice("harvest", "Harvest at", "any", "Carrots, turnips, leeks: the seed stage, the produce stage, or any harvestable stage",
@@ -99,7 +99,7 @@ public class BotParams {
 	    area("field", "Quality field", null, true, "The quality field: 1x1 plowed tiles between paved ones"),
 	    area("seeds", "Quality seeds", null, true, "The area with the container(s) the quality seeds are kept in (never barrels)"),
 	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the field's Crop role",
-		  "", "wheat", "barley", "millet", "flax", "pipeweed"),
+		  "", "wheat", "barley", "millet", "flax", "hemp", "pipeweed"),
 	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves: store them in their areas, or leave them on the ground to decay", "store", "leave"));
 	bot("swill", "Surplus to swill", "Pours farming surplus on the Swill list into the swill trough: above each area's keep amounts, and quality seed chests past half full.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated: their chests are kept at most half full"),

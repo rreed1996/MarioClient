@@ -8,7 +8,7 @@ import java.util.*;
  * farmq field=AREA seeds=AREA crop=NAME extras=store|leave
  *
  * Quality farming for the seeds-plus-ground-item group (wheat, barley,
- * millet, flax, pipeweed), the owner's design (CROPS.md "Decided quality
+ * millet, flax, hemp, pipeweed), the owner's design (CROPS.md "Decided quality
  * run"). One run, meant to be started by the Scheduler every 2-4 hours (a
  * new quality roll for the crop only comes after about 3 hours):
  *  1. go to the quality field (1x1 plowed tiles between paved ones);
@@ -55,7 +55,7 @@ public class QualityFarmBot extends Bot {
 	if(crop == null)
 	    throw(new IllegalArgumentException("Which crop? Give crop= or the field a Crop role with the crop's name"));
 	if(!crop.group.equals(Crops.SEEDS))
-	    throw(new IllegalArgumentException("Quality farming is only for wheat, barley, millet, flax and pipeweed so far; " + crop.title + " isn't one of them"));
+	    throw(new IllegalArgumentException("Quality farming is only for wheat, barley, millet, flax, hemp and pipeweed so far; " + crop.title + " isn't one of them"));
 	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
 	String seed = Crops.item(crop);
 	ctx.log("Quality farm: %s in %s, seeds kept in %s", crop.title, field.name, seeds.name);

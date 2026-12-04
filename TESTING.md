@@ -84,6 +84,7 @@ Needs: a field area with a Crop role named after the crop (e.g. "Red Onion"), an
 - [ ] A crop-role name the bot doesn't know gives a clear message listing the crops it knows.
 
 ## Farming: wheat, barley, millet, flax, pipeweed (bulk)
+- [ ] Hemp (`farm`, crop hemp): harvested at stage 4 like flax, seeds stored or replanted 5 a tile, the hemp fibres on the ground picked up and stored. (Stage 3 buds aren't harvested.)
 Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put list has the seeds (barrels or containers), and an area whose Put list has the straw / fibres (stockpiles or containers).
 - [x] It harvests the ripe plants; the seeds go into the inventory and the log remembers them ("Wheat gives gfx/invobjs/seed-…").
 - [x] At 5 free squares the seeds go to storage (barrels first, all stacks poured with one Shift+Ctrl right-click) and it comes back; at the end no seed stacks are left over.

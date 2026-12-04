@@ -9,7 +9,7 @@ import java.util.*;
  *
  * The farming engine (owner's design, CROPS.md "Crop groups"). For now the
  * single-harvest produce group (onions, garlic) and the seeds-plus-ground-
- * item group (wheat, barley, millet, flax, pipeweed) and the multi-stage
+ * item group (wheat, barley, millet, flax, hemp, pipeweed) and the multi-stage
  * group (carrot, turnip, leek: harvest at the seed stage, the produce
  * stage or any; replant with seeds, produce or any), bulk:
  *  1. the area: one with a crop role; the crop from crop= or the role;

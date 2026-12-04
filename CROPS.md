@@ -98,7 +98,7 @@ A freshly plowed field with nothing planted (owner): nothing to harvest, so it g
 
 Quality routine for this group: to be described by the owner (the decided quality run above is for the seeds-plus-ground-item group only).
 
-**Group: seeds plus a ground item** (owner). Harvesting puts seeds into the inventory and drops a single item on the ground. Members (owner): wheat, barley, millet (straw), flax (fibres), pipeweed (fresh leaf). Not in it: poppy, hemp, lettuce, green kale; pumpkin, string grass, wild kale are not in it either.
+**Group: seeds plus a ground item** (owner). Harvesting puts seeds into the inventory and drops a single item on the ground. Members (owner): wheat, barley, millet (straw), flax (fibres), hemp (fibres; added 2026-12-03), pipeweed (fresh leaf). Not in it: poppy, hemp, lettuce, green kale; pumpkin, string grass, wild kale are not in it either.
 - **Seeds:** stack up to 50 in the inventory; one tile gives 10-18; replanting takes 5 per tile. Shift+right-click on a seed stack gives the planting cursor (unlike onions, the stack itself works).
 - **Storage (bulk):** barrels (most efficient) or containers. Taking from a barrel: right-click it, press Take in its window: one press gives 50 seeds (a stack), or what is left if fewer.
 - **Ground item:** straw, flax fibres, fresh leaf of pipeweed (on the ground: `gfx/terobjs/items/tobacco-fresh`, owner) are valuable: picked up and stored, between harvesting and planting or after planting (either works; they take hours to despawn).
