@@ -234,8 +234,7 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] Swill (with a keep amount on the seed in that area): "taking from the lowest barrel first".
 
 ## Discord (Scheduler)
-- [ ] Discord developer portal: make an application and a Bot, switch on **Message Content Intent**, invite it to your server (scope bot; Manage Channels, View Channels, Send Messages, Attach Files, Read Message History).
-- [ ] Scheduler > **Discord** tab: only the token, tick On, **Save and connect**: "Connection: connected as …"; a "Haven" category appears with #scheduler-notifications, #commands, #information, a hello in #commands, and the IDs fill in on the tab (owner = the server owner). **Send test messages**: one in each channel.
+- [ ] **Send test messages** on the Discord tab: one in each channel.
 - [ ] In the commands channel: `!help`, `!help add`, `!schedules`, `!bots`, `!bots farmq`, `!status`, `!runs`, `!log`.
 - [ ] `!add Mario | every 3 | farmq field="…" seeds="…"` appears in the Scheduler window; `!edit N when=every 4 | limit=90`, `!pause N`, `!resume N`, `!delete N` then `!delete N yes`. A wrong bot name or time is refused with the reason.
 - [ ] `!run N`: notifications get "▶ Started #N"; at the end "✅ OK #N …, 14 min 32 s" with the screenshot (❌ FAILED with why).
