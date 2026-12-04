@@ -189,10 +189,13 @@ public class Swill {
     public static Window openwnd(BotContext ctx, Gob g, String cap) {
 	if(ctx.holding())
 	    ctx.putback();
-	if(!ctx.approach(g, 1.5 * MCache.tilesz.x))
-	    return(null);
+	/* If our walk can't get there, a right-click still makes the
+	 * character walk up to it by the game's own route. */
+	boolean near = ctx.reach(g);
+	if(!near)
+	    ctx.note("Couldn't walk next to the object at %s; right-clicking it so the game walks there", g.rc);
 	ctx.rclick(g);
-	if(!ctx.waitfor(() -> ctx.window(cap) != null, 5000))
+	if(!ctx.waitfor(() -> ctx.window(cap) != null, near ? 5000 : 20000))
 	    return(null);
 	Window w = ctx.window(cap);
 	/* Let its text arrive. */

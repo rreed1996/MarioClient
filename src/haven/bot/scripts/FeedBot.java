@@ -338,14 +338,14 @@ public class FeedBot extends Bot {
 		continue;
 	    }
 	    Gob g = gs.get(0);
-	    if(!ctx.approach(g, 1.5 * MCache.tilesz.x)) {
-		ctx.log("Feed: can't get to the %s at %s", bins ? "compost bin" : "trough", g.rc);
-		t.need = 0;
-		continue;
-	    }
+	    /* Our walk first; if it can't get there, the right-click makes the
+	     * game walk the character up to it. */
+	    boolean near = ctx.reach(g);
+	    if(!near)
+		ctx.note("Couldn't walk next to the %s at %s; right-clicking it so the game walks there", bins ? "compost bin" : (t.coop ? "chicken coop" : "trough"), g.rc);
 	    ctx.rclick(g);
 	    ctx.sleep(1500);
-	    ctx.waitidle(5000);
+	    ctx.waitidle(near ? 5000 : 20000);
 	    if(bins || t.coop) {
 		t.need = 0;
 		ctx.note("Poured into the %s at %s", bins ? "compost bin" : "chicken coop", g.rc);

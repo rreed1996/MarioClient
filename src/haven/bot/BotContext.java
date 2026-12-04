@@ -104,6 +104,34 @@ public class BotContext {
 	return(walker.walk(g.rc, tol, Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED);
     }
 
+    /** How far g's footprint reaches from its centre (its farthest corner), or 0 if unknown. */
+    public static double radius(Gob g) {
+	try {
+	    Resource r = Pathfinder.gobres(g);
+	    if(r == null)
+		return(0);
+	    double m = 0;
+	    for(Coord2d[] s : GobBox.shapes(r)) {
+		for(Coord2d p : s)
+		    m = Math.max(m, p.abs());
+	    }
+	    return(m);
+	} catch(Loading l) {
+	    return(0);
+	} catch(RuntimeException e) {
+	    return(0);
+	}
+    }
+
+    /**
+     * Walks next to g, just outside its footprint (a big object packed
+     * in a row, like a chicken coop, has no free spot near its centre:
+     * owner's feeding run got stuck over and over).
+     */
+    public boolean reach(Gob g) {
+	return(approach(g, Math.max(1.5 * MCache.tilesz.x, radius(g) + MCache.tilesz.x)));
+    }
+
     /** Walks to a position with the pathfinder. */
     public boolean walk(Coord2d c, double tol) {
 	return(walker.walk(c, tol, Collections.emptySet(), 300000) == Walker.Outcome.ARRIVED);
