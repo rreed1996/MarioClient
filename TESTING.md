@@ -103,7 +103,7 @@ Right-click Farming → Farm a field for the settings: **Harvest at** (any / see
 ## Farming for quality: wheat, barley, millet, flax, pipeweed
 Bot bar → Farming → **Farm for quality** (right-click for its settings): **Quality field**, **Quality seeds** (the area with the seed chest), Crop (empty: the field's Crop role), **The rest of the harvest** (store / leave). Or `farmq field=NAME seeds=NAME`.
 - [ ] It harvests every ripe plant in the quality field, and stores each harvest's seeds in the chest in a square of its own (never on top of other seeds).
-- [ ] With two ripe tiles, the seeds of the first are stored before the second is harvested, so the two harvests never merge in the inventory.
+- [ ] With two ripe tiles, both are harvested in one go (their seeds stay separate piles in the inventory), then stored in one trip, each pile in its own square.
 - [ ] It plants one empty tile with the best pile of 5 or more, and puts the rest back in a square of its own. The log says which pile ("planting from 18 at q20.0").
 - [ ] Best pile under 5 (e.g. 3): it takes that pile and the next-best pile with room into the inventory, drops the small one onto the other (log: "planting from [3 at q…, 15 at q…]"), plants one tile, and puts the rest back.
 - [ ] Not enough seeds for a tile: the log says so and nothing is planted.

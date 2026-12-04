@@ -15,8 +15,8 @@ import java.util.*;
  *  2. harvest every ripe plant there;
  *  3. put the seeds in the quality seed area's containers, each pile in its
  *     own square: Shift+click, which never merges (owner, confirmed), never
- *     barrels (they average quality). Seeds already carried are stored
- *     before each harvest, so two harvests never merge in the inventory;
+ *     barrels (they average quality). Harvests of different quality don't
+ *     merge in the inventory (owner), so this is one trip at the end;
  *  4. pick the best pile with at least 5 seeds; if the best has fewer than
  *     5 (owner), it goes onto the next-best pile with room (50 at most),
  *     and so on until there are 5; plant one empty tile of the field with
@@ -73,14 +73,11 @@ public class QualityFarmBot extends Bot {
 				      .and(g -> !skip.contains(g.id) && (CropMarker.stage(g) >= fc.stage)));
 	    if(ripe.isEmpty())
 		break;
-	    /* Seeds carried would merge with the next harvest's (averaging
-	     * them): store them first. */
-	    if((seed != null) && (FarmBot.count(ctx, Collections.singleton(seed)) > 0)) {
-		storeseeds(ctx, seeds, seed);
-		tiles = ctx.arrive(field);
-		continue;
-	    }
+	    /* Harvests of different quality don't merge in the inventory
+	     * (owner), so the seeds are only stored when room runs short. */
 	    if(ctx.freeslots(ctx.maininv()) < 2) {
+		if((seed != null) && (FarmBot.count(ctx, Collections.singleton(seed)) > 0))
+		    storeseeds(ctx, seeds, seed);
 		if(!got.isEmpty())
 		    storeextras(ctx, got, seed, keepextras);
 		if(ctx.freeslots(ctx.maininv()) < 2)
