@@ -42,8 +42,8 @@ public class FetchBot extends Bot {
 	 * (Put): owner, e.g. farming fetches its seed crop from storage. */
 	for(int pass = 0; (pass < 2) && (from == null); pass++) {
 	    for(Areas.Area a : ctx.areas.all()) {
-		if(a.has(Areas.EXCESS, null))
-		    continue;	/* Used only by the bulk farm (FarmBot.fromexcess). */
+		if(a.has(Areas.EXCESS, null) || a.has(Areas.QSEEDS, null))
+		    continue;	/* Excess: only the bulk farm (FarmBot.fromexcess); quality seeds: only farmq and swill (owner). */
 		for(String e : (pass == 0) ? a.take : a.put) {
 		    String p = Areas.itempat(e).toLowerCase();
 		    if(p.isEmpty() || !(p.contains(q) || q.contains(p.substring(p.lastIndexOf('/') + 1))))

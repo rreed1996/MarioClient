@@ -222,6 +222,7 @@ public class LedgerTabs {
     static final String[][] ROLES = {{"storage", "Storage"}, {"crop", "Field (crop:NAME)"}, {"seed", "Seeds for a crop (seed:NAME)"}, {"overflow", "Overflow"},
 				     {"dump", "Dumping zone"}, {"swill", "Swill (trough and cisterns)"}, {"consumer", "Swill consumers"}, {"compost", "Compost"},
 				     {"water", "Water source"}, {"milk", "Milk source"}, {"excess", "Excess quality seeds"}, {"seedsort", "Bulk seed sorting"},
+				     {"bulkseed", "Normal bulk seeds/produce"}, {"qseeds", "Quality seeds"},
 				     {"filler", "Filling material"}, {"pilecal", "Stockpile calibration zone"}, {"trough", "Trough"}};
 
     public static JComponent areas(Component owner) {

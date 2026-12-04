@@ -27,7 +27,7 @@ import java.util.*;
  * render range.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and
@@ -479,11 +479,16 @@ public class Areas {
 	List<Area> c = new ArrayList<>();
 	for(Area a : all()) {
 	    /* Excess quality seed areas are filled only from the quality chests (owner). */
-	    if(a.puts(item) && !a.has(EXCESS, null))
+	    if(a.puts(item) && !a.has(EXCESS, null) && !a.has(QSEEDS, null))
 		c.add(a);
 	}
 	return(nearest(lc, c));
     }
+
+    /** Role of quality seed areas (owner): only farmq and Surplus to swill use them; bulk bots never do, whatever their lists say. */
+    public static final String QSEEDS = "qseeds";
+    /** Role of normal bulk seed/produce storage (owner): with Bulk seed sorting areas, where replanting looks for the best. */
+    public static final String BULKSEED = "bulkseed";
 
     /** Role of areas holding excess quality seeds/produce for the bulk fields (owner). */
     public static final String EXCESS = "excess";
@@ -508,7 +513,7 @@ public class Areas {
     public Area takefrom(Locator lc, String item) {
 	List<Area> c = new ArrayList<>();
 	for(Area a : all()) {
-	    if(a.takes(item))
+	    if(a.takes(item) && !a.has(QSEEDS, null) && !a.has(EXCESS, null))
 		c.add(a);
 	}
 	return(nearest(lc, c));

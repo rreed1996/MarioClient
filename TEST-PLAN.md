@@ -39,12 +39,15 @@ for the commands below.
 | **Flax bulk** | a plowed field, any size | Field, crop Flax | | |
 | **Flax Q** | a few plowed tiles (quality field) | Field, crop Flax | | |
 | **Flax barrels** | 3-5 barrels, 2 empty | Bulk seed sorting | Flax seeds | Flax seeds |
-| **Flax Q seeds** | 1 chest with a few piles of flax seeds | (none) | | |
+| **Flax Q seeds** | 1 chest with a few piles of flax seeds | Quality seeds | (optional: Flax seeds) | (optional: Flax seeds) |
+| **Flax bulk chest** (optional) | a chest with some flax seeds | Normal bulk seeds/produce | Flax seeds | Flax seeds |
 | **Flax excess** | 1 empty chest | Excess quality seeds | Flax seeds | Flax seeds |
 | **Fibres** | chests and/or free ground | Storage | Flax fibres (Options: stockpiles allowed) | |
 | **Dump** | free ground | Dumping zone | | |
 
-Put some flax seeds in the barrels to start. If you have a Swill area
+Put some flax seeds in the barrels to start. Replanting takes the best
+seeds from the barrels and the bulk chest together; areas with neither
+bulk role are never used for replanting. If you have a Swill area
 (trough and cisterns), keep it; part 6 uses it.
 
 - [ ] Scheduler > **Areas** tab shows them all; change Flax barrels' colour
@@ -76,8 +79,11 @@ only plants).
    - [ ] Into the barrels by quality: the log lists every barrel
      ("Seed sorting: N barrel(s): ...") and each pour. Check one barrel's
      quality before and after in its window.
-   - [ ] Replanting takes from the top barrel ("taking from the top barrel
-     first (q...)").
+   - [ ] Replanting takes the best seeds of all bulk storage first ("the
+     best seed-flax in bulk storage: q... in ..."), reading each area once
+     and reusing that for an hour ("Using the reading of ... from N min ago").
+   - [ ] Run it again within the hour: no barrels or chests are opened just
+     to read them.
    - [ ] The fibres are picked up and stored in **Fibres** (chests, then
      piles).
    - [ ] #information gets "Farm Flax bulk: harvested N Flax; seed-flax q..."
@@ -88,7 +94,8 @@ only plants).
 Needs at least one ripe tile or one empty tile in **Flax Q**.
 
 1. Bot bar > Farming > right-click **Farm for quality**: Quality field
-   Flax Q, Quality seeds Flax Q seeds, rest of the harvest: store. Run.
+   Flax Q, Quality seeds Flax Q seeds (or leave it empty: it finds the
+   Quality seeds area), rest of the harvest: store. Run.
    - [ ] Ripe tiles harvested; each harvest's seeds go into the chest in a
      square of their own (never on top of other seeds).
    - [ ] One empty tile planted from the best pile of 5+ ("planting from
@@ -103,14 +110,15 @@ on the **Swill list** (Options > Custom settings > Swill list): add Flax
 seeds there, with no minimum quality.
 
 1. Fill the **Flax Q seeds** chest more than half full of flax seed piles.
-2. Bot bar > Farming > right-click **Surplus to swill**: quality areas:
+2. Bot bar > Farming > right-click **Surplus to swill**: quality areas: empty
+   (it uses every Quality seeds area), or
    Flax Q seeds. Run.
    - [ ] The lowest piles above half full go to **Flax excess**, not to
      swill ("N seed-flax to the excess area Flax excess").
    - [ ] #information gets the cisterns' total at the end.
 3. Run **Farm a field** on Flax bulk again.
    - [ ] It takes the excess first ("N excess quality seed-flax taken"),
-     then the top barrel.
+     then the best of the barrels and the bulk chest.
 4. Set a keep amount on Flax seeds in **Flax barrels** (Scheduler > Areas >
    Flax barrels > select Flax seeds > Options... > Keep, e.g. 100; Save),
    then run Surplus to swill again.

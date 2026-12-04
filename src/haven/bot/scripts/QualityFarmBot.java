@@ -44,7 +44,7 @@ public class QualityFarmBot extends Bot {
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	Areas.Area field = area(ctx, arg(args, "field", arg(args, "area", "")), "field");
-	Areas.Area seeds = area(ctx, arg(args, "seeds", ""), "seeds");
+	String seedname = arg(args, "seeds", "");
 	Crops.Crop crop = Crops.find(arg(args, "crop", ""));
 	if(crop == null) {
 	    for(String s : field.specs) {
@@ -58,6 +58,8 @@ public class QualityFarmBot extends Bot {
 	    throw(new IllegalArgumentException(crop.title + "'s seeds come from opening what lies on the ground (" + crop.proc + "); quality farming isn't written for that yet"));
 	if(!crop.group.equals(Crops.SEEDS))
 	    throw(new IllegalArgumentException("Quality farming is only for wheat, barley, millet, flax, hemp, pipeweed, green kale, poppy and radish so far; " + crop.title + " isn't one of them"));
+	/* Owner: with no seeds area named, the Quality seeds area (the one listing this crop's seeds, if there are several). */
+	Areas.Area seeds = seedname.isEmpty() ? qseedsfor(ctx, crop) : area(ctx, seedname, "seeds");
 	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
 	String seed = Crops.item(crop);
 	ctx.log("Quality farm: %s in %s, seeds kept in %s", crop.title, field.name, seeds.name);
@@ -136,6 +138,30 @@ public class QualityFarmBot extends Bot {
 	/* 5: what the harvest dropped on the ground. */
 	if(keepextras && (crop.ground != null) && (harvested > 0))
 	    FarmBot.collect(ctx, field, crop);
+    }
+
+    /** The area with the Quality seeds role for this crop: the only one, or the one whose Put/Take lists name the crop. */
+    private static Areas.Area qseedsfor(BotContext ctx, Crops.Crop crop) {
+	List<Areas.Area> all = new ArrayList<>(), mine = new ArrayList<>();
+	String key = crop.plant.toLowerCase();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(!a.has(Areas.QSEEDS, null))
+		continue;
+	    all.add(a);
+	    for(String e : a.put)
+		if(Areas.itempat(e).toLowerCase().contains(key)) {mine.add(a); break;}
+	    if(!mine.contains(a)) {
+		for(String e : a.take)
+		    if(Areas.itempat(e).toLowerCase().contains(key)) {mine.add(a); break;}
+	    }
+	}
+	if(mine.size() == 1)
+	    return(mine.get(0));
+	if((mine.isEmpty()) && (all.size() == 1))
+	    return(all.get(0));
+	if(all.isEmpty())
+	    throw(new IllegalArgumentException("Which area holds the quality seeds? Give seeds=NAME, or give an area the Quality seeds role"));
+	throw(new IllegalArgumentException("Several Quality seeds areas could hold " + crop.title + "'s seeds; pick one under Quality seeds (seeds=NAME), or list the seeds under one area's Put or Take"));
     }
 
     private static Areas.Area area(BotContext ctx, String name, String what) {

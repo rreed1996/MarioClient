@@ -34,6 +34,8 @@ public class SwillBot extends Bot {
 
 	/* 1: areas with keep amounts. */
 	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(Areas.QSEEDS, null))
+		continue;	/* Quality seed areas: kept half full in step 2, not by keep amounts. */
 	    for(String e : new ArrayList<>(a.put)) {
 		ctx.check();
 		int keep = Areas.keep(e);
@@ -53,7 +55,13 @@ public class SwillBot extends Bot {
 	}
 
 	/* 2: quality seed chests, down to half full. */
-	for(String qn : StoreBot.split(arg(args, "quality", ""))) {
+	List<String> qnames = new ArrayList<>(Arrays.asList(StoreBot.split(arg(args, "quality", ""))));
+	if(qnames.isEmpty()) {
+	    /* Owner: none named = every area with the Quality seeds role. */
+	    for(Areas.Area a : ctx.areas.all())
+		if(a.has(Areas.QSEEDS, null)) qnames.add(a.name);
+	}
+	for(String qn : qnames) {
 	    ctx.check();
 	    Areas.Area a = ctx.areas.byname(qn);
 	    if(a == null) {

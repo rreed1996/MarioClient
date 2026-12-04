@@ -280,10 +280,10 @@ public class FarmBot extends Bot {
 		int have = count(ctx, si);
 		if(have < need) {
 		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(s.item), need - have);
-		    /* Not fatal: plant what there is, or try the next item. */
+		    /* Not fatal: plant what there is, or try the next item.
+		     * Owner: the best of all bulk storage (BulkSource), not the nearest area. */
 		    try {
-			for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + s.item + " count=" + (need - have) + " mode=best"))
-			    ctx.mgr().runstep(st);
+			BulkSource.fetch(ctx, s.item, need - have);
 		    } catch(BotContext.Stopped e) {
 			throw(e);
 		    } catch(Exception e) {

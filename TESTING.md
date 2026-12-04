@@ -13,6 +13,9 @@ Start `Scheduler.bat` (in the `client` folder with MarioClient.exe).
 - [ ] Options > Custom settings > **Invert mouse wheel**: camera zoom, scroll lists and hotbar pages all turn the other way; stays after a restart; not copied to the laptop.
 - [ ] Bot Run box (right-click a bar bot): the area / scenario list shows every area, with a scroll bar when there are more than 12, and is never cut off by the window (it opens above the button near the bottom of the screen).
 - [ ] `farm` with only small seed stacks left (3-4 each): "Merging a stack of 3 seed-flax onto the stack of 4", then the last tiles are planted.
+- [ ] Areas: roles **Quality seeds** and **Normal bulk seeds/produce** in the role list (game and Scheduler). A Quality seeds area with Flax seeds under Put and Take is never fetched from or stored into by `farm`, `fetch` or `deposit`.
+- [ ] `farm` replanting: "the best seed-flax in bulk storage: q… in …", taking from barrels and bulk chests together, best first; a second run within the hour says "Using the reading of …" and opens nothing just to read; piles only when containers and barrels run short.
+- [ ] `farmq` with Quality seeds left empty finds the Quality seeds area; `swill` with no quality areas uses every Quality seeds area.
 - [ ] Schedules → Add: choosing a bot shows its settings as a form; choosing a scenario with `$AREA`/`$MODE` steps shows a field for each; the Job line follows.
 - [ ] **Run now:** the game starts by itself, logs in, picks the character, runs the job, logs out and closes.
 - [ ] History shows the run as OK (or FAILED with why); double-clicking shows its bot log.
