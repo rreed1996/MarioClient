@@ -243,3 +243,5 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] Information channel: a `farm` run posts "Farm …: harvested N …; seed-… qX (qA-qB, n)"; `farmq` its pile qualities; `swill` the cistern total.
 - [ ] Notifications: a bot with no progress for 10 minutes posts "⚠ A bot may be stuck"; nothing to drink posts a warning. The daily summary arrives at its time.
 - [ ] Someone else typing a command: "Only the owner's account can give commands."
+- [ ] `!update`: "Updating…", then "✅ Updated abc -> def: …" (or "Already up to date; rebuilt"), "Restarting the Scheduler…", and after a few seconds "Scheduler restarted after `!update`. Build: …". `!version` shows the same build. During a run it waits for the run to end. A broken build: "❌ Update failed …" with the error, and the Scheduler keeps working.
+- [ ] After an update, the next scheduled run uses the new build (its log shows the new behaviour).

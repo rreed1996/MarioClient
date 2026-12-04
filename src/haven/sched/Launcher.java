@@ -50,11 +50,19 @@ public class Launcher {
 	if((a.token == null) || a.token.isEmpty())
 	    return(new Result(false, "account " + a.name + " has no login token", ""));
 	Path dir = clientdir(d);
-	Path jar = dir.resolve("bin").resolve("hafen-run.jar");
-	if(!Files.exists(jar))
-	    jar = dir.resolve("bin").resolve("hafen.jar");
-	if(!Files.exists(jar))
+	/* Each run uses a fresh copy of the latest build (owner: updates from
+	 * Discord must reach the next run), so a rebuild while it runs can't
+	 * break it, and a client started by hand (hafen-run.jar) is left alone. */
+	Path built = dir.resolve("bin").resolve("hafen.jar");
+	if(!Files.exists(built))
 	    return(new Result(false, "client not found in " + dir + " (set it under Settings)", ""));
+	Path jar = dir.resolve("bin").resolve("hafen-auto.jar");
+	try {
+	    Files.copy(built, jar, StandardCopyOption.REPLACE_EXISTING);
+	} catch(IOException e) {
+	    if(!Files.exists(jar))
+		jar = built;
+	}
 	Path runs = SchedData.dir().resolve("runs");
 	Path result = runs.resolve("run-" + System.currentTimeMillis() + ".txt");
 	Path tok = null;

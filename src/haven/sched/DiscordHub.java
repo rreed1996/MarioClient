@@ -139,6 +139,31 @@ public class DiscordHub {
 
     private volatile String setupfail = null;
 
+    /* !update during a run: done when the run ends (SchedulerApp.runone). */
+    private volatile boolean updateafter = false;
+
+    /** After a run: a waiting !update. */
+    public void afterrun() {
+	if(updateafter) {
+	    updateafter = false;
+	    reply("The run ended; updating now...");
+	    doupdate();
+	}
+    }
+
+    private synchronized void doupdate() {
+	Updater.Result r = Updater.update(data);
+	if(!r.ok) {
+	    reply("❌ Update failed; nothing changed, the Scheduler keeps the build it has.\n```\n" + r.msg.replace("```", "'''") + "\n```");
+	    return;
+	}
+	reply("✅ " + r.msg + "\nRestarting the Scheduler on the new build...");
+	Updater.restart(data, "Scheduler restarted after `!update`. Build: " + Updater.version(data));
+    }
+
+    /* The previous Scheduler's note (after !update), posted once connected. */
+    private String hello = Updater.restarted();
+
     private static long size(Path p) {
 	try {
 	    return(Files.exists(p) ? Files.size(p) : 0);
@@ -193,6 +218,10 @@ public class DiscordHub {
 		Thread.sleep(5000);
 		if(!enabled())
 		    continue;
+		if((hello != null) && (dc != null) && dc.state().startsWith("connected")) {
+		    reply(hello);
+		    hello = null;
+		}
 		for(String l : newlines(Notify.ALERTS))
 		    post("notify", "⚠ " + l);
 		for(String l : newlines(Notify.INFO))
@@ -305,6 +334,8 @@ public class DiscordHub {
 	{"resume", "!resume N", "Turns schedule N on again."},
 	{"run", "!run N", "Runs schedule N now (if nothing else is running)."},
 	{"stop", "!stop", "Stops the bot that is running now; the run ends and logs out."},
+	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for a running run to end. A failed build changes nothing and says why."},
+	{"version", "!version", "Which build is in use (its last change)."},
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
 	{"shot", "!shot", "A picture of the game as it is now (a client must be running)."},
 	{"log", "!log [N]", "The last N lines of the bot log (default 30)."},
@@ -435,6 +466,17 @@ public class DiscordHub {
 	    app.runnow(s);
 	    return("Starting #" + s.id + " now.");
 	}
+	case "update": {
+	    SchedData.Schedule r = app.running();
+	    if(r != null) {
+		updateafter = true;
+		return("Run #" + r.id + " is going on: I'll update when it ends (or `!stop` it first).");
+	    }
+	    new Thread(this::doupdate, "Update").start();
+	    return("Updating: pulling the latest code and building (a minute or two)...");
+	}
+	case "version":
+	    return("Build: " + Updater.version(data));
 	case "stop": {
 	    SchedData.Schedule r = app.running();
 	    try {

@@ -146,6 +146,7 @@ public class SchedulerApp extends JFrame {
 	SchedData.history(start, end, s, r.ok, r.msg, r.file);
 	hub.runended(s, start, end, r);
 	running = null;
+	hub.afterrun();
 	SwingUtilities.invokeLater(() -> {
 		refresh();
 		if(trayicon != null)
