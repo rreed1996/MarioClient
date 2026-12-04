@@ -778,6 +778,8 @@ public class OptWnd extends Window {
 	    prev = add(check("Show mound bed reach (tiles whose center is within 220 units)", GobView.moundradius, GobView::setmoundradius), 0, prev.pos("bl").adds(0, 6).y);
 	    prev = add(check("Simple crops (one plant per crop; for crops loaded from now on)", GobView.simplecrops, GobView::setsimplecrops), 0, prev.pos("bl").adds(0, 6).y);
 	    prev = add(check("Show internal names (item and object tooltips; to tell the bots what things are)", GobView.devnames, GobView::setdevnames), 0, prev.pos("bl").adds(0, 6).y);
+	    prev = add(check("Invert mouse wheel (zoom, scroll lists, hotbar pages)", UI.wheelinv,
+			     v -> {UI.wheelinv = v; Utils.setprefb("mc-wheelinv", v);}), 0, prev.pos("bl").adds(0, 6).y);
 	    prev = add(check("Hide objects as boxes (Ctrl+Shift+V):", GobView.hide, GobView::sethide), 0, prev.pos("bl").adds(0, 12).y);
 	    for(GobView.Category c : GobView.categories)
 		prev = add(check(c.label, c.on, c::set), UI.scale(18), prev.pos("bl").adds(0, 4).y);

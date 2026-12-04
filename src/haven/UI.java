@@ -907,9 +907,14 @@ public class UI {
 	
     public void mousewheel(Toolkit.MouseWheelEvent ev) {
 	setmods(ev.mods());
-	if(ev.axis() == Toolkit.MouseWheelEvent.Axis.VERT)
-	    dispatch(root, new Widget.MouseWheelEvent(mc = ev.wndc(), ev.amount(), ev.subamount()));
+	if(ev.axis() == Toolkit.MouseWheelEvent.Axis.VERT) {
+	    int f = wheelinv ? -1 : 1;
+	    dispatch(root, new Widget.MouseWheelEvent(mc = ev.wndc(), f * ev.amount(), f * ev.subamount()));
+	}
     }
+
+    /* MarioClient (owner): invert the mouse wheel everywhere in the client (pref mc-wheelinv, Custom settings). */
+    public static boolean wheelinv = Utils.getprefb("mc-wheelinv", false);
 
     public static enum Cursor {
 	DEFAULT, POINTER, HAND, MOVE,
