@@ -39,7 +39,8 @@ public class DiscordHub {
     public String state() {
 	if(!enabled())
 	    return("off");
-	return((dc == null) ? "starting" : dc.state());
+	String s = (dc == null) ? "starting" : dc.state();
+	return((setupfail == null) ? s : (s + "; channels not made: " + setupfail));
     }
 
     /** (Re)connects with the current settings. */
@@ -50,6 +51,7 @@ public class DiscordHub {
 	if(!enabled())
 	    return;
 	dc = new Discord(set("token"), this::onmsg);
+	dc.onguild = this::guild;
 	dc.start();
 	/* Start reading the client's files where they are now: no old news. */
 	for(String f : new String[] {Notify.INFO, Notify.ALERTS})
@@ -62,6 +64,80 @@ public class DiscordHub {
     }
 
     private Thread watcher = null;
+
+    /* The channels it makes in a "Haven" category (owner): setting key, channel name. */
+    private static final String[][] CHANNELS = {{"notify", "scheduler-notifications"}, {"commands", "commands"}, {"info", "information"}};
+    public static final String CATEGORY = "Haven";
+
+    /**
+     * A server the bot is in (owner: set itself up there): the first server
+     * seen becomes its server; the server's owner is the one who may give
+     * commands unless another ID is set; a "Haven" category with the
+     * channels it needs is made, or found, and remembered.
+     */
+    private void guild(Map<String, Object> g) {
+	String gid = Json.str(g.get("id"));
+	synchronized(data) {
+	    String have = set("guild");
+	    if(!have.isEmpty() && !have.equals(gid))
+		return;
+	}
+	Discord d = dc;
+	if(d == null)
+	    return;
+	List<Map<String, Object>> chans = new ArrayList<>();
+	if(g.get("channels") instanceof List) {
+	    for(Object o : (List<?>)g.get("channels"))
+		chans.add(Json.obj(o));
+	}
+	Set<String> ids = new HashSet<>();
+	String cat = null;
+	for(Map<String, Object> c : chans) {
+	    ids.add(Json.str(c.get("id")));
+	    if((c.get("type") instanceof Double) && (((Double)c.get("type")).intValue() == 4) && CATEGORY.equalsIgnoreCase(Json.str(c.get("name"))))
+		cat = Json.str(c.get("id"));
+	}
+	List<String> made = new ArrayList<>();
+	try {
+	    for(String[] ch : CHANNELS) {
+		String id = chan(ch[0]);
+		if(!id.isEmpty() && ids.contains(id))
+		    continue;	/* Set and still there. */
+		if(cat == null) {
+		    cat = Json.str(Json.obj(d.api("POST", "/guilds/" + gid + "/channels", Json.map("name", CATEGORY, "type", 4))).get("id"));
+		    made.add("the " + CATEGORY + " category");
+		}
+		String found = null;
+		for(Map<String, Object> c : chans) {
+		    if(ch[1].equals(Json.str(c.get("name"))) && cat.equals(Json.str(c.get("parent_id"))))
+			found = Json.str(c.get("id"));
+		}
+		if(found == null) {
+		    found = Json.str(Json.obj(d.api("POST", "/guilds/" + gid + "/channels", Json.map("name", ch[1], "type", 0, "parent_id", cat))).get("id"));
+		    made.add("#" + ch[1]);
+		}
+		synchronized(data) {
+		    data.settings.setProperty("discord." + ch[0] + "-channel", found);
+		}
+	    }
+	} catch(RuntimeException e) {
+	    System.err.println("Discord: setting up the channels failed: " + e.getMessage());
+	    setupfail = e.getMessage() + " (the bot needs the Manage Channels permission)";
+	    return;
+	}
+	setupfail = null;
+	synchronized(data) {
+	    data.settings.setProperty("discord.guild", gid);
+	    if(set("owner").isEmpty() && (g.get("owner_id") != null))
+		data.settings.setProperty("discord.owner", Json.str(g.get("owner_id")));
+	    data.save();
+	}
+	app.changed();
+	if(!made.isEmpty())
+	    reply("MarioClient Scheduler set up in " + Json.str(g.get("name")) + ": made " + String.join(", ", made) + ". Type `!help` here for the commands.");
+    }
+
+    private volatile String setupfail = null;
 
     private static long size(Path p) {
 	try {

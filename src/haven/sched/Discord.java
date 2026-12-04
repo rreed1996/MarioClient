@@ -32,6 +32,8 @@ public class Discord {
 
     private final String token;
     private final Consumer<Msg> onmsg;
+    /* A server the bot is in (GUILD_CREATE: its id, name, owner and channels). */
+    public volatile Consumer<Map<String, Object>> onguild = null;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build();
     private volatile boolean stopped = false;
     private volatile String state = "not connected";
@@ -159,7 +161,19 @@ public class Discord {
 	    break;
 	case 0: {
 	    String t = Json.str(m.get("t"));
-	    if("READY".equals(t)) {
+	    if("GUILD_CREATE".equals(t)) {
+		Consumer<Map<String, Object>> og = onguild;
+		if(og != null) {
+		    Map<String, Object> gd = d;
+		    CompletableFuture.runAsync(() -> {
+			    try {
+				og.accept(gd);
+			    } catch(RuntimeException e) {
+				e.printStackTrace();
+			    }
+			});
+		}
+	    } else if("READY".equals(t)) {
 		state = "connected as " + Json.str(Json.obj(d.get("user")).get("username"));
 	    } else if("MESSAGE_CREATE".equals(t)) {
 		Map<String, Object> a = Json.obj(d.get("author"));
@@ -206,6 +220,44 @@ public class Discord {
 	    send(channel, parts.get(i));
 	String last = parts.isEmpty() ? "" : parts.get(parts.size() - 1);
 	return(post(channel, Json.write(Json.map("content", last, "allowed_mentions", Json.map("parse", new ArrayList<>()))), file, null));
+    }
+
+    /** A REST call with a JSON body (null: none); the parsed answer. Throws with Discord's message on failure. */
+    public Object api(String method, String path, Object body) {
+	try {
+	    HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(API + path))
+		.header("Authorization", "Bot " + token)
+		.header("User-Agent", "DiscordBot (MarioClient, 1)")
+		.header("Content-Type", "application/json")
+		.timeout(java.time.Duration.ofSeconds(30))
+		.method(method, (body == null) ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(Json.write(body), StandardCharsets.UTF_8));
+	    for(int i = 0; i < 2; i++) {
+		HttpResponse<String> r = http.send(rb.build(), HttpResponse.BodyHandlers.ofString());
+		if(r.statusCode() == 429) {
+		    double after = 2;
+		    try {
+			after = (Double)Json.obj(Json.parse(r.body())).get("retry_after");
+		    } catch(RuntimeException e) {
+		    }
+		    Thread.sleep((long)(after * 1000) + 250);
+		    continue;
+		}
+		if(r.statusCode() / 100 != 2) {
+		    String why = r.body();
+		    try {
+			why = Json.str(Json.obj(Json.parse(r.body())).get("message"));
+		    } catch(RuntimeException e) {
+		    }
+		    throw(new IllegalStateException("Discord said " + r.statusCode() + ": " + why));
+		}
+		return(r.body().isEmpty() ? null : Json.parse(r.body()));
+	    }
+	    throw(new IllegalStateException("Discord kept asking to slow down"));
+	} catch(IllegalStateException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new IllegalStateException("Discord: " + e.getMessage()));
+	}
     }
 
     private static List<String> split(String text, int max) {

@@ -1,0 +1,588 @@
+package haven.sched;
+
+import java.awt.*;
+import java.awt.event.*;
+import java.awt.image.BufferedImage;
+import java.nio.file.*;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import java.util.List;
+import javax.swing.*;
+import javax.swing.table.*;
+import haven.bot.*;
+
+/**
+ * MarioClient Scheduler (owner's scheduler plan, part 3): a window of its
+ * own, outside the game. Accounts (with the owner's login tokens and
+ * characters), and schedules: which account and character, what to run (a
+ * bot with its settings, or a scenario with its $VARIABLES), and when.
+ * When a schedule is due it starts the client in auto-run mode (Launcher,
+ * haven.AutoRun), one run at a time, and keeps a history with each run's
+ * bot log. Closing the window keeps it running in the system tray.
+ *
+ * Start it with Scheduler.bat in the client folder, or
+ *   java -cp bin\hafen.jar haven.sched.SchedulerApp
+ */
+public class SchedulerApp extends JFrame {
+    private final SchedData data = new SchedData();
+    private final SchedTable stable = new SchedTable();
+    private final DefaultListModel<SchedData.Account> amodel = new DefaultListModel<>();
+    private final DefaultTableModel hmodel = new DefaultTableModel(new String[] {"Started", "Took", "Schedule", "Account / character", "Result", "Message"}, 0) {
+	    public boolean isCellEditable(int r, int c) {return(false);}
+	};
+    private final List<String> hfiles = new ArrayList<>();
+    private final JLabel status = new JLabel(" ");
+    private volatile SchedData.Schedule running = null;
+    final DiscordHub hub;
+
+    /** The schedule running now, or null. */
+    SchedData.Schedule running() {return(running);}
+
+    /** Starts s now on a thread of its own (Discord !run). */
+    void runnow(SchedData.Schedule s) {new Thread(() -> runone(s), "Run now").start();}
+
+    /** Schedules changed from elsewhere (Discord): refresh the window. */
+    void changed() {SwingUtilities.invokeLater(this::refresh);}
+    private static final SimpleDateFormat DF = new SimpleDateFormat("EEE d MMM HH:mm");
+
+    public static void main(String[] args) {
+	try {
+	    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+	} catch(Exception e) {
+	}
+	SwingUtilities.invokeLater(() -> {
+		SchedulerApp app = new SchedulerApp();
+		boolean min = Arrays.asList(args).contains("--minimized");
+		app.setVisible(!min || !SystemTray.isSupported());
+	    });
+    }
+
+    private static Image icon(int s) {
+	try {
+	    return(haven.HudIcons.get("bot-running", s));
+	} catch(Throwable t) {
+	    return(new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB));
+	}
+    }
+
+    public SchedulerApp() {
+	super("MarioClient Scheduler");
+	data.load();
+	hub = new DiscordHub(this, data);
+	setIconImage(icon(32));
+	JTabbedPane tabs = new JTabbedPane();
+	tabs.add("Schedules", schedtab());
+	tabs.add("Accounts", accttab());
+	tabs.add("History", histtab());
+	tabs.add("Discord", discordtab());
+	tabs.add("Settings", settab());
+	getContentPane().add(tabs, BorderLayout.CENTER);
+	status.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+	getContentPane().add(status, BorderLayout.SOUTH);
+	setSize(980, 560);
+	setLocationByPlatform(true);
+	tray();
+	refresh();
+	hub.restart();
+	Thread t = new Thread(this::loop, "Scheduler");
+	t.setDaemon(true);
+	t.start();
+	new javax.swing.Timer(15000, e -> {stable.fire(); updstatus();}).start();
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Running                                                          */
+    /* ---------------------------------------------------------------- */
+
+    private static long nextof(SchedData.Schedule s) {
+	try {
+	    return(SchedData.next(s.when, s.last, System.currentTimeMillis()));
+	} catch(RuntimeException e) {
+	    return(Long.MAX_VALUE);
+	}
+    }
+
+    /** Checks every 20 seconds for a due schedule and runs it; one run at a time. */
+    private void loop() {
+	while(true) {
+	    try {
+		Thread.sleep(20000);
+		SchedData.Schedule due = null;
+		long now = System.currentTimeMillis(), best = Long.MAX_VALUE;
+		synchronized(data) {
+		    for(SchedData.Schedule s : data.schedules) {
+			long n = nextof(s);
+			if(s.on && (n <= now) && (n < best)) {
+			    best = n;
+			    due = s;
+			}
+		    }
+		}
+		if(due != null)
+		    runone(due);
+	    } catch(InterruptedException e) {
+		return;
+	    } catch(RuntimeException e) {
+		e.printStackTrace();
+	    }
+	}
+    }
+
+    private void runone(SchedData.Schedule s) {
+	synchronized(this) {
+	    if(running != null)
+		return;
+	    running = s;
+	}
+	long start = System.currentTimeMillis();
+	synchronized(data) {
+	    s.last = start;
+	    data.save();
+	}
+	SwingUtilities.invokeLater(this::refresh);
+	hub.runstarted(s);
+	Launcher.Result r = Launcher.run(data, s);
+	long end = System.currentTimeMillis();
+	SchedData.history(start, end, s, r.ok, r.msg, r.file);
+	hub.runended(s, start, end, r);
+	running = null;
+	SwingUtilities.invokeLater(() -> {
+		refresh();
+		if(trayicon != null)
+		    trayicon.displayMessage("MarioClient Scheduler", (r.ok ? "Done: " : "Failed: ") + s.job + "\n" + r.msg,
+					    r.ok ? TrayIcon.MessageType.INFO : TrayIcon.MessageType.WARNING);
+	    });
+    }
+
+    private void updstatus() {
+	SchedData.Schedule r = running;
+	if(r != null) {
+	    status.setText("Running: " + r.account + " / " + r.chr + ": " + r.job);
+	    return;
+	}
+	SchedData.Schedule nx = null;
+	long best = Long.MAX_VALUE;
+	for(SchedData.Schedule s : data.schedules) {
+	    long n = nextof(s);
+	    if(s.on && (n < best)) {
+		best = n;
+		nx = s;
+	    }
+	}
+	status.setText((nx == null) ? "Nothing scheduled" : ("Next: " + DF.format(new Date(Math.max(best, System.currentTimeMillis()))) +
+							   ": " + nx.account + " / " + nx.chr + ": " + nx.job));
+    }
+
+    private void refresh() {
+	stable.fire();
+	amodel.clear();
+	for(SchedData.Account a : data.accounts)
+	    amodel.addElement(a);
+	hmodel.setRowCount(0);
+	hfiles.clear();
+	for(String[] h : SchedData.history()) {
+	    long st = Long.parseLong(h[0]), en = Long.parseLong(h[1]);
+	    hmodel.addRow(new Object[] {DF.format(new Date(st)), ((en - st) / 60000) + " min", "#" + h[2], h[3], h[4], h[5]});
+	    hfiles.add((h.length > 6) ? h[6] : "");
+	}
+	updstatus();
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Tray                                                             */
+    /* ---------------------------------------------------------------- */
+
+    private TrayIcon trayicon = null;
+
+    private void tray() {
+	if(!SystemTray.isSupported()) {
+	    setDefaultCloseOperation(EXIT_ON_CLOSE);
+	    return;
+	}
+	setDefaultCloseOperation(HIDE_ON_CLOSE);
+	PopupMenu m = new PopupMenu();
+	MenuItem open = new MenuItem("Open");
+	open.addActionListener(e -> {setVisible(true); toFront();});
+	MenuItem quit = new MenuItem("Quit the Scheduler");
+	quit.addActionListener(e -> System.exit(0));
+	m.add(open);
+	m.add(quit);
+	trayicon = new TrayIcon(icon(16), "MarioClient Scheduler", m);
+	trayicon.addActionListener(e -> {setVisible(true); toFront();});
+	try {
+	    SystemTray.getSystemTray().add(trayicon);
+	} catch(AWTException e) {
+	    setDefaultCloseOperation(EXIT_ON_CLOSE);
+	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Schedules                                                        */
+    /* ---------------------------------------------------------------- */
+
+    private class SchedTable extends AbstractTableModel {
+	final String[] cols = {"On", "Account", "Character", "What", "When", "Next", "Last"};
+	public int getRowCount() {return(data.schedules.size());}
+	public int getColumnCount() {return(cols.length);}
+	public String getColumnName(int c) {return(cols[c]);}
+	public Class<?> getColumnClass(int c) {return((c == 0) ? Boolean.class : String.class);}
+	public boolean isCellEditable(int r, int c) {return(c == 0);}
+	public Object getValueAt(int r, int c) {
+	    SchedData.Schedule s = data.schedules.get(r);
+	    switch(c) {
+	    case 0: return(s.on);
+	    case 1: return(s.account);
+	    case 2: return(s.chr);
+	    case 3: return(s.job);
+	    case 4: return(s.when);
+	    case 5: {
+		if(s == running)
+		    return("running now");
+		long n = nextof(s);
+		return((n == Long.MAX_VALUE) ? "-" : DF.format(new Date(Math.max(n, System.currentTimeMillis()))));
+	    }
+	    default: return((s.last <= 0) ? "never" : DF.format(new Date(s.last)));
+	    }
+	}
+	public void setValueAt(Object v, int r, int c) {
+	    if(c == 0) {
+		synchronized(data) {
+		    data.schedules.get(r).on = (Boolean)v;
+		    data.save();
+		}
+		updstatus();
+	    }
+	}
+	void fire() {fireTableDataChanged();}
+    }
+
+    private JComponent schedtab() {
+	JTable t = new JTable(stable);
+	t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+	t.getColumnModel().getColumn(0).setMaxWidth(40);
+	t.getColumnModel().getColumn(3).setPreferredWidth(330);
+	t.addMouseListener(new MouseAdapter() {
+		public void mouseClicked(MouseEvent e) {
+		    if((e.getClickCount() == 2) && (t.getSelectedRow() >= 0))
+			editsched(data.schedules.get(t.getSelectedRow()));
+		}
+	    });
+	JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT));
+	btns.add(button("Add...", () -> editsched(null)));
+	btns.add(button("Edit...", () -> {if(t.getSelectedRow() >= 0) editsched(data.schedules.get(t.getSelectedRow()));}));
+	btns.add(button("Delete", () -> {
+		    int r = t.getSelectedRow();
+		    if((r >= 0) && (JOptionPane.showConfirmDialog(this, "Delete this schedule?", "Delete", JOptionPane.YES_NO_OPTION) == 0)) {
+			synchronized(data) {
+			    data.schedules.remove(r);
+			    data.save();
+			}
+			refresh();
+		    }
+		}));
+	btns.add(button("Run now", () -> {
+		    int r = t.getSelectedRow();
+		    if(r < 0)
+			return;
+		    if(running != null) {
+			JOptionPane.showMessageDialog(this, "A run is going on already; wait for it to end.");
+			return;
+		    }
+		    SchedData.Schedule s = data.schedules.get(r);
+		    new Thread(() -> runone(s), "Run now").start();
+		}));
+	JPanel p = new JPanel(new BorderLayout());
+	p.add(new JScrollPane(t), BorderLayout.CENTER);
+	p.add(btns, BorderLayout.SOUTH);
+	return(p);
+    }
+
+    private static JButton button(String text, Runnable r) {
+	JButton b = new JButton(text);
+	b.addActionListener(e -> r.run());
+	return(b);
+    }
+
+    private void editsched(SchedData.Schedule s) {
+	if(data.accounts.isEmpty()) {
+	    JOptionPane.showMessageDialog(this, "Add an account first (Accounts tab).");
+	    return;
+	}
+	SchedDialog d = new SchedDialog(this, data, s);
+	d.setVisible(true);
+	if(d.result != null) {
+	    synchronized(data) {
+		if(s == null) {
+		    d.result.id = data.newid();
+		    d.result.last = System.currentTimeMillis();	/* due at the next time, not at once */
+		    data.schedules.add(d.result);
+		}
+		data.save();
+	    }
+	    refresh();
+	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Accounts                                                         */
+    /* ---------------------------------------------------------------- */
+
+    private JComponent accttab() {
+	JList<SchedData.Account> l = new JList<>(amodel);
+	l.setCellRenderer(new DefaultListCellRenderer() {
+		public Component getListCellRendererComponent(JList<?> list, Object v, int i, boolean sel, boolean foc) {
+		    SchedData.Account a = (SchedData.Account)v;
+		    return(super.getListCellRendererComponent(list, a.name + "   (" + a.user + "; characters: " + String.join(", ", a.chars) + ")", i, sel, foc));
+		}
+	    });
+	JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT));
+	btns.add(button("Add...", () -> editacct(null)));
+	btns.add(button("Edit...", () -> {if(l.getSelectedValue() != null) editacct(l.getSelectedValue());}));
+	btns.add(button("Delete", () -> {
+		    SchedData.Account a = l.getSelectedValue();
+		    if((a != null) && (JOptionPane.showConfirmDialog(this, "Delete account " + a.name + " and its token?", "Delete", JOptionPane.YES_NO_OPTION) == 0)) {
+			synchronized(data) {
+			    data.accounts.remove(a);
+			    data.save();
+			}
+			refresh();
+		    }
+		}));
+	JLabel note = new JLabel("<html>Each account needs its login user name and a login token for it; the token is kept only in this "
+				 + "computer's Scheduler files and given to the client for one run at a time.</html>");
+	note.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+	JPanel p = new JPanel(new BorderLayout());
+	p.add(note, BorderLayout.NORTH);
+	p.add(new JScrollPane(l), BorderLayout.CENTER);
+	p.add(btns, BorderLayout.SOUTH);
+	return(p);
+    }
+
+    private void editacct(SchedData.Account a) {
+	JTextField name = new JTextField((a == null) ? "" : a.name, 20);
+	JTextField user = new JTextField((a == null) ? "" : a.user, 20);
+	JPasswordField tok = new JPasswordField(30);
+	JTextField chars = new JTextField((a == null) ? "" : String.join(", ", a.chars), 30);
+	JPanel p = new JPanel(new GridLayout(0, 1, 4, 2));
+	p.add(new JLabel("Name (for you):"));
+	p.add(name);
+	p.add(new JLabel("Login user name:"));
+	p.add(user);
+	p.add(new JLabel((a == null) ? "Login token:" : "Login token (leave empty to keep the saved one):"));
+	p.add(tok);
+	p.add(new JLabel("Characters (comma separated, as named in game):"));
+	p.add(chars);
+	/* The client keeps a login token for a login saved at its login screen
+	 * ("Login saved"), and renews it at each login; auto-run follows that. */
+	p.add(button("Use a login saved in the client...", () -> {
+		    Map<String, String> saved = savedlogins();
+		    if(saved.isEmpty()) {
+			JOptionPane.showMessageDialog(this, "No saved login found. Log in once in the client with the login saved, then try again.");
+			return;
+		    }
+		    Object pick = JOptionPane.showInputDialog(this, "Saved logins:", "Use a saved login", JOptionPane.PLAIN_MESSAGE, null,
+							      saved.keySet().toArray(), saved.keySet().iterator().next());
+		    if(pick != null) {
+			user.setText(pick.toString());
+			tok.setText(saved.get(pick.toString()));
+			if(name.getText().trim().isEmpty())
+			    name.setText(pick.toString());
+		    }
+		}));
+	if(JOptionPane.showConfirmDialog(this, p, (a == null) ? "Add account" : "Edit account", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != 0)
+	    return;
+	String t = new String(tok.getPassword()).trim().replaceAll("\\s", "");
+	if(name.getText().trim().isEmpty() || user.getText().trim().isEmpty() || ((a == null) && t.isEmpty())) {
+	    JOptionPane.showMessageDialog(this, "Name, user name and token are needed.");
+	    return;
+	}
+	if(!t.isEmpty() && !t.matches("[0-9a-fA-F]+")) {
+	    JOptionPane.showMessageDialog(this, "The token should be hexadecimal (0-9, a-f).");
+	    return;
+	}
+	synchronized(data) {
+	    if(a == null) {
+		a = new SchedData.Account();
+		data.accounts.add(a);
+	    }
+	    a.name = name.getText().trim();
+	    a.user = user.getText().trim();
+	    if(!t.isEmpty())
+		a.token = t;
+	    a.chars.clear();
+	    for(String c : chars.getText().split(",")) {
+		if(!c.trim().isEmpty())
+		    a.chars.add(c.trim());
+	    }
+	    data.save();
+	}
+	refresh();
+    }
+
+    /** Logins the client saved (user -> token), from its preferences (savedtoken-USER@server). */
+    private static Map<String, String> savedlogins() {
+	Map<String, String> ret = new TreeMap<>();
+	try {
+	    for(String k : haven.Utils.prefs().keys()) {
+		if(!k.startsWith("savedtoken-") || !k.contains("@"))
+		    continue;
+		String user = k.substring("savedtoken-".length(), k.lastIndexOf('@'));
+		String tok = haven.Utils.prefs().get(k, null);
+		if((tok != null) && !tok.isEmpty())
+		    ret.put(user, tok);
+	    }
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* History and settings                                             */
+    /* ---------------------------------------------------------------- */
+
+    private JComponent histtab() {
+	JTable t = new JTable(hmodel);
+	t.getColumnModel().getColumn(5).setPreferredWidth(380);
+	t.addMouseListener(new MouseAdapter() {
+		public void mouseClicked(MouseEvent e) {
+		    int r = t.getSelectedRow();
+		    if((e.getClickCount() == 2) && (r >= 0) && (r < hfiles.size()) && !hfiles.get(r).isEmpty()) {
+			try {
+			    Path runlog = SchedData.dir().resolve("runs").resolve(hfiles.get(r));
+			    String log = new String(Files.readAllBytes(runlog), "UTF-8");
+			    JTextArea ta = new JTextArea(log, 30, 100);
+			    ta.setEditable(false);
+			    /* Every run also has a screenshot of the client (AutoRun). */
+			    Path png = runlog.resolveSibling(hfiles.get(r).replaceFirst("\\.txt$", "") + ".png");
+			    if(Files.exists(png)) {
+				Object[] opts = {"Open screenshot", "Close"};
+				int c = JOptionPane.showOptionDialog(SchedulerApp.this, new JScrollPane(ta), "Run log", JOptionPane.DEFAULT_OPTION,
+								     JOptionPane.PLAIN_MESSAGE, null, opts, opts[1]);
+				if(c == 0)
+				    Desktop.getDesktop().open(png.toFile());
+			    } else {
+				JOptionPane.showMessageDialog(SchedulerApp.this, new JScrollPane(ta), "Run log", JOptionPane.PLAIN_MESSAGE);
+			    }
+			} catch(Exception ex) {
+			    JOptionPane.showMessageDialog(SchedulerApp.this, "That run's log isn't there any more.");
+			}
+		    }
+		}
+	    });
+	JPanel p = new JPanel(new BorderLayout());
+	JLabel note = new JLabel("Double-click a run to see its bot log and its screenshot.");
+	note.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
+	p.add(note, BorderLayout.NORTH);
+	p.add(new JScrollPane(t), BorderLayout.CENTER);
+	p.add(button("Refresh", this::refresh), BorderLayout.SOUTH);
+	return(p);
+    }
+
+    private void fill(JTextField f, String key) {
+	String v = data.settings.getProperty(key, "");
+	if(f.getText().trim().isEmpty() && !v.isEmpty() && !f.hasFocus())
+	    f.setText(v);
+    }
+
+    /** A field left empty keeps what the bot set itself. */
+    private void keep(String key, JTextField f) {
+	if(!f.getText().trim().isEmpty())
+	    data.settings.setProperty(key, f.getText().trim());
+    }
+
+    /**
+     * Discord settings (owner's Discord design). Only the bot token is
+     * needed: when the bot joins the owner's server it makes a "Haven"
+     * category with its channels and takes the server's owner as the one
+     * who may give commands; those show here and can be changed.
+     */
+    private JComponent discordtab() {
+	JCheckBox on = new JCheckBox("On", "1".equals(data.settings.getProperty("discord.on", "")));
+	JPasswordField token = new JPasswordField(40);
+	JTextField owner = new JTextField(data.settings.getProperty("discord.owner", ""), 22);
+	JTextField notify = new JTextField(data.settings.getProperty("discord.notify-channel", ""), 22);
+	JTextField info = new JTextField(data.settings.getProperty("discord.info-channel", ""), 22);
+	JTextField cmds = new JTextField(data.settings.getProperty("discord.commands-channel", ""), 22);
+	JTextField daily = new JTextField(data.settings.getProperty("discord.daily", ""), 6);
+	JLabel state = new JLabel("Connection: " + hub.state());
+	new javax.swing.Timer(3000, e -> {
+		state.setText("Connection: " + hub.state());
+		fill(owner, "discord.owner");
+		fill(notify, "discord.notify-channel");
+		fill(info, "discord.info-channel");
+		fill(cmds, "discord.commands-channel");
+	}).start();
+	JPanel p = new JPanel(new GridLayout(0, 1, 4, 3));
+	p.add(on);
+	p.add(new JLabel(data.settings.getProperty("discord.token", "").isEmpty() ? "Bot token (from the Discord developer portal, Bot page):"
+			 : "Bot token (saved; leave empty to keep it):"));
+	p.add(token);
+	p.add(new JLabel("Your Discord user ID, who may give commands (empty: the server's owner, filled in by the bot):"));
+	p.add(owner);
+	p.add(new JLabel("Channel IDs below: made by the bot in a \"Haven\" category when it joins your server; change only to use other channels."));
+	p.add(new JLabel("Scheduler notifications channel ID (runs, failures, alerts, daily summary):"));
+	p.add(notify);
+	p.add(new JLabel("Information channel ID (harvest quality, swill totals...):"));
+	p.add(info);
+	p.add(new JLabel("Commands channel ID (type !help there):"));
+	p.add(cmds);
+	p.add(new JLabel("Daily summary at (HH:MM, empty: none):"));
+	p.add(daily);
+	JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT));
+	btns.add(button("Save and connect", () -> {
+		    String t = new String(token.getPassword()).trim();
+		    synchronized(data) {
+			if(!t.isEmpty())
+			    data.settings.setProperty("discord.token", t);
+			data.settings.setProperty("discord.on", on.isSelected() ? "1" : "0");
+			keep("discord.owner", owner);
+			keep("discord.notify-channel", notify);
+			keep("discord.info-channel", info);
+			keep("discord.commands-channel", cmds);
+			data.settings.setProperty("discord.daily", daily.getText().trim());
+			data.save();
+		    }
+		    token.setText("");
+		    hub.restart();
+		}));
+	btns.add(button("Send test messages", () -> new Thread(() -> {
+		    String r = hub.test();
+		    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, r));
+		}).start()));
+	p.add(btns);
+	p.add(state);
+	JLabel help = new JLabel("<html>Setting up: in the Discord developer portal make an application, add a Bot, and switch on "
+				 + "<b>Message Content Intent</b> on the Bot page. Invite it to your server (OAuth2 > URL Generator: scope <i>bot</i>; "
+				 + "permissions <i>Manage Channels, View Channels, Send Messages, Attach Files, Read Message History</i>). "
+				 + "Paste the bot's token above, tick On, Save and connect: the bot makes its channels in a \"Haven\" category "
+				 + "and says hello in #commands.</html>");
+	JPanel outer = new JPanel(new BorderLayout(0, 8));
+	outer.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+	outer.add(p, BorderLayout.NORTH);
+	outer.add(help, BorderLayout.CENTER);
+	return(new JScrollPane(outer));
+    }
+
+    private JComponent settab() {
+	JTextField client = new JTextField(data.settings.getProperty("client", ""), 40);
+	JTextField java = new JTextField(data.settings.getProperty("java", ""), 40);
+	JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
+	p.add(new JLabel("Client folder (the one with bin\\hafen.jar). Empty: " + Launcher.clientdir(data)));
+	p.add(client);
+	p.add(new JLabel("Java to run the client with. Empty: " + Launcher.java(data)));
+	p.add(java);
+	p.add(button("Save settings", () -> {
+		    synchronized(data) {
+			data.settings.setProperty("client", client.getText().trim());
+			data.settings.setProperty("java", java.getText().trim());
+			data.save();
+		    }
+		    JOptionPane.showMessageDialog(this, "Saved.");
+		}));
+	p.add(new JLabel("Data, tokens and run logs: " + SchedData.dir()));
+	JPanel outer = new JPanel(new BorderLayout());
+	outer.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+	outer.add(p, BorderLayout.NORTH);
+	return(outer);
+    }
+}
