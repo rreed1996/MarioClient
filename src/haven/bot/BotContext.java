@@ -406,6 +406,50 @@ public class BotContext {
 	mapmsg("place", mc.floor(OCache.posres), 0, 1, mods);
     }
 
+    /** Places the placement ghost of a carried object at mc facing angle a (radians), as Nurgling puts a trough back. */
+    public void placeat(Coord2d mc, double a, int mods) {
+	mapmsg("place", mc.floor(OCache.posres), (int)Math.round(a * 32768 / Math.PI), 1, mods);
+    }
+
+    /** Is the player carrying gob g (lifted, it follows the player)? */
+    public static boolean carried(Gob g) {
+	return((g != null) && (g.getattr(Following.class) != null));
+    }
+
+    /** The open window titled cap, or null. */
+    public Window window(String cap) {
+	synchronized(ui) {
+	    for(Window w : gui.children(Window.class)) {
+		if(cap.equals(w.cap) && w.visible())
+		    return(w);
+	    }
+	}
+	return(null);
+    }
+
+    /** Every label text inside widget w (e.g. a cistern window's "1050.46 l of Swill"). */
+    public List<String> texts(Widget w) {
+	List<String> ret = new ArrayList<>();
+	synchronized(ui) {
+	    for(Label l : w.children(Label.class)) {
+		if(l.texts != null)
+		    ret.add(l.texts);
+	    }
+	}
+	return(ret);
+    }
+
+    /** The button labelled text inside widget w, or null. */
+    public Button button(Widget w, String text) {
+	synchronized(ui) {
+	    for(Button b : w.children(Button.class)) {
+		if((b.text != null) && text.equals(b.text.text))
+		    return(b);
+	    }
+	}
+	return(null);
+    }
+
     /** Cancels the current placement (as a right-click would). */
     public void cancelplace() {
 	Coord2d me = mypos();

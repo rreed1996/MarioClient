@@ -15,7 +15,7 @@ public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-goto", "bot-scenario", "bot-calibrate",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-goto", "bot-scenario", "bot-calibrate",
 	"bot-areas", "bot-log", "bot-running", "bot-stop",
     };
 
@@ -38,6 +38,7 @@ public class BotIcons {
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
+	case "bot-swill":     swill(g); return(true);
 	case "bot-goto":      flag(g); return(true);
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
@@ -162,6 +163,15 @@ public class BotIcons {
 		shape(g, new Ellipse2D.Double(x - 2.2, y, 4.4, 5), WHEAT);
 	    }
 	}
+    }
+
+    /* A wooden trough with swill in it, and a seed falling in. */
+    private static void swill(Graphics2D g) {
+	shape(g, poly(3, 14, 29, 14, 25, 27, 7, 27), WOOD);
+	shape(g, new Ellipse2D.Double(6, 13, 20, 4), new Color(150, 120, 60));
+	line(g, WOODDK, 1.4f, 6, 21, 26, 21);
+	shape(g, new Ellipse2D.Double(14, 3, 4.5, 6), WHEAT);
+	shape(g, new Ellipse2D.Double(21, 6, 3.5, 4.5), GREEN);
     }
 
     /* A flag on a pole with a dotted path. */

@@ -1,0 +1,325 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+import java.util.function.*;
+import java.util.regex.*;
+
+/**
+ * Pours farming surplus into swill (owner's design, CROPS.md "Swill"):
+ * carried items go into the trough of the nearest area with the Swill role
+ * (hold one, Shift+Ctrl item-act the trough: every item of that kind goes
+ * in, as Nurgling does). A full trough is lifted, carried to a cistern in
+ * the same area, emptied into it with a right-click, and put back where it
+ * stood, facing the same way (as Nurgling does).
+ *
+ * Cisterns (owner): object gfx/terobjs/cistern; its window ("Cistern")
+ * shows e.g. "1050.46 l of Swill" and the swill's quality, and has an
+ * Empty button that throws the contents away; full at 2000 l. When every
+ * cistern is full, the one with the lowest-quality swill is emptied and
+ * used (owner: the swill's quality rises with the crops). The trough's
+ * swill is never thrown away (owner: amount comes first). If nothing
+ * works, it stops and says why.
+ */
+public class Swill {
+    public static final String TROUGH = "gfx/terobjs/trough", CISTERN = "gfx/terobjs/cistern";
+    /** A cistern is full at this many litres (owner). */
+    public static final double CISTERNFULL = 2000;
+    /** A full trough's sprite-data number (Nurgling). */
+    public static final long TROUGHFULL = 7;
+
+    /** What a cistern holds, read from its window. */
+    static class Cistern {
+	final Gob g;
+	final double litres, q;
+	Cistern(Gob g, double litres, double q) {this.g = g; this.litres = litres; this.q = q;}
+	boolean room() {return(litres < CISTERNFULL - 0.5);}
+	public String toString() {return(String.format("%.0f l%s", litres, (q >= 0) ? String.format(" q%.1f", q) : ""));}
+    }
+
+    private static final Pattern NUM = Pattern.compile("(\\d+(?:[.,]\\d+)?)");
+
+    /** The first number in s, or -1. */
+    public static double number(String s) {
+	Matcher m = NUM.matcher(s);
+	return(m.find() ? Double.parseDouble(m.group(1).replace(',', '.')) : -1);
+    }
+
+    /** Litres and quality from a cistern window's texts ("1050.46 l of Swill", "Quality: 547.9"); -1 if not shown. */
+    public static double[] readcistern(List<String> texts) {
+	double l = -1, q = -1;
+	for(String t : texts) {
+	    String lt = t.toLowerCase();
+	    if(lt.contains("quality"))
+		q = number(t);
+	    else if((l < 0) && lt.matches(".*\\d.*\\bl\\b.*"))
+		l = number(t);
+	}
+	/* Empty cistern: no "l of" line at all. */
+	if(l < 0)
+	    l = 0;
+	return(new double[] {l, q});
+    }
+
+    /** The nearest Swill area, or an error saying to make one. */
+    public static Areas.Area area(BotContext ctx) {
+	return(ctx.role("swill", null));
+    }
+
+    private static int count(BotContext ctx, Predicate<WItem> what) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(what.test(w)) n += BotContext.units(w);
+	return(n);
+    }
+
+    /**
+     * Pours every carried item matching what into the swill area's trough,
+     * emptying the trough into the cisterns as often as needed. Kinds the
+     * trough won't take at all are left in the inventory and reported.
+     * Returns how many matching items are left.
+     */
+    public static int pour(BotContext ctx, Predicate<WItem> what) {
+	if(count(ctx, what) == 0)
+	    return(0);
+	Areas.Area sa = area(ctx);
+	ctx.note("Taking surplus to the swill trough in %s", sa.name);
+	Area tiles = ctx.arrive(sa);
+	Gob trough = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(TROUGH))));
+	if(trough == null)
+	    throw(new IllegalStateException("No trough in swill area " + sa.name));
+	if(ctx.holding())
+	    ctx.putback();
+	Set<String> refused = new HashSet<>();
+	Map<String, Integer> tries = new HashMap<>();
+	int poured = 0;
+	while(true) {
+	    ctx.check();
+	    WItem w = null;
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(what.test(o) && !refused.contains(BotContext.itemname(o))) {
+		    w = o;
+		    break;
+		}
+	    }
+	    if(w == null)
+		break;
+	    String kind = BotContext.itemname(w);
+	    if(BotContext.marker(trough) == TROUGHFULL) {
+		ctx.note("The trough is full: emptying it into a cistern");
+		trough = empty(ctx, sa, tiles, trough);
+		continue;
+	    }
+	    if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
+		throw(new IllegalStateException("Can't get to the trough in " + sa.name));
+	    Predicate<WItem> k = o -> kind.equals(BotContext.itemname(o)) && what.test(o);
+	    int before = count(ctx, k);
+	    ctx.take(w);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		continue;
+	    /* Shift+Ctrl: every item of this kind goes in. */
+	    ctx.itemactgob(trough, UI.MOD_SHIFT | UI.MOD_CTRL);
+	    settle(ctx, k);
+	    if(ctx.holding()) {
+		ctx.itemactgob(trough, 0);
+		ctx.waitfor(() -> !ctx.holding(), 2000);
+	    }
+	    if(ctx.holding())
+		ctx.putback();
+	    int after = count(ctx, k);
+	    if(after < before) {
+		poured += before - after;
+		tries.remove(kind);
+		continue;
+	    }
+	    /* Nothing went in: the trough is full, or it doesn't take this kind. */
+	    int t = tries.merge(kind, 1, Integer::sum);
+	    if(t >= 2) {
+		refused.add(kind);
+		ctx.log("Swill: the trough won't take %s; it stays in the inventory", kind.substring(kind.lastIndexOf('/') + 1));
+		continue;
+	    }
+	    ctx.note("The trough took nothing: emptying it into a cistern");
+	    trough = empty(ctx, sa, tiles, trough);
+	}
+	if(poured > 0)
+	    ctx.log("Swill: poured %d item(s) into the trough in %s", poured, sa.name);
+	return(count(ctx, what));
+    }
+
+    /** Opens each cistern in the area and reads it. */
+    static List<Cistern> survey(BotContext ctx, Area tiles) {
+	List<Cistern> ret = new ArrayList<>();
+	List<Gob> cs = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(CISTERN)));
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    cs.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
+	for(Gob c : cs) {
+	    ctx.check();
+	    Window w = opencistern(ctx, c);
+	    if(w == null) {
+		ctx.log("Swill: the cistern at %s didn't open", c.rc);
+		continue;
+	    }
+	    List<String> tx = ctx.texts(w);
+	    double[] lq = readcistern(tx);
+	    ctx.note("Cistern at %s: %s", c.rc, String.join(" / ", tx));
+	    ret.add(new Cistern(c, lq[0], lq[1]));
+	    ctx.closewindow(w);
+	    ctx.sleep(300);
+	}
+	return(ret);
+    }
+
+    private static Window opencistern(BotContext ctx, Gob c) {
+	if(ctx.holding())
+	    ctx.putback();
+	if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
+	    return(null);
+	ctx.rclick(c);
+	if(!ctx.waitfor(() -> ctx.window("Cistern") != null, 5000))
+	    return(null);
+	Window w = ctx.window("Cistern");
+	/* Let its text arrive. */
+	ctx.waitfor(() -> !ctx.texts(w).isEmpty(), 1500);
+	ctx.sleep(200);
+	return(w);
+    }
+
+    /** Presses Empty on cistern c (owner: the swill disappears). */
+    static boolean emptycistern(BotContext ctx, Gob c) {
+	Window w = opencistern(ctx, c);
+	if(w == null)
+	    return(false);
+	Button b = ctx.waitfor(() -> ctx.button(w, "Empty") != null, 2000) ? ctx.button(w, "Empty") : null;
+	if(b == null) {
+	    ctx.closewindow(w);
+	    return(false);
+	}
+	synchronized(ctx.ui) {b.click();}
+	ctx.sleep(800);
+	/* Should it ask to confirm, say yes. */
+	for(String y : new String[] {"Yes", "OK", "Empty"}) {
+	    Window cw = null;
+	    synchronized(ctx.ui) {
+		for(Window x : ctx.gui.children(Window.class)) {
+		    if((x != w) && x.visible() && (ctx.button(x, y) != null))
+			cw = x;
+		}
+	    }
+	    if(cw != null) {
+		Button cb = ctx.button(cw, y);
+		synchronized(ctx.ui) {cb.click();}
+		ctx.sleep(500);
+		break;
+	    }
+	}
+	ctx.closewindow(w);
+	ctx.sleep(300);
+	Window again = opencistern(ctx, c);
+	if(again == null)
+	    return(true);
+	double l = readcistern(ctx.texts(again))[0];
+	ctx.closewindow(again);
+	ctx.sleep(300);
+	return(l < CISTERNFULL - 0.5);
+    }
+
+    /** Lifts the trough (Nurgling: the carry action, then a click on it). */
+    private static boolean lift(BotContext ctx, Gob trough) {
+	if(ctx.holding())
+	    ctx.putback();
+	if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
+	    return(false);
+	ctx.act("carry");
+	ctx.sleep(300);
+	ctx.clickgob(trough, 1, 0);
+	return(ctx.waitfor(() -> BotContext.carried(trough), 5000));
+    }
+
+    /** Puts the carried trough back at pos facing a. */
+    private static boolean putdown(BotContext ctx, Gob trough, Coord2d pos, double a) {
+	ctx.walk(pos, 2.5 * MCache.tilesz.x);
+	ctx.clickgob(trough, 3, 0);
+	if(!ctx.waitfor(ctx::placing, 4000))
+	    return(false);
+	ctx.placeat(pos, a, 1);
+	return(ctx.waitfor(() -> !BotContext.carried(trough), 8000));
+    }
+
+    /**
+     * Empties a full trough into a cistern of the area, and puts it back.
+     * Cisterns with room are tried first (most room first); if the trough
+     * is still full after those, the cistern with the lowest-quality swill
+     * is emptied (Empty button) and used. Returns the trough (same gob).
+     */
+    static Gob empty(BotContext ctx, Areas.Area sa, Area tiles, Gob trough) {
+	List<Cistern> cs = survey(ctx, tiles);
+	if(cs.isEmpty())
+	    throw(new IllegalStateException("No cistern in swill area " + sa.name + " to empty the trough into"));
+	ctx.log("Swill: cisterns in %s: %s", sa.name, cs);
+	Coord2d pos = trough.rc;
+	double a = trough.a;
+	List<Cistern> room = new ArrayList<>();
+	for(Cistern c : cs) {
+	    if(c.room())
+		room.add(c);
+	}
+	room.sort(Comparator.comparingDouble(c -> c.litres));
+	boolean done = false;
+	if(!room.isEmpty())
+	    done = carryto(ctx, trough, pos, a, room);
+	if(!done) {
+	    /* All full (owner): empty the one with the worst swill and use it. */
+	    Cistern worst = null;
+	    for(Cistern c : cs) {
+		if((worst == null) || (c.q < worst.q))
+		    worst = c;
+	    }
+	    ctx.log("Swill: every cistern is full; emptying the one with the lowest quality (%s)", worst);
+	    if(!emptycistern(ctx, worst.g))
+		throw(new IllegalStateException("Every cistern in " + sa.name + " is full and the lowest-quality one couldn't be emptied"));
+	    done = carryto(ctx, trough, pos, a, Collections.singletonList(new Cistern(worst.g, 0, -1)));
+	    if(!done)
+		throw(new IllegalStateException("Couldn't empty the trough into the cistern at " + worst.g.rc));
+	}
+	return(trough);
+    }
+
+    /** Lifts the trough, pours it into the first of these cisterns that takes it, puts it back. True if it was emptied. */
+    private static boolean carryto(BotContext ctx, Gob trough, Coord2d pos, double a, List<Cistern> to) {
+	long full = BotContext.marker(trough);
+	if(!lift(ctx, trough))
+	    throw(new IllegalStateException("Couldn't lift the trough"));
+	boolean done = false;
+	for(Cistern c : to) {
+	    ctx.check();
+	    if(!ctx.approach(c.g, 1.5 * MCache.tilesz.x))
+		continue;
+	    ctx.rclick(c.g);
+	    if(ctx.waitfor(() -> BotContext.marker(trough) != full, 5000)) {
+		done = true;
+		ctx.log("Swill: emptied the trough into the cistern at %s", c.g.rc);
+		break;
+	    }
+	}
+	if(!putdown(ctx, trough, pos, a))
+	    throw(new IllegalStateException("Couldn't put the trough back down (it may still be carried)"));
+	return(done);
+    }
+
+    private static void settle(BotContext ctx, Predicate<WItem> what) {
+	int last = count(ctx, what);
+	long still = System.currentTimeMillis(), end = still + 6000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(100);
+	    int n = count(ctx, what);
+	    if(n != last) {
+		last = n;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 800) {
+		break;
+	    }
+	}
+    }
+}

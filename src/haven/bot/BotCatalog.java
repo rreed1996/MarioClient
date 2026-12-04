@@ -54,7 +54,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-goto", "bot-scenario", "bot-calibrate", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-goto", "bot-scenario", "bot-calibrate", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -79,6 +79,8 @@ public class BotCatalog {
 		      "bot-harvest", "farm area=AREA", null, false),
 	    new Entry("farmq", "farming", "Farm for quality", "Quality farming for wheat, barley, millet, flax and pipeweed: harvests the ripe tiles of a quality field, stores each harvest's seeds in its own square, then plants one empty tile with the best seeds (merging a best pile under 5 into the next best). Meant to be scheduled every 2-4 hours. Right-click for its settings.",
 		      "bot-farmq", "farmq field=AREA seeds=AREA", null, false),
+	    new Entry("swill", "farming", "Surplus to swill", "Pours farming surplus into the swill trough: what an area holds above the keep amount set on its Put items (Swill list items only), and quality seed chests past half full (lowest quality first). A full trough is carried to a cistern; when all are full the lowest-quality cistern is emptied. Right-click for its settings.",
+		      "bot-swill", "swill", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
 	    new Entry("harvest", "farming", "Harvest (old)", "The old harvest bot; being replaced by per-crop farming bots.",

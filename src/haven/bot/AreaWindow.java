@@ -24,7 +24,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "General storage", "Water source",
@@ -33,6 +33,7 @@ public class AreaWindow extends Window {
 	"Filling material: containers of spare items the calibrate bot uses to fill an empty container completely, to learn how a full one looks; it takes them back afterwards",
 	"Stockpile calibration zone: free ground where the calibrate bot puts a one-item pile, to learn how an almost empty pile looks; it puts the item back afterwards",
 	"Milk source: barrels of milk; when a bot runs out of milk to drink, it fills its waterskins, jugs and buckets here",
+	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough; a full trough is carried to a cistern and put back",
     };
 
     private final BotManager mgr;
@@ -340,6 +341,8 @@ public class AreaWindow extends Window {
 	    return("Stockpile calibration zone");
 	if(s.equals("milk"))
 	    return("Milk source");
+	if(s.equals("swill"))
+	    return("Swill (trough and cisterns)");
 	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
     }
 
@@ -751,6 +754,14 @@ public class AreaWindow extends Window {
 		}
 		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
 		badge(g, c.add(0, CS - BS), pile, (i == hov) && onbadge(i, mc));
+		int keep = Areas.keep(items.get(i));
+		if(keep > 0) {
+		    Tex kt = text(dimf, Integer.toString(keep), Theme.TEXT);
+		    g.chcolor(0, 0, 0, 190);
+		    g.frect(c, kt.sz().add(UI.scale(2), 0));
+		    g.chcolor();
+		    g.image(kt, c.add(UI.scale(1), 0));
+		}
 		if(i == hov) {
 		    g.chcolor(255, 255, 255, 30);
 		    g.frect(c, Coord.of(CS, CS));
@@ -791,7 +802,56 @@ public class AreaWindow extends Window {
 		areas.save();
 		return(true);
 	    }
+	    if((i >= 0) && (ev.b == 1) && (items == a.put)) {
+		/* Put items: set how many of it this area keeps (swill takes the rest). */
+		keepwnd(i);
+		return(true);
+	    }
 	    return(true);
+	}
+
+	private Window keepw = null;
+
+	/** A small box to set how many of Put item i this area keeps. */
+	private void keepwnd(int i) {
+	    if((keepw != null) && (keepw.parent != null))
+		keepw.reqdestroy();
+	    String e = items.get(i);
+	    String nm = view(e).name;
+	    Widget root = AreaWindow.this.parent;
+	    Window w = new Window(Coord.z, "Keep in " + a.name, true) {
+		    public void wdgmsg(Widget sender, String msg, Object... args) {
+			if((sender == this) && (msg == "close")) {
+			    reqdestroy();
+			    return;
+			}
+			super.wdgmsg(sender, msg, args);
+		    }
+		};
+	    Widget prev = w.add(new Label("How many " + nm + " this area keeps."), 0, 0);
+	    prev = w.add(new Label("If it is on the Swill list, the swill bot pours"), prev.pos("bl").adds(0, 6));
+	    prev = w.add(new Label("the rest into the trough. Empty or 0: none taken."), prev.pos("bl").adds(0, 2));
+	    int k = Areas.keep(e);
+	    TextEntry in = w.add(new TextEntry(UI.scale(80), (k > 0) ? Integer.toString(k) : ""), prev.pos("bl").adds(0, 8));
+	    Runnable set = () -> {
+		int n;
+		try {
+		    n = in.text().trim().isEmpty() ? 0 : Math.max(0, Integer.parseInt(in.text().trim()));
+		} catch(NumberFormatException ex) {
+		    return;
+		}
+		int j = items.indexOf(e);
+		if(j >= 0) {
+		    items.set(j, Areas.withkeep(e, n));
+		    areas.save();
+		}
+		w.reqdestroy();
+	    };
+	    w.add(new Button(UI.scale(60), "Set", set), in.pos("ur").adds(8, -2));
+	    if(!SwillList.get().listed(Areas.itempat(e)))
+		w.add(new Label("Not on the Swill list (Options > Custom settings)."), in.pos("bl").adds(0, 8)).setcolor(Theme.TEXTDIM);
+	    w.pack();
+	    keepw = root.add(w, AreaWindow.this.c.add(UI.scale(40), UI.scale(80)));
 	}
 
 	final int BS = UI.scale(14);
@@ -840,7 +900,10 @@ public class AreaWindow extends Window {
 		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
 		if(onbadge(i, c))
 		    return(pile ? "Containers first, then stockpiles - click to allow containers only" : "Containers only - click to also allow stockpiles when the containers are full or missing");
-		return(view(items.get(i)).name + (pile ? " (containers, then stockpiles)" : " (containers only)") + " - right-click or click the x to remove");
+		int keep = Areas.keep(items.get(i));
+		return(view(items.get(i)).name + (pile ? " (containers, then stockpiles)" : " (containers only)") +
+		       ((items == a.put) ? ((keep > 0) ? (", keeps " + keep) : "") + " - click to set how many to keep (swill takes the rest)" : "") +
+		       " - right-click or click the x to remove");
 	    }
 	    if(c.y < TOP)
 		return(tip + ". Bots fill the containers here first; the corner badge says whether an item may also go in stockpiles (heap) or only in containers (box).");

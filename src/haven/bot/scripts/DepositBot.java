@@ -65,7 +65,10 @@ public class DepositBot extends Bot {
 	boolean anydump = false;
 	for(Areas.Area a : ctx.areas.all())
 	    anydump |= a.has("dump", null);
-	if(byarea.isEmpty() && (unassigned.isEmpty() || (overflow.isEmpty() && !anydump))) {
+	boolean anyswill = false;
+	for(Areas.Area a : ctx.areas.all())
+	    anyswill |= a.has("swill", null);
+	if(byarea.isEmpty() && (unassigned.isEmpty() || (overflow.isEmpty() && !anydump && !anyswill))) {
 	    ctx.log("Nothing to deposit: no item in the inventory has an area to go to%s",
 		    nowhere.isEmpty() ? "" : " (no area for: " + String.join(", ", nowhere) +
 		    "; give an area the Overflow role to take such items)");
@@ -187,10 +190,29 @@ public class DepositBot extends Bot {
 	};
 
 	/*
+	 * Swill first (owner): what's left of items on the Swill list (no area
+	 * of their own, or it is full) goes into the swill trough, before the
+	 * Dumping zone and overflow. Copies below the item's minimum quality
+	 * there are dumped instead.
+	 */
+	SwillList sl = SwillList.get();
+	Predicate<WItem> toswill = w -> fromplan.test(w) && !low.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
+	Predicate<WItem> swlow = w -> fromplan.test(w) && sl.toolow(BotContext.itemname(w), BotContext.q(w));
+	if(any(ctx, toswill)) {
+	    try {
+		Swill.pour(ctx, toswill);
+	    } catch(BotContext.Stopped e) {
+		throw(e);
+	    } catch(RuntimeException e) {
+		ctx.log("Swill: %s; trying the usual places instead", e.getMessage());
+	    }
+	}
+
+	/*
 	 * Dump: what's left of items on the dump list is dropped on the ground
 	 * in the nearest Dumping zone instead of going to overflow.
 	 */
-	Predicate<WItem> junk = w -> fromplan.test(w) && (dl.dumps(BotContext.itemname(w)) || low.test(w));
+	Predicate<WItem> junk = w -> fromplan.test(w) && (dl.dumps(BotContext.itemname(w)) || low.test(w) || swlow.test(w));
 	if(any(ctx, junk)) {
 	    Set<Integer> dumps = new LinkedHashSet<>();
 	    for(Areas.Area a : ctx.areas.all()) {
@@ -205,7 +227,7 @@ public class DepositBot extends Bot {
 	}
 
 	/* Overflow takes the rest, but never dump-list items. */
-	Predicate<WItem> spare = w -> fromplan.test(w) && !dl.dumps(BotContext.itemname(w)) && !low.test(w);
+	Predicate<WItem> spare = w -> fromplan.test(w) && !dl.dumps(BotContext.itemname(w)) && !low.test(w) && !swlow.test(w);
 	if(!overflow.isEmpty() && any(ctx, spare)) {
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    Set<Integer> ovl = new LinkedHashSet<>(overflow);
@@ -249,7 +271,7 @@ public class DepositBot extends Bot {
      * Drops the junk items on the ground inside dumping zone z: walk onto
      * the zone's tile nearest the player, then drop them at the feet.
      */
-    private static void dump(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
+    static void dump(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
 	Area tiles;
 	try {
 	    tiles = ctx.arrive(z);

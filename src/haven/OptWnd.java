@@ -808,6 +808,11 @@ public class OptWnd extends Window {
 			if(gui != null)
 			    haven.bot.DumpWindow.open(gui);
 		}), 0, prev.pos("bl").adds(0, 8).y);
+	    prev = add(new Button(UI.scale(260), "Swill list (surplus that goes to the trough)...", false).action(() -> {
+			GameUI gui = getparent(GameUI.class);
+			if(gui != null)
+			    haven.bot.SwillWindow.open(gui);
+		}), 0, prev.pos("bl").adds(0, 4).y);
 	    prev = add(new Button(UI.scale(260), "Scenarios (bot steps run in order)...", false).action(() -> {
 			GameUI gui = getparent(GameUI.class);
 			if(gui != null)

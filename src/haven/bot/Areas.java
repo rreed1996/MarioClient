@@ -27,7 +27,7 @@ import java.util.*;
  * render range.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and
@@ -43,15 +43,65 @@ public class Areas {
 	return((i < 0) ? entry : entry.substring(0, i));
     }
 
-    /** CONTAINER or STOCKPILE. */
-    public static String storemode(String entry) {
-	int i = entry.indexOf('|');
-	return(((i >= 0) && entry.substring(i + 1).equals("pile")) ? STOCKPILE : CONTAINER);
+    /** The entry's options after its item pattern ("pile", "keep500"). */
+    private static List<String> opts(String entry) {
+	List<String> ret = new ArrayList<>();
+	String[] p = entry.split("[|]");
+	for(int i = 1; i < p.length; i++) {
+	    if(!p[i].trim().isEmpty())
+		ret.add(p[i].trim());
+	}
+	return(ret);
     }
 
-    /** The entry with its storage mode set. */
+    private static String join(String entry, List<String> opts) {
+	StringBuilder sb = new StringBuilder(itempat(entry));
+	for(String o : opts)
+	    sb.append('|').append(o);
+	return(sb.toString());
+    }
+
+    /** CONTAINER or STOCKPILE. */
+    public static String storemode(String entry) {
+	return(opts(entry).contains("pile") ? STOCKPILE : CONTAINER);
+    }
+
+    /** The entry with its storage mode set (its other options kept). */
     public static String withmode(String entry, String mode) {
-	return(itempat(entry) + (STOCKPILE.equals(mode) ? "|pile" : ""));
+	List<String> o = opts(entry);
+	o.remove("pile");
+	if(STOCKPILE.equals(mode))
+	    o.add(0, "pile");
+	return(join(entry, o));
+    }
+
+    /*
+     * A Put entry may carry a keep amount, "|keep500" (owner): of an item on
+     * the Swill list, the swill bot keeps that many in this area and pours
+     * the rest into the trough. Counted per area: two areas keeping 500
+     * keep 500 each. 0 or none: nothing is taken out for swill.
+     */
+
+    /** The entry's keep amount, or 0 if it has none. */
+    public static int keep(String entry) {
+	for(String o : opts(entry)) {
+	    if(o.startsWith("keep")) {
+		try {
+		    return(Math.max(0, Integer.parseInt(o.substring(4).trim())));
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+	return(0);
+    }
+
+    /** The entry with keep amount n (0 removes it). */
+    public static String withkeep(String entry, int n) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("keep"));
+	if(n > 0)
+	    o.add("keep" + n);
+	return(join(entry, o));
     }
 
     public static class Area {

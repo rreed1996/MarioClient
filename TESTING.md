@@ -176,3 +176,15 @@ Options → Custom settings.
 
 ## HUD (from the original list)
 - [ ] Minimap, menu grid, meters, buffs, calendar, hotbar and combat view sit properly in their frames; the minimap can be resized; button tooltips and hotkeys work.
+
+## Swill
+Set up: Options → Custom settings → **Swill list** (drop items; click one for a minimum quality). In Bots → Areas: give the area with the trough and cisterns the **Swill (trough and cisterns)** role; click a Put item to set how many the area keeps (the number shows in the item's corner).
+- [ ] Keep amount: clicking a Put item opens a small "Keep in …" box; Set saves it and the number shows on the item. The box/heap badge still switches and keeps the number.
+- [ ] Bot bar → Farming → **Surplus to swill** (`swill`, right-click for settings; "Only show the plan" first): the log lists each area's count against its keep amount ("holds 800 seed-flax, keeps 500: 300 to swill").
+- [ ] It takes the surplus out (containers lowest quality first, then barrels, then piles), carries it to the trough and pours it in with Shift+Ctrl (all of a kind at once).
+- [ ] Barrels: their count is read from the barrel window. The log notes what each barrel's window said; tell me if the numbers look wrong.
+- [ ] Full trough: it opens each cistern (log: "cisterns in …: 1050 l q547.9, …"), lifts the trough, right-clicks the cistern with the most room, and puts the trough back where it was, facing the same way.
+- [ ] Every cistern full: it presses Empty on the lowest-quality one and pours there.
+- [ ] Quality seed areas (setting): a chest more than half full gives its lowest-quality seeds until it is half full.
+- [ ] Items below their Swill-list minimum quality go to the Dumping zone, not the trough.
+- [ ] `deposit` (and the farm bots' storing): a Swill-list item that doesn't fit its area goes to the trough, before Overflow.

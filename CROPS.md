@@ -174,7 +174,7 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - Seed stacks carry an amount (the number of seeds), not a count of items, so how much fits is measured in seeds.
 - Our bots handle barrels in `src/haven/bot/Barrels.java` (pouring in for `deposit`, taking out for `fetch`); not yet verified in game.
 
-## Swill: farming surplus (owner's plan for later; design only, not built)
+## Swill: farming surplus (owner's design; built as `SwillBot` (`swill`), `Swill`, `SwillList`; not yet verified in game)
 
 **Goal (owner):** all farming, bulk and quality, overflows into swill. Keep a set amount of each seed and produce in storage at all times; anything above that becomes swill. Swill feeds animals and compost bins, is always in high demand, and almost everything that makes it comes from farming.
 
