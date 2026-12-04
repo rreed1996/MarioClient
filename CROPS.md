@@ -262,3 +262,9 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - A barrel that already holds water is carried out as it is (not emptied).
 - Owner's first watering run (2026-12-03): 4 coops short of water (47-48%) were all filled from a barrel that already held water, with water left over each time, so each was marked full. Filling the barrel at the well wasn't needed yet, so it is still untested. Putting the barrel back failed: the character stood on the far side of the well. Fixed: the character stands just clear of the spot and tries all 8 sides if the game refuses.
 15. **Leftover swill (owner):** at the end of the swill part of a feed run, any swill left in the Swill-area trough is poured back into a cistern, the lowest-quality one with room (it came from there), and the trough is put back. Run order now: troughs and coops, then compost, then the leftover back, then water for the coops.
+
+## Plant scan (owner's farm, 2026-12-03)
+The `plants` scan found 22 kinds. In the farming engine already: barley, carrot, flax, garlic, leek, millet, pipeweed, red onion, turnip, wheat, white onion, yellow onion (stages agree with what was seen).
+- **Not in the farming engine yet:** beet, green kale, hemp, lettuce, poppy, pumpkin (323 plants: the big field), radish, trellis (24, all stage 0: likely the trellises themselves), watermelon, wine (22 grapevines at stage 6, a trellis crop).
+- **Stages unknown to the crop markers:** radish, watermelon, trellis.
+- Stage data agreed everywhere: no plant was seen above its known final stage.
