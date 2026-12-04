@@ -237,3 +237,10 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - If any trough needs swill: lift the trough in the Swill area, fill it from the cisterns (right-click a cistern while carrying it), carry it to the first not-full trough in that consumer area, and pour into it.
 - If the carried trough still has swill, go on to the next not-full trough.
 - When the carried trough is empty: refill it at the cisterns if more troughs need filling, else put it back where it came from in the Swill area.
+
+**Owner's answers (2026-12-03):**
+1. A trough is full at **200 l**.
+2. Fill the carried trough from the **lowest-quality** cistern in the Swill area.
+3. If the cisterns run dry partway through, put the trough back and report the troughs that couldn't be filled.
+4. **Compost** is filled only when every Swill-consumer trough is full **and** the total swill stored in the cisterns is above a threshold, set in the bot's settings. The threshold is checked again on every trip back to the cisterns.
+5. Consumer troughs and the Swill-area trough are the same object; the area tells them apart.
