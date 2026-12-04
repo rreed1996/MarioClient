@@ -27,7 +27,7 @@ paste **Copy log** from the bot menu.
    Supabase URL and secret key, profile `Desktop`, **Connect and sync now**.
    - [ ] "Synced". Supabase > Table Editor > `kv` has rows.
 7. Scheduler > **Accounts**: Add... > "Use a login saved in the client" >
-   pick your login; characters: your flax character's name.
+   pick your login; **Find characters** (or type your flax character's name).
 
 ## Part 2: Areas for flax (in game, ~20 min)
 

@@ -400,6 +400,38 @@ public class SchedulerApp extends JFrame {
 			    name.setText(pick.toString());
 		    }
 		}));
+	/* Owner: fill the characters in from the game (the client logs in with the token, lists them and closes). */
+	final String oldtok = (a == null) ? null : a.token;
+	JButton find = new JButton("Find characters (logs in once, about a minute)");
+	find.addActionListener(ev -> {
+		String u = user.getText().trim();
+		String t = new String(tok.getPassword()).trim().replaceAll("\\s", "");
+		if(t.isEmpty() && (oldtok != null))
+		    t = oldtok;
+		if(u.isEmpty() || t.isEmpty()) {
+		    JOptionPane.showMessageDialog(p, "Fill in the user name and token first (or use a saved login).");
+		    return;
+		}
+		if(running() != null) {
+		    JOptionPane.showMessageDialog(p, "A run is going on; try again when it has ended.");
+		    return;
+		}
+		final String fu = u, ft = t;
+		find.setEnabled(false);
+		find.setText("Logging in to list the characters...");
+		new Thread(() -> {
+			Launcher.Result r = Launcher.listchars(data, fu, ft);
+			SwingUtilities.invokeLater(() -> {
+				find.setEnabled(true);
+				find.setText("Find characters (logs in once, about a minute)");
+				if(r.ok)
+				    chars.setText(r.msg.replaceFirst("^characters: ?", ""));
+				else
+				    JOptionPane.showMessageDialog(p, "Couldn't list the characters: " + r.msg);
+			    });
+		}, "Find characters").start();
+	    });
+	p.add(find);
 	if(JOptionPane.showConfirmDialog(this, p, (a == null) ? "Add account" : "Edit account", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != 0)
 	    return;
 	String t = new String(tok.getPassword()).trim().replaceAll("\\s", "");

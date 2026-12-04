@@ -54,6 +54,9 @@ public class AutoRun {
 	/* Adding an account from Discord (/login, owner): user name and
 	 * password in a one-time file, read and deleted at once; the password
 	 * is used for this one login only (the client saves a login token). */
+	/* Listing an account's characters with its token (Scheduler's "Find characters"): log in, report, close. */
+	if(Utils.getprop("mario.list", null) != null)
+	    loginmode = true;
 	String lf = Utils.getprop("mario.loginfile", null);
 	if(lf != null) {
 	    try {

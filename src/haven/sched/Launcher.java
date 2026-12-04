@@ -116,6 +116,19 @@ public class Launcher {
      * "characters: A, B" on success.
      */
     public static Result login(SchedData d, String user, String pass) {
+	return(oneshot(d, "-Dmario.loginfile=", Arrays.asList(user, pass), false));
+    }
+
+    /**
+     * Lists an account's characters with its login token (the Scheduler's
+     * "Find characters"): the client logs in, reports the characters and
+     * closes. Result message: "characters: A, B" on success.
+     */
+    public static Result listchars(SchedData d, String user, String token) {
+	return(oneshot(d, "-Dmario.tokenfile=", Arrays.asList(user, token), true));
+    }
+
+    private static Result oneshot(SchedData d, String fileprop, List<String> lines, boolean list) {
 	Path dir = clientdir(d);
 	Path built = dir.resolve("bin").resolve("hafen.jar");
 	if(!Files.exists(built))
@@ -131,10 +144,12 @@ public class Launcher {
 	Path lf = null;
 	try {
 	    lf = Files.createTempFile(runs, "l", ".tmp");
-	    Files.write(lf, Arrays.asList(user, pass));
-	    List<String> cmd = Arrays.asList(java(d), "-Xmx1g", "-Dsun.java2d.uiScale.enabled=false", "-Dmario.autorun=1",
-					     "-Dmario.loginfile=" + lf, "-Dmario.result=" + result, "-Dmario.record=0", "-Dmario.maxmin=5",
-					     "-jar", jar.toString());
+	    Files.write(lf, lines);
+	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx1g", "-Dsun.java2d.uiScale.enabled=false", "-Dmario.autorun=1",
+							     fileprop + lf, "-Dmario.result=" + result, "-Dmario.record=0", "-Dmario.maxmin=5"));
+	    if(list)
+		cmd.add("-Dmario.list=1");
+	    cmd.addAll(Arrays.asList("-jar", jar.toString()));
 	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
 	    pb.redirectOutput(runs.resolve("login-out.txt").toFile());
 	    pb.redirectError(runs.resolve("login-err.txt").toFile());

@@ -8,6 +8,7 @@ Many bots show what they are doing in the bot menu's **Now:** line and in the lo
 Start `Scheduler.bat` (in the `client` folder with MarioClient.exe).
 - [ ] The Scheduler window opens with Schedules, Accounts, History and Settings tabs; closing it leaves a tray icon (Open / Quit).
 - [ ] Accounts → Add → **Use a login saved in the client** lists your saved login and fills the user name and token.
+- [ ] **Find characters** in the same form: about a minute later the Characters box is filled with the account's characters (the client logs in with the token, lists them and closes).
 - [ ] Schedules → Add: choosing a bot shows its settings as a form; choosing a scenario with `$AREA`/`$MODE` steps shows a field for each; the Job line follows.
 - [ ] **Run now:** the game starts by itself, logs in, picks the character, runs the job, logs out and closes.
 - [ ] History shows the run as OK (or FAILED with why); double-clicking shows its bot log.
