@@ -820,6 +820,17 @@ public class AreaWindow extends Window {
 	    String nm = view(e).name;
 	    Widget root = AreaWindow.this.parent;
 	    Window w = new Window(Coord.z, "Keep in " + a.name, true) {
+		    /* The click that opened it raises the Areas window afterwards,
+		     * which hid this box behind it (owner): come to the front once
+		     * it has settled. */
+		    int raises = 3;
+		    public void tick(double dt) {
+			super.tick(dt);
+			if(raises > 0) {
+			    raises--;
+			    raise();
+			}
+		    }
 		    public void wdgmsg(Widget sender, String msg, Object... args) {
 			if((sender == this) && (msg == "close")) {
 			    reqdestroy();
