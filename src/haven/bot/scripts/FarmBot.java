@@ -312,6 +312,7 @@ public class FarmBot extends Bot {
 		int f0 = freetiles(ctx, tiles);
 		if((f0 == 0) || (count(ctx, it) < use.per))
 		    break;
+		gather(ctx, use.item, use.per);
 		if(!plantpass(ctx, tiles, use.item, pass == 0))
 		    break;
 		if(freetiles(ctx, tiles) >= f0)
@@ -382,6 +383,53 @@ public class FarmBot extends Bot {
      * stack itself if that gives no cursor, Nurgling's way; seed stacks work
      * directly), then the field with Shift. False if planting didn't start.
      */
+    /**
+     * Owner: a tile takes 5 seeds from one stack, so stacks of 3 or 4 left
+     * over plant nothing even when together they'd do. While the biggest
+     * stack is under a tile's worth and there are enough in all, the
+     * smallest is picked up and dropped on the biggest, which merges them.
+     * Returns whether the biggest stack now holds a tile's worth.
+     */
+    static boolean gather(BotContext ctx, String item, int per) {
+	for(int tries = 0; tries < 20; tries++) {
+	    WItem big = null, small = null;
+	    int total = 0;
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(!item.equals(BotContext.itemname(o)))
+		    continue;
+		int u = BotContext.units(o);
+		total += u;
+		if((big == null) || (u > BotContext.units(big)))
+		    big = o;
+	    }
+	    if(big == null)
+		return(false);
+	    if(BotContext.units(big) >= per)
+		return(true);
+	    if(total < per)
+		return(false);
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if((o != big) && item.equals(BotContext.itemname(o)) && ((small == null) || (BotContext.units(o) < BotContext.units(small))))
+		    small = o;
+	    }
+	    if(small == null)
+		return(false);
+	    final WItem target = big;
+	    final int tn = BotContext.units(big);
+	    ctx.note("Merging a stack of %d %s onto the stack of %d (a tile takes %d from one stack)", BotContext.units(small), short_(item), tn, per);
+	    ctx.take(small);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		return(false);
+	    ctx.itemact(target);
+	    if(!ctx.waitfor(() -> !ctx.holding() && (BotContext.units(target) > tn), 3000)) {
+		ctx.putback();
+		ctx.log("Farm: couldn't merge the small %s stacks", short_(item));
+		return(false);
+	    }
+	}
+	return(false);
+    }
+
     private static boolean plantpass(BotContext ctx, Area tiles, String item, boolean first) {
 	WItem w = null;
 	for(WItem o : ctx.items(ctx.maininv())) {
@@ -606,6 +654,7 @@ public class FarmBot extends Bot {
 	    ctx.check();
 	    if(count(ctx, it) < per)
 		break;
+	    gather(ctx, item, per);
 	    ctx.note("Planting the tile at %s that the game's planting walk didn't reach", t);
 	    if(!ctx.walk(BotContext.tilecenter(t), 1.2 * MCache.tilesz.x)) {
 		ctx.log("Farm: can't get to the free tile at %s; leaving it", t);
