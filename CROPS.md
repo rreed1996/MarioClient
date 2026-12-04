@@ -196,10 +196,10 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 3. **Moving surplus:** carried in the inventory (taken out of barrels, chests and stockpiles), not by lifting barrels.
 4. **Quality seeds:** surplus goes to swill too, the lowest quality first, much as Nurgling does.
 5. **Where:** one area holding the trough and the cistern(s).
-6. **Full cisterns:** a second area, a "dump cistern". When the normal swill area's cisterns are full, the trough is emptied there. When the dump cistern is full, the bot empties it (owner: a button in the cistern's window, which opens on right-click) and carries on. If nothing works, it stops and reports.
+6. **Full cisterns (owner, revised):** when every cistern in the swill area is full, the bot empties the one with the **lowest-quality** swill (its Empty button) and pours into that one. This replaces the earlier idea of a separate "dump cistern" area: low-quality swill is thrown away, so the swill's quality rises along with the crops'. If that doesn't work either, the bot stops and reports.
 7. **Quality seeds:** keep the quality chest at most half full; the lowest-quality piles above that go to swill (owner).
 8. **Which items:** a **Swill list** window (like the Dump list, built on the same `ItemList` widget): the owner adds the items that can be made into swill. Only items on that list ever go to swill, and only the part above the area's keep amount.
-9. **Dump cistern:** its window has a button that empties it, and the swill just disappears (owner). The button's exact label is to be checked in game.
+9. **Emptying a cistern:** its window has an **Empty** button, and the swill just disappears (owner). Used only on the lowest-quality cistern, and only when all of them are full.
 10. **Trough full partway:** empty it into a cistern, come back, and carry on until all the surplus is in (owner).
 11. **On the Swill list but no keep amount set in an area:** nothing in that area goes to swill while it still has room. Only what can no longer be put there goes to swill: there's no free spot for a new stockpile and the piles are full, or the containers are full (owner). In practice that means harvest left in the inventory after storing, because its area is full. **Swill comes first** (owner): a Swill-listed item that doesn't fit its area goes to swill, never to Overflow.
 
