@@ -93,6 +93,8 @@ public class BotCatalog {
 		      "bot-scenario", null, m -> ScenarioWindow.open(m), false),
 	    new Entry("calibrate", "tools", "Calibrate", "Re-learns how full and empty piles and containers look (after a game update).",
 		      "bot-calibrate", "calibrate reset=yes", null, false),
+	    new Entry("record", "tools", "Record my actions", "Click to start, click again to stop. While on, the bot log records everything you do: clicks on objects and the map (named, with markers), menu options chosen, items taken, used or dropped, what you gain or lose in the inventory, what is on the cursor, and items appearing on or vanishing from the ground near you. Paste Copy log afterwards to teach a bot a new job.",
+		      "bot-log", null, m -> ActionLog.toggle(m), false),
 	    new Entry("plants", "tools", "Scan plants", "Lists every plant loaded around you by kind, with the stages seen, and says which kinds the farming engine and the crop markers don't know yet. Moves nothing.",
 		      "bot-harvest", "plants", null, false),
 	    new Entry("areas", "tools", "Areas", "Draw, organise and set up areas: roles, and items to put and take.",

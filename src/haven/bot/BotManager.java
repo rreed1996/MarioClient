@@ -90,7 +90,7 @@ public class BotManager {
     /* Activity and log, for troubleshooting                            */
     /* ---------------------------------------------------------------- */
 
-    private static final int LOGKEEP = 200;
+    private static final int LOGKEEP = 1000;	/* Long enough for a recording session (ActionLog). */
     private static final long LOGFILEMAX = 512 * 1024;
     private final LinkedList<String> recent = new LinkedList<>();
     private volatile String activity = null;
@@ -372,6 +372,7 @@ public class BotManager {
 	try {
 	    overlays.tick(dt);
 	    winlog.tick(this, dt);
+	    ActionLog.tick(this, dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */
 	}

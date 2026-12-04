@@ -214,3 +214,6 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 
 ## Scan plants
 - [ ] Bot bar → Tools → **Scan plants** with all your crops on screen: one line per kind (count, stages seen, farming engine and marker data), then the kinds not in the farming engine and those with unknown stages. Paste the log for the missing crop data.
+
+## Record my actions
+- [ ] Bot bar → Tools → **Record my actions** (click again to stop). Harvest something, pick it up, split or slice it: the bot log (Copy log) shows REC lines for each click (with the object's name and marker), the menu option chosen, items gained and lost in the inventory with their sizes, the cursor, and items appearing on or vanishing from the ground.

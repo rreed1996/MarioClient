@@ -682,6 +682,9 @@ public class UI {
 	    new Warning("wdgmsg sender (%s) is not in rwidgets, message is %s", sender.getClass().getName(), msg).issue();
 	    return;
 	}
+	/* MarioClient: the action recorder (haven.bot.ActionLog). */
+	if(haven.bot.ActionLog.on)
+	    haven.bot.ActionLog.sent(this, sender, msg, args);
 	if(rcvr != null)
 	    rcvr.rcvmsg(id, msg, args);
     }
