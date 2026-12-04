@@ -189,3 +189,11 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - A full trough shows it in its look (model attribute 7). Nurgling then lifts it (the `carry` action, then a click on the trough), walks to the cistern, right-clicks the cistern with the trough held to empty it, and places the trough back at the same spot and angle.
 - Its quality cleanup sends the lowest-quality seeds to the trough once they fill more than half the quality container.
 - Nurgling doesn't lift barrels; it pours seeds into the trough from the inventory.
+
+**Owner's decisions (2026-12-03):**
+1. **Amount to keep:** set in the Areas window, per area, for each item.
+2. **When:** a swill bot of its own, which can be scheduled.
+3. **Moving surplus:** carried in the inventory (taken out of barrels, chests and stockpiles), not by lifting barrels.
+4. **Quality seeds:** surplus goes to swill too, the lowest quality first, much as Nurgling does.
+5. **Where:** one area holding the trough and the cistern(s).
+6. **Full cisterns:** a second area, a "dump cistern". When the normal swill area's cisterns are full, the trough is emptied there. When the dump cistern is full, the bot empties it (owner: a button in the cistern's window, which opens on right-click) and carries on. If nothing works, it stops and reports.
