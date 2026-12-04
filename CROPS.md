@@ -272,3 +272,4 @@ The `plants` scan found 22 kinds. In the farming engine already: barley, carrot,
 ### Owner's harvest notes (2026-12-03)
 - **Poppy** (`poppy`): ripe at **4**. Harvest puts **seeds** into the inventory and drops **Poppy Flowers** on the ground; sometimes (low chance) also **poppy pods** on the ground. Fits the seeds-plus-ground-item group, but with two kinds of ground item.
 - **Beetroot** (`beet`): ripe at **3**. Harvest puts **Beetroot** (produce) into the inventory, which is also what is replanted, and drops **Beetroot Leaves** on the ground. Like the single-harvest produce group (onions), plus a ground item.
+- **Replanting rule (owner):** as a general rule, one produce plants one tile, and seeds take 5 per tile. Beetroot: 1 per tile (confirmed). The owner will say when a crop differs.
