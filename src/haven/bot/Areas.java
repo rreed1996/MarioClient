@@ -360,7 +360,10 @@ public class Areas {
     }
 
     private Area add(String name, Loc ul, Coord sz) {
-	Area a = new Area(nextid++, name, ul, sz, PALETTE[(nextid - 2) % PALETTE.length]);
+	/* A number unlikely to be taken on another computer too (shared setup merges areas by number). */
+	int id = nextid + new Random().nextInt(10000);
+	nextid = id + 1;
+	Area a = new Area(id, name, ul, sz, PALETTE[areas.size() % PALETTE.length]);
 	areas.put(a.id, a);
 	save();
 	return(a);

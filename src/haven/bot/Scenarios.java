@@ -91,7 +91,9 @@ public class Scenarios {
 	String n = name;
 	for(int i = 2; byname(n) != null; i++)
 	    n = name + " " + i;
-	Scenario s = new Scenario(nextid++, n);
+	int sid = nextid + new Random().nextInt(10000);	/* unlikely to clash with another computer's (shared setup) */
+	nextid = sid + 1;
+	Scenario s = new Scenario(sid, n);
 	list.add(s);
 	save();
 	return(s);

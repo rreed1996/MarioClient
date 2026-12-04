@@ -32,8 +32,14 @@ public class Store {
 	}
     }
 
-    /** Writes atomically so a crash never leaves a half-written file. */
+    /** Writes atomically so a crash never leaves a half-written file; synced files also go to the shared setup (Sync). */
     public static void write(String file, List<String> lines) {
+	rawwrite(file, lines);
+	Sync.written(file, lines);
+    }
+
+    /** Writes without telling Sync (Sync itself, applying another computer's changes). */
+    static void rawwrite(String file, List<String> lines) {
 	Path p = dir().resolve(file);
 	Path tmp = dir().resolve(file + ".tmp");
 	try {

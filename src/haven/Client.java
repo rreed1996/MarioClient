@@ -355,6 +355,8 @@ public class Client implements Console.Directory {
     private static void main2(String[] args) {
 	Utils.initlocale();
 	Config.cmdline(args);
+	/* MarioClient: the same setup on every computer (owner): fetch and merge before anything reads the bot files or options. */
+	haven.bot.Sync.start();
 	/* MarioClient: unattended scheduler runs (token, character, job). */
 	AutoRun.init();
 	haven.error.ErrorHandler.addiprops(Utils.useragent);

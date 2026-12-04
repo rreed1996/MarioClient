@@ -141,7 +141,9 @@ public class NavGraph {
 	}
 	if(best != null)
 	    return(best);
-	Node n = new Node(nextid++, loc, null);
+	int nid = nextid + new Random().nextInt(10000);	/* unlikely to clash with another computer's new node (shared setup) */
+	nextid = nid + 1;
+	Node n = new Node(nid, loc, null);
 	nodes.put(n.id, n);
 	return(n);
     }

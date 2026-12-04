@@ -816,6 +816,8 @@ public class OptWnd extends Window {
 			if(gui != null)
 			    haven.bot.SwillWindow.open(gui);
 		}), 0, prev.pos("bl").adds(0, 4).y);
+	    prev = add(new Button(UI.scale(260), "Shared setup (same on every computer)...", false).action(() -> haven.bot.SyncWindow.open(this)),
+		       0, prev.pos("bl").adds(0, 4).y);
 	    prev = add(new CheckBox("Log every window that opens (for troubleshooting)") {
 		    {a = haven.bot.WindowLog.on;}
 		    public void set(boolean val) {haven.bot.WindowLog.seton(val); a = val;}
