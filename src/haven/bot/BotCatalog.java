@@ -93,6 +93,8 @@ public class BotCatalog {
 		      "bot-scenario", null, m -> ScenarioWindow.open(m), false),
 	    new Entry("calibrate", "tools", "Calibrate", "Re-learns how full and empty piles and containers look (after a game update).",
 		      "bot-calibrate", "calibrate reset=yes", null, false),
+	    new Entry("plants", "tools", "Scan plants", "Lists every plant loaded around you by kind, with the stages seen, and says which kinds the farming engine and the crop markers don't know yet. Moves nothing.",
+		      "bot-harvest", "plants", null, false),
 	    new Entry("areas", "tools", "Areas", "Draw, organise and set up areas: roles, and items to put and take.",
 		      "bot-areas", null, m -> m.openareas(), false),
 	    new Entry("log", "tools", "Bot menu and log", "The full bot menu: what the bot is doing, its log, routes, places and schedules.",

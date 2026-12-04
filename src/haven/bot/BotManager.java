@@ -30,6 +30,7 @@ public class BotManager {
 	registry.put("farmq", QualityFarmBot::new);
 	registry.put("swill", SwillBot::new);
 	registry.put("feed", FeedBot::new);
+	registry.put("plants", PlantScanBot::new);
 	registry.put("scenario", ScenarioBot::new);
     }
 
