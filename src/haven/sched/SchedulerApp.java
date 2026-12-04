@@ -83,7 +83,31 @@ public class SchedulerApp extends JFrame {
 	/* A riveted steel frame around everything, as the client's windows (owner). */
 	JPanel root = new JPanel(new BorderLayout());
 	root.setBorder(new javax.swing.border.CompoundBorder(new SteelLaf.Riveted(0), BorderFactory.createEmptyBorder(14, 16, 6, 16)));
-	root.add(tabs, BorderLayout.CENTER);
+	/* Owner: a Launch button at the top right, on the tab row. */
+	JButton launch = button("Launch game", () -> {
+		String err = Launcher.play(data);
+		if(err != null)
+		    JOptionPane.showMessageDialog(this, "Couldn't launch the game: " + err);
+		else
+		    status.setText("Game started.");
+	    });
+	launch.setToolTipText("Start MarioClient to play (the latest build)");
+	launch.setMargin(new Insets(1, 10, 1, 10));
+	JPanel top = new JPanel(new LayoutManager() {
+		public void addLayoutComponent(String n, Component c) {}
+		public void removeLayoutComponent(Component c) {}
+		public Dimension preferredLayoutSize(Container p) {return(tabs.getPreferredSize());}
+		public Dimension minimumLayoutSize(Container p) {return(tabs.getMinimumSize());}
+		public void layoutContainer(Container p) {
+		    Dimension b = launch.getPreferredSize();
+		    launch.setBounds(p.getWidth() - b.width, 0, b.width, b.height);
+		    tabs.setBounds(0, 0, p.getWidth(), p.getHeight());
+		}
+	    });
+	top.setOpaque(false);
+	top.add(launch);	/* first: drawn above the tabs */
+	top.add(tabs);
+	root.add(top, BorderLayout.CENTER);
 	setContentPane(root);
 	status.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 	status.setForeground(SteelLaf.TEXTDIM);

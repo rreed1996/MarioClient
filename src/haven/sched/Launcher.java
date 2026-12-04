@@ -43,6 +43,36 @@ public class Launcher {
 	return(Files.exists(jw) ? jw.toString() : Files.exists(j) ? j.toString() : u.toString());
     }
 
+    /**
+     * Starts the game for playing by hand (owner: Launch button), as
+     * Update.bat does: from a copy, bin\hafen-run.jar, so a rebuild can't
+     * break the running game; output to client.log / client-error.log.
+     * Returns null when started, else why not.
+     */
+    public static String play(SchedData d) {
+	Path dir = clientdir(d);
+	Path built = dir.resolve("bin").resolve("hafen.jar");
+	Path jar = dir.resolve("bin").resolve("hafen-run.jar");
+	if(!Files.exists(built))
+	    return("client not found in " + dir + " (set it under Settings)");
+	try {
+	    Files.copy(built, jar, StandardCopyOption.REPLACE_EXISTING);
+	} catch(IOException e) {
+	    /* In use by a game already open: start another from the same copy. */
+	    if(!Files.exists(jar))
+		jar = built;
+	}
+	try {
+	    ProcessBuilder pb = new ProcessBuilder(java(d), "-Xmx2g", "-Dsun.java2d.uiScale.enabled=false", "-jar", jar.toString()).directory(dir.toFile());
+	    pb.redirectOutput(dir.resolve("client.log").toFile());
+	    pb.redirectError(dir.resolve("client-error.log").toFile());
+	    pb.start();
+	    return(null);
+	} catch(IOException e) {
+	    return("couldn't start the client: " + e.getMessage());
+	}
+    }
+
     public static Result run(SchedData d, SchedData.Schedule s) {
 	SchedData.Account a = d.account(s.account);
 	if(a == null)
