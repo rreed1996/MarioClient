@@ -321,7 +321,12 @@ public class Swill {
      * cistern with room that took nothing means the trough was empty, and
      * nothing is thrown away. Returns the trough (same gob).
      */
-    static Gob empty(BotContext ctx, Areas.Area sa, Area tiles, Gob trough) {
+    public static Gob empty(BotContext ctx, Areas.Area sa, Area tiles, Gob trough) {
+	return(empty(ctx, sa, tiles, trough, false));
+    }
+
+    /** The same; lowq: the lowest-quality cistern with room first (leftover feed swill goes back where it came from, not into a better one). */
+    public static Gob empty(BotContext ctx, Areas.Area sa, Area tiles, Gob trough, boolean lowq) {
 	List<Cistern> cs = survey(ctx, tiles);
 	if(cs.isEmpty())
 	    throw(new IllegalStateException("No cistern in swill area " + sa.name + " to empty the trough into"));
@@ -336,7 +341,10 @@ public class Swill {
 	    if(c.room())
 		room.add(c);
 	}
-	room.sort(Comparator.comparingDouble(c -> c.litres));
+	if(lowq)
+	    room.sort(Comparator.comparingDouble(c -> c.q));
+	else
+	    room.sort(Comparator.comparingDouble(c -> c.litres));
 	for(Cistern c : room) {
 	    ctx.check();
 	    double before = litres.get(c.g);

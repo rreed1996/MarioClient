@@ -131,10 +131,6 @@ public class FeedBot extends Bot {
 	    if(fed)
 		ctx.log("Feed: every consumer trough and coop is full");
 
-	    /* Water for the chicken coops, from the Water source area (owner). */
-	    if(water)
-		water(ctx, consumers);
-
 	    /* 3: compost, only above the threshold, checked every trip. */
 	    for(int trip = 1; fed && (trip <= 30) && !composts.isEmpty(); trip++) {
 		ctx.check();
@@ -154,6 +150,21 @@ public class FeedBot extends Bot {
 		    break;
 		}
 	    }
+
+	    /* Owner: at the end of the swill, what is left in the trough goes
+	     * back into a cistern: the lowest-quality one with room (it came
+	     * from there), so a better cistern isn't watered down. */
+	    Area st2 = ctx.arrive(sa);
+	    Gob tr = trough(ctx);
+	    double[] left2 = (tr == null) ? null : Swill.readtrough(ctx, tr);
+	    if((left2 != null) && (left2[0] >= 1)) {
+		ctx.log("Feed: %.0f l of swill left in the trough; pouring it back into a cistern", left2[0]);
+		Swill.empty(ctx, sa, st2, tr, true);
+	    }
+
+	    /* Water for the chicken coops, from the Water source area (owner). */
+	    if(water)
+		water(ctx, consumers);
 	} finally {
 	    /* Never leave the trough on the character's head. */
 	    Gob t = trough(ctx);
