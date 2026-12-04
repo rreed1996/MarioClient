@@ -313,4 +313,9 @@ The `plants` scan found 22 kinds. In the farming engine already: barley, carrot,
 ## Excess quality seeds feed the bulk fields (owner's idea, 2026-12-04; design in progress, not built)
 - Instead of going to swill (Swill step 7, "quality chest at most half full"), excess quality seeds and produce (whatever replants a tile) are **bled into bulk farming**.
 - A new area role for excess quality seeds/produce. When the bulk `farm` replants a crop and such an area holds that crop's seeds/produce, it takes **all** of it from there first, and plants the rest of the field with the usual bulk seeds/produce (its own harvest, then storage).
-- Open questions: see the conversation of 2026-12-04 (who moves the excess there and when; one area for all crops or per crop; containers or barrels).
+- **Decided (owner, 2026-12-04):**
+  1. Same system as now (quality chest kept at most half full, lowest piles out), but if an area with the excess role lists the item in both Put and Take, the excess goes there instead of to swill; otherwise to swill as before.
+  2. The Put/Take lists decide what each excess area holds (only wheat seeds listed = only wheat seeds there), so one area for everything or one per crop both work.
+  3. Containers only: no stockpiles, no barrels (a barrel averages quality).
+  4. Mixing excess and bulk seeds in one field is fine.
+- **Swill from bulk storage takes the lowest quality first (owner):** newer harvests are better than the oldest in storage, so the worst goes to swill. Today `SwillBot.fromcontainers` goes container by container (nearest first) and takes the lowest within each; to be right across the area it should read all containers first and take from wherever the lowest copies are.
