@@ -27,7 +27,7 @@ import java.util.*;
  * render range.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and
@@ -430,10 +430,30 @@ public class Areas {
     public Area putfor(Locator lc, String item) {
 	List<Area> c = new ArrayList<>();
 	for(Area a : all()) {
-	    if(a.puts(item))
+	    /* Excess quality seed areas are filled only from the quality chests (owner). */
+	    if(a.puts(item) && !a.has(EXCESS, null))
 		c.add(a);
 	}
 	return(nearest(lc, c));
+    }
+
+    /** Role of areas holding excess quality seeds/produce for the bulk fields (owner). */
+    public static final String EXCESS = "excess";
+
+    /** Excess areas for item (role excess, item in both Put and Take), nearest first. */
+    public List<Area> excessfor(Locator lc, String item) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.has(EXCESS, null) && a.puts(item) && a.takes(item))
+		c.add(a);
+	}
+	List<Area> ret = new ArrayList<>();
+	while(!c.isEmpty()) {
+	    Area n = nearest(lc, c);
+	    ret.add(n);
+	    c.remove(n);
+	}
+	return(ret);
     }
 
     /** Nearest area items named item can be fetched from; null if none. */

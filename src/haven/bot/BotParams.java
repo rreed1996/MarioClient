@@ -72,7 +72,7 @@ public class BotParams {
 	bot("fetch", "Fetch items", "Takes an item from the nearest area that lists it under Take.",
 	    text("item", "Item", "", true, "Item name, e.g. seed-carrot"),
 	    number("count", "How many", "", false, "Empty: as many as fit"),
-	    choice("mode", "How", "bulk", "Quality: skip barrels, take the best first", "bulk", "quality"));
+	    choice("mode", "How", "bulk", "Quality: skip barrels, take the area's best first. Best: the area's best from containers, then barrels and piles", "bulk", "quality", "best"));
 	bot("store", "Store in area", "Moves inventory items into the containers of one area.",
 	    area("storage", "Area", null, true, "Where to store"),
 	    text("items", "Only these", "", false, "Item name fragments, comma separated; empty: everything"),

@@ -24,7 +24,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "General storage", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
@@ -36,6 +36,7 @@ public class AreaWindow extends Window {
 	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough; a full trough is carried to a cistern and put back",
 	"Swill consumers: feeding troughs for animals; the feeding bot fills every one below 200 l with swill from the Swill area",
 	"Compost: compost bins; the feeding bot fills them with swill once every consumer trough is full and enough swill is stored",
+	"Excess quality seeds: chests for what the quality seed chests have too much of (items in both its Put and Take lists); the bulk farm replants with it first. Ordinary storing and fetching leave it alone",
     };
 
     private final BotManager mgr;
@@ -349,6 +350,8 @@ public class AreaWindow extends Window {
 	    return("Water source");
 	if(s.equals("consumer"))
 	    return("Swill consumers");
+	if(s.equals("excess"))
+	    return("Excess quality seeds");
 	if(s.equals("compost"))
 	    return("Compost");
 	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));

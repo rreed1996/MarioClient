@@ -42,12 +42,13 @@ public class SwillBot extends Bot {
 		    continue;
 		Area tiles = ctx.arrive(a);
 		Predicate<String> isit = nm -> (nm != null) && nm.toLowerCase().contains(pat.toLowerCase());
-		int have = stock(ctx, tiles, isit, pat);
+		Map<Long, List<double[]>> seen = new HashMap<>();
+		int have = stock(ctx, tiles, isit, pat, seen);
 		int extra = have - keep;
 		ctx.log("Swill: %s holds %d %s, keeps %d%s", a.name, have, short_(pat), keep, (extra > 0) ? (": " + extra + " to swill") : "");
 		if((extra <= 0) || dry)
 		    continue;
-		total += takeout(ctx, a, isit, extra);
+		total += takeout(ctx, a, isit, extra, seen);
 	    }
 	}
 
@@ -76,7 +77,7 @@ public class SwillBot extends Bot {
     }
 
     /** How many of the item the area holds: containers (by units), barrels (the number in their window) and stockpiles. */
-    static int stock(BotContext ctx, Area tiles, Predicate<String> isit, String pat) {
+    static int stock(BotContext ctx, Area tiles, Predicate<String> isit, String pat, Map<Long, List<double[]>> seen) {
 	int n = 0;
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
 	    ctx.check();
@@ -86,10 +87,16 @@ public class SwillBot extends Bot {
 	    if(inv == null)
 		continue;
 	    StoreBot.waitloaded(ctx, inv);
+	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
-		if(isit.test(BotContext.itemname(w)))
+		if(isit.test(BotContext.itemname(w))) {
 		    n += BotContext.units(w);
+		    here.add(new double[] {BotContext.q(w), BotContext.units(w)});
+		}
 	    }
+	    /* What each container holds, for taking the area's lowest quality first. */
+	    if(seen != null)
+		seen.put(c.id, here);
 	    ctx.closewindow(inv);
 	    ctx.sleep(300);
 	}
@@ -207,8 +214,13 @@ public class SwillBot extends Bot {
      * each load to swill (below the minimum quality: to the Dumping zone).
      * Returns how many went.
      */
-    static int takeout(BotContext ctx, Areas.Area a, Predicate<String> isit, int need) {
+    static int takeout(BotContext ctx, Areas.Area a, Predicate<String> isit, int need, Map<Long, List<double[]>> seen) {
 	Predicate<WItem> want = w -> isit.test(BotContext.itemname(w));
+	/* Owner: newer harvests are better than the oldest in storage, so the
+	 * area's lowest quality goes first, wherever it is: from what every
+	 * container was seen to hold, pick the lowest copies across the area
+	 * and note per container how many and up to which quality. */
+	Map<Long, double[]> plan = plan(seen, need, false);
 	int done = 0;
 	for(int load = 0; (load < 100) && (done < need); load++) {
 	    ctx.check();
@@ -217,7 +229,7 @@ public class SwillBot extends Bot {
 	    /* Copies already carried (e.g. some the trough refused) aren't the area's. */
 	    int base = count(ctx, want);
 	    IntSupplier more = () -> left - (count(ctx, want) - base);
-	    fromcontainers(ctx, tiles, want, more);
+	    fromcontainers(ctx, tiles, want, more, plan, false);
 	    if(more.getAsInt() > 0)
 		Barrels.take(ctx, tiles, want, more.getAsInt());
 	    if(more.getAsInt() > 0)
@@ -233,15 +245,76 @@ public class SwillBot extends Bot {
 	return(done);
     }
 
-    /** Moves matching items out of the area's containers, lowest quality first. */
-    static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need) {
+    /**
+     * The area's lowest-quality copies (best: highest) making up need units, from what each
+     * container was seen to hold: per container id, {items to take, highest
+     * quality to take}. A pile bigger than what is still needed is skipped
+     * (it would go below the keep amount). Empty if nothing was seen.
+     */
+    static Map<Long, double[]> plan(Map<Long, List<double[]>> seen, int need) {return(plan(seen, need, false));}
+
+    /** What every container in the area holds of the item: per container id, {quality, units} per item. */
+    static Map<Long, List<double[]>> survey(BotContext ctx, Area tiles, Predicate<WItem> want) {
+	Map<Long, List<double[]>> seen = new HashMap<>();
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
+	    ctx.check();
+	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
+		continue;
+	    Inventory inv = ctx.opencontainer(c, 5000);
+	    if(inv == null)
+		continue;
+	    StoreBot.waitloaded(ctx, inv);
+	    List<double[]> here = new ArrayList<>();
+	    for(WItem w : ctx.items(inv)) {
+		if(want.test(w))
+		    here.add(new double[] {BotContext.q(w), BotContext.units(w)});
+	    }
+	    seen.put(c.id, here);
+	    ctx.closewindow(inv);
+	    ctx.sleep(300);
+	}
+	return(seen);
+    }
+
+    static Map<Long, double[]> plan(Map<Long, List<double[]>> seen, int need, boolean best) {
+	List<double[]> all = new ArrayList<>();	/* {q, units, container id} */
+	for(Map.Entry<Long, List<double[]>> e : seen.entrySet()) {
+	    for(double[] it : e.getValue())
+		all.add(new double[] {it[0], it[1], e.getKey()});
+	}
+	all.sort(best ? Comparator.comparingDouble((double[] x) -> x[0]).reversed() : Comparator.comparingDouble((double[] x) -> x[0]));
+	Map<Long, double[]> plan = new HashMap<>();
+	int left = need;
+	for(double[] it : all) {
+	    if(left <= 0)
+		break;
+	    if(!best && (it[1] > 1) && (it[1] > left))
+		continue;
+	    double[] p = plan.computeIfAbsent((long)it[2], k -> new double[] {0, best ? Double.MAX_VALUE : -Double.MAX_VALUE});
+	    p[0]++;
+	    p[1] = best ? Math.min(p[1], it[0]) : Math.max(p[1], it[0]);
+	    left -= (int)it[1];
+	}
+	return(plan);
+    }
+
+    /**
+     * Moves matching items out of the area's containers, lowest quality
+     * first: with a plan (see plan()), only from the containers in it, up to
+     * its count and quality each; without one (or once it is used up),
+     * nearest container first.
+     */
+    static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, Map<Long, double[]> plan, boolean best) {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
-	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id))));
+	    boolean planned = (plan != null) && plan.values().stream().anyMatch(p -> p[0] > 0);
+	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id))
+					 .and(g -> !planned || ((plan.get(g.id) != null) && (plan.get(g.id)[0] > 0)))));
 	    if(c == null)
 		return;
 	    done.add(c.id);
+	    double[] p = planned ? plan.get(c.id) : null;
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;
 	    Inventory inv = ctx.opencontainer(c, 5000);
@@ -253,16 +326,19 @@ public class SwillBot extends Bot {
 		if(want.test(w))
 		    inside.add(w);
 	    }
-	    inside.sort(Comparator.comparingDouble(BotContext::q));
+	    inside.sort(best ? Comparator.comparingDouble((WItem x) -> BotContext.q(x)).reversed() : Comparator.comparingDouble(BotContext::q));
 	    for(WItem w : inside) {
 		if((need.getAsInt() <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
 		    break;
+		if((p != null) && ((p[0] <= 0) || (best ? (BotContext.q(w) < p[1]) : (BotContext.q(w) > p[1]))))
+		    break;
 		/* A pile bigger than what is left to take would go below the keep amount. */
-		if((BotContext.units(w) > 1) && (BotContext.units(w) > need.getAsInt()))
+		if(!best && (BotContext.units(w) > 1) && (BotContext.units(w) > need.getAsInt()))
 		    continue;
 		int before = ctx.items(ctx.maininv()).size();
 		ctx.transfer(w);
-		ctx.waitfor(() -> ctx.items(ctx.maininv()).size() != before, 2000);
+		if(ctx.waitfor(() -> ctx.items(ctx.maininv()).size() != before, 2000) && (p != null))
+		    p[0]--;
 	    }
 	    ctx.sleep(300);
 	    ctx.closewindow(inv);
@@ -292,13 +368,42 @@ public class SwillBot extends Bot {
     }
 
     /**
+     * Carried items matching what that have an Excess quality seeds area
+     * (role excess, item in its Put and Take lists) go into its chests,
+     * nearest area first (owner: they go to the bulk fields, not swill).
+     */
+    static void toexcess(BotContext ctx, Predicate<WItem> what) {
+	Set<String> names = new LinkedHashSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(what.test(w) && (BotContext.itemname(w) != null))
+		names.add(BotContext.itemname(w));
+	}
+	for(String nm : names) {
+	    Predicate<WItem> it = w -> nm.equals(BotContext.itemname(w));
+	    for(Areas.Area x : ctx.areas.excessfor(ctx.lc, nm)) {
+		ctx.check();
+		if(count(ctx, it) == 0)
+		    break;
+		int n = count(ctx, it);
+		StoreBot.deposit(ctx, ctx.arrive(x), it, StoreBot.DEFCONTAINERS, null);
+		ctx.log("Swill: %d %s to the excess area %s%s", n - count(ctx, it), short_(nm), x.name, (count(ctx, it) > 0) ? " (full)" : "");
+	    }
+	}
+    }
+
+    /**
      * Quality seed chests (owner, like Nurgling): each container more than
      * half full gives its lowest-quality items on the Swill list until it
      * is half full. Returns how many went.
      */
     static int halve(BotContext ctx, Areas.Area a, boolean dry) {
 	SwillList sl = SwillList.get();
-	Predicate<WItem> listed = w -> sl.listed(BotContext.itemname(w));
+	/* Swill-listed, or kept in an Excess quality seeds area (owner: those
+	 * go to the bulk fields instead of swill). */
+	Predicate<WItem> listed = w -> {
+	    String nm = BotContext.itemname(w);
+	    return((nm != null) && (sl.listed(nm) || !ctx.areas.excessfor(ctx.lc, nm).isEmpty()));
+	};
 	int sent = 0;
 	Area tiles = ctx.arrive(a);
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
@@ -343,12 +448,21 @@ public class SwillBot extends Bot {
 		ctx.sleep(300);
 		if(moved == 0) {
 		    if(cand.isEmpty())
-			ctx.log("Swill: nothing in the quality chest at %s is on the Swill list", c.rc);
+			ctx.log("Swill: nothing in the quality chest at %s is on the Swill list or has an Excess quality seeds area", c.rc);
 		    break;
 		}
 		Predicate<WItem> these = w -> names.contains(BotContext.itemname(w));
 		sent += moved;
-		send(ctx, these);
+		toexcess(ctx, these);
+		Predicate<WItem> swillable = w -> these.test(w) && sl.listed(BotContext.itemname(w));
+		if(count(ctx, swillable) > 0)
+		    send(ctx, swillable);
+		/* Neither excess room nor swill: back to the quality chests. */
+		if(count(ctx, these) > 0) {
+		    ctx.log("Swill: %d item(s) had nowhere to go; back to %s", count(ctx, these), a.name);
+		    StoreBot.deposit(ctx, ctx.arrive(a), these, StoreBot.DEFCONTAINERS, null);
+		    break;
+		}
 	    }
 	}
 	return(sent);

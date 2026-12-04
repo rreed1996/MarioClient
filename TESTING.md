@@ -220,3 +220,9 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 
 ## Bee hive and mound bed reach
 - [ ] Options → Custom settings: tick **Show bee hive reach** and **Show mound bed reach**. Each hive gets a yellow patch of tiles and each mound bed a green one, outlined along the tile edges, lying on the ground on slopes too. Untick: they go away.
+
+## Excess quality seeds and best-first fetching
+- [ ] Bots → Areas: make an area with chests, role **Excess quality seeds**, the seed in both Put and Take. Run Swill with your quality seed area: the quality chest's excess above half full goes into the excess chests ("N seed-… to the excess area …"), not to swill; items without an excess area go to swill as before.
+- [ ] `deposit` never puts bulk harvest into the excess area; `fetch` never takes from it.
+- [ ] Bulk `farm` on that crop: it stores the carried seeds, takes the excess ("N excess quality … taken"), plants with it, and gets the rest from bulk storage, best quality first ("no more there; the rest comes from bulk storage").
+- [ ] With seeds in several chests of a storage area, the farm's fetch takes the highest-quality ones wherever they are; the swill bot takes the lowest-quality ones wherever they are.

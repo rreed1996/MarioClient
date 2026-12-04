@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.function.*;
 
 /**
- * fetch item=NAME count=N mode=bulk|quality
+ * fetch item=NAME count=N mode=bulk|quality|best
  *
  * Fetches an item into the main inventory from the nearest area whose
  * "Take" list includes it (or, if none does, the nearest area that stores
@@ -15,7 +15,9 @@ import java.util.function.*;
  * count of them or the inventory is full. Without count (or count=0) it
  * takes as many as fit. NAME is part of the item's name or resource,
  * e.g. "flax" or "seed-flax". mode=quality skips barrels (their contents
- * are averaged) and takes the highest-quality items from containers first.
+ * are averaged) and takes the highest-quality items from containers first
+ * (the area's best, read from every container); mode=best does the same
+ * and then uses barrels and stockpiles for the rest (the bulk farm).
  */
 public class FetchBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
@@ -24,6 +26,7 @@ public class FetchBot extends Bot {
 	    throw(new IllegalArgumentException("fetch needs item=NAME"));
 	int count = Integer.parseInt(arg(args, "count", "0"));
 	boolean quality = arg(args, "mode", "bulk").equalsIgnoreCase("quality");
+	boolean best = arg(args, "mode", "bulk").equalsIgnoreCase("best");
 
 	/* The nearest area that lists the item to take. */
 	Areas.Area from = null;
@@ -39,6 +42,8 @@ public class FetchBot extends Bot {
 	 * (Put): owner, e.g. farming fetches its seed crop from storage. */
 	for(int pass = 0; (pass < 2) && (from == null); pass++) {
 	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has(Areas.EXCESS, null))
+		    continue;	/* Used only by the bulk farm (FarmBot.fromexcess). */
 		for(String e : (pass == 0) ? a.take : a.put) {
 		    String p = Areas.itempat(e).toLowerCase();
 		    if(p.isEmpty() || !(p.contains(q) || q.contains(p.substring(p.lastIndexOf('/') + 1))))
@@ -68,10 +73,19 @@ public class FetchBot extends Bot {
 	IntSupplier need = () -> (count > 0) ? (count - (n(ctx, want) - start)) : Integer.MAX_VALUE;
 
 	/* Barrels average the quality of everything in them, so quality mode leaves them alone. */
-	if(!quality && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
+	if(!quality && !best && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
 	    Barrels.take(ctx, tiles, want, (count > 0) ? need.getAsInt() : 0);
-	if(need.getAsInt() > 0)
-	    fromcontainers(ctx, tiles, want, need, quality);
+	if((quality || best) && (need.getAsInt() > 0)) {
+	    /* The area's best copies, wherever they are (owner): every
+	     * container is read first, then the best are taken. */
+	    Map<Long, List<double[]>> seen = SwillBot.survey(ctx, tiles, want);
+	    SwillBot.fromcontainers(ctx, tiles, want, need, SwillBot.plan(seen, (count > 0) ? need.getAsInt() : Integer.MAX_VALUE, true), true);
+	} else if(need.getAsInt() > 0) {
+	    fromcontainers(ctx, tiles, want, need, false);
+	}
+	/* best: barrels after the containers (bulk seeds are often kept there). */
+	if(best && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
+	    Barrels.take(ctx, tiles, want, (count > 0) ? need.getAsInt() : 0);
 	if(need.getAsInt() > 0)
 	    frompiles(ctx, tiles, wantname, need);
 

@@ -3,6 +3,7 @@ package haven.bot.scripts;
 import haven.*;
 import haven.bot.*;
 import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * farm area=NAME crop=NAME mode=bulk harvest=any|seeds|produce replant=any|seeds|produce item=RES
@@ -238,6 +239,9 @@ public class FarmBot extends Bot {
 	}
 
 	int planted = 0;
+	/* Excess quality seeds/produce (owner): used up before the bulk ones.
+	 * Items whose excess areas are empty (or that have none) are listed here. */
+	Set<String> noexcess = new HashSet<>();
 	for(int trip = 1; trip <= 50; trip++) {
 	    ctx.check();
 	    tiles = ctx.arrive(area);
@@ -254,12 +258,15 @@ public class FarmBot extends Bot {
 	    Seed use = null;
 	    for(Seed s : order) {
 		Set<String> si = Collections.singleton(s.item);
-		int have = count(ctx, si), need = free * s.per;
+		int need = free * s.per;
+		if(!noexcess.contains(s.item) && !fromexcess(ctx, s.item, need))
+		    noexcess.add(s.item);
+		int have = count(ctx, si);
 		if(have < need) {
 		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(s.item), need - have);
 		    /* Not fatal: plant what there is, or try the next item. */
 		    try {
-			for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + s.item + " count=" + (need - have)))
+			for(BotManager.Step st : ctx.mgr().parsejob("fetch item=" + s.item + " count=" + (need - have) + " mode=best"))
 			    ctx.mgr().runstep(st);
 		    } catch(BotContext.Stopped e) {
 			throw(e);
@@ -623,6 +630,38 @@ public class FarmBot extends Bot {
 		n += BotContext.units(w);
 	}
 	return(n);
+    }
+
+    /**
+     * Owner: excess quality seeds/produce (areas with the excess role that
+     * list the item under Put and Take) are planted before the bulk ones.
+     * The carried bulk copies go back to storage first, then up to need are
+     * taken from the excess areas, nearest first. Returns false once the
+     * excess areas have no more of it (or there are none).
+     */
+    static boolean fromexcess(BotContext ctx, String item, int need) throws Exception {
+	List<Areas.Area> xs = ctx.areas.excessfor(ctx.lc, item);
+	if(xs.isEmpty())
+	    return(false);
+	Set<String> si = Collections.singleton(item);
+	Predicate<WItem> want = w -> item.equals(BotContext.itemname(w));
+	/* Only excess in the inventory: bulk copies carried (the harvest) go back. */
+	if(count(ctx, si) > 0) {
+	    ctx.note("Storing the carried %s, to plant with excess quality ones first", short_(item));
+	    store(ctx, si);
+	}
+	int base = count(ctx, si);
+	for(Areas.Area x : xs) {
+	    ctx.check();
+	    if((count(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0))
+		break;
+	    ctx.note("Taking excess quality %s from %s", short_(item), x.name);
+	    FetchBot.fromcontainers(ctx, ctx.arrive(x), want, () -> need - count(ctx, si), true);
+	}
+	int got = count(ctx, si) - base;
+	ctx.log("Farm: %d excess quality %s taken%s", got, short_(item), (count(ctx, si) < need) && (ctx.freeslots(ctx.maininv()) > 0) ? " (no more there; the rest comes from bulk storage)" : "");
+	/* Room left and still short: the excess areas are empty. */
+	return((count(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0));
     }
 
     /** Stores just these items in their areas (deposit only=...). */
