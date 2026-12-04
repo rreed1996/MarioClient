@@ -438,9 +438,10 @@ public class FarmBot extends Bot {
 		ctx.waitfor(() -> !ctx.holding(), 3000);
 		ctx.note("No room for %s: dropped it again, storing first", short_(BotContext.resname(g)));
 		int free = ctx.freeslots(ctx.maininv());
-		storepicked(ctx, names, keepseeds);
-		if(keepseeds && (ctx.freeslots(ctx.maininv()) <= free))
-		    store(ctx, names);	/* Still no room: the seeds go too. */
+		/* Owner: every storage trip takes the seeds too, so there is room
+		 * for the big items (pumpkins, melons); replanting fetches seeds
+		 * back from storage as needed. */
+		store(ctx, names);
 		if(ctx.freeslots(ctx.maininv()) <= free) {
 		    ctx.log("Farm: storing made no room; leaving the rest on the ground");
 		    break;
