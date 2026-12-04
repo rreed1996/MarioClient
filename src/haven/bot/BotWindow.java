@@ -58,7 +58,7 @@ public class BotWindow extends Window {
 		    } catch(Exception e) {
 			mgr.gui.ui.msg("Could not copy the log; it is in .haven-bot\\botlog.txt");
 		    }
-		}), W - bw, y).settip("Copy the recent bot log (last 200 lines) to the clipboard");
+		}), W - bw, y).settip("Copy the recent bot log (last 1000 lines) to the clipboard");
 	y += UI.scale(28);
 
 	add(new Label("Run a job:"), 0, y);
