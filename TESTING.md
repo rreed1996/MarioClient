@@ -184,7 +184,7 @@ Set up: Options → Custom settings → **Swill list** (drop items; click one fo
 - [ ] It takes the surplus out (containers lowest quality first, then barrels, then piles), carries it to the trough and pours it in with Shift+Ctrl (all of a kind at once).
 - [x] Barrels: every barrel with something in it is opened, and its window decides what it holds and how much (log: "Barrel at …: <window text> -> 500 Flax Seed" or "-> not Flax Seed"); all matching barrels are added up. Works best with items dropped into the Put list (the game's item name is known), not typed.
 - [ ] After every trip (and when the trough is full): it opens each cistern (log: "cisterns in …: 1050 l q547.9, …"), lifts the trough, right-clicks the cistern with the most room, puts the trough back where it was facing the same way, and reopens that cistern (log: "emptied the trough into the cistern at … (1050 l -> 1180 l)").
-- [ ] Every cistern full: it presses Empty on the lowest-quality one and pours there.
+- [ ] Every cistern full: if the trough's swill is worse than the worst cistern's, it presses the trough's Empty (log: "the trough's swill (… q…) is worse than the worst cistern"); otherwise it presses Empty on the lowest-quality cistern and pours there.
 - [ ] Quality seed areas (setting): a chest more than half full gives its lowest-quality seeds until it is half full.
 - [ ] Items below their Swill-list minimum quality go to the Dumping zone, not the trough.
 - [ ] `deposit` (and the farm bots' storing): a Swill-list item that doesn't fit its area goes to the trough, before Overflow.

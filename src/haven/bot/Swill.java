@@ -176,24 +176,54 @@ public class Swill {
 	return(ret);
     }
 
+    /** Window titles (owner's window log). */
+    static final String CISTERNWND = "Cistern", TROUGHWND = "Food trough";
+
     private static Window opencistern(BotContext ctx, Gob c) {
+	return(openwnd(ctx, c, CISTERNWND));
+    }
+
+    /** Right-clicks g and returns its window titled cap once its text has arrived, or null. */
+    private static Window openwnd(BotContext ctx, Gob g, String cap) {
 	if(ctx.holding())
 	    ctx.putback();
-	if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
+	if(!ctx.approach(g, 1.5 * MCache.tilesz.x))
 	    return(null);
-	ctx.rclick(c);
-	if(!ctx.waitfor(() -> ctx.window("Cistern") != null, 5000))
+	ctx.rclick(g);
+	if(!ctx.waitfor(() -> ctx.window(cap) != null, 5000))
 	    return(null);
-	Window w = ctx.window("Cistern");
+	Window w = ctx.window(cap);
 	/* Let its text arrive. */
 	ctx.waitfor(() -> !ctx.texts(w).isEmpty(), 1500);
 	ctx.sleep(200);
 	return(w);
     }
 
+    /** The trough's {litres, quality} from its window, or null if it won't open. */
+    static double[] readtrough(BotContext ctx, Gob trough) {
+	Window w = openwnd(ctx, trough, TROUGHWND);
+	if(w == null)
+	    return(null);
+	double[] lq = readcistern(ctx.texts(w));
+	if(lq[1] < 0)
+	    lq[1] = ctx.quality(w);
+	ctx.closewindow(w);
+	ctx.sleep(300);
+	return(lq);
+    }
+
     /** Presses Empty on cistern c (owner: the swill disappears). */
     static boolean emptycistern(BotContext ctx, Gob c) {
-	Window w = opencistern(ctx, c);
+	return(emptywindow(ctx, c, CISTERNWND));
+    }
+
+    /**
+     * Presses the Empty button in g's window (a cistern, or the trough when
+     * its swill is the worst; owner), answers a confirmation if one comes,
+     * and checks by reopening that it holds nothing now.
+     */
+    static boolean emptywindow(BotContext ctx, Gob g, String cap) {
+	Window w = openwnd(ctx, g, cap);
 	if(w == null)
 	    return(false);
 	Button b = ctx.waitfor(() -> ctx.button(w, "Empty") != null, 2000) ? ctx.button(w, "Empty") : null;
@@ -208,7 +238,7 @@ public class Swill {
 	    Window cw = null;
 	    synchronized(ctx.ui) {
 		for(Window x : ctx.gui.children(Window.class)) {
-		    if((x != w) && x.visible() && (ctx.button(x, y) != null))
+		    if((x != w) && x.visible() && (ctx.button(x, y) != null) && !cap.equals(x.cap))
 			cw = x;
 		}
 	    }
@@ -221,13 +251,13 @@ public class Swill {
 	}
 	ctx.closewindow(w);
 	ctx.sleep(300);
-	Window again = opencistern(ctx, c);
+	Window again = openwnd(ctx, g, cap);
 	if(again == null)
 	    return(true);
 	double l = readcistern(ctx.texts(again))[0];
 	ctx.closewindow(again);
 	ctx.sleep(300);
-	return(l < CISTERNFULL - 0.5);
+	return(l < 0.5);
     }
 
     /** Lifts the trough (Nurgling: the carry action, then a click on it). */
@@ -308,6 +338,15 @@ public class Swill {
 	for(Cistern c : cs) {
 	    if((worst == null) || (c.q < worst.q))
 		worst = c;
+	}
+	/* Owner: if the trough's swill is worse than the worst cistern's,
+	 * throw the trough's away instead (its own Empty button). */
+	double[] tr = readtrough(ctx, trough);
+	if((tr != null) && (tr[1] >= 0) && (worst.q >= 0) && (tr[1] < worst.q)) {
+	    ctx.log("Swill: every cistern is full and the trough's swill (%.0f l q%.1f) is worse than the worst cistern (%s): emptying the trough", tr[0], tr[1], worst);
+	    if(!emptywindow(ctx, trough, TROUGHWND))
+		throw(new IllegalStateException("Every cistern in " + sa.name + " is full and the trough couldn't be emptied"));
+	    return(trough);
 	}
 	ctx.log("Swill: every cistern is full; emptying the one with the lowest quality (%s)", worst);
 	if(!emptycistern(ctx, worst.g))
