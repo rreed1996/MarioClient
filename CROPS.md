@@ -208,3 +208,5 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - The window shows the contents, e.g. "1050.46 l of Swill", and their quality ("Quality: 547.9"; swill has a quality of its own).
 - It has an **Empty** button, which throws the contents away (owner).
 - A cistern is **full at 2000 l** (owner). So: room = 2000 - the litres shown.
+12. **Amount over quality (owner):** having enough swill matters more than its quality, so the trough's swill is never thrown away; only the lowest-quality cistern is emptied when all are full (6).
+13. **Quality cut-off on the Swill list (owner):** low-quality feed lowers the quality of the animals that eat it. For example, watermelons are only q100 while the owner's pumpkins are q600, so watermelon surplus never goes to swill; its seeds and produce are dumped instead. Each Swill-list entry can carry a minimum quality, like the Dump list's cut-off: copies below it don't go to swill but are handled like dump-list surplus (dropped in the Dumping zone). A crop left off the Swill list entirely and put on the Dump list (watermelon) is never swilled.
