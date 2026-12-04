@@ -431,17 +431,16 @@ public class FarmBot extends Bot {
 		continue;
 	    }
 	    Map<String, Integer> before = counts(ctx);
-	    /* Shift+right-click picks up every nearby item of the kind at once
-	     * (owner's recording: lettuce heads came in 3+1+1 from single
-	     * clicks); let the game go on until the inventory stops changing. */
-	    ctx.clickgob(g, 3, UI.MOD_SHIFT);
+	    /* One at a time, nearest first (owner: Shift+right-click picks up
+	     * the nearby ones of the kind, but on a large field it stops
+	     * short of the farther items; one by one never misses any). */
+	    ctx.rclick(g);
 	    long id = g.id;
 	    if(!ctx.waitfor(() -> ctx.gobs(x -> x.id == id).isEmpty(), 4000)) {
 		skip.add(id);
 		continue;
 	    }
-	    ctx.sleep(300);
-	    ctx.waitquiet(800, 15000);
+	    ctx.sleep(200);
 	    /* A big item with no room went to the cursor: put it in, or store first. */
 	    if(ctx.holding() && !ctx.putback()) {
 		ctx.log("Farm: no room for %s; it is on the cursor", short_(BotContext.resname(g)));
