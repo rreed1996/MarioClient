@@ -93,6 +93,14 @@ Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put li
 - [ ] Pipeweed (not yet: no ripe pipeweed): it picks up the fresh tobacco leaves (gfx/terobjs/items/tobacco-fresh) it dropped.
 - [ ] A new fibre or straw pile placed with the character standing clear of it (or, if the game refuses the spot, the ghost cancelled and the item put back, no hang). Not yet seen: so far the fibres fitted in existing piles.
 
+## Farming: the crops added on 2026-12-03 (bulk)
+- [ ] Green kale, poppy: like flax; the kale / poppy flowers (and any pods) on the ground picked up and stored.
+- [ ] Radish: seeds and radishes into the inventory; radishes stored, seeds replanted 5 a tile ("Radish gives …seed…").
+- [ ] Beetroot: like the onions (1 a tile), leaves picked up afterwards.
+- [ ] Lettuce: after the harvest it picks up every head, Splits each one in the inventory (seeds and leaves), stores the leaves, replants with the seeds.
+- [ ] Watermelon: picks up the melons (2x2), Slices each (3 slices and seeds), stores the slices, replants with the seeds.
+- [ ] Pumpkin: picks up each pumpkin (3x3; stores first when no 3x3 space is left), Slices it (8 slices and seeds), stores the slices, replants with the seeds.
+
 ## Farming: carrots, turnips, leeks (bulk)
 Right-click Farming → Farm a field for the settings: **Harvest at** (any / seeds / produce) and **Replant with** (any / seeds / produce).
 - [ ] Harvest at "seeds" harvests only plants at the seed stage (carrots 3, turnips 1, leeks 2); "produce" only at the produce stage; "any" both. Plants in between are left.

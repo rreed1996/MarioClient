@@ -54,8 +54,10 @@ public class QualityFarmBot extends Bot {
 	}
 	if(crop == null)
 	    throw(new IllegalArgumentException("Which crop? Give crop= or the field a Crop role with the crop's name"));
+	if(crop.proc != null)
+	    throw(new IllegalArgumentException(crop.title + "'s seeds come from opening what lies on the ground (" + crop.proc + "); quality farming isn't written for that yet"));
 	if(!crop.group.equals(Crops.SEEDS))
-	    throw(new IllegalArgumentException("Quality farming is only for wheat, barley, millet, flax, hemp and pipeweed so far; " + crop.title + " isn't one of them"));
+	    throw(new IllegalArgumentException("Quality farming is only for wheat, barley, millet, flax, hemp, pipeweed, green kale, poppy and radish so far; " + crop.title + " isn't one of them"));
 	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
 	String seed = Crops.item(crop);
 	ctx.log("Quality farm: %s in %s, seeds kept in %s", crop.title, field.name, seeds.name);

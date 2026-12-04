@@ -1,5 +1,6 @@
 package haven.bot;
 
+import haven.Coord;
 import java.util.*;
 
 /**
@@ -34,6 +35,21 @@ public class Crops {
 	Crop(String group, String title, String plant, int stage) {
 	    this(group, title, plant, stage, -1, 1, null);
 	}
+	/**
+	 * Ground items that must be opened in the inventory to get the seeds
+	 * (owner): their menu option ("Split" for a head of lettuce, "Slice"
+	 * for a watermelon or pumpkin), and their size in squares. Null if none.
+	 */
+	public String proc = null;
+	public Coord procsz = Coord.of(1, 1);
+	/** Pick up (and open) the ground items before replanting: the seeds come from them. */
+	public boolean collectfirst = false;
+
+	Crop process(String option, int w, int h, boolean first) {
+	    proc = option; procsz = Coord.of(w, h); collectfirst = first;
+	    return(this);
+	}
+
 	public String gob() {return("gfx/terobjs/plants/" + plant);}
 	/** Items it takes to plant one tile with seeds (true) or its produce. */
 	public int pertile(boolean seed) {return(seed ? 5 : 1);}
@@ -66,6 +82,14 @@ public class Crops {
 	new Crop(SEEDS, "Flax", "flax", 3, 5, "flaxfibre"),
 	new Crop(SEEDS, "Hemp", "hemp", 4, 5, "hemp"),
 	new Crop(SEEDS, "Pipeweed", "pipeweed", 4, 5, "tobacco-fresh"),
+	/* Owner, 2026-12-03 (CROPS.md "Owner's harvest notes"). */
+	new Crop(SEEDS, "Green Kale", "greenkale", 4, 5, "kale"),
+	new Crop(SEEDS, "Poppy", "poppy", 4, 5, "poppy"),	/* flowers, and now and then a pod */
+	new Crop(SEEDS, "Radish", "radish", 4, 5, null),	/* seeds and radishes into the inventory; only seeds replant */
+	new Crop(SEEDS, "Lettuce", "lettuce", 4, 5, "lettuce").process("Split", 2, 1, true),
+	new Crop(SEEDS, "Watermelon", "watermelon", 4, 5, "watermelon").process("Slice", 2, 2, true),
+	new Crop(SEEDS, "Pumpkin", "pumpkin", 4, 5, "pumpkin").process("Slice", 3, 3, true),
+	new Crop(PRODUCE, "Beetroot", "beet", 3, 1, "beet"),	/* leaves on the ground */
 	new Crop(MULTI, "Carrot", "carrot", 4, 3, 1, null),
 	new Crop(MULTI, "Turnip", "turnip", 3, 1, 1, null),
 	new Crop(MULTI, "Leek", "leek", 4, 2, 1, null));

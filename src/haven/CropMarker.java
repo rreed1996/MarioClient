@@ -31,6 +31,7 @@ public class CropMarker extends Sprite implements PView.Render2D {
 	    {"poppy", 4, -1}, {"pipeweed", 4, -1}, {"stringgrass", 3, -1}, {"wildbrassica", 3, -1},
 	    {"wildonion", 3, -1}, {"tuber", 3, -1}, {"wildflower", 3, -1}, {"wine", 6, -1}, {"hops", 6, -1},
 	    {"pepper", 6, -1}, {"pea", 4, -1}, {"cucumber", 4, -1}, {"wildgourd", 4, -1}, {"gourd", 3, -1},
+	    {"radish", 4, -1}, {"watermelon", 4, -1},	/* owner, 2026-12-03 */
 	};
 	for(Object[] r : t)
 	    STAGES.put((String)r[0], new int[] {(Integer)r[1], (Integer)r[2]});

@@ -153,6 +153,10 @@ public class FarmBot extends Bot {
 		    continue;
 		got.add(e.getKey());
 		boolean seed = multi ? e.getKey().contains("seed") : seedmain;
+		/* Seed crops: only the seeds are what is replanted. A radish
+		 * harvest also gives radishes (owner); those are just stored. */
+		if(seedmain && !e.getKey().contains("seed"))
+		    continue;
 		if(!confirmed.contains(seed)) {
 		    confirmed.add(seed);
 		    String was = items.get(seed);
@@ -198,6 +202,14 @@ public class FarmBot extends Bot {
 	 * Never harvested (e.g. a freshly plowed, empty field; owner): the item
 	 * comes from the areas' Put/Take lists by the crop's name.
 	 */
+	/* Lettuce, watermelon, pumpkin (owner): the seeds come from what lies
+	 * on the ground, opened in the inventory, so pick that up first. */
+	if(crop.collectfirst && (crop.ground != null)) {
+	    collect(ctx, area, crop, true);
+	    String s = Crops.item(crop, true);
+	    if(s != null)
+		items.put(true, s);
+	}
 	List<Seed> order = new ArrayList<>();
 	for(boolean seed : multi ? new boolean[] {true, false} : new boolean[] {seedmain}) {
 	    if(multi && (rmode.equals("seeds") != seed) && !rmode.equals("any"))
@@ -305,7 +317,7 @@ public class FarmBot extends Bot {
 	 * and stored last (owner: valuable, either order works), once the
 	 * seeds kept for replanting are planted or stored: before that the
 	 * inventory was too full to pick anything up. */
-	if(crop.ground != null)
+	if((crop.ground != null) && !crop.collectfirst)
 	    collect(ctx, area, crop);
     }
 
@@ -378,19 +390,35 @@ public class FarmBot extends Bot {
      * stores them, in trips at 5 free squares like the harvest.
      */
     static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
-	Set<String> names = new LinkedHashSet<>();
+	collect(ctx, area, crop, false);
+    }
+
+    /**
+     * Picks up the items the harvest dropped on the ground in the field
+     * (straw, fibres...; owner: valuable, hours before they despawn) and
+     * stores them, in trips at 5 free squares like the harvest. Crops whose
+     * ground item must be opened for its seeds (owner: Split a head of
+     * lettuce; Slice a watermelon or pumpkin) have each one opened as soon
+     * as it is picked up, and the seeds it gives are learned. keepseeds:
+     * seeds stay in the inventory for replanting (stored only when the
+     * inventory is still full after storing the rest).
+     */
+    static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds) throws Exception {
+	Set<String> names = new LinkedHashSet<>(), picked = new LinkedHashSet<>(), noproc = new HashSet<>();
 	Set<Long> skip = new HashSet<>();
-	int picked = 0;
+	int n = 0;
 	for(int i = 0; i < 5000; i++) {
 	    ctx.check();
 	    Area t = ctx.arrive(area);
 	    List<Gob> items = ctx.gobs(BotContext.inarea(t).and(g -> !skip.contains(g.id) && ground(g, crop)));
 	    if(items.isEmpty())
 		break;
-	    if(ctx.freeslots(ctx.maininv()) <= RESERVE) {
+	    if(noroom(ctx, crop)) {
 		ctx.note("Inventory nearly full: storing what was picked up");
-		store(ctx, names);
-		if(ctx.freeslots(ctx.maininv()) <= RESERVE) {
+		storepicked(ctx, names, keepseeds);
+		if(noroom(ctx, crop) && keepseeds)
+		    store(ctx, names);
+		if(noroom(ctx, crop)) {
 		    ctx.log("Farm: the inventory is still full after storing; leaving the rest on the ground");
 		    break;
 		}
@@ -410,16 +438,93 @@ public class FarmBot extends Bot {
 		continue;
 	    }
 	    ctx.sleep(200);
-	    picked++;
+	    /* A big item with no room went to the cursor: put it in, or store first. */
+	    if(ctx.holding() && !ctx.putback()) {
+		ctx.log("Farm: no room for %s; it is on the cursor", short_(BotContext.resname(g)));
+		break;
+	    }
+	    n++;
 	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
-		if(e.getValue() > before.getOrDefault(e.getKey(), 0))
+		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
 		    names.add(e.getKey());
+		    picked.add(e.getKey());
+		}
+	    }
+	    if(crop.proc != null)
+		names.addAll(process(ctx, crop, picked, noproc));
+	}
+	if(n > 0)
+	    ctx.log("Farm: picked up %d item(s) from the field (%s)", n, String.join(", ", shorts(names)));
+	if(crop.proc != null)
+	    names.addAll(process(ctx, crop, picked, noproc));
+	storepicked(ctx, names, keepseeds);
+    }
+
+    /** No room to pick up another: 5 free squares or fewer, or no space the size of the crop's ground item. */
+    private static boolean noroom(BotContext ctx, Crops.Crop crop) {
+	Inventory inv = ctx.maininv();
+	if(ctx.freeslots(inv) <= RESERVE)
+	    return(true);
+	return((crop.proc != null) && (ctx.fitcount(inv, crop.procsz) < 1));
+    }
+
+    /** Stores what was picked up (and what opening it gave); seeds stay when keepseeds. */
+    private static void storepicked(BotContext ctx, Set<String> names, boolean keepseeds) throws Exception {
+	Set<String> s = new LinkedHashSet<>();
+	for(String nm : names) {
+	    if(!(keepseeds && nm.contains("seed")))
+		s.add(nm);
+	}
+	if(!s.isEmpty() && (count(ctx, s) > 0))
+	    store(ctx, s);
+    }
+
+    /**
+     * Opens every picked-up item that offers the crop's option ("Split",
+     * "Slice") in its menu, one by one. Items whose menu lacks it (a slice,
+     * the seeds) are remembered in noproc and left alone. Returns what the
+     * opening gave; seeds among it are learned as the crop's seeds.
+     */
+    private static Set<String> process(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc) {
+	Set<String> got = new LinkedHashSet<>();
+	for(int i = 0; i < 100; i++) {
+	    ctx.check();
+	    WItem w = null;
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		String nm = BotContext.itemname(o);
+		if((nm != null) && picked.contains(nm) && !noproc.contains(nm) && !nm.contains("seed")) {
+		    w = o;
+		    break;
+		}
+	    }
+	    if(w == null)
+		break;
+	    String nm = BotContext.itemname(w);
+	    Map<String, Integer> before = counts(ctx);
+	    ctx.iact(w);
+	    if(!ctx.choose(crop.proc, 2500)) {
+		noproc.add(nm);
+		continue;
+	    }
+	    final GItem gi = w.item;
+	    ctx.waitfor(() -> {
+		    for(WItem o : ctx.items(ctx.maininv()))
+			if(o.item == gi) return(false);
+		    return(true);
+		}, 6000);
+	    ctx.sleep(400);
+	    ctx.note("%s: %s", crop.proc, short_(nm));
+	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
+		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
+		    got.add(e.getKey());
+		    if(e.getKey().contains("seed") && !e.getKey().equals(Crops.item(crop, true))) {
+			ctx.log("Farm: %s gives %s (remembered)", crop.title, e.getKey());
+			Crops.learnitem(crop, true, e.getKey());
+		    }
+		}
 	    }
 	}
-	if(picked > 0)
-	    ctx.log("Farm: picked up %d item(s) from the field (%s)", picked, String.join(", ", shorts(names)));
-	if(!names.isEmpty() && (count(ctx, names) > 0))
-	    store(ctx, names);
+	return(got);
     }
 
     /** Is g an item the crop's harvest dropped on the ground? */
