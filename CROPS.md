@@ -217,3 +217,4 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 **From the owner's window log (2026-12-03):**
 - Cistern window "Cistern": a `TipLabel` part shows "1250.46 l of Swill" and "Quality"; the number itself is item info (read like an item's quality). Button: Empty.
 - Trough window "Food trough": the same kind of part, e.g. "4.00 l of Swill" and "Quality"; it also has an **Empty** button. Bots never press the trough's Empty.
+16. **Full cisterns, worse trough (owner):** the trough can be emptied too (its Empty button). When every cistern is full and the trough's swill is of lower quality than the worst cistern, empty the trough instead of a cistern. Otherwise empty the worst cistern and pour, as before. (Revises 12: the trough's swill may be thrown away in this one case.)
