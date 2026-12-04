@@ -66,7 +66,7 @@ public class DiscordHub {
     private Thread watcher = null;
 
     /* The channels it makes in a "Haven" category (owner): setting key, channel name. */
-    private static final String[][] CHANNELS = {{"notify", "scheduler-notifications"}, {"commands", "commands"}, {"info", "information"}};
+    private static final String[][] CHANNELS = {{"notify", "scheduler-notifications"}, {"commands", "commands"}, {"info", "information"}, {"videos", "run-videos"}};
     public static final String CATEGORY = "Haven";
 
     /**
@@ -199,6 +199,57 @@ public class DiscordHub {
 	if((r.file != null) && !r.file.isEmpty())
 	    png = SchedData.dir().resolve("runs").resolve(r.file.replaceFirst("\\.txt$", "") + ".png");
 	postfile("notify", text, png);
+	if((r.file != null) && !r.file.isEmpty()) {
+	    Path result = SchedData.dir().resolve("runs").resolve(r.file);
+	    String title = String.format("#%d %s, %s", s.id, s.job, DF.format(new Date(start)));
+	    String head = String.format("%s %s (%s / %s), %s. Reply in the thread with what you see (e.g. \"1:20 it walked past the chest\"); I keep the replies with the run.",
+					r.ok ? "✅" : "❌", title, s.account, s.chr, duration(end - start));
+	    new Thread(() -> video(result, title, head), "Run video").start();
+	}
+    }
+
+    /*
+     * Run videos (owner): made from the run's frames, posted in #run-videos
+     * with a thread under it; the owner's replies in that thread are saved
+     * beside the run (run-....comments.txt) for Claude to read with the log
+     * and frames. threads.txt maps each thread to its run.
+     */
+    private void video(Path result, String title, String head) {
+	if(!Files.isDirectory(Video.frames(result)))
+	    return;	/* Not recorded. */
+	Path mp4 = Video.make(data, result);
+	Discord d = dc;
+	if((d == null) || !enabled())
+	    return;
+	if(mp4 == null) {
+	    post("videos", head + "\n(No video: " + ((Video.ffmpeg(data) == null) ? "ffmpeg isn't installed" : "making it failed, see runs\\ffmpeg-log.txt") + ")");
+	    return;
+	}
+	String mid = d.postid(chan("videos"), head, mp4);
+	if(mid == null)
+	    return;
+	try {
+	    Object th = d.api("POST", "/channels/" + chan("videos") + "/messages/" + mid + "/threads",
+			      Json.map("name", title.length() > 95 ? title.substring(0, 95) : title, "auto_archive_duration", 10080));
+	    String tid = Json.str(Json.obj(th).get("id"));
+	    String ln = tid + "\t" + result.getFileName() + "\n";
+	    Files.write(SchedData.dir().resolve("threads.txt"), ln.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+	} catch(Exception e) {
+	    System.err.println("Discord: no thread for the video: " + e.getMessage());
+	}
+    }
+
+    /** The run file a video thread belongs to, or null. */
+    private static String threadrun(String channel) {
+	try {
+	    for(String ln : Files.readAllLines(SchedData.dir().resolve("threads.txt"), StandardCharsets.UTF_8)) {
+		String[] p = ln.split("\t");
+		if((p.length >= 2) && p[0].equals(channel))
+		    return(p[1]);
+	    }
+	} catch(Exception e) {
+	}
+	return(null);
     }
 
     public static String duration(long ms) {
@@ -300,7 +351,20 @@ public class DiscordHub {
     /* ---------------------------------------------------------------- */
 
     private void onmsg(Discord.Msg m) {
-	if(m.bot || (m.content == null) || !m.content.startsWith("!"))
+	if(m.bot || (m.content == null))
+	    return;
+	/* A reply in a run video's thread: kept with the run. */
+	String run = threadrun(m.channel);
+	if(run != null) {
+	    try {
+		Path f = SchedData.dir().resolve("runs").resolve(run.replaceFirst("\\.txt$", "") + ".comments.txt");
+		String ln = String.format("%s %s: %s\n", m.time, m.authorname, m.content);
+		Files.write(f, ln.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+	    } catch(Exception e) {
+	    }
+	    return;
+	}
+	if(!m.content.startsWith("!"))
 	    return;
 	if(!m.channel.equals(chan("commands")))
 	    return;

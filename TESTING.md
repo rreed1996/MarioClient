@@ -245,3 +245,4 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] Someone else typing a command: "Only the owner's account can give commands."
 - [ ] `!update`: "Updating…", then "✅ Updated abc -> def: …" (or "Already up to date; rebuilt"), "Restarting the Scheduler…", and after a few seconds "Scheduler restarted after `!update`. Build: …". `!version` shows the same build. During a run it waits for the run to end. A broken build: "❌ Update failed …" with the error, and the Scheduler keeps working.
 - [ ] After an update, the next scheduled run uses the new build (its log shows the new behaviour).
+- [ ] Run videos: a recorded run (Record runs on) posts its video in #run-videos with a thread; the video shows the game with a bar "m:ss  what the bot is doing". Reply in the thread ("1:20 it walked past the chest"): the reply is saved in `~/.haven-bot/scheduler/runs/run-….comments.txt`. A run with Record runs off makes no video.

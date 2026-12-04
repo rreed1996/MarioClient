@@ -117,6 +117,7 @@ public class AutoRun {
 			return;
 		    }
 		    m.log("Auto-run: " + job);
+		    frames(g);
 		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : "the job failed or was stopped"));
 		    if(!m.startjob(job))
 			finish(false, "couldn't start the job: " + job);
@@ -144,6 +145,16 @@ public class AutoRun {
 
     /** A picture of the client (the game's own drawing through ui, else a screen grab of its window) saved as PNG at png. Waits at most 8 seconds. */
     public static void grab(UI ui, Path png) {
+	java.awt.image.BufferedImage img = image(ui, 8000);
+	try {
+	    if(img != null)
+		javax.imageio.ImageIO.write(img, "png", png.toFile());
+	} catch(Exception e) {
+	}
+    }
+
+    /** The client's picture now (see grab), or null; waits at most wait ms. */
+    public static java.awt.image.BufferedImage image(UI ui, long wait) {
 	java.awt.image.BufferedImage[] got = {null};
 	if(ui != null) {
 	    Object lock = new Object();
@@ -155,7 +166,7 @@ public class AutoRun {
 			    }
 			}));
 		synchronized(lock) {
-		    long end = System.currentTimeMillis() + 8000;
+		    long end = System.currentTimeMillis() + wait;
 		    while((got[0] == null) && (System.currentTimeMillis() < end))
 			lock.wait(500);
 		}
@@ -171,10 +182,79 @@ public class AutoRun {
 		    }
 		}
 	    }
-	    if(got[0] != null)
-		javax.imageio.ImageIO.write(got[0], "png", png.toFile());
 	} catch(Exception e) {
 	}
+	return(got[0]);
+    }
+
+    /*
+     * Frames of a recorded run (owner: a video of each run to watch and
+     * comment on; Claude reviews the frames): every 2 seconds, and at once
+     * when the bot's activity line changes, a picture stamped with the time
+     * into the run and what the bot is doing, as numbered JPEGs in
+     * run-....frames\ beside the result; the Scheduler makes the video.
+     */
+    public static final double FRAMEEVERY = 2.0;
+
+    private static void frames(GameUI g) {
+	if(!record || (result == null))
+	    return;
+	Path dir = Paths.get(result.replaceFirst("\\.txt$", "") + ".frames");
+	Thread t = new HackThread(() -> {
+		try {
+		    Files.createDirectories(dir);
+		    BotManager m = BotManager.get(g);
+		    long start = System.currentTimeMillis(), last = 0;
+		    String lastact = null;
+		    int n = 0;
+		    while(!done && (n < 20000)) {
+			Thread.sleep(250);
+			String act = m.activity();
+			if(act != null)
+			    act = act.replaceFirst(" \\(\\d+s ago\\)$", "");
+			long now = System.currentTimeMillis();
+			boolean changed = (act != null) && !act.equals(lastact);
+			if(!changed && (now - last < FRAMEEVERY * 1000))
+			    continue;
+			lastact = (act != null) ? act : lastact;
+			last = now;
+			java.awt.image.BufferedImage img = image(g.ui, 3000);
+			if(img == null)
+			    continue;
+			img = stamp(img, now - start, lastact);
+			javax.imageio.ImageIO.write(img, "jpg", dir.resolve(String.format("f%05d.jpg", n++)).toFile());
+		    }
+		} catch(InterruptedException e) {
+		} catch(Exception e) {
+		    e.printStackTrace();
+		}
+	    }, "Run frames");
+	t.setDaemon(true);
+	t.start();
+    }
+
+    /** A frame scaled to at most 1280 wide, with a bar at the bottom: time into the run, what the bot is doing. */
+    public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act) {
+	int w = src.getWidth(), h = src.getHeight();
+	if(w > 1280) {
+	    h = h * 1280 / w;
+	    w = 1280;
+	}
+	w &= ~1;
+	h &= ~1;
+	java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
+	java.awt.Graphics2D gr = out.createGraphics();
+	gr.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+	gr.drawImage(src, 0, 0, w, h, null);
+	gr.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+	gr.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 16));
+	String text = String.format("%d:%02d  %s", ms / 60000, (ms / 1000) % 60, (act == null) ? "" : act);
+	gr.setColor(new java.awt.Color(0, 0, 0, 170));
+	gr.fillRect(0, h - 26, w, 26);
+	gr.setColor(java.awt.Color.WHITE);
+	gr.drawString(text, 8, h - 8);
+	gr.dispose();
+	return(out);
     }
 
     /** Writes the result, logs out and closes the client. */

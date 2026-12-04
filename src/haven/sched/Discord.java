@@ -207,7 +207,7 @@ public class Discord {
 	    return(false);
 	boolean ok = true;
 	for(String part : split(text, 1990))
-	    ok &= post(channel, Json.write(Json.map("content", part, "allowed_mentions", Json.map("parse", new ArrayList<>()))), null, null);
+	    ok &= null != post(channel, Json.write(Json.map("content", part, "allowed_mentions", Json.map("parse", new ArrayList<>()))), null, null);
 	return(ok);
     }
 
@@ -219,7 +219,7 @@ public class Discord {
 	for(int i = 0; i < parts.size() - 1; i++)
 	    send(channel, parts.get(i));
 	String last = parts.isEmpty() ? "" : parts.get(parts.size() - 1);
-	return(post(channel, Json.write(Json.map("content", last, "allowed_mentions", Json.map("parse", new ArrayList<>()))), file, null));
+	return(null != post(channel, Json.write(Json.map("content", last, "allowed_mentions", Json.map("parse", new ArrayList<>()))), file, null));
     }
 
     /** A REST call with a JSON body (null: none); the parsed answer. Throws with Discord's message on failure. */
@@ -273,7 +273,13 @@ public class Discord {
 	return(ret);
     }
 
-    private boolean post(String channel, String json, Path file, Integer retry) {
+    /** Posts text (at most 2000 characters) with a file if any; the new message's id, or null. */
+    public String postid(String channel, String text, Path file) {
+	String body = post(channel, Json.write(Json.map("content", text, "allowed_mentions", Json.map("parse", new ArrayList<>()))), file, null);
+	return((body == null) ? null : Json.str(Json.obj(Json.parse(body)).get("id")));
+    }
+
+    private String post(String channel, String json, Path file, Integer retry) {
 	try {
 	    HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(API + "/channels/" + channel + "/messages"))
 		.header("Authorization", "Bot " + token)
@@ -286,7 +292,7 @@ public class Discord {
 		List<byte[]> body = new ArrayList<>();
 		body.add(("--" + bnd + "\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n"
 			  + json + "\r\n--" + bnd + "\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"" + file.getFileName()
-			  + "\"\r\nContent-Type: image/png\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+			  + "\"\r\nContent-Type: " + (file.toString().endsWith(".mp4") ? "video/mp4" : "image/png") + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
 		body.add(Files.readAllBytes(file));
 		body.add(("\r\n--" + bnd + "--\r\n").getBytes(StandardCharsets.UTF_8));
 		rb.header("Content-Type", "multipart/form-data; boundary=" + bnd).POST(HttpRequest.BodyPublishers.ofByteArrays(body));
@@ -303,12 +309,12 @@ public class Discord {
 	    }
 	    if(r.statusCode() / 100 != 2) {
 		System.err.println("Discord: posting to " + channel + " failed: " + r.statusCode() + " " + r.body());
-		return(false);
+		return(null);
 	    }
-	    return(true);
+	    return(r.body());
 	} catch(Exception e) {
 	    System.err.println("Discord: posting failed: " + e);
-	    return(false);
+	    return(null);
 	}
     }
 }
