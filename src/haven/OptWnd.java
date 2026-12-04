@@ -813,6 +813,10 @@ public class OptWnd extends Window {
 			if(gui != null)
 			    haven.bot.SwillWindow.open(gui);
 		}), 0, prev.pos("bl").adds(0, 4).y);
+	    prev = add(new CheckBox("Log every window that opens (for troubleshooting)") {
+		    {a = haven.bot.WindowLog.on;}
+		    public void set(boolean val) {haven.bot.WindowLog.seton(val); a = val;}
+		}, 0, prev.pos("bl").adds(0, 6).y);
 	    prev = add(new Button(UI.scale(260), "Scenarios (bot steps run in order)...", false).action(() -> {
 			GameUI gui = getparent(GameUI.class);
 			if(gui != null)

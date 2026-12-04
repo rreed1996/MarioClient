@@ -37,6 +37,7 @@ public class BotManager {
     public static long stalllimit = 5 * 60000L;
 
     public final GameUI gui;
+    private final WindowLog winlog = new WindowLog();
     public final Locator lc;
     public final Areas areas;
     public final AreaOverlays overlays;
@@ -368,6 +369,7 @@ public class BotManager {
     public void tick(double dt) {
 	try {
 	    overlays.tick(dt);
+	    winlog.tick(this, dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */
 	}
