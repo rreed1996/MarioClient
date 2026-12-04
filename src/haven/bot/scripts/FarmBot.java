@@ -238,6 +238,13 @@ public class FarmBot extends Bot {
 	    store(ctx, other);
 	}
 
+	/* Owner: always replant with the best there is, so the fresh harvest
+	 * goes into storage too, and the replanting fetches the best of all of
+	 * it (excess quality seeds first, then fetch mode=best). */
+	if(!keep.isEmpty() && (count(ctx, keep) > 0)) {
+	    ctx.note("Storing the harvested %s, to replant with the best in storage", String.join(", ", keep));
+	    store(ctx, keep);
+	}
 	int planted = 0;
 	/* Excess quality seeds/produce (owner): used up before the bulk ones.
 	 * Items whose excess areas are empty (or that have none) are listed here. */
