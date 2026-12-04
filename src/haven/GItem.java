@@ -43,6 +43,7 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
     public Object contentsid = null;
     public ContentsWindow contentswnd = null;
     public int infoseq;
+    private int cookseq = -1;
     private Widget hovering;
     private boolean hoverset;
     private GSprite spr;
@@ -191,6 +192,16 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
 	if(spr != null)
 	    spr.tick(dt);
 	updcontinfo();
+	/* MarioClient: the cookbook records food recipes once an item's information is there (owner). */
+	if((cookseq != infoseq) && (rawinfo != null)) {
+	    try {
+		haven.bot.Cookbook.seen(this, info());
+		cookseq = infoseq;
+	    } catch(Loading l) {
+	    } catch(RuntimeException e) {
+		cookseq = infoseq;
+	    }
+	}
 	if(!hoverset)
 	    hovering = null;
 	hoverset = false;

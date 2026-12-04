@@ -254,3 +254,10 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] On a second computer (profile "Laptop"): same URL and key; after Connect and a client restart, the areas, routes, bot bar, lists and scenarios are the desktop's; window places and HUD are its own.
 - [ ] Change an area on the laptop while the desktop's Scheduler runs: the next scheduled run (a fresh client) has the change. Add an area on each computer: both exist everywhere afterwards. Delete one on one computer: it stays deleted on the other.
 - [ ] Unplug the network, change something, plug it back: the status shows changes waiting, then up to date within a minute.
+
+## Cookbook
+- [ ] Hover or open containers with food (the item's details must load): bot bar Tools > **Cookbook** lists each recipe once, with its FEPs at q10, FEPs per hunger, energy and ingredients with percentages. Smoked food lists "Smoked with …". If ingredients show "(no ingredients listed)" for food that has them, tell me (the game's ingredient info has other field names).
+- [ ] Search "pie", "from:carrot", "str2>3", "int>50%"; sort buttons (Str with +2 ticked sorts by Strength +2); Favourite and Save note on a selected recipe.
+- [ ] Scheduler > Cookbook tab: the same recipes (after a client has started on that PC); double-click to favourite or note.
+- [ ] Discord: `!recipe pie`, `!best str2`, `!best hunger 5`, `!fav`.
+- [ ] With the shared setup on: a recipe seen on one computer is in the other's cookbook after its client starts.

@@ -74,6 +74,7 @@ public class SchedulerApp extends JFrame {
 	tabs.add("Schedules", schedtab());
 	tabs.add("Accounts", accttab());
 	tabs.add("History", histtab());
+	tabs.add("Cookbook", cooktab());
 	tabs.add("Discord", discordtab());
 	tabs.add("Settings", settab());
 	/* A riveted steel frame around everything, as the client's windows (owner). */
@@ -483,6 +484,78 @@ public class SchedulerApp extends JFrame {
 	p.add(note, BorderLayout.NORTH);
 	p.add(new JScrollPane(t), BorderLayout.CENTER);
 	p.add(button("Refresh", this::refresh), BorderLayout.SOUTH);
+	return(p);
+    }
+
+    /**
+     * The cookbook (owner): every recipe the clients recorded (the shared
+     * setup brings other computers' recipes at each client start), with the
+     * same search and filters as the game's window, sortable columns, and
+     * favourite/note editing (double-click a row).
+     */
+    private JComponent cooktab() {
+	String[] cols = {"★", "Food", "FEPs", "Per ‰ hunger", "Energy %", "FEPs at q10", "Ingredients", "Note"};
+	DefaultTableModel m = new DefaultTableModel(cols, 0) {
+		public boolean isCellEditable(int r, int c) {return(false);}
+		public Class<?> getColumnClass(int c) {return(((c >= 2) && (c <= 4)) ? Double.class : String.class);}
+	    };
+	JTable t = new JTable(m);
+	SteelLaf.header(t);
+	t.setAutoCreateRowSorter(true);
+	t.getColumnModel().getColumn(0).setMaxWidth(30);
+	t.getColumnModel().getColumn(1).setPreferredWidth(140);
+	t.getColumnModel().getColumn(5).setPreferredWidth(300);
+	t.getColumnModel().getColumn(6).setPreferredWidth(240);
+	JTextField q = new JTextField(30);
+	q.setToolTipText("Name or ingredient; from:carrot; str2>3 (FEP value); int>50% (share of all FEPs); fav");
+	JLabel n = new JLabel(" ");
+	List<haven.bot.Cookbook.Recipe> rows = new ArrayList<>();
+	Runnable fill = () -> {
+	    haven.bot.Cookbook.reload();
+	    List<haven.bot.Cookbook.Recipe> l = haven.bot.Cookbook.search(q.getText());
+	    haven.bot.Cookbook.sort(l, "total");
+	    rows.clear();
+	    rows.addAll(l);
+	    m.setRowCount(0);
+	    for(haven.bot.Cookbook.Recipe r : l)
+		m.addRow(new Object[] {r.fav ? "★" : "", r.name, Math.round(r.total() * 100) / 100.0,
+				       (r.hunger > 0) ? Math.round(r.total() / r.hunger * 100) / 100.0 : 0.0, r.energy, r.fepline(), r.ingline(), r.note});
+	    n.setText(l.size() + " recipe(s)");
+	};
+	q.addActionListener(e -> fill.run());
+	t.addMouseListener(new MouseAdapter() {
+		public void mouseClicked(MouseEvent e) {
+		    int v = t.getSelectedRow();
+		    if((e.getClickCount() != 2) || (v < 0))
+			return;
+		    haven.bot.Cookbook.Recipe r = rows.get(t.convertRowIndexToModel(v));
+		    JCheckBox fav = new JCheckBox("Favourite", r.fav);
+		    JTextField note = new JTextField(r.note, 40);
+		    JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
+		    p.add(new JLabel(r.name + ": " + r.ingline()));
+		    p.add(new JLabel("FEPs at q10: " + r.fepline()));
+		    p.add(fav);
+		    p.add(new JLabel("Note:"));
+		    p.add(note);
+		    if(JOptionPane.showConfirmDialog(SchedulerApp.this, p, "Recipe", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == 0) {
+			haven.bot.Cookbook.setfav(r, fav.isSelected());
+			haven.bot.Cookbook.setnote(r, note.getText());
+			fill.run();
+		    }
+		}
+	    });
+	JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
+	top.add(new JLabel("Search:"));
+	top.add(q);
+	top.add(button("Search", fill));
+	top.add(n);
+	JLabel note = new JLabel("Click a column to sort; double-click a recipe for its favourite mark and note. Values are at quality 10.");
+	note.setForeground(SteelLaf.TEXTDIM);
+	JPanel p = new JPanel(new BorderLayout());
+	p.add(top, BorderLayout.NORTH);
+	p.add(new JScrollPane(t), BorderLayout.CENTER);
+	p.add(note, BorderLayout.SOUTH);
+	fill.run();
 	return(p);
     }
 

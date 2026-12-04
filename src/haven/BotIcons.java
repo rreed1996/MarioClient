@@ -16,7 +16,7 @@ public class BotIcons {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
 	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate",
-	"bot-areas", "bot-log", "bot-running", "bot-stop",
+	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
 
     private static final Color WOOD = new Color(176, 124, 72), WOODDK = new Color(122, 82, 46);
@@ -45,6 +45,7 @@ public class BotIcons {
 	case "bot-calibrate": gauge(g); return(true);
 	case "bot-areas":     areas(g); return(true);
 	case "bot-log":       scroll(g); return(true);
+	case "bot-cookbook":  book(g); return(true);
 	case "bot-running":   gear(g); return(true);
 	case "bot-stop":      stop(g); return(true);
 	}
@@ -223,6 +224,15 @@ public class BotIcons {
 	g.setColor(new Color(90, 80, 60));
 	for(int i = 0; i < 3; i++)
 	    g.draw(new Line2D.Double(10, 12 + i * 4.5, 22, 12 + i * 4.5));
+    }
+
+    /* A closed book with a spoon on its cover: the cookbook. */
+    private static void book(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(7, 4, 19, 24), RED.darker());
+	shape(g, new Rectangle2D.Double(7, 4, 4, 24), new Color(120, 34, 30));
+	shape(g, new Rectangle2D.Double(24, 6, 3, 21), new Color(232, 226, 206));
+	shape(g, new Ellipse2D.Double(15, 8, 6, 7), new Color(214, 220, 228));
+	line(g, new Color(214, 220, 228), 2f, 18, 14, 18, 24);
     }
 
     /* A cog: a bot is running. */

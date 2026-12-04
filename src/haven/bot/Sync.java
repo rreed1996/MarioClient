@@ -40,7 +40,8 @@ public class Sync {
     static boolean synced(String file) {
 	return(file.equals("areas.txt") || file.startsWith("nav-") || file.equals("scenarios.txt") || file.equals("dumplist.txt")
 	       || file.equals("swilllist.txt") || file.equals("cropitems.txt") || file.equals("fulllooks.txt") || file.equals("hitboxes.txt")
-	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("schedule"));
+	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("schedule")
+	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES));
     }
 
     /** Options never synced: logins and machine-specific things. */
@@ -84,7 +85,7 @@ public class Sync {
 	    int i = ln.indexOf('|');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
-	if(file.equals("cropitems.txt") || file.startsWith("beltbots-")) {
+	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)) {
 	    int i = ln.indexOf('\t');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
@@ -376,7 +377,7 @@ public class Sync {
 		continue;
 	    Path fp = Store.dir().resolve(file);
 	    long mtime = Files.exists(fp) ? Files.getLastModifiedTime(fp).toMillis() : 0;
-	    LinkedHashMap<String, String> local = split(file, Store.read(file));
+	    LinkedHashMap<String, String> local = split(file, Store.rawread(file));
 	    LinkedHashMap<String, String> out = new LinkedHashMap<>(local);
 	    Set<String> keys = new LinkedHashSet<>(local.keySet());
 	    for(Row r : rem.values()) {
@@ -537,7 +538,8 @@ public class Sync {
 	try {
 	    merge(fetch());
 	    flush();
-	    return("Synced. Changes fetched now show after restarting the client.");
+	    Cookbook.reload();
+	    return("Synced. Areas, routes and lists from other computers show after restarting the client; recipes at once.");
 	} catch(Exception e) {
 	    return("Couldn't sync: " + e.getMessage());
 	}

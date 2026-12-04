@@ -97,6 +97,8 @@ public class BotCatalog {
 		      "bot-log", null, m -> ActionLog.toggle(m), false),
 	    new Entry("plants", "tools", "Scan plants", "Lists every plant loaded around you by kind, with the stages seen, and says which kinds the farming engine and the crop markers don't know yet. Moves nothing.",
 		      "bot-harvest", "plants", null, false),
+	    new Entry("cookbook", "tools", "Cookbook", "Every food recipe seen, with its FEPs at quality 10: search by name or ingredient, filter (str2>3, int>50%), sort, favourites and notes. Recipes are recorded by themselves whenever food is shown.",
+		      "bot-cookbook", null, m -> CookbookWindow.open(m.gui), false),
 	    new Entry("areas", "tools", "Areas", "Draw, organise and set up areas: roles, and items to put and take.",
 		      "bot-areas", null, m -> m.openareas(), false),
 	    new Entry("log", "tools", "Bot menu and log", "The full bot menu: what the bot is doing, its log, routes, places and schedules.",

@@ -613,6 +613,9 @@ public class DiscordHub {
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
 	{"shot", "!shot", "A picture of the game as it is now (a client must be running)."},
 	{"log", "!log [N]", "The last N lines of the bot log (default 30)."},
+	{"recipe", "!recipe SEARCH", "Cookbook recipes matching a name or ingredient, best first. Also `from:carrot`, `str2>3`, `int>50%`, `fav`, combined with spaces."},
+	{"best", "!best FEP [N]", "The top recipes for one FEP at q10: `!best str2`, `!best int1 5`, `!best total`, `!best hunger` (FEPs per hunger)."},
+	{"fav", "!fav", "Your favourite recipes (mark them in the game's Cookbook or the Scheduler's Cookbook tab)."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
 	{"help", "!help [COMMAND]", "This list, or one command in detail."},
     };
@@ -740,6 +743,40 @@ public class DiscordHub {
 		return("A run is going on already (#" + app.running().id + "); `!stop` it first or wait.");
 	    app.runnow(s);
 	    return("Starting #" + s.id + " now.");
+	}
+	case "recipe":
+	case "recipes":
+	case "best":
+	case "fav": {
+	    haven.bot.Cookbook.reload();
+	    String q = cmd.equals("fav") ? "fav" : cmd.equals("best") ? "" : rest;
+	    String by = "total";
+	    int n = 10;
+	    if(cmd.equals("best")) {
+		String[] w = rest.trim().split("\\s+");
+		if(w[0].isEmpty())
+		    return("Use: `!best str2` (or agi, int, con, per, cha, dex, wil, psy with 1 or 2; total; hunger for FEPs per hunger) and optionally how many, e.g. `!best int1 5`.");
+		by = w[0].toLowerCase();
+		if(by.matches("[a-z]{3}"))
+		    by += "1";
+		if(w.length > 1)
+		    n = Math.max(1, Math.min(25, Integer.parseInt(w[1])));
+	    }
+	    List<haven.bot.Cookbook.Recipe> l = haven.bot.Cookbook.search(q);
+	    haven.bot.Cookbook.sort(l, by);
+	    if(cmd.equals("best")) {
+		String b = by;
+		l.removeIf(r -> !b.equals("total") && !b.equals("hunger") && (r.fep(b) <= 0));
+	    }
+	    if(l.isEmpty())
+		return(haven.bot.Cookbook.all().isEmpty() ? "The cookbook is empty: recipes are recorded as food is seen in the game." : "No recipe matches.");
+	    StringBuilder b = new StringBuilder(String.format("**%d recipe(s)**%s (values at q10)\n", l.size(), (l.size() > n) ? (", first " + n) : ""));
+	    for(int i = 0; (i < n) && (i < l.size()); i++) {
+		haven.bot.Cookbook.Recipe r = l.get(i);
+		b.append(String.format("%s**%s**: %.2f FEPs, %.2f per ‰ hunger, %.0f%% energy\n  %s\n  _%s_%s\n", r.fav ? "★ " : "", r.name, r.total(),
+				       (r.hunger > 0) ? (r.total() / r.hunger) : 0, r.energy, r.fepline(), r.ingline(), r.note.isEmpty() ? "" : ("\n  Note: " + r.note)));
+	    }
+	    return(b.toString());
 	}
 	case "accounts": {
 	    StringBuilder b = new StringBuilder();

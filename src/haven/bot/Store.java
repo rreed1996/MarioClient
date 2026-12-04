@@ -22,6 +22,16 @@ public class Store {
     }
 
     public static List<String> read(String file) {
+	List<String> ret = rawread(file);
+	if(Sync.synced(file)) {
+	    synchronized(known) {
+		known.computeIfAbsent(file, k -> new HashSet<>()).addAll(Sync.split(file, ret).keySet());
+	    }
+	}
+	return(ret);
+    }
+
+    static List<String> rawread(String file) {
 	Path p = dir().resolve(file);
 	if(!Files.exists(p))
 	    return(new ArrayList<>());
@@ -32,8 +42,31 @@ public class Store {
 	}
     }
 
+    /*
+     * The records of each synced file this program has read or written. A
+     * record in the file that it never saw came from another computer
+     * while it was running (Sync now): the program's own copy doesn't have
+     * it, so its next save must keep it rather than drop it (and the
+     * shared setup must not take that as a deletion).
+     */
+    private static final Map<String, Set<String>> known = new HashMap<>();
+
     /** Writes atomically so a crash never leaves a half-written file; synced files also go to the shared setup (Sync). */
     public static void write(String file, List<String> lines) {
+	if(Sync.synced(file)) {
+	    LinkedHashMap<String, String> now = Sync.split(file, lines);
+	    LinkedHashMap<String, String> was = Sync.split(file, rawread(file));
+	    List<String> keep = new ArrayList<>(lines);
+	    synchronized(known) {
+		Set<String> kn = known.computeIfAbsent(file, k -> new HashSet<>());
+		for(Map.Entry<String, String> e : was.entrySet()) {
+		    if(!now.containsKey(e.getKey()) && !kn.contains(e.getKey()))
+			keep.addAll(Arrays.asList(e.getValue().split("\n", -1)));
+		}
+		kn.addAll(now.keySet());
+	    }
+	    lines = keep;
+	}
 	rawwrite(file, lines);
 	Sync.written(file, lines);
     }
