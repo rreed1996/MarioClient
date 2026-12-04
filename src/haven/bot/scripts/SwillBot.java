@@ -93,28 +93,30 @@ public class SwillBot extends Bot {
 	    ctx.closewindow(inv);
 	    ctx.sleep(300);
 	}
+	/* Every barrel with anything in it is opened, and its window says
+	 * what it holds (owner: never miss one by guessing from its look). */
+	String title = itemtitle(pat);
 	for(Gob b : Barrels.inarea(ctx, tiles)) {
 	    ctx.check();
-	    String in = Barrels.contents(b);
-	    if((in == null) || !barrelholds(in, pat))
-		continue;
+	    if(!Barrels.filled(b))
+		continue;	/* Empty: nothing to count. */
 	    if(!ctx.approach(b, 1.5 * MCache.tilesz.x))
 		continue;
 	    ctx.rclick(b);
-	    if(!ctx.waitfor(() -> ctx.window("Barrel") != null, 5000))
+	    if(!ctx.waitfor(() -> ctx.window("Barrel") != null, 5000)) {
+		ctx.log("Swill: the barrel at %s didn't open; not counted", b.rc);
 		continue;
+	    }
 	    Window w = ctx.window("Barrel");
 	    ctx.waitfor(() -> !ctx.texts(w).isEmpty(), 1500);
+	    ctx.sleep(200);
 	    List<String> tx = ctx.texts(w);
-	    double amt = -1;
-	    for(String t : tx) {
-		double v = Swill.number(t);
-		if(v >= 0) {
-		    amt = v;
-		    break;
-		}
-	    }
-	    ctx.note("Barrel at %s (%s): %s", b.rc, in, String.join(" / ", tx));
+	    double amt = barrelamount(tx, title);
+	    String in = Barrels.contents(b);
+	    if((amt < 0) && (in != null) && barrelholds(in, pat))
+		amt = firstnumber(tx);
+	    ctx.note("Barrel at %s: %s -> %s", b.rc, String.join(" / ", tx),
+		     (amt >= 0) ? (String.format("%.0f ", amt) + title) : ("not " + title));
 	    if(amt > 0)
 		n += (int)amt;
 	    ctx.closewindow(w);
@@ -139,6 +141,52 @@ public class SwillBot extends Bot {
 	    ctx.sleep(300);
 	}
 	return(n);
+    }
+
+    /** The item's name as the game shows it ("Flax Seed"), from its resource; else the pattern's last part. */
+    static String itemtitle(String pat) {
+	if(pat.contains("/")) {
+	    try {
+		Resource.Tooltip tt = Resource.remote().loadwait(pat).layer(Resource.tooltip);
+		if((tt != null) && (tt.t != null) && !tt.t.isEmpty())
+		    return(tt.t);
+	    } catch(RuntimeException e) {
+	    }
+	}
+	return(short_(pat));
+    }
+
+    private static String norm(String s) {
+	return(s.toLowerCase().replaceAll("[^a-z]", ""));
+    }
+
+    /**
+     * The amount in a barrel window's texts if they name the item (e.g.
+     * "500 of Flax Seeds" for "Flax Seed": the number on the line that
+     * names it, or else the first number), or -1 if they don't name it.
+     */
+    static double barrelamount(List<String> texts, String title) {
+	String tn = norm(title);
+	if(tn.isEmpty())
+	    return(-1);
+	/* Plurals and singulars both match ("Seed" / "Seeds"). */
+	String stem = tn.endsWith("s") ? tn.substring(0, tn.length() - 1) : tn;
+	for(String t : texts) {
+	    if(norm(t).contains(stem)) {
+		double v = Swill.number(t);
+		return((v >= 0) ? v : firstnumber(texts));
+	    }
+	}
+	return(-1);
+    }
+
+    static double firstnumber(List<String> texts) {
+	for(String t : texts) {
+	    double v = Swill.number(t);
+	    if(v >= 0)
+		return(v);
+	}
+	return(-1);
     }
 
     /** Does a barrel whose contents overlay is res hold the item pat? (By the item's short name.) */
