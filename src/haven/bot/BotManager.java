@@ -108,7 +108,7 @@ public class BotManager {
 	String line = String.format("%tT %s", new Date(), msg);
 	synchronized(recent) {
 	    recent.add(line);
-	    if(haven.AutoRun.on && (session.size() < SESSIONMAX))
+	    if(haven.AutoRun.on && haven.AutoRun.record && (session.size() < SESSIONMAX))
 		session.add(line);
 	    while(recent.size() > LOGKEEP)
 		recent.removeFirst();

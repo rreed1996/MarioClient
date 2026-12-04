@@ -10,7 +10,7 @@ import java.util.*;
  * The Scheduler's data (owner's scheduler plan, part 3), in
  * ~/.haven-bot/scheduler/:
  *   accounts.txt   name<TAB>login user<TAB>token (hex)<TAB>characters (comma separated)
- *   schedules.txt  id<TAB>on<TAB>account<TAB>character<TAB>when<TAB>job<TAB>last run (epoch ms)<TAB>limit (min)
+ *   schedules.txt  id<TAB>on<TAB>account<TAB>character<TAB>when<TAB>job<TAB>last run (epoch ms)<TAB>limit (min)<TAB>record (1/0)
  *   history.txt    start<TAB>end<TAB>schedule id<TAB>account/character<TAB>OK|FAILED<TAB>message<TAB>run log file
  *   settings.txt   key=value (client folder, java, ...)
  *   runs/          each run's full result (bot log)
@@ -46,6 +46,8 @@ public class SchedData {
 	public String account = "", chr = "", when = "daily 06:00", job = "";
 	public long last = 0;
 	public int limit = 120;
+	/* Keep each run's whole log and a screenshot (owner: off once the bot is proven, to save space; failures are always kept). */
+	public boolean record = true;
     }
 
     public final List<Account> accounts = new ArrayList<>();
@@ -97,6 +99,8 @@ public class SchedData {
 		s.last = Long.parseLong(p[6]);
 		if(p.length > 7)
 		    s.limit = Integer.parseInt(p[7]);
+		if(p.length > 8)
+		    s.record = !p[8].equals("0");
 		schedules.add(s);
 	    } catch(RuntimeException e) {
 	    }
@@ -116,7 +120,7 @@ public class SchedData {
 	out = new ArrayList<>();
 	for(Schedule s : schedules)
 	    out.add(String.join("\t", Integer.toString(s.id), s.on ? "1" : "0", clean(s.account), clean(s.chr), clean(s.when), clean(s.job),
-				Long.toString(s.last), Integer.toString(s.limit)));
+				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0"));
 	write("schedules.txt", out);
 	try(Writer w = Files.newBufferedWriter(dir().resolve("settings.txt"))) {
 	    settings.store(w, "MarioClient Scheduler");

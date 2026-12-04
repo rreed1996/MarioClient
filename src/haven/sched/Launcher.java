@@ -68,6 +68,7 @@ public class Launcher {
 							     "-Dmario.job=" + s.job,
 							     "-Dmario.result=" + result,
 							     "-Dmario.maxmin=" + s.limit,
+							     "-Dmario.record=" + (s.record ? "1" : "0"),
 							     "-jar", jar.toString()));
 	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
 	    pb.redirectOutput(runs.resolve("client-out.txt").toFile());

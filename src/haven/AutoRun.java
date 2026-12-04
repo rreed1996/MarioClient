@@ -16,6 +16,7 @@ import haven.bot.*;
  *   mario.job=JOB              what to run, e.g. scenario name=Pumpkins AREA=x
  *   mario.result=PATH          where to write how it went
  *   mario.maxmin=N             time limit in minutes (default 120)
+ *   mario.record=0             proven bot: successful runs keep only their result line
  * It logs in with the token, picks the character, waits for the world to
  * load, runs the job, writes the result (first line "OK" or "FAILED: why",
  * then the bot log), logs out and closes the client. If it can't get into
@@ -23,6 +24,8 @@ import haven.bot.*;
  */
 public class AutoRun {
     public static final boolean on = Utils.getprop("mario.autorun", null) != null;
+    /* mario.record=0: a proven bot (owner): successful runs keep only their result line, no log or screenshot. */
+    public static final boolean record = !"0".equals(Utils.getprop("mario.record", "1"));
     private static final String chr = Utils.getprop("mario.char", null);
     private static final String job = Utils.getprop("mario.job", null);
     private static final String result = Utils.getprop("mario.result", null);
@@ -176,13 +179,14 @@ public class AutoRun {
 	if(done)
 	    return;
 	done = true;
-	/* Every run gets a screenshot (owner: runs are reviewed afterwards), not only failures. */
-	screenshot();
+	/* Every recorded run gets a screenshot (owner: runs are reviewed afterwards); failures always. */
+	if(!ok || record)
+	    screenshot();
 	try {
 	    if(result != null) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(ok ? "OK: " : "FAILED: ").append(why).append('\n');
-		if(gui != null) {
+		if((gui != null) && (!ok || record)) {
 		    try {
 			sb.append(BotManager.get(gui).recentlog());
 		    } catch(RuntimeException e) {
