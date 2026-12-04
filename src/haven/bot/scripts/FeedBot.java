@@ -60,6 +60,7 @@ public class FeedBot extends Bot {
 	} catch(NumberFormatException e) {
 	    throw(new IllegalArgumentException("threshold= must be a number of litres"));
 	}
+	boolean water = !arg(args, "water", "yes").toLowerCase().startsWith("n");
 	sa = Swill.area(ctx);
 	List<Areas.Area> consumers = new ArrayList<>(), composts = new ArrayList<>();
 	for(Areas.Area a : ctx.areas.all()) {
@@ -120,18 +121,22 @@ public class FeedBot extends Bot {
 		    left.add(t.coop ? String.format("coop in %s at %s", ctx.areas.get(t.area).name, t.rc)
 			     : String.format("%s at %s (%.0f l short)", ctx.areas.get(t.area).name, t.rc, t.need));
 	    }
-	    if(dry && !left.isEmpty()) {
+	    boolean fed = false;
+	    if(dry && !left.isEmpty())
 		ctx.log("Feed: the cisterns ran dry; not filled: %s", String.join(", ", left));
-		return;
-	    }
-	    if(!todo.isEmpty()) {
+	    else if(!todo.isEmpty())
 		ctx.log("Feed: some troughs or coops still aren't full after 5 rounds; no compost this time");
-		return;
-	    }
-	    ctx.log("Feed: every consumer trough and coop is full");
+	    else
+		fed = true;
+	    if(fed)
+		ctx.log("Feed: every consumer trough and coop is full");
+
+	    /* Water for the chicken coops, from the Water source area (owner). */
+	    if(water)
+		water(ctx, consumers);
 
 	    /* 3: compost, only above the threshold, checked every trip. */
-	    for(int trip = 1; (trip <= 30) && !composts.isEmpty(); trip++) {
+	    for(int trip = 1; fed && (trip <= 30) && !composts.isEmpty(); trip++) {
 		ctx.check();
 		double total = stored(ctx);
 		if(total <= threshold) {
@@ -299,8 +304,197 @@ public class FeedBot extends Bot {
 	return((m >= 0) && ((m & 2) != 0));
     }
 
+    static final String WELL = "gfx/terobjs/well", BARRELWND = "Barrel";
+    /** Well markers (owner): 2 = ready, 1 = filling the barrel held against it. */
+    static final long WELLREADY = 2, WELLFILLING = 1;
+
+    /** Does a barrel hold water? Its contents plaque (overlay) names it. */
+    static boolean watery(Gob b) {
+	String c = Barrels.contents(b);
+	return((c != null) && c.toLowerCase().contains("water"));
+    }
+
+    /**
+     * Water for the chicken coops in the consumer areas (owner's design):
+     *  1. coops at marker 3 have water (owner checked); the others are
+     *     opened and their Drink bar read; those not full are logged;
+     *  2. at the Water source area: the barrel there is emptied first if it
+     *     holds anything but water (its window's Empty), lifted, and held
+     *     against the well: the well's marker goes from 2 to 1 while it
+     *     fills the barrel and back to 2 when done (owner); the barrel then
+     *     shows a water plaque;
+     *  3. it is carried to the coops and poured into each (right-click);
+     *     the plaque still there after a pour means the coop took all it
+     *     could (full); gone means the barrel is empty: back to the well,
+     *     then on with the coops left;
+     *  4. the barrel goes back where it stood, facing the same way.
+     */
+    private void water(BotContext ctx, List<Areas.Area> consumers) {
+	Areas.Area wa = null;
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has("water", null))
+		wa = a;
+	}
+	if(wa == null) {
+	    ctx.log("Feed: no Water source area (Bots > Areas); the coops get no water");
+	    return;
+	}
+	/* 1: which coops need water. */
+	List<Target> need = new ArrayList<>();
+	for(Areas.Area a : consumers) {
+	    ctx.check();
+	    Area t = ctx.arrive(a);
+	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP)))) {
+		if(BotContext.marker(g) == 3) {
+		    ctx.note("Chicken coop at %s in %s: water full (marker 3)", g.rc, a.name);
+		    continue;
+		}
+		Window w = Swill.openwnd(ctx, g, COOPWND);
+		if(w == null) {
+		    ctx.log("Feed: the chicken coop at %s didn't open", g.rc);
+		    continue;
+		}
+		ctx.waitfor(() -> bar(ctx, w, "drink") >= 0, 2000);
+		double d = bar(ctx, w, "drink");
+		ctx.closewindow(w);
+		ctx.sleep(300);
+		ctx.note("Chicken coop at %s in %s: water %s", g.rc, a.name, (d < 0) ? "unreadable" : String.format("%.0f%%", d * 100));
+		if((d >= 0) && (d < 0.99)) {
+		    Target c = new Target(a.id, g.id, g.rc, 1);
+		    c.coop = true;
+		    need.add(c);
+		}
+	    }
+	}
+	if(need.isEmpty()) {
+	    ctx.log("Feed: every chicken coop has water");
+	    return;
+	}
+	List<String> which = new ArrayList<>();
+	for(Target t : need)
+	    which.add(ctx.areas.get(t.area).name + " at " + t.rc);
+	ctx.log("Feed: %d chicken coop(s) need water: %s", need.size(), String.join(", ", which));
+
+	/* 2-4. */
+	Area wt = ctx.arrive(wa);
+	Gob barrel = ctx.nearest(Barrels.inarea(ctx, wt));
+	Gob well = ctx.nearest(ctx.gobs(BotContext.inarea(wt).and(BotContext.named(WELL))));
+	if((barrel == null) || (well == null)) {
+	    ctx.log("Feed: the Water source area %s needs a well and a barrel; the coops get no water", wa.name);
+	    return;
+	}
+	long bid = barrel.id, wid = well.id;
+	Coord2d bpos = barrel.rc;
+	double bang = barrel.a;
+	try {
+	    for(int trip = 1; (trip <= 40) && open(need); trip++) {
+		ctx.check();
+		ctx.arrive(wa);
+		Gob b = byid(ctx, bid), wl = byid(ctx, wid);
+		if((b == null) || (wl == null))
+		    throw(new IllegalStateException("The barrel or the well is gone from " + wa.name));
+		if(!watery(b)) {
+		    /* Anything else in it is emptied first (owner). */
+		    if(Barrels.filled(b)) {
+			ctx.log("Feed: emptying the barrel in %s first (it holds %s)", wa.name, Barrels.contents(b));
+			if(!Swill.emptywindow(ctx, b, BARRELWND) || !ctx.waitfor(() -> !Barrels.filled(b), 10000))
+			    throw(new IllegalStateException("Couldn't empty the barrel in " + wa.name));
+		    }
+		    if(!Swill.lift(ctx, b))
+			throw(new IllegalStateException("Couldn't lift the barrel"));
+		    if(!ctx.reach(wl))
+			ctx.note("Couldn't walk next to the well; right-clicking it so the game walks there");
+		    if(!ctx.waitfor(() -> BotContext.marker(wl) == WELLREADY, 5000))
+			ctx.log("Feed: the well's marker is %d, not 2 (ready); trying anyway", BotContext.marker(wl));
+		    ctx.rclick(wl);
+		    /* 2 -> 1 while filling, back to 2 when done (owner). */
+		    boolean began = ctx.waitfor(() -> BotContext.marker(wl) == WELLFILLING, 8000);
+		    if(began)
+			ctx.waitfor(() -> BotContext.marker(wl) == WELLREADY, 120000);
+		    ctx.waitfor(() -> watery(b), 3000);
+		    if(!watery(b)) {
+			ctx.log("Feed: the barrel got no water at the well (contents: %s); stopping the water run", Barrels.contents(b));
+			break;
+		    }
+		    ctx.note("The barrel is full of water (%s)", Barrels.contents(b));
+		} else {
+		    ctx.note("The barrel still holds water; taking that first");
+		    if(!Swill.lift(ctx, b))
+			throw(new IllegalStateException("Couldn't lift the barrel"));
+		}
+		/* Pour into the coops, nearest first. */
+		List<Target> order = new ArrayList<>();
+		for(Target t : need) {
+		    if(t.need > 0.5)
+			order.add(t);
+		}
+		Coord2d me = ctx.mypos();
+		if(me != null)
+		    order.sort(Comparator.comparingDouble(t -> t.rc.dist(me)));
+		for(Target t : order) {
+		    ctx.check();
+		    Areas.Area a = ctx.areas.get(t.area);
+		    ctx.arrive(a);
+		    Gob g = byid(ctx, t.id);
+		    if(g == null) {
+			ctx.log("Feed: the chicken coop at %s is gone", t.rc);
+			t.need = 0;
+			continue;
+		    }
+		    boolean near = ctx.reach(g);
+		    if(!near)
+			ctx.note("Couldn't walk next to the chicken coop at %s; right-clicking it so the game walks there", g.rc);
+		    ctx.rclick(g);
+		    ctx.sleep(1500);
+		    ctx.waitidle(near ? 5000 : 20000);
+		    /* The plaque gone: the barrel ran dry here; this coop may
+		     * want more, so it stays on the list. Still there: the coop
+		     * took all it could. */
+		    if(ctx.waitfor(() -> !watery(b), 1500)) {
+			if(BotContext.marker(g) == 3)
+			    t.need = 0;
+			ctx.note("Watered the chicken coop at %s; the barrel is empty now, going back to the well", g.rc);
+			break;
+		    }
+		    t.need = 0;
+		    ctx.note("Watered the chicken coop at %s; water left in the barrel, so it is full", g.rc);
+		}
+		ctx.arrive(wa);
+		Gob back = byid(ctx, bid);
+		if((back == null) || !Swill.putdown(ctx, back, bpos, bang))
+		    throw(new IllegalStateException("Couldn't put the barrel back down (it may still be carried)"));
+	    }
+	} finally {
+	    Gob b = byid(ctx, bid);
+	    if(BotContext.carried(b)) {
+		try {
+		    ctx.arrive(wa);
+		    Swill.putdown(ctx, b, bpos, bang);
+		} catch(RuntimeException e) {
+		    ctx.log("Feed: couldn't put the barrel back (%s)", e.getMessage());
+		}
+	    }
+	}
+	List<String> left = new ArrayList<>();
+	for(Target t : need) {
+	    if(t.need > 0.5)
+		left.add(ctx.areas.get(t.area).name + " at " + t.rc);
+	}
+	ctx.log(left.isEmpty() ? "Feed: every chicken coop that needed water got it" : "Feed: coops still short of water: " + String.join(", ", left));
+    }
+
+    private static Gob byid(BotContext ctx, long id) {
+	List<Gob> g = ctx.gobs(x -> x.id == id);
+	return(g.isEmpty() ? null : g.get(0));
+    }
+
     /** A chicken coop window's Fodder bar (0-1), found by its name; -1 if not there. */
     static double fodder(BotContext ctx, Window w) {
+	return(bar(ctx, w, "fodder"));
+    }
+
+    /** A coop window's bar whose name has name in it ("fodder", "drink"), 0-1; -1 if not there. */
+    static double bar(BotContext ctx, Window w, String name) {
 	synchronized(ctx.ui) {
 	    for(LayerMeter m : w.children(LayerMeter.class)) {
 		try {
@@ -309,7 +503,7 @@ public class FeedBot extends Bot {
 		    continue;
 		}
 		for(String s : BotContext.fieldtexts(m)) {
-		    if(s.toLowerCase().contains("fodder"))
+		    if(s.toLowerCase().contains(name))
 			return(m.fill());
 		}
 	    }

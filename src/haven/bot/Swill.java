@@ -227,7 +227,7 @@ public class Swill {
      * its swill is the worst; owner), answers a confirmation if one comes,
      * and checks by reopening that it holds nothing now.
      */
-    static boolean emptywindow(BotContext ctx, Gob g, String cap) {
+    public static boolean emptywindow(BotContext ctx, Gob g, String cap) {
 	Window w = openwnd(ctx, g, cap);
 	if(w == null)
 	    return(false);

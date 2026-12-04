@@ -105,7 +105,8 @@ public class BotParams {
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated: their chests are kept at most half full"),
 	    yesno("dry", "Only show the plan", "no", "Count and list the surplus without moving anything"));
 	bot("feed", "Feed swill", "Fills the feeding troughs in Swill consumer areas from the cisterns, then compost bins above the threshold.",
-	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"));
+	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"),
+	    yesno("water", "Water the chicken coops", "yes", "Fill coops short of water from the well in the Water source area, carrying its barrel"));
 	bot("harvest", "Harvest (old)", "The old harvest bot.",
 	    area("field", "Field", "crop", true, "The field"),
 	    area("storage", "Storage", null, true, "Where the harvest goes"));

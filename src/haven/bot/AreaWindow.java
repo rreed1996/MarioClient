@@ -27,7 +27,7 @@ public class AreaWindow extends Window {
     public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
-	"Where surplus seeds go", "General storage", "Water source",
+	"Where surplus seeds go", "General storage", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
 	"Overflow storage: items with no area of their own, or whose area is full, go to the nearest overflow area's containers (the next nearest when full)",
 	"Dumping zone: items on the dump list (Options > Custom settings) that would go to overflow are dropped on the ground here",
 	"Filling material: containers of spare items the calibrate bot uses to fill an empty container completely, to learn how a full one looks; it takes them back afterwards",
@@ -345,6 +345,8 @@ public class AreaWindow extends Window {
 	    return("Milk source");
 	if(s.equals("swill"))
 	    return("Swill (trough and cisterns)");
+	if(s.equals("water"))
+	    return("Water source");
 	if(s.equals("consumer"))
 	    return("Swill consumers");
 	if(s.equals("compost"))
