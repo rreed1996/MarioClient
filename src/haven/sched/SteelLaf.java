@@ -337,7 +337,7 @@ public class SteelLaf {
 		    super.getTableCellRendererComponent(tb, v, false, false, r, c);
 		    setForeground(TEXT);
 		    setFont(BOLD);
-		    setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+		    setBorder(BorderFactory.createEmptyBorder(4, 3, 4, 3));
 		    return(this);
 		}
 		protected void paintComponent(Graphics g) {

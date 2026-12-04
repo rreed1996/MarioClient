@@ -5,27 +5,44 @@ import java.awt.Color;
 import java.util.*;
 
 /**
- * The cookbook window (owner): every recorded recipe, searchable by name or
- * ingredient and FEP filters (see Cookbook.search), sorted by total FEPs,
- * FEPs per hunger, or one FEP (+1, or +2 with the box ticked); a selected
- * recipe shows its ingredients, FEPs (at q10), energy and hunger, with a
- * favourite toggle and a note. Opened from the bot bar (Tools) and
- * Options > Custom settings.
+ * The cookbook window (owner): every recorded recipe as a table row: the
+ * food, a column for each FEP (Str+1, Str+2, Agi+1, ... at q10), the total,
+ * FEPs per hunger, and a bar showing the mix by stat in the game's colours
+ * (each stat weighted as its +1 FEPs plus twice its +2 FEPs, owner). Click
+ * a column heading to sort by it. Search by name or ingredient and FEP
+ * filters (Cookbook.search). A selected recipe shows its ingredients,
+ * energy and hunger, with a favourite toggle and a note. Opened from the bot
+ * bar (Tools) and Options > Custom settings.
  */
 public class CookbookWindow extends Window {
     private static CookbookWindow open = null;
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
-    private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
-    private static final Color FAV = new Color(230, 230, 236), SEL = new Color(70, 80, 94, 200), HOV = new Color(255, 255, 255, 18);
-    private static final String[] STATS = {"str", "agi", "int", "con", "per", "cha", "dex", "wil", "psy"};
+    private static final Text.Foundry numf = new Text.Foundry(Theme.uifont, 11, Theme.TEXT).aa(true);
+    private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 11, Theme.TEXT).aa(true);
+    private static final Color SEL = new Color(70, 80, 94, 200), HOV = new Color(255, 255, 255, 18), GRIDC = new Color(40, 43, 48);
+
+    /* Columns: key (sort), heading, width. */
+    private static final List<String[]> COLS = new ArrayList<>();
+    static {
+	COLS.add(new String[] {"name", "Food", "150"});
+	for(String s : Cookbook.STATS) {
+	    String h = s.substring(0, 1).toUpperCase() + s.substring(1);
+	    COLS.add(new String[] {s + "1", h + "+1", "38"});
+	    COLS.add(new String[] {s + "2", h + "+2", "38"});
+	}
+	COLS.add(new String[] {"total", "Total", "44"});
+	COLS.add(new String[] {"hunger", "/Hunger", "50"});
+	COLS.add(new String[] {"bar", "Mix by stat", "160"});
+    }
 
     private final TextEntry search, note;
     private final Scrollbar sb;
-    private final CheckBox two, favonly;
-    private final Label count, detail1, detail2, detail3;
+    private final CheckBox favonly;
+    private final Label count, detail1, detail2;
     private final Button favbtn;
     private final Coord lul, lsz;
-    private final int RH = UI.scale(34);
+    private final int RH = UI.scale(20), HH = UI.scale(20);
+    private final int[] colx, colw;
     private List<Cookbook.Recipe> shown = new ArrayList<>();
     private String sortby = "total", lastq = null;
     private Cookbook.Recipe sel = null;
@@ -35,33 +52,30 @@ public class CookbookWindow extends Window {
 
     private CookbookWindow() {
 	super(Coord.z, "Cookbook", true);
-	int w = UI.scale(600);
+	colx = new int[COLS.size()];
+	colw = new int[COLS.size()];
+	int x = 0;
+	for(int i = 0; i < COLS.size(); i++) {
+	    colx[i] = x;
+	    colw[i] = UI.scale(Integer.parseInt(COLS.get(i)[2]));
+	    x += colw[i];
+	}
+	int w = x + UI.scale(16);
 	add(new Label("Search:"), 0, UI.scale(4));
-	search = add(new TextEntry(UI.scale(300), ""), UI.scale(54), 0);
+	search = add(new TextEntry(UI.scale(320), ""), UI.scale(54), 0);
 	search.settip("Name or ingredient; from:carrot (ingredient only); str2>3 (FEP value); int>50% (share); fav");
 	favonly = add(new CheckBox("Favourites only") {
 		public void set(boolean v) {a = v; refilter();}
-	    }, UI.scale(366), UI.scale(3));
-	count = add(new Label(""), UI.scale(500), UI.scale(4));
-	int y = UI.scale(28);
-	add(new Label("Sort:"), 0, y + UI.scale(4));
-	int x = UI.scale(40);
-	x = sortbtn("Total", "total", x, y);
-	x = sortbtn("Per hunger", "hunger", x, y);
-	for(String s : STATS)
-	    x = sortbtn(s.substring(0, 1).toUpperCase() + s.substring(1), s, x, y);
-	two = add(new CheckBox("+2") {
-		public void set(boolean v) {a = v; refilter();}
-	    }, x + UI.scale(4), y + UI.scale(3));
-	two.settip("Sort by the +2 FEP of the stat instead of +1");
-	lul = Coord.of(0, y + UI.scale(30));
-	lsz = Coord.of(w - UI.scale(16), RH * 9);
-	sb = add(new Scrollbar(lsz.y, 0, 0), lul.x + lsz.x + UI.scale(2), lul.y);
-	y = lul.y + lsz.y + UI.scale(8);
+	    }, UI.scale(386), UI.scale(3));
+	count = add(new Label(""), UI.scale(520), UI.scale(4));
+	add(new Label("Click a heading to sort. FEPs are at quality 10."), UI.scale(640), UI.scale(4)).setcolor(Theme.TEXTDIM);
+	lul = Coord.of(0, UI.scale(28));
+	lsz = Coord.of(x, HH + RH * 16);
+	sb = add(new Scrollbar(lsz.y - HH, 0, 0), lul.x + lsz.x + UI.scale(2), lul.y + HH);
+	int y = lul.y + lsz.y + UI.scale(8);
 	detail1 = add(new Label(""), 0, y);
 	detail2 = add(new Label(""), 0, y + UI.scale(18));
-	detail3 = add(new Label(""), 0, y + UI.scale(36));
-	y += UI.scale(60);
+	y += UI.scale(42);
 	favbtn = add(new Button(UI.scale(120), "Favourite", false).action(() -> {
 		    if(sel != null) {
 			Cookbook.setfav(sel, !sel.fav);
@@ -69,17 +83,11 @@ public class CookbookWindow extends Window {
 		    }
 		}), 0, y);
 	add(new Label("Note:"), UI.scale(130), y + UI.scale(4));
-	note = add(new TextEntry(UI.scale(340), ""), UI.scale(170), y + UI.scale(1));
-	add(new Button(UI.scale(70), "Save note", false).action(this::savenote), UI.scale(516), y);
+	note = add(new TextEntry(UI.scale(420), ""), UI.scale(170), y + UI.scale(1));
+	add(new Button(UI.scale(80), "Save note", false).action(this::savenote), UI.scale(598), y);
 	resize(Coord.of(w, y + UI.scale(30)));
 	refilter();
 	showsel();
-    }
-
-    private int sortbtn(String label, String key, int x, int y) {
-	int bw = UI.scale(Math.max(34, label.length() * 7 + 12));
-	add(new Button(bw, label, false).action(() -> {sortby = key; refilter();}), x, y);
-	return(x + bw + UI.scale(2));
     }
 
     private void savenote() {
@@ -90,13 +98,11 @@ public class CookbookWindow extends Window {
     }
 
     private void refilter() {
-	String q = search.text() + (favonly.a ? " fav" : "");
-	shown = Cookbook.search(q);
-	String key = sortby;
-	if(Arrays.asList(STATS).contains(key))
-	    key = key + (two.a ? "2" : "1");
-	Cookbook.sort(shown, key);
-	sb.max = Math.max(0, shown.size() - lsz.y / RH);
+	shown = Cookbook.search(search.text() + (favonly.a ? " fav" : ""));
+	if(sortby.equals("bar"))
+	    sortby = "total";
+	Cookbook.sort(shown, sortby);
+	sb.max = Math.max(0, shown.size() - (lsz.y - HH) / RH);
 	sb.val = Math.min(sb.val, sb.max);
 	count.settext(shown.size() + " recipe" + ((shown.size() == 1) ? "" : "s"));
 	lastq = search.text();
@@ -105,15 +111,14 @@ public class CookbookWindow extends Window {
 
     private void showsel() {
 	if(sel == null) {
-	    detail1.settext("Click a recipe for its details.");
+	    detail1.settext("Click a recipe for its ingredients, favourite mark and note.");
 	    detail2.settext("");
-	    detail3.settext("");
 	    note.settext("");
 	    return;
 	}
-	detail1.settext(String.format("%s%s: energy %.0f%%, hunger %.2f‰ (at q10), FEPs %.2f in all", sel.fav ? "★ " : "", sel.name, sel.energy, sel.hunger, sel.total()));
-	detail2.settext(trim("Ingredients: " + sel.ingline(), 110));
-	detail3.settext(trim("FEPs at q10: " + sel.fepline(), 110));
+	detail1.settext(trim(String.format("%s%s: energy %.0f%%, hunger %.2f‰ (q10), %.2f FEPs.  Ingredients: %s", sel.fav ? "★ " : "",
+					   sel.name, sel.energy, sel.hunger, sel.total(), sel.ingline()), 170));
+	detail2.settext(sel.note.isEmpty() ? "" : ("Note: " + sel.note));
 	favbtn.change(sel.fav ? "Unfavourite" : "Favourite");
 	note.settext(sel.note);
     }
@@ -121,7 +126,7 @@ public class CookbookWindow extends Window {
     private static String trim(String s, int n) {return((s.length() > n) ? (s.substring(0, n - 3) + "...") : s);}
 
     private Tex text(Text.Foundry f, String s, Color c) {
-	if(tc.size() > 400)
+	if(tc.size() > 1500)
 	    tc.clear();
 	return(tc.computeIfAbsent(c.getRGB() + "\0" + f.hashCode() + "\0" + s, k -> f.render(s, c).tex()));
     }
@@ -132,46 +137,125 @@ public class CookbookWindow extends Window {
 	    refilter();
     }
 
+    private String cell(Cookbook.Recipe r, String key) {
+	switch(key) {
+	case "total": return(String.format("%.2f", r.total()));
+	case "hunger": return((r.hunger > 0) ? String.format("%.2f", r.total() / r.hunger) : "");
+	default:
+	    double v = r.fep(key);
+	    return((v > 0) ? String.format("%.2f", v) : "");
+	}
+    }
+
     public void cdraw(GOut g) {
 	super.cdraw(g);
 	GOut lg = g.reclip(lul, lsz);
 	lg.chcolor(10, 11, 13, 220);
 	lg.frect(Coord.z, lsz);
+	/* Headings: steel strip; the sorted column lit. */
+	lg.chcolor(Theme.TAB);
+	lg.frect(Coord.z, Coord.of(lsz.x, HH));
+	for(int i = 0; i < COLS.size(); i++) {
+	    String[] c = COLS.get(i);
+	    if(c[0].equals(sortby)) {
+		lg.chcolor(Theme.TABHI);
+		lg.frect(Coord.of(colx[i], 0), Coord.of(colw[i], HH));
+	    }
+	    lg.chcolor();
+	    Color hc = Color.WHITE;
+	    if((c[0].length() == 4) && Character.isDigit(c[0].charAt(3)))
+		hc = Utils.blendcol(Cookbook.color(c[0].substring(0, 3)), Color.WHITE, 0.45);
+	    Tex t = text(headf, c[1], hc);
+	    int tx = (i == 0) ? UI.scale(6) : colx[i] + (colw[i] - t.sz().x) / 2;
+	    lg.image(t, Coord.of(tx, (HH - t.sz().y) / 2));
+	}
 	lg.chcolor();
 	int hov = rowat(mc);
-	for(int i = 0; (i * RH) < lsz.y; i++) {
+	for(int i = 0; HH + (i * RH) < lsz.y; i++) {
 	    int n = sb.val + i;
 	    if(n >= shown.size())
 		break;
 	    Cookbook.Recipe r = shown.get(n);
-	    Coord c = Coord.of(0, i * RH);
+	    int y = HH + i * RH;
 	    if(r == sel) {
 		lg.chcolor(SEL);
-		lg.frect(c, Coord.of(lsz.x, RH));
-		lg.chcolor();
+		lg.frect(Coord.of(0, y), Coord.of(lsz.x, RH));
 	    } else if(n == hov) {
 		lg.chcolor(HOV);
-		lg.frect(c, Coord.of(lsz.x, RH));
-		lg.chcolor();
+		lg.frect(Coord.of(0, y), Coord.of(lsz.x, RH));
+	    } else if((n % 2) == 1) {
+		lg.chcolor(255, 255, 255, 6);
+		lg.frect(Coord.of(0, y), Coord.of(lsz.x, RH));
 	    }
-	    String top = String.format("%s%s  —  %.2f FEPs, %.2f per ‰ hunger, %.0f%% energy", r.fav ? "★ " : "", r.name, r.total(),
-				       (r.hunger > 0) ? (r.total() / r.hunger) : 0, r.energy);
-	    lg.image(text(rowf, trim(top, 95), r.fav ? FAV : Theme.TEXT), c.add(UI.scale(6), UI.scale(2)));
-	    lg.image(text(dimf, trim(r.fepline() + "   |   " + r.ingline(), 120), Theme.TEXTDIM), c.add(UI.scale(6), UI.scale(18)));
-	    lg.chcolor(40, 43, 48, 255);
-	    lg.line(c.add(0, RH - 1), c.add(lsz.x, RH - 1), 1);
 	    lg.chcolor();
+	    for(int k = 0; k < COLS.size(); k++) {
+		String key = COLS.get(k)[0];
+		if(key.equals("name")) {
+		    Tex t = text(rowf, trim((r.fav ? "★ " : "") + r.name, 22), Theme.TEXT);
+		    lg.image(t, Coord.of(UI.scale(6), y + (RH - t.sz().y) / 2));
+		} else if(key.equals("bar")) {
+		    bar(lg, r, Coord.of(colx[k] + UI.scale(4), y + UI.scale(4)), Coord.of(colw[k] - UI.scale(8), RH - UI.scale(8)));
+		} else {
+		    String s = cell(r, key);
+		    if(!s.isEmpty()) {
+			Tex t = text(numf, s, Theme.TEXT);
+			lg.image(t, Coord.of(colx[k] + colw[k] - t.sz().x - UI.scale(4), y + (RH - t.sz().y) / 2));
+		    }
+		}
+	    }
 	}
+	/* Column lines. */
+	lg.chcolor(GRIDC);
+	for(int k = 1; k < COLS.size(); k++)
+	    lg.line(Coord.of(colx[k], 0), Coord.of(colx[k], lsz.y), 1);
+	lg.chcolor();
 	if(shown.isEmpty())
-	    lg.image(text(dimf, Cookbook.all().isEmpty() ? "No recipes yet: they are recorded as you see food (inventory, containers)." : "Nothing matches.", Theme.TEXTDIM),
-		     Coord.of(UI.scale(8), UI.scale(8)));
+	    lg.image(text(rowf, Cookbook.all().isEmpty() ? "No recipes yet: they are recorded as you see food (inventory, containers)." : "Nothing matches.", Theme.TEXTDIM),
+		     Coord.of(UI.scale(8), HH + UI.scale(8)));
+    }
+
+    /** The mix of a recipe's FEPs by stat: one coloured piece per stat, its width by +1 plus twice +2 (owner). */
+    private static void bar(GOut g, Cookbook.Recipe r, Coord ul, Coord sz) {
+	double sum = 0;
+	for(String s : Cookbook.STATS)
+	    sum += r.statsum(s);
+	g.chcolor(0, 0, 0, 255);
+	g.frect(ul.sub(1, 1), sz.add(2, 2));
+	if(sum <= 0) {
+	    g.chcolor();
+	    return;
+	}
+	double x = 0;
+	for(String s : Cookbook.STATS) {
+	    double v = r.statsum(s);
+	    if(v <= 0)
+		continue;
+	    int x0 = (int)Math.round(x / sum * sz.x);
+	    x += v;
+	    int x1 = (int)Math.round(x / sum * sz.x);
+	    if(x1 > x0) {
+		g.chcolor(Cookbook.color(s));
+		g.frect(ul.add(x0, 0), Coord.of(x1 - x0, sz.y));
+	    }
+	}
+	g.chcolor();
     }
 
     private int rowat(Coord c) {
-	if(!c.isect(lul, lsz))
+	if(!c.isect(lul.add(0, HH), lsz.sub(0, HH)))
 	    return(-1);
-	int n = sb.val + (c.y - lul.y) / RH;
+	int n = sb.val + (c.y - lul.y - HH) / RH;
 	return((n < shown.size()) ? n : -1);
+    }
+
+    private int colat(Coord c) {
+	if(!c.isect(lul, Coord.of(lsz.x, HH)))
+	    return(-1);
+	for(int k = 0; k < COLS.size(); k++) {
+	    if((c.x - lul.x >= colx[k]) && (c.x - lul.x < colx[k] + colw[k]))
+		return(k);
+	}
+	return(-1);
     }
 
     public void mousemove(MouseMoveEvent ev) {
@@ -180,13 +264,35 @@ public class CookbookWindow extends Window {
     }
 
     public boolean mousedown(MouseDownEvent ev) {
-	int n = rowat(xlate(ev.c, false));
+	Coord c = xlate(ev.c, false);
+	int col = colat(c);
+	if((col >= 0) && (ev.b == 1)) {
+	    sortby = COLS.get(col)[0];
+	    refilter();
+	    return(true);
+	}
+	int n = rowat(c);
 	if((n >= 0) && (ev.b == 1)) {
 	    sel = shown.get(n);
 	    showsel();
 	    return(true);
 	}
 	return(super.mousedown(ev));
+    }
+
+    public Object tooltip(Coord c, Widget prev) {
+	int n = rowat(xlate(c, false));
+	if(n >= 0) {
+	    Cookbook.Recipe r = shown.get(n);
+	    StringBuilder b = new StringBuilder(r.name + "\nIngredients: " + r.ingline());
+	    for(int i = 0; i < Cookbook.STATS.length; i++) {
+		double v = r.statsum(Cookbook.STATS[i]);
+		if(v > 0)
+		    b.append(String.format("\n%s: %.2f (+1 plus twice +2)", Cookbook.STATNAMES[i], v));
+	    }
+	    return(b.toString());
+	}
+	return(super.tooltip(c, prev));
     }
 
     public boolean mousewheel(MouseWheelEvent ev) {
@@ -204,7 +310,7 @@ public class CookbookWindow extends Window {
 	    return;
 	}
 	Cookbook.reload();
-	open = from.ui.root.add(new CookbookWindow(), Utils.getprefc("wndc-cookbook", UI.scale(200, 120)));
+	open = from.ui.root.add(new CookbookWindow(), Utils.getprefc("wndc-cookbook", UI.scale(120, 100)));
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {

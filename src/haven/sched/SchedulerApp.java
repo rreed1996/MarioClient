@@ -494,18 +494,66 @@ public class SchedulerApp extends JFrame {
      * favourite/note editing (double-click a row).
      */
     private JComponent cooktab() {
-	String[] cols = {"★", "Food", "FEPs", "Per ‰ hunger", "Energy %", "FEPs at q10", "Ingredients", "Note"};
-	DefaultTableModel m = new DefaultTableModel(cols, 0) {
+	/* Owner: a column per FEP (+1 and +2 apart), then a bar of the mix by stat. */
+	List<String> cl = new ArrayList<>(Arrays.asList("★", "Food"));
+	for(String s : haven.bot.Cookbook.STATS) {
+	    String h = s.substring(0, 1).toUpperCase() + s.substring(1);
+	    cl.add(h + "+1");
+	    cl.add(h + "+2");
+	}
+	int nf = 2 * haven.bot.Cookbook.STATS.length;
+	cl.addAll(Arrays.asList("Total", "/Hunger", "Energy %", "Mix by stat", "Ingredients", "Note"));
+	int ctot = 2 + nf, cmix = ctot + 3;
+	DefaultTableModel m = new DefaultTableModel(cl.toArray(new String[0]), 0) {
 		public boolean isCellEditable(int r, int c) {return(false);}
-		public Class<?> getColumnClass(int c) {return(((c >= 2) && (c <= 4)) ? Double.class : String.class);}
+		public Class<?> getColumnClass(int c) {
+		    if((c >= 2) && (c < cmix)) return(Double.class);
+		    if(c == cmix) return(haven.bot.Cookbook.Recipe.class);
+		    return(String.class);
+		}
 	    };
 	JTable t = new JTable(m);
 	SteelLaf.header(t);
 	t.setAutoCreateRowSorter(true);
-	t.getColumnModel().getColumn(0).setMaxWidth(30);
-	t.getColumnModel().getColumn(1).setPreferredWidth(140);
-	t.getColumnModel().getColumn(5).setPreferredWidth(300);
-	t.getColumnModel().getColumn(6).setPreferredWidth(240);
+	t.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+	t.getColumnModel().getColumn(0).setPreferredWidth(22);
+	t.getColumnModel().getColumn(1).setPreferredWidth(130);
+	for(int i = 2; i < cmix; i++)
+	    t.getColumnModel().getColumn(i).setPreferredWidth((i < ctot) ? 42 : 52);
+	t.getColumnModel().getColumn(cmix).setPreferredWidth(150);
+	t.getColumnModel().getColumn(cmix + 1).setPreferredWidth(260);
+	t.getColumnModel().getColumn(cmix + 2).setPreferredWidth(160);
+	/* Empty cells for FEPs a recipe hasn't; the mix as coloured pieces. */
+	t.setDefaultRenderer(Double.class, new javax.swing.table.DefaultTableCellRenderer() {
+		{setHorizontalAlignment(RIGHT);}
+		protected void setValue(Object v) {setText(((v instanceof Double) && ((Double)v != 0)) ? String.format("%.2f", (Double)v) : "");}
+	    });
+	t.setDefaultRenderer(haven.bot.Cookbook.Recipe.class, (tb, v, sel, foc, r, c) -> new JComponent() {
+		protected void paintComponent(Graphics g) {
+		    haven.bot.Cookbook.Recipe rc = (haven.bot.Cookbook.Recipe)v;
+		    int x = 4, y = 4, w = getWidth() - 8, h = getHeight() - 8;
+		    g.setColor(Color.BLACK);
+		    g.fillRect(x - 1, y - 1, w + 2, h + 2);
+		    double sum = 0;
+		    for(String s : haven.bot.Cookbook.STATS) sum += rc.statsum(s);
+		    if(sum <= 0) return;
+		    double acc = 0;
+		    for(String s : haven.bot.Cookbook.STATS) {
+			double sv = rc.statsum(s);
+			if(sv <= 0) continue;
+			int x0 = (int)Math.round(acc / sum * w);
+			acc += sv;
+			int x1 = (int)Math.round(acc / sum * w);
+			g.setColor(haven.bot.Cookbook.color(s));
+			g.fillRect(x + x0, y, x1 - x0, h);
+		    }
+		}
+	    });
+	{
+	    javax.swing.table.TableRowSorter<DefaultTableModel> rs = new javax.swing.table.TableRowSorter<>(m);
+	    rs.setComparator(cmix, Comparator.comparingDouble((haven.bot.Cookbook.Recipe r) -> r.total()));
+	    t.setRowSorter(rs);
+	}
 	JTextField q = new JTextField(30);
 	q.setToolTipText("Name or ingredient; from:carrot; str2>3 (FEP value); int>50% (share of all FEPs); fav");
 	JLabel n = new JLabel(" ");
@@ -517,9 +565,16 @@ public class SchedulerApp extends JFrame {
 	    rows.clear();
 	    rows.addAll(l);
 	    m.setRowCount(0);
-	    for(haven.bot.Cookbook.Recipe r : l)
-		m.addRow(new Object[] {r.fav ? "★" : "", r.name, Math.round(r.total() * 100) / 100.0,
-				       (r.hunger > 0) ? Math.round(r.total() / r.hunger * 100) / 100.0 : 0.0, r.energy, r.fepline(), r.ingline(), r.note});
+	    for(haven.bot.Cookbook.Recipe r : l) {
+		List<Object> row = new ArrayList<>(Arrays.asList(r.fav ? "★" : "", r.name));
+		for(String s : haven.bot.Cookbook.STATS) {
+		    row.add(r.fep(s + "1"));
+		    row.add(r.fep(s + "2"));
+		}
+		row.addAll(Arrays.asList(Math.round(r.total() * 100) / 100.0, (r.hunger > 0) ? Math.round(r.total() / r.hunger * 100) / 100.0 : 0.0,
+					 r.energy, r, r.ingline(), r.note));
+		m.addRow(row.toArray());
+	    }
 	    n.setText(l.size() + " recipe(s)");
 	};
 	q.addActionListener(e -> fill.run());

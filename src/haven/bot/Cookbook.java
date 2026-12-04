@@ -55,6 +55,11 @@ public class Cookbook {
 	    return(0);
 	}
 
+	/** A stat's weight in the bar graph (owner): its +1 FEPs plus twice its +2 FEPs. */
+	public double statsum(String stat) {
+	    return(fep(stat + "1") + 2 * fep(stat + "2"));
+	}
+
 	String json() {
 	    return(Json.write(Json.map("name", name, "res", res, "energy", energy, "hunger", hunger, "feps", feps, "ings", ings, "seen", (double)seen)));
 	}
@@ -83,6 +88,37 @@ public class Cookbook {
 		l.add(String.format("%s %.2f", e.getKey(), e.getValue()));
 	    return(String.join(", ", l));
 	}
+    }
+
+    /* ---- Stats, for the per-FEP columns and the bar graph ---- */
+
+    public static final String[] STATS = {"str", "agi", "int", "con", "per", "cha", "dex", "wil", "psy"};
+    public static final String[] STATNAMES = {"Strength", "Agility", "Intelligence", "Constitution", "Perception", "Charisma", "Dexterity", "Will", "Psyche"};
+
+    /** The stat abbreviation of a FEP name ("Strength +2" -> "str"). */
+    public static String stat(String fepname) {
+	String n = fepname.toLowerCase();
+	return((n.length() >= 3) ? n.substring(0, 3) : n);
+    }
+
+    /** Colours by stat: the game's own once a food with it has been seen this session, else these. */
+    public static final Map<String, java.awt.Color> colors = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, java.awt.Color> DEFCOL = new HashMap<>();
+    static {
+	DEFCOL.put("str", new java.awt.Color(214, 72, 64));
+	DEFCOL.put("agi", new java.awt.Color(86, 184, 78));
+	DEFCOL.put("int", new java.awt.Color(80, 128, 220));
+	DEFCOL.put("con", new java.awt.Color(222, 146, 60));
+	DEFCOL.put("per", new java.awt.Color(226, 210, 80));
+	DEFCOL.put("cha", new java.awt.Color(210, 90, 200));
+	DEFCOL.put("dex", new java.awt.Color(70, 200, 200));
+	DEFCOL.put("wil", new java.awt.Color(170, 170, 176));
+	DEFCOL.put("psy", new java.awt.Color(150, 100, 230));
+    }
+
+    public static java.awt.Color color(String stat) {
+	java.awt.Color c = colors.get(stat);
+	return((c != null) ? c : DEFCOL.getOrDefault(stat, java.awt.Color.GRAY));
     }
 
     static double num(Object o) {return((o instanceof Number) ? ((Number)o).doubleValue() : 0);}
@@ -170,6 +206,9 @@ public class Cookbook {
 	}
 	if((fi == null) || (fi.evs.length == 0))
 	    return;	/* Not food, or gives no FEPs (owner: only those). */
+	/* The game's own colour for each stat, for the cookbook's bar graph. */
+	for(FoodInfo.Event ev : fi.evs)
+	    colors.put(stat(ev.ev.nm), ev.ev.col);
 	double q = Quality.of(it);
 	if(q <= 0)
 	    return;	/* Quality not known yet: values can't be scaled. */
