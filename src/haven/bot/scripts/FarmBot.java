@@ -251,6 +251,7 @@ public class FarmBot extends Bot {
 	    store(ctx, keep);
 	}
 	int planted = 0;
+	failed.clear();
 	/* Excess quality seeds/produce (owner): used up before the bulk ones.
 	 * Items whose excess areas are empty (or that have none) are listed here. */
 	Set<String> noexcess = new HashSet<>();
@@ -259,7 +260,10 @@ public class FarmBot extends Bot {
 	    tiles = ctx.arrive(area);
 	    int free = freetiles(ctx, tiles);
 	    if(free == 0) {
-		ctx.log((planted == 0) ? "Farm: no free plowed tiles to replant" : "Farm: the field is fully planted");
+		if(failed.isEmpty())
+		    ctx.log((planted == 0) ? "Farm: no free plowed tiles to replant" : "Farm: the field is fully planted");
+		else
+		    ctx.log("Farm: planted all it could; %d tile(s) the game wouldn't plant, left empty: %s (see why above)", failed.size(), failed);
 		break;
 	    }
 	    if(order.isEmpty())
@@ -298,6 +302,7 @@ public class FarmBot extends Bot {
 		break;
 	    }
 	    Set<String> it = Collections.singleton(use.item);
+	    int failed0 = failed.size();
 	    tiles = ctx.arrive(area);
 	    ctx.note("Replanting up to %d of %d tiles with %s (trip %d)", Math.min(count(ctx, it) / use.per, free), free, short_(use.item), trip);
 	    /* Planting passes: each plants the field from one stack (a seed stack
@@ -319,7 +324,7 @@ public class FarmBot extends Bot {
 		if(extra > 0)
 		    ctx.log("Farm: planted %d more one at a time (the planting walk didn't reach them)", extra);
 	    }
-	    int done = free - freetiles(ctx, tiles);
+	    int done = free - freetiles(ctx, tiles) - (failed.size() - failed0);
 	    planted += done;
 	    ctx.log("Farm: planted %d this trip, %d in all", done, planted);
 	    if(done == 0) {
@@ -560,10 +565,15 @@ public class FarmBot extends Bot {
 	return(ret);
     }
 
-    /** Plowed tiles in the area with no plant on them. */
+    /** Plowed tiles in the area with no plant on them, less those the game refused this run. */
     private static int freetiles(BotContext ctx, Area tiles) {
-	return(freelist(ctx, tiles).size());
+	List<Coord> l = freelist(ctx, tiles);
+	l.removeAll(failed);
+	return(l.size());
     }
+
+    /* Tiles the game wouldn't plant this run (owner: said why once, not retried every trip). Bots run one at a time. */
+    private static final Set<Coord> failed = new HashSet<>();
 
     /** The plowed tiles in the area with no plant on them. */
     static List<Coord> freelist(BotContext ctx, Area tiles) {
@@ -587,6 +597,7 @@ public class FarmBot extends Bot {
     private static int plantsingly(BotContext ctx, Area tiles, String item, int per) {
 	Set<String> it = Collections.singleton(item);
 	List<Coord> free = freelist(ctx, tiles);
+	free.removeAll(failed);
 	Coord2d me = ctx.mypos();
 	if(me != null)
 	    free.sort(Comparator.comparingDouble(t -> BotContext.tilecenter(t).dist(me)));
@@ -600,22 +611,38 @@ public class FarmBot extends Bot {
 		ctx.log("Farm: can't get to the free tile at %s; leaving it", t);
 		continue;
 	    }
+	    /* The biggest stack: a small leftover stack (under a tile's worth of seeds) plants nothing. */
 	    WItem w = null;
 	    for(WItem o : ctx.items(ctx.maininv())) {
-		if(item.equals(BotContext.itemname(o))) {
+		if(item.equals(BotContext.itemname(o)) && ((w == null) || (BotContext.units(o) > BotContext.units(w))))
 		    w = o;
-		    break;
-		}
 	    }
 	    if(w == null)
 		break;
+	    long t0 = System.currentTimeMillis();
 	    ctx.iactshift(BotContext.single(w));
-	    if(!ctx.selectarea(Area.sized(t, Coord.of(1, 1)), UI.MOD_SHIFT, 3000))
+	    if(!ctx.selectarea(Area.sized(t, Coord.of(1, 1)), UI.MOD_SHIFT, 3000)) {
+		ctx.log("Farm: no planting cursor for the tile at %s (from a stack of %d)", t, BotContext.units(w));
 		continue;
+	    }
 	    ctx.sleep(800);
 	    ctx.waitquiet(1000, 30000);
-	    if(!freelist(ctx, tiles).contains(t))
+	    if(!freelist(ctx, tiles).contains(t)) {
 		n++;
+	    } else {
+		/* Owner: say why, so a blocked tile can be found and cleared. */
+		String why = (ctx.gui.lastmsgat >= t0) ? ctx.gui.lastmsgtext : null;
+		List<String> on = new ArrayList<>();
+		for(Gob g : ctx.gobs(BotContext.inarea(Area.sized(t, Coord.of(1, 1))))) {
+		    String r = BotContext.resname(g);
+		    if(r != null)
+			on.add(short_(r));
+		}
+		ctx.log("Farm: the tile at %s wasn't planted%s%s", t,
+			(why != null) ? ("; the game said: \"" + why + "\"") : "; the game gave no message",
+			on.isEmpty() ? "" : ("; on it: " + String.join(", ", on)));
+		failed.add(t);
+	    }
 	}
 	return(n);
     }

@@ -2212,6 +2212,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	else
 	    logged = new ChatUI.Channel.SimpleMessage(msg.message(), msg.color());
 	msgtime = Utils.rtime();
+	/* MarioClient: the game's last message, for bots to say why something was refused. */
+	lastmsgtext = msg.message();
+	lastmsgat = System.currentTimeMillis();
 	lastmsg = RootWidget.msgfoundry.render(msg.message(), msg.color());
 	syslog.append(logged);
 	ui.sfxrl(msg.sfx());
@@ -2221,6 +2224,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     public void error(String msg) {
 	ui.error(msg);
     }
+
+    public volatile String lastmsgtext = null;
+    public volatile long lastmsgat = 0;
     
     public void act(String... args) {
 	wdgmsg("act", (Object[])args);
