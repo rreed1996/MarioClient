@@ -68,7 +68,13 @@ public class WindowLog {
 		tx = BotContext.fieldtexts(c);
 	    String cn = c.getClass().getName();
 	    cn = cn.substring(cn.lastIndexOf('.') + 1);
-	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)));
+	    double q = -1;
+	    for(List<ItemInfo> info : BotContext.infolists(c)) {
+		double x = Quality.find(info);
+		if(x >= 0)
+		    q = x;
+	    }
+	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)) + ((q >= 0) ? String.format(" (quality %.1f)", q) : ""));
 	}
 	sb.append(": parts ").append(parts);
 	if(!buttons.isEmpty())

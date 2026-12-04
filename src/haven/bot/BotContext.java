@@ -515,6 +515,57 @@ public class BotContext {
 	return(String.join("; ", ret));
     }
 
+    /**
+     * The quality shown inside widget w, or -1: a cistern's or trough's
+     * window shows "Quality" with the number drawn from item info (owner's
+     * window log: a TipLabel holding "1250.46 l of Swill", "Quality"), so
+     * the number is read from the item infos its parts keep, like an
+     * item's quality.
+     */
+    public double quality(Widget w) {
+	synchronized(ui) {
+	    for(Widget c : w.children(Widget.class)) {
+		for(List<ItemInfo> info : infolists(c)) {
+		    double q = Quality.find(info);
+		    if(q >= 0)
+			return(q);
+		}
+	    }
+	}
+	return(-1);
+    }
+
+    /** Lists of item infos kept in a widget's own fields. */
+    @SuppressWarnings("unchecked")
+    static List<List<ItemInfo>> infolists(Widget c) {
+	List<List<ItemInfo>> ret = new ArrayList<>();
+	for(Class<?> cl = c.getClass(); (cl != null) && (cl != Widget.class) && (cl != Object.class); cl = cl.getSuperclass()) {
+	    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
+		if(java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+		    continue;
+		try {
+		    f.setAccessible(true);
+		    Object v = f.get(c);
+		    List<ItemInfo> l = new ArrayList<>();
+		    if(v instanceof Collection) {
+			for(Object x : (Collection<?>)v) {
+			    if(x instanceof ItemInfo)
+				l.add((ItemInfo)x);
+			}
+		    } else if(v instanceof ItemInfo[]) {
+			l.addAll(Arrays.asList((ItemInfo[])v));
+		    } else if(v instanceof ItemInfo) {
+			l.add((ItemInfo)v);
+		    }
+		    if(!l.isEmpty())
+			ret.add(l);
+		} catch(Exception e) {
+		}
+	    }
+	}
+	return(ret);
+    }
+
     /** The button labelled text inside widget w, or null. */
     public Button button(Widget w, String text) {
 	synchronized(ui) {

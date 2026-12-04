@@ -166,6 +166,8 @@ public class Swill {
 	    }
 	    List<String> tx = ctx.texts(w);
 	    double[] lq = readcistern(tx);
+	    if(lq[1] < 0)
+		lq[1] = ctx.quality(w);
 	    ctx.note("Cistern at %s: %s", c.rc, String.join(" / ", tx));
 	    ret.add(new Cistern(c, lq[0], lq[1]));
 	    ctx.closewindow(w);
