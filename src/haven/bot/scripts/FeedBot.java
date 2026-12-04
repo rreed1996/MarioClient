@@ -30,6 +30,8 @@ import java.util.*;
  */
 public class FeedBot extends Bot {
     static final String BIN = "gfx/terobjs/compostbin", BINWND = "Compost Bin";
+    /** A full compost bin's marker (owner). */
+    static final long BINFULL = 31;
     static final String COOP = "gfx/terobjs/chickencoop", COOPWND = "Chicken Coop";
 
     /** A trough or bin to fill: where, and how much it still takes (bins: 1 until visited). */
@@ -249,6 +251,12 @@ public class FeedBot extends Bot {
 	    ctx.check();
 	    Area t = ctx.arrive(a);
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(BIN)).and(x -> !full.contains(x.id)))) {
+		/* Owner: marker 31 = a full compost bin; no need to open it. */
+		if(BotContext.marker(g) == BINFULL) {
+		    full.add(g.id);
+		    ctx.note("Compost bin at %s: full (marker 31)", g.rc);
+		    continue;
+		}
 		Window w = Swill.openwnd(ctx, g, BINWND);
 		if(w == null) {
 		    ctx.log("Feed: the compost bin at %s didn't open", g.rc);
