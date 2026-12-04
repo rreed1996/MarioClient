@@ -182,7 +182,7 @@ Set up: Options → Custom settings → **Swill list** (drop items; click one fo
 - [ ] Keep amount: clicking a Put item opens a small "Keep in …" box; Set saves it and the number shows on the item. The box/heap badge still switches and keeps the number.
 - [ ] Bot bar → Farming → **Surplus to swill** (`swill`, right-click for settings; "Only show the plan" first): the log lists each area's count against its keep amount ("holds 800 seed-flax, keeps 500: 300 to swill").
 - [ ] It takes the surplus out (containers lowest quality first, then barrels, then piles), carries it to the trough and pours it in with Shift+Ctrl (all of a kind at once).
-- [ ] Barrels: every barrel with something in it is opened, and its window decides what it holds and how much (log: "Barrel at …: <window text> -> 500 Flax Seed" or "-> not Flax Seed"); all matching barrels are added up. Works best with items dropped into the Put list (the game's item name is known), not typed.
+- [x] Barrels: every barrel with something in it is opened, and its window decides what it holds and how much (log: "Barrel at …: <window text> -> 500 Flax Seed" or "-> not Flax Seed"); all matching barrels are added up. Works best with items dropped into the Put list (the game's item name is known), not typed.
 - [ ] Full trough: it opens each cistern (log: "cisterns in …: 1050 l q547.9, …"), lifts the trough, right-clicks the cistern with the most room, and puts the trough back where it was, facing the same way.
 - [ ] Every cistern full: it presses Empty on the lowest-quality one and pours there.
 - [ ] Quality seed areas (setting): a chest more than half full gives its lowest-quality seeds until it is half full.
