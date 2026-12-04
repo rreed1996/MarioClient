@@ -102,6 +102,8 @@ How Nurgling does it (ideas only, no code taken), worth copying for exact counts
 
 Not yet verified in game: everything listed in `TESTING.md` (the owner's checklist). Add each new feature's checks there, and move items here when the owner confirms them.
 
+**Inventory sort (owner's design, 2026-12-03; not built):** a Sort button on each inventory window (main and containers), sorting only the inventory it belongs to. Order as Nurgling: grouped by item name, then best quality first, filled from the top-left; bigger items stay put (Nurgling moves 1x1 items only, by taking each and dropping it on its target square, which swaps). Stacks (owner): for an item that stacks up to 3, the top-left stack holds the 3 best items and the bottom-right stack the 3 worst, so items move between stacks, not only whole stacks. How to take one item out of a stack and add one to another stack is to be recorded by the owner before building.
+
 ## Next steps (in the owner's order)
 1. Owner checks the new HUD in game: real minimap, menu grid, meters, buffs, calendar, hotbar and combat in their frames; minimap resize; button tooltips and hotkeys.
 2. Possibly: restyle fonts and text colors for labels and chat.
