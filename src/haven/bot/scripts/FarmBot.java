@@ -93,6 +93,8 @@ public class FarmBot extends Bot {
 	/* Ripe plants seen; those gone at the end were harvested (one Harvest
 	 * can take several: the game carries on to neighbouring ripe ones). */
 	Set<Long> seenripe = new HashSet<>();
+	/* Quality of what was harvested, per item, for the Information channel (owner). */
+	Map<String, double[]> hq = new TreeMap<>();
 	final Crops.Crop fc = crop;
 	final String fh = hmode;
 	while(true) {
@@ -106,6 +108,7 @@ public class FarmBot extends Bot {
 		break;
 	    if(full(ctx, got)) {
 		ctx.note("Inventory nearly full: storing the harvest");
+		tally(ctx, got, hq);
 		store(ctx, got);
 		tiles = ctx.arrive(area);
 		if(full(ctx, got)) {
@@ -194,6 +197,8 @@ public class FarmBot extends Bot {
 	    }
 	} else {
 	    ctx.log("Farm: harvested %d %s", harvested, crop.title);
+	    tally(ctx, got, hq);
+	    Notify.info("Farm %s: harvested %d %s%s", area.name, harvested, crop.title, qline(hq));
 	}
 
 	/*
@@ -637,6 +642,34 @@ public class FarmBot extends Bot {
 		n += BotContext.units(w);
 	}
 	return(n);
+    }
+
+    /** Adds the carried items named in names to the harvest quality tally: per item {units, quality x units, min, max}. */
+    static void tally(BotContext ctx, Set<String> names, Map<String, double[]> hq) {
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    double q = BotContext.q(w);
+	    if((nm == null) || !names.contains(nm) || (q < 0))
+		continue;
+	    int u = Math.max(1, BotContext.units(w));
+	    double[] s = hq.computeIfAbsent(nm, k -> new double[] {0, 0, Double.MAX_VALUE, -1});
+	    s[0] += u;
+	    s[1] += q * u;
+	    s[2] = Math.min(s[2], q);
+	    s[3] = Math.max(s[3], q);
+	}
+    }
+
+    /** "; seed-flax q24.1 (q20.0-q27.5, 140)" for each tallied item. */
+    static String qline(Map<String, double[]> hq) {
+	StringBuilder b = new StringBuilder();
+	for(Map.Entry<String, double[]> e : hq.entrySet()) {
+	    double[] s = e.getValue();
+	    if(s[0] <= 0)
+		continue;
+	    b.append(String.format("; %s q%.1f (q%.1f-q%.1f, %.0f)", short_(e.getKey()), s[1] / s[0], s[2], s[3], s[0]));
+	}
+	return(b.toString());
     }
 
     /**

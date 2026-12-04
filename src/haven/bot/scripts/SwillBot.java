@@ -63,6 +63,28 @@ public class SwillBot extends Bot {
 	    total += halve(ctx, a, dry);
 	}
 	ctx.log(dry ? "Swill: plan only, nothing moved" : "Swill: done, %d item(s) to swill", total);
+	if(!dry)
+	    swillinfo(ctx, "Swill run: " + total + " item(s) to swill");
+    }
+
+
+    /** Total swill in the Swill area's cisterns, for the Information channel (owner): read from every cistern. */
+    public static void swillinfo(BotContext ctx, String what) {
+	try {
+	    Area t = ctx.arrive(Swill.area(ctx));
+	    List<Swill.Cistern> cs = Swill.survey(ctx, t);
+	    double sum = 0;
+	    List<String> each = new ArrayList<>();
+	    for(Swill.Cistern c : cs) {
+		sum += c.litres;
+		each.add(c.toString());
+	    }
+	    Notify.info("%s; cisterns %.0f l in %d (%s)", what, sum, cs.size(), String.join(", ", each));
+	} catch(RuntimeException e) {
+	    if(e instanceof BotContext.Stopped)
+		throw(e);
+	    Notify.info("%s; cisterns not read (%s)", what, e.getMessage());
+	}
     }
 
     private static String short_(String nm) {

@@ -1,0 +1,97 @@
+package haven.bot;
+
+import haven.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+
+/**
+ * The client's side of the Discord channels (owner's Discord design): the
+ * Scheduler, which holds the Discord connection, reads what the client
+ * writes here and posts it, and asks the client for things through
+ * request files, all in ~/.haven-bot:
+ *  - info.txt: numbers to follow over long periods (Information channel),
+ *    one "epoch-ms TAB text" line each; kept for good, for charts later;
+ *  - alerts.txt: things that need the owner (a bot stuck, nothing to
+ *    drink), same format (Scheduler notifications channel);
+ *  - shot.req: the Scheduler wants a picture of the client now
+ *    (written to shot.png);
+ *  - stop.req: the Scheduler wants the running bot stopped.
+ * Works whether the client was started by the Scheduler or by hand.
+ */
+public class Notify {
+    public static final String INFO = "info.txt", ALERTS = "alerts.txt", SHOTREQ = "shot.req", SHOT = "shot.png", STOPREQ = "stop.req";
+    /* No progress for this long while a bot runs: an alert. */
+    public static final long STUCKMS = 10 * 60 * 1000;
+
+    private static synchronized void append(String file, String text) {
+	try {
+	    Path f = Store.dir().resolve(file);
+	    Files.createDirectories(f.getParent());
+	    String ln = System.currentTimeMillis() + "\t" + text.replace('\n', ' ').replace('\t', ' ') + "\n";
+	    Files.write(f, ln.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+	} catch(Exception e) {
+	}
+    }
+
+    /** A number to follow over time, for the Information channel. */
+    public static void info(String fmt, Object... args) {
+	append(INFO, (args.length == 0) ? fmt : String.format(fmt, args));
+    }
+
+    private static final Map<String, Long> lastalert = new HashMap<>();
+
+    /** Something that needs the owner, for the notifications channel; the same key at most once per 30 minutes. */
+    public static void alert(String key, String fmt, Object... args) {
+	synchronized(lastalert) {
+	    Long l = lastalert.get(key);
+	    if((l != null) && (System.currentTimeMillis() - l < 30 * 60 * 1000))
+		return;
+	    lastalert.put(key, System.currentTimeMillis());
+	}
+	append(ALERTS, (args.length == 0) ? fmt : String.format(fmt, args));
+    }
+
+    private static double t = 0, at = 0;
+    private static long stuckfor = -1;
+
+    /** From BotManager.tick: answers the Scheduler's requests and watches for a stuck bot. */
+    static void tick(BotManager m, double dt) {
+	t += dt;
+	if(t - at < 2)
+	    return;
+	at = t;
+	Path dir = Store.dir();
+	try {
+	    if(Files.exists(dir.resolve(STOPREQ))) {
+		Files.deleteIfExists(dir.resolve(STOPREQ));
+		if(m.running()) {
+		    m.log("Stopped from Discord");
+		    m.stop();
+		}
+	    }
+	    if(Files.exists(dir.resolve(SHOTREQ))) {
+		Files.deleteIfExists(dir.resolve(SHOTREQ));
+		Path png = dir.resolve(SHOT), tmp = dir.resolve(SHOT + ".tmp");
+		UI ui = m.gui.ui;
+		new HackThread(() -> {
+			AutoRun.grab(ui, tmp);
+			try {
+			    Files.move(tmp, png, StandardCopyOption.REPLACE_EXISTING);
+			} catch(Exception e) {
+			}
+		    }, "Discord screenshot").start();
+	    }
+	} catch(Exception e) {
+	}
+	/* Stuck: running, and the activity line hasn't changed for 10 minutes. */
+	long since = m.activitysince();
+	if(m.running() && (since > 0) && (System.currentTimeMillis() - since > STUCKMS)) {
+	    if(stuckfor != since) {
+		stuckfor = since;
+		String a = m.activity();
+		alert("stuck" + since, "A bot may be stuck: no progress for %d minutes (%s)", STUCKMS / 60000, (a == null) ? "?" : a);
+	    }
+	}
+    }
+}

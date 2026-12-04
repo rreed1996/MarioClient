@@ -116,6 +116,15 @@ public class QualityFarmBot extends Bot {
 		}
 	    }
 	}
+	/* Each harvested pile's quality, for the Information channel (owner). */
+	if((harvested > 0) && (seed != null)) {
+	    List<String> qs = new ArrayList<>();
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(seed.equals(BotContext.itemname(w)))
+		    qs.add(String.format("q%.1f (%d)", BotContext.q(w), BotContext.units(w)));
+	    }
+	    Notify.info("Quality farm %s: harvested %d tile(s) of %s, seeds %s", field.name, harvested, crop.title, String.join(", ", qs));
+	}
 	if((seed != null) && (FarmBot.count(ctx, Collections.singleton(seed)) > 0))
 	    storeseeds(ctx, seeds, seed);
 	ctx.log((harvested == 0) ? "Quality farm: nothing ripe in %s" : "Quality farm: harvested %d tile(s), seeds stored apart", field.name, harvested);
@@ -277,6 +286,10 @@ public class QualityFarmBot extends Bot {
 	for(int i : pick)
 	    use.add(piles.get(i));
 	ctx.log("Quality farm: planting from %s", use);
+	double bestq = -1;
+	for(Pile pl : piles)
+	    bestq = Math.max(bestq, pl.q);
+	Notify.info("Quality farm %s: planting from %s; best %s in storage q%.1f, %d pile(s)", field.name, use, crop.title, bestq, piles.size());
 
 	/* Take the chosen piles out (found again by quality and size). */
 	if(ctx.freeslots(ctx.maininv()) < use.size())

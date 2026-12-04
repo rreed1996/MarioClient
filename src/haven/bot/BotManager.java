@@ -133,6 +133,9 @@ public class BotManager {
 	}
     }
 
+    /** When the activity line last changed (epoch ms), 0 if never. */
+    public long activitysince() {return(activityat);}
+
     /** What the bot is doing now and how long ago that started, or null when idle. */
     public String activity() {
 	if(!running() || (activity == null))
@@ -378,6 +381,7 @@ public class BotManager {
 	    overlays.tick(dt);
 	    winlog.tick(this, dt);
 	    ActionLog.tick(this, dt);
+	    Notify.tick(this, dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */
 	}

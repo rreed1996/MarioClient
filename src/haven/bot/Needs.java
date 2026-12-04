@@ -295,6 +295,7 @@ public class Needs {
 	    refilled = true;
 	}
 	if(drinks(ctx).isEmpty()) {
+	    Notify.alert("drink", "%s and nothing to drink (no milk%s on the character)", start, water ? " or water" : "");
 	    ctx.log("%s: nothing to drink (%s). Trying again in a minute.", start,
 		    water ? "no milk or water in the inventory, belt or hands" : "no milk in the inventory, belt or hands; water is turned off");
 	    return(false);
@@ -369,6 +370,7 @@ public class Needs {
 		    enok(ctx) ? "" : " (energy needs milk)");
 	    return(true);
 	}
+	Notify.alert("drink", "%s: couldn't drink%s", levels(ctx), stamok(ctx) ? " (energy is low and there is no milk)" : "");
 	ctx.log("%s: couldn't drink%s", levels(ctx), stamok(ctx) ? " (energy is low and there is no milk)" : " (no \"Drink\" option on the containers?)");
 	return(false);
     }

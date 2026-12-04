@@ -139,9 +139,12 @@ public class AutoRun {
     private static void screenshot() {
 	if(result == null)
 	    return;
-	Path png = Paths.get(result.replaceFirst("\\.txt$", "") + ".png");
+	grab(lastui, Paths.get(result.replaceFirst("\\.txt$", "") + ".png"));
+    }
+
+    /** A picture of the client (the game's own drawing through ui, else a screen grab of its window) saved as PNG at png. Waits at most 8 seconds. */
+    public static void grab(UI ui, Path png) {
 	java.awt.image.BufferedImage[] got = {null};
-	UI ui = lastui;
 	if(ui != null) {
 	    Object lock = new Object();
 	    try {
