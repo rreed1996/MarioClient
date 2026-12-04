@@ -217,3 +217,6 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 
 ## Record my actions
 - [x] Bot bar → Tools → **Record my actions** (click again to stop). Harvest something, pick it up, split or slice it: the bot log (Copy log) shows REC lines for each click (with the object's name and marker), the menu option chosen, items gained and lost in the inventory with their sizes, the cursor, and items appearing on or vanishing from the ground.
+
+## Bee hive and mound bed reach
+- [ ] Options → Custom settings: tick **Show bee hive reach** and **Show mound bed reach**. Each hive gets a yellow patch of tiles and each mound bed a green one, outlined along the tile edges, lying on the ground on slopes too. Untick: they go away.

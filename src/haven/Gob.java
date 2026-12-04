@@ -653,6 +653,7 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
     private Overlay viewbox = null;
     private Overlay viewcrop = null;
     private Overlay viewbarrel = null;
+    private Overlay viewradius = null;
 
     /** Applies GobView's hiding and boxes to this object (called periodically). */
     public void refreshview() {
@@ -689,9 +690,20 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 	    viewbarrel.remove();
 	    viewbarrel = null;
 	}
+	/* Bee hive / mound bed reach (GobView.beeradius, moundradius). */
+	double rr = RadiusMark.radius(GobView.resname(this));
+	boolean wantrad = (rr > 0) && ((rr == RadiusMark.HIVER) ? GobView.beeradius : GobView.moundradius);
+	if(wantrad && (viewradius == null)) {
+	    RadiusMark m = RadiusMark.of(this);
+	    if(m != null)
+		addol(viewradius = new Overlay(this, m));
+	} else if(!wantrad && (viewradius != null)) {
+	    viewradius.remove();
+	    viewradius = null;
+	}
 	Drawable d = getattr(Drawable.class);
 	if(d != null) {
-	    if(hid && (d.slots != null) && !d.slots.isEmpty())
+	    if(hid &&(d.slots != null) && !d.slots.isEmpty())
 		RUtils.multirem(new ArrayList<>(d.slots));
 	    else if(!hid && viewhidden && ((d.slots == null) || d.slots.isEmpty()))
 		RUtils.multiadd(this.slots, d);
