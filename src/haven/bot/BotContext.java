@@ -446,7 +446,7 @@ public class BotContext {
     }
 
     /** Strings and Texts held in the fields of a widget's own class (not Widget's). */
-    static List<String> fieldtexts(Widget c) {
+    public static List<String> fieldtexts(Widget c) {
 	List<String> ret = new ArrayList<>();
 	digtexts(c, ret, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
 	return(ret);

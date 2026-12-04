@@ -30,6 +30,7 @@ import java.util.*;
  */
 public class FeedBot extends Bot {
     static final String BIN = "gfx/terobjs/compostbin", BINWND = "Compost Bin";
+    static final String COOP = "gfx/terobjs/chickencoop", COOPWND = "Chicken Coop";
 
     /** A trough or bin to fill: where, and how much it still takes (bins: 1 until visited). */
     static class Target {
@@ -37,6 +38,8 @@ public class FeedBot extends Bot {
 	final long id;
 	final Coord2d rc;
 	double need;
+	/** A chicken coop: shows a Fodder bar, not litres; poured into once per round. */
+	boolean coop;
 	Target(int area, long id, Coord2d rc, double need) {this.area = area; this.id = id; this.rc = rc; this.need = need;}
     }
 
@@ -73,28 +76,48 @@ public class FeedBot extends Bot {
 	tang = trough.a;
 
 	try {
-	    /* 1-2: the consumer troughs. */
-	    List<Target> todo = troughs(ctx, consumers);
+	    /*
+	     * 1-2: the consumer troughs and chicken coops, in rounds: read them
+	     * all, deliver, read again. A coop shows only a bar (its Fodder
+	     * bar), not litres, so how much it takes isn't known: each coop
+	     * not full is poured into once per round, and the next round's
+	     * reading says whether it needs more.
+	     */
 	    boolean dry = false;
-	    for(int trip = 1; (trip <= 60) && open(todo); trip++) {
+	    List<Target> todo = new ArrayList<>();
+	    for(int round = 1; round <= 6; round++) {
 		ctx.check();
-		ctx.note("Feeding trip %d: %d trough(s) still need swill", trip, count(todo));
-		if(!trip(ctx, todo, false)) {
-		    dry = true;
+		todo = consumers(ctx, consumers);
+		if(todo.isEmpty())
 		    break;
+		if(round == 6)
+		    break;	/* Read a sixth time only to report. */
+		for(int trip = 1; (trip <= 60) && open(todo); trip++) {
+		    ctx.check();
+		    ctx.note("Feeding round %d, trip %d: %d trough(s)/coop(s) still need swill", round, trip, count(todo));
+		    if(!trip(ctx, todo, false)) {
+			dry = true;
+			break;
+		    }
 		}
+		if(dry)
+		    break;
 	    }
 	    List<String> left = new ArrayList<>();
 	    for(Target t : todo) {
 		if(t.need > 0.5)
-		    left.add(String.format("%s at %s (%.0f l short)", ctx.areas.get(t.area).name, t.rc, t.need));
+		    left.add(t.coop ? String.format("coop in %s at %s", ctx.areas.get(t.area).name, t.rc)
+			     : String.format("%s at %s (%.0f l short)", ctx.areas.get(t.area).name, t.rc, t.need));
 	    }
-	    if(!left.isEmpty()) {
-		ctx.log("Feed: %s; not filled: %s", dry ? "the cisterns ran dry" : "stopped", String.join(", ", left));
+	    if(dry && !left.isEmpty()) {
+		ctx.log("Feed: the cisterns ran dry; not filled: %s", String.join(", ", left));
 		return;
 	    }
-	    if(!todo.isEmpty())
-		ctx.log("Feed: every consumer trough is full");
+	    if(!todo.isEmpty()) {
+		ctx.log("Feed: some troughs or coops still aren't full after 5 rounds; no compost this time");
+		return;
+	    }
+	    ctx.log("Feed: every consumer trough and coop is full");
 
 	    /* 3: compost, only above the threshold, checked every trip. */
 	    for(int trip = 1; (trip <= 30) && !composts.isEmpty(); trip++) {
@@ -148,7 +171,7 @@ public class FeedBot extends Bot {
     }
 
     /** Reads every feeding trough in the consumer areas; those below 200 l need swill. */
-    private List<Target> troughs(BotContext ctx, List<Areas.Area> consumers) {
+    private List<Target> consumers(BotContext ctx, List<Areas.Area> consumers) {
 	List<Target> ret = new ArrayList<>();
 	for(Areas.Area a : consumers) {
 	    ctx.check();
@@ -163,8 +186,35 @@ public class FeedBot extends Bot {
 		if(lq[0] < Swill.TROUGHFULL_L - 0.5)
 		    ret.add(new Target(a.id, g.id, g.rc, Swill.TROUGHFULL_L - lq[0]));
 	    }
+	    /* Chicken coops: the Fodder bar (owner's window log; the Drink bar
+	     * is water, for later). */
+	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP)))) {
+		ctx.check();
+		Window w = Swill.openwnd(ctx, g, COOPWND);
+		if(w == null) {
+		    ctx.log("Feed: the chicken coop at %s in %s didn't open", g.rc, a.name);
+		    continue;
+		}
+		ctx.waitfor(() -> fodder(ctx, w) >= 0, 2000);
+		double f = fodder(ctx, w);
+		ctx.closewindow(w);
+		ctx.sleep(300);
+		ctx.note("Chicken coop at %s in %s: fodder %s", g.rc, a.name, (f < 0) ? "unreadable" : String.format("%.0f%%", f * 100));
+		if(f < 0) {
+		    ctx.log("Feed: couldn't read the Fodder bar of the coop at %s; skipping it", g.rc);
+		    continue;
+		}
+		if(f < 0.99) {
+		    Target c = new Target(a.id, g.id, g.rc, 1);
+		    c.coop = true;
+		    ret.add(c);
+		}
+	    }
 	}
-	ctx.log("Feed: %d consumer trough(s) need swill", ret.size());
+	int coops = 0;
+	for(Target x : ret)
+	    if(x.coop) coops++;
+	ctx.log("Feed: %d consumer trough(s) and %d chicken coop(s) need swill", ret.size() - coops, coops);
 	return(ret);
     }
 
@@ -197,6 +247,24 @@ public class FeedBot extends Bot {
 	synchronized(ctx.ui) {
 	    for(LayerMeter m : w.children(LayerMeter.class))
 		return(m.fill());
+	}
+	return(-1);
+    }
+
+    /** A chicken coop window's Fodder bar (0-1), found by its name; -1 if not there. */
+    static double fodder(BotContext ctx, Window w) {
+	synchronized(ctx.ui) {
+	    for(LayerMeter m : w.children(LayerMeter.class)) {
+		try {
+		    m.info();
+		} catch(RuntimeException e) {
+		    continue;
+		}
+		for(String s : BotContext.fieldtexts(m)) {
+		    if(s.toLowerCase().contains("fodder"))
+			return(m.fill());
+		}
+	    }
 	}
 	return(-1);
     }
@@ -256,7 +324,7 @@ public class FeedBot extends Bot {
 	}
 	Coord2d me = ctx.mypos();
 	if(me != null)
-	    order.sort(Comparator.comparingDouble(t -> t.rc.dist(me)));
+	    order.sort(Comparator.comparingInt((Target t) -> t.coop ? 1 : 0).thenComparingDouble(t -> t.rc.dist(me)));
 	for(Target t : order) {
 	    ctx.check();
 	    if(carried < 0.5)
@@ -278,9 +346,9 @@ public class FeedBot extends Bot {
 	    ctx.rclick(g);
 	    ctx.sleep(1500);
 	    ctx.waitidle(5000);
-	    if(bins) {
+	    if(bins || t.coop) {
 		t.need = 0;
-		ctx.note("Poured into the compost bin at %s", g.rc);
+		ctx.note("Poured into the %s at %s", bins ? "compost bin" : "chicken coop", g.rc);
 	    } else {
 		double x = Math.min(carried, t.need);
 		carried -= x;

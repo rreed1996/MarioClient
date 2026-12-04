@@ -195,7 +195,7 @@ Set up: Options → Custom settings → **Swill list** (drop items; click one fo
 
 ## Feeding swill
 Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, **Compost** role on areas with compost bins. Bot bar → Farming → **Feed swill** (right-click: compost threshold in litres).
-- [ ] It opens every consumer trough and logs its litres; troughs below 200 l need swill.
+- [ ] It opens every consumer trough and logs its litres; troughs below 200 l need swill. It also opens every chicken coop in those areas and logs its Fodder bar ("fodder 73%"); coops below the top need swill. Troughs are filled first, then each coop gets a pour; it reads them all again and does another round until all are full.
 - [ ] It lifts the Swill-area trough, right-clicks the lowest-quality cistern with swill (log: "filling the trough from the cistern at …"), carries it to the troughs that need swill and pours into each, comes back to refill while any still need it.
 - [ ] Between trips the trough is put back at its spot and read; leftover swill is carried out first next time. At the end it stands where it was, facing the same way.
 - [ ] Compost: only once every consumer trough is full and the cisterns hold more than the threshold (log says the stored litres each trip); bins whose bar is at the top are skipped.
