@@ -379,6 +379,12 @@ public class Bootstrap implements UI.Receiver, UI.Runner {
 	while(true) {
 	    Connector c = initauth();
 	    AuthClient.Credentials logincreds = null;
+	    /* MarioClient: a one-time password login from the Scheduler (Discord /login); saves the token. */
+	    AuthClient.Credentials once = (c == null) ? AutoRun.takelogin() : null;
+	    if(once != null) {
+		logincreds = once;
+		c = credauth(once, true);
+	    }
 	    if(c == null)
 		c = initmech();
 	    if(c == null) {
@@ -392,6 +398,8 @@ public class Bootstrap implements UI.Receiver, UI.Runner {
 		if((sess = connect(c, ui)) == null)
 		    continue;
 	    } catch(ConnectError e) {
+		if(AutoRun.loginmode)
+		    AutoRun.finish(false, "the login was refused: " + e.getMessage());
 		ui.uimsg(1, "error", e.getMessage());
 		continue;
 	    } catch(RuntimeException e) {

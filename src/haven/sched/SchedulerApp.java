@@ -421,7 +421,7 @@ public class SchedulerApp extends JFrame {
     }
 
     /** Logins the client saved (user -> token), from its preferences (savedtoken-USER@server). */
-    private static Map<String, String> savedlogins() {
+    static Map<String, String> savedlogins() {
 	Map<String, String> ret = new TreeMap<>();
 	try {
 	    for(String k : haven.Utils.prefs().keys()) {

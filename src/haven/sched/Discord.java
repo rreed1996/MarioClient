@@ -34,6 +34,10 @@ public class Discord {
     private final Consumer<Msg> onmsg;
     /* A server the bot is in (GUILD_CREATE: its id, name, owner and channels). */
     public volatile Consumer<Map<String, Object>> onguild = null;
+    /* Slash commands and forms (INTERACTION_CREATE), and the application id (READY). */
+    public volatile Consumer<Map<String, Object>> oninteraction = null;
+    public volatile String appid = null;
+    public volatile Runnable onready = null;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(20)).build();
     private volatile boolean stopped = false;
     private volatile String state = "not connected";
@@ -175,6 +179,22 @@ public class Discord {
 		}
 	    } else if("READY".equals(t)) {
 		state = "connected as " + Json.str(Json.obj(d.get("user")).get("username"));
+		appid = Json.str(Json.obj(d.get("application")).get("id"));
+		Runnable rd = onready;
+		if(rd != null)
+		    CompletableFuture.runAsync(rd);
+	    } else if("INTERACTION_CREATE".equals(t)) {
+		Consumer<Map<String, Object>> oi = oninteraction;
+		if(oi != null) {
+		    Map<String, Object> id = d;
+		    CompletableFuture.runAsync(() -> {
+			    try {
+				oi.accept(id);
+			    } catch(RuntimeException e) {
+				e.printStackTrace();
+			    }
+			});
+		}
 	    } else if("MESSAGE_CREATE".equals(t)) {
 		Map<String, Object> a = Json.obj(d.get("author"));
 		Map<String, Object> mem = Json.obj(d.get("member"));

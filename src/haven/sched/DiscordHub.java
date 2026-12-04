@@ -52,6 +52,8 @@ public class DiscordHub {
 	    return;
 	dc = new Discord(set("token"), this::onmsg);
 	dc.onguild = this::guild;
+	dc.oninteraction = this::interaction;
+	dc.onready = this::register;
 	dc.start();
 	/* Start reading the client's files where they are now: no old news. */
 	for(String f : new String[] {Notify.INFO, Notify.ALERTS})
@@ -238,6 +240,131 @@ public class DiscordHub {
 	} catch(Exception e) {
 	    System.err.println("Discord: no thread for the video: " + e.getMessage());
 	}
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* /login: adding a game account from Discord (owner)               */
+    /* ---------------------------------------------------------------- */
+
+    /** Once connected: registers the /login command (usable in the server and in a DM with the bot). */
+    private void register() {
+	Discord d = dc;
+	if((d == null) || (d.appid == null))
+	    return;
+	try {
+	    d.api("PUT", "/applications/" + d.appid + "/commands", Arrays.asList(
+		      Json.map("name", "login", "type", 1, "description", "Add a game account to the Scheduler (asks for its user name and password in a private form)",
+			       "contexts", Arrays.asList(0, 1), "integration_types", Arrays.asList(0))));
+	} catch(RuntimeException e) {
+	    System.err.println("Discord: couldn't register /login: " + e.getMessage());
+	}
+    }
+
+    private static String userof(Map<String, Object> it) {
+	Map<String, Object> u = Json.obj(Json.obj(it.get("member")).get("user"));
+	if(u.isEmpty())
+	    u = Json.obj(it.get("user"));
+	return(Json.str(u.get("id")));
+    }
+
+    private void respond(Map<String, Object> it, Object body) {
+	dc.api("POST", "/interactions/" + Json.str(it.get("id")) + "/" + Json.str(it.get("token")) + "/callback", body);
+    }
+
+    private static Map<String, Object> input(String id, String label, String hint) {
+	return(Json.map("type", 1, "components", Arrays.asList(
+			    Json.map("type", 4, "custom_id", id, "label", label, "style", 1, "required", true, "max_length", 100, "placeholder", hint))));
+    }
+
+    /**
+     * A slash command or a form sent in: /login answers with a form (user
+     * name, password); the form's answers never appear as a message, so the
+     * password isn't left in any chat. On sending it, the client logs in
+     * once, saves its token and lists the characters; the account is added
+     * (or its token renewed) and the answer is shown to the owner only.
+     */
+    private void interaction(Map<String, Object> it) {
+	Discord d = dc;
+	if(d == null)
+	    return;
+	int type = ((Double)it.get("type")).intValue();
+	Map<String, Object> data = Json.obj(it.get("data"));
+	boolean owner = userof(it).equals(set("owner"));
+	if((type == 2) && "login".equals(Json.str(data.get("name")))) {
+	    if(!owner) {
+		respond(it, Json.map("type", 4, "data", Json.map("content", "Only the owner's account can add game accounts.", "flags", 64)));
+		return;
+	    }
+	    respond(it, Json.map("type", 9, "data", Json.map("custom_id", "login", "title", "Add a game account", "components", Arrays.asList(
+				     input("user", "Game user name", "as on the login screen"),
+				     input("pass", "Password", "used once to log in; not kept")))));
+	    return;
+	}
+	if((type == 5) && "login".equals(Json.str(data.get("custom_id")))) {
+	    if(!owner)
+		return;
+	    String user = null, pass = null;
+	    for(Object row : (List<?>)data.get("components")) {
+		for(Object c : (List<?>)Json.obj(row).get("components")) {
+		    Map<String, Object> cm = Json.obj(c);
+		    if("user".equals(Json.str(cm.get("custom_id")))) user = Json.str(cm.get("value"));
+		    if("pass".equals(Json.str(cm.get("custom_id")))) pass = Json.str(cm.get("value"));
+		}
+	    }
+	    /* Answer within Discord's 3 seconds ("thinking..."), privately; the result follows. */
+	    respond(it, Json.map("type", 5, "data", Json.map("flags", 64)));
+	    String msg = addaccount((user == null) ? "" : user.trim(), (pass == null) ? "" : pass);
+	    pass = null;
+	    try {
+		d.api("PATCH", "/webhooks/" + d.appid + "/" + Json.str(it.get("token")) + "/messages/@original", Json.map("content", msg));
+	    } catch(RuntimeException e) {
+		System.err.println("Discord: couldn't answer /login: " + e.getMessage());
+	    }
+	}
+    }
+
+    private String addaccount(String user, String pass) {
+	if(user.isEmpty() || pass.isEmpty())
+	    return("❌ Both the user name and the password are needed.");
+	Launcher.Result r = Launcher.login(data, user, pass);
+	if(!r.ok)
+	    return("❌ Couldn't log in as " + user + ": " + r.msg);
+	String token = null;
+	for(Map.Entry<String, String> e : SchedulerApp.savedlogins().entrySet()) {
+	    if(e.getKey().equalsIgnoreCase(user))
+		token = e.getValue();
+	}
+	if(token == null)
+	    return("❌ Logged in as " + user + ", but the client saved no login token (try again, or add it in the Scheduler).");
+	List<String> chars = new ArrayList<>();
+	for(String c : r.msg.replaceFirst("^characters: ?", "").split(",")) {
+	    if(!c.trim().isEmpty())
+		chars.add(c.trim());
+	}
+	boolean isnew;
+	synchronized(data) {
+	    SchedData.Account a = null;
+	    for(SchedData.Account x : data.accounts) {
+		if(x.user.equalsIgnoreCase(user))
+		    a = x;
+	    }
+	    isnew = (a == null);
+	    if(isnew) {
+		a = new SchedData.Account();
+		a.name = user;
+		data.accounts.add(a);
+	    }
+	    a.user = user;
+	    a.token = token;
+	    if(!chars.isEmpty()) {
+		a.chars.clear();
+		a.chars.addAll(chars);
+	    }
+	    data.save();
+	}
+	app.changed();
+	return(String.format("✅ %s account %s; characters: %s. Use them in `!add CHARACTER | WHEN | JOB`.", isnew ? "Added" : "Renewed the login of",
+			     user, chars.isEmpty() ? "none found" : String.join(", ", chars)));
     }
 
     /** threads.txt: {thread id, run file, when (ms or ""), title}, oldest first. */
@@ -486,6 +613,7 @@ public class DiscordHub {
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
 	{"shot", "!shot", "A picture of the game as it is now (a client must be running)."},
 	{"log", "!log [N]", "The last N lines of the bot log (default 30)."},
+	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
 	{"help", "!help [COMMAND]", "This list, or one command in detail."},
     };
 
@@ -612,6 +740,14 @@ public class DiscordHub {
 		return("A run is going on already (#" + app.running().id + "); `!stop` it first or wait.");
 	    app.runnow(s);
 	    return("Starting #" + s.id + " now.");
+	}
+	case "accounts": {
+	    StringBuilder b = new StringBuilder();
+	    synchronized(data) {
+		for(SchedData.Account a : data.accounts)
+		    b.append("**").append(a.name).append("** (").append(a.user).append("): ").append(a.chars.isEmpty() ? "no characters" : String.join(", ", a.chars)).append('\n');
+	    }
+	    return((b.length() == 0) ? "No accounts. Type `/login` to add one." : (b + "Add one with `/login`."));
 	}
 	case "videos": {
 	    List<String[]> vs = videos();

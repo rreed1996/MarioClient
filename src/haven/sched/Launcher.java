@@ -108,6 +108,61 @@ public class Launcher {
 	}
     }
 
+    /**
+     * Logs in once with a user name and password (Discord /login, owner):
+     * they go to the client in a one-time file it deletes at once; the
+     * client logs in, saves its login token as usual and reports the
+     * characters. The password is not kept anywhere. Result message:
+     * "characters: A, B" on success.
+     */
+    public static Result login(SchedData d, String user, String pass) {
+	Path dir = clientdir(d);
+	Path built = dir.resolve("bin").resolve("hafen.jar");
+	if(!Files.exists(built))
+	    return(new Result(false, "client not found in " + dir, ""));
+	Path jar = dir.resolve("bin").resolve("hafen-login.jar");
+	try {
+	    Files.copy(built, jar, StandardCopyOption.REPLACE_EXISTING);
+	} catch(IOException e) {
+	    jar = built;
+	}
+	Path runs = SchedData.dir().resolve("runs");
+	Path result = runs.resolve("login-" + System.currentTimeMillis() + ".txt");
+	Path lf = null;
+	try {
+	    lf = Files.createTempFile(runs, "l", ".tmp");
+	    Files.write(lf, Arrays.asList(user, pass));
+	    List<String> cmd = Arrays.asList(java(d), "-Xmx1g", "-Dsun.java2d.uiScale.enabled=false", "-Dmario.autorun=1",
+					     "-Dmario.loginfile=" + lf, "-Dmario.result=" + result, "-Dmario.record=0", "-Dmario.maxmin=5",
+					     "-jar", jar.toString());
+	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+	    pb.redirectOutput(runs.resolve("login-out.txt").toFile());
+	    pb.redirectError(runs.resolve("login-err.txt").toFile());
+	    Process p = pb.start();
+	    if(!p.waitFor(8, TimeUnit.MINUTES)) {
+		p.destroyForcibly();
+		return(new Result(false, "the client didn't finish logging in", ""));
+	    }
+	    if(!Files.exists(result))
+		return(new Result(false, "the client closed without a result (see runs/login-err.txt)", ""));
+	    String first = readlog(result).split("\n", 2)[0];
+	    Files.deleteIfExists(result);
+	    Files.deleteIfExists(Paths.get(result.toString().replaceFirst("\\.txt$", "") + ".png"));
+	    return(new Result(first.startsWith("OK"), first.replaceFirst("^(OK|FAILED): ?", ""), ""));
+	} catch(IOException e) {
+	    return(new Result(false, "couldn't start the client: " + e.getMessage(), ""));
+	} catch(InterruptedException e) {
+	    return(new Result(false, "interrupted", ""));
+	} finally {
+	    if(lf != null) {
+		try {
+		    Files.deleteIfExists(lf);
+		} catch(IOException e) {
+		}
+	    }
+	}
+    }
+
     private static String readlog(Path p) {
 	try {
 	    return(new String(Files.readAllBytes(p), "UTF-8"));

@@ -51,6 +51,23 @@ public class AutoRun {
 		return;
 	    }
 	}
+	/* Adding an account from Discord (/login, owner): user name and
+	 * password in a one-time file, read and deleted at once; the password
+	 * is used for this one login only (the client saves a login token). */
+	String lf = Utils.getprop("mario.loginfile", null);
+	if(lf != null) {
+	    try {
+		List<String> l = Files.readAllLines(Paths.get(lf));
+		Files.deleteIfExists(Paths.get(lf));
+		if(l.size() >= 2) {
+		    loginmode = true;
+		    login = new AuthClient.NativeCred(l.get(0).trim(), l.get(1));
+		}
+	    } catch(IOException | RuntimeException e) {
+		finish(false, "couldn't read the login file: " + e);
+		return;
+	    }
+	}
 	Thread wd = new HackThread(() -> {
 		try {
 		    long start = System.currentTimeMillis();
@@ -75,9 +92,42 @@ public class AutoRun {
     }
 
     /** From the character list: play the wanted character once it is listed. */
+    /* A one-time password login (mario.loginfile). */
+    public static volatile boolean loginmode = false;
+    private static AuthClient.Credentials login = null;
+    private static volatile boolean listing = false;
+
+    /** For Bootstrap: the one-time login, once; null if none. */
+    public static synchronized AuthClient.Credentials takelogin() {
+	AuthClient.Credentials c = login;
+	login = null;
+	return(c);
+    }
+
     public static void pickchar(Charlist cl) {
 	if(on)
 	    lastui = cl.ui;
+	/* Login mode: logged in (the token is saved); report the characters once the list has settled, then close. */
+	if(on && loginmode && !listing) {
+	    listing = true;
+	    new HackThread(() -> {
+		    try {
+			Thread.sleep(4000);
+		    } catch(InterruptedException e) {
+		    }
+		    List<String> names = new ArrayList<>();
+		    synchronized(cl.chars) {
+			for(Charlist.Char c : cl.chars)
+			    names.add(c.name);
+		    }
+		    try {
+			Utils.prefs().flush();	/* the saved login token */
+		    } catch(Exception e) {
+		    }
+		    finish(true, "characters: " + String.join(", ", names));
+		}, "Login: characters").start();
+	    return;
+	}
 	if(!on || picked || (chr == null))
 	    return;
 	synchronized(cl.chars) {
