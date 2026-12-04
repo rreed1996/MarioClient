@@ -230,3 +230,10 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - "Full" is judged from the target's sprite-data bits: chicken coop swill bit 2, rabbit hutch swill bit 32 (water bit 4), compost bin 7 ("half way full", as Nurgling says).
 - Objects: `gfx/terobjs/chickencoop`, `gfx/terobjs/rabbithutch`, `gfx/terobjs/compostbin`, `gfx/terobjs/trough`.
 - Swill values per item (Nurgling's table): seeds 0.02 l each (matches the owner's run: 500 wheat seeds made about 10 l); most produce 0.1 l; lettuce head 0.33 l; giant pumpkin 1.6 l.
+
+**Owner's design (2026-12-03):**
+- Two new area roles: **Swill consumers** (areas with animals' feeding troughs) and **Compost** (compost bins). Chicken coops (and rabbit hutches) come later.
+- The bot checks every Swill-consumer area for troughs that aren't full.
+- If any trough needs swill: lift the trough in the Swill area, fill it from the cisterns (right-click a cistern while carrying it), carry it to the first not-full trough in that consumer area, and pour into it.
+- If the carried trough still has swill, go on to the next not-full trough.
+- When the carried trough is empty: refill it at the cisterns if more troughs need filling, else put it back where it came from in the Swill area.
