@@ -180,8 +180,17 @@ public class WItem extends Widget implements DTarget {
 	    }
 	    if(ItemLabels.on) {
 		double[] l = mclabels.get();
-		if(l != null)
-		    ItemLabels.draw(g, sz, (int)l[0], l[1], l[2] > 0);
+		if(l != null) {
+		    /* A stack (onions...) has no quality of its own: show the
+		     * average of the items in it (owner). */
+		    double q = l[1];
+		    boolean cont = l[2] > 0;
+		    if((q < 0) && (item.contents != null)) {
+			q = haven.bot.Quality.stack(item);
+			cont = false;
+		    }
+		    ItemLabels.draw(g, sz, (int)l[0], q, cont);
+		}
 	    }
 	    Double meter = (item.meter > 0) ? Double.valueOf(item.meter / 100.0) : itemmeter.get();
 	    if((meter != null) && (meter > 0)) {

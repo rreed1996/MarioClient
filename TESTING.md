@@ -138,6 +138,7 @@ Bot bar → Farming → **Farm for quality** (right-click for its settings): **Q
 - [ ] The summary ends with both kinds "calibrated".
 
 ## Item numbers
+- [ ] A stack of items (e.g. onions, carrots) shows a quality: the average of the items in it (hover the stack's contents to compare).
 Options → Custom settings → **Item numbers (count and quality)**.
 - [ ] Items in the inventory show quality in the chosen corner (default top right, on a dark backing) and stacks show their count (default bottom right); the game's own count is gone.
 - [ ] Changing a corner, size, color or backing changes the items straight away.

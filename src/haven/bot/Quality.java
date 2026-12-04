@@ -15,13 +15,47 @@ import java.util.*;
  */
 public class Quality {
     public static double of(GItem item) {
+	double q;
 	try {
-	    return(find(item.info()));
+	    q = find(item.info());
 	} catch(Loading l) {
-	    return(-1);
+	    q = -1;
 	} catch(RuntimeException e) {
-	    return(-1);
+	    q = -1;
 	}
+	if(q < 0)
+	    q = stack(item);
+	return(q);
+    }
+
+    /**
+     * A stack's quality (owner: stacked items, e.g. onions, show none of
+     * their own): the average of the items in it whose quality is known, or
+     * -1 if it isn't a stack or none is known yet.
+     */
+    public static double stack(GItem item) {
+	Widget c = item.contents;
+	if(c == null)
+	    return(-1);
+	double sum = 0;
+	int n = 0;
+	for(Widget ch = c.child; ch != null; ch = ch.next) {
+	    if(!(ch instanceof GItem) || (ch == item))
+		continue;
+	    double q;
+	    try {
+		q = find(((GItem)ch).info());
+	    } catch(Loading l) {
+		continue;
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if(q >= 0) {
+		sum += q;
+		n++;
+	    }
+	}
+	return((n > 0) ? (sum / n) : -1);
     }
 
     /**
