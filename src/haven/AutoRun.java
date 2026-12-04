@@ -312,6 +312,15 @@ public class AutoRun {
 	if(done)
 	    return;
 	done = true;
+	/* The character as it ends the run (owner: Characters tab, !char). */
+	if((gui != null) && !loginmode) {
+	    try {
+		synchronized(gui.ui) {
+		    Ledger.snapshot(BotManager.get(gui), true);
+		}
+	    } catch(RuntimeException e) {
+	    }
+	}
 	/* Every recorded run gets a screenshot (owner: runs are reviewed afterwards); failures always. */
 	if(!ok || record)
 	    screenshot();

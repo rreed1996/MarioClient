@@ -261,3 +261,6 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] Scheduler > Cookbook tab: the same recipes (after a client has started on that PC); double-click to favourite or note.
 - [ ] Discord: `!recipe pie`, `!best str2`, `!best hunger 5`, `!fav`.
 - [ ] With the shared setup on: a recipe seen on one computer is in the other's cookbook after its client starts.
+
+## Characters and items (data)
+- [ ] Play a minute, open a few chests in storage areas: `~/.haven-bot/items.txt` lists the items seen (name, size, quality range), `stock.txt` one line per chest opened (with its area), `chars.txt` your character (meters, attributes, equipment, inventory, belt contents, portrait). (Screens to view them come next.)

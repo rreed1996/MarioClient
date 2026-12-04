@@ -685,6 +685,15 @@ public class UI {
 	/* MarioClient: the action recorder (haven.bot.ActionLog). */
 	if(haven.bot.ActionLog.on)
 	    haven.bot.ActionLog.sent(this, sender, msg, args);
+	/* MarioClient: which object a container window that opens next belongs to (haven.bot.Ledger). */
+	if((sender instanceof MapView) && "click".equals(msg) && (sess != null)) {
+	    for(Object a : args) {
+		if((a instanceof Integer) && ((Integer)a != 0) && (sess.glob.oc.getgob(((Integer)a).longValue()) != null)) {
+		    haven.bot.Ledger.clicked(((Integer)a).longValue());
+		    break;
+		}
+	    }
+	}
 	if(rcvr != null)
 	    rcvr.rcvmsg(id, msg, args);
     }
