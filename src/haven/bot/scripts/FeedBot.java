@@ -214,6 +214,12 @@ public class FeedBot extends Bot {
 	     * is water, for later). */
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP)).and(x -> !full.contains(x.id)))) {
 		ctx.check();
+		/* Owner: a coop whose marker includes 2 (2 or 3) has its fodder full; no need to open it. */
+		if(coopfed(g)) {
+		    full.add(g.id);
+		    ctx.note("Chicken coop at %s in %s: fodder full (marker %d)", g.rc, a.name, BotContext.marker(g));
+		    continue;
+		}
 		Window w = Swill.openwnd(ctx, g, COOPWND);
 		if(w == null) {
 		    ctx.log("Feed: the chicken coop at %s in %s didn't open", g.rc, a.name);
@@ -281,6 +287,16 @@ public class FeedBot extends Bot {
 		return(m.fill());
 	}
 	return(-1);
+    }
+
+    /**
+     * Is a chicken coop's fodder full by its marker? The owner checked 3
+     * (fodder and water full) and 2 (fodder full, no water); Nurgling reads
+     * the marker as flags, fodder full adding 2, water full adding 1.
+     */
+    static boolean coopfed(Gob g) {
+	long m = BotContext.marker(g);
+	return((m >= 0) && ((m & 2) != 0));
     }
 
     /** A chicken coop window's Fodder bar (0-1), found by its name; -1 if not there. */
@@ -413,6 +429,11 @@ public class FeedBot extends Bot {
 		ctx.note("Poured into the %s at %s; the trough is empty now (marker 0), going back to refill", what, g.rc);
 		if(!bins && !t.coop && (t.need <= 0.5))
 		    t.need = 1;	/* Not known to be full: read it again next round. */
+		/* The trough ran dry, but a coop whose fodder flag came on is full anyway. */
+		if(t.coop && ctx.waitfor(() -> coopfed(g), 1500)) {
+		    full.add(t.id);
+		    ctx.note("The chicken coop at %s shows its fodder full (marker %d)", g.rc, BotContext.marker(g));
+		}
 	    }
 	}
 
