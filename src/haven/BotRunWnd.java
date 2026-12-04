@@ -121,8 +121,7 @@ public class BotRunWnd extends Window {
     /** A list of areas (with the bot's role first) or scenarios to pick from, under the button. */
     private void pick(Button bt, BotParams.P p) {
 	if(menu != null) {
-	    menu.reqdestroy();
-	    menu = null;
+	    closemenu();
 	    return;
 	}
 	List<String> names = new ArrayList<>();
@@ -142,25 +141,55 @@ public class BotRunWnd extends Window {
 	    mgr.log((p.kind == BotParams.Kind.SCENARIO) ? "No scenarios yet" : "No areas yet: draw them in Bots > Areas");
 	    return;
 	}
-	int rows = Math.min(names.size(), 12), w = UI.scale(220), y = UI.scale(4);
-	Widget m = new Widget(Coord.z) {
+	/* Owner: the list was cut off by the window and showed only 12. It now
+	 * goes on the screen itself (not clipped by this window), every name
+	 * in it, with a scroll bar (and the mouse wheel) past 12 rows. */
+	int w = UI.scale(220), pad = UI.scale(4), bh = UI.scale(24);
+	Widget root = ui.root;
+	Coord at = bt.rootpos();
+	int below = root.sz.y - (at.y + bt.sz.y + UI.scale(2)) - pad, above = at.y - UI.scale(2) - pad;
+	int full = (names.size() * bh) + (2 * pad);
+	int room = Math.min(Math.max(below, above), (12 * bh) + (2 * pad));
+	int h = Math.min(full, Math.max(room, bh + (2 * pad)));
+	Widget m = new Widget(Coord.of(w, h)) {
 		public void draw(GOut g) {
 		    Theme.panel(g, Coord.z, sz, Theme.BODY);
 		    super.draw(g);
 		}
 	    };
-	for(String n : names.subList(0, rows)) {
-	    m.add(new Button(w - UI.scale(8), n, false).action(() -> {
+	Widget host = m;
+	int bw = w - (2 * pad), x = pad, y = pad;
+	if(full > h) {
+	    Scrollport sp = m.add(new Scrollport(Coord.of(w - (2 * pad), h - (2 * pad))), pad, pad);
+	    host = sp.cont;
+	    bw = sp.cont.sz.x - UI.scale(2);
+	    x = y = 0;
+	}
+	for(String n : names) {
+	    host.add(new Button(bw, n, false).action(() -> {
 			bt.change(n);
 			set(p.name, n);
-			menu.reqdestroy();
-			menu = null;
-		    }), UI.scale(4), y);
-	    y += UI.scale(24);
+			closemenu();
+		    }), x, y);
+	    y += bh;
 	}
-	m.resize(Coord.of(w, y + UI.scale(4)));
-	menu = add(m, bt.c.add(0, bt.sz.y + UI.scale(2)));
+	int my = ((full <= below) || (below >= above)) ? at.y + bt.sz.y + UI.scale(2) : at.y - UI.scale(2) - h;
+	int mx = Math.max(0, Math.min(at.x, root.sz.x - w));
+	menu = root.add(m, Coord.of(mx, my));
 	menu.raise();
+    }
+
+    private void closemenu() {
+	if(menu != null) {
+	    menu.reqdestroy();
+	    menu = null;
+	}
+    }
+
+    public void destroy() {
+	closemenu();
+	Utils.setprefc("wndc-botrun", c);
+	super.destroy();
     }
 
     private boolean ready(String t) {
@@ -206,8 +235,4 @@ public class BotRunWnd extends Window {
 	super.wdgmsg(sender, msg, args);
     }
 
-    public void destroy() {
-	Utils.setprefc("wndc-botrun", c);
-	super.destroy();
-    }
 }

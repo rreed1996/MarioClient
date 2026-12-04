@@ -11,6 +11,7 @@ Start `Scheduler.bat` (in the `client` folder with MarioClient.exe).
 - [ ] **Find characters** in the same form: about a minute later the Characters box is filled with the account's characters (the client logs in with the token, lists them and closes).
 - [ ] **Launch game** (top right of the Scheduler): the game opens with the latest build; `!update` while it is open still rebuilds.
 - [ ] Options > Custom settings > **Invert mouse wheel**: camera zoom, scroll lists and hotbar pages all turn the other way; stays after a restart; not copied to the laptop.
+- [ ] Bot Run box (right-click a bar bot): the area / scenario list shows every area, with a scroll bar when there are more than 12, and is never cut off by the window (it opens above the button near the bottom of the screen).
 - [ ] Schedules → Add: choosing a bot shows its settings as a form; choosing a scenario with `$AREA`/`$MODE` steps shows a field for each; the Job line follows.
 - [ ] **Run now:** the game starts by itself, logs in, picks the character, runs the job, logs out and closes.
 - [ ] History shows the run as OK (or FAILED with why); double-clicking shows its bot log.
