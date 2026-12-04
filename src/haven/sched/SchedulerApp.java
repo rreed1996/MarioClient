@@ -505,30 +505,45 @@ public class SchedulerApp extends JFrame {
 	JTextField info = new JTextField(data.settings.getProperty("discord.info-channel", ""), 22);
 	JTextField cmds = new JTextField(data.settings.getProperty("discord.commands-channel", ""), 22);
 	JTextField daily = new JTextField(data.settings.getProperty("discord.daily", ""), 6);
-	JLabel state = new JLabel("Connection: " + hub.state());
+	JLabel state = new JLabel(hub.state());
 	new javax.swing.Timer(3000, e -> {
-		state.setText("Connection: " + hub.state());
+		state.setText(hub.state());
 		fill(owner, "discord.owner");
 		fill(notify, "discord.notify-channel");
 		fill(info, "discord.info-channel");
 		fill(cmds, "discord.commands-channel");
 	}).start();
-	JPanel p = new JPanel(new GridLayout(0, 1, 4, 3));
-	p.add(on);
-	p.add(new JLabel(data.settings.getProperty("discord.token", "").isEmpty() ? "Bot token (from the Discord developer portal, Bot page):"
-			 : "Bot token (saved; leave empty to keep it):"));
-	p.add(token);
-	p.add(new JLabel("Your Discord user ID, who may give commands (empty: the server's owner, filled in by the bot):"));
-	p.add(owner);
-	p.add(new JLabel("Channel IDs below: made by the bot in a \"Haven\" category when it joins your server; change only to use other channels."));
-	p.add(new JLabel("Scheduler notifications channel ID (runs, failures, alerts, daily summary):"));
-	p.add(notify);
-	p.add(new JLabel("Information channel ID (harvest quality, swill totals...):"));
-	p.add(info);
-	p.add(new JLabel("Commands channel ID (type !help there):"));
-	p.add(cmds);
-	p.add(new JLabel("Daily summary at (HH:MM, empty: none):"));
-	p.add(daily);
+	/* A form: label, field, note per row. */
+	JPanel p = new JPanel(new GridBagLayout());
+	int[] row = {0};
+	java.util.function.BiConsumer<String, JComponent[]> line = (label, rest) -> {
+	    GridBagConstraints c = new GridBagConstraints();
+	    c.gridy = row[0]++;
+	    c.insets = new Insets(3, 0, 3, 8);
+	    c.anchor = GridBagConstraints.WEST;
+	    c.gridx = 0;
+	    p.add(new JLabel(label), c);
+	    for(int i = 0; i < rest.length; i++) {
+		c.gridx = i + 1;
+		c.fill = (i == 0) ? GridBagConstraints.HORIZONTAL : GridBagConstraints.NONE;
+		c.weightx = (i == rest.length - 1) ? 1 : 0;
+		p.add(rest[i], c);
+	    }
+	};
+	java.util.function.Function<String, JLabel> note = s -> {
+	    JLabel l = new JLabel(s);
+	    l.setForeground(Color.GRAY);
+	    return(l);
+	};
+	line.accept("Discord:", new JComponent[] {on});
+	line.accept("Bot token:", new JComponent[] {token, note.apply(data.settings.getProperty("discord.token", "").isEmpty()
+								      ? "from the Discord developer portal, Bot page" : "saved; leave empty to keep it")});
+	line.accept("Commands from:", new JComponent[] {owner, note.apply("your Discord user ID; empty: the server's owner (filled in by the bot)")});
+	line.accept("Notifications channel:", new JComponent[] {notify, note.apply("runs, failures, alerts, daily summary")});
+	line.accept("Information channel:", new JComponent[] {info, note.apply("harvest quality, swill totals...")});
+	line.accept("Commands channel:", new JComponent[] {cmds, note.apply("type !help there")});
+	line.accept("Daily summary at:", new JComponent[] {daily, note.apply("HH:MM; empty: none")});
+	line.accept("", new JComponent[] {note.apply("The channels are made by the bot in a \"Haven\" category when it joins your server; change them only to use others.")});
 	JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT));
 	btns.add(button("Save and connect", () -> {
 		    String t = new String(token.getPassword()).trim();
@@ -550,13 +565,13 @@ public class SchedulerApp extends JFrame {
 		    String r = hub.test();
 		    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, r));
 		}).start()));
-	p.add(btns);
-	p.add(state);
-	JLabel help = new JLabel("<html>Setting up: in the Discord developer portal make an application, add a Bot, and switch on "
+	line.accept("", new JComponent[] {btns});
+	line.accept("Connection:", new JComponent[] {state});
+	JLabel help = new JLabel("<html><div style='width:700px'>Setting up: in the Discord developer portal make an application, add a Bot, and switch on "
 				 + "<b>Message Content Intent</b> on the Bot page. Invite it to your server (OAuth2 > URL Generator: scope <i>bot</i>; "
 				 + "permissions <i>Manage Channels, View Channels, Send Messages, Attach Files, Read Message History, Create Public Threads, Send Messages in Threads, Manage Threads</i>). "
 				 + "Paste the bot's token above, tick On, Save and connect: the bot makes its channels in a \"Haven\" category "
-				 + "and says hello in #commands.</html>");
+				 + "and says hello in #commands.</div></html>");
 	JPanel outer = new JPanel(new BorderLayout(0, 8));
 	outer.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 	outer.add(p, BorderLayout.NORTH);
