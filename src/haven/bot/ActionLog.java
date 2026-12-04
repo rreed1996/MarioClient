@@ -94,6 +94,13 @@ public class ActionLog {
 	    }
 	    String what = msg.equals("take") ? "Picked up from inventory" : msg.equals("transfer") ? "Shift-moved" :
 		msg.equals("drop") ? "Dropped" : msg.equals("iact") ? "Right-clicked item" : msg.equals("itemact") ? "Used held item on" : ("Item " + msg);
+	    /* transfer and drop carry a count, not modifiers (WItem.mousedown): 1 one, -1 every one of the kind. */
+	    if(msg.equals("transfer") || msg.equals("drop")) {
+		boolean all = (args.length > 1) && (args[1] instanceof Integer) && ((Integer)args[1] < 0);
+		String keys = msg.equals("transfer") ? (all ? "Shift+Ctrl+click: every one of this kind" : "Shift+click: one")
+		    : (all ? "Ctrl+Alt+click: every one of this kind" : "Ctrl+click: one");
+		return((msg.equals("transfer") ? "Moved to the other window" : "Dropped on the ground") + " " + short_(nm) + " (" + nm + ") with " + keys);
+	    }
 	    return(what + " " + short_(nm) + " (" + nm + ")" + ((args.length > 1) ? mods(args[args.length - 1]) : ""));
 	}
 	if(sender instanceof FlowerMenu) {
