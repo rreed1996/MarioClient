@@ -244,3 +244,4 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 3. If the cisterns run dry partway through, put the trough back and report the troughs that couldn't be filled.
 4. **Compost** is filled only when every Swill-consumer trough is full **and** the total swill stored in the cisterns is above a threshold, set in the bot's settings. The threshold is checked again on every trip back to the cisterns.
 5. Consumer troughs and the Swill-area trough are the same object; the area tells them apart.
+6. **Filling (owner):** feeding troughs, compost bins and chicken coops are all filled the same way: carry a trough holding swill and right-click the target; if the target isn't already full, swill goes in.
