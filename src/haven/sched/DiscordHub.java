@@ -616,6 +616,9 @@ public class DiscordHub {
 	{"recipe", "!recipe SEARCH", "Cookbook recipes matching a name or ingredient, best first. Also `from:carrot`, `str2>3`, `int>50%`, `fav`, combined with spaces."},
 	{"best", "!best FEP [N]", "The top recipes for one FEP at q10: `!best str2`, `!best int1 5`, `!best total`, `!best hunger` (FEPs per hunger)."},
 	{"fav", "!fav", "Your favourite recipes (mark them in the game's Cookbook or the Scheduler's Cookbook tab)."},
+	{"char", "!char [NAME]", "Your characters with health, stamina and energy; with a name, a picture of the character sheet (portrait, attributes and skills, equipment, inventory, belt)."},
+	{"item", "!item NAME", "Items seen whose name has NAME: how many you own and where, the quality range seen, which areas put or take them."},
+	{"area", "!area [NAME] [| CHANGE | CHANGE]", "Areas by folder; with a name, its roles and Put/Take items. Changes, separated by |: `put add ITEM [pile] [keep 500]`, `put remove ITEM`, `take add ITEM`, `take remove ITEM`, `role add ROLE` (e.g. crop:Flax), `role remove ROLE`, `rename NEW`, `folder NEW`. Example: `!area Flax storage | put add flax fibres pile keep 500`. Areas are added, deleted and drawn in the game."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
 	{"help", "!help [COMMAND]", "This list, or one command in detail."},
     };
@@ -778,6 +781,75 @@ public class DiscordHub {
 	    }
 	    return(b.toString());
 	}
+	case "char":
+	case "chars": {
+	    Ledger.reload();
+	    Map<String, Map<String, Object>> cs = Ledger.chars();
+	    if(cs.isEmpty())
+		return("No characters recorded yet: they appear after playing with this client.");
+	    if(rest.isEmpty()) {
+		StringBuilder b = new StringBuilder("**Characters** (`!char NAME` for one)\n");
+		for(Map.Entry<String, Map<String, Object>> e : cs.entrySet())
+		    b.append("**").append(e.getKey()).append("**: ").append(meterline(e.getValue())).append(" (").append(LedgerTabs.ago(e.getValue().get("at"))).append(")\n");
+		return(b.toString());
+	    }
+	    Map<String, Object> c = null;
+	    for(Map.Entry<String, Map<String, Object>> e : cs.entrySet()) {
+		if(e.getKey().equalsIgnoreCase(rest.trim()) || ((c == null) && e.getKey().toLowerCase().contains(rest.trim().toLowerCase())))
+		    c = e.getValue();
+	    }
+	    if(c == null)
+		return("No character called " + rest + ". `!char` lists them.");
+	    java.nio.file.Path png = LedgerTabs.charpng(c);
+	    String text = "**" + Json.str(c.get("name")) + "**: " + meterline(c) + ", updated " + LedgerTabs.ago(c.get("at"));
+	    if(png == null)
+		return(text);
+	    postfile("commands", text, png);
+	    return(null);
+	}
+	case "item":
+	case "items": {
+	    if(rest.isEmpty())
+		return("Use: `!item NAME` (part of the name), e.g. `!item flax`.");
+	    Ledger.reload();
+	    List<String> hits = new ArrayList<>();
+	    String s = rest.trim().toLowerCase();
+	    for(Map.Entry<String, Map<String, Object>> e : Ledger.items().entrySet()) {
+		String nm = (e.getValue().get("name") != null) ? Json.str(e.getValue().get("name")) : e.getKey();
+		if(nm.toLowerCase().contains(s) || e.getKey().toLowerCase().contains(s))
+		    hits.add(e.getKey());
+	    }
+	    if(hits.isEmpty())
+		return("No item seen matches \"" + rest + "\".");
+	    Areas ar = new Areas("");
+	    StringBuilder b = new StringBuilder();
+	    for(int i = 0; (i < 8) && (i < hits.size()); i++) {
+		String res = hits.get(i);
+		Map<String, Object> it = Ledger.items().get(res);
+		Map<String, Double> wh = Ledger.where(res);
+		double total = 0;
+		List<String> ws = new ArrayList<>();
+		for(Map.Entry<String, Double> w : wh.entrySet()) {
+		    total += w.getValue();
+		    ws.add(w.getKey() + " " + Math.round(w.getValue()));
+		}
+		List<String> put = new ArrayList<>(), take = new ArrayList<>();
+		for(Areas.Area a : ar.all()) {
+		    if(a.puts(res)) put.add(a.name);
+		    if(a.takes(res)) take.add(a.name);
+		}
+		b.append(String.format("**%s**: %d owned%s%s\n  %s\n  Put in: %s; take from: %s\n", LedgerTabs.itemname(res), Math.round(total),
+				       ws.isEmpty() ? "" : (" (" + String.join(", ", ws) + ")"),
+				       (it.get("qmin") instanceof Double) ? String.format(", quality seen q%.1f to q%.1f", (Double)it.get("qmin"), (Double)it.get("qmax")) : "",
+				       res, put.isEmpty() ? "none" : String.join(", ", put), take.isEmpty() ? "none" : String.join(", ", take)));
+	    }
+	    if(hits.size() > 8)
+		b.append("... and ").append(hits.size() - 8).append(" more; be more precise.");
+	    return(b.toString());
+	}
+	case "area":
+	case "areas":
+	    return(area(rest));
 	case "accounts": {
 	    StringBuilder b = new StringBuilder();
 	    synchronized(data) {
@@ -899,6 +971,150 @@ public class DiscordHub {
 	default:
 	    return("Unknown command !" + cmd + ". `!help` lists them.");
 	}
+    }
+
+    private static String meterline(Map<String, Object> c) {
+	List<String> l = new ArrayList<>();
+	for(Map.Entry<String, Object> e : Json.obj(c.get("meters")).entrySet()) {
+	    String k = e.getKey();
+	    String nm = k.contains("hp") ? "health" : k.contains("stam") ? "stamina" : k.contains("nrj") ? "energy" : k;
+	    if(e.getValue() instanceof Double)
+		l.add(String.format("%s %.0f%%", nm, (Double)e.getValue()));
+	}
+	return(l.isEmpty() ? "no meters recorded" : String.join(", ", l));
+    }
+
+    /**
+     * !area: list the areas; show one; or change it (owner: settings and
+     * Put/Take items; not adding, deleting or redrawing). Changes are
+     * written to the areas file, which a running game reads within seconds.
+     *   !area NAME
+     *   !area NAME | put add ITEM [pile] [keep 500] | take remove ITEM | role add crop:Flax | rename NEW | folder NEW
+     */
+    private String area(String rest) {
+	Areas ar = new Areas("");
+	if(rest.trim().isEmpty()) {
+	    StringBuilder b = new StringBuilder("**Areas** (`!area NAME` for one, `!help area` to change one)\n");
+	    Map<String, List<String>> byf = new TreeMap<>();
+	    for(Areas.Area a : ar.all())
+		byf.computeIfAbsent(a.folder.isEmpty() ? "(no folder)" : a.folder, k -> new ArrayList<>()).add(a.name);
+	    for(Map.Entry<String, List<String>> e : byf.entrySet())
+		b.append(e.getKey()).append(": ").append(String.join(", ", e.getValue())).append('\n');
+	    return(b.toString());
+	}
+	String[] parts = rest.split("\\|");
+	String an = parts[0].trim();
+	Areas.Area a = null;
+	List<Areas.Area> near = new ArrayList<>();
+	for(Areas.Area x : ar.all()) {
+	    if(x.name.equalsIgnoreCase(an))
+		a = x;
+	    else if(x.name.toLowerCase().contains(an.toLowerCase()))
+		near.add(x);
+	}
+	if((a == null) && (near.size() == 1))
+	    a = near.get(0);
+	if(a == null) {
+	    if(near.isEmpty())
+		return("No area called \"" + an + "\". `!area` lists them.");
+	    List<String> ns = new ArrayList<>();
+	    for(Areas.Area x : near) ns.add(x.name);
+	    return("Several areas match \"" + an + "\": " + String.join(", ", ns) + ". Write the full name.");
+	}
+	List<String> done = new ArrayList<>();
+	for(int i = 1; i < parts.length; i++) {
+	    String act = parts[i].trim();
+	    if(act.isEmpty())
+		continue;
+	    String[] w = act.split("\\s+", 3);
+	    String verb = w[0].toLowerCase();
+	    if(verb.equals("rename") && (w.length > 1)) {
+		ar.edit(a, act.substring(6).trim(), String.join(",", a.specs), String.join(",", a.put), String.join(",", a.take));
+		done.add("renamed to " + a.name);
+	    } else if(verb.equals("folder")) {
+		ar.setfolder(a, act.substring(6).trim());
+		done.add("moved to folder \"" + a.folder + "\"");
+	    } else if(verb.equals("role") && (w.length > 2)) {
+		List<String> specs = new ArrayList<>(a.specs);
+		String role = w[2].trim();
+		if(w[1].equalsIgnoreCase("add")) {
+		    if(!Areas.KNOWNSPECS.contains(role.contains(":") ? role.substring(0, role.indexOf(':')) : role))
+			return("Unknown role \"" + role + "\". Roles: " + String.join(", ", Areas.KNOWNSPECS) + " (crop and seed take :CROP, e.g. crop:Flax).");
+		    if(!specs.contains(role)) specs.add(role);
+		    done.add("role " + role + " added");
+		} else {
+		    specs.removeIf(s -> s.equalsIgnoreCase(role) || s.toLowerCase().startsWith(role.toLowerCase() + ":"));
+		    done.add("role " + role + " removed");
+		}
+		ar.edit(a, a.name, String.join(",", specs), String.join(",", a.put), String.join(",", a.take));
+	    } else if((verb.equals("put") || verb.equals("take")) && (w.length > 2)) {
+		List<String> list = new ArrayList<>(verb.equals("put") ? a.put : a.take);
+		String spec = w[2].trim();
+		boolean pile = false;
+		int keep = 0;
+		java.util.regex.Matcher km = java.util.regex.Pattern.compile("(?i)\\s+keep\\s*(\\d+)\\s*$").matcher(spec);
+		if(km.find()) {
+		    keep = Integer.parseInt(km.group(1));
+		    spec = spec.substring(0, km.start()).trim();
+		}
+		if(spec.toLowerCase().endsWith(" pile")) {
+		    pile = true;
+		    spec = spec.substring(0, spec.length() - 5).trim();
+		}
+		String res = finditem(spec);
+		if(res == null)
+		    return("Several items match \"" + spec + "\": be more precise (`!item " + spec + "` lists them).");
+		if(w[1].equalsIgnoreCase("add")) {
+		    list.removeIf(e -> Areas.itempat(e).equalsIgnoreCase(res));
+		    String e = Areas.withmode(res, pile ? Areas.STOCKPILE : Areas.CONTAINER);
+		    if(verb.equals("put") && (keep > 0))
+			e = Areas.withkeep(e, keep);
+		    list.add(e);
+		    done.add(verb + " " + LedgerTabs.entrytext(e) + " added");
+		} else if(w[1].equalsIgnoreCase("remove")) {
+		    if(!list.removeIf(e -> Areas.itempat(e).equalsIgnoreCase(res)))
+			return(LedgerTabs.itemname(res) + " isn't in " + a.name + "'s " + verb + " list.");
+		    done.add(verb + " " + LedgerTabs.itemname(res) + " removed");
+		} else {
+		    return("Use `" + verb + " add ITEM` or `" + verb + " remove ITEM`.");
+		}
+		ar.edit(a, a.name, String.join(",", a.specs), String.join(",", verb.equals("put") ? list : a.put), String.join(",", verb.equals("take") ? list : a.take));
+	    } else {
+		return("Don't understand \"" + act + "\". `!help area` shows the changes.");
+	    }
+	}
+	StringBuilder b = new StringBuilder();
+	if(!done.isEmpty())
+	    b.append("✅ ").append(String.join("; ", done)).append(". A running game picks it up within seconds.\n");
+	b.append("**").append(a.name).append("**").append(a.folder.isEmpty() ? "" : (" (folder " + a.folder + ")")).append('\n');
+	b.append("Roles: ").append(a.specs.isEmpty() ? "none" : String.join(", ", a.specs)).append('\n');
+	b.append("Put: ");
+	List<String> pl = new ArrayList<>();
+	for(String e : a.put) pl.add(LedgerTabs.entrytext(e));
+	b.append(pl.isEmpty() ? "nothing" : String.join("; ", pl)).append('\n');
+	b.append("Take: ");
+	List<String> tl = new ArrayList<>();
+	for(String e : a.take) tl.add(LedgerTabs.entrytext(e));
+	b.append(tl.isEmpty() ? "nothing" : String.join("; ", tl)).append('\n');
+	return(b.toString());
+    }
+
+    /** An item from what was typed: the catalog item whose name is exactly it, or the only one containing it; else the text as a name part; null if several. */
+    private static String finditem(String spec) {
+	String s = spec.trim().toLowerCase();
+	List<String> hits = new ArrayList<>();
+	for(Map.Entry<String, Map<String, Object>> e : Ledger.items().entrySet()) {
+	    String nm = (e.getValue().get("name") != null) ? Json.str(e.getValue().get("name")).toLowerCase() : "";
+	    if(nm.equals(s) || e.getKey().equalsIgnoreCase(s))
+		return(e.getKey());
+	    if(nm.contains(s))
+		hits.add(e.getKey());
+	}
+	if(hits.size() == 1)
+	    return(hits.get(0));
+	if(hits.isEmpty())
+	    return(spec.trim());
+	return(null);
     }
 
     private String next(int n) {

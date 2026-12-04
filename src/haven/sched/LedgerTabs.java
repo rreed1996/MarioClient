@@ -133,6 +133,13 @@ public class LedgerTabs {
     }
 
     static JComponent charview(Map<String, Object> c) {
+	JScrollPane sp = new JScrollPane(charpanel(c));
+	sp.setBorder(BorderFactory.createEmptyBorder());
+	return(sp);
+    }
+
+    /** A character sheet: portrait, meters, attributes and skills, equipment, inventory, belt. */
+    static JPanel charpanel(Map<String, Object> c) {
 	JPanel p = new JPanel();
 	p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
 	/* Top: portrait, name, meters. */
@@ -194,9 +201,53 @@ public class LedgerTabs {
 	}
 	row.add(Box.createHorizontalGlue());
 	p.add(row);
-	JScrollPane sp = new JScrollPane(p);
-	sp.setBorder(BorderFactory.createEmptyBorder());
-	return(sp);
+	return(p);
+    }
+
+    /** A character sheet as a PNG file (Discord !char), drawn like the Characters tab; null if it couldn't be made. */
+    public static java.nio.file.Path charpng(Map<String, Object> c) {
+	java.nio.file.Path[] out = {null};
+	Runnable draw = () -> {
+	    try {
+		JPanel p = charpanel(c);
+		JPanel frame = new JPanel(new BorderLayout());
+		frame.setBorder(new javax.swing.border.CompoundBorder(new SteelLaf.Riveted(0), BorderFactory.createEmptyBorder(14, 16, 12, 16)));
+		frame.add(p, BorderLayout.CENTER);
+		Dimension d = frame.getPreferredSize();
+		d.width = Math.max(d.width, 760);
+		frame.setSize(d);
+		layoutall(frame);
+		BufferedImage img = new BufferedImage(d.width, d.height, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = img.createGraphics();
+		g.setColor(SteelLaf.BODY);
+		g.fillRect(0, 0, d.width, d.height);
+		SwingUtilities.paintComponent(g, frame, new JPanel(), 0, 0, d.width, d.height);
+		g.dispose();
+		java.nio.file.Path f = SchedData.dir().resolve("char-" + Json.str(c.get("name")).replaceAll("[^A-Za-z0-9_-]", "_") + ".png");
+		javax.imageio.ImageIO.write(img, "png", f.toFile());
+		out[0] = f;
+	    } catch(Exception e) {
+		e.printStackTrace();
+	    }
+	};
+	try {
+	    if(SwingUtilities.isEventDispatchThread())
+		draw.run();
+	    else
+		SwingUtilities.invokeAndWait(draw);
+	} catch(Exception e) {
+	}
+	return(out[0]);
+    }
+
+    static void layoutall(Component c) {
+	synchronized(c.getTreeLock()) {
+	    c.doLayout();
+	    if(c instanceof Container) {
+		for(Component k : ((Container)c).getComponents())
+		    layoutall(k);
+	    }
+	}
     }
 
     static JComponent section(String title, JComponent body) {
