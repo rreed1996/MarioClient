@@ -24,6 +24,8 @@ public class GobView {
     public static boolean boxes = Utils.getprefb("mc-boxes", false);
     /** Crops: a stage circle over each (owner; like Nurgling), and one plant per crop instead of a cluster. */
     public static boolean cropstage = Utils.getprefb("mc-cropstage", true);
+    /** What each barrel holds, written over it (owner, like Nurgling). */
+    public static boolean barrellabels = Utils.getprefb("mc-barrellabels", true);
     /** Show internal (resource) names on item and object tooltips, for telling bots what things are (owner). */
     public static boolean devnames = Utils.getprefb("mc-devnames", false);
     public static boolean simplecrops = Utils.getprefb("mc-simplecrops", false);
@@ -83,6 +85,7 @@ public class GobView {
     public static void setnightlevel(double l) {nightlevel = Utils.clip(l, 0, 1); Utils.setprefd("mc-night-level", nightlevel);}
     public static void setboxes(boolean on) {boxes = on; Utils.setprefb("mc-boxes", on);}
     public static void setcropstage(boolean on) {cropstage = on; Utils.setprefb("mc-cropstage", on);}
+    public static void setbarrellabels(boolean on) {barrellabels = on; Utils.setprefb("mc-barrellabels", on);}
     public static void setdevnames(boolean on) {devnames = on; Utils.setprefb("mc-devnames", on);}
     public static void setsimplecrops(boolean on) {simplecrops = on; Utils.setprefb("mc-simplecrops", on);}
     public static void sethide(boolean on) {hide = on; Utils.setprefb("mc-hide", on);}

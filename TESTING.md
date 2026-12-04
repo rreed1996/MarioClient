@@ -149,6 +149,7 @@ Options → Custom settings → **Item numbers (count and quality)**.
 - [ ] Settings are kept after restarting the client.
 
 ## Crops
+- [ ] Barrels show what they hold written over them ("water", seeds…); empty barrels show nothing; Options → Custom settings → "Show what barrels hold" turns it off.
 Options → Custom settings.
 - [ ] "Show crop stages": a circle over each crop in a field; red when just planted, yellow/lime with the stage number while growing, green when ready to harvest.
 - [ ] Carrots show blue at stage 3, turnips at 1, leeks at 2 (their seed stage).

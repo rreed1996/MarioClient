@@ -652,6 +652,7 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
     private boolean viewhidden = false, viewfilled = false;
     private Overlay viewbox = null;
     private Overlay viewcrop = null;
+    private Overlay viewbarrel = null;
 
     /** Applies GobView's hiding and boxes to this object (called periodically). */
     public void refreshview() {
@@ -679,6 +680,14 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 	else if(!crop && (viewcrop != null)) {
 	    viewcrop.remove();
 	    viewcrop = null;
+	}
+	/* What a barrel holds, written over it (GobView.barrellabels). */
+	boolean barrel = GobView.barrellabels && BarrelLabel.barrel(GobView.resname(this));
+	if(barrel && (viewbarrel == null))
+	    addol(viewbarrel = new Overlay(this, new BarrelLabel(this)));
+	else if(!barrel && (viewbarrel != null)) {
+	    viewbarrel.remove();
+	    viewbarrel = null;
 	}
 	Drawable d = getattr(Drawable.class);
 	if(d != null) {
