@@ -220,3 +220,13 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 16. **Full cisterns, worse trough (owner):** the trough can be emptied too (its Empty button). When every cistern is full and the trough's swill is of lower quality than the worst cistern, empty the trough instead of a cistern. Otherwise empty the worst cistern and pour, as before. (Revises 12: the trough's swill may be thrown away in this one case.) Built: `Swill.empty` reads the trough window ("Food trough") and presses its Empty when it is worse.
 - From the second window log: an empty cistern shows "Contents: Empty." and has no Empty button. A barrel can hold swill too ("65.23 l of Swill", with Quality and an Empty button). The quality reader returns the trough's and the barrel's quality (516, 550).
 - First full trip (owner's run, 2026-12-03): 500 wheat seeds made about 10 l of swill (the trough already held 4 l; the empty cistern went 0 -> 14 l). The bot read both cisterns (1250 l q552.2, and the empty one), carried the trough to the empty one, and put it back.
+
+## Feeding swill (owner's request, 2026-12-03; design only, not built)
+
+**Goal (owner):** a bot that takes swill from the cisterns and fills feeding troughs, chicken coops, rabbit hutches and compost bins. Compost bins are only filled while the total stored swill is above a threshold.
+
+**How Nurgling does it** (read for facts, no code taken):
+- It lifts a **barrel** from the swill area and right-clicks a cistern with it, so the barrel fills with swill (the barrel then shows a swill overlay). It carries the barrel to each target and right-clicks the target with it until the target looks full. When the barrel runs dry it refills at the cistern. At the end it puts the barrel back.
+- "Full" is judged from the target's sprite-data bits: chicken coop swill bit 2, rabbit hutch swill bit 32 (water bit 4), compost bin 7 ("half way full", as Nurgling says).
+- Objects: `gfx/terobjs/chickencoop`, `gfx/terobjs/rabbithutch`, `gfx/terobjs/compostbin`, `gfx/terobjs/trough`.
+- Swill values per item (Nurgling's table): seeds 0.02 l each (matches the owner's run: 500 wheat seeds made about 10 l); most produce 0.1 l; lettuce head 0.33 l; giant pumpkin 1.6 l.
