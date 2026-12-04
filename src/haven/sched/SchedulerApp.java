@@ -434,7 +434,7 @@ public class SchedulerApp extends JFrame {
 			    String log = new String(Files.readAllBytes(runlog), "UTF-8");
 			    JTextArea ta = new JTextArea(log, 30, 100);
 			    ta.setEditable(false);
-			    /* A failed run also has a screenshot of the client (AutoRun). */
+			    /* Every run also has a screenshot of the client (AutoRun). */
 			    Path png = runlog.resolveSibling(hfiles.get(r).replaceFirst("\\.txt$", "") + ".png");
 			    if(Files.exists(png)) {
 				Object[] opts = {"Open screenshot", "Close"};
@@ -452,7 +452,7 @@ public class SchedulerApp extends JFrame {
 		}
 	    });
 	JPanel p = new JPanel(new BorderLayout());
-	JLabel note = new JLabel("Double-click a run to see its bot log (and, for a failed run, its screenshot).");
+	JLabel note = new JLabel("Double-click a run to see its bot log and its screenshot.");
 	note.setBorder(BorderFactory.createEmptyBorder(6, 8, 6, 8));
 	p.add(note, BorderLayout.NORTH);
 	p.add(new JScrollPane(t), BorderLayout.CENTER);

@@ -93,6 +93,9 @@ public class BotManager {
     private static final int LOGKEEP = 1000;	/* Long enough for a recording session (ActionLog). */
     private static final long LOGFILEMAX = 512 * 1024;
     private final LinkedList<String> recent = new LinkedList<>();
+    /* Scheduled runs (AutoRun.on): the whole session's log, for the run file (owner: runs are reviewed afterwards). */
+    private final List<String> session = new ArrayList<>();
+    private static final int SESSIONMAX = 50000;
     private volatile String activity = null;
     private volatile long activityat = 0;
 
@@ -105,6 +108,8 @@ public class BotManager {
 	String line = String.format("%tT %s", new Date(), msg);
 	synchronized(recent) {
 	    recent.add(line);
+	    if(haven.AutoRun.on && (session.size() < SESSIONMAX))
+		session.add(line);
 	    while(recent.size() > LOGKEEP)
 		recent.removeFirst();
 	}
@@ -145,7 +150,7 @@ public class BotManager {
 	    b.append(" - now: ").append(a);
 	b.append('\n');
 	synchronized(recent) {
-	    for(String l : recent)
+	    for(String l : (haven.AutoRun.on && !session.isEmpty()) ? session : recent)
 		b.append(l).append('\n');
 	}
 	return(b.toString());

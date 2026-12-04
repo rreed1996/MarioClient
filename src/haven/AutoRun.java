@@ -176,8 +176,8 @@ public class AutoRun {
 	if(done)
 	    return;
 	done = true;
-	if(!ok)
-	    screenshot();
+	/* Every run gets a screenshot (owner: runs are reviewed afterwards), not only failures. */
+	screenshot();
 	try {
 	    if(result != null) {
 		StringBuilder sb = new StringBuilder();
