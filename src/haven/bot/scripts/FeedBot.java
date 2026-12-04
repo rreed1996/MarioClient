@@ -91,9 +91,6 @@ public class FeedBot extends Bot {
 	    for(int round = 1; round <= 6; round++) {
 		ctx.check();
 		todo = consumers(ctx, consumers);
-		needed = new HashSet<>();
-		for(Target x : todo)
-		    needed.add(x.area);
 		if(todo.isEmpty())
 		    break;
 		if(round == 6)
@@ -108,6 +105,12 @@ public class FeedBot extends Bot {
 		}
 		if(dry)
 		    break;
+		/* Next round: only areas with something not known to be full. */
+		needed = new HashSet<>();
+		for(Target x : todo) {
+		    if(!full.contains(x.id))
+			needed.add(x.area);
+		}
 	    }
 	    List<String> left = new ArrayList<>();
 	    for(Target t : todo) {
@@ -239,7 +242,7 @@ public class FeedBot extends Bot {
 	for(Areas.Area a : composts) {
 	    ctx.check();
 	    Area t = ctx.arrive(a);
-	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(BIN)))) {
+	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(BIN)).and(x -> !full.contains(x.id)))) {
 		Window w = Swill.openwnd(ctx, g, BINWND);
 		if(w == null) {
 		    ctx.log("Feed: the compost bin at %s didn't open", g.rc);
@@ -332,6 +335,7 @@ public class FeedBot extends Bot {
 	}
 
 	/* Pour, nearest area first. */
+	Set<Long> poured = new HashSet<>();
 	List<Target> order = new ArrayList<>();
 	for(Target t : targets) {
 	    if(t.need > 0.5)
@@ -363,11 +367,14 @@ public class FeedBot extends Bot {
 	    ctx.waitidle(near ? 5000 : 20000);
 	    if(bins || t.coop) {
 		t.need = 0;
+		poured.add(t.id);
 		ctx.note("Poured into the %s at %s", bins ? "compost bin" : "chicken coop", g.rc);
 	    } else {
 		double x = Math.min(carried, t.need);
 		carried -= x;
 		t.need -= x;
+		if(t.need <= 0.5)
+		    full.add(t.id);	/* Filled to 200 l by our count. */
 		ctx.note("Poured about %.0f l into the trough at %s", x, g.rc);
 	    }
 	}
@@ -377,6 +384,16 @@ public class FeedBot extends Bot {
 	Gob back = trough(ctx);
 	if((back == null) || !Swill.putdown(ctx, back, tpos, tang))
 	    throw(new IllegalStateException("Couldn't put the trough back down (it may still be carried)"));
+	/* Owner: swill still in the trough after the trip means every coop
+	 * and bin it was poured into took all it could: they are full, no need
+	 * to open them again. */
+	if(!poured.isEmpty()) {
+	    double[] left = Swill.readtrough(ctx, back);
+	    if((left != null) && (left[0] >= 1)) {
+		full.addAll(poured);
+		ctx.log("Feed: %.0f l came back in the trough, so the %d %s poured into this trip are full", left[0], poured.size(), bins ? "compost bin(s)" : "coop(s)");
+	    }
+	}
 	return(true);
     }
 }
