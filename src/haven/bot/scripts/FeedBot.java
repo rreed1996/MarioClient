@@ -331,6 +331,15 @@ public class FeedBot extends Bot {
 	    ctx.rclick(from.g);
 	    ctx.sleep(1500);
 	    ctx.waitidle(5000);
+	    /* Marker 0 = empty (owner): the cistern gave nothing. */
+	    Gob ct = trough(ctx);
+	    if((ct != null) && !ctx.waitfor(() -> BotContext.marker(ct) != 0, 3000)) {
+		ctx.log("Feed: the trough is still empty after the cistern at %s; putting it back", from.g.rc);
+		ctx.arrive(sa);
+		if(!Swill.putdown(ctx, ct, tpos, tang))
+		    throw(new IllegalStateException("Couldn't put the trough back down (it may still be carried)"));
+		return(false);
+	    }
 	    carried = Math.min(Swill.TROUGHFULL_L, from.litres);
 	}
 
@@ -365,17 +374,31 @@ public class FeedBot extends Bot {
 	    ctx.rclick(g);
 	    ctx.sleep(1500);
 	    ctx.waitidle(near ? 5000 : 20000);
+	    String what = bins ? "compost bin" : (t.coop ? "chicken coop" : "trough");
+	    /* Owner: the carried trough's marker is 0 when it is empty. Not 0
+	     * after a pour: swill is left, so this one took all it could and
+	     * is full. 0: the trough ran dry here; go back to refill, and this
+	     * one may want more (read again next round). */
+	    Gob ct = trough(ctx);
+	    boolean empty = (ct != null) && (BotContext.marker(ct) == 0);
 	    if(bins || t.coop) {
 		t.need = 0;
 		poured.add(t.id);
-		ctx.note("Poured into the %s at %s", bins ? "compost bin" : "chicken coop", g.rc);
 	    } else {
 		double x = Math.min(carried, t.need);
 		carried -= x;
 		t.need -= x;
-		if(t.need <= 0.5)
-		    full.add(t.id);	/* Filled to 200 l by our count. */
-		ctx.note("Poured about %.0f l into the trough at %s", x, g.rc);
+	    }
+	    if(!empty) {
+		t.need = 0;
+		full.add(t.id);
+		carried = Math.max(carried, 1);	/* Our count was low: there is still swill. */
+		ctx.note("Poured into the %s at %s; swill left in the trough, so it is full", what, g.rc);
+	    } else {
+		carried = 0;
+		ctx.note("Poured into the %s at %s; the trough is empty now (marker 0), going back to refill", what, g.rc);
+		if(!bins && !t.coop && (t.need <= 0.5))
+		    t.need = 1;	/* Not known to be full: read it again next round. */
 	    }
 	}
 
