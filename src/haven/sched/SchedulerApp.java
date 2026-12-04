@@ -554,7 +554,7 @@ public class SchedulerApp extends JFrame {
 	p.add(state);
 	JLabel help = new JLabel("<html>Setting up: in the Discord developer portal make an application, add a Bot, and switch on "
 				 + "<b>Message Content Intent</b> on the Bot page. Invite it to your server (OAuth2 > URL Generator: scope <i>bot</i>; "
-				 + "permissions <i>Manage Channels, View Channels, Send Messages, Attach Files, Read Message History, Create Public Threads, Send Messages in Threads</i>). "
+				 + "permissions <i>Manage Channels, View Channels, Send Messages, Attach Files, Read Message History, Create Public Threads, Send Messages in Threads, Manage Threads</i>). "
 				 + "Paste the bot's token above, tick On, Save and connect: the bot makes its channels in a \"Haven\" category "
 				 + "and says hello in #commands.</html>");
 	JPanel outer = new JPanel(new BorderLayout(0, 8));

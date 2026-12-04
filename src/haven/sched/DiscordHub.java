@@ -232,11 +232,84 @@ public class DiscordHub {
 	    Object th = d.api("POST", "/channels/" + chan("videos") + "/messages/" + mid + "/threads",
 			      Json.map("name", title.length() > 95 ? title.substring(0, 95) : title, "auto_archive_duration", 10080));
 	    String tid = Json.str(Json.obj(th).get("id"));
-	    String ln = tid + "\t" + result.getFileName() + "\n";
+	    /* thread id (= the video message's id), run file, when, title */
+	    String ln = tid + "\t" + result.getFileName() + "\t" + System.currentTimeMillis() + "\t" + title.replace('\t', ' ') + "\n";
 	    Files.write(SchedData.dir().resolve("threads.txt"), ln.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
 	} catch(Exception e) {
 	    System.err.println("Discord: no thread for the video: " + e.getMessage());
 	}
+    }
+
+    /** threads.txt: {thread id, run file, when (ms or ""), title}, oldest first. */
+    private static List<String[]> videos() {
+	List<String[]> ret = new ArrayList<>();
+	try {
+	    for(String ln : Files.readAllLines(SchedData.dir().resolve("threads.txt"), StandardCharsets.UTF_8)) {
+		String[] p = ln.split("\t", -1);
+		if(p.length >= 2)
+		    ret.add(new String[] {p[0], p[1], (p.length > 2) ? p[2] : "", (p.length > 3) ? p[3] : p[1]});
+	    }
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
+    private static synchronized void forget(Set<String> tids) {
+	List<String> keep = new ArrayList<>();
+	for(String[] v : videos()) {
+	    if(!tids.contains(v[0]))
+		keep.add(String.join("\t", v));
+	}
+	try {
+	    Files.write(SchedData.dir().resolve("threads.txt"), keep, StandardCharsets.UTF_8);
+	} catch(Exception e) {
+	}
+    }
+
+    /**
+     * Deletes a run video from Discord (owner): its thread and the message
+     * with the video (the thread's id is the message's). everything: the
+     * run's video files, frames and comments on this PC too (the run log
+     * and screenshot stay). Returns null, or why it failed.
+     */
+    private String delvideo(String tid, boolean everything) {
+	Discord d = dc;
+	if(d == null)
+	    return("Discord isn't connected");
+	String run = threadrun(tid);
+	try {
+	    d.api("DELETE", "/channels/" + tid, null);
+	} catch(RuntimeException e) {
+	    if(!e.getMessage().contains("404"))
+		return(e.getMessage() + " (the bot needs Manage Threads)");
+	}
+	try {
+	    d.api("DELETE", "/channels/" + chan("videos") + "/messages/" + tid, null);
+	} catch(RuntimeException e) {
+	    if(!e.getMessage().contains("404"))
+		return(e.getMessage());
+	}
+	forget(Collections.singleton(tid));
+	if(everything && (run != null)) {
+	    Path runs = SchedData.dir().resolve("runs");
+	    String base = run.replaceFirst("\\.txt$", "");
+	    try {
+		Files.deleteIfExists(runs.resolve(base + ".mp4"));
+		Files.deleteIfExists(runs.resolve(base + ".discord.mp4"));
+		Files.deleteIfExists(runs.resolve(base + ".comments.txt"));
+		Path fr = runs.resolve(base + ".frames");
+		if(Files.isDirectory(fr)) {
+		    try(DirectoryStream<Path> ds = Files.newDirectoryStream(fr)) {
+			for(Path p : ds)
+			    Files.deleteIfExists(p);
+		    }
+		    Files.deleteIfExists(fr);
+		}
+	    } catch(Exception e) {
+		return("deleted from Discord, but not all files on the PC: " + e.getMessage());
+	    }
+	}
+	return(null);
     }
 
     /** The run file a video thread belongs to, or null. */
@@ -356,6 +429,14 @@ public class DiscordHub {
 	/* A reply in a run video's thread: kept with the run. */
 	String run = threadrun(m.channel);
 	if(run != null) {
+	    /* "!delete" in a video's own thread deletes that video (owner). */
+	    if(m.content.trim().toLowerCase().startsWith("!delete") && m.author.equals(set("owner"))) {
+		String all = m.content.trim().toLowerCase();
+		String why = delvideo(m.channel, all.contains("everything"));
+		if(why != null)
+		    post("videos", "Couldn't delete that video: " + why);
+		return;
+	    }
 	    try {
 		Path f = SchedData.dir().resolve("runs").resolve(run.replaceFirst("\\.txt$", "") + ".comments.txt");
 		String ln = String.format("%s %s: %s\n", m.time, m.authorname, m.content);
@@ -398,6 +479,8 @@ public class DiscordHub {
 	{"resume", "!resume N", "Turns schedule N on again."},
 	{"run", "!run N", "Runs schedule N now (if nothing else is running)."},
 	{"stop", "!stop", "Stops the bot that is running now; the run ends and logs out."},
+	{"videos", "!videos", "The run videos in #run-videos, numbered, newest first."},
+	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's video files, frames and comments for those runs (the run log and screenshot stay). Typing `!delete` inside a video's thread deletes that video."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for a running run to end. A failed build changes nothing and says why."},
 	{"version", "!version", "Which build is in use (its last change)."},
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
@@ -529,6 +612,59 @@ public class DiscordHub {
 		return("A run is going on already (#" + app.running().id + "); `!stop` it first or wait.");
 	    app.runnow(s);
 	    return("Starting #" + s.id + " now.");
+	}
+	case "videos": {
+	    List<String[]> vs = videos();
+	    Collections.reverse(vs);
+	    if(vs.isEmpty())
+		return("No run videos in Discord.");
+	    StringBuilder b = new StringBuilder("**Run videos** (newest first; `!delvideo N` deletes one)\n");
+	    for(int i = 0; i < vs.size(); i++)
+		b.append(i + 1).append(". <#").append(vs.get(i)[0]).append("> ").append(vs.get(i)[3]).append('\n');
+	    return(b.toString());
+	}
+	case "delvideo":
+	case "delvideos": {
+	    List<String[]> vs = videos();
+	    Collections.reverse(vs);
+	    boolean everything = rest.toLowerCase().contains("everything");
+	    String spec = rest.toLowerCase().replace("everything", "").trim();
+	    List<String[]> pick = new ArrayList<>();
+	    if(spec.startsWith("older")) {
+		double days = Double.parseDouble(spec.substring(5).replaceAll("[^0-9.]", ""));
+		long before = System.currentTimeMillis() - (long)(days * 86400000);
+		for(String[] v : vs) {
+		    if(!v[2].isEmpty() && (Long.parseLong(v[2]) < before))
+			pick.add(v);
+		}
+	    } else if(spec.equals("all")) {
+		pick.addAll(vs);
+	    } else {
+		for(String part : spec.split("[,\\s]+")) {
+		    if(part.isEmpty())
+			continue;
+		    String[] ab = part.split("-");
+		    int a = Integer.parseInt(ab[0]), z = (ab.length > 1) ? Integer.parseInt(ab[1]) : a;
+		    for(int i = a; i <= z; i++) {
+			if((i < 1) || (i > vs.size()))
+			    throw(new IllegalArgumentException("No video " + i + " (`!videos` lists " + vs.size() + ")"));
+			pick.add(vs.get(i - 1));
+		    }
+		}
+	    }
+	    if(pick.isEmpty())
+		return("Nothing to delete. Use: `!delvideo N`, `!delvideo 2-5`, `!delvideo older 7`, `!delvideo all`; add `everything` to delete the PC's copies too.");
+	    int ok = 0;
+	    List<String> bad = new ArrayList<>();
+	    for(String[] v : pick) {
+		String why = delvideo(v[0], everything);
+		if(why == null)
+		    ok++;
+		else
+		    bad.add(v[3] + ": " + why);
+	    }
+	    return(String.format("Deleted %d video(s) from Discord%s.", ok, everything ? " and their files on the PC" : " (the PC keeps its copies and frames)")
+		   + (bad.isEmpty() ? "" : "\nNot deleted:\n" + String.join("\n", bad)));
 	}
 	case "update": {
 	    SchedData.Schedule r = app.running();
