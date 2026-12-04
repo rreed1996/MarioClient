@@ -327,3 +327,7 @@ The `plants` scan found 22 kinds. In the farming engine already: barley, carrot,
 - A bulk seed area with 5-10 barrels in which the bot keeps seeds apart by quality, so barrels can be used for bulk seeds without losing the best. When storing, it reads every barrel's quality and decides per stack which barrel to pour it into, to keep quality as high as possible.
 - Proposed rule (to be confirmed): pour each stack into the best barrel that is not better than the stack (it raises that barrel and never lowers a better one); better than every barrel: an empty barrel if there is one (a new top), else the top barrel; worse than every barrel: the lowest barrel. Replanting takes from the top barrel; swill takes from the lowest.
 - Open: pouring a single stack (the Shift+Ctrl item-act pours every stack of the kind: to be recorded); one crop per area or several; how many barrels each crop gets.
+- **Decided (owner, 2026-12-04):**
+  1. The proposed rule above.
+  2. Pouring one stack: hold the stack and right-click a barrel that isn't full; it takes the stack, or part of it if there isn't room (the rest stays on the cursor: next barrel by the rule). The owner may record it to confirm.
+  3. One crop per area: a new role ("Bulk seed sorting"), the seed in its Put and Take lists. `deposit` sends that seed there with the sorting rule, the bulk farm replants from its top barrel (after excess quality seeds), swill takes from its lowest barrel.
