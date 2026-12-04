@@ -115,6 +115,8 @@ public class SwillBot extends Bot {
 	    String in = Barrels.contents(b);
 	    if((amt < 0) && (in != null) && barrelholds(in, pat))
 		amt = firstnumber(tx);
+	    if(tx.isEmpty())
+		ctx.log("Swill: no text found in the barrel window at %s; it is made of: %s", b.rc, ctx.layout(w));
 	    ctx.note("Barrel at %s: %s -> %s", b.rc, String.join(" / ", tx),
 		     (amt >= 0) ? (String.format("%.0f ", amt) + title) : ("not " + title));
 	    if(amt > 0)
@@ -156,23 +158,27 @@ public class SwillBot extends Bot {
 	return(short_(pat));
     }
 
-    private static String norm(String s) {
-	return(s.toLowerCase().replaceAll("[^a-z]", ""));
-    }
-
     /**
      * The amount in a barrel window's texts if they name the item (e.g.
      * "500 of Flax Seeds" for "Flax Seed": the number on the line that
      * names it, or else the first number), or -1 if they don't name it.
      */
     static double barrelamount(List<String> texts, String title) {
-	String tn = norm(title);
-	if(tn.isEmpty())
+	/* Every word of the name, in any order and singular or plural: the
+	 * barrel says "3730 seeds of Wheat" for "Wheat Seeds" (owner). */
+	List<String> words = new ArrayList<>();
+	for(String wd : title.toLowerCase().split("[^a-z]+")) {
+	    if(wd.length() > 1)
+		words.add(wd.endsWith("s") ? wd.substring(0, wd.length() - 1) : wd);
+	}
+	if(words.isEmpty())
 	    return(-1);
-	/* Plurals and singulars both match ("Seed" / "Seeds"). */
-	String stem = tn.endsWith("s") ? tn.substring(0, tn.length() - 1) : tn;
 	for(String t : texts) {
-	    if(norm(t).contains(stem)) {
+	    String tl = t.toLowerCase();
+	    boolean all = true;
+	    for(String wd : words)
+		all &= tl.contains(wd);
+	    if(all) {
 		double v = Swill.number(t);
 		return((v >= 0) ? v : firstnumber(texts));
 	    }

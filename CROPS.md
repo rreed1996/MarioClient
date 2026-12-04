@@ -172,6 +172,7 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - Nurgling stops filling a barrel at **9000**, so the usual capacity is a little above that.
 - **Take out:** open the barrel's window and use its take button.
 - Seed stacks carry an amount (the number of seeds), not a count of items, so how much fits is measured in seeds.
+- **Barrel window** (owner's screenshot, 2026-12-03): titled "Barrel"; shows e.g. "3730 seeds of Wheat" (the amount, then the item's name in a different order from the item's own "Wheat Seeds") and "Quality: 516"; buttons **Take** and **Empty**. Bots never press a barrel's Empty. The text isn't a plain label, so bots read it from whatever widget draws it.
 - Our bots handle barrels in `src/haven/bot/Barrels.java` (pouring in for `deposit`, taking out for `fetch`); not yet verified in game.
 
 ## Swill: farming surplus (owner's design; built as `SwillBot` (`swill`), `Swill`, `SwillList`; not yet verified in game)

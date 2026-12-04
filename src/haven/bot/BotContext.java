@@ -431,12 +431,52 @@ public class BotContext {
     public List<String> texts(Widget w) {
 	List<String> ret = new ArrayList<>();
 	synchronized(ui) {
-	    for(Label l : w.children(Label.class)) {
-		if(l.texts != null)
-		    ret.add(l.texts);
+	    for(Widget c : w.children(Widget.class)) {
+		if(c instanceof Label) {
+		    if(((Label)c).texts != null)
+			ret.add(((Label)c).texts);
+		} else if(!(c instanceof Button)) {
+		    /* Other widgets (barrel and cistern contents are drawn by
+		     * widgets of their own, not Labels): any text they hold. */
+		    ret.addAll(fieldtexts(c));
+		}
 	    }
 	}
 	return(ret);
+    }
+
+    /** Strings and Texts held in the fields of a widget's own class (not Widget's). */
+    private static List<String> fieldtexts(Widget c) {
+	List<String> ret = new ArrayList<>();
+	for(Class<?> cl = c.getClass(); (cl != null) && (cl != Widget.class) && (cl != Object.class); cl = cl.getSuperclass()) {
+	    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
+		if(java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+		    continue;
+		try {
+		    f.setAccessible(true);
+		    Object v = f.get(c);
+		    String s = null;
+		    if(v instanceof String)
+			s = (String)v;
+		    else if(v instanceof Text)
+			s = ((Text)v).text;
+		    if((s != null) && !s.trim().isEmpty() && !ret.contains(s))
+			ret.add(s);
+		} catch(Exception e) {
+		}
+	    }
+	}
+	return(ret);
+    }
+
+    /** What widget w is made of (class names), for the log when no text is found. */
+    public String layout(Widget w) {
+	List<String> ret = new ArrayList<>();
+	synchronized(ui) {
+	    for(Widget c : w.children(Widget.class))
+		ret.add(c.getClass().getName());
+	}
+	return(String.join(", ", ret));
     }
 
     /** The button labelled text inside widget w, or null. */
