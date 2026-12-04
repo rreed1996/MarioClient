@@ -191,6 +191,12 @@ public class FeedBot extends Bot {
 		continue;
 	    Area t = ctx.arrive(a);
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(Swill.TROUGH)).and(x -> (x.id != troughid) && !full.contains(x.id)))) {
+		/* Owner: marker 7 = a full trough; no need to open it. */
+		if(BotContext.marker(g) == Swill.TROUGHFULL) {
+		    full.add(g.id);
+		    ctx.note("Trough at %s in %s: full (marker 7)", g.rc, a.name);
+		    continue;
+		}
 		double[] lq = Swill.readtrough(ctx, g);
 		if(lq == null) {
 		    ctx.log("Feed: the trough at %s in %s didn't open", g.rc, a.name);
