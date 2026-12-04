@@ -279,12 +279,34 @@ public class Swill {
 
     /** Puts the carried trough back at pos facing a. */
     public static boolean putdown(BotContext ctx, Gob trough, Coord2d pos, double a) {
-	ctx.walk(pos, 2.5 * MCache.tilesz.x);
-	ctx.clickgob(trough, 3, 0);
-	if(!ctx.waitfor(ctx::placing, 4000))
-	    return(false);
-	ctx.placeat(pos, a, 1);
-	return(ctx.waitfor(() -> !BotContext.carried(trough), 8000));
+	/*
+	 * Stand just clear of the spot, never on it: the game refuses to put
+	 * an object down where the character stands (owner's run: the barrel
+	 * by the well wouldn't go down). Start on the side we come from; if
+	 * the game still refuses, cancel the ghost and try the next side,
+	 * all the way round.
+	 */
+	double off = Math.max(BotContext.radius(trough), 4.0) + GobBox.PLAYERHALF + 4.0;
+	Coord2d me = ctx.mypos();
+	double a0 = (me == null) ? 0 : Math.atan2(me.y - pos.y, me.x - pos.x);
+	for(int k = 0; k < 8; k++) {
+	    ctx.check();
+	    double ang = a0 + ((k % 2 == 0) ? 1 : -1) * ((k + 1) / 2) * (Math.PI / 4);
+	    Coord2d spot = pos.add(Math.cos(ang) * off, Math.sin(ang) * off);
+	    if(!ctx.walk(spot, 2.0) && (k < 7))
+		continue;
+	    ctx.clickgob(trough, 3, 0);
+	    if(!ctx.waitfor(ctx::placing, 4000))
+		continue;
+	    ctx.placeat(pos, a, 1);
+	    if(ctx.waitfor(() -> !BotContext.carried(trough), 6000))
+		return(true);
+	    ctx.note("The game wouldn't put it down from this side; trying another");
+	    if(ctx.placing())
+		ctx.cancelplace();
+	    ctx.sleep(500);
+	}
+	return(!BotContext.carried(trough));
     }
 
     /**
