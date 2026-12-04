@@ -376,6 +376,17 @@ public class BotManager {
     /* ---------------------------------------------------------------- */
 
     /** Called from GameUI.tick on the UI thread. */
+    private double areat = 0;
+
+    /** Every few seconds: areas changed elsewhere (the Scheduler's Areas tab) are read again. */
+    private void areatick(double dt) {
+	areat += dt;
+	if(areat < 4)
+	    return;
+	areat = 0;
+	areas.refresh();
+    }
+
     public void tick(double dt) {
 	try {
 	    overlays.tick(dt);
@@ -383,6 +394,7 @@ public class BotManager {
 	    ActionLog.tick(this, dt);
 	    Notify.tick(this, dt);
 	    Ledger.tick(this, dt);
+	    areatick(dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */
 	}

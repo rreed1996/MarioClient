@@ -74,6 +74,9 @@ public class SchedulerApp extends JFrame {
 	tabs.add("Schedules", schedtab());
 	tabs.add("Accounts", accttab());
 	tabs.add("History", histtab());
+	tabs.add("Characters", LedgerTabs.characters());
+	tabs.add("Areas", LedgerTabs.areas(this));
+	tabs.add("Items", LedgerTabs.items());
 	tabs.add("Cookbook", cooktab());
 	tabs.add("Discord", discordtab());
 	tabs.add("Settings", settab());

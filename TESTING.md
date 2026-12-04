@@ -264,3 +264,6 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 
 ## Characters and items (data)
 - [ ] Play a minute, open a few chests in storage areas: `~/.haven-bot/items.txt` lists the items seen (name, size, quality range), `stock.txt` one line per chest opened (with its area), `chars.txt` your character (meters, attributes, equipment, inventory, belt contents, portrait). (Screens to view them come next.)
+- [ ] Scheduler > **Characters**: each character played with this client: portrait, health/stamina/energy, attributes and skills, equipment, the inventory grid with pictures and qualities, belt contents. "Updated … ago".
+- [ ] Scheduler > **Items**: every item seen, with picture, size, quality range, how many you own and where (areas, containers, characters), and which areas put/take it. Search works.
+- [ ] Scheduler > **Areas**: pick an area, change its name, a role, its colour, add an item to Put (picked from the list) and set "stockpiles allowed" / "keep 500" in Options, Save. With the game running, the in-game Areas window shows the change within a few seconds, and a bot run uses it.

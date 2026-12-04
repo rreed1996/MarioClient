@@ -209,6 +209,51 @@ public class Areas {
     private int version = 0;
 
     public Areas(String chrid) {
+	read();
+	migrate(chrid);
+    }
+
+    /* When the file was last read or written here; a newer file was changed elsewhere (the Scheduler's Areas tab). */
+    private long filetime = 0;
+
+    private long mtime() {
+	try {
+	    java.nio.file.Path p = Store.dir().resolve(FILE);
+	    return(Files.exists(p) ? Files.getLastModifiedTime(p).toMillis() : 0);
+	} catch(java.io.IOException e) {
+	    return(0);
+	}
+    }
+
+    /**
+     * Reads the file again if it was changed elsewhere (owner: areas are
+     * also edited in the Scheduler while the game runs; without this the
+     * game's next save would undo those edits). Existing Area objects are
+     * updated in place, so open windows and running bots keep theirs.
+     */
+    public synchronized void refresh() {
+	if(mtime() <= filetime)
+	    return;
+	Map<Integer, Area> old = new LinkedHashMap<>(areas);
+	areas.clear();
+	folders.clear();
+	read();
+	for(Map.Entry<Integer, Area> e : new ArrayList<>(areas.entrySet())) {
+	    Area o = old.get(e.getKey());
+	    if(o == null)
+		continue;
+	    Area n = e.getValue();
+	    o.name = n.name; o.ul = n.ul; o.sz = n.sz; o.color = n.color; o.hidden = n.hidden; o.folder = n.folder;
+	    o.specs.clear(); o.specs.addAll(n.specs);
+	    o.put.clear(); o.put.addAll(n.put);
+	    o.take.clear(); o.take.addAll(n.take);
+	    areas.put(o.id, o);
+	}
+	version++;
+    }
+
+    private void read() {
+	filetime = mtime();
 	for(String ln : Store.read(FILE)) {
 	    String[] p = ln.split("\t", -1);
 	    if(p[0].equals("#folder")) {
@@ -233,7 +278,6 @@ public class Areas {
 	    } catch(RuntimeException e) {
 	    }
 	}
-	migrate(chrid);
     }
 
     private static void list(List<String> dst, String s) {
@@ -274,6 +318,7 @@ public class Areas {
 				a.hidden ? "1" : "0", a.folder.replace('\t', ' ')));
 	}
 	Store.write(FILE, out);
+	filetime = mtime();
 	version++;
     }
 
