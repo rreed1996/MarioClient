@@ -62,6 +62,21 @@ public class WindowLog {
 		continue;
 	    }
 	    List<String> tx;
+	    if(c instanceof LayerMeter) {
+		/* Fill bars (compost bin, chicken coop): each layer's fill and
+		 * colour, and the text of its tooltip. */
+		LayerMeter lm = (LayerMeter)c;
+		List<String> ls = new ArrayList<>();
+		for(LayerMeter.Meter m : lm.meters())
+		    ls.add(String.format("%.0f%% rgb(%d,%d,%d)", m.a * 100, m.c.getRed(), m.c.getGreen(), m.c.getBlue()));
+		try {
+		    lm.info();
+		} catch(RuntimeException e) {
+		}
+		String cn = c.getClass().getName();
+		parts.add(cn.substring(cn.lastIndexOf('.') + 1) + " " + ls + " " + BotContext.fieldtexts(c));
+		continue;
+	    }
 	    if(c instanceof Label)
 		tx = (((Label)c).texts != null) ? Collections.singletonList(((Label)c).texts) : Collections.emptyList();
 	    else
