@@ -173,3 +173,19 @@ From Nurgling's `TransferToBarrel` / `TakeFromBarrel`; to be checked in game bef
 - **Take out:** open the barrel's window and use its take button.
 - Seed stacks carry an amount (the number of seeds), not a count of items, so how much fits is measured in seeds.
 - Our bots handle barrels in `src/haven/bot/Barrels.java` (pouring in for `deposit`, taking out for `fetch`); not yet verified in game.
+
+## Swill: farming surplus (owner's plan for later; design only, not built)
+
+**Goal (owner):** all farming, bulk and quality, overflows into swill. Keep a set amount of each seed and produce in storage at all times; anything above that becomes swill. Swill feeds animals and compost bins, is always in high demand, and almost everything that makes it comes from farming.
+
+**How the owner does it by hand:**
+1. Lift the barrel that holds the spare seeds and right-click a **trough** with it: everything in the barrel goes into the trough at once.
+2. Put the barrel back down where it came from.
+3. Lift the trough and carry it to mass storage, the **cisterns**; it is emptied into a cistern there.
+4. Put the trough back where it came from.
+
+**How Nurgling does it** (read for facts, no code taken):
+- Its farmers put leftover seeds into a trough from the inventory: hold one and item-act the trough with Shift+Ctrl, which moves every item of that kind.
+- A full trough shows it in its look (model attribute 7). Nurgling then lifts it (the `carry` action, then a click on the trough), walks to the cistern, right-clicks the cistern with the trough held to empty it, and places the trough back at the same spot and angle.
+- Its quality cleanup sends the lowest-quality seeds to the trough once they fill more than half the quality container.
+- Nurgling doesn't lift barrels; it pours seeds into the trough from the inventory.
