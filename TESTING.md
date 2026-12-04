@@ -232,3 +232,14 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] A barrel that gets full mid-pour: the rest of the stack goes to the next barrel by the rule.
 - [ ] Bulk `farm` replanting that crop: "taking from the top barrel first (q…)".
 - [ ] Swill (with a keep amount on the seed in that area): "taking from the lowest barrel first".
+
+## Discord (Scheduler)
+- [ ] Discord developer portal: make an application and a Bot, switch on **Message Content Intent**, invite it to your server (scope bot; View Channels, Send Messages, Attach Files, Read Message History). Discord Settings > Advanced > Developer Mode; right-click yourself and each channel > Copy ID.
+- [ ] Scheduler > **Discord** tab: token, your user ID, the three channel IDs, daily summary time, tick On, **Save and connect**: "Connection: connected as …". **Send test messages**: one in each channel.
+- [ ] In the commands channel: `!help`, `!help add`, `!schedules`, `!bots`, `!bots farmq`, `!status`, `!runs`, `!log`.
+- [ ] `!add Mario | every 3 | farmq field="…" seeds="…"` appears in the Scheduler window; `!edit N when=every 4 | limit=90`, `!pause N`, `!resume N`, `!delete N` then `!delete N yes`. A wrong bot name or time is refused with the reason.
+- [ ] `!run N`: notifications get "▶ Started #N"; at the end "✅ OK #N …, 14 min 32 s" with the screenshot (❌ FAILED with why).
+- [ ] `!shot` while a client runs: a picture of the game. `!stop` during a run: the bot stops and the run ends.
+- [ ] Information channel: a `farm` run posts "Farm …: harvested N …; seed-… qX (qA-qB, n)"; `farmq` its pile qualities; `swill` the cistern total.
+- [ ] Notifications: a bot with no progress for 10 minutes posts "⚠ A bot may be stuck"; nothing to drink posts a warning. The daily summary arrives at its time.
+- [ ] Someone else typing a command: "Only the owner's account can give commands."

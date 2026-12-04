@@ -1,0 +1,544 @@
+package haven.sched;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.text.SimpleDateFormat;
+import java.time.*;
+import java.util.*;
+import haven.bot.*;
+
+/**
+ * The Scheduler's Discord side (owner's design, CLAUDE.md "Discord"):
+ *  - notifications channel: runs started and finished (OK/FAILED, why,
+ *    how long, the screenshot), the client's alerts (alerts.txt: a stuck
+ *    bot, nothing to drink), a daily summary;
+ *  - information channel: the client's info.txt lines (harvest quality,
+ *    swill totals...);
+ *  - commands channel: the owner's commands (!help), only from the
+ *    owner's Discord account.
+ * Settings (Scheduler > Discord): token, owner id, channel ids, daily
+ * summary time; kept in settings.txt beside the account tokens.
+ */
+public class DiscordHub {
+    private final SchedulerApp app;
+    private final SchedData data;
+    private Discord dc = null;
+    private final Map<String, Long> offsets = new HashMap<>();
+    private static final SimpleDateFormat DF = new SimpleDateFormat("EEE d MMM HH:mm");
+
+    public DiscordHub(SchedulerApp app, SchedData data) {
+	this.app = app;
+	this.data = data;
+    }
+
+    private String set(String k) {return(data.settings.getProperty("discord." + k, "").trim());}
+    private String chan(String k) {return(set(k + "-channel"));}
+
+    public boolean enabled() {return(!set("token").isEmpty() && "1".equals(set("on")));}
+
+    public String state() {
+	if(!enabled())
+	    return("off");
+	return((dc == null) ? "starting" : dc.state());
+    }
+
+    /** (Re)connects with the current settings. */
+    public synchronized void restart() {
+	if(dc != null)
+	    dc.stop();
+	dc = null;
+	if(!enabled())
+	    return;
+	dc = new Discord(set("token"), this::onmsg);
+	dc.start();
+	/* Start reading the client's files where they are now: no old news. */
+	for(String f : new String[] {Notify.INFO, Notify.ALERTS})
+	    offsets.put(f, size(Store.dir().resolve(f)));
+	if(watcher == null) {
+	    watcher = new Thread(this::watch, "Discord watcher");
+	    watcher.setDaemon(true);
+	    watcher.start();
+	}
+    }
+
+    private Thread watcher = null;
+
+    private static long size(Path p) {
+	try {
+	    return(Files.exists(p) ? Files.size(p) : 0);
+	} catch(Exception e) {
+	    return(0);
+	}
+    }
+
+    private void post(String which, String text) {
+	Discord d = dc;
+	if((d != null) && enabled())
+	    d.send(chan(which), text);
+    }
+
+    private void postfile(String which, String text, Path file) {
+	Discord d = dc;
+	if((d != null) && enabled())
+	    d.sendfile(chan(which), text, file);
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Notifications                                                    */
+    /* ---------------------------------------------------------------- */
+
+    public void runstarted(SchedData.Schedule s) {
+	post("notify", String.format("▶ Started #%d: %s (%s / %s)", s.id, s.job, s.account, s.chr));
+    }
+
+    public void runended(SchedData.Schedule s, long start, long end, Launcher.Result r) {
+	String text = String.format("%s #%d: %s (%s / %s), %s%s", r.ok ? "✅ OK" : "❌ FAILED", s.id, s.job, s.account, s.chr,
+				    duration(end - start), r.ok ? "" : ("\nWhy: " + r.msg));
+	Path png = null;
+	if((r.file != null) && !r.file.isEmpty())
+	    png = SchedData.dir().resolve("runs").resolve(r.file.replaceFirst("\\.txt$", "") + ".png");
+	postfile("notify", text, png);
+    }
+
+    public static String duration(long ms) {
+	long s = ms / 1000;
+	if(s < 60)
+	    return(s + " s");
+	if(s < 3600)
+	    return((s / 60) + " min " + (s % 60) + " s");
+	return((s / 3600) + " h " + ((s % 3600) / 60) + " min");
+    }
+
+    /** Every 5 s: new lines in the client's info and alert files; the daily summary. */
+    private void watch() {
+	String lastday = null;
+	while(true) {
+	    try {
+		Thread.sleep(5000);
+		if(!enabled())
+		    continue;
+		for(String l : newlines(Notify.ALERTS))
+		    post("notify", "⚠ " + l);
+		for(String l : newlines(Notify.INFO))
+		    post("info", l);
+		String at = set("daily");
+		if(at.matches("\\d{1,2}:\\d{2}")) {
+		    LocalTime t = LocalTime.parse((at.length() == 4) ? "0" + at : at);
+		    LocalDateTime now = LocalDateTime.now();
+		    String day = now.toLocalDate().toString();
+		    if(!day.equals(lastday) && !now.toLocalTime().isBefore(t) && now.toLocalTime().isBefore(t.plusMinutes(5))) {
+			lastday = day;
+			post("notify", summary(24));
+		    }
+		}
+	    } catch(InterruptedException e) {
+		return;
+	    } catch(RuntimeException e) {
+		e.printStackTrace();
+	    }
+	}
+    }
+
+    private List<String> newlines(String file) {
+	List<String> ret = new ArrayList<>();
+	Path p = Store.dir().resolve(file);
+	long sz = size(p), off = offsets.getOrDefault(file, sz);
+	if(sz < off)
+	    off = 0;	/* Started over. */
+	if(sz == off)
+	    return(ret);
+	try(java.io.RandomAccessFile f = new java.io.RandomAccessFile(p.toFile(), "r")) {
+	    f.seek(off);
+	    byte[] b = new byte[(int)Math.min(sz - off, 1 << 20)];
+	    f.readFully(b);
+	    String s = new String(b, StandardCharsets.UTF_8);
+	    int end = s.lastIndexOf('\n');
+	    if(end < 0)
+		return(ret);	/* A line still being written. */
+	    off += s.substring(0, end + 1).getBytes(StandardCharsets.UTF_8).length;
+	    for(String ln : s.substring(0, end).split("\n")) {
+		int tab = ln.indexOf('\t');
+		ret.add((tab >= 0) ? ln.substring(tab + 1) : ln);
+	    }
+	} catch(Exception e) {
+	}
+	offsets.put(file, off);
+	return(ret);
+    }
+
+    private String summary(int hours) {
+	long since = System.currentTimeMillis() - hours * 3600000L;
+	int ok = 0, bad = 0;
+	long took = 0;
+	List<String> fails = new ArrayList<>();
+	for(String[] h : SchedData.history()) {
+	    long st = Long.parseLong(h[0]);
+	    if(st < since)
+		continue;
+	    took += Long.parseLong(h[1]) - st;
+	    if(h[4].equals("OK")) {
+		ok++;
+	    } else {
+		bad++;
+		fails.add(String.format("  #%s %s: %s", h[2], DF.format(new Date(st)), h[5]));
+	    }
+	}
+	StringBuilder b = new StringBuilder(String.format("📋 Last %d hours: %d run(s) OK, %d failed, %s in all", hours, ok, bad, duration(took)));
+	for(String f : fails)
+	    b.append('\n').append(f);
+	b.append('\n').append(next(3));
+	return(b.toString());
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* Commands                                                         */
+    /* ---------------------------------------------------------------- */
+
+    private void onmsg(Discord.Msg m) {
+	if(m.bot || (m.content == null) || !m.content.startsWith("!"))
+	    return;
+	if(!m.channel.equals(chan("commands")))
+	    return;
+	if(!m.author.equals(set("owner"))) {
+	    reply("Only the owner's account can give commands.");
+	    return;
+	}
+	String line = m.content.trim();
+	int sp = line.indexOf(' ');
+	String cmd = ((sp < 0) ? line.substring(1) : line.substring(1, sp)).toLowerCase();
+	String rest = (sp < 0) ? "" : line.substring(sp + 1).trim();
+	try {
+	    reply(command(cmd, rest));
+	} catch(RuntimeException e) {
+	    reply("❌ " + e.getMessage());
+	}
+    }
+
+    private void reply(String text) {post("commands", text);}
+
+    private static final String[][] HELP = {
+	{"status", "!status", "What is running, what the bot is doing now, and the next runs."},
+	{"runs", "!runs [N]", "The last N runs (default 10) with their results and how long they took."},
+	{"schedules", "!schedules", "Every schedule with its number."},
+	{"add", "!add CHARACTER | WHEN | JOB", "Adds a schedule. WHEN: daily 06:00 / days Mon,Wed 06:00 / every 3 (hours) / once 2026-12-24 06:30. "
+	 + "JOB: a bot and its settings, as in the Scheduler, e.g. farmq field=\"Flax Q\" seeds=\"Q seeds\". CHARACTER may be ACCOUNT/CHARACTER. "
+	 + "Example: !add Mario | every 3 | farmq field=\"Flax Q\" seeds=\"Q seeds\""},
+	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char. Example: !edit 3 when=every 4 | limit=90"},
+	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
+	{"pause", "!pause N", "Turns schedule N off."},
+	{"resume", "!resume N", "Turns schedule N on again."},
+	{"run", "!run N", "Runs schedule N now (if nothing else is running)."},
+	{"stop", "!stop", "Stops the bot that is running now; the run ends and logs out."},
+	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
+	{"shot", "!shot", "A picture of the game as it is now (a client must be running)."},
+	{"log", "!log [N]", "The last N lines of the bot log (default 30)."},
+	{"help", "!help [COMMAND]", "This list, or one command in detail."},
+    };
+
+    private String command(String cmd, String rest) {
+	switch(cmd) {
+	case "help": {
+	    StringBuilder b = new StringBuilder();
+	    for(String[] h : HELP) {
+		if(rest.isEmpty())
+		    b.append('`').append(h[1]).append("` ").append(h[2].split("\\. ")[0].replaceFirst("\\.$", "")).append('\n');
+		else if(h[0].equalsIgnoreCase(rest.replaceFirst("^!", "")))
+		    return("`" + h[1] + "`\n" + h[2]);
+	    }
+	    if(!rest.isEmpty())
+		return("No command called " + rest + ". `!help` lists them.");
+	    return("**Commands** (`!help add` for one in detail)\n" + b);
+	}
+	case "status": {
+	    SchedData.Schedule r = app.running();
+	    StringBuilder b = new StringBuilder();
+	    b.append((r == null) ? "Nothing running." : String.format("Running #%d: %s (%s / %s)", r.id, r.job, r.account, r.chr));
+	    List<String> log = tail(Store.dir().resolve("botlog.txt"), 1);
+	    if((r != null) && !log.isEmpty())
+		b.append("\nNow: ").append(log.get(0));
+	    b.append('\n').append(next(5));
+	    return(b.toString());
+	}
+	case "runs": {
+	    int n = rest.isEmpty() ? 10 : Integer.parseInt(rest.trim());
+	    StringBuilder b = new StringBuilder();
+	    int i = 0;
+	    for(String[] h : SchedData.history()) {
+		if(i++ >= n)
+		    break;
+		long st = Long.parseLong(h[0]), en = Long.parseLong(h[1]);
+		b.append(String.format("%s #%s %s, %s (%s): %s\n", h[4].equals("OK") ? "✅" : "❌", h[2], DF.format(new Date(st)), duration(en - st), h[3], h[5]));
+	    }
+	    return((b.length() == 0) ? "No runs yet." : b.toString());
+	}
+	case "schedules": {
+	    StringBuilder b = new StringBuilder();
+	    synchronized(data) {
+		for(SchedData.Schedule s : data.schedules)
+		    b.append(describe(s)).append('\n');
+	    }
+	    return((b.length() == 0) ? "No schedules. `!help add` shows how to add one." : b.toString());
+	}
+	case "add": {
+	    String[] p = rest.split("\\|", 3);
+	    if(p.length < 3)
+		throw(new IllegalArgumentException("Use: !add CHARACTER | WHEN | JOB (`!help add`)"));
+	    SchedData.Schedule s = new SchedData.Schedule();
+	    setchar(s, p[0].trim());
+	    setwhen(s, p[1].trim());
+	    setjob(s, p[2].trim());
+	    synchronized(data) {
+		s.id = data.newid();
+		s.last = System.currentTimeMillis();	/* due at the next time, not at once */
+		data.schedules.add(s);
+		data.save();
+	    }
+	    app.changed();
+	    return("Added: " + describe(s));
+	}
+	case "edit": {
+	    int sp = rest.indexOf(' ');
+	    if(sp < 0)
+		throw(new IllegalArgumentException("Use: !edit N what=value | what=value (`!help edit`)"));
+	    SchedData.Schedule s = byid(rest.substring(0, sp));
+	    SchedData.Schedule c = copy(s);
+	    for(String kv : rest.substring(sp + 1).split("\\|")) {
+		int eq = kv.indexOf('=');
+		if(eq < 0)
+		    throw(new IllegalArgumentException("\"" + kv.trim() + "\": use what=value"));
+		String k = kv.substring(0, eq).trim().toLowerCase(), v = kv.substring(eq + 1).trim();
+		switch(k) {
+		case "when": setwhen(c, v); break;
+		case "job": setjob(c, v); break;
+		case "char": case "character": setchar(c, v); break;
+		case "limit": {
+		    int l = Integer.parseInt(v.replaceAll("[^0-9]", ""));
+		    if((l < 5) || (l > 24 * 60))
+			throw(new IllegalArgumentException("limit is in minutes, 5 to 1440"));
+		    c.limit = l;
+		    break;
+		}
+		case "record": c.record = v.toLowerCase().matches("on|yes|1|true"); break;
+		default: throw(new IllegalArgumentException("Can't change \"" + k + "\": use when, job, limit, record or char"));
+		}
+	    }
+	    synchronized(data) {
+		s.when = c.when; s.job = c.job; s.account = c.account; s.chr = c.chr; s.limit = c.limit; s.record = c.record;
+		data.save();
+	    }
+	    app.changed();
+	    return("Changed: " + describe(s));
+	}
+	case "delete": {
+	    String[] w = rest.split("\\s+");
+	    SchedData.Schedule s = byid(w[0]);
+	    if((w.length < 2) || !w[1].equalsIgnoreCase("yes")) {
+		return("Delete " + describe(s) + "?\nConfirm with `!delete " + s.id + " yes`");
+	    }
+	    synchronized(data) {
+		data.schedules.remove(s);
+		data.save();
+	    }
+	    app.changed();
+	    return("Deleted #" + s.id + ".");
+	}
+	case "pause":
+	case "resume": {
+	    SchedData.Schedule s = byid(rest);
+	    synchronized(data) {
+		s.on = cmd.equals("resume");
+		data.save();
+	    }
+	    app.changed();
+	    return((s.on ? "Resumed: " : "Paused: ") + describe(s));
+	}
+	case "run": {
+	    SchedData.Schedule s = byid(rest);
+	    if(app.running() != null)
+		return("A run is going on already (#" + app.running().id + "); `!stop` it first or wait.");
+	    app.runnow(s);
+	    return("Starting #" + s.id + " now.");
+	}
+	case "stop": {
+	    SchedData.Schedule r = app.running();
+	    try {
+		Files.write(Store.dir().resolve(Notify.STOPREQ), new byte[0]);
+	    } catch(Exception e) {
+		return("Couldn't ask the client to stop: " + e.getMessage());
+	    }
+	    return((r == null) ? "Asked any running client's bot to stop (no scheduled run is going on)." : ("Stopping #" + r.id + "; it will log out."));
+	}
+	case "bots": {
+	    if(!rest.isEmpty()) {
+		BotParams.Bot b = BotParams.get(rest.trim());
+		if(b == null)
+		    return("No bot called " + rest + ". `!bots` lists them.");
+		StringBuilder sb = new StringBuilder("**" + b.id + "**: " + b.title + ". " + b.desc + "\n");
+		for(BotParams.P p : b.params)
+		    sb.append(String.format("`%s=` %s%s%s\n", p.name, p.label, p.required ? " (needed)" : "",
+					    ((p.def != null) && !p.def.isEmpty()) ? (", default " + p.def) : ""));
+		return(sb.toString());
+	    }
+	    StringBuilder sb = new StringBuilder("**Bots** (`!bots NAME` for its settings)\n");
+	    for(BotParams.Bot b : BotParams.all())
+		sb.append('`').append(b.id).append("` ").append(b.title).append('\n');
+	    return(sb.toString());
+	}
+	case "shot": {
+	    Path png = Store.dir().resolve(Notify.SHOT);
+	    long before = png.toFile().lastModified();
+	    try {
+		Files.write(Store.dir().resolve(Notify.SHOTREQ), new byte[0]);
+		long end = System.currentTimeMillis() + 20000;
+		while((png.toFile().lastModified() == before) && (System.currentTimeMillis() < end))
+		    Thread.sleep(500);
+		Files.deleteIfExists(Store.dir().resolve(Notify.SHOTREQ));
+	    } catch(Exception e) {
+	    }
+	    if(png.toFile().lastModified() == before)
+		return("No picture came back: is a client running?");
+	    postfile("commands", "The game now:", png);
+	    return(null);
+	}
+	case "log": {
+	    int n = rest.isEmpty() ? 30 : Math.min(200, Integer.parseInt(rest.trim()));
+	    List<String> l = tail(Store.dir().resolve("botlog.txt"), n);
+	    return(l.isEmpty() ? "The bot log is empty." : ("```\n" + String.join("\n", l).replace("```", "'''") + "\n```"));
+	}
+	default:
+	    return("Unknown command !" + cmd + ". `!help` lists them.");
+	}
+    }
+
+    private String next(int n) {
+	List<long[]> due = new ArrayList<>();
+	synchronized(data) {
+	    for(SchedData.Schedule s : data.schedules) {
+		if(!s.on)
+		    continue;
+		try {
+		    long t = SchedData.next(s.when, s.last, System.currentTimeMillis());
+		    if(t != Long.MAX_VALUE)
+			due.add(new long[] {t, s.id});
+		} catch(RuntimeException e) {
+		}
+	    }
+	}
+	due.sort(Comparator.comparingLong(a -> a[0]));
+	StringBuilder b = new StringBuilder("Next:");
+	if(due.isEmpty())
+	    b.append(" nothing scheduled");
+	for(int i = 0; (i < n) && (i < due.size()); i++) {
+	    SchedData.Schedule s = byid(Long.toString(due.get(i)[1]));
+	    b.append(String.format("\n  %s #%d %s (%s)", DF.format(new Date(Math.max(due.get(i)[0], System.currentTimeMillis()))), s.id, s.job, s.chr));
+	}
+	return(b.toString());
+    }
+
+    private String describe(SchedData.Schedule s) {
+	String nx;
+	try {
+	    long t = SchedData.next(s.when, s.last, System.currentTimeMillis());
+	    nx = (t == Long.MAX_VALUE) ? "never again" : DF.format(new Date(Math.max(t, System.currentTimeMillis())));
+	} catch(RuntimeException e) {
+	    nx = "?";
+	}
+	return(String.format("**#%d** %s · %s / %s · %s · `%s` · limit %d min · record %s · next %s", s.id, s.on ? "on" : "paused",
+			     s.account, s.chr, s.when, s.job, s.limit, s.record ? "on" : "off", nx));
+    }
+
+    private SchedData.Schedule byid(String n) {
+	int id;
+	try {
+	    id = Integer.parseInt(n.trim().replaceFirst("^#", ""));
+	} catch(NumberFormatException e) {
+	    throw(new IllegalArgumentException("\"" + n.trim() + "\" isn't a schedule number (`!schedules` lists them)"));
+	}
+	synchronized(data) {
+	    for(SchedData.Schedule s : data.schedules) {
+		if(s.id == id)
+		    return(s);
+	    }
+	}
+	throw(new IllegalArgumentException("No schedule #" + id + " (`!schedules` lists them)"));
+    }
+
+    private static SchedData.Schedule copy(SchedData.Schedule s) {
+	SchedData.Schedule c = new SchedData.Schedule();
+	c.id = s.id; c.on = s.on; c.account = s.account; c.chr = s.chr; c.when = s.when; c.job = s.job; c.last = s.last; c.limit = s.limit; c.record = s.record;
+	return(c);
+    }
+
+    /* The same checks as the Scheduler's window. */
+
+    private void setwhen(SchedData.Schedule s, String when) {
+	String bad = SchedData.checkwhen(when);
+	if(bad != null)
+	    throw(new IllegalArgumentException("When \"" + when + "\": " + bad));
+	s.when = when;
+    }
+
+    private void setjob(SchedData.Schedule s, String job) {
+	List<String> w = BotManager.words(job);
+	if(w.isEmpty())
+	    throw(new IllegalArgumentException("The job is empty"));
+	String id = w.get(0);
+	if(!BotManager.registry.containsKey(id))
+	    throw(new IllegalArgumentException("No bot called \"" + id + "\" (`!bots` lists them)"));
+	Map<String, String> vals = BotParams.values(job);
+	List<String> miss = BotParams.missing(id, (vals == null) ? new HashMap<>() : vals);
+	if(!miss.isEmpty())
+	    throw(new IllegalArgumentException(id + " needs: " + String.join(", ", miss) + " (`!bots " + id + "`)"));
+	s.job = job;
+    }
+
+    private void setchar(SchedData.Schedule s, String spec) {
+	String acct = null, chr = spec;
+	int sl = spec.indexOf('/');
+	if(sl >= 0) {
+	    acct = spec.substring(0, sl).trim();
+	    chr = spec.substring(sl + 1).trim();
+	}
+	List<SchedData.Account> hits = new ArrayList<>();
+	synchronized(data) {
+	    for(SchedData.Account a : data.accounts) {
+		if((acct != null) && !a.name.equalsIgnoreCase(acct))
+		    continue;
+		for(String c : a.chars) {
+		    if(c.equalsIgnoreCase(chr)) {
+			hits.add(a);
+			chr = c;
+		    }
+		}
+	    }
+	}
+	if(hits.isEmpty())
+	    throw(new IllegalArgumentException("No account has a character called \"" + chr + "\" (Scheduler > Accounts)"));
+	if(hits.size() > 1)
+	    throw(new IllegalArgumentException("Several accounts have \"" + chr + "\": write ACCOUNT/" + chr));
+	s.account = hits.get(0).name;
+	s.chr = chr;
+    }
+
+    private static List<String> tail(Path p, int n) {
+	try {
+	    List<String> all = Files.readAllLines(p, StandardCharsets.UTF_8);
+	    return(all.subList(Math.max(0, all.size() - n), all.size()));
+	} catch(Exception e) {
+	    return(new ArrayList<>());
+	}
+    }
+
+    /** Posts a test line to each channel; returns what happened. */
+    public String test() {
+	Discord d = dc;
+	if(d == null)
+	    return("Discord is off: fill in the token, tick On and save.");
+	StringBuilder b = new StringBuilder("Connection: " + d.state() + "\n");
+	for(String[] c : new String[][] {{"notify", "Notifications"}, {"info", "Information"}, {"commands", "Commands"}}) {
+	    String id = chan(c[0]);
+	    b.append(c[1]).append(": ").append(id.isEmpty() ? "no channel set" : d.send(id, "MarioClient Scheduler: test message for the " + c[1] + " channel") ? "sent" : "failed (wrong id, or the bot can't post there)").append('\n');
+	}
+	return(b.toString());
+    }
+}
