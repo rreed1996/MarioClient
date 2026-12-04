@@ -338,7 +338,12 @@ public class Cookbook {
 	case "energy": c = Comparator.comparingDouble((Recipe r) -> r.energy).reversed(); break;
 	case "hunger": c = Comparator.comparingDouble((Recipe r) -> (r.hunger > 0) ? (r.total() / r.hunger) : 0).reversed(); break;
 	case "total": c = Comparator.comparingDouble(Recipe::total).reversed(); break;
-	default: c = Comparator.comparingDouble((Recipe r) -> r.fep(b)).reversed();
+	default:
+	    /* "sum:str": the stat's +1 plus twice its +2 (combined columns, owner). */
+	    if(b.startsWith("sum:"))
+		c = Comparator.comparingDouble((Recipe r) -> r.statsum(b.substring(4))).reversed();
+	    else
+		c = Comparator.comparingDouble((Recipe r) -> r.fep(b)).reversed();
 	}
 	l.sort(c);
     }

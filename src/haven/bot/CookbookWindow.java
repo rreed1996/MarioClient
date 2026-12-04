@@ -21,18 +21,22 @@ public class CookbookWindow extends Window {
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 11, Theme.TEXT).aa(true);
     private static final Color SEL = new Color(70, 80, 94, 200), HOV = new Color(255, 255, 255, 18), GRIDC = new Color(40, 43, 48);
 
-    /* Columns: key (sort), heading, width. */
-    private static final List<String[]> COLS = new ArrayList<>();
+    /* Columns: key (sort), heading, width. Split: +1 and +2 apart; combined (owner's toggle): one per stat, +1 plus twice +2. */
+    private static final List<String[]> SPLIT = new ArrayList<>(), COMB = new ArrayList<>();
     static {
-	COLS.add(new String[] {"name", "Food", "150"});
+	for(List<String[]> l : Arrays.asList(SPLIT, COMB))
+	    l.add(new String[] {"name", "Food", "150"});
 	for(String s : Cookbook.STATS) {
 	    String h = s.substring(0, 1).toUpperCase() + s.substring(1);
-	    COLS.add(new String[] {s + "1", h + "+1", "38"});
-	    COLS.add(new String[] {s + "2", h + "+2", "38"});
+	    SPLIT.add(new String[] {s + "1", h + "+1", "38"});
+	    COMB.add(new String[] {"sum:" + s, h, "76"});
+	    SPLIT.add(new String[] {s + "2", h + "+2", "38"});
 	}
-	COLS.add(new String[] {"total", "Total", "44"});
-	COLS.add(new String[] {"hunger", "/Hunger", "50"});
-	COLS.add(new String[] {"bar", "Mix by stat", "160"});
+	for(List<String[]> l : Arrays.asList(SPLIT, COMB)) {
+	    l.add(new String[] {"total", "Total", "44"});
+	    l.add(new String[] {"hunger", "/Hunger", "50"});
+	    l.add(new String[] {"bar", "Mix by stat", "160"});
+	}
     }
 
     private final TextEntry search, note;
@@ -52,23 +56,28 @@ public class CookbookWindow extends Window {
 
     private CookbookWindow() {
 	super(Coord.z, "Cookbook", true);
-	colx = new int[COLS.size()];
-	colw = new int[COLS.size()];
-	int x = 0;
-	for(int i = 0; i < COLS.size(); i++) {
-	    colx[i] = x;
-	    colw[i] = UI.scale(Integer.parseInt(COLS.get(i)[2]));
-	    x += colw[i];
-	}
+	colx = new int[SPLIT.size()];
+	colw = new int[SPLIT.size()];
+	setcols(Utils.getprefb("mc-cookbook-combined", false));
+	int x = colx[cols.size() - 1] + colw[cols.size() - 1];
 	int w = x + UI.scale(16);
 	add(new Label("Search:"), 0, UI.scale(4));
-	search = add(new TextEntry(UI.scale(320), ""), UI.scale(54), 0);
+	search = add(new TextEntry(UI.scale(300), ""), UI.scale(54), 0);
 	search.settip("Name or ingredient; from:carrot (ingredient only); str2>3 (FEP value); int>50% (share); fav");
 	favonly = add(new CheckBox("Favourites only") {
 		public void set(boolean v) {a = v; refilter();}
-	    }, UI.scale(386), UI.scale(3));
-	count = add(new Label(""), UI.scale(520), UI.scale(4));
-	add(new Label("Click a heading to sort. FEPs are at quality 10."), UI.scale(640), UI.scale(4)).setcolor(Theme.TEXTDIM);
+	    }, UI.scale(366), UI.scale(3));
+	add(new CheckBox("Combine +1/+2") {
+		{a = Utils.getprefb("mc-cookbook-combined", false);}
+		public void set(boolean v) {
+		    a = v;
+		    Utils.setprefb("mc-cookbook-combined", v);
+		    setcols(v);
+		    refilter();
+		}
+	    }, UI.scale(486), UI.scale(3)).settip("One column per stat: its +1 FEPs plus twice its +2 FEPs");
+	count = add(new Label(""), UI.scale(612), UI.scale(4));
+	add(new Label("Click a heading to sort. FEPs are at quality 10."), UI.scale(700), UI.scale(4)).setcolor(Theme.TEXTDIM);
 	lul = Coord.of(0, UI.scale(28));
 	lsz = Coord.of(x, HH + RH * 16);
 	sb = add(new Scrollbar(lsz.y - HH, 0, 0), lul.x + lsz.x + UI.scale(2), lul.y + HH);
@@ -88,6 +97,24 @@ public class CookbookWindow extends Window {
 	resize(Coord.of(w, y + UI.scale(30)));
 	refilter();
 	showsel();
+    }
+
+    private List<String[]> cols = SPLIT;
+
+    /** Split or combined FEP columns (both fill the same width). */
+    private void setcols(boolean combined) {
+	cols = combined ? COMB : SPLIT;
+	int x = 0;
+	for(int i = 0; i < cols.size(); i++) {
+	    colx[i] = x;
+	    colw[i] = UI.scale(Integer.parseInt(cols.get(i)[2]));
+	    x += colw[i];
+	}
+	/* A sort key of the other layout becomes its counterpart. */
+	if(combined && sortby.matches("[a-z]{3}[12]"))
+	    sortby = "sum:" + sortby.substring(0, 3);
+	else if(!combined && sortby.startsWith("sum:"))
+	    sortby = sortby.substring(4) + "1";
     }
 
     private void savenote() {
@@ -142,7 +169,7 @@ public class CookbookWindow extends Window {
 	case "total": return(String.format("%.2f", r.total()));
 	case "hunger": return((r.hunger > 0) ? String.format("%.2f", r.total() / r.hunger) : "");
 	default:
-	    double v = r.fep(key);
+	    double v = key.startsWith("sum:") ? r.statsum(key.substring(4)) : r.fep(key);
 	    return((v > 0) ? String.format("%.2f", v) : "");
 	}
     }
@@ -155,15 +182,17 @@ public class CookbookWindow extends Window {
 	/* Headings: steel strip; the sorted column lit. */
 	lg.chcolor(Theme.TAB);
 	lg.frect(Coord.z, Coord.of(lsz.x, HH));
-	for(int i = 0; i < COLS.size(); i++) {
-	    String[] c = COLS.get(i);
+	for(int i = 0; i < cols.size(); i++) {
+	    String[] c = cols.get(i);
 	    if(c[0].equals(sortby)) {
 		lg.chcolor(Theme.TABHI);
 		lg.frect(Coord.of(colx[i], 0), Coord.of(colw[i], HH));
 	    }
 	    lg.chcolor();
 	    Color hc = Color.WHITE;
-	    if((c[0].length() == 4) && Character.isDigit(c[0].charAt(3)))
+	    if(c[0].startsWith("sum:"))
+		hc = Utils.blendcol(Cookbook.color(c[0].substring(4)), Color.WHITE, 0.45);
+	    else if((c[0].length() == 4) && Character.isDigit(c[0].charAt(3)))
 		hc = Utils.blendcol(Cookbook.color(c[0].substring(0, 3)), Color.WHITE, 0.45);
 	    Tex t = text(headf, c[1], hc);
 	    int tx = (i == 0) ? UI.scale(6) : colx[i] + (colw[i] - t.sz().x) / 2;
@@ -188,8 +217,8 @@ public class CookbookWindow extends Window {
 		lg.frect(Coord.of(0, y), Coord.of(lsz.x, RH));
 	    }
 	    lg.chcolor();
-	    for(int k = 0; k < COLS.size(); k++) {
-		String key = COLS.get(k)[0];
+	    for(int k = 0; k < cols.size(); k++) {
+		String key = cols.get(k)[0];
 		if(key.equals("name")) {
 		    Tex t = text(rowf, trim((r.fav ? "★ " : "") + r.name, 22), Theme.TEXT);
 		    lg.image(t, Coord.of(UI.scale(6), y + (RH - t.sz().y) / 2));
@@ -206,7 +235,7 @@ public class CookbookWindow extends Window {
 	}
 	/* Column lines. */
 	lg.chcolor(GRIDC);
-	for(int k = 1; k < COLS.size(); k++)
+	for(int k = 1; k < cols.size(); k++)
 	    lg.line(Coord.of(colx[k], 0), Coord.of(colx[k], lsz.y), 1);
 	lg.chcolor();
 	if(shown.isEmpty())
@@ -251,7 +280,7 @@ public class CookbookWindow extends Window {
     private int colat(Coord c) {
 	if(!c.isect(lul, Coord.of(lsz.x, HH)))
 	    return(-1);
-	for(int k = 0; k < COLS.size(); k++) {
+	for(int k = 0; k < cols.size(); k++) {
 	    if((c.x - lul.x >= colx[k]) && (c.x - lul.x < colx[k] + colw[k]))
 		return(k);
 	}
@@ -267,7 +296,7 @@ public class CookbookWindow extends Window {
 	Coord c = xlate(ev.c, false);
 	int col = colat(c);
 	if((col >= 0) && (ev.b == 1)) {
-	    sortby = COLS.get(col)[0];
+	    sortby = cols.get(col)[0];
 	    refilter();
 	    return(true);
 	}

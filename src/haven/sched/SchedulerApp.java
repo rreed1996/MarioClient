@@ -494,14 +494,16 @@ public class SchedulerApp extends JFrame {
      * favourite/note editing (double-click a row).
      */
     private JComponent cooktab() {
-	/* Owner: a column per FEP (+1 and +2 apart), then a bar of the mix by stat. */
+	/* Owner: a column per FEP (+1 and +2 apart), or one per stat (+1 plus twice +2) with the toggle; then a bar of the mix by stat. */
 	List<String> cl = new ArrayList<>(Arrays.asList("★", "Food"));
 	for(String s : haven.bot.Cookbook.STATS) {
 	    String h = s.substring(0, 1).toUpperCase() + s.substring(1);
 	    cl.add(h + "+1");
 	    cl.add(h + "+2");
 	}
-	int nf = 2 * haven.bot.Cookbook.STATS.length;
+	for(String s : haven.bot.Cookbook.STATS)
+	    cl.add(s.substring(0, 1).toUpperCase() + s.substring(1));
+	int nf = 3 * haven.bot.Cookbook.STATS.length, nsplit = 2 * haven.bot.Cookbook.STATS.length;
 	cl.addAll(Arrays.asList("Total", "/Hunger", "Energy %", "Mix by stat", "Ingredients", "Note"));
 	int ctot = 2 + nf, cmix = ctot + 3;
 	DefaultTableModel m = new DefaultTableModel(cl.toArray(new String[0]), 0) {
@@ -554,6 +556,30 @@ public class SchedulerApp extends JFrame {
 	    rs.setComparator(cmix, Comparator.comparingDouble((haven.bot.Cookbook.Recipe r) -> r.total()));
 	    t.setRowSorter(rs);
 	}
+	/* Split or combined FEP columns: both sets are in the model; only one is shown. */
+	List<javax.swing.table.TableColumn> allcols = new ArrayList<>();
+	for(int i = 0; i < t.getColumnModel().getColumnCount(); i++)
+	    allcols.add(t.getColumnModel().getColumn(i));
+	for(int i = 2 + nsplit; i < 2 + nf; i++)
+	    allcols.get(i).setPreferredWidth(56);
+	java.util.function.Consumer<Boolean> showcols = comb -> {
+	    javax.swing.table.TableColumnModel cm = t.getColumnModel();
+	    while(cm.getColumnCount() > 0)
+		cm.removeColumn(cm.getColumn(0));
+	    for(int i = 0; i < allcols.size(); i++) {
+		boolean split = (i >= 2) && (i < 2 + nsplit), combined = (i >= 2 + nsplit) && (i < 2 + nf);
+		if((split && comb) || (combined && !comb))
+		    continue;
+		cm.addColumn(allcols.get(i));
+	    }
+	};
+	JCheckBox combine = new JCheckBox("Combine +1/+2", haven.Utils.getprefb("mc-cookbook-combined", false));
+	combine.setToolTipText("One column per stat: its +1 FEPs plus twice its +2 FEPs");
+	combine.addActionListener(e -> {
+		haven.Utils.setprefb("mc-cookbook-combined", combine.isSelected());
+		showcols.accept(combine.isSelected());
+	    });
+	showcols.accept(combine.isSelected());
 	JTextField q = new JTextField(30);
 	q.setToolTipText("Name or ingredient; from:carrot; str2>3 (FEP value); int>50% (share of all FEPs); fav");
 	JLabel n = new JLabel(" ");
@@ -571,6 +597,8 @@ public class SchedulerApp extends JFrame {
 		    row.add(r.fep(s + "1"));
 		    row.add(r.fep(s + "2"));
 		}
+		for(String s : haven.bot.Cookbook.STATS)
+		    row.add(r.statsum(s));
 		row.addAll(Arrays.asList(Math.round(r.total() * 100) / 100.0, (r.hunger > 0) ? Math.round(r.total() / r.hunger * 100) / 100.0 : 0.0,
 					 r.energy, r, r.ingline(), r.note));
 		m.addRow(row.toArray());
@@ -603,6 +631,7 @@ public class SchedulerApp extends JFrame {
 	top.add(new JLabel("Search:"));
 	top.add(q);
 	top.add(button("Search", fill));
+	top.add(combine);
 	top.add(n);
 	JLabel note = new JLabel("Click a column to sort; double-click a recipe for its favourite mark and note. Values are at quality 10.");
 	note.setForeground(SteelLaf.TEXTDIM);
