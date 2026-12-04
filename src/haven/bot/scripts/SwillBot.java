@@ -115,8 +115,8 @@ public class SwillBot extends Bot {
 	    String in = Barrels.contents(b);
 	    if((amt < 0) && (in != null) && barrelholds(in, pat))
 		amt = firstnumber(tx);
-	    if(tx.isEmpty())
-		ctx.log("Swill: no text found in the barrel window at %s; it is made of: %s", b.rc, ctx.layout(w));
+	    if(amt < 0)
+		ctx.log("Swill: the barrel window at %s doesn't name %s in its text (%s); it is made of: %s", b.rc, title, String.join(" / ", tx), ctx.layout(w));
 	    ctx.note("Barrel at %s: %s -> %s", b.rc, String.join(" / ", tx),
 		     (amt >= 0) ? (String.format("%.0f ", amt) + title) : ("not " + title));
 	    if(amt > 0)

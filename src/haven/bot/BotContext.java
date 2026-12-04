@@ -448,35 +448,71 @@ public class BotContext {
     /** Strings and Texts held in the fields of a widget's own class (not Widget's). */
     private static List<String> fieldtexts(Widget c) {
 	List<String> ret = new ArrayList<>();
-	for(Class<?> cl = c.getClass(); (cl != null) && (cl != Widget.class) && (cl != Object.class); cl = cl.getSuperclass()) {
+	digtexts(c, ret, 0, Collections.newSetFromMap(new IdentityHashMap<>()));
+	return(ret);
+    }
+
+    /*
+     * Text kept anywhere in an object's own fields, a few levels deep:
+     * Strings, Texts, and inside item-info objects, lists and arrays (the
+     * barrel window's "3730 seeds of Wheat" is drawn by a widget whose code
+     * comes from the server, owner's test: no Label holds it).
+     */
+    private static void digtexts(Object o, List<String> ret, int depth, Set<Object> seen) {
+	if((o == null) || (depth > 4) || !seen.add(o))
+	    return;
+	if(o instanceof String) {
+	    String s = (String)o;
+	    if(!s.trim().isEmpty() && !ret.contains(s))
+		ret.add(s);
+	    return;
+	}
+	if(o instanceof Text) {
+	    digtexts(((Text)o).text, ret, depth + 1, seen);
+	    return;
+	}
+	if(o instanceof Collection) {
+	    for(Object x : (Collection<?>)o)
+		digtexts(x, ret, depth + 1, seen);
+	    return;
+	}
+	if(o instanceof Object[]) {
+	    for(Object x : (Object[])o)
+		digtexts(x, ret, depth + 1, seen);
+	    return;
+	}
+	/* Only look inside the widget itself and item infos, not the whole UI. */
+	if(!((o instanceof Widget) || (o instanceof ItemInfo)) || ((depth > 0) && (o instanceof Widget)))
+	    return;
+	for(Class<?> cl = o.getClass(); (cl != null) && (cl != Widget.class) && (cl != Object.class); cl = cl.getSuperclass()) {
 	    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
 		if(java.lang.reflect.Modifier.isStatic(f.getModifiers()))
 		    continue;
 		try {
 		    f.setAccessible(true);
-		    Object v = f.get(c);
-		    String s = null;
-		    if(v instanceof String)
-			s = (String)v;
-		    else if(v instanceof Text)
-			s = ((Text)v).text;
-		    if((s != null) && !s.trim().isEmpty() && !ret.contains(s))
-			ret.add(s);
+		    digtexts(f.get(o), ret, depth + 1, seen);
 		} catch(Exception e) {
 		}
 	    }
 	}
-	return(ret);
     }
 
-    /** What widget w is made of (class names), for the log when no text is found. */
+    /** What widget w is made of: each part's class and its own fields' types, for the log when nothing matches. */
     public String layout(Widget w) {
 	List<String> ret = new ArrayList<>();
 	synchronized(ui) {
-	    for(Widget c : w.children(Widget.class))
-		ret.add(c.getClass().getName());
+	    for(Widget c : w.children(Widget.class)) {
+		List<String> fs = new ArrayList<>();
+		for(Class<?> cl = c.getClass(); (cl != null) && (cl != Widget.class) && (cl != Object.class); cl = cl.getSuperclass()) {
+		    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
+			if(!java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+			    fs.add(f.getName() + ":" + f.getType().getSimpleName());
+		    }
+		}
+		ret.add(c.getClass().getName() + fs);
+	    }
 	}
-	return(String.join(", ", ret));
+	return(String.join("; ", ret));
     }
 
     /** The button labelled text inside widget w, or null. */
