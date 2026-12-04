@@ -268,3 +268,6 @@ The `plants` scan found 22 kinds. In the farming engine already: barley, carrot,
 - **Not in the farming engine yet:** beet, green kale, hemp, lettuce, poppy, pumpkin (323 plants: the big field), radish, trellis (24, all stage 0: likely the trellises themselves), watermelon, wine (22 grapevines at stage 6, a trellis crop).
 - **Stages unknown to the crop markers:** radish, watermelon, trellis.
 - Stage data agreed everywhere: no plant was seen above its known final stage.
+
+### Owner's harvest notes (2026-12-03)
+- **Poppy** (`poppy`): ripe at **4**. Harvest puts **seeds** into the inventory and drops **Poppy Flowers** on the ground; sometimes (low chance) also **poppy pods** on the ground. Fits the seeds-plus-ground-item group, but with two kinds of ground item.
