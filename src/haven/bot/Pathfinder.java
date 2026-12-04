@@ -126,7 +126,8 @@ public class Pathfinder {
 	OCache oc = gui.ui.sess.glob.oc;
 	synchronized(oc) {
 	    for(Gob g : oc) {
-		if((pl != null) && (g.id == pl.id))
+		/* Objects being carried (a lifted trough) follow the player: never in the way. */
+		if(((pl != null) && (g.id == pl.id)) || (g.getattr(Following.class) != null))
 		    continue;
 		if(g.rc.dist(c) > range)
 		    continue;
@@ -308,7 +309,7 @@ public class Pathfinder {
 	}
 	Coord2d lo = gr.origin, hi = gr.origin.add(gr.w * CELL, gr.h * CELL);
 	for(Gob g : gobs) {
-	    if(((pl != null) && (g.id == pl.id)) || ignore.contains(g.id))
+	    if(((pl != null) && (g.id == pl.id)) || ignore.contains(g.id) || (g.getattr(Following.class) != null))
 		continue;
 	    Coord2d rc = g.rc;
 	    if((rc.x < lo.x - 50) || (rc.y < lo.y - 50) || (rc.x > hi.x + 50) || (rc.y > hi.y + 50))
