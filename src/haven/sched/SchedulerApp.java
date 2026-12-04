@@ -47,7 +47,7 @@ public class SchedulerApp extends JFrame {
 
     public static void main(String[] args) {
 	try {
-	    UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+	    SteelLaf.install();	/* the client's steel look (owner) */
 	} catch(Exception e) {
 	}
 	SwingUtilities.invokeLater(() -> {
@@ -76,8 +76,13 @@ public class SchedulerApp extends JFrame {
 	tabs.add("History", histtab());
 	tabs.add("Discord", discordtab());
 	tabs.add("Settings", settab());
-	getContentPane().add(tabs, BorderLayout.CENTER);
+	/* A riveted steel frame around everything, as the client's windows (owner). */
+	JPanel root = new JPanel(new BorderLayout());
+	root.setBorder(new javax.swing.border.CompoundBorder(new SteelLaf.Riveted(0), BorderFactory.createEmptyBorder(14, 16, 6, 16)));
+	root.add(tabs, BorderLayout.CENTER);
+	setContentPane(root);
 	status.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+	status.setForeground(SteelLaf.TEXTDIM);
 	getContentPane().add(status, BorderLayout.SOUTH);
 	setSize(980, 560);
 	setLocationByPlatform(true);
@@ -259,6 +264,7 @@ public class SchedulerApp extends JFrame {
 
     private JComponent schedtab() {
 	JTable t = new JTable(stable);
+	SteelLaf.header(t);
 	t.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
 	t.getColumnModel().getColumn(0).setMaxWidth(40);
 	t.getColumnModel().getColumn(3).setPreferredWidth(330);
@@ -443,6 +449,7 @@ public class SchedulerApp extends JFrame {
 
     private JComponent histtab() {
 	JTable t = new JTable(hmodel);
+	SteelLaf.header(t);
 	t.getColumnModel().getColumn(5).setPreferredWidth(380);
 	t.addMouseListener(new MouseAdapter() {
 		public void mouseClicked(MouseEvent e) {
@@ -499,7 +506,7 @@ public class SchedulerApp extends JFrame {
      */
     private JComponent discordtab() {
 	JCheckBox on = new JCheckBox("On", "1".equals(data.settings.getProperty("discord.on", "")));
-	JPasswordField token = new JPasswordField(40);
+	JPasswordField token = new JPasswordField(24);
 	JTextField owner = new JTextField(data.settings.getProperty("discord.owner", ""), 22);
 	JTextField notify = new JTextField(data.settings.getProperty("discord.notify-channel", ""), 22);
 	JTextField info = new JTextField(data.settings.getProperty("discord.info-channel", ""), 22);
@@ -538,7 +545,7 @@ public class SchedulerApp extends JFrame {
 	line.accept("Discord:", new JComponent[] {on});
 	line.accept("Bot token:", new JComponent[] {token, note.apply(data.settings.getProperty("discord.token", "").isEmpty()
 								      ? "from the Discord developer portal, Bot page" : "saved; leave empty to keep it")});
-	line.accept("Commands from:", new JComponent[] {owner, note.apply("your Discord user ID; empty: the server's owner (filled in by the bot)")});
+	line.accept("Commands from:", new JComponent[] {owner, note.apply("your Discord user ID (empty: the server's owner)")});
 	line.accept("Notifications channel:", new JComponent[] {notify, note.apply("runs, failures, alerts, daily summary")});
 	line.accept("Information channel:", new JComponent[] {info, note.apply("harvest quality, swill totals...")});
 	line.accept("Commands channel:", new JComponent[] {cmds, note.apply("type !help there")});
@@ -576,7 +583,9 @@ public class SchedulerApp extends JFrame {
 	outer.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 	outer.add(p, BorderLayout.NORTH);
 	outer.add(help, BorderLayout.CENTER);
-	return(new JScrollPane(outer));
+	JScrollPane sp = new JScrollPane(outer, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+	sp.setBorder(BorderFactory.createEmptyBorder());
+	return(sp);
     }
 
     private JComponent settab() {

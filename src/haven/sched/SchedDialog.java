@@ -91,7 +91,11 @@ public class SchedDialog extends JDialog {
 	cancel.addActionListener(e -> dispose());
 	btns.add(ok);
 	btns.add(cancel);
-	getContentPane().add(new JScrollPane(top), BorderLayout.CENTER);
+	/* The client's riveted steel frame (owner). */
+	((JComponent)getContentPane()).setBorder(new javax.swing.border.CompoundBorder(new SteelLaf.Riveted(0), BorderFactory.createEmptyBorder(10, 12, 6, 12)));
+	JScrollPane tsp = new JScrollPane(top);
+	tsp.setBorder(BorderFactory.createEmptyBorder());
+	getContentPane().add(tsp, BorderLayout.CENTER);
 	getContentPane().add(btns, BorderLayout.SOUTH);
 
 	load(s);
