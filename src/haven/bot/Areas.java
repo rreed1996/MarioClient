@@ -104,6 +104,77 @@ public class Areas {
 	return(join(entry, o));
     }
 
+    /*
+     * Quality range and priority of a Put entry (owner, 2026-12-04): "|qmin420"
+     * and/or "|qmax500" (either may be left out: no limit that way, quality
+     * has no top), "|pri2". Storing sends each copy to an area whose range
+     * takes its quality, the highest priority first, nearest among equals;
+     * e.g. a mass straw store for crafting and a better-straw store for swill.
+     */
+
+    private static double optnum(String entry, String key) {
+	for(String o : opts(entry)) {
+	    if(o.startsWith(key)) {
+		try {
+		    return(Double.parseDouble(o.substring(key.length()).trim()));
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+	return(Double.NaN);
+    }
+
+    /** The entry's lowest quality taken, NaN if no lower limit. */
+    public static double qmin(String entry) {return(optnum(entry, "qmin"));}
+    /** The entry's highest quality taken, NaN if no upper limit. */
+    public static double qmax(String entry) {return(optnum(entry, "qmax"));}
+    /** The entry's priority (higher goes first), 0 if none. */
+    public static int pri(String entry) {
+	double p = optnum(entry, "pri");
+	return(Double.isNaN(p) ? 0 : (int)p);
+    }
+
+    private static String fmt(double v) {
+	return((v == Math.rint(v)) ? Long.toString((long)v) : Double.toString(v));
+    }
+
+    /** The entry with its quality range set (NaN: no limit that way). */
+    public static String withrange(String entry, double min, double max) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("qmin") || s.startsWith("qmax"));
+	if(!Double.isNaN(min))
+	    o.add("qmin" + fmt(min));
+	if(!Double.isNaN(max))
+	    o.add("qmax" + fmt(max));
+	return(join(entry, o));
+    }
+
+    /** The entry with priority p (0 removes it). */
+    public static String withpri(String entry, int p) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("pri"));
+	if(p != 0)
+	    o.add("pri" + p);
+	return(join(entry, o));
+    }
+
+    /** "q420-q500", "q420 and up", "up to q500", "" if no range; plus " priority N". */
+    public static String rangetext(String entry) {
+	double lo = qmin(entry), hi = qmax(entry);
+	String r = Double.isNaN(lo) ? (Double.isNaN(hi) ? "" : ("up to q" + fmt(hi)))
+	    : (Double.isNaN(hi) ? ("q" + fmt(lo) + " and up") : ("q" + fmt(lo) + "-q" + fmt(hi)));
+	int p = pri(entry);
+	return((r + ((p != 0) ? ((r.isEmpty() ? "" : ", ") + "priority " + p) : "")).trim());
+    }
+
+    /** Does the entry take quality q? Unknown quality (q < 0) is always taken. */
+    public static boolean inrange(String entry, double q) {
+	if(q < 0)
+	    return(true);
+	double lo = qmin(entry), hi = qmax(entry);
+	return((Double.isNaN(lo) || (q >= lo)) && (Double.isNaN(hi) || (q <= hi)));
+    }
+
     public static class Area {
 	public final int id;
 	public String name;
@@ -164,6 +235,18 @@ public class Areas {
 
 	public boolean puts(String item) {return(matches(put, item));}
 	public boolean takes(String item) {return(matches(take, item));}
+
+	/** Is a copy of item at quality q stored here (listed under Put, its range takes q)? */
+	public boolean putsq(String item, double q) {
+	    String e = entryfor(put, item);
+	    return((e != null) && inrange(e, q));
+	}
+
+	/** The priority of item's Put entry here (0 if none). */
+	public int putpri(String item) {
+	    String e = entryfor(put, item);
+	    return((e == null) ? 0 : pri(e));
+	}
 
 	/** CONTAINER (containers only) or STOCKPILE (containers first, then stockpiles) for item brought here; null if it doesn't go here. */
 	public String putmode(String item) {
@@ -483,6 +566,30 @@ public class Areas {
 		c.add(a);
 	}
 	return(nearest(lc, c));
+    }
+
+    /** Areas a copy of item at quality q is stored in (Put lists it, its range takes q): highest priority first, nearest among equals. */
+    public List<Area> putareas(Locator lc, String item, double q) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.putsq(item, q) && !a.has(EXCESS, null) && !a.has(QSEEDS, null))
+		c.add(a);
+	}
+	List<Area> ret = new ArrayList<>();
+	while(!c.isEmpty()) {
+	    int best = Integer.MIN_VALUE;
+	    for(Area a : c)
+		best = Math.max(best, a.putpri(item));
+	    List<Area> top = new ArrayList<>();
+	    for(Area a : c) {
+		if(a.putpri(item) == best)
+		    top.add(a);
+	    }
+	    Area n = nearest(lc, top);
+	    ret.add(n);
+	    c.remove(n);
+	}
+	return(ret);
     }
 
     /** Role of quality seed areas (owner): only farmq and Surplus to swill use them; bulk bots never do, whatever their lists say. */

@@ -711,7 +711,7 @@ public class DiscordHub {
 	{"fav", "!fav", "Your favourite recipes (mark them in the game's Cookbook or the Scheduler's Cookbook tab)."},
 	{"char", "!char [NAME]", "Your characters with health, stamina and energy; with a name, a picture of the character sheet (portrait, attributes and skills, equipment, inventory, belt)."},
 	{"item", "!item NAME", "Items seen whose name has NAME: how many you own and where, the quality range seen, which areas put or take them."},
-	{"area", "!area [NAME] [| CHANGE | CHANGE]", "Areas by folder; with a name, its roles and Put/Take items. Changes, separated by |: `put add ITEM [pile] [keep 500]`, `put remove ITEM`, `take add ITEM`, `take remove ITEM`, `role add ROLE` (e.g. crop:Flax), `role remove ROLE`, `rename NEW`, `folder NEW`. Example: `!area Flax storage | put add flax fibres pile keep 500`. Areas are added, deleted and drawn in the game."},
+	{"area", "!area [NAME] [| CHANGE | CHANGE]", "Areas by folder; with a name, its roles and Put/Take items. Changes, separated by |: `put add ITEM [pile] [keep 500] [min 420] [max 600] [priority 2]` (min/max: the qualities stored here, either may be left out; priority: higher first when several areas take a copy), `put remove ITEM`, `take add ITEM`, `take remove ITEM`, `role add ROLE` (e.g. crop:Flax), `role remove ROLE`, `rename NEW`, `folder NEW`. Example: `!area Flax storage | put add flax fibres pile keep 500`. Areas are added, deleted and drawn in the game."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
 	{"help", "!help [COMMAND]", "This list, or one command in detail."},
     };
@@ -1184,16 +1184,29 @@ public class DiscordHub {
 		List<String> list = new ArrayList<>(verb.equals("put") ? a.put : a.take);
 		String spec = w[2].trim();
 		boolean pile = false;
-		int keep = 0;
-		java.util.regex.Matcher km = java.util.regex.Pattern.compile("(?i)\\s+keep\\s*(\\d+)\\s*$").matcher(spec);
-		if(km.find()) {
-		    keep = Integer.parseInt(km.group(1));
-		    spec = spec.substring(0, km.start()).trim();
+		int keep = 0, pri = 0;
+		double qlo = Double.NaN, qhi = Double.NaN;
+		/* Options after the item, in any order: pile, keep N, min Q, max Q, priority N (owner: quality ranges and priority, 2026-12-04). */
+		java.util.regex.Pattern op = java.util.regex.Pattern.compile("(?i)\\s+(keep|min|max|pri|priority)\\s*([0-9]+(?:\\.[0-9]+)?)\\s*$");
+		while(true) {
+		    java.util.regex.Matcher km = op.matcher(spec);
+		    if(km.find()) {
+			String k = km.group(1).toLowerCase();
+			double v = Double.parseDouble(km.group(2));
+			if(k.equals("keep")) keep = (int)v;
+			else if(k.equals("min")) qlo = v;
+			else if(k.equals("max")) qhi = v;
+			else pri = (int)v;
+			spec = spec.substring(0, km.start()).trim();
+		    } else if(spec.toLowerCase().endsWith(" pile")) {
+			pile = true;
+			spec = spec.substring(0, spec.length() - 5).trim();
+		    } else {
+			break;
+		    }
 		}
-		if(spec.toLowerCase().endsWith(" pile")) {
-		    pile = true;
-		    spec = spec.substring(0, spec.length() - 5).trim();
-		}
+		if(!Double.isNaN(qlo) && !Double.isNaN(qhi) && (qlo > qhi))
+		    return("min " + qlo + " is above max " + qhi + ".");
 		String res = finditem(spec);
 		if(res == null)
 		    return("Several items match \"" + spec + "\": be more precise (`!item " + spec + "` lists them).");
@@ -1202,6 +1215,8 @@ public class DiscordHub {
 		    String e = Areas.withmode(res, pile ? Areas.STOCKPILE : Areas.CONTAINER);
 		    if(verb.equals("put") && (keep > 0))
 			e = Areas.withkeep(e, keep);
+		    if(verb.equals("put"))
+			e = Areas.withpri(Areas.withrange(e, qlo, qhi), pri);
 		    list.add(e);
 		    done.add(verb + " " + LedgerTabs.entrytext(e) + " added");
 		} else if(w[1].equalsIgnoreCase("remove")) {

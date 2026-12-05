@@ -43,18 +43,37 @@ public class DepositBot extends Bot {
 	Map<Integer, Set<String>> byarea = new LinkedHashMap<>();
 	Set<String> nowhere = new TreeSet<>();	/* short names, for messages */
 	Set<String> unassigned = new HashSet<>();	/* resource names with no area of their own */
+	/* Owner (2026-12-04): a Put entry may take only a quality range, so
+	 * each copy goes to the areas whose range takes its quality (priority
+	 * first, nearest among equals, the next one when full); copies no area
+	 * takes are handled like items with no area. */
+	Map<String, Integer> outside = new TreeMap<>();	/* short name -> copies no range takes */
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm == null) || kept(nm, keep) || (!only.isEmpty() && !kept(nm, only)) || dest.containsKey(nm) || unassigned.contains(nm))
+	    if((nm == null) || kept(nm, keep) || (!only.isEmpty() && !kept(nm, only)))
 		continue;
-	    Areas.Area a = ctx.areas.putfor(ctx.lc, nm);
-	    if(a == null) {
-		nowhere.add(short_(nm));
+	    List<Areas.Area> as = ctx.areas.putareas(ctx.lc, nm, BotContext.q(w));
+	    if(as.isEmpty()) {
+		if(!unassigned.contains(nm) && !dest.containsKey(nm))
+		    nowhere.add(short_(nm));
+		boolean listed = false;
+		for(Areas.Area x : ctx.areas.all())
+		    listed |= x.puts(nm);
+		if(listed)
+		    outside.merge(short_(nm), Math.max(1, BotContext.units(w)), Integer::sum);
 		unassigned.add(nm);
 		continue;
 	    }
-	    dest.put(nm, a);
-	    byarea.computeIfAbsent(a.id, k -> new TreeSet<>()).add(nm);
+	    nowhere.remove(short_(nm));
+	    dest.putIfAbsent(nm, as.get(0));
+	    for(Areas.Area a : as)
+		byarea.computeIfAbsent(a.id, k -> new TreeSet<>()).add(nm);
+	}
+	if(!outside.isEmpty()) {
+	    List<String> l = new ArrayList<>();
+	    for(Map.Entry<String, Integer> e : outside.entrySet())
+		l.add(e.getValue() + " " + e.getKey());
+	    ctx.log("No area's quality range takes %s; handled like items with no area", String.join(", ", l));
 	}
 	/* Overflow areas take items that have no area of their own. */
 	Set<Integer> overflow = new LinkedHashSet<>();
@@ -165,14 +184,33 @@ public class DepositBot extends Bot {
 		dump(ctx, nearest(ctx, dz), lowmine);
 	}
 
-	/* Visit the areas, nearest first each time. */
+	/* Visit the areas: the highest priority (of the items it takes) first,
+	 * nearest first among equals; a copy left over (full) goes on to the
+	 * next area whose range takes it. */
 	Set<Integer> left = new LinkedHashSet<>(byarea.keySet());
 	int notstored = 0;
 	while(!left.isEmpty()) {
 	    ctx.check();
-	    Areas.Area a = nearest(ctx, left);
+	    int top = Integer.MIN_VALUE;
+	    for(int id : left) {
+		Areas.Area x = ctx.areas.get(id);
+		for(String nm : byarea.get(id))
+		    top = Math.max(top, x.putpri(nm));
+	    }
+	    Set<Integer> best = new LinkedHashSet<>();
+	    for(int id : left) {
+		Areas.Area x = ctx.areas.get(id);
+		for(String nm : byarea.get(id)) {
+		    if(x.putpri(nm) == top)
+			best.add(id);
+		}
+	    }
+	    Areas.Area a = nearest(ctx, best);
 	    left.remove(a.id);
 	    Set<String> names = byarea.get(a.id);
+	    /* Nothing carried any more that this area takes: skip the walk. */
+	    if(!any(ctx, w -> mine(w, names) && a.putsq(BotContext.itemname(w), BotContext.q(w)) && !low.test(w)))
+		continue;
 	    Area tiles;
 	    try {
 		ctx.note("Going to %s", a.name);
@@ -189,7 +227,8 @@ public class DepositBot extends Bot {
 	     *     badge in Areas), goes into stockpiles;
 	     *  3. anything still left stays in the inventory and is reported.
 	     */
-	    Predicate<WItem> all = w -> mine(w, names) && !low.test(w);	/* low excludes the reserved copies: they are stored (owner: never carried around) */
+	    /* Only copies whose quality this area's range takes; low excludes the reserved copies: they are stored (owner: never carried around). */
+	    Predicate<WItem> all = w -> mine(w, names) && a.putsq(BotContext.itemname(w), BotContext.q(w)) && !low.test(w);
 	    Predicate<WItem> pileok = w -> all.test(w) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    /* Barrels (for bulk items such as seeds) and chests and the like count as containers. */

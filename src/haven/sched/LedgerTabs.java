@@ -270,6 +270,8 @@ public class LedgerTabs {
 	return(p);
     }
 
+    private static String qtext(double v) {return((v == Math.rint(v)) ? Long.toString((long)v) : Double.toString(v));}
+
     static String entrytext(String e) {
 	String res = Areas.itempat(e);
 	StringBuilder b = new StringBuilder(res.contains("/") ? itemname(res) : ("\"" + res + "\""));
@@ -278,6 +280,9 @@ public class LedgerTabs {
 	int k = Areas.keep(e);
 	if(k > 0)
 	    b.append(" - keep ").append(k);
+	String rq = Areas.rangetext(e);
+	if(!rq.isEmpty())
+	    b.append(" - ").append(rq);
 	return(b.toString());
     }
 
@@ -414,12 +419,24 @@ public class LedgerTabs {
 		String en = m.get(i);
 		JCheckBox pile = new JCheckBox("Stockpiles allowed (containers first, then piles)", Areas.STOCKPILE.equals(Areas.storemode(en)));
 		JTextField keep = new JTextField((Areas.keep(en) > 0) ? String.valueOf(Areas.keep(en)) : "", 8);
+		/* Owner (2026-12-04): qualities stored here (empty: no limit) and priority among the areas that take them. */
+		double lo0 = Areas.qmin(en), hi0 = Areas.qmax(en);
+		JTextField qlo = new JTextField(Double.isNaN(lo0) ? "" : qtext(lo0), 8), qhi = new JTextField(Double.isNaN(hi0) ? "" : qtext(hi0), 8);
+		JTextField pri = new JTextField((Areas.pri(en) != 0) ? String.valueOf(Areas.pri(en)) : "", 8);
 		JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
 		p.add(new JLabel(entrytext(en)));
 		p.add(pile);
 		if(isput) {
 		    p.add(new JLabel("Keep in this area (swill takes the rest; empty: none):"));
 		    p.add(keep);
+		    p.add(new JLabel("Qualities stored here, from / to (empty: no limit that way):"));
+		    JPanel qr = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+		    qr.add(qlo);
+		    qr.add(new JLabel("to"));
+		    qr.add(qhi);
+		    p.add(qr);
+		    p.add(new JLabel("Priority (higher first when several areas take a copy; empty: 0):"));
+		    p.add(pri);
 		}
 		if(JOptionPane.showConfirmDialog(owner, p, "Item options", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != 0)
 		    return;
@@ -431,6 +448,18 @@ public class LedgerTabs {
 		    } catch(NumberFormatException ex) {
 		    }
 		    ne = Areas.withkeep(ne, k);
+		    try {
+			double lo = qlo.getText().trim().isEmpty() ? Double.NaN : Double.parseDouble(qlo.getText().trim());
+			double hi = qhi.getText().trim().isEmpty() ? Double.NaN : Double.parseDouble(qhi.getText().trim());
+			if(!Double.isNaN(lo) && !Double.isNaN(hi) && (lo > hi)) {
+			    JOptionPane.showMessageDialog(owner, "\"From\" is above \"to\"; quality range not changed.");
+			} else {
+			    ne = Areas.withrange(ne, lo, hi);
+			}
+			ne = Areas.withpri(ne, pri.getText().trim().isEmpty() ? 0 : Integer.parseInt(pri.getText().trim()));
+		    } catch(NumberFormatException ex) {
+			JOptionPane.showMessageDialog(owner, "Quality and priority take numbers only; those were not changed.");
+		    }
 		}
 		m.set(i, ne);
 	    });

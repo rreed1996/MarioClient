@@ -832,14 +832,16 @@ public class AreaWindow extends Window {
 
 	private Window keepw = null;
 
-	/** A small box to set how many of Put item i this area keeps. */
+	private String fmtq(double v) {return((v == Math.rint(v)) ? Long.toString((long)v) : Double.toString(v));}
+
+	/** A small box to set, for Put item i here: how many to keep, which qualities stored here, and its priority. */
 	private void keepwnd(int i) {
 	    if((keepw != null) && (keepw.parent != null))
 		keepw.reqdestroy();
 	    String e = items.get(i);
 	    String nm = view(e).name;
 	    Widget root = AreaWindow.this.parent;
-	    Window w = new Window(Coord.z, "Keep in " + a.name, true) {
+	    Window w = new Window(Coord.z, nm + " in " + a.name, true) {
 		    /* The click that opened it raises the Areas window afterwards,
 		     * which hid this box behind it (owner): come to the front once
 		     * it has settled. */
@@ -864,23 +866,45 @@ public class AreaWindow extends Window {
 	    prev = w.add(new Label("the rest into the trough. Empty or 0: none taken."), prev.pos("bl").adds(0, 2));
 	    int k = Areas.keep(e);
 	    TextEntry in = w.add(new TextEntry(UI.scale(80), (k > 0) ? Integer.toString(k) : ""), prev.pos("bl").adds(0, 8));
+	    Widget sw = in;
+	    if(!SwillList.get().listed(Areas.itempat(e)))
+		{Label nl = w.add(new Label("Not on the Swill list (Options > Custom settings)."), in.pos("bl").adds(0, 6)); nl.setcolor(Theme.TEXTDIM); sw = nl;}
+	    /* Owner (2026-12-04): the qualities this area takes of the item, and its priority among the areas that take them. */
+	    prev = w.add(new Label("Qualities stored here (empty: no limit that way):"), sw.pos("bl").adds(0, 12));
+	    double lo0 = Areas.qmin(e), hi0 = Areas.qmax(e);
+	    Label fl = w.add(new Label("from"), prev.pos("bl").adds(0, 8));
+	    TextEntry lo = w.add(new TextEntry(UI.scale(70), Double.isNaN(lo0) ? "" : fmtq(lo0)), fl.pos("ur").adds(6, -2));
+	    Label tl = w.add(new Label("to"), lo.pos("ur").adds(8, 2));
+	    TextEntry hi = w.add(new TextEntry(UI.scale(70), Double.isNaN(hi0) ? "" : fmtq(hi0)), tl.pos("ur").adds(6, -2));
+	    prev = w.add(new Label("Priority (higher first when several areas take a copy; empty: 0):"), fl.pos("bl").adds(0, 12));
+	    int p0 = Areas.pri(e);
+	    TextEntry pr = w.add(new TextEntry(UI.scale(70), (p0 != 0) ? Integer.toString(p0) : ""), prev.pos("bl").adds(0, 6));
+	    Label err = w.add(new Label(" "), pr.pos("bl").adds(0, 6));
+	    err.setcolor(new Color(240, 120, 110));
 	    Runnable set = () -> {
-		int n;
+		int n, p;
+		double qlo, qhi;
 		try {
 		    n = in.text().trim().isEmpty() ? 0 : Math.max(0, Integer.parseInt(in.text().trim()));
+		    qlo = lo.text().trim().isEmpty() ? Double.NaN : Double.parseDouble(lo.text().trim());
+		    qhi = hi.text().trim().isEmpty() ? Double.NaN : Double.parseDouble(hi.text().trim());
+		    p = pr.text().trim().isEmpty() ? 0 : Integer.parseInt(pr.text().trim());
 		} catch(NumberFormatException ex) {
+		    err.settext("Numbers only, please.");
+		    return;
+		}
+		if(!Double.isNaN(qlo) && !Double.isNaN(qhi) && (qlo > qhi)) {
+		    err.settext("\"From\" is above \"to\".");
 		    return;
 		}
 		int j = items.indexOf(e);
 		if(j >= 0) {
-		    items.set(j, Areas.withkeep(e, n));
+		    items.set(j, Areas.withpri(Areas.withrange(Areas.withkeep(e, n), qlo, qhi), p));
 		    areas.save();
 		}
 		w.reqdestroy();
 	    };
 	    w.add(new Button(UI.scale(60), "Set", set), in.pos("ur").adds(8, -2));
-	    if(!SwillList.get().listed(Areas.itempat(e)))
-		w.add(new Label("Not on the Swill list (Options > Custom settings)."), in.pos("bl").adds(0, 8)).setcolor(Theme.TEXTDIM);
 	    w.pack();
 	    keepw = root.add(w, AreaWindow.this.c.add(UI.scale(40), UI.scale(80)));
 	}
@@ -933,7 +957,7 @@ public class AreaWindow extends Window {
 		    return(pile ? "Containers first, then stockpiles - click to allow containers only" : "Containers only - click to also allow stockpiles when the containers are full or missing");
 		int keep = Areas.keep(items.get(i));
 		return(view(items.get(i)).name + (pile ? " (containers, then stockpiles)" : " (containers only)") +
-		       ((items == a.put) ? ((keep > 0) ? (", keeps " + keep) : "") + " - click to set how many to keep (swill takes the rest)" : "") +
+		       ((items == a.put) ? ((keep > 0) ? (", keeps " + keep) : "") + (Areas.rangetext(items.get(i)).isEmpty() ? "" : (", " + Areas.rangetext(items.get(i)))) + " - click to set how many to keep, which qualities and the priority" : "") +
 		       " - right-click or click the x to remove");
 	    }
 	    if(c.y < TOP)
