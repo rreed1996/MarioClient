@@ -200,7 +200,6 @@ public class FarmBot extends Bot {
 	} else {
 	    ctx.log("Farm: harvested %d %s", harvested, crop.title);
 	    tally(ctx, got, hq);
-	    Notify.info("Farm %s: harvested %d %s%s", area.name, harvested, crop.title, qline(hq));
 	}
 
 	/*
@@ -254,6 +253,8 @@ public class FarmBot extends Bot {
 	}
 	int planted = 0;
 	failed.clear();
+	/* Quality of what was planted: {seeds, quality x seeds, lowest, highest} (owner: posted at the end). */
+	double[] pq = {0, 0, Double.MAX_VALUE, -1};
 	/* Excess quality seeds/produce (owner): used up before the bulk ones.
 	 * Items whose excess areas are empty (or that have none) are listed here. */
 	Set<String> noexcess = new HashSet<>();
@@ -304,6 +305,7 @@ public class FarmBot extends Bot {
 		break;
 	    }
 	    Set<String> it = Collections.singleton(use.item);
+	    Map<Double, Integer> qbefore = qunits(ctx, use.item);
 	    int failed0 = failed.size();
 	    tiles = ctx.arrive(area);
 	    ctx.note("Replanting up to %d of %d tiles with %s (trip %d)", Math.min(count(ctx, it) / use.per, free), free, short_(use.item), trip);
@@ -327,6 +329,7 @@ public class FarmBot extends Bot {
 		if(extra > 0)
 		    ctx.log("Farm: planted %d more one at a time (the planting walk didn't reach them)", extra);
 	    }
+	    plantedq(qbefore, qunits(ctx, use.item), pq);
 	    int done = free - freetiles(ctx, tiles) - (failed.size() - failed0);
 	    planted += done;
 	    ctx.log("Farm: planted %d this trip, %d in all", done, planted);
@@ -350,6 +353,14 @@ public class FarmBot extends Bot {
 	    else
 		ctx.log("Farm: leaving the %s on the field (extras=leave)", crop.ground.isEmpty() ? "dropped items" : crop.ground);
 	}
+
+	/* Owner: one line in #information for every bulk run. */
+	double[] h = null;
+	for(String nm : new String[] {items.get(multi ? false : seedmain), items.get(multi ? true : !seedmain)}) {
+	    if((h == null) && (nm != null) && hq.containsKey(nm) && (hq.get(nm)[0] > 0))
+		h = hq.get(nm);
+	}
+	Notify.info("%s", summary(crop.title, h, harvested, pq, planted));
     }
 
     /** Is a plant at this stage to be harvested? Multi-stage: per the setting (seeds, produce or any). */
@@ -740,6 +751,67 @@ public class FarmBot extends Bot {
 	    s[2] = Math.min(s[2], q);
 	    s[3] = Math.max(s[3], q);
 	}
+    }
+
+    /** The carried units of item by quality (a stack counts at its quality, the average of what is in it). */
+    static Map<Double, Integer> qunits(BotContext ctx, String item) {
+	Map<Double, Integer> ret = new HashMap<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    double q = BotContext.q(w);
+	    if(item.equals(BotContext.itemname(w)) && (q >= 0))
+		ret.merge(q, Math.max(1, BotContext.units(w)), Integer::sum);
+	}
+	return(ret);
+    }
+
+    /*
+     * Adds what a planting trip used to acc {units, quality x units, lowest,
+     * highest}: the units that left, per quality. Merging small stacks
+     * during the trip moves units between qualities, so the per-quality
+     * losses are scaled to the net number that left.
+     */
+    static void plantedq(Map<Double, Integer> before, Map<Double, Integer> after, double[] acc) {
+	int net = 0, pos = 0;
+	Map<Double, Integer> lost = new HashMap<>();
+	for(Map.Entry<Double, Integer> e : before.entrySet()) {
+	    int d = e.getValue() - after.getOrDefault(e.getKey(), 0);
+	    net += d;
+	    if(d > 0) {
+		lost.put(e.getKey(), d);
+		pos += d;
+	    }
+	}
+	for(Map.Entry<Double, Integer> e : after.entrySet()) {
+	    if(!before.containsKey(e.getKey()))
+		net -= e.getValue();
+	}
+	if((net <= 0) || (pos <= 0))
+	    return;
+	double scale = (double)net / pos;
+	for(Map.Entry<Double, Integer> e : lost.entrySet()) {
+	    double u = e.getValue() * scale;
+	    acc[0] += u;
+	    acc[1] += e.getKey() * u;
+	    acc[2] = Math.min(acc[2], e.getKey());
+	    acc[3] = Math.max(acc[3], e.getKey());
+	}
+    }
+
+    /**
+     * The owner's end-of-run line (2026-12-04): "Bulk farming completed for
+     * Wheat. Quality of harvest was 516.4 (498.0 / 530.2). Total tiles
+     * harvested was 72. Quality of replanted field was 521.3 (516.0 /
+     * 530.2). Total tiles replanted was 72." Average (lowest / highest).
+     */
+    static String summary(String crop, double[] h, int harvested, double[] p, int planted) {
+	return(String.format("Bulk farming completed for %s. Quality of harvest was %s. Total tiles harvested was %d. Quality of replanted field was %s. Total tiles replanted was %d.",
+			     crop, qtext(h, "nothing harvested"), harvested, qtext(p, "nothing replanted"), planted));
+    }
+
+    private static String qtext(double[] s, String none) {
+	if((s == null) || (s[0] <= 0))
+	    return("- (" + none + ")");
+	return(String.format(Locale.ROOT, "%.1f (%.1f / %.1f)", s[1] / s[0], s[2], s[3]));
     }
 
     /** "; seed-flax q24.1 (q20.0-q27.5, 140)" for each tallied item. */
