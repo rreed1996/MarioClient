@@ -132,6 +132,8 @@ Same bot (Farming -> **Farm for quality**); the quality container must be in the
 - [ ] Onion, garlic or beetroot: every ripe tile harvested, the onions put in the quality container, then "planting with the best single ..., q..." and one empty tile planted. Check in the container that the one taken was the best, also when it sat inside a stack (the stack is one smaller).
 - [ ] A crying onion from the harvest: with "store" it goes to its own area, with "leave" it is dropped on the ground; never into the quality container, never planted.
 - [x] Carrot with stage=3 (owner, 2026-12-05): the stage 3 plant (seeds) and the fully grown one (carrot) harvested, a plant below stage 3 left, seeds and carrot stored apart; seeds q500.0 against carrot q500.0: seeds planted (tie), #information line posted.
+- [x] Turnip with stage=1 (owner, 2026-12-05): both stage 1 plants harvested for seeds, a stage 0 plant left, piles stored apart, one tile planted from the best pile (13 at q484.0), #information line posted.
+- [ ] A plant in between (e.g. turnip stage 2 with stage=1, leek stage 3 with stage=2) is left until fully grown.
 - [ ] Multi-stage planting the produce: a carrot (turnip, leek) better than every seed pile gets planted instead of seeds.
 - [ ] Carrot, turnip or leek with **Harvest at stage** empty: only fully grown plants are harvested. With a number (e.g. leek 2): plants at exactly that stage and fully grown ones; a plant in between is left.
 - [ ] Carrot, turnip or leek planting: the log says "seeds [...] (q... together) against the best ... q...: planting the seeds/produce" and the better one is planted; equal: seeds. Fewer than 5 seeds in all: the best single produce.
