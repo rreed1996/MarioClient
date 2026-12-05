@@ -6,6 +6,14 @@ please refer to its main website at <http://www.havenandhearth.com/>.
 This file exists mainly to describe various technical aspects of the
 source tree.
 
+			     MarioClient
+
+This is a fork of the official client with a steel UI theme, a movable
+HUD, a bot framework and a scheduler. See `BOT.md' for installing and
+using it, and `CROPS.md' for the farming bots. On Windows the easiest
+way to get it is `installer/MarioClient.exe'. The rest of this file is
+the original developers' description of the source tree.
+
 			    Getting a copy
 
 In case you are reading this README outside of a local copy of the
