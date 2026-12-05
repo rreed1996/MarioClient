@@ -201,8 +201,35 @@ public class DepositBot extends Bot {
 	Predicate<WItem> toswill = w -> fromplan.test(w) && !low.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
 	Predicate<WItem> swlow = w -> fromplan.test(w) && sl.toolow(BotContext.itemname(w), BotContext.q(w));
 	if(any(ctx, toswill)) {
+	    /* The Shift+Ctrl pour takes every item of a kind (owner): the low
+	     * copies of the kinds about to be poured are dropped in the Dumping
+	     * zone first; a kind whose low copies stay carried isn't poured. */
+	    Set<String> kinds = new HashSet<>();
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(toswill.test(w))
+		    kinds.add(BotContext.itemname(w));
+	    }
+	    Predicate<WItem> lowkind = w -> kinds.contains(BotContext.itemname(w)) && (low.test(w) || swlow.test(w));
+	    if(any(ctx, lowkind)) {
+		Set<Integer> dz = new LinkedHashSet<>();
+		for(Areas.Area a : ctx.areas.all()) {
+		    if(a.has("dump", null))
+			dz.add(a.id);
+		}
+		if(!dz.isEmpty())
+		    dump(ctx, nearest(ctx, dz), lowkind);
+	    }
+	    Set<String> held = new HashSet<>();
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(lowkind.test(w))
+		    held.add(BotContext.itemname(w));
+	    }
+	    for(String nm : held)
+		ctx.log("Swill: low-quality %s still carried (no Dumping zone?), so none of it is poured", nm.substring(nm.lastIndexOf('/') + 1));
+	    Predicate<WItem> pourable = w -> toswill.test(w) && !held.contains(BotContext.itemname(w));
 	    try {
-		Swill.pour(ctx, toswill);
+		if(any(ctx, pourable))
+		    Swill.pour(ctx, pourable);
 	    } catch(BotContext.Stopped e) {
 		throw(e);
 	    } catch(RuntimeException e) {

@@ -395,7 +395,19 @@ public class SwillBot extends Bot {
 	    else
 		DepositBot.dump(ctx, DepositBot.nearest(ctx, dumps), low);
 	}
-	int left = Swill.pour(ctx, ok);
+	/* Owner: low copies are dropped first so the Shift+Ctrl pour can take
+	 * the rest in one go; that pour takes every item of the kind, so a kind
+	 * whose low copies are still carried (no Dumping zone, or dumping
+	 * failed) isn't poured at all. */
+	Set<String> lowleft = new HashSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(low.test(w))
+		lowleft.add(BotContext.itemname(w));
+	}
+	for(String nm : lowleft)
+	    ctx.log("Swill: low-quality %s still carried, so none of it is poured (the trough would take those too)", short_(nm));
+	Predicate<WItem> pour = w -> ok.test(w) && !lowleft.contains(BotContext.itemname(w));
+	int left = Swill.pour(ctx, pour);
 	if(left > 0)
 	    ctx.log("Swill: %d item(s) couldn't go into the trough", left);
     }
