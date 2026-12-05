@@ -449,12 +449,143 @@ public class SwillBot extends Bot {
      */
     private static void repack(BotContext ctx, Inventory inv, Gob c) {
 	int moves = InvSort.run(ctx, inv);
+	int merged = 0;
+	if(moves >= 0) {
+	    merged = mergeclose(ctx, inv);
+	    if(merged > 0) {
+		int again = InvSort.run(ctx, inv);
+		moves = (again < 0) ? -1 : moves + again;
+	    }
+	}
+	if(merged > 0)
+	    ctx.log("Swill: merged %d seed pile(s) in the quality chest at %s into piles of close quality (within %.1f)", merged, c.rc, CLOSEQ);
 	if(moves > 0)
 	    ctx.log("Swill: packed the quality chest at %s to the top, best first (%d moved)", c.rc, moves);
 	else if(moves < 0)
 	    ctx.log("Swill: couldn't finish packing the quality chest at %s", c.rc);
 	if(ctx.holding())
 	    ctx.putback();
+    }
+
+    /** Piles whose qualities are at most this far apart are merged (owner, 2026-12-05). */
+    static final double CLOSEQ = 0.5;
+    /** The most a seed pile holds. */
+    static final int MAXPILE = 50;
+
+    /** A pile with an amount (seeds), not a stack of single items or a single item. */
+    static boolean ispile(WItem w) {
+	if(w.item.contents != null)
+	    return(false);
+	try {
+	    return(ItemInfo.find(GItem.NumberInfo.class, w.item.info()) != null);
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
+    /** A pile planned for merging: its square, quality and amount. */
+    static class Pl {
+	final Coord sq;
+	final double q;
+	final int n;
+	Pl(Coord sq, double q, int n) {this.sq = sq; this.q = q; this.n = n;}
+    }
+
+    /**
+     * Which piles go onto which (owner, 2026-12-05): of each item, a group
+     * starts at the best pile left and takes every pile within CLOSEQ below
+     * it, so no two merged piles are further apart than that; the next group
+     * starts at the best pile left after it. In a group the piles are poured
+     * best first onto a target until it would go over 50, then the next pile
+     * becomes the target. Pairs {source, target}, in order. Piles of unknown
+     * quality are left alone.
+     */
+    static List<Pl[]> mergeplan(Map<String, List<Pl>> byname) {
+	List<Pl[]> plan = new ArrayList<>();
+	for(List<Pl> all : byname.values()) {
+	    List<Pl> ps = new ArrayList<>(all);
+	    ps.removeIf(p -> p.q < 0);
+	    ps.sort((a, b) -> Double.compare(b.q, a.q));
+	    int i = 0;
+	    while(i < ps.size()) {
+		double top = ps.get(i).q;
+		int j = i;
+		while((j < ps.size()) && (top - ps.get(j).q <= CLOSEQ + 1e-9))
+		    j++;
+		Pl target = ps.get(i);
+		int tn = target.n;
+		for(int k = i + 1; k < j; k++) {
+		    Pl p = ps.get(k);
+		    if(tn >= MAXPILE) {
+			target = p;
+			tn = p.n;
+		    } else if(tn + p.n <= MAXPILE) {
+			plan.add(new Pl[] {p, target});
+			tn += p.n;
+		    } else {
+			/* Wouldn't fit whole: it starts the next pile instead (no part merges). */
+			target = p;
+			tn = p.n;
+		    }
+		}
+		i = j;
+	    }
+	}
+	return(plan);
+    }
+
+    private static WItem at(BotContext ctx, Inventory inv, Coord sq) {
+	for(WItem w : ctx.items(inv)) {
+	    if(w.c.sub(1, 1).div(Inventory.sqsz).equals(sq))
+		return(w);
+	}
+	return(null);
+    }
+
+    /**
+     * Merges the open quality chest's seed piles of close quality (owner):
+     * pick a pile up and right-click the other with it. Returns how many
+     * piles went onto another; stops at the first that doesn't merge (the
+     * held pile goes back to its square).
+     */
+    static int mergeclose(BotContext ctx, Inventory inv) {
+	Map<String, List<Pl>> byname = new LinkedHashMap<>();
+	for(WItem w : ctx.items(inv)) {
+	    if(!ispile(w))
+		continue;
+	    String nm;
+	    try {
+		nm = InvSort.name(w);
+	    } catch(Loading l) {
+		continue;
+	    }
+	    byname.computeIfAbsent(nm, k -> new ArrayList<>())
+		.add(new Pl(w.c.sub(1, 1).div(Inventory.sqsz), BotContext.q(w), BotContext.units(w)));
+	}
+	int done = 0;
+	for(Pl[] m : mergeplan(byname)) {
+	    ctx.check();
+	    WItem src = at(ctx, inv, m[0].sq), tgt = at(ctx, inv, m[1].sq);
+	    if((src == null) || (tgt == null) || (src == tgt))
+		break;
+	    int tn = BotContext.units(tgt);
+	    ctx.take(src);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		break;
+	    ctx.itemact(tgt);
+	    final WItem ft = tgt;
+	    if(!ctx.waitfor(() -> !ctx.holding() && (BotContext.units(ft) > tn), 3000)) {
+		ctx.log("Swill: a seed pile at %s didn't merge onto the one at %s; stopping the merging", m[0].sq, m[1].sq);
+		if(ctx.holding()) {
+		    ctx.putheld(inv, m[0].sq);
+		    ctx.waitfor(() -> !ctx.holding(), 3000);
+		}
+		break;
+	    }
+	    ctx.sleep(200);
+	    done++;
+	}
+	return(done);
     }
 
     /**

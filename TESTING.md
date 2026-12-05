@@ -146,7 +146,8 @@ Same bot (Farming -> **Farm for quality**); the quality container must be in the
 - [ ] #information with no empty tile: "no empty tile, nothing planted".
 - [ ] The seed crops (flax, wheat...) still work as before.
 
-- [ ] `swill` on a quality chest with gaps: after it is down to half full (or if it already was), the log says "packed the quality chest ... to the top, best first (N moved)" and the chest shows its piles from the top-left with no gaps, grouped by item, best quality first; no two seed piles merged (same number of piles and the same qualities as before).
+- [ ] `swill` on a quality chest with gaps: after it is down to half full (or if it already was), the log says "packed the quality chest ... to the top, best first (N moved)" and the chest shows its piles from the top-left with no gaps, grouped by item, best quality first; no seed piles merged except those within 0.5 quality of each other (below).
+- [ ] Merging close piles: a quality chest with piles of the same seed at e.g. q508.9, q508.5 and q508.1 (each under 25): after `swill`, the log says "merged 1 seed pile(s) ... (within 0.5)"; 508.9 and 508.5 are now one pile (about q508.7), 508.1 is still its own pile; no pile over 50; the chest is packed again with no gaps. `swill dry=yes` merges nothing.
 
 ## Storage
 ### Empty inventory into containers
