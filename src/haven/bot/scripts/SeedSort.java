@@ -117,6 +117,38 @@ public class SeedSort {
     }
 
     /**
+     * Would pouring the stacks one by one, best first, by the rule, send
+     * every one of them to barrel r? Played out on copies of the barrels,
+     * each pour changing its barrel's amount and quality (a barrel
+     * averages what is poured in), so the result is exactly what stack by
+     * stack would do, as far as room goes.
+     */
+    static boolean sametarget(List<Bar> bars, List<WItem> todo, Bar r) {
+	List<Bar> sim = new ArrayList<>();
+	Bar mine = null;
+	for(Bar b : bars) {
+	    Bar c = new Bar(b.g);
+	    c.amount = b.amount; c.q = b.q; c.other = b.other; c.full = b.full;
+	    sim.add(c);
+	    if(b == r)
+		mine = c;
+	}
+	if(mine == null)
+	    return(false);
+	for(WItem w : todo) {
+	    double q = BotContext.q(w);
+	    if(q < 0)
+		return(false);
+	    if(choose(sim, q) != mine)
+		return(false);
+	    double u = Math.max(1, BotContext.units(w));
+	    mine.q = Double.isNaN(mine.q) ? q : ((mine.q * mine.amount) + (q * u)) / (mine.amount + u);
+	    mine.amount += u;
+	}
+	return(true);
+    }
+
+    /**
      * Pours the carried items matching what (one seed kind: the area's
      * crop) into the area's barrels by the rule. Returns how many stacks
      * are left (no barrel would take them).
@@ -140,11 +172,43 @@ public class SeedSort {
 		ctx.log("Seed sorting: no barrel left with room for %s (%d stack(s) stay)", short_(item), todo.size());
 		break;
 	    }
-	    ctx.note("Pouring %s q%.1f into the barrel at %s (%s)", short_(item), q, r.g.rc, r);
 	    if(!ctx.approach(r.g, 1.5 * MCache.tilesz.x)) {
 		r.full = true;	/* Unreachable: not used this time. */
 		continue;
 	    }
+	    /* Owner: when stack by stack would send every carried stack to this
+	     * same barrel, one Shift+Ctrl pour puts them all in (a 6480-seed
+	     * wheat harvest took 3.5 minutes of single pours). */
+	    if((todo.size() > 1) && sametarget(bars, todo, r)) {
+		Predicate<WItem> kind = w -> what.test(w) && item.equals(BotContext.itemname(w));
+		int n0 = stacks(ctx, kind).size();
+		ctx.note("Pouring all %d stacks of %s (q%.1f-q%.1f) into the barrel at %s (%s) at once",
+			 n0, short_(item), BotContext.q(todo.get(todo.size() - 1)), q, r.g.rc, r);
+		ctx.take(s);
+		if(!ctx.waitfor(ctx::holding, 3000))
+		    continue;
+		ctx.itemactgob(r.g, UI.MOD_SHIFT | UI.MOD_CTRL);
+		Barrels.settle(ctx, kind);
+		if(ctx.holding()) {
+		    /* What the held stack left: the barrel is full. */
+		    ctx.itemactgob(r.g, 0);
+		    ctx.waitfor(() -> !ctx.holding(), 3000);
+		    ctx.sleep(300);
+		    if(ctx.holding()) {
+			r.full = true;
+			ctx.putback();
+			ctx.waitfor(() -> !ctx.holding(), 3000);
+		    }
+		}
+		int n1 = stacks(ctx, kind).size();
+		if(n1 > 0)
+		    r.full = true;	/* It stopped taking them: full; the rest goes on by the rule. */
+		read(ctx, r, item);
+		if(n1 >= n0)
+		    ctx.log("Seed sorting: the barrel at %s took nothing; trying the others", r.g.rc);
+		continue;
+	    }
+	    ctx.note("Pouring %s q%.1f into the barrel at %s (%s)", short_(item), q, r.g.rc, r);
 	    ctx.take(s);
 	    if(!ctx.waitfor(ctx::holding, 3000))
 		continue;

@@ -133,7 +133,8 @@ public class Barrels {
     }
 
     /** Waits until the number of matching items stops changing (at most 6 s). */
-    private static void settle(BotContext ctx, Predicate<WItem> what) {
+    /** Waits until the matching carried items stop changing (a Shift+Ctrl pour goes on for a while). */
+    public static void settle(BotContext ctx, Predicate<WItem> what) {
 	int last = matching(ctx, what).size();
 	long still = System.currentTimeMillis(), end = still + 6000;
 	while(System.currentTimeMillis() < end) {
