@@ -19,6 +19,8 @@ public class CustomSettings extends Widget {
     private static final int TABW = UI.scale(130), GAP = UI.scale(16), ind = UI.scale(20);
     private final List<Page> pages = new ArrayList<>();
     private final List<Button> btns = new ArrayList<>();
+    private final List<Scrollport> ports = new ArrayList<>();
+    private static final int MAXH = UI.scale(360);
     private int cur = -1;
 
     public CustomSettings() {
@@ -32,7 +34,8 @@ public class CustomSettings extends Widget {
 	combat(page("Combat & safety"));
 	bots(page("Bots"));
 
-	/* Every page the size of the biggest, so the window keeps its size between tabs. */
+	/* Every page as wide as the widest, and no taller than MAXH: a longer
+	 * page scrolls (owner: keep the window's height down). */
 	Coord max = Coord.z;
 	for(Page p : pages) {
 	    p.pack();
@@ -45,20 +48,22 @@ public class CustomSettings extends Widget {
 	    btns.add(b);
 	    y = b.pos("bl").adds(0, 4).y;
 	}
-	max = Coord.of(max.x, Math.max(max.y, y));
+	Coord view = Coord.of(max.x + UI.scale(22), Math.max(y, Math.min(max.y, MAXH)));
 	for(Page p : pages) {
-	    p.resize(max);
-	    add(p, UI.scale(8) + TABW + GAP, 0);
-	    p.hide();
+	    p.resize(Coord.of(max.x, p.sz.y));
+	    Scrollport sp = add(new Scrollport(view), UI.scale(8) + TABW + GAP, 0);
+	    sp.cont.add(p, Coord.z);
+	    ports.add(sp);
+	    sp.hide();
 	}
-	resize(Coord.of(UI.scale(8) + TABW + GAP + max.x, max.y));
+	resize(Coord.of(UI.scale(8) + TABW + GAP + view.x, view.y));
 	show(Math.min(last, pages.size() - 1));
     }
 
     private void show(int i) {
 	if(cur >= 0)
-	    pages.get(cur).hide();
-	pages.get(cur = last = i).show();
+	    ports.get(cur).hide();
+	ports.get(cur = last = i).show();
     }
 
     public void draw(GOut g) {
