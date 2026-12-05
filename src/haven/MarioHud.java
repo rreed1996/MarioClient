@@ -588,6 +588,9 @@ public class MarioHud {
 	return(false);
     }
 
+    /** One of the game's own windows ("inv", "equ"), for bots and the self test. */
+    public Window wnd(String which) {return(gui.mcwnd(which));}
+
     /** Opens the Options window on its Custom settings page (night vision, boxes, hiding). */
     public void viewwindow() {
 	if(gui.opts != null)

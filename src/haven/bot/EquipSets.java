@@ -20,7 +20,7 @@ public class EquipSets {
 	public String name;
 	public final String[] res = new String[ITEMS], title = new String[ITEMS];
 
-	Set(String name) {this.name = name;}
+	public Set(String name) {this.name = name;}
 
 	public boolean empty() {
 	    for(String r : res) {
@@ -130,7 +130,7 @@ public class EquipSets {
 	BotManager.get(gui).quick("Equip", ctx -> run(ctx, set));
     }
 
-    private static void run(BotContext ctx, Set set) {
+    public static void run(BotContext ctx, Set set) {
 	GameUI gui = ctx.gui;
 	if(ctx.holding()) {
 	    gui.ui.msg("Equip: put down the item on the cursor first.");

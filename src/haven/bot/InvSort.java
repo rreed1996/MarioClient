@@ -37,7 +37,7 @@ public class InvSort {
     }
 
     /** The name shown in the item's tooltip, else its resource name. Throws Loading until known. */
-    private static String name(WItem w) {
+    public static String name(WItem w) {
 	ItemInfo.Name n = ItemInfo.find(ItemInfo.Name.class, w.item.info());
 	if((n != null) && (n.str != null) && (n.str.text != null))
 	    return(n.str.text);

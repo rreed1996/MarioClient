@@ -161,3 +161,12 @@ Everything is under `~/.haven-bot/`:
    - inventory: `items`, `take`, `transfer`, `freeslot`
    - item quality: `q`
 3. Register the bot in `BotManager.registry`, and optionally add a template in `BotWindow.templates`.
+
+## Self test (`selftest`)
+
+`selftest only= pause=3 area=` checks the client's own features on a test character and says PASS, FAIL or SKIP for each: the settings tabs, the HUD pieces, the Sort button, sorting the inventory and a test container (it mixes them up first, then checks the order and that nothing went missing), container windows beside each other, study time on items, quick slots, an equip set (takes a worn item off and lets a set put it back on), item drop protection, and the world overlays, which are only shown for you to judge.
+
+- Use a test character kept in a fenced test area (bots never open gates). Give the area the **Self test** role, or leave it without: the bot then uses the containers within 15 tiles.
+- In the area: two chests or cupboards next to each other with a handful of one-square items of a few kinds and qualities, and a curiosity. On the character: something in a hand, a few one-square items, one free inventory square.
+- Run it as a scheduled run with "Record runs" on (or `!run N` from Discord): each check is a line in the video's events list, so `!clip` can jump to it. The report is `~/.haven-bot/selftest.txt`; the totals go to #information; a run with a failed check ends FAILED.
+- `only=sort,equip` runs just the checks whose names have those words; `pause` is how many seconds things judged by eye stay on screen.

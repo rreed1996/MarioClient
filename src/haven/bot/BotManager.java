@@ -36,6 +36,7 @@ public class BotManager {
 	registry.put("piletest", PileTestBot::new);
 	registry.put("conttest", ContainerTestBot::new);
 	registry.put("gamecheck", GameCheckBot::new);
+	registry.put("selftest", SelfTestBot::new);
 	registry.put("scenario", ScenarioBot::new);
     }
 

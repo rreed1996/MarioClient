@@ -67,7 +67,7 @@ public class ItemTweaks {
      * named by fact info.curio.time of the item info whose class name has
      * fact info.curio (read by name, as the info comes from the server).
      */
-    private static int curiotime(List<ItemInfo> info) {
+    public static int curiotime(List<ItemInfo> info) {
 	String cls = haven.bot.GameFacts.s("info.curio"), fld = haven.bot.GameFacts.s("info.curio.time");
 	for(ItemInfo inf : info) {
 	    if(!inf.getClass().getSimpleName().contains(cls))

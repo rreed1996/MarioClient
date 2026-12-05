@@ -60,7 +60,10 @@ public class CustomSettings extends Widget {
 	show(Math.min(last, pages.size() - 1));
     }
 
-    private void show(int i) {
+    /** Tab names in order, and showing one (also for the self-test bot). */
+    public int tabs() {return(pages.size());}
+    public String tabname(int i) {return(pages.get(i).title);}
+    public void show(int i) {
 	if(cur >= 0)
 	    ports.get(cur).hide();
 	ports.get(cur = last = i).show();

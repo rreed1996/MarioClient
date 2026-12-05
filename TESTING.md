@@ -341,3 +341,9 @@ All on Options > Custom settings > Items.
 - [ ] Equip: the Equip button, and a key set under Keybindings > MarioClient > Equip set N, put the set's items on from the belt or inventory; what they replace goes into the squares they came from; "already on", "not in the belt or inventory: X" are said when so. Try: sword and shield from the belt; back to a two-handed weapon (does the game take both off?); two traveller's sacks.
 - [ ] **Quick slots**: ticking a slot (Left Hand, Belt, Cape...) shows it on the HUD under the character box; Edit HUD moves each one on its own and the place is kept; clicks, right-clicks and tooltips work like in the equipment window; clicking it with an item held puts the item on; unticking removes it.
 - [ ] Custom settings: a long tab (Items, Bots) scrolls with the mouse wheel or its bar instead of making the window taller; short tabs show no bar; the window is the same size on every tab.
+
+## Self test bot (2026-12-05)
+- [ ] Tools > Self test (or a scheduled `selftest`) runs every check in turn on the test character and ends with "Self test: N passed, N failed, N skipped"; `selftest.txt` lists each check with its time; the summary reaches #information; a failed check makes the run FAILED.
+- [ ] The run's video shows each check, and its events list has a "TEST PASS/FAIL/SKIP: name" line per check to clip at.
+- [ ] After the run everything is as before: the same items in the inventory and the containers, the same things worn, the same settings (quick slots, overlays, switches), nothing on the cursor, no windows left open that weren't.
+- [ ] `selftest only=sort` runs only the sorting checks; the Self test role can be given to an area in the Areas window.

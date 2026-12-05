@@ -1,0 +1,725 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/**
+ * selftest only= pause=3 area=   runs checks of the client's own features
+ * and says PASS, FAIL or SKIP for each (owner, 2026-12-05: scripts that
+ * test the open items of TESTING.md and record it, to review from away).
+ * Run it as a recorded scheduled run: every check is a line in the run's
+ * events list, so the video can be clipped at it; the report is in
+ * ~/.haven-bot/selftest.txt and the bot log, the totals in #information,
+ * and a run with a failed check ends FAILED.
+ *
+ * Meant for a test character fenced in with its test area (owner: whatever
+ * is on the character or in the area may be lost; bots never open gates).
+ * Even so it keeps things where they are: every item taken goes back, the
+ * settings it switches are set back, and the inventory is counted before
+ * and after. It uses the area with the Self test role if there is one,
+ * else the containers within 15 tiles.
+ *
+ * Checks that only eyes can judge (how something looks) are shown for
+ * `pause` seconds and say so. only= runs the checks whose name has one of
+ * the given words (comma separated).
+ */
+public class SelfTestBot extends Bot {
+    private BotContext ctx;
+    private GameUI gui;
+    private long pause, t0;
+    private String[] only;
+    private Areas.Area zone;
+    private final List<String> report = new ArrayList<>();
+    private final List<String> failed = new ArrayList<>();
+    private int pass = 0, fail = 0, skip = 0;
+
+    private static class Skip extends RuntimeException {
+	Skip(String why) {super(why);}
+    }
+    private static class Fail extends RuntimeException {
+	Fail(String why) {super(why);}
+    }
+    private interface Check {
+	String run() throws Exception;
+    }
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	this.ctx = ctx;
+	this.gui = ctx.gui;
+	this.pause = Math.max(0, Math.min(30, Integer.parseInt(arg(args, "pause", "3")))) * 1000L;
+	String o = arg(args, "only", "").trim().toLowerCase();
+	this.only = o.isEmpty() ? null : o.split("\\s*,\\s*");
+	this.t0 = System.currentTimeMillis();
+	String an = arg(args, "area", "");
+	if(!an.isEmpty()) {
+	    zone = ctx.areas.byname(an);
+	    if(zone == null)
+		throw(new IllegalStateException("No area named " + an));
+	} else {
+	    for(Areas.Area z : ctx.areas.all()) {
+		if(z.has("selftest", null)) {
+		    zone = z;
+		    break;
+		}
+	    }
+	}
+	if(ctx.holding())
+	    throw(new IllegalStateException("There is an item on the cursor; put it down first"));
+	Map<String, Integer> carried = count(gui.maininv);
+
+	test("Settings tabs", this::settings);
+	test("HUD pieces", this::hud);
+	test("Sort button on the inventory", this::sortbutton);
+	test("Sort the inventory", () -> sort(gui.maininv, "inventory"));
+	test("Sort a container", this::sortcontainer);
+	test("Container windows beside each other", this::spread);
+	test("Study time and progress on items", this::labels);
+	test("Quick slots", this::quickslots);
+	test("Equip set", this::equip);
+	test("Item drop protection", this::dropguard);
+	test("World overlays", this::overlays);
+	test("Nothing lost from the inventory", () -> {
+		Map<String, Integer> now = count(gui.maininv);
+		if(!now.equals(carried))
+		    throw(new Fail("before: " + carried + "; after: " + now));
+		return(total(now) + " item(s), the same as at the start");
+	    });
+
+	String sum = String.format("Self test: %d passed, %d failed, %d skipped%s (report in selftest.txt)",
+				   pass, fail, skip, failed.isEmpty() ? "" : (" - failed: " + String.join("; ", failed)));
+	List<String> out = new ArrayList<>();
+	out.add("Self test, " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()) + ", character " + gui.chrid);
+	out.add("Times are from the start of the test.");
+	out.add("");
+	out.addAll(report);
+	out.add("");
+	out.add(sum);
+	try {
+	    java.nio.file.Files.write(Store.dir().resolve("selftest.txt"), out, java.nio.charset.StandardCharsets.UTF_8);
+	} catch(java.io.IOException e) {
+	    ctx.log("Could not write selftest.txt: %s", e.getMessage());
+	}
+	ctx.log("%s", sum);
+	Notify.info("%s", sum);
+	if(fail > 0)
+	    throw(new IllegalStateException(fail + " check(s) failed: " + String.join("; ", failed)));
+    }
+
+    /* ---- Running one check ---- */
+
+    private String stamp() {
+	long s = (System.currentTimeMillis() - t0) / 1000;
+	return(String.format("%d:%02d", s / 60, s % 60));
+    }
+
+    private void test(String name, Check c) {
+	if(only != null) {
+	    boolean hit = false;
+	    for(String w : only)
+		hit |= name.toLowerCase().contains(w);
+	    if(!hit)
+		return;
+	}
+	ctx.check();
+	String at = stamp();
+	ctx.note("TEST start: %s", name);
+	String res, detail;
+	try {
+	    detail = c.run();
+	    res = "PASS";
+	    pass++;
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(Skip e) {
+	    res = "SKIP";
+	    detail = e.getMessage();
+	    skip++;
+	} catch(Fail e) {
+	    res = "FAIL";
+	    detail = e.getMessage();
+	    fail++;
+	} catch(Exception e) {
+	    e.printStackTrace(Debug.log);
+	    res = "FAIL";
+	    detail = "the check broke: " + e.getClass().getSimpleName() + ": " + e.getMessage();
+	    fail++;
+	}
+	if(res.equals("FAIL"))
+	    failed.add(name);
+	/* Whatever happened: nothing left on the cursor, no menu open. */
+	try {
+	    FlowerMenu m = ctx.flowermenu();
+	    if(m != null) {
+		synchronized(ctx.ui) {m.wdgmsg("cl", -1);}
+	    }
+	    if(ctx.holding())
+		ctx.putback();
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	}
+	String line = String.format("%5s  %-4s  %s: %s", at, res, name, detail);
+	report.add(line);
+	ctx.log("TEST %s  %s: %s", res, name, detail);
+	ctx.note("TEST %s: %s", res, name);
+	ctx.sleep(400);
+    }
+
+    private void look() {
+	ctx.sleep(pause);
+    }
+
+    /* ---- Helpers ---- */
+
+    /** Units by item name in an inventory. */
+    private Map<String, Integer> count(Inventory inv) {
+	Map<String, Integer> ret = new TreeMap<>();
+	if(!ctx.waitfor(() -> {
+		    ret.clear();
+		    synchronized(ctx.ui) {
+			for(WItem w : ctx.items(inv))
+			    ret.merge(InvSort.name(w), BotContext.units(w), Integer::sum);
+		    }
+		    return(true);
+		}, 5000))
+	    throw(new Fail("the items' names did not load"));
+	return(ret);
+    }
+
+    private static int total(Map<String, Integer> m) {
+	int n = 0;
+	for(int v : m.values())
+	    n += v;
+	return(n);
+    }
+
+    private static Coord square(WItem w) {
+	return(w.c.sub(1, 1).div(Inventory.sqsz));
+    }
+
+    private static boolean single(WItem w) {
+	Coord sz = BotContext.itemsize(w);
+	return((sz.x == 1) && (sz.y == 1));
+    }
+
+    private GItem held() {
+	WItem v = gui.vhand;
+	return((v == null) ? null : v.item);
+    }
+
+    private boolean settled() {
+	return(ctx.holding() == (held() != null));
+    }
+
+    /** The test containers, nearest first. */
+    private List<Gob> containers() {
+	java.util.function.Predicate<Gob> kind = BotContext.named(StoreBot.DEFCONTAINERS);
+	List<Gob> ret;
+	Coord2d me = ctx.mypos();
+	if(zone != null) {
+	    haven.Area tiles = ctx.arrive(zone);
+	    ret = ctx.gobs(BotContext.inarea(tiles).and(kind));
+	} else {
+	    ret = ctx.gobs(kind.and(g -> (me != null) && (g.rc.dist(me) <= 15 * MCache.tilesz.x)));
+	}
+	if(me != null)
+	    ret.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
+	return(ret);
+    }
+
+    private Inventory open(Gob g) {
+	Inventory inv = ctx.opencontainer(g, 15000);
+	if(inv == null)
+	    throw(new Fail("the container (" + BotContext.resname(g) + ") did not open"));
+	ctx.sleep(500);
+	return(inv);
+    }
+
+    private static boolean onscreen(Widget w, Coord scr) {
+	return((w.c.x + w.sz.x > 0) && (w.c.y + w.sz.y > 0) && (w.c.x < scr.x) && (w.c.y < scr.y));
+    }
+
+    /* ---- The checks ---- */
+
+    private String settings() {
+	if(gui.opts == null)
+	    throw(new Skip("no Options window"));
+	synchronized(ctx.ui) {gui.opts.showcustom();}
+	ctx.sleep(500);
+	CustomSettings cs = null;
+	synchronized(ctx.ui) {
+	    for(CustomSettings c : gui.opts.children(CustomSettings.class)) {
+		if(c.visible() && (c.parent != null) && c.parent.visible())
+		    cs = c;
+	    }
+	}
+	if(cs == null) {
+	    synchronized(ctx.ui) {gui.opts.hide();}
+	    throw(new Fail("Custom settings did not open (:view / the Display button's way in)"));
+	}
+	List<String> names = new ArrayList<>();
+	Coord first = gui.opts.sz;
+	boolean samesize = true;
+	for(int i = 0; i < cs.tabs(); i++) {
+	    final int idx = i;
+	    final CustomSettings c = cs;
+	    synchronized(ctx.ui) {c.show(idx);}
+	    names.add(cs.tabname(i));
+	    ctx.sleep(Math.max(800, pause / 2));
+	    samesize &= gui.opts.sz.equals(first);
+	}
+	synchronized(ctx.ui) {
+	    cs.show(0);
+	    gui.opts.hide();
+	}
+	if(!samesize)
+	    throw(new Fail("the window changed size between tabs"));
+	return(names.size() + " tabs shown (" + String.join(", ", names) + "); window " + first.x + "x" + first.y + " on every tab. Look: nothing cut off?");
+    }
+
+    private String hud() {
+	if(!gui.themedhud)
+	    throw(new Skip("the UI theme is off"));
+	List<String> off = new ArrayList<>();
+	int n = 0;
+	for(HudModule m : gui.mc.hudmods) {
+	    if(!m.enabled || !m.visible())
+		continue;
+	    n++;
+	    if(!onscreen(m, gui.sz))
+		off.add(m.title);
+	}
+	synchronized(ctx.ui) {gui.mc.edithud(true);}
+	look();
+	synchronized(ctx.ui) {gui.mc.edithud(false);}
+	if(!off.isEmpty())
+	    throw(new Fail("off the screen: " + String.join(", ", off)));
+	return(n + " pieces shown, all on screen (" + gui.sz.x + "x" + gui.sz.y + "); Edit HUD opened and closed. Look: every piece in its frame?");
+    }
+
+    private InvSortButton sortbtn(Inventory inv) {
+	Window w = inv.getparent(Window.class);
+	if(w == null)
+	    return(null);
+	synchronized(ctx.ui) {
+	    for(InvSortButton b : w.children(InvSortButton.class)) {
+		if(b.visible())
+		    return(b);
+	    }
+	}
+	return(null);
+    }
+
+    private String sortbutton() {
+	Window w = gui.mc.wnd("inv");
+	if((w == null) || (gui.maininv == null))
+	    throw(new Skip("no inventory window"));
+	synchronized(ctx.ui) {
+	    w.show();
+	    w.raise();
+	}
+	ctx.sleep(800);
+	if(!ItemTweaks.sortbtn)
+	    throw(new Skip("the Sort button is switched off in Custom settings > Items"));
+	InvSortButton b = sortbtn(gui.maininv);
+	if(b == null)
+	    throw(new Fail("the inventory window has no Sort button"));
+	Coord in = w.csz();
+	if((b.c.x + b.sz.x > in.x) || (b.c.y + b.sz.y > in.y))
+	    throw(new Fail("the Sort button sticks out of the window (button at " + b.c + ", window inside " + in + ")"));
+	look();
+	return("Sort button at " + b.c.x + "," + b.c.y + ", inside the window. Look: is it in a sensible place?");
+    }
+
+    /* Swaps two one-square items (to mix an inventory up before sorting it). */
+    private boolean swap(Inventory inv, WItem a, WItem b) {
+	Coord pa = square(a), pb = square(b);
+	ctx.take(a);
+	if(!ctx.waitfor(() -> ctx.holding() && (held() != null), 3000))
+	    return(false);
+	GItem h = held();
+	ctx.putheld(inv, pb);
+	if(!ctx.waitfor(() -> settled() && (held() != h), 3000)) {
+	    ctx.putheld(inv, pa);
+	    ctx.waitfor(() -> !ctx.holding(), 3000);
+	    return(false);
+	}
+	if(ctx.holding()) {
+	    ctx.putheld(inv, pa);
+	    if(!ctx.waitfor(() -> settled() && !ctx.holding(), 3000))
+		return(false);
+	}
+	ctx.sleep(100);
+	return(true);
+    }
+
+    /* What is wrong with the order of inv's one-square items, or null. */
+    private String misordered(Inventory inv) {
+	List<WItem> singles = new ArrayList<>();
+	boolean[][] big = new boolean[inv.isz.x][inv.isz.y];
+	synchronized(ctx.ui) {
+	    for(WItem w : ctx.items(inv)) {
+		if(single(w)) {
+		    singles.add(w);
+		} else {
+		    Coord p = square(w), sz = BotContext.itemsize(w);
+		    for(int x = p.x; (x < p.x + sz.x) && (x < inv.isz.x); x++) {
+			for(int y = p.y; (y < p.y + sz.y) && (y < inv.isz.y); y++)
+			    big[x][y] = true;
+		    }
+		}
+	    }
+	}
+	singles.sort(Comparator.comparingInt(w -> (square(w).y * 1000) + square(w).x));
+	/* They fill the first free squares... */
+	List<Coord> squares = new ArrayList<>();
+	for(int y = 0; y < inv.isz.y; y++) {
+	    for(int x = 0; x < inv.isz.x; x++) {
+		boolean masked = (inv.sqmask != null) && inv.sqmask[(y * inv.isz.x) + x];
+		if(!masked && !big[x][y])
+		    squares.add(Coord.of(x, y));
+	    }
+	}
+	for(int i = 0; (i < singles.size()) && (i < squares.size()); i++) {
+	    if(!square(singles.get(i)).equals(squares.get(i)))
+		return("a gap: square " + (squares.get(i).x + 1) + "," + (squares.get(i).y + 1) + " is empty but later ones are not");
+	}
+	/* ...by name, then best quality first. */
+	for(int i = 1; i < singles.size(); i++) {
+	    WItem a = singles.get(i - 1), b = singles.get(i);
+	    String na = InvSort.name(a), nb = InvSort.name(b);
+	    int c = na.compareToIgnoreCase(nb);
+	    if(c > 0)
+		return(na + " comes before " + nb);
+	    if((c == 0) && (BotContext.q(a) < BotContext.q(b) - 0.05))
+		return(na + " q" + BotContext.q(a) + " comes before q" + BotContext.q(b));
+	}
+	return(null);
+    }
+
+    private String sort(Inventory inv, String what) {
+	List<WItem> singles = new ArrayList<>();
+	synchronized(ctx.ui) {
+	    for(WItem w : ctx.items(inv)) {
+		if(single(w))
+		    singles.add(w);
+	    }
+	}
+	if(singles.size() < 2)
+	    throw(new Skip("the " + what + " has fewer than two one-square items"));
+	Map<String, Integer> before = count(inv);
+	/* Mix it up first, so there is something to sort: a few swaps of unlike items. */
+	int mixed = 0;
+	Random rnd = new Random();
+	for(int tries = 0; (tries < 12) && (mixed < 3); tries++) {
+	    List<WItem> now = new ArrayList<>();
+	    synchronized(ctx.ui) {
+		for(WItem w : ctx.items(inv)) {
+		    if(single(w))
+			now.add(w);
+		}
+	    }
+	    if(now.size() < 2)
+		break;
+	    WItem a = now.get(rnd.nextInt(now.size())), b = now.get(rnd.nextInt(now.size()));
+	    if((a == b) || (InvSort.name(a).equals(InvSort.name(b)) && (Math.abs(BotContext.q(a) - BotContext.q(b)) < 0.05)))
+		continue;
+	    if(swap(inv, a, b))
+		mixed++;
+	}
+	if(ctx.holding())
+	    throw(new Fail("an item was left on the cursor while mixing the " + what + " up"));
+	look();
+	int moves = InvSort.run(ctx, inv);
+	if(moves < 0)
+	    throw(new Fail("the sort gave up (see the message in the log)"));
+	ctx.sleep(500);
+	if(ctx.holding())
+	    throw(new Fail("the sort left an item on the cursor"));
+	Map<String, Integer> after = count(inv);
+	if(!after.equals(before))
+	    throw(new Fail("the items changed. Before: " + before + "; after: " + after));
+	String bad = misordered(inv);
+	look();
+	if(bad != null)
+	    throw(new Fail("not in order after sorting: " + bad));
+	return(singles.size() + " one-square items, " + mixed + " swaps to mix them up, sorted in " + moves + " moves; order checked (name, then best quality); " + total(after) + " item(s) before and after");
+    }
+
+    private String sortcontainer() {
+	List<Gob> cs = containers();
+	if(cs.isEmpty())
+	    throw(new Skip("no chest, cupboard or other container " + ((zone != null) ? ("in " + zone.name) : "within 15 tiles")));
+	Inventory inv = open(cs.get(0));
+	try {
+	    String btn = (sortbtn(inv) != null) ? "its window has a Sort button; " : "its window has NO Sort button; ";
+	    if((sortbtn(inv) == null) && ItemTweaks.sortbtn)
+		throw(new Fail("the container's window has no Sort button"));
+	    return(btn + sort(inv, "container"));
+	} finally {
+	    ctx.closewindow(inv);
+	}
+    }
+
+    private String spread() {
+	List<Gob> cs = containers();
+	if(cs.size() < 2)
+	    throw(new Skip("needs two containers next to each other"));
+	boolean old = ItemTweaks.spread;
+	ItemTweaks.setspread(true);
+	Inventory a = null, b = null;
+	try {
+	    a = open(cs.get(0));
+	    b = open(cs.get(1));
+	    if(a.parent == null)
+		throw(new Skip("the first window closed when the second container was opened (too far apart?)"));
+	    Window wa = a.getparent(Window.class), wb = b.getparent(Window.class);
+	    look();
+	    boolean overlap = (wa.c.x < wb.c.x + wb.sz.x) && (wb.c.x < wa.c.x + wa.sz.x) && (wa.c.y < wb.c.y + wb.sz.y) && (wb.c.y < wa.c.y + wa.sz.y);
+	    if(overlap)
+		throw(new Fail("the two windows overlap (at " + wa.c + " and " + wb.c + ")"));
+	    return("two container windows at " + wa.c.x + "," + wa.c.y + " and " + wb.c.x + "," + wb.c.y + ", not overlapping");
+	} finally {
+	    ItemTweaks.setspread(old);
+	    if((b != null) && (b.parent != null))
+		ctx.closewindow(b);
+	    if((a != null) && (a.parent != null))
+		ctx.closewindow(a);
+	}
+    }
+
+    /* A curiosity in inv: {name, study time in game seconds}, or null. */
+    private Object[] curio(Inventory inv) {
+	Object[] ret = {null, 0};
+	ctx.waitfor(() -> {
+		synchronized(ctx.ui) {
+		    for(WItem w : ctx.items(inv)) {
+			int t = ItemTweaks.curiotime(w.item.info());
+			if(t > 0) {
+			    ret[0] = InvSort.name(w);
+			    ret[1] = t;
+			    break;
+			}
+		    }
+		}
+		return(true);
+	    }, 3000);
+	return((ret[0] == null) ? null : ret);
+    }
+
+    private String labels() {
+	boolean om = ItemTweaks.meternum, os = ItemTweaks.studytime;
+	ItemTweaks.setmeternum(true);
+	ItemTweaks.setstudytime(true);
+	Inventory cont = null;
+	try {
+	    Window w = gui.mc.wnd("inv");
+	    if(w != null) {
+		synchronized(ctx.ui) {
+		    w.show();
+		    w.raise();
+		}
+	    }
+	    Object[] c = curio(gui.maininv);
+	    String where = "the inventory";
+	    if(c == null) {
+		List<Gob> cs = containers();
+		if(!cs.isEmpty()) {
+		    cont = open(cs.get(0));
+		    c = curio(cont);
+		    where = "the first test container";
+		}
+	    }
+	    look();
+	    if(c == null)
+		throw(new Skip("no curiosity in the inventory or the first test container; or the game names that item info differently (facts info.curio, info.curio.time)"));
+	    double real = ((Integer)c[1]) / GameFacts.d("num.timeratio");
+	    return("study time read for " + c[0] + " in " + where + ": " + c[1] + " game seconds = " + ItemTweaks.timetext(real) + " real time. Look: is that what the game says, and is the label readable?");
+	} finally {
+	    ItemTweaks.setmeternum(om);
+	    ItemTweaks.setstudytime(os);
+	    if((cont != null) && (cont.parent != null))
+		ctx.closewindow(cont);
+	}
+    }
+
+    private String quickslots() {
+	if(!gui.themedhud || (gui.mc.heq == null))
+	    throw(new Skip("the UI theme is off"));
+	List<Integer> eps = new ArrayList<>();
+	for(int i = 0; i < gui.mc.heq.length; i++) {
+	    String n = QuickSlot.name(i);
+	    if(n.equals("Left Hand") || n.equals("Right Hand") || n.equals("Belt"))
+		eps.add(i);
+	}
+	if(eps.isEmpty())
+	    throw(new Skip("no slot called Left Hand, Right Hand or Belt"));
+	Map<Integer, Boolean> old = new HashMap<>();
+	List<String> shown = new ArrayList<>(), bad = new ArrayList<>();
+	try {
+	    for(int ep : eps) {
+		old.put(ep, MarioHud.eqslot(ep));
+		synchronized(ctx.ui) {MarioHud.seteqslot(gui, ep, true);}
+	    }
+	    ctx.sleep(600);
+	    for(int ep : eps) {
+		HudModule m = gui.mc.heq[ep];
+		if(m.visible() && onscreen(m, gui.sz))
+		    shown.add(QuickSlot.name(ep) + " at " + m.c.x + "," + m.c.y);
+		else
+		    bad.add(QuickSlot.name(ep));
+	    }
+	    look();
+	} finally {
+	    for(Map.Entry<Integer, Boolean> e : old.entrySet()) {
+		synchronized(ctx.ui) {MarioHud.seteqslot(gui, e.getKey(), e.getValue());}
+	    }
+	}
+	if(!bad.isEmpty())
+	    throw(new Fail("not shown: " + String.join(", ", bad)));
+	return("shown: " + String.join("; ", shown) + ". Look: do they show what is worn there?");
+    }
+
+    private int worn(Equipory equ, String res) {
+	int n = 0;
+	synchronized(ctx.ui) {
+	    Set<GItem> seen = new HashSet<>();
+	    for(WItem w : equ.children(WItem.class)) {
+		if(res.equals(BotContext.itemname(w)) && seen.add(w.item))
+		    n++;
+	    }
+	}
+	return(n);
+    }
+
+    private String equip() {
+	Equipory equ = EquipSets.own(gui);
+	if(equ == null)
+	    throw(new Skip("the equipment is not loaded"));
+	/* Something worn that holds nothing: a hand first. */
+	WItem pick = null;
+	int slot = -1;
+	synchronized(ctx.ui) {
+	    for(WItem w : equ.children(WItem.class)) {
+		if((w.item.contents != null) || (BotContext.itemname(w) == null))
+		    continue;
+		int ep = -1;
+		for(int i = 0; i < Equipory.ecoords.length; i++) {
+		    if(w.c.equals(Equipory.ecoords[i].add(1, 1)))
+			ep = i;
+		}
+		if(ep < 0)
+		    continue;
+		boolean hand = QuickSlot.name(ep).endsWith("Hand");
+		if((pick == null) || hand) {
+		    pick = w;
+		    slot = ep;
+		}
+		if(hand)
+		    break;
+	    }
+	}
+	if(pick == null)
+	    throw(new Skip("the character wears nothing that can be taken off for the test"));
+	String res = BotContext.itemname(pick), title = InvSort.name(pick);
+	int had = worn(equ, res);
+	Coord fs = ctx.freeslot(gui.maininv);
+	if(fs == null)
+	    throw(new Skip("no free square in the inventory to take " + title + " off into"));
+	ctx.take(pick);
+	if(!ctx.waitfor(() -> ctx.holding() && (held() != null), 3000))
+	    throw(new Fail("could not take " + title + " off"));
+	ctx.putheld(gui.maininv, fs);
+	if(!ctx.waitfor(() -> settled() && !ctx.holding(), 3000)) {
+	    final int ep = slot;
+	    synchronized(ctx.ui) {equ.wdgmsg("drop", ep);}
+	    ctx.waitfor(() -> !ctx.holding(), 3000);
+	    throw(new Skip(title + " does not fit the inventory's free square; put back on"));
+	}
+	ctx.sleep(300);
+	if(worn(equ, res) != had - 1)
+	    throw(new Fail(title + " still counts as worn after taking it off"));
+	look();
+	EquipSets.Set set = new EquipSets.Set("Self test");
+	set.res[0] = res;
+	set.title[0] = title;
+	EquipSets.run(ctx, set);
+	boolean back = ctx.waitfor(() -> worn(equ, res) == had, 3000);
+	look();
+	if(!back)
+	    throw(new Fail("the equip set did not put " + title + " back on (it should be in the inventory)"));
+	if(ctx.holding())
+	    throw(new Fail(title + " is on again, but something was left on the cursor"));
+	return("took " + title + " off (" + QuickSlot.name(slot) + "), and an equip set holding it put it back on from the inventory");
+    }
+
+    private String dropguard() {
+	WItem it = null;
+	synchronized(ctx.ui) {
+	    for(WItem w : ctx.items(gui.maininv)) {
+		if(single(w)) {
+		    it = w;
+		    break;
+		}
+	    }
+	}
+	if(it == null)
+	    throw(new Skip("no one-square item in the inventory to hold"));
+	if(gui.map == null)
+	    throw(new Skip("no map"));
+	String title = InvSort.name(it);
+	boolean on = ItemTweaks.nodrop;
+	ItemTweaks.setnodrop(true);
+	try {
+	    ctx.take(it);
+	    if(!ctx.waitfor(() -> ctx.holding() && (held() != null), 3000))
+		throw(new Fail("could not pick up " + title));
+	    /* A click on the ground with the item held, as the mouse would do it. */
+	    synchronized(ctx.ui) {gui.map.drop(gui.map.sz.div(2), gui.map.sz.div(2));}
+	    ctx.sleep(1500);
+	    if(!ctx.holding())
+		throw(new Fail(title + " left the cursor on a ground click with \"never drop anywhere\" on (it should be at the character's feet)"));
+	    if(!ctx.putback())
+		throw(new Fail("could not put " + title + " back into the inventory"));
+	    return("with \"never drop the held item anywhere\" on, a ground click kept " + title + " on the cursor; put back. (The water-only switch and Ctrl are not tested by the script.)");
+	} finally {
+	    ItemTweaks.setnodrop(on);
+	}
+    }
+
+    private int near(String fact) {
+	String res = GameFacts.s(fact);
+	return(ctx.gobs(g -> {
+		    String n = BotContext.resname(g);
+		    return((n != null) && n.startsWith(res));
+		}).size());
+    }
+
+    private String overlays() {
+	boolean night = GobView.night, boxes = GobView.boxes, hide = GobView.hide, crop = GobView.cropstage,
+	    barrels = GobView.barrellabels, bee = GobView.beeradius, mound = GobView.moundradius;
+	List<String> shown = new ArrayList<>();
+	try {
+	    ctx.note("TEST showing: night vision on");
+	    GobView.setnight(true); look(); shown.add("night vision " + stamp());
+	    ctx.note("TEST showing: night vision off");
+	    GobView.setnight(false); look();
+	    ctx.note("TEST showing: object boxes");
+	    GobView.setboxes(true); look(); shown.add("object boxes " + stamp());
+	    GobView.setboxes(false);
+	    ctx.note("TEST showing: objects hidden as boxes");
+	    GobView.sethide(true); look(); shown.add("hidden objects " + stamp());
+	    GobView.sethide(false); ctx.sleep(1000);
+	    ctx.note("TEST showing: crop stages, barrel labels, bee hive and mound bed reach");
+	    GobView.setcropstage(true); GobView.setbarrellabels(true); GobView.setbeeradius(true); GobView.setmoundradius(true);
+	    look(); look();
+	    shown.add("crop stages, barrel labels and reach " + stamp());
+	} finally {
+	    GobView.setnight(night); GobView.setboxes(boxes); GobView.sethide(hide); GobView.setcropstage(crop);
+	    GobView.setbarrellabels(barrels); GobView.setbeeradius(bee); GobView.setmoundradius(mound);
+	}
+	return("for you to judge in the video, shown until: " + String.join("; ", shown) + ". In view: " + near("obj.barrel") + " barrel(s), "
+	       + near("dir.plants") + " crop plant(s), " + near("obj.beehive") + " bee hive(s), " + near("obj.moundbed") + " mound bed(s)");
+    }
+}
