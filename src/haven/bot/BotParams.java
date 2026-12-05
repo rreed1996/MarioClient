@@ -113,6 +113,8 @@ public class BotParams {
 	    area("storage", "Storage", null, true, "Where the harvest goes"));
 	bot("goto", "Go to", "Travels to a saved place or area.",
 	    text("to", "Place or area", "", true, "Name of a saved place or area"));
+	bot("walktest", "Walk test", "Walks about that many tiles away and back to where it started (to test scheduled runs and recordings).",
+	    number("tiles", "Tiles", "10", false, "How far to walk before coming back (1-50)"));
 	bot("calibrate", "Calibrate", "Re-learns how full and empty piles and containers look.",
 	    yesno("reset", "Start over", "yes", "Forget what was learned first"),
 	    yesno("quick", "Quick", "no", "Open one of each kind and look instead of all"),

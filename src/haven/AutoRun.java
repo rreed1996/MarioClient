@@ -174,7 +174,7 @@ public class AutoRun {
 		    }
 		    runzoom(g);
 		    m.log("Auto-run: " + job);
-		    startrec();
+		    startrec(g);
 		    frames(g);
 		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : "the job failed or was stopped"));
 		    if(!m.startjob(job))
@@ -278,65 +278,124 @@ public class AutoRun {
 
     /*
      * Recorded runs (owner: a real video of the whole run, not a few
-     * frames a second): ffmpeg records the game window at 30 frames a
-     * second into run-....mkv (mkv stays playable even if the client is
-     * ended mid-run; capped at the time limit so it can't outlive us).
+     * frames a second, and it must work with the PC locked): the game
+     * hands its own pictures to ffmpeg (raw RGBA on its stdin), about
+     * RECFPS a second, into run-....mkv (mkv stays playable even if the
+     * client is ended mid-run; capped at the time limit). Filming the
+     * screen (gdigrab, the first version) records black on a locked
+     * screen; the game's own pictures don't depend on the screen.
+     * Timestamps are the wall clock, written out at a constant rate, so
+     * the video keeps real time even when pictures come unevenly; if the
+     * game stops drawing (perhaps while locked), the last picture is
+     * repeated and the events list says so.
      * Time 0 of the video is when the job starts; run-....events.txt lists
      * "ms<TAB>activity" for each change of what the bot is doing, which
      * the Scheduler posts in the run's thread so the owner can ask for a
      * clip from a time (!clip). Separately, stills stamped with the time
      * and activity every 2 s and at each change (run-....frames\) stay for
-     * Claude's reviews. Needs the screen unlocked: ffmpeg records what is
-     * on the screen there.
+     * Claude's reviews.
      */
     public static final double FRAMEEVERY = 2.0;
+    public static final int RECFPS = 20;
     private static final String ffmpeg = Utils.getprop("mario.ffmpeg", "");
     private static Process rec = null;
     private static long recstart = 0;
+    private static Writer events = null;
 
     private static String base() {return(result.replaceFirst("\\.txt$", ""));}
 
-    private static void startrec() {
-	recstart = System.currentTimeMillis();
-	if(!record || (result == null) || ffmpeg.isEmpty())
-	    return;
+    private static synchronized void event(String what) {
 	try {
-	    java.awt.Rectangle r = null;
-	    for(java.awt.Frame f : java.awt.Frame.getFrames()) {
-		if(f.isVisible() && (f.getWidth() > 50)) {
-		    java.awt.Point p = f.getLocationOnScreen();
-		    java.awt.Insets in = f.getInsets();
-		    r = new java.awt.Rectangle(p.x + in.left, p.y + in.top, f.getWidth() - in.left - in.right, f.getHeight() - in.top - in.bottom);
-		    break;
-		}
-	    }
-	    if(r == null)
-		return;
-	    List<String> cmd = Arrays.asList(ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-					     "-f", "gdigrab", "-framerate", "30", "-draw_mouse", "1",
-					     "-offset_x", Integer.toString(r.x), "-offset_y", Integer.toString(r.y),
-					     "-video_size", (r.width & ~1) + "x" + (r.height & ~1), "-i", "desktop",
-					     "-t", Integer.toString(maxmin * 60 + 120),
-					     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p",
-					     base() + ".mkv");
-	    rec = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(base() + ".rec-log.txt")).start();
-	    recstart = System.currentTimeMillis();
-	} catch(Exception e) {
-	    e.printStackTrace();
-	    rec = null;
+	    if(events == null)
+		events = Files.newBufferedWriter(Paths.get(base() + ".events.txt"));
+	    events.write((System.currentTimeMillis() - recstart) + "\t" + what.replace('\t', ' ').replace('\n', ' ') + "\n");
+	    events.flush();
+	} catch(IOException e) {
 	}
     }
 
-    /** Stops the recording cleanly ("q" to ffmpeg finishes the file). */
+    private static void startrec(GameUI g) {
+	recstart = System.currentTimeMillis();
+	if(!record || (result == null) || ffmpeg.isEmpty())
+	    return;
+	/* The first picture gives the size; ffmpeg's raw input has one fixed size. */
+	java.awt.image.BufferedImage first = image(g.ui, 5000);
+	if((first == null) || !(first.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferByte))
+	    return;
+	int w = first.getWidth(), h = first.getHeight();
+	Process p;
+	try {
+	    List<String> cmd = Arrays.asList(ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+					     "-f", "rawvideo", "-pix_fmt", "rgba", "-s", w + "x" + h, "-use_wallclock_as_timestamps", "1", "-i", "-",
+					     "-t", Integer.toString(maxmin * 60 + 120),
+					     "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2", "-fps_mode", "cfr", "-r", Integer.toString(RECFPS),
+					     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p",
+					     base() + ".mkv");
+	    p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(base() + ".rec-log.txt")).start();
+	} catch(Exception e) {
+	    e.printStackTrace();
+	    return;
+	}
+	rec = p;
+	recstart = System.currentTimeMillis();
+	/* Pictures are asked for one at a time (never piling up if the game stops drawing); the newest waits in latest. */
+	java.util.concurrent.atomic.AtomicReference<byte[]> latest = new java.util.concurrent.atomic.AtomicReference<>(
+	    ((java.awt.image.DataBufferByte)first.getRaster().getDataBuffer()).getData());
+	java.util.concurrent.atomic.AtomicBoolean asked = new java.util.concurrent.atomic.AtomicBoolean(false);
+	Thread t = new HackThread(() -> {
+		byte[] last = null;
+		long lastnew = System.currentTimeMillis(), lastsent = 0;
+		boolean stalled = false;
+		try(OutputStream out = new BufferedOutputStream(p.getOutputStream(), 1 << 20)) {
+		    while(!done && (rec == p)) {
+			long now = System.currentTimeMillis();
+			if(asked.compareAndSet(false, true)) {
+			    try {
+				g.ui.drawafter(gg -> gg.getimage(Coord.z, gg.sz(), img -> {
+					    if((img.getWidth() == w) && (img.getHeight() == h) && (img.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferByte))
+						latest.set(((java.awt.image.DataBufferByte)img.getRaster().getDataBuffer()).getData());
+					    asked.set(false);
+					}));
+			    } catch(RuntimeException e) {
+				asked.set(false);
+			    }
+			}
+			byte[] img = latest.getAndSet(null);
+			if(img != null) {
+			    last = img;
+			    lastnew = now;
+			    if(stalled) {
+				event("(the game is drawing again)");
+				stalled = false;
+			    }
+			} else if(!stalled && (now - lastnew > 3000)) {
+			    event("(the game stopped drawing; the video shows its last picture)");
+			    stalled = true;
+			}
+			/* A new picture, or the last one again once a second to keep the video's clock going. */
+			if((last != null) && ((img != null) || (now - lastsent >= 1000))) {
+			    out.write(last);
+			    out.flush();
+			    lastsent = now;
+			}
+			Thread.sleep(Math.max(1, (1000 / RECFPS) - (System.currentTimeMillis() - now)));
+		    }
+		} catch(InterruptedException e) {
+		} catch(IOException e) {
+		    /* ffmpeg ended (time cap) or was stopped. */
+		}
+	    }, "Run recording");
+	t.setDaemon(true);
+	t.start();
+    }
+
+    /** Stops the recording cleanly: closing ffmpeg's input ends the file. */
     private static void stoprec() {
 	Process p = rec;
 	rec = null;
 	if(p == null)
 	    return;
 	try {
-	    p.getOutputStream().write('q');
-	    p.getOutputStream().flush();
-	    p.getOutputStream().close();
 	    if(!p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS))
 		p.destroy();
 	} catch(Exception e) {
@@ -349,7 +408,7 @@ public class AutoRun {
 	    return;
 	Path dir = Paths.get(base() + ".frames");
 	Thread t = new HackThread(() -> {
-		try(Writer ev = Files.newBufferedWriter(Paths.get(base() + ".events.txt"))) {
+		try {
 		    Files.createDirectories(dir);
 		    BotManager m = BotManager.get(g);
 		    long last = 0;
@@ -362,10 +421,8 @@ public class AutoRun {
 			    act = act.replaceFirst(" \\(\\d+s ago\\)$", "");
 			long now = System.currentTimeMillis();
 			boolean changed = (act != null) && !act.equals(lastact);
-			if(changed) {
-			    ev.write((now - recstart) + "\t" + act.replace('\t', ' ').replace('\n', ' ') + "\n");
-			    ev.flush();
-			}
+			if(changed)
+			    event(act);
 			if(!changed && (now - last < FRAMEEVERY * 1000))
 			    continue;
 			lastact = (act != null) ? act : lastact;

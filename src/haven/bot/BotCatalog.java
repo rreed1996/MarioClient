@@ -89,6 +89,8 @@ public class BotCatalog {
 		      "bot-harvest", "harvest field=AREA storage=AREA", null, false),
 	    new Entry("goto", "travel", "Go to", "Travels to a saved place or area over the recorded routes.",
 		      "bot-goto", "goto to=PLACE", null, false),
+	    new Entry("walktest", "travel", "Walk test", "Walks about 10 tiles away and back to where it started: a short run to test scheduled runs and their recordings.",
+		      "bot-goto", "walktest", null, false),
 	    new Entry("scenarios", "tools", "Scenarios", "Named lists of bot steps run in order; edit and run them here.",
 		      "bot-scenario", null, m -> ScenarioWindow.open(m), false),
 	    new Entry("calibrate", "tools", "Calibrate", "Re-learns how full and empty piles and containers look (after a game update).",
