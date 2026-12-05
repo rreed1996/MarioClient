@@ -113,7 +113,7 @@ public class FetchBot extends Bot {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
-	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id)));
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id)).and(ctx::usable));
 	    Gob c = ctx.nearest(cands);
 	    if(c == null)
 		return;
@@ -173,7 +173,7 @@ public class FetchBot extends Bot {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
-	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(Stockpiles.PILES)).and(g -> !done.contains(g.id)));
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(Stockpiles.PILES)).and(g -> !done.contains(g.id)).and(ctx::usable));
 	    Gob p = ctx.nearest(cands);
 	    if(p == null)
 		return;

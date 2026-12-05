@@ -99,8 +99,28 @@ public class BotContext {
 	return(a);
     }
 
+    /*
+     * Test bots (pathtest, piletest, conttest; owner 2026-12-05): another
+     * approach to try in place of the usual one, and objects to pass over
+     * (piles buried in a block). Null, the default: the usual behaviour.
+     */
+    public BiPredicate<Gob, Double> approacher = null;
+    public Predicate<Gob> unreachable = null;
+
+    /** False for objects the test bots' unreachable test passes over. */
+    public boolean usable(Gob g) {
+	return((unreachable == null) || !unreachable.test(g));
+    }
+
     /** Walks next to a gob with the pathfinder (the gob itself is not an obstacle). */
     public boolean approach(Gob g, double tol) {
+	if(approacher != null)
+	    return(approacher.test(g, tol));
+	return(stdapproach(g, tol));
+    }
+
+    /** The usual approach, whatever approacher says. */
+    public boolean stdapproach(Gob g, double tol) {
 	/* Objects with a footprint: from a side when one is within tol (owner, see reach). */
 	if(!Pathfinder.grounditem(GobView.resname(g)) && (radius(g) > 0) && viaside(g, tol))
 	    return(true);
@@ -181,6 +201,13 @@ public class BotContext {
      * owner's feeding run got stuck over and over).
      */
     public boolean reach(Gob g) {
+	if(approacher != null)
+	    return(approacher.test(g, Double.MAX_VALUE));
+	return(stdreach(g));
+    }
+
+    /** The usual reach, whatever approacher says. */
+    public boolean stdreach(Gob g) {
 	/* From a side, at any distance (owner: approach from a side, not the middle; see viaside). */
 	if(viaside(g, Double.MAX_VALUE))
 	    return(true);

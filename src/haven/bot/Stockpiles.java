@@ -208,7 +208,7 @@ public class Stockpiles {
 	    }
 	    /* Piles that look full (calibrated, see FullLooks) are skipped without
 	     * walking over; after a game update, run the calibrate bot. */
-	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !FullLooks.looksfull(g)));
+	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !FullLooks.looksfull(g)).and(ctx::usable));
 	    Gob p = ctx.nearest(piles);
 	    if(p != null) {
 		if(!fill(p, todo))

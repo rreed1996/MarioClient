@@ -269,9 +269,32 @@ public class RowApproach {
 	    }
 	}
 	res.tries++;
-	res.ok = ctx.reach(g);
+	res.ok = ctx.stdreach(g);
 	res.how += "fallback to the old approach";
 	return(res);
+    }
+
+    /*
+     * Owner (2026-12-05): piles are packed tightly, some in the middle of 8
+     * others, and the game only starts an interaction once the character
+     * touches the object, so a pile with no side to stand at can't be used
+     * until a neighbour is emptied and disappears. Such a pile is passed
+     * over at once (never dug out: owner can't think of a case needing a
+     * particular buried pile); taking nearest-first among the rest then
+     * works from the outside in, each emptied pile uncovering the next.
+     */
+    public static boolean buried(BotContext ctx, Gob g) {
+	for(Side s : sides(ctx, g)) {
+	    if(s.room > ROOM)
+		return(false);
+	}
+	return(true);
+    }
+
+    /** RowApproach.reach with the same kind of objects around g as the row. */
+    public static Result approach(BotContext ctx, Gob g) {
+	List<Gob> kin = ctx.gobs(x -> (x.rc.dist(g.rc) < 60) && samekind(x, g));
+	return(reach(ctx, g, kin));
     }
 
     static String name(int k) {

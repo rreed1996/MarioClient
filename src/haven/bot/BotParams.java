@@ -124,6 +124,20 @@ public class BotParams {
 		   "new", "old", "both"),
 	    choice("order", "Order", "rows", "Rows: each line of containers end to end. Nearest: nearest first, each time from the last one", "rows", "nearest"),
 	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
+	bot("piletest", "Stockpile testing", "Takes an item out of the stockpiles in the Stockpile testing areas and puts it all back, timing both, to improve how bots use piles.",
+	    text("item", "Item", "", true, "Part of the item's name, e.g. straw"),
+	    number("count", "How many", "", false, "Empty: as many as fit"),
+	    area("area", "Area", "piletest", false, "Empty: every area with the Stockpile testing role"),
+	    choice("approach", "Approach", "new", "New: rows, real footprints, buried piles passed over (taking from the outside in). Old: what the other bots use now. Both: old then new from the same start",
+		   "new", "old", "both"),
+	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
+	bot("conttest", "Container testing", "Takes an item out of the cabinets and chests in the Container testing areas and puts it all back, timing both, to improve how bots use containers.",
+	    text("item", "Item", "", true, "Part of the item's name"),
+	    number("count", "How many", "", false, "Empty: as many as fit"),
+	    area("area", "Area", "conttest", false, "Empty: every area with the Container testing role"),
+	    choice("approach", "Approach", "new", "New: rows, the side that worked for the row, real footprints. Old: what the other bots use now. Both: old then new from the same start",
+		   "new", "old", "both"),
+	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
 	bot("calibrate", "Calibrate", "Re-learns how full and empty piles and containers look.",
 	    yesno("reset", "Start over", "yes", "Forget what was learned first"),
 	    yesno("quick", "Quick", "no", "Open one of each kind and look instead of all"),

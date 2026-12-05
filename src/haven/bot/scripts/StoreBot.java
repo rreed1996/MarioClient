@@ -82,7 +82,7 @@ public class StoreBot extends Bot {
 		if(lf > 0)
 		    ctx.note("Skipping %d container(s) that look full without opening them", lf);
 	    }
-	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id) && !FullLooks.looksfull(g)));
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(conts)).and(g -> !full.contains(g.id) && !FullLooks.looksfull(g)).and(ctx::usable));
 	    Gob c = ctx.nearest(cands);
 	    if(c == null)
 		return(todo.size());
