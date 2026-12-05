@@ -99,7 +99,33 @@ public class FarmBot extends Bot {
 	Map<String, double[]> hq = new TreeMap<>();
 	final Crops.Crop fc = crop;
 	final String fh = hmode;
-	while(true) {
+	/*
+	 * Owner (2026-12-04): "Only harvest when the whole field is ripe"
+	 * (default on): any of the crop's plants in the field not ripe yet,
+	 * no harvest this time. Except a harvest a run left half done (the
+	 * field's mark from starting a harvest is still there): finish it.
+	 */
+	boolean harvestok = true;
+	if(!arg(args, "whole", "yes").toLowerCase().startsWith("n")) {
+	    final Area wt = tiles;
+	    List<Gob> plants = ctx.gobs(BotContext.inarea(wt).and(g -> fc.gob().equals(BotContext.resname(g))));
+	    int ripen = 0;
+	    for(Gob g : plants) {
+		if(harvestable(fc, fh, CropMarker.stage(g)))
+		    ripen++;
+	    }
+	    if((ripen > 0) && (ripen < plants.size())) {
+		if(unfinished(area)) {
+		    ctx.log("Farm: %d of %d plants ripe in %s, but a harvest here was left half done: finishing it", ripen, plants.size(), area.name);
+		} else {
+		    ctx.log("Farm: %d of %d plants ripe in %s; waiting until all are ripe (Only harvest when the whole field is ripe)", ripen, plants.size(), area.name);
+		    harvestok = false;
+		}
+	    }
+	}
+	if(harvestok)
+	    unfinished(area, true);
+	while(harvestok) {
 	    ctx.check();
 	    final Area ft = tiles;
 	    List<Gob> ripe = ctx.gobs(BotContext.inarea(ft).and(g -> fc.gob().equals(BotContext.resname(g)))
@@ -378,9 +404,27 @@ public class FarmBot extends Bot {
 		h = hq.get(nm);
 	}
 	Notify.info("%s", summary(crop.title, h, harvested, pq, planted));
+	/* The whole job is done: no half-done harvest left here. */
+	unfinished(area, false);
     }
 
     /** Is a plant at this stage to be harvested? Multi-stage: per the setting (seeds, produce or any). */
+    /* Fields whose harvest was started and not yet finished (farmunfinished.txt, area ids; this computer). */
+    private static final String UNFINISHED = "farmunfinished.txt";
+
+    static boolean unfinished(Areas.Area a) {
+	return(Store.read(UNFINISHED).contains(Integer.toString(a.id)));
+    }
+
+    static void unfinished(Areas.Area a, boolean on) {
+	List<String> l = new ArrayList<>(Store.read(UNFINISHED));
+	String id = Integer.toString(a.id);
+	l.remove(id);
+	if(on)
+	    l.add(id);
+	Store.write(UNFINISHED, l);
+    }
+
     private static boolean harvestable(Crops.Crop c, String mode, int stage) {
 	if(!c.group.equals(Crops.MULTI))
 	    return(stage >= c.stage);
