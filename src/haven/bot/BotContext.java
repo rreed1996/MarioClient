@@ -1195,6 +1195,9 @@ public class BotContext {
      */
     private Coord2d lastside = null;
 
+    /** For other approach logic (RowApproach): the spot to step back to after closewindow. */
+    public void setside(Coord2d s) {lastside = s;}
+
     public void backout() {
 	Coord2d s = lastside, me = mypos();
 	lastside = null;

@@ -91,6 +91,8 @@ public class BotCatalog {
 		      "bot-goto", "goto to=PLACE", null, false),
 	    new Entry("walktest", "travel", "Walk test", "Walks about 10 tiles away and back to where it started: a short run to test scheduled runs and their recordings.",
 		      "bot-goto", "walktest", null, false),
+	    new Entry("pathtest", "tools", "Pathing test", "Opens every container in the areas with the Pathing testing role one after another and times each one (walking there, opening it), with a total. Approach new, old or both to compare; order by rows or nearest first. Results in the bot log and #information. Right-click for its settings.",
+		      "bot-goto", "pathtest", null, false),
 	    new Entry("scenarios", "tools", "Scenarios", "Named lists of bot steps run in order; edit and run them here.",
 		      "bot-scenario", null, m -> ScenarioWindow.open(m), false),
 	    new Entry("calibrate", "tools", "Calibrate", "Re-learns how full and empty piles and containers look (after a game update).",

@@ -118,6 +118,12 @@ public class BotParams {
 	    text("to", "Place or area", "", true, "Name of a saved place or area"));
 	bot("walktest", "Walk test", "Walks about that many tiles away and back to where it started (to test scheduled runs and recordings).",
 	    number("tiles", "Tiles", "10", false, "How far to walk before coming back (1-50)"));
+	bot("pathtest", "Pathing test", "Opens every container in the Pathing testing areas one after another and times each (walking there, opening), to tune how bots approach objects in rows.",
+	    area("area", "Area", "pathtest", false, "Empty: every area with the Pathing testing role"),
+	    choice("approach", "Approach", "new", "New: rows, the side that worked for the row, row order, real footprints. Old: what the other bots use now. Both: old (nearest first) then new, from the same start, to compare",
+		   "new", "old", "both"),
+	    choice("order", "Order", "rows", "Rows: each line of containers end to end. Nearest: nearest first, each time from the last one", "rows", "nearest"),
+	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
 	bot("calibrate", "Calibrate", "Re-learns how full and empty piles and containers look.",
 	    yesno("reset", "Start over", "yes", "Forget what was learned first"),
 	    yesno("quick", "Quick", "no", "Open one of each kind and look instead of all"),
