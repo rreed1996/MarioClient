@@ -46,6 +46,9 @@ public class FeedBot extends Bot {
     }
 
     private long troughid;
+    /* For the #information line (owner): the cisterns as first read this run, and what got filled. */
+    private List<Swill.Cistern> firstread = null;
+    private int fedtroughs = 0, fedcoops = 0, fedbins = 0, wateredcoops = 0;
     /** Troughs and coops read as full this run, and the areas that still needed swill last round (null: first round). */
     private final Set<Long> full = new HashSet<>();
     private Set<Integer> needed = null;
@@ -165,6 +168,28 @@ public class FeedBot extends Bot {
 	    /* Water for the chicken coops, from the Water source area (owner). */
 	    if(water)
 		water(ctx, consumers);
+
+	    /* Owner: what the feeding used and what the cisterns hold now, in #information. */
+	    try {
+		List<Swill.Cistern> now = Swill.survey(ctx, ctx.arrive(sa));
+		double end = 0, start = 0;
+		List<String> each = new ArrayList<>();
+		for(Swill.Cistern c : now) {
+		    end += c.litres;
+		    each.add(c.toString());
+		}
+		if(firstread != null) {
+		    for(Swill.Cistern c : firstread)
+			start += c.litres;
+		}
+		String done = String.format("%d trough(s), %d coop(s) filled%s%s", fedtroughs, fedcoops,
+					   (fedbins > 0) ? String.format(", %d compost bin(s)", fedbins) : "",
+					   (wateredcoops > 0) ? String.format("; %d coop(s) watered", wateredcoops) : "");
+		String used = (firstread == null) ? ("no swill needed (" + done + ")") : String.format("%.0f l of swill used (%s)", Math.max(0, start - end), done);
+		Notify.info("Feed: %s; cisterns now %.0f l (%s)", used, end, String.join(", ", each));
+	    } catch(RuntimeException e) {
+		ctx.log("Feed: couldn't read the cisterns for the summary (%s)", e.getMessage());
+	    }
 	} finally {
 	    /* Never leave the trough on the character's head. */
 	    Gob t = trough(ctx);
@@ -519,6 +544,7 @@ public class FeedBot extends Bot {
 		    }
 		    if(coopwatered(g)) {
 			t.need = 0;
+			wateredcoops++;
 			ctx.note("Watered the chicken coop at %s; it reads water full (marker %d)", g.rc, BotContext.marker(g));
 		    } else if(!watery(b)) {
 			ctx.note("Watered the chicken coop at %s; the barrel is empty now, going back to the well", g.rc);
@@ -582,8 +608,11 @@ public class FeedBot extends Bot {
     /** Litres in all the Swill area's cisterns. */
     private double stored(BotContext ctx) {
 	Area st = ctx.arrive(sa);
+	List<Swill.Cistern> cs0 = Swill.survey(ctx, st);
+	if(firstread == null)
+	    firstread = cs0;
 	double n = 0;
-	for(Swill.Cistern c : Swill.survey(ctx, st))
+	for(Swill.Cistern c : cs0)
 	    n += c.litres;
 	return(n);
     }
@@ -609,7 +638,10 @@ public class FeedBot extends Bot {
 		throw(new IllegalStateException("Couldn't lift the trough"));
 	} else {
 	    Swill.Cistern from = null;
-	    for(Swill.Cistern c : Swill.survey(ctx, st)) {
+	    List<Swill.Cistern> cs0 = Swill.survey(ctx, st);
+	    if(firstread == null)
+		firstread = cs0;
+	    for(Swill.Cistern c : cs0) {
 		if((c.litres >= 1) && ((from == null) || (c.q < from.q)))
 		    from = c;
 	    }
@@ -694,6 +726,7 @@ public class FeedBot extends Bot {
 		    carried = empty ? 0 : Math.max(carried - x, 1);
 		    t.need = 0;
 		    full.add(t.id);
+		    fedtroughs++;
 		    ctx.note("Poured into the trough at %s; it reads full (marker %d)", g.rc, Swill.TROUGHFULL);
 		} else if(empty) {
 		    carried = 0;
@@ -739,6 +772,7 @@ public class FeedBot extends Bot {
 		    full.add(t.id);
 		    if(!dry)
 			carried = Math.max(carried, 1);
+		    fedcoops++;
 		    ctx.note("Poured into the chicken coop at %s; it reads fodder full (marker %d)", g.rc, BotContext.marker(g));
 		} else if(dry) {
 		    carried = 0;
@@ -753,6 +787,8 @@ public class FeedBot extends Bot {
 	    if(bins || t.coop) {
 		t.need = 0;
 		poured.add(t.id);
+		if(bins)
+		    fedbins++;
 	    } else {
 		double x = Math.min(carried, t.need);
 		carried -= x;
