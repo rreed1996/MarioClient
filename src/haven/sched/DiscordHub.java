@@ -432,29 +432,60 @@ public class DiscordHub {
 	}
 	forget(Collections.singleton(tid));
 	if(everything && (run != null)) {
-	    Path runs = SchedData.dir().resolve("runs");
-	    String base = run.replaceFirst("\\.txt$", "");
 	    try {
-		Files.deleteIfExists(runs.resolve(base + ".mp4"));
-		Files.deleteIfExists(runs.resolve(base + ".discord.mp4"));
-		Files.deleteIfExists(runs.resolve(base + ".mkv"));
-		Files.deleteIfExists(runs.resolve(base + ".clip.mp4"));
-		Files.deleteIfExists(runs.resolve(base + ".events.txt"));
-		Files.deleteIfExists(runs.resolve(base + ".rec-log.txt"));
-		Files.deleteIfExists(runs.resolve(base + ".comments.txt"));
-		Path fr = runs.resolve(base + ".frames");
-		if(Files.isDirectory(fr)) {
-		    try(DirectoryStream<Path> ds = Files.newDirectoryStream(fr)) {
-			for(Path p : ds)
-			    Files.deleteIfExists(p);
-		    }
-		    Files.deleteIfExists(fr);
-		}
+		delfiles(run.replaceFirst("[.]txt$", ""));
 	    } catch(Exception e) {
 		return("deleted from Discord, but not all files on the PC: " + e.getMessage());
 	    }
 	}
 	return(null);
+    }
+
+    /** A run's recording files on this PC (the run log and screenshot stay); true if there were any. */
+    private static boolean delfiles(String base) throws java.io.IOException {
+	Path runs = SchedData.dir().resolve("runs");
+	boolean any = false;
+	for(String ext : new String[] {".mp4", ".discord.mp4", ".mkv", ".clip.mp4", ".events.txt", ".rec-log.txt", ".comments.txt"})
+	    any |= Files.deleteIfExists(runs.resolve(base + ext));
+	Path fr = runs.resolve(base + ".frames");
+	if(Files.isDirectory(fr)) {
+	    try(DirectoryStream<Path> ds = Files.newDirectoryStream(fr)) {
+		for(Path p : ds)
+		    Files.deleteIfExists(p);
+	    }
+	    Files.deleteIfExists(fr);
+	    any = true;
+	}
+	return(any);
+    }
+
+    /*
+     * Recordings left on the PC with no thread in Discord any more (owner:
+     * threads deleted before !delete also removed the files), started
+     * before `before`; returns how many runs were cleaned.
+     */
+    private static int delorphans(long before) {
+	Set<String> threaded = new HashSet<>();
+	for(String[] v : videos())
+	    threaded.add(v[1].replaceFirst("[.]txt$", ""));
+	Set<String> bases = new TreeSet<>();
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(SchedData.dir().resolve("runs"), "run-*")) {
+	    for(Path p : ds) {
+		java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(run-([0-9]+))[.](mkv|mp4|discord[.]mp4|clip[.]mp4|events[.]txt|rec-log[.]txt|comments[.]txt|frames)$").matcher(p.getFileName().toString());
+		if(m.matches() && !threaded.contains(m.group(1)) && (Long.parseLong(m.group(2)) < before))
+		    bases.add(m.group(1));
+	    }
+	} catch(Exception e) {
+	}
+	int n = 0;
+	for(String b : bases) {
+	    try {
+		if(delfiles(b))
+		    n++;
+	    } catch(Exception e) {
+	    }
+	}
+	return(n);
     }
 
     /** The run file a video thread belongs to, or null. */
@@ -652,7 +683,7 @@ public class DiscordHub {
 	{"run", "!run N", "Runs schedule N now (if nothing else is running)."},
 	{"stop", "!stop", "Stops the bot that is running now; the run ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
-	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's video files, frames and comments for those runs (the run log and screenshot stay). Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
+	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for a running run to end. A failed build changes nothing and says why."},
 	{"version", "!version", "Which build is in use (its last change)."},
@@ -920,16 +951,23 @@ public class DiscordHub {
 	    Collections.reverse(vs);
 	    boolean everything = rest.toLowerCase().contains("everything");
 	    String spec = rest.toLowerCase().replace("everything", "").trim();
+	    /* Owner: "!delvideo everything" alone means all of them. */
+	    if(spec.isEmpty() && everything)
+		spec = "all";
 	    List<String[]> pick = new ArrayList<>();
+	    /* With everything, all / older N also clean recordings whose thread is already gone. */
+	    long orphansbefore = -1;
 	    if(spec.startsWith("older")) {
 		double days = Double.parseDouble(spec.substring(5).replaceAll("[^0-9.]", ""));
 		long before = System.currentTimeMillis() - (long)(days * 86400000);
+		orphansbefore = before;
 		for(String[] v : vs) {
 		    if(!v[2].isEmpty() && (Long.parseLong(v[2]) < before))
 			pick.add(v);
 		}
 	    } else if(spec.equals("all")) {
 		pick.addAll(vs);
+		orphansbefore = Long.MAX_VALUE;
 	    } else {
 		for(String part : spec.split("[,\\s]+")) {
 		    if(part.isEmpty())
@@ -943,6 +981,10 @@ public class DiscordHub {
 		    }
 		}
 	    }
+	    /* A run going on right now keeps its files. */
+	    int orphans = (everything && (orphansbefore >= 0)) ? delorphans((app.running() != null) ? Math.min(orphansbefore, System.currentTimeMillis() - (app.running().limit + 15) * 60000L) : orphansbefore) : 0;
+	    if(pick.isEmpty() && (orphans > 0))
+		return(String.format("Deleted the recordings of %d run(s) on the PC whose threads were already gone (their logs and screenshots stay).", orphans));
 	    if(pick.isEmpty())
 		return("Nothing to delete. Use: `!delvideo N`, `!delvideo 2-5`, `!delvideo older 7`, `!delvideo all`; add `everything` to delete the PC's copies too.");
 	    int ok = 0;
@@ -955,6 +997,7 @@ public class DiscordHub {
 		    bad.add(v[3] + ": " + why);
 	    }
 	    return(String.format("Deleted %d video(s) from Discord%s.", ok, everything ? " and their files on the PC" : " (the PC keeps its copies and frames)")
+		   + ((orphans > 0) ? String.format("\nAlso deleted the recordings of %d run(s) whose threads were already gone.", orphans) : "")
 		   + (bad.isEmpty() ? "" : "\nNot deleted:\n" + String.join("\n", bad)));
 	}
 	case "update": {

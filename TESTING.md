@@ -258,6 +258,7 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [x] (2026-12-04, scheduled) Walk test: walks about 10 tiles (east, else another way) and back to where it started; "Walk test: walked 10 tiles east and back".
 - [ ] Scheduled runs start zoomed out. Zoom where you like, Options > Custom settings > Bots > "Use this zoom for scheduled runs" ("Scheduled runs will start at this zoom."): the next run starts at that zoom.
 - [ ] `!videos` lists the run videos with links. `!delvideo 2` removes that video and its thread from Discord (the PC keeps the files); `!delvideo older 7` removes those older than a week; `!delvideo 1 everything` also deletes its mp4s, frames and comments on the PC. `!delete` typed inside a run's thread deletes that thread and the recording on the PC (log and screenshot stay).
+- [ ] `!delvideo everything`: deletes every run thread in #run-videos and the recordings on the PC, also those whose threads were deleted earlier ("Also deleted the recordings of N run(s) whose threads were already gone"); the run logs and screenshots stay.
 - [ ] `/login` (in the server or a DM with the bot): a form asks for the game user name and password; after sending, "thinking…", then (only you see it) "✅ Added account X; characters: A, B". The account shows in the Scheduler's Accounts tab and in `!accounts`; `!add A | …` works with it. A wrong password: "❌ Couldn't log in as X: the login was refused …". Nothing of the password shows in the chat.
 
 ## Shared setup (Supabase)
