@@ -294,7 +294,7 @@ public class Swill {
 	    lq[1] = ctx.quality(w);
 	/* What it holds and how it looks, for the learned looks (unless its look changed meanwhile). */
 	if(mk == BotContext.marker(trough))
-	    learnlevel(trough, mk, Math.min(1, lq[0] / (TROUGHFULL_L - 0.5)));
+	    learnlevel(trough, mk, (lq[0] >= TROUGHFULL_L - 0.05) ? 1 : (lq[0] / TROUGHFULL_L));
 	ctx.closewindow(w);
 	ctx.sleep(300);
 	return(lq);

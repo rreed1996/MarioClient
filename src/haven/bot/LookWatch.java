@@ -30,8 +30,9 @@ import java.util.*;
  *    alert, with how to put it right.
  *
  * Which object a window belongs to: the one clicked last (Ledger.clicked),
- * within 8 seconds before the window opened and within reach. Bots' own
- * clicks count too, so they teach the same way. Switch: Custom settings >
+ * within 8 seconds before the window opened and within reach. Only while
+ * no bot job runs: bots record what they open themselves (one opening, one
+ * sighting). Switch: Custom settings >
  * Bots (pref mc-lookwatch, on by default). Called from BotManager.tick.
  */
 public class LookWatch {
@@ -65,7 +66,9 @@ public class LookWatch {
     private static long seenclick = 0, clickgob = -1, clickmarker = -1;
 
     static void tick(BotManager m, double dt) {
-	if(!on)
+	/* While a bot job runs it records what it opens itself; counting its
+	 * windows here too made one opening two sightings. */
+	if(!on || m.running())
 	    return;
 	t += dt;
 	try {
@@ -149,7 +152,8 @@ public class LookWatch {
     private static String byamount(double have, double fullat) {
 	if(have < 0)
 	    return(null);
-	if(have >= fullat - 0.5)
+	/* Full means full: a trough at 199.6 of 200 l still has room (and looks it). */
+	if(have >= fullat - 0.05)
 	    return("full");
 	return((have <= 0.001) ? "empty" : "room");
     }
