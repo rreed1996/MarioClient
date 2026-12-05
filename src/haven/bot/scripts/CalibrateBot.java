@@ -287,6 +287,10 @@ public class CalibrateBot extends Bot {
 		int free = ctx.freeslots(inv);
 		ctx.closewindow(inv);
 		ctx.sleep(600);
+		if(!full && !putin.isEmpty()) {
+		    /* Partly filled so far: that look is needed too (owner: full, partly full and empty must all be known). */
+		    FullLooks.learnpart(res, BotContext.marker(t));
+		}
 		if(full) {
 		    long mk = BotContext.marker(t);
 		    FullLooks.learnfull(res, mk);
@@ -434,7 +438,7 @@ public class CalibrateBot extends Bot {
 	else if(none)
 	    FullLooks.learnempty(res, mk);
 	else
-	    FullLooks.learnroom(res, mk);
+	    FullLooks.learnpart(res, mk);
 	ctx.log("Calibrate: %s, look %d: %s", nm, mk, (free == 0) ? "completely full" : none ? "completely empty" : ("partly full, " + free + " free square(s)"));
 	return((free == 0) ? 2 : none ? 0 : 1);
     }

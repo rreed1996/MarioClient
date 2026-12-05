@@ -510,9 +510,11 @@ public class SelfTestBot extends Bot {
 	String k = FullLooks.known(res, mk);
 	if(k == null)
 	    throw(new Fail("opening the " + res + " (look " + mk + ", " + shows + ") taught nothing"));
-	if(shows.equals("full") != k.equals("full"))
-	    return("the container is " + shows + " and its look " + mk + " is kept as \"" + k + "\": this look has been seen both full and with room, so bots always open this kind");
-	return("the container is " + shows + "; its look " + mk + " is now known as \"" + k + "\"" + (FullLooks.calibrated(res) ? "; the kind is calibrated" : "; the kind is not calibrated yet (needs one seen empty and one seen full)"));
+	String want = shows.equals("room") ? "part" : shows;
+	if(!k.contains(want))
+	    throw(new Fail("the container is " + shows + " but its look " + mk + " is kept as \"" + k + "\""));
+	return("the container is " + shows + "; its look " + mk + " is kept as \"" + k + "\"" + (k.contains("+") ? " (seen in more than one state: always opened)" : "")
+	       + (FullLooks.calibrated(res) ? "; the kind is calibrated" : "; the kind is not calibrated yet (needs a full, a partly full and an empty one seen)"));
     }
 
     /* A curiosity in inv: {name, study time in game seconds}, or null. */

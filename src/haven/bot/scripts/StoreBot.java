@@ -106,7 +106,8 @@ public class StoreBot extends Bot {
 	    waitloaded(ctx, inv);
 	    /* Completely empty: its look is the "empty" one (needed, with a
 	     * full one, for this kind to count as calibrated). */
-	    if(ctx.items(inv).isEmpty())
+	    boolean wasempty = ctx.items(inv).isEmpty();
+	    if(wasempty)
 		FullLooks.learnempty(rn, mk);
 	    /* Loaded: no free squares means full, no need to try an item. */
 	    if(ctx.freeslots(inv) == 0) {
@@ -131,7 +132,8 @@ public class StoreBot extends Bot {
 	    }
 	    if(first == null) {
 		full.add(c.id);
-		FullLooks.learnroom(rn, mk);
+		if(!wasempty)
+		    FullLooks.learnpart(rn, mk);
 		ctx.log("The container at %s has %d free square(s), but none of our items fits there; trying the next one", c.rc, ctx.freeslots(inv));
 		ctx.closewindow(inv);
 		ctx.sleep(200);
@@ -151,7 +153,8 @@ public class StoreBot extends Bot {
 		ctx.sleep(200);
 		continue;
 	    }
-	    FullLooks.learnroom(rn, mk);
+	    if(!wasempty)
+		FullLooks.learnpart(rn, mk);
 	    FullLooks.sawroom(c);
 	    if(order == null) {
 		/* Bulk: Shift+Ctrl-click one item per kind, which moves all of

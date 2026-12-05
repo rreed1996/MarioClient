@@ -113,7 +113,8 @@ public class FetchBot extends Bot {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
-	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id)).and(ctx::usable));
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id)).and(ctx::usable)
+					.and(g -> !FullLooks.looksempty(g)));	/* confirmed empty by its look: not opened */
 	    Gob c = ctx.nearest(cands);
 	    if(c == null)
 		return;

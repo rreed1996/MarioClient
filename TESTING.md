@@ -356,3 +356,9 @@ Custom settings > Bots > "Learn them from what I open" (on by default). What it 
 - [ ] Stockpiles: opening a pile at x/x teaches "full"; a pile with room "has room"; a one-item pile "empty".
 - [ ] Trough, cistern, compost bin, chicken coop: opening one teaches its look the same way; nothing else is said while the looks agree with the game facts (full trough 7, full bin 31, coop flags 2 and 1). If one disagrees, the bot log and a Discord alert say so with the `!fact` line.
 - [ ] With the switch off, opening things teaches nothing.
+
+## Skipping by look only when confirmed (2026-12-05)
+- [ ] `calibrate` (or its report in the bot log) lists each kind with its empty, partly full and full looks and says which can be skipped; metal cabinets and straw and flax fibre piles are still calibrated after the update; trash piles say "still to be seen: a partly full one".
+- [ ] A new kind (e.g. crates) with only a full one seen: `deposit` still opens every crate. After an empty and a partly full crate have been opened too (by hand or by a bot), full crates are passed over unopened ("N look full" in the log).
+- [ ] A kind whose full and partly full looks are the same: every one is opened each run, a full one is found full from its window and the next is tried; nothing is stored wrongly.
+- [ ] Taking out (`fetch`, replanting from storage, `swill`): containers of a calibrated kind that look empty are not opened; partly full and full ones are; with a kind not calibrated all are opened as before.

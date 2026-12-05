@@ -151,7 +151,7 @@ public class BulkSource {
 	haven.Area tiles = ctx.arrive(a);
 	Predicate<WItem> want = w -> item.equals(BotContext.itemname(w));
 	Reading r = new Reading();
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;

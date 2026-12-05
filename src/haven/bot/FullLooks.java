@@ -4,37 +4,40 @@ import haven.*;
 import java.util.*;
 
 /**
- * Which piles and containers can be told full from the outside, by their
- * "marker" (BotContext.marker: the sprite data number that also changes
- * their look). No guesses (owner): everything is learned by opening them.
+ * Which piles and containers can be told full, or empty, from the outside,
+ * by their "marker" (BotContext.marker: the sprite data number that also
+ * changes their look). No guesses (owner): everything is learned by opening
+ * them: by the bots, and by the player's own opening (LookWatch).
  *
- * Owner's rule: a kind is calibrated only when the bot has seen a
- * completely empty one and a completely full one, and the two looks
- * differ. Only then are its full looks trusted to skip one unopened.
- *  - full: a pile at x/x; a container with no free squares (or one that
- *    took nothing);
+ * What is kept, per kind (resource) and look: every state that look has
+ * been seen in:
+ *  - full: a pile at x/x; a container with no free squares;
+ *  - part: partly full: something in it and room left;
  *  - empty: a container with nothing in it; for piles (an empty pile
- *    disappears) the smallest there is: one the bot has just placed with
- *    only the item on the cursor;
- *  - room: any other look seen with room (empty counts as room). A look
- *    ever seen with room is never treated as full ("room wins"), so a kind
- *    whose look doesn't show fullness is never skipped.
- *  - after a game update, the calibrate bot re-learns everything.
+ *    disappears) the smallest there is: one just placed with only the held
+ *    item, or one holding a single item;
+ *  - room: "not full", from before part and empty were told apart, and
+ *    where a bot only knows it had room.
+ *
+ * Owner's rule (2026-12-05) for skipping an object unopened: only when the
+ * looks of its kind are confirmed to tell the states apart:
+ *  - as full: the kind has a look seen full, one seen partly full and one
+ *    seen empty, and this object's look has only ever been seen full;
+ *  - as empty (when taking things out): the same three are known, and this
+ *    look has only ever been seen empty.
+ * A kind missing any of the three is never skipped (a "full" look could as
+ * well be the only look it has), and a look seen in two states is never
+ * skipped: such an object is opened every time and judged by its window,
+ * so it still counts as full when it is. After a game update the calibrate
+ * bot re-learns everything.
  *
  * Shared by all characters, in ~/.haven-bot/fulllooks.txt:
- *   full|room|empty<TAB>resource<TAB>marker
+ *   full|part|empty|room<TAB>resource<TAB>marker
  *   pile<TAB>item resource<TAB>pile resource
- *
- * Piles of a kind not calibrated yet are calibrated by Stockpiles while
- * depositing (place with the held item only and open it = empty, fill
- * with Shift+Ctrl and open it again, full only at x/x); the calibrate bot
- * re-checks every pile and container in the storage areas.
  */
 public class FullLooks {
     private static final String FILE = "fulllooks.txt";
-    private static final Set<String> full = new HashSet<>(), room = new HashSet<>(), empty = new HashSet<>();
-    /* Looks seen this client run (by opening an object that had it). */
-    private static final Set<String> seen = new HashSet<>();
+    private static final Set<String> full = new HashSet<>(), part = new HashSet<>(), empty = new HashSet<>(), room = new HashSet<>();
     /* Item resource -> the pile object it makes. */
     private static final Map<String, String> piles = new HashMap<>();
     private static boolean loaded = false;
@@ -43,6 +46,8 @@ public class FullLooks {
 	if(loaded)
 	    return;
 	loaded = true;
+	Set<String> oldroom = new HashSet<>();
+	boolean haspart = false;
 	for(String ln : Store.read(FILE)) {
 	    String[] p = ln.split("\t");
 	    if(p.length < 3)
@@ -50,25 +55,39 @@ public class FullLooks {
 	    String k = p[1] + "\t" + p[2];
 	    if(p[0].equals("full"))
 		full.add(k);
-	    else if(p[0].equals("room"))
-		room.add(k);
+	    else if(p[0].equals("part")) {
+		part.add(k);
+		haspart = true;
+	    } else if(p[0].equals("room"))
+		oldroom.add(k);
 	    else if(p[0].equals("empty"))
 		empty.add(k);
 	    else if(p[0].equals("pile"))
 		piles.put(p[1], p[2]);
 	}
-	room.addAll(empty);
-	full.removeAll(room);
+	/* A file from before "part": its room looks that were not also empty
+	 * ones were seen with something in them (empty ones were always noted
+	 * as empty first), so they are partly-full looks. */
+	if(!haspart) {
+	    for(String k : oldroom) {
+		if(!empty.contains(k))
+		    part.add(k);
+	    }
+	} else {
+	    room.addAll(oldroom);
+	}
     }
 
     private static synchronized void save() {
 	List<String> out = new ArrayList<>();
 	for(String k : new TreeSet<>(full))
 	    out.add("full\t" + k);
+	for(String k : new TreeSet<>(part))
+	    out.add("part\t" + k);
 	for(String k : new TreeSet<>(empty))
 	    out.add("empty\t" + k);
 	for(String k : new TreeSet<>(room)) {
-	    if(!empty.contains(k))
+	    if(!part.contains(k) && !empty.contains(k))
 		out.add("room\t" + k);
 	}
 	for(Map.Entry<String, String> e : new TreeMap<>(piles).entrySet())
@@ -82,88 +101,112 @@ public class FullLooks {
 	return(((res == null) || (m < 0)) ? null : (res + "\t" + m));
     }
 
+    private static void learn(Set<String> set, String res, long marker) {
+	if((res == null) || (marker < 0))
+	    return;
+	load();
+	if(set.add(res + "\t" + marker))
+	    save();
+    }
+
     /** Seen completely full with this look. */
-    public static synchronized void learnfull(String res, long marker) {
-	if((res == null) || (marker < 0))
-	    return;
-	load();
-	String k = res + "\t" + marker;
-	seen.add(k);
-	if(!room.contains(k) && full.add(k))
-	    save();
+    public static synchronized void learnfull(String res, long marker) {learn(full, res, marker);}
+
+    /** Seen partly full with this look: something in it, and room left. */
+    public static synchronized void learnpart(String res, long marker) {learn(part, res, marker);}
+
+    /** Seen completely empty (piles: just placed with the held item only, or holding one item) with this look. */
+    public static synchronized void learnempty(String res, long marker) {learn(empty, res, marker);}
+
+    /** Seen with room with this look, not known whether empty or partly full. */
+    public static synchronized void learnroom(String res, long marker) {learn(room, res, marker);}
+
+    private static boolean has(Set<String> set, String res) {
+	String pre = res + "\t";
+	for(String k : set) {
+	    if(k.startsWith(pre))
+		return(true);
+	}
+	return(false);
     }
 
-    /** Seen with room with this look. */
-    public static synchronized void learnroom(String res, long marker) {
-	if((res == null) || (marker < 0))
-	    return;
-	load();
-	String k = res + "\t" + marker;
-	seen.add(k);
-	boolean ch = room.add(k);
-	ch |= full.remove(k);
-	if(ch)
-	    save();
+    /* The kind's looks are confirmed for all three states. */
+    private static boolean threeknown(String res) {
+	return(has(full, res) && has(part, res) && has(empty, res));
     }
 
-    /** Seen completely empty (piles: just placed with the held item only) with this look. */
-    public static synchronized void learnempty(String res, long marker) {
-	if((res == null) || (marker < 0))
-	    return;
-	load();
-	learnroom(res, marker);
-	if(empty.add(res + "\t" + marker))
-	    save();
+    private static boolean onlyfull(String k) {
+	return(full.contains(k) && !part.contains(k) && !empty.contains(k) && !room.contains(k));
+    }
+
+    private static boolean onlyempty(String k) {
+	return(empty.contains(k) && !part.contains(k) && !full.contains(k));
     }
 
     /**
-     * Calibrated: seen completely empty and completely full, with different
-     * looks (a look seen with room is never a full look, so they differ).
+     * Calibrated: a full, a partly full and an empty look are known for the
+     * kind, and at least one full look has never been seen in another
+     * state. Only then can a full one be skipped unopened.
      */
     public static synchronized boolean calibrated(String res) {
 	if(res == null)
 	    return(false);
 	load();
+	if(!threeknown(res))
+	    return(false);
 	String pre = res + "\t";
-	boolean f = false, e = false;
-	for(String k : full)
-	    f |= k.startsWith(pre);
-	for(String k : empty)
-	    e |= k.startsWith(pre);
-	return(f && e);
+	for(String k : full) {
+	    if(k.startsWith(pre) && onlyfull(k))
+		return(true);
+	}
+	return(false);
     }
 
-    /** What is known of this look: "full", "room", "empty" (empty implies room) or null. */
+    /** What this look has been seen as: "full", "part", "empty", "room", several joined by "+", or null. */
     public static synchronized String known(String res, long marker) {
 	if((res == null) || (marker < 0))
 	    return(null);
 	load();
 	String k = res + "\t" + marker;
-	if(empty.contains(k))
-	    return("empty");
-	if(room.contains(k))
-	    return("room");
-	if(full.contains(k))
-	    return("full");
-	return(null);
+	List<String> st = new ArrayList<>();
+	if(full.contains(k)) st.add("full");
+	if(part.contains(k)) st.add("part");
+	if(empty.contains(k)) st.add("empty");
+	if(room.contains(k) && !part.contains(k) && !empty.contains(k)) st.add("room");
+	return(st.isEmpty() ? null : String.join("+", st));
     }
 
-    /** Does g look full: its kind is calibrated and it shows a look only ever seen full? */
+    /**
+     * Can g be passed over as full without opening it? Its kind's looks
+     * are confirmed for full, partly full and empty, and its own look has
+     * only ever been seen full.
+     */
     public static synchronized boolean looksfull(Gob g) {
 	String k = key(g);
 	if(k == null)
 	    return(false);
 	load();
-	/* Seen full this session and its look unchanged since: skip it, even
-	 * before its kind is calibrated (owner: a new computer reopened the
-	 * same full cabinets on every trip). Not if that look was ever seen
-	 * with room: then the look doesn't show fullness. */
+	/* Opened and seen full this session, and its look unchanged since:
+	 * not opened again (owner: a new computer reopened the same full
+	 * cabinets on every trip), unless that look has also been seen not
+	 * full: then the look doesn't show it, and it is opened again. */
 	Long seen = seenfull.get(g.id);
-	if((seen != null) && (seen == BotContext.marker(g)) && !room.contains(k))
+	if((seen != null) && (seen == BotContext.marker(g)) && onlyfull(k))
 	    return(true);
-	if(!full.contains(k) || room.contains(k))
+	return(onlyfull(k) && threeknown(k.substring(0, k.indexOf('\t'))));
+    }
+
+    /**
+     * Can g be passed over as empty without opening it (when taking things
+     * out)? The same confirmation, and its look has only ever been seen
+     * empty.
+     */
+    public static synchronized boolean looksempty(Gob g) {
+	String k = key(g);
+	if(k == null)
 	    return(false);
-	return(calibrated(k.substring(0, k.indexOf('\t'))));
+	load();
+	return(onlyempty(k) && !room.contains(k) && threeknown(k.substring(0, k.indexOf('\t'))));
     }
 
     /* Objects opened and seen full this session: gob id -> its look then. */
@@ -199,42 +242,59 @@ public class FullLooks {
     public static synchronized void reset() {
 	load();
 	full.clear();
+	part.clear();
 	room.clear();
 	empty.clear();
-	seen.clear();
+	seenfull.clear();
 	piles.clear();
 	save();
     }
 
-    /** One line per kind: its empty, full and other looks, and whether it is calibrated. */
+    private static String looks(Set<String> set, String res) {
+	String pre = res + "\t";
+	StringBuilder b = new StringBuilder();
+	for(String k : new TreeSet<>(set)) {
+	    if(k.startsWith(pre))
+		b.append(' ').append(k.substring(pre.length()));
+	}
+	return((b.length() == 0) ? " none" : b.toString());
+    }
+
+    /** One line per kind: its empty, partly full and full looks, and whether full or empty ones can be skipped. */
     public static synchronized List<String> summary() {
 	load();
-	Map<String, String[]> kinds = new TreeMap<>();
-	for(String k : empty)
-	    kinds.computeIfAbsent(k.substring(0, k.indexOf('\t')), x -> new String[] {"", "", ""})[0] += " " + k.substring(k.indexOf('\t') + 1);
-	for(String k : full)
-	    kinds.computeIfAbsent(k.substring(0, k.indexOf('\t')), x -> new String[] {"", "", ""})[1] += " " + k.substring(k.indexOf('\t') + 1);
-	for(String k : room) {
-	    if(!empty.contains(k))
-		kinds.computeIfAbsent(k.substring(0, k.indexOf('\t')), x -> new String[] {"", "", ""})[2] += " " + k.substring(k.indexOf('\t') + 1);
+	Set<String> kinds = new TreeSet<>();
+	for(Set<String> set : Arrays.asList(full, part, empty, room)) {
+	    for(String k : set)
+		kinds.add(k.substring(0, k.indexOf('\t')));
 	}
 	List<String> out = new ArrayList<>();
-	for(Map.Entry<String, String[]> e : kinds.entrySet()) {
-	    String res = e.getKey();
-	    String[] v = e.getValue();
+	for(String res : kinds) {
+	    String pre = res + "\t";
+	    List<String> miss = new ArrayList<>();
+	    if(!has(empty, res)) miss.add("an empty one");
+	    if(!has(part, res)) miss.add("a partly full one");
+	    if(!has(full, res)) miss.add("a full one");
 	    String why;
-	    if(calibrated(res))
-		why = "calibrated";
-	    else if(v[0].isEmpty() && v[1].isEmpty())
-		why = "not calibrated: no empty and no full one seen";
-	    else if(v[0].isEmpty())
-		why = "not calibrated: no empty one seen";
-	    else if(v[1].isEmpty())
-		why = "not calibrated: no full one seen, or it looks like one with room";
-	    else
-		why = "not calibrated";
-	    out.add(String.format("%s: empty look%s, full look%s, partly full look%s: %s", res.substring(res.lastIndexOf('/') + 1),
-				  v[0].isEmpty() ? " none" : v[0], v[1].isEmpty() ? " none" : v[1], v[2].isEmpty() ? " none" : v[2], why));
+	    if(!miss.isEmpty()) {
+		why = "not calibrated: still to be seen: " + String.join(", ", miss);
+	    } else {
+		boolean f = false, e = false;
+		for(String k : full)
+		    f |= k.startsWith(pre) && onlyfull(k);
+		for(String k : empty)
+		    e |= k.startsWith(pre) && onlyempty(k) && !room.contains(k);
+		if(f && e)
+		    why = "calibrated: full ones and empty ones are told by their look";
+		else if(f)
+		    why = "calibrated for full ones; an empty one looks like a partly full one, so those are always opened";
+		else if(e)
+		    why = "a full one looks like one with room, so these are always opened when storing; empty ones are told by their look";
+		else
+		    why = "its look doesn't show how full it is: always opened";
+	    }
+	    out.add(String.format("%s: empty look%s, partly full look%s, full look%s: %s", res.substring(res.lastIndexOf('/') + 1),
+				  looks(empty, res), looks(part, res), looks(full, res), why));
 	}
 	return(out);
     }

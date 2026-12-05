@@ -109,7 +109,7 @@ public class SwillBot extends Bot {
     /** How many of the item the area holds: containers (by units), barrels (the number in their window) and stockpiles. */
     static int stock(BotContext ctx, Area tiles, Predicate<String> isit, String pat, Map<Long, List<double[]>> seen) {
 	int n = 0;
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;
@@ -289,7 +289,7 @@ public class SwillBot extends Bot {
     /** What every container in the area holds of the item: per container id, {quality, units} per item. */
     static Map<Long, List<double[]>> survey(BotContext ctx, Area tiles, Predicate<WItem> want) {
 	Map<Long, List<double[]>> seen = new HashMap<>();
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;
@@ -451,7 +451,7 @@ public class SwillBot extends Bot {
 	};
 	int sent = 0;
 	Area tiles = ctx.arrive(a);
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    for(int round = 0; round < 20; round++) {
 		ctx.check();
 		tiles = ctx.arrive(a);

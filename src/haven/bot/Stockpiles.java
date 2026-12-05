@@ -284,7 +284,7 @@ public class Stockpiles {
 		FullLooks.learnfull(prn, pmk);
 		FullLooks.sawfull(p);
 	    } else {
-		FullLooks.learnroom(prn, pmk);
+		FullLooks.learnpart(prn, pmk);
 		FullLooks.sawroom(p);
 	    }
 	}
@@ -454,7 +454,7 @@ public class Stockpiles {
 	int after = countkind(kn);
 	if(after >= before)
 	    return(false);
-	FullLooks.learnroom(prn, pmk);
+	FullLooks.learnpart(prn, pmk);
 	FullLooks.learnpile(kn, prn);
 	ctx.log("Stockpiles: put %d %s in the pile at %s (Shift+Ctrl)", before - after, shortname(kn), p.rc);
 	if(FullLooks.calibrated(prn)) {
@@ -508,7 +508,7 @@ public class Stockpiles {
 	    if(placed)
 		FullLooks.learnempty(res, mk);
 	    else
-		FullLooks.learnroom(res, mk);
+		FullLooks.learnpart(res, mk);
 	    FullLooks.sawroom(g);
 	}
 	return(new int[] {n, cap});
