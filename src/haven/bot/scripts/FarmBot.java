@@ -111,7 +111,7 @@ public class FarmBot extends Bot {
 	    if(full(ctx, got)) {
 		ctx.note("Inventory nearly full: storing the harvest");
 		tally(ctx, got, hq);
-		store(ctx, got);
+		store(ctx, got, reserve(ctx, area, items.get(multi || seedmain), multi ? crop.pertile(true) : crop.pertile));
 		tiles = ctx.arrive(area);
 		if(full(ctx, got)) {
 		    ctx.log("Farm: the inventory is still full after storing (no room in storage?); stopping the harvest");
@@ -265,7 +265,7 @@ public class FarmBot extends Bot {
 	 * it (excess quality seeds first, then fetch mode=best). */
 	if(!keep.isEmpty() && (count(ctx, keep) > 0)) {
 	    ctx.note("Storing the harvested %s, to replant with the best in storage", String.join(", ", keep));
-	    store(ctx, keep);
+	    store(ctx, keep, reserve(ctx, area, items.get(multi || seedmain), multi ? crop.pertile(true) : crop.pertile));
 	}
 	int planted = 0;
 	failed.clear();
@@ -296,7 +296,8 @@ public class FarmBot extends Bot {
 		int need = free * s.per;
 		if(!noexcess.contains(s.item) && !fromexcess(ctx, s.item, need))
 		    noexcess.add(s.item);
-		int have = count(ctx, si);
+		/* Only seeds above the Dump list cut-off count: low ones carried to replant with are used after the better ones from storage (owner). */
+		int have = countok(ctx, s.item);
 		if(have < need) {
 		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(s.item), need - have);
 		    /* Not fatal: plant what there is, or try the next item.
@@ -464,11 +465,22 @@ public class FarmBot extends Bot {
     }
 
     private static boolean plantpass(BotContext ctx, Area tiles, String item, boolean first) {
-	WItem w = null;
+	/* The best stack first (owner: seeds below the cut-off, kept to fill a
+	 * gap, go in only after the better ones), then the bigger one. */
+	WItem w = null, big = null;
 	for(WItem o : ctx.items(ctx.maininv())) {
-	    if(item.equals(BotContext.itemname(o)) && ((w == null) || (BotContext.units(o) > BotContext.units(w))))
+	    if(!item.equals(BotContext.itemname(o)))
+		continue;
+	    if((big == null) || (BotContext.units(o) > BotContext.units(big)))
+		big = o;
+	    /* A stack under a tile's worth (5 seeds) can't plant one (owner): not chosen for being best. */
+	    if(BotContext.units(o) < 5)
+		continue;
+	    if((w == null) || (BotContext.q(o) > BotContext.q(w)) || ((BotContext.q(o) == BotContext.q(w)) && (BotContext.units(o) > BotContext.units(w))))
 		w = o;
 	}
+	if(w == null)
+	    w = big;
 	if(w == null)
 	    return(false);
 	GItem one = BotContext.single(w);
@@ -927,9 +939,79 @@ public class FarmBot extends Bot {
 
     /** Stores just these items in their areas (deposit only=...). */
     static void store(BotContext ctx, Set<String> names) throws Exception {
+	store(ctx, names, 0);
+    }
+
+    /** Stores names; reserve: units of the replant item below the Dump list cut-off to keep carried (see reserve). */
+    static void store(BotContext ctx, Set<String> names, int reserve) throws Exception {
 	if(names.isEmpty())
 	    return;
-	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
+	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names) + ((reserve > 0) ? (" reserve=" + reserve) : "")))
 	    ctx.mgr().runstep(st);
+    }
+
+    /** Carried units of item not below its Dump list cut-off. */
+    static int countok(BotContext ctx, String item) {
+	DumpList dl = DumpList.get();
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(item.equals(BotContext.itemname(w)) && !dl.dumpslow(item, BotContext.q(w)))
+		n += Math.max(1, BotContext.units(w));
+	}
+	return(n);
+    }
+
+    /*
+     * Owner (2026-12-04): seeds below the Dump list cut-off are dumped only
+     * when storage holds enough better ones to replant the whole field;
+     * else the best of them are kept, enough to make up the difference,
+     * and only the rest is dumped. Returns how many to keep: the field's
+     * plowed tiles x per tile, less the better ones carried and in the bulk
+     * storage areas (their reading from the last hour, else read now). The
+     * replanting then fetches the better ones from storage first and plants
+     * the best stacks first, so the kept low ones only fill the gap; what is
+     * left of them is dumped at the end.
+     */
+    static int reserve(BotContext ctx, Areas.Area field, String item, int per) {
+	if(item == null)
+	    return(0);
+	DumpList dl = DumpList.get();
+	int low = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(item.equals(BotContext.itemname(w)) && dl.dumpslow(item, BotContext.q(w)))
+		low += Math.max(1, BotContext.units(w));
+	}
+	if(low == 0)
+	    return(0);
+	Area t = field.tiles(ctx.lc);
+	if(t == null)
+	    return(low);	/* Can't tell the field's size: keep them all. */
+	int plowed = 0;
+	for(Coord c : t) {
+	    if(ctx.plowed(c))
+		plowed++;
+	}
+	int need = (plowed * per) - countok(ctx, item);
+	if(need <= 0)
+	    return(0);
+	int avail = 0;
+	for(Areas.Area a : BulkSource.areas(ctx, item)) {
+	    BulkSource.Reading r = BulkSource.get(a, item);
+	    if((r == null) || (System.currentTimeMillis() - r.at > BulkSource.FRESH))
+		r = BulkSource.survey(ctx, a, item);
+	    if(r == null)
+		continue;
+	    for(BulkSource.Src s : r.srcs) {
+		for(double[] st : s.stacks) {
+		    if(!dl.dumpslow(item, st[0]))
+			avail += (int)st[1];
+		}
+	    }
+	}
+	int keep = Math.max(0, need - avail);
+	if(keep > 0)
+	    ctx.log("Farm: the field takes %d %s; storage has %d above the cut-off and %d are carried: keeping up to %d below the cut-off to replant with",
+		    plowed * per, short_(item), avail, countok(ctx, item), keep);
+	return(keep);
     }
 }
