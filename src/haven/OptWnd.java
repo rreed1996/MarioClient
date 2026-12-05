@@ -822,6 +822,12 @@ public class OptWnd extends Window {
 		       0, prev.pos("bl").adds(0, 4).y);
 	    prev = add(new Button(UI.scale(260), "Shared setup (same on every computer)...", false).action(() -> haven.bot.SyncWindow.open(this)),
 		       0, prev.pos("bl").adds(0, 4).y);
+	    /* Scheduled runs start at this zoom (haven.AutoRun.runzoom; owner: runs began zoomed in). */
+	    prev = add(new Button(UI.scale(260), "Use this zoom for scheduled runs", false).action(() -> {
+			GameUI gui = getparent(GameUI.class);
+			if((gui != null) && (gui.map != null))
+			    gui.ui.msg(AutoRun.savezoom(gui.map) ? "Scheduled runs will start at this zoom." : "This camera has no zoom to save.");
+		}), 0, prev.pos("bl").adds(0, 4).y);
 	    prev = add(new CheckBox("Log every window that opens (for troubleshooting)") {
 		    {a = haven.bot.WindowLog.on;}
 		    public void set(boolean val) {haven.bot.WindowLog.seton(val); a = val;}

@@ -108,6 +108,8 @@ public class Launcher {
 							     "-Dmario.result=" + result,
 							     "-Dmario.maxmin=" + s.limit,
 							     "-Dmario.record=" + (s.record ? "1" : "0"),
+							     /* Recorded runs: the client records its window with ffmpeg (AutoRun.startrec). */
+							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),
 							     "-jar", jar.toString()));
 	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
 	    pb.redirectOutput(runs.resolve("client-out.txt").toFile());

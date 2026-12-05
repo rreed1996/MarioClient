@@ -116,6 +116,10 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	public abstract float angle();
 	public abstract void tick(double dt);
 
+	/** MarioClient: the zoom as one number (bigger = further out), so scheduled runs start zoomed out (AutoRun); NaN: this camera has none. */
+	public float zoom() {return(Float.NaN);}
+	public void zoom(float z) {}
+
 	public String stats() {return("N/A");}
     }
     
@@ -260,6 +264,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    dist = d;
 	    return(true);
 	}
+
+	public float zoom() {return(dist);}
+	public void zoom(float z) {dist = Math.max(5, z);}
     }
     static {camtypes.put("worse", SimpleCam.class);}
 
@@ -318,6 +325,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    tdist = d;
 	    return(true);
 	}
+
+	public float zoom() {return(tdist);}
+	public void zoom(float z) {tdist = Math.max(5, z);}
     }
     static {camtypes.put("bad", FreeCam.class);}
     
@@ -464,6 +474,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    chfield(tfield + (float)ev.s * 10);
 	    return(true);
 	}
+
+	public float zoom() {return(tfield);}
+	public void zoom(float z) {chfield(z);}
 
 	public boolean keydown(KeyDownEvent ev) {
 	    if(kb_camleft.key().match(ev)) {

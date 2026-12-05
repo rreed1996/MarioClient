@@ -49,7 +49,7 @@ public class Sync {
     static final String[] PREFSKIP = {"savedtoken-", "lasttoken-", "saved-tokens", "loginname", "token-id", "mapfile", "newsfeed-seen", "sync-"};
     /** Options per profile (computer kind): window places, HUD, display. */
     static final String[] PREFPROFILE = {"hud-", "wndc-", "wndsz-", "wndvis-", "mainwnd", "uiscale", "chatsize", "chatvis", "compact-map", "camargs",
-					 "defcam", "mc-night", "mc-viewdist", "dynres-pv", "audiobuf", "sfxvol", "bgmen", "makewndc", "mc-wheelinv"};
+					 "defcam", "mc-night", "mc-viewdist", "dynres-pv", "audiobuf", "sfxvol", "bgmen", "makewndc", "mc-wheelinv", "mc-runzoom-"};
 
     static boolean prefsynced(String k) {
 	for(String s : PREFSKIP)

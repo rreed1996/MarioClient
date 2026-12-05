@@ -172,7 +172,9 @@ public class AutoRun {
 			finish(true, "logged in (no job given)");
 			return;
 		    }
+		    runzoom(g);
 		    m.log("Auto-run: " + job);
+		    startrec();
 		    frames(g);
 		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : "the job failed or was stopped"));
 		    if(!m.startjob(job))
@@ -244,23 +246,113 @@ public class AutoRun {
     }
 
     /*
-     * Frames of a recorded run (owner: a video of each run to watch and
-     * comment on; Claude reviews the frames): every 2 seconds, and at once
-     * when the bot's activity line changes, a picture stamped with the time
-     * into the run and what the bot is doing, as numbered JPEGs in
-     * run-....frames\ beside the result; the Scheduler makes the video.
+     * Scheduled runs start zoomed out (owner: every run began close in and
+     * had to be zoomed out with the wheel). The zoom is kept per kind of
+     * camera (Custom settings > Bots > "Use this zoom for scheduled runs");
+     * never set: a wide default (the free cameras start at 50).
+     */
+    private static String zoomkey(MapView.Camera c) {return("mc-runzoom-" + c.getClass().getSimpleName());}
+
+    public static boolean savezoom(MapView mv) {
+	float z = mv.camera.zoom();
+	if(Float.isNaN(z))
+	    return(false);
+	Utils.setpref(zoomkey(mv.camera), Float.toString(z));
+	return(true);
+    }
+
+    public static void runzoom(GameUI g) {
+	try {
+	    MapView.Camera c = g.map.camera;
+	    if(Float.isNaN(c.zoom()))
+		return;
+	    /* The orthographic camera limits itself to its widest view. */
+	    String def = (c instanceof MapView.SOrthoCam) ? "100000" : "400";
+	    float z = Float.parseFloat(Utils.getpref(zoomkey(c), def));
+	    synchronized(g.ui) {
+		c.zoom(z);
+	    }
+	} catch(RuntimeException e) {
+	}
+    }
+
+    /*
+     * Recorded runs (owner: a real video of the whole run, not a few
+     * frames a second): ffmpeg records the game window at 30 frames a
+     * second into run-....mkv (mkv stays playable even if the client is
+     * ended mid-run; capped at the time limit so it can't outlive us).
+     * Time 0 of the video is when the job starts; run-....events.txt lists
+     * "ms<TAB>activity" for each change of what the bot is doing, which
+     * the Scheduler posts in the run's thread so the owner can ask for a
+     * clip from a time (!clip). Separately, stills stamped with the time
+     * and activity every 2 s and at each change (run-....frames\) stay for
+     * Claude's reviews. Needs the screen unlocked: ffmpeg records what is
+     * on the screen there.
      */
     public static final double FRAMEEVERY = 2.0;
+    private static final String ffmpeg = Utils.getprop("mario.ffmpeg", "");
+    private static Process rec = null;
+    private static long recstart = 0;
+
+    private static String base() {return(result.replaceFirst("\\.txt$", ""));}
+
+    private static void startrec() {
+	recstart = System.currentTimeMillis();
+	if(!record || (result == null) || ffmpeg.isEmpty())
+	    return;
+	try {
+	    java.awt.Rectangle r = null;
+	    for(java.awt.Frame f : java.awt.Frame.getFrames()) {
+		if(f.isVisible() && (f.getWidth() > 50)) {
+		    java.awt.Point p = f.getLocationOnScreen();
+		    java.awt.Insets in = f.getInsets();
+		    r = new java.awt.Rectangle(p.x + in.left, p.y + in.top, f.getWidth() - in.left - in.right, f.getHeight() - in.top - in.bottom);
+		    break;
+		}
+	    }
+	    if(r == null)
+		return;
+	    List<String> cmd = Arrays.asList(ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+					     "-f", "gdigrab", "-framerate", "30", "-draw_mouse", "1",
+					     "-offset_x", Integer.toString(r.x), "-offset_y", Integer.toString(r.y),
+					     "-video_size", (r.width & ~1) + "x" + (r.height & ~1), "-i", "desktop",
+					     "-t", Integer.toString(maxmin * 60 + 120),
+					     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p",
+					     base() + ".mkv");
+	    rec = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(base() + ".rec-log.txt")).start();
+	    recstart = System.currentTimeMillis();
+	} catch(Exception e) {
+	    e.printStackTrace();
+	    rec = null;
+	}
+    }
+
+    /** Stops the recording cleanly ("q" to ffmpeg finishes the file). */
+    private static void stoprec() {
+	Process p = rec;
+	rec = null;
+	if(p == null)
+	    return;
+	try {
+	    p.getOutputStream().write('q');
+	    p.getOutputStream().flush();
+	    p.getOutputStream().close();
+	    if(!p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS))
+		p.destroy();
+	} catch(Exception e) {
+	    p.destroy();
+	}
+    }
 
     private static void frames(GameUI g) {
 	if(!record || (result == null))
 	    return;
-	Path dir = Paths.get(result.replaceFirst("\\.txt$", "") + ".frames");
+	Path dir = Paths.get(base() + ".frames");
 	Thread t = new HackThread(() -> {
-		try {
+		try(Writer ev = Files.newBufferedWriter(Paths.get(base() + ".events.txt"))) {
 		    Files.createDirectories(dir);
 		    BotManager m = BotManager.get(g);
-		    long start = System.currentTimeMillis(), last = 0;
+		    long last = 0;
 		    String lastact = null;
 		    int n = 0;
 		    while(!done && (n < 20000)) {
@@ -270,6 +362,10 @@ public class AutoRun {
 			    act = act.replaceFirst(" \\(\\d+s ago\\)$", "");
 			long now = System.currentTimeMillis();
 			boolean changed = (act != null) && !act.equals(lastact);
+			if(changed) {
+			    ev.write((now - recstart) + "\t" + act.replace('\t', ' ').replace('\n', ' ') + "\n");
+			    ev.flush();
+			}
 			if(!changed && (now - last < FRAMEEVERY * 1000))
 			    continue;
 			lastact = (act != null) ? act : lastact;
@@ -277,7 +373,7 @@ public class AutoRun {
 			java.awt.image.BufferedImage img = image(g.ui, 3000);
 			if(img == null)
 			    continue;
-			img = stamp(img, now - start, lastact);
+			img = stamp(img, now - recstart, lastact);
 			javax.imageio.ImageIO.write(img, "jpg", dir.resolve(String.format("f%05d.jpg", n++)).toFile());
 		    }
 		} catch(InterruptedException e) {
@@ -352,6 +448,7 @@ public class AutoRun {
 		    }
 		} catch(Throwable e) {
 		}
+		stoprec();
 		System.exit(ok ? 0 : 2);
 	    }, "Auto-run exit").start();
     }

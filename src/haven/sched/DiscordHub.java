@@ -211,23 +211,23 @@ public class DiscordHub {
     }
 
     /*
-     * Run videos (owner): made from the run's frames, posted in #run-videos
-     * with a thread under it; the owner's replies in that thread are saved
-     * beside the run (run-....comments.txt) for Claude to read with the log
-     * and frames. threads.txt maps each thread to its run.
+     * Run videos (owner): the client records the whole run (Video). Here a
+     * message in #run-videos with a thread under it; in the thread, what
+     * the bot did and when, so the owner can ask for a normal-speed clip
+     * from a time (!clip 3:20, no sped-up videos). The owner's other
+     * replies in the thread are saved beside the run (run-....comments.txt)
+     * for Claude to read with the log and frames. threads.txt maps each
+     * thread to its run.
      */
     private void video(Path result, String title, String head) {
-	if(!Files.isDirectory(Video.frames(result)))
+	boolean rec = Files.isRegularFile(Video.recording(result));
+	if(!rec && !Files.isDirectory(Video.frames(result)))
 	    return;	/* Not recorded. */
-	Path mp4 = Video.make(data, result);
 	Discord d = dc;
 	if((d == null) || !enabled())
 	    return;
-	if(mp4 == null) {
-	    post("videos", head + "\n(No video: " + ((Video.ffmpeg(data) == null) ? "ffmpeg isn't installed" : "making it failed, see runs\\ffmpeg-log.txt") + ")");
-	    return;
-	}
-	String mid = d.postid(chan("videos"), head, mp4);
+	String why = rec ? "" : ("\n(No recording: " + ((Video.ffmpeg(data) == null) ? "ffmpeg isn't installed on the PC" : "ffmpeg didn't record, see runs\\" + Video.reclog(result).getFileName()) + ")");
+	String mid = d.postid(chan("videos"), head + why, null);
 	if(mid == null)
 	    return;
 	try {
@@ -237,6 +237,20 @@ public class DiscordHub {
 	    /* thread id (= the video message's id), run file, when, title */
 	    String ln = tid + "\t" + result.getFileName() + "\t" + System.currentTimeMillis() + "\t" + title.replace('\t', ' ') + "\n";
 	    Files.write(SchedData.dir().resolve("threads.txt"), ln.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+	    StringBuilder b = new StringBuilder();
+	    if(rec) {
+		String ff = Video.ffmpeg(data);
+		double len = (ff != null) ? Video.length(ff, Video.recording(result)) : -1;
+		b.append("**Recording" + ((len > 0) ? (", " + Video.time(len)) : "") + ".** Type `!clip 3:20` here for a normal-speed clip from 3:20, as long as Discord allows (`!clip 3:20 5:00` to end at 5:00).\n");
+	    }
+	    List<String> ev = Video.eventlines(result);
+	    if(!ev.isEmpty()) {
+		b.append("**What the bot did:**\n");
+		for(String e : ev)
+		    b.append('`').append(e.substring(0, e.indexOf(' '))).append('`').append(e.substring(e.indexOf(' '))).append('\n');
+	    }
+	    if(b.length() > 0)
+		d.send(tid, b.toString());
 	} catch(Exception e) {
 	    System.err.println("Discord: no thread for the video: " + e.getMessage());
 	}
@@ -423,6 +437,10 @@ public class DiscordHub {
 	    try {
 		Files.deleteIfExists(runs.resolve(base + ".mp4"));
 		Files.deleteIfExists(runs.resolve(base + ".discord.mp4"));
+		Files.deleteIfExists(runs.resolve(base + ".mkv"));
+		Files.deleteIfExists(runs.resolve(base + ".clip.mp4"));
+		Files.deleteIfExists(runs.resolve(base + ".events.txt"));
+		Files.deleteIfExists(runs.resolve(base + ".rec-log.txt"));
 		Files.deleteIfExists(runs.resolve(base + ".comments.txt"));
 		Path fr = runs.resolve(base + ".frames");
 		if(Files.isDirectory(fr)) {
@@ -556,6 +574,33 @@ public class DiscordHub {
 	/* A reply in a run video's thread: kept with the run. */
 	String run = threadrun(m.channel);
 	if(run != null) {
+	    /* "!clip 3:20 [5:00]" in a run's thread: a normal-speed clip of the recording from then (owner). */
+	    if(m.content.trim().toLowerCase().startsWith("!clip") && m.author.equals(set("owner"))) {
+		String[] w = m.content.trim().split("\\s+");
+		double from = (w.length > 1) ? Video.parsetime(w[1]) : -1, to = (w.length > 2) ? Video.parsetime(w[2]) : -1;
+		String tid = m.channel;
+		Discord d = dc;
+		if(d == null)
+		    return;
+		if(from < 0) {
+		    d.send(tid, "Give a start time: `!clip 3:20` (or `!clip 3:20 5:00`).");
+		    return;
+		}
+		Path result = SchedData.dir().resolve("runs").resolve(run);
+		new Thread(() -> {
+			d.send(tid, "Cutting the recording from " + Video.time(from) + "...");
+			Video.Clip c = Video.clip(data, result, from, to);
+			if(c.file == null) {
+			    d.send(tid, "No clip: " + c.error + ".");
+			    return;
+			}
+			String txt = String.format("%s to %s%s", Video.time(c.from), Video.time(c.to),
+						   ((c.length > 0) && (c.to < c.length - 1)) ? String.format(" (of %s; next: `!clip %s`)", Video.time(c.length), Video.time(c.to)) : "");
+			d.sendfile(tid, txt, c.file);
+			try {Files.deleteIfExists(c.file);} catch(java.io.IOException e) {}
+		}, "Run clip").start();
+		return;
+	    }
 	    /* "!delete" in a video's own thread deletes that video (owner). */
 	    if(m.content.trim().toLowerCase().startsWith("!delete") && m.author.equals(set("owner"))) {
 		String all = m.content.trim().toLowerCase();
@@ -606,8 +651,9 @@ public class DiscordHub {
 	{"resume", "!resume N", "Turns schedule N on again."},
 	{"run", "!run N", "Runs schedule N now (if nothing else is running)."},
 	{"stop", "!stop", "Stops the bot that is running now; the run ends and logs out."},
-	{"videos", "!videos", "The run videos in #run-videos, numbered, newest first."},
+	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's video files, frames and comments for those runs (the run log and screenshot stay). Typing `!delete` inside a video's thread deletes that video."},
+	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for a running run to end. A failed build changes nothing and says why."},
 	{"version", "!version", "Which build is in use (its last change)."},
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
