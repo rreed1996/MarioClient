@@ -135,7 +135,8 @@ Same bot (Farming -> **Farm for quality**); the quality container must be in the
 - [ ] Carrot, turnip or leek planting: the log says "seeds [...] (q... together) against the best ... q...: planting the seeds/produce" and the better one is planted; equal: seeds. Fewer than 5 seeds in all: the best single produce.
 - [x] Lettuce with "leave" (owner, 2026-12-05): 3 heads picked up and Split, seed piles stored in squares of their own, one tile planted from the best pile (18 at q508.0), the rest put back, leaves left on the ground. (Splitting merges seeds of the same quality in the inventory: fine, owner.)
 - [ ] Lettuce with "store": the leaves go to their area.
-- [ ] Watermelon and pumpkin the same with Slice; a pumpkin needs a free 3x3 in the inventory ("No room for a pumpkin: storing first").
+- [x] Watermelon with "leave" (owner, 2026-12-05): both watermelons from the ripe tile picked up and Sliced, seed piles stored apart, one tile planted from the best pile (31 at q198.0), slices left on the ground, #information line posted.
+- [ ] Pumpkin the same with Slice; a pumpkin needs a free 3x3 in the inventory ("No room for a pumpkin: storing first").
 - [x] #information after a run: "Quality farm Lettuce (Lettuce Quality Field): harvested 3 tile(s) (q505.0-q508.0); planted 1 tile with seeds q508.0; best left in storage q508.0".
 - [ ] #information with no empty tile: "no empty tile, nothing planted".
 - [ ] The seed crops (flax, wheat...) still work as before.
