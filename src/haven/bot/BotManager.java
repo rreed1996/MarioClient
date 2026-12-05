@@ -119,6 +119,11 @@ public class BotManager {
 	tofile(line);
     }
 
+    /** A line in ~/.haven-bot/botlog.txt from code with no bot manager at hand (e.g. Sync, which also runs before login). */
+    public static void filelog(String msg) {
+	tofile(String.format("%tT %s", new Date(), msg));
+    }
+
     private static void tofile(String line) {
 	try {
 	    java.nio.file.Path f = Store.dir().resolve("botlog.txt");

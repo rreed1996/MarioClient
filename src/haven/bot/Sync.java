@@ -290,11 +290,57 @@ public class Sync {
 		savestate();
 	    }
 	    status = "connected (" + profile + "), up to date";
+	    recovered(rows.size());
 	    return(true);
 	} catch(Exception e) {
 	    status = "offline, " + queue.size() + " change(s) waiting: " + e.getMessage();
+	    failed("couldn't send " + queue.size() + " change(s)", e);
 	    return(false);
 	}
+    }
+
+    /*
+     * Failures go to the bot log with the reason and what to do, and to
+     * Discord as an alert (owner: a refused key went unnoticed for hours,
+     * shown only on the Shared setup page). Logged when the reason changes,
+     * else once an hour; the alert at most every 30 minutes (Notify).
+     */
+    private static String lastfail = null;
+    private static long lastfailat = 0, failsince = 0;
+
+    private static synchronized void failed(String what, Exception e) {
+	String why = (e.getMessage() != null) ? e.getMessage() : e.getClass().getSimpleName();
+	long now = System.currentTimeMillis();
+	if(failsince == 0)
+	    failsince = now;
+	if(why.equals(lastfail) && (now - lastfailat < 3600000))
+	    return;
+	lastfail = why;
+	lastfailat = now;
+	String msg = String.format("Sync: %s to the shared database (failing since %tR): %s. %s", what, new Date(failsince), why, hint(why, e));
+	BotManager.filelog(msg);
+	Notify.alert("sync", "%s", msg);
+    }
+
+    private static synchronized void recovered(int sent) {
+	if(failsince == 0)
+	    return;
+	BotManager.filelog(String.format("Sync: the shared database works again (failing since %tR); %d change(s) sent", new Date(failsince), sent));
+	Notify.alert("sync-ok", "Sync works again; %d waiting change(s) sent", sent);
+	failsince = 0;
+	lastfail = null;
+    }
+
+    private static String hint(String why, Exception e) {
+	if(why.contains(" 401"))
+	    return("The key was refused (regenerated, deleted or switched off in Supabase?): paste a current secret key in Options > Custom settings > Shared setup");
+	if(why.contains(" 403") || why.contains("42501"))
+	    return("The key works but may not use the table: run the grant lines (CLAUDE.md, Sync) in Supabase's SQL editor");
+	if(why.contains(" 404") || why.contains("42P01"))
+	    return("No kv table at that address: check the project URL in Shared setup, or create the table");
+	if((e instanceof java.io.IOException) || (e instanceof java.net.http.HttpTimeoutException))
+	    return("No connection to Supabase (internet down, or the project paused?); it retries every minute");
+	return("Changes wait on this computer and are sent when it works again");
     }
 
     private static synchronized void send(Row r) {
@@ -335,6 +381,7 @@ public class Sync {
 		status = "connected (" + profile + "), up to date";
 	} catch(Exception e) {
 	    status = "offline (" + e.getMessage() + "); working on this computer's copy";
+	    failed("couldn't read", e);
 	}
 	listen();
 	Runtime.getRuntime().addShutdownHook(new Thread(Sync::flush, "Sync at exit"));
