@@ -742,8 +742,14 @@ public class DiscordHub {
 		return("No command called " + rest + ". `!help` lists them.");
 	    return("**Commands** (`!help add` for one in detail)\n" + b);
 	}
-	case "status":
-	    return(status());
+	case "status": {
+	    /* Owner: as a picture, like the character card; the text if that fails. */
+	    Path png = StatusCard.png(statusdata());
+	    if(png == null)
+		return(status());
+	    postfile("commands", "📊 Status", png);
+	    return(null);
+	}
 	case "runs": {
 	    int n = rest.isEmpty() ? 10 : Integer.parseInt(rest.trim());
 	    StringBuilder b = new StringBuilder();
@@ -1333,6 +1339,57 @@ public class DiscordHub {
 	    b.append("```\n").append(t.toString().replace("`", "'")).append("```");
 	}
 	return(b.toString());
+    }
+
+    /** What the status card shows (StatusCard). */
+    private StatusCard.Data statusdata() {
+	StatusCard.Data d = new StatusCard.Data();
+	String now = Updater.version(data);
+	String h0 = startbuild.split(" ", 2)[0], h1 = now.split(" ", 2)[0];
+	d.build = h0.equals(h1) ? now : startbuild.replaceFirst(" \\([^()]*ago\\)$", "");
+	if(!h0.equals(h1) && !now.equals("?"))
+	    d.newer = now;
+	List<SchedData.Schedule> rs = app.runs();
+	List<String> log = tail(Store.dir().resolve("botlog.txt"), 1);
+	for(SchedData.Schedule r : rs) {
+	    String nl = ((rs.size() == 1) && !log.isEmpty()) ? log.get(0) : "";
+	    d.runs.add(new String[] {"#" + r.id, shortjob(r.job, 60), r.account + " / " + r.chr, nl});
+	}
+	d.games.addAll(games());
+	Path bot = Store.dir(), sched = SchedData.dir(), runs = sched.resolve("runs");
+	long runsz = dirsize(runs), schedsz = dirsize(sched), botsz = dirsize(bot);
+	String appdata = System.getenv("APPDATA");
+	d.parts.add(new Object[] {"Recordings & screenshots", runsz});
+	d.parts.add(new Object[] {"Bot data", Math.max(0, botsz - schedsz)});
+	d.parts.add(new Object[] {"Scheduler", Math.max(0, schedsz - runsz)});
+	d.parts.add(new Object[] {"Client program", dirsize(Launcher.clientdir(data))});
+	d.parts.add(new Object[] {"Game cache", (appdata == null) ? 0L : dirsize(Paths.get(appdata, "Haven and Hearth"))});
+	try {
+	    d.free = Files.getFileStore(bot).getUsableSpace();
+	} catch(Exception e) {
+	}
+	List<long[]> due = new ArrayList<>();
+	synchronized(data) {
+	    for(SchedData.Schedule s : data.schedules) {
+		if(!s.on)
+		    continue;
+		try {
+		    long t = SchedData.next(s.when, s.last, System.currentTimeMillis());
+		    if(t != Long.MAX_VALUE)
+			due.add(new long[] {t, s.id});
+		} catch(RuntimeException e) {
+		}
+	    }
+	}
+	due.sort(Comparator.comparingLong(x -> x[0]));
+	java.text.SimpleDateFormat dw = new java.text.SimpleDateFormat("EEE HH:mm"), dl = new java.text.SimpleDateFormat("EEE d MMM HH:mm");
+	for(int i = 0; (i < 5) && (i < due.size()); i++) {
+	    SchedData.Schedule s = byid(Long.toString(due.get(i)[1]));
+	    long at = Math.max(due.get(i)[0], System.currentTimeMillis());
+	    String when = ((at - System.currentTimeMillis()) < 6L * 24 * 3600 * 1000) ? dw.format(new Date(at)) : dl.format(new Date(at));
+	    d.next.add(new String[] {"#" + s.id, shortjob(s.job, 60), when});
+	}
+	return(d);
     }
 
     /** A job as a short name: a scenario's name, a farm's field, else the job itself; at most n characters. */

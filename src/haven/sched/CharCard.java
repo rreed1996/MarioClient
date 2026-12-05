@@ -53,7 +53,7 @@ public class CharCard {
     /* ---- Parts ---- */
 
     /** A steel panel with a title plate; returns the content's top. */
-    private static int panel(Graphics2D g, String title, int x, int y, int w, int h) {
+    static int panel(Graphics2D g, String title, int x, int y, int w, int h) {
 	g.setColor(SteelLaf.BODY2);
 	g.fillRect(x, y, w, h);
 	g.setColor(SteelLaf.EDGEOUT);
@@ -79,7 +79,7 @@ public class CharCard {
 	return(y + th + 8);
     }
 
-    private static void rivet(Graphics2D g, int x, int y) {
+    static void rivet(Graphics2D g, int x, int y) {
 	g.setColor(SteelLaf.EDGEOUT);
 	g.fill(new Ellipse2D.Double(x - 3, y - 3, 6, 6));
 	g.setColor(SteelLaf.RIVET);
@@ -245,7 +245,7 @@ public class CharCard {
 	}
     }
 
-    private static String fit(Graphics2D g, String s, int w) {
+    static String fit(Graphics2D g, String s, int w) {
 	FontMetrics fm = g.getFontMetrics();
 	if(fm.stringWidth(s) <= w)
 	    return(s);
