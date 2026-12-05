@@ -153,6 +153,22 @@ public class FetchBot extends Bot {
 	return(n);
     }
 
+    /** Waits until the carried count of the kind stops changing (takes land over a moment). */
+    private static void settle(BotContext ctx, Predicate<String> wantname) {
+	int last = carried(ctx, wantname);
+	long still = System.currentTimeMillis(), end = still + 6000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(120);
+	    int c = carried(ctx, wantname);
+	    if(c != last) {
+		last = c;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 500) {
+		break;
+	    }
+	}
+    }
+
     static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need) {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
@@ -184,14 +200,34 @@ public class FetchBot extends Bot {
 		continue;
 	    }
 	    int n = Math.min(box.count, need.getAsInt());
-	    for(int i = 0; (i < n) && (ctx.freeslots(ctx.maininv()) > 0); i++) {
+	    /* Counted as items, not squares: a taken straw joins a carried
+	     * stack of straw (owner's swill run took one straw a pile). */
+	    if((n >= box.count) && (n > 5)) {
+		/* The whole pile is wanted: Shift+right-click it with the window
+		 * closed, as the owner does (248 straw in one click); the game
+		 * takes as many as fit, never more than the pile holds. */
+		ctx.closewindow(box);
+		ctx.sleep(200);
+		int c0 = carried(ctx, wantname);
+		ctx.clickgob(p, 3, UI.MOD_SHIFT);
+		if(ctx.waitfor(() -> carried(ctx, wantname) > c0, 4000))
+		    settle(ctx, wantname);
+		continue;
+	    }
+	    /* Part of a pile (e.g. down to a keep amount): exactly n through
+	     * the window, sent in batches without waiting for each. */
+	    int got = 0;
+	    while((got < n) && (ctx.freeslots(ctx.maininv()) > 0) && (box.parent != null)) {
 		ctx.check();
-		/* Count the items, not the squares: a taken straw joins a carried
-		 * stack of straw (owner's swill run took one straw a pile). */
-		int before = carried(ctx, wantname);
-		synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
-		if(!ctx.waitfor(() -> carried(ctx, wantname) > before, 3000))
+		int c0 = carried(ctx, wantname), k = Math.min(20, n - got);
+		for(int i = 0; i < k; i++) {
+		    synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
+		    ctx.sleep(30);
+		}
+		if(!ctx.waitfor(() -> carried(ctx, wantname) > c0, 3000))
 		    break;
+		settle(ctx, wantname);
+		got += carried(ctx, wantname) - c0;
 	    }
 	    ctx.closewindow(box);
 	    ctx.sleep(300);
