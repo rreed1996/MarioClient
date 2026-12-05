@@ -322,6 +322,9 @@ public class CustomSettings extends Widget {
 	p.check("Learn them from what I open", haven.bot.LookWatch.on, haven.bot.LookWatch::seton, ind);
 	p.note("Opening a container, pile, trough, cistern, compost bin or coop", 2 * ind);
 	p.note("teaches the bots how a full, partly full or empty one looks.", 2 * ind);
+	p.slider("Sightings to rely on a look:", 1, 10, haven.bot.FullLooks.need, haven.bot.FullLooks::setneed, v -> v + "x", ind);
+	p.note("A look is trusted for full, partly full or empty only after", 2 * ind);
+	p.note("being seen that many times in that state and never in another.", 2 * ind);
 
 	p.check("Log every window that opens", haven.bot.WindowLog.on, haven.bot.WindowLog::seton, ind);
     }

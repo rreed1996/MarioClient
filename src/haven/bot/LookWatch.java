@@ -331,16 +331,17 @@ public class LookWatch {
 	    FullLooks.sawroom(g);
 	}
 	String is = FullLooks.known(tr.res, mk);
-	if((is != null) && !is.equals(was)) {
-	    String word = st.equals("room") ? "partly full" : st;
-	    if(is.contains("+"))
+	String word = st.equals("room") ? "partly full" : st;
+	int n = FullLooks.times(tr.res, mk, st.equals("room") ? "part" : st);
+	if((is != null) && is.contains("+")) {
+	    if(!is.equals(was))
 		m.note(String.format("Looks: %s look %d has now been seen as %s: this look doesn't tell those apart, so ones looking like this are always opened",
 				     title(tr.res), mk, is.replace("part", "partly full").replace("+", " and ")));
-	    else
-		m.note(String.format("Looks: learned %s look %d = %s (from opening it)", title(tr.res), mk, word));
+	} else if(n <= FullLooks.need) {
+	    m.note(String.format("Looks: %s look %d seen %s, %d of the %d times needed to rely on it", title(tr.res), mk, word, n, FullLooks.need));
 	}
 	if(!wascal && FullLooks.calibrated(tr.res))
-	    m.log(String.format("Looks: %s is now calibrated (a full, a partly full and an empty one seen, the full look its own): bots skip full ones unopened", title(tr.res)));
+	    m.log(String.format("Looks: %s is now confirmed (a full, a partly full and an empty look each seen %d times, never mixed): bots skip full ones and empty ones unopened", title(tr.res), FullLooks.need));
     }
 
     private static void mismatch(BotManager m, String key, String msg) {

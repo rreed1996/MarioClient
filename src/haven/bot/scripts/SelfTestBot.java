@@ -514,7 +514,7 @@ public class SelfTestBot extends Bot {
 	if(!k.contains(want))
 	    throw(new Fail("the container is " + shows + " but its look " + mk + " is kept as \"" + k + "\""));
 	return("the container is " + shows + "; its look " + mk + " is kept as \"" + k + "\"" + (k.contains("+") ? " (seen in more than one state: always opened)" : "")
-	       + (FullLooks.calibrated(res) ? "; the kind is calibrated" : "; the kind is not calibrated yet (needs a full, a partly full and an empty one seen)"));
+	       + (FullLooks.calibrated(res) ? "; the kind is calibrated" : "; the kind is not calibrated yet (needs a full, a partly full and an empty look each seen " + FullLooks.need + " times)"));
     }
 
     /* A curiosity in inv: {name, study time in game seconds}, or null. */

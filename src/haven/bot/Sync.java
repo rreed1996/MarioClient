@@ -95,8 +95,11 @@ public class Sync {
 	    int i = ln.indexOf(' ');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
-	if(file.equals("fulllooks.txt"))
-	    return(ln);
+	if(file.equals("fulllooks.txt")) {
+	    /* State, kind and look; the times seen (a fourth field) is the record's value. */
+	    String[] f = ln.split("\t");
+	    return((f.length < 3) ? ln : (f[0] + "\t" + f[1] + "\t" + f[2]));
+	}
 	if(file.equals(GameFacts.FILE))
 	    return(GameFacts.synckey(ln));
 	return("*");
