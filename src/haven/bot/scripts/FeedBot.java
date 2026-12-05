@@ -610,6 +610,48 @@ public class FeedBot extends Bot {
 	    ctx.sleep(1500);
 	    ctx.waitidle(near ? 5000 : 20000);
 	    String what = bins ? "compost bin" : (t.coop ? "chicken coop" : "trough");
+	    if(!bins && !t.coop) {
+		/*
+		 * Owner (2026-12-04): a feeding trough is ticked off only when its
+		 * own marker reads full. Swill left in the carried trough with the
+		 * target not full means the pour didn't happen (the second of two
+		 * troughs side by side got nothing and was called full): walk up
+		 * and pour again, twice; still not: read it again next round.
+		 */
+		for(int tries = 0; tries < 2; tries++) {
+		    if(ctx.waitfor(() -> BotContext.marker(g) == Swill.TROUGHFULL, 2000))
+			break;
+		    Gob ct0 = trough(ctx);
+		    if((ct0 == null) || (BotContext.marker(ct0) == 0))
+			break;	/* The carried trough ran dry: handled below. */
+		    ctx.note("The trough at %s isn't full yet (marker %d); pouring again", g.rc, BotContext.marker(g));
+		    ctx.approach(g, 1.0 * MCache.tilesz.x);
+		    ctx.rclick(g);
+		    ctx.sleep(1500);
+		    ctx.waitidle(8000);
+		}
+		Gob ct = trough(ctx);
+		boolean empty = (ct != null) && (BotContext.marker(ct) == 0);
+		if(BotContext.marker(g) == Swill.TROUGHFULL) {
+		    double x = Math.min(carried, t.need);
+		    carried = empty ? 0 : Math.max(carried - x, 1);
+		    t.need = 0;
+		    full.add(t.id);
+		    ctx.note("Poured into the trough at %s; it reads full (marker %d)", g.rc, Swill.TROUGHFULL);
+		} else if(empty) {
+		    carried = 0;
+		    if(t.need <= 0.5)
+			t.need = 1;	/* Not known to be full: read it again next round. */
+		    ctx.note("Poured into the trough at %s; the carried trough is empty now, going back to refill", g.rc);
+		} else {
+		    if(t.need <= 0.5)
+			t.need = 1;
+		    ctx.log("Feed: the trough at %s didn't take swill (marker %d, not full); trying it again next round", g.rc, BotContext.marker(g));
+		}
+		if(empty)
+		    break;
+		continue;
+	    }
 	    /* Owner: the carried trough's marker is 0 when it is empty. Not 0
 	     * after a pour: swill is left, so this one took all it could and
 	     * is full. 0: the trough ran dry here; go back to refill, and this
