@@ -199,6 +199,7 @@ public class WItem extends Widget implements DTarget {
 		g.prect(half, half.inv(), half, meter * Math.PI * 2);
 		g.chcolor();
 	    }
+	    ItemTweaks.drawitem(g, this, sz, meter);	/* MarioClient: progress number, study time */
 	} else {
 	    g.image(missing.layer(Resource.imgc).tex(), Coord.z, sz);
 	}
@@ -233,7 +234,7 @@ public class WItem extends Widget implements DTarget {
     }
 
     public boolean mousehover(MouseHoverEvent ev, boolean on) {
-	if(on && (item.contents != null)) {
+	if(on && (item.contents != null) && ItemTweaks.hoverok(ui)) {	/* MarioClient: only with Shift, if set */
 	    item.hovering(this);
 	    return(true);
 	}

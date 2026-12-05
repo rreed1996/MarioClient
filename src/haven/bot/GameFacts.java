@@ -109,6 +109,10 @@ public class GameFacts {
 	f("num.trough.litres", Kind.NUMBER, "200", null, "obj.trough", "Litres a trough holds");
 	/* Item infos. */
 	f("info.quality", Kind.INFO, "Quality", null, null, "Part of the name of an item's quality info");
+	f("info.curio", Kind.INFO, "Curio", null, null, "Part of the name of a curiosity's item info (study time on items)");
+	f("info.curio.time", Kind.INFO, "time", null, null, "The field of that info holding the study time in game seconds");
+	f("num.timeratio", Kind.NUMBER, "3.29", null, null, "Game seconds per real second (study time in real hours)");
+	f("tile.water", Kind.TILE, "gfx/tiles/water,gfx/tiles/deep,gfx/tiles/owater,gfx/tiles/odeep,gfx/tiles/odeeper", "gfx/tiles/water", null, "Water tiles (item drop protection)");
     }
 
     /* ---- Values ---- */

@@ -137,6 +137,19 @@ public class CustomSettings extends Widget {
 	    return(put(new Button(UI.scale(260), label, false).action(act), x, 6));
 	}
 
+	/** Check boxes in columns, filled row by row. */
+	public void grid(List<CheckBox> boxes, int cols, int x) {
+	    int cw = 0, rh = 0;
+	    for(CheckBox cb : boxes) {
+		cw = Math.max(cw, cb.sz.x + UI.scale(12));
+		rh = Math.max(rh, cb.sz.y + UI.scale(4));
+	    }
+	    int y0 = y + UI.scale(6);
+	    for(int i = 0; i < boxes.size(); i++)
+		add(boxes.get(i), x + ((i % cols) * cw), y0 + ((i / cols) * rh));
+	    y = y0 + (((boxes.size() + cols - 1) / cols) * rh);
+	}
+
 	public void pack() {
 	    super.pack();
 	    resize(Coord.of(Math.max(sz.x, W), sz.y));
@@ -152,6 +165,45 @@ public class CustomSettings extends Widget {
 	p.head("Item numbers");
 	p.button("Item numbers (count and quality)...", () -> ItemLabelWnd.open(this), ind);
 	p.note("Where and how the stack count and quality show on items.", ind);
+
+	p.head("Inventories");
+	p.check("Sort button on inventory windows", ItemTweaks.sortbtn, ItemTweaks::setsortbtn, ind);
+	p.note("By name, best quality first; bigger items stay put.", 2 * ind);
+	p.check("Open container windows beside each other", ItemTweaks.spread, ItemTweaks::setspread, ind);
+	p.note("Instead of on top of one already open at that spot.", 2 * ind);
+	p.check("Show a stack's contents only while Shift is held", ItemTweaks.stackshift, ItemTweaks::setstackshift, ind);
+
+	p.head("On items");
+	p.check("Progress as a number", ItemTweaks.meternum, ItemTweaks::setmeternum, ind);
+	p.check("Study time left on curiosities, in real time", ItemTweaks.studytime, ItemTweaks::setstudytime, ind);
+
+	p.head("Item drop protection");
+	p.check("Never drop the held item into water", ItemTweaks.nodropwater, ItemTweaks::setnodropwater, ind);
+	p.check("Never drop the held item anywhere", ItemTweaks.nodrop, ItemTweaks::setnodrop, ind);
+	p.note("Holding Ctrl always drops it.", 2 * ind);
+
+	p.head("Equip sets");
+	p.button("Equip sets (items to put on with one key)...", () -> {
+		GameUI gui = gui();
+		if(gui != null)
+		    EquipSetWnd.open(gui);
+	    }, ind);
+
+	p.head("Quick slots");
+	p.note("Equipment slots shown on the HUD; move them with Edit HUD.", ind);
+	List<CheckBox> slots = new ArrayList<>();
+	for(int i = 0; i < Equipory.ecoords.length; i++) {
+	    if((i >= Equipory.etts.length) || (Equipory.etts[i] == null))
+		continue;	/* not a slot the game names */
+	    final int ep = i;
+	    CheckBox cb = new CheckBox(QuickSlot.name(i));
+	    cb.a = MarioHud.eqslot(i);
+	    cb.changed(on -> MarioHud.seteqslot(gui(), ep, on));
+	    slots.add(cb);
+	}
+	/* By name, so a slot is easy to find. */
+	slots.sort((a, b) -> a.lbl.text.compareToIgnoreCase(b.lbl.text));
+	p.grid(slots, 3, ind);
     }
 
     /* What is written or drawn on objects in the world. */

@@ -326,3 +326,17 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 - [ ] Every earlier setting is still there and still works: Items (Item numbers), Objects (boxes, crop stages, barrels, bee hive and mound bed reach, internal names), World look (night vision and brightness, simple crops, hiding objects and its kinds), Performance (ground clutter, weather, view distance), Interface (Cookbook, Shared setup, new: Edit HUD), Controls (invert mouse wheel), Bots (dump and swill lists, scenarios, drinking levels, zoom for scheduled runs, window log).
 - [ ] Closing and reopening the page returns to the tab last open; Back and Video settings work from every tab.
 - [ ] `:view` and the bot menu's Display button now open the Custom settings page itself (they used to land on the main Options page).
+
+## Inventory and item changes from the other clients (2026-12-05)
+All on Options > Custom settings > Items.
+- [ ] **Sort button**: every window with an inventory (your own, chests, cupboards) has a Sort button under the inventory (to its right if something is in the way); the window grows to fit it; the belt's and stacks' pop-ups have none. Unticking "Sort button on inventory windows" hides them.
+- [ ] Sort: one-square items and stacks end up grouped by name, best quality first, from the top-left; bigger items don't move; "Sorted (N moved)" or "Already sorted" is shown; nothing is left on the cursor. Watch what happens when an item is dropped on a stack of its own kind that has room (it may join the stack instead of swapping).
+- [ ] Sort refuses while a bot runs and with an item on the cursor; closing the window mid-sort stops it cleanly.
+- [ ] **Container windows beside each other**: with it on, opening a second chest puts its window beside the first, not on top; off: as before.
+- [ ] **Stack contents only with Shift**: on: hovering a stack shows nothing until Shift is held; off: as before.
+- [ ] **Progress as a number**: items with a progress pie (curiosities being studied, things drying) show a percentage in the middle.
+- [ ] **Study time**: curiosities show the real time left along the bottom ("5h 12m"); in the study window it counts down. If nothing shows, the game names that info differently: paste the item's window-log lines (facts `info.curio`, `info.curio.time`).
+- [ ] **Drop protection**: "into water": standing in water, clicking the map with an item held does not drop it and says why; Ctrl+click drops it; on land it drops as usual. "anywhere": never drops without Ctrl. Placing stockpiles and using a held item on objects still work.
+- [ ] **Equip sets**: the window opens from the Items tab; clicking a box with an item held remembers it (the item stays on the cursor) and shows its picture; right-click empties the box; names can be changed; all kept after a restart, per character.
+- [ ] Equip: the Equip button, and a key set under Keybindings > MarioClient > Equip set N, put the set's items on from the belt or inventory; what they replace goes into the squares they came from; "already on", "not in the belt or inventory: X" are said when so. Try: sword and shield from the belt; back to a two-handed weapon (does the game take both off?); two traveller's sacks.
+- [ ] **Quick slots**: ticking a slot (Left Hand, Belt, Cape...) shows it on the HUD under the character box; Edit HUD moves each one on its own and the place is kept; clicks, right-clicks and tooltips work like in the equipment window; clicking it with an item held puts the item on; unticking removes it.

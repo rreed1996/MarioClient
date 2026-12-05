@@ -1163,7 +1163,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		    }
 		}
 	    }
-	    add(child, c);
+	    add(child, ItemTweaks.spreadpos(this, child, c));	/* MarioClient: not on top of another window, if set */
 	} else if(place == "abt") {
 	    add(child, Coord.z);
 	} else {

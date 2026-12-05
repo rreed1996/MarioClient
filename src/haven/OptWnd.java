@@ -608,6 +608,8 @@ public class OptWnd extends Window {
 	    y = addbtn(cont, "Night vision", MarioHud.kb_night, y);
 	    y = addbtn(cont, "Object boxes", MarioHud.kb_boxes, y);
 	    y = addbtn(cont, "Hide objects", MarioHud.kb_hideobj, y);
+	    for(int i = 0; i < MarioHud.kb_equip.length; i++)
+		y = addbtn(cont, String.format("Equip set %d", i + 1), MarioHud.kb_equip[i], y);
 	    for(int b = 0; b < MarioHud.kb_xbelt.length; b++) {
 		for(int i = 0; i < MarioHud.kb_xbelt[b].length; i++)
 		    y = addbtn(cont, String.format("Hotbar %d slot %d", b + 2, (i + 1) % 10), MarioHud.kb_xbelt[b][i], y);

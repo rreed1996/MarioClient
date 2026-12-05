@@ -180,6 +180,17 @@ public class MarioHud {
 	 * just above the hotbar, left end. */
 	hbeltinv = hudmod("beltinv", "Belt", false, 0.5, 1, m -> Coord.of(hbelt.c.x, hbelt.c.y - m.sz.y - gap));
 	hbeltinv.set(new BeltLine());
+	/* Quick slots (owner): each equipment slot its own piece, off until
+	 * switched on (Custom settings > Items); by default in a row under
+	 * the character box. */
+	heq = new HudModule[Equipory.ecoords.length];
+	for(int i = 0; i < heq.length; i++) {
+	    final int ep = i;
+	    heq[i] = hudmod("eq" + i, QuickSlot.name(i), false, 0, 0,
+			    m -> Coord.of(hchar.c.x + UI.scale(10) + (eqorder(ep) * (m.sz.x + UI.scale(2))), hchar.c.y + hchar.sz.y + gap));
+	    heq[i].set(new QuickSlot(i));
+	    heq[i].enable(eqslot(i));
+	}
 	/* The bot bar (owner; like Nurgling's): a column of category buttons at
 	 * the left edge, middle. */
 	hbots = hudmod("bots", "Bots", false, 0, 0.5, m -> Coord.of(0, (gui.sz.y - m.sz.y) / 2)).vertdefault(true);
@@ -203,6 +214,44 @@ public class MarioHud {
 	if(y < 0)
 	    y = to.c.y + to.sz.y + gap;
 	return(Coord.of(x, y));
+    }
+
+    /* ---- Quick slots: equipment slots as HUD pieces ---- */
+    public HudModule[] heq;
+
+    /** Is the quick slot for equipment slot ep switched on? All are off to begin with. */
+    public static boolean eqslot(int ep) {
+	return(Utils.getprefb("hud-eq" + ep + "-on", false));
+    }
+
+    /* Where a slot comes in the default row: counted among the slots switched on. */
+    private static int eqorder(int ep) {
+	int n = 0;
+	for(int i = 0; i < ep; i++) {
+	    if(eqslot(i))
+		n++;
+	}
+	return(n);
+    }
+
+    /** Switches a quick slot on or off (from the settings page; gui may be null there). */
+    public static void seteqslot(GameUI gui, int ep, boolean on) {
+	Utils.setprefb("hud-eq" + ep + "-on", on);
+	if((gui != null) && (gui.mc.heq != null) && (ep < gui.mc.heq.length)) {
+	    HudModule m = gui.mc.heq[ep];
+	    m.enable(on);
+	    if(on) {
+		m.place();
+		m.raise();
+	    }
+	}
+    }
+
+    /* Equip sets (haven.bot.EquipSets): one key each, none set to begin with. */
+    public static final KeyBinding[] kb_equip = new KeyBinding[haven.bot.EquipSets.SETS];
+    static {
+	for(int i = 0; i < kb_equip.length; i++)
+	    kb_equip[i] = KeyBinding.get("equipset/" + i, KeyMatch.nil);
     }
 
     /** Enters/leaves HUD edit mode (drag modules around, resize the minimap). */
@@ -529,6 +578,12 @@ public class MarioHud {
 	    GobView.sethide(!GobView.hide);
 	    gui.ui.msg("Hiding objects " + (GobView.hide ? "on" : "off"));
 	    return(true);
+	}
+	for(int i = 0; i < kb_equip.length; i++) {
+	    if(kb_equip[i].key().match(ev)) {
+		haven.bot.EquipSets.equip(gui, i);
+		return(true);
+	    }
 	}
 	return(false);
     }

@@ -295,6 +295,36 @@ public class BotManager {
 	return(true);
     }
 
+
+    /**
+     * Runs a short hand-started action (sorting an inventory, an equip set)
+     * on its own thread with a BotContext; one at a time, and never while a
+     * job runs, so two things never use the cursor at once.
+     */
+    private Thread quickthread = null;
+    public synchronized boolean quick(String what, java.util.function.Consumer<BotContext> act) {
+	if(running()) {
+	    gui.ui.msg(what + ": a bot is running; stop it first.");
+	    return(false);
+	}
+	if((quickthread != null) && quickthread.isAlive()) {
+	    gui.ui.msg(what + ": still busy with the last one.");
+	    return(false);
+	}
+	quickthread = new HackThread(() -> {
+		BotContext ctx = new BotContext(gui, this);
+		try {
+		    act.accept(ctx);
+		} catch(BotContext.Stopped e) {
+		} catch(Exception e) {
+		    e.printStackTrace(Debug.log);
+		    log(what + " failed: " + e.getMessage());
+		}
+	}, "Quick: " + what);
+	quickthread.setDaemon(true);
+	quickthread.start();
+	return(true);
+    }
     /**
      * Runs one step on the current thread, with logging and the watchdog's
      * timing. A failure is cleaned up after (menus closed, cursor emptied)
@@ -366,6 +396,8 @@ public class BotManager {
     public synchronized void stop() {
 	if(thread != null)
 	    thread.interrupt();
+	if(quickthread != null)
+	    quickthread.interrupt();
     }
 
     /** Stops a step that has run too long or stopped acting. Called periodically by the scheduler. */

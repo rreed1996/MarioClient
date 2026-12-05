@@ -81,6 +81,12 @@ public class Inventory extends Widget implements DTarget {
 	super.draw(g);
     }
 	
+    /* MarioClient: a Sort button beside inventories in windows. */
+    protected void added() {
+	super.added();
+	InvSortButton.attach(this);
+    }
+
     public Inventory(Coord sz) {
 	super(sqsz.mul(sz).add(1, 1));
 	isz = sz;

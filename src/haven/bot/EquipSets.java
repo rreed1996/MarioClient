@@ -1,0 +1,225 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+
+/**
+ * Equip sets (owner, 2026-12-05: one-key equips as the other clients have,
+ * but set up per character: drag one or two items into a set's boxes and it
+ * remembers them). A set's key (Keybindings > MarioClient) or its Equip
+ * button puts those items on from the belt or the inventory; what they
+ * replace goes into the squares they came from.
+ *
+ * Kept per character in ~/.haven-bot/equipsets-CHR.txt (synced):
+ *   number TAB name TAB item 1 resource TAB its name TAB item 2 resource TAB its name
+ */
+public class EquipSets {
+    public static final int SETS = 6, ITEMS = 2;
+
+    public static class Set {
+	public String name;
+	public final String[] res = new String[ITEMS], title = new String[ITEMS];
+
+	Set(String name) {this.name = name;}
+
+	public boolean empty() {
+	    for(String r : res) {
+		if(r != null)
+		    return(false);
+	    }
+	    return(true);
+	}
+    }
+
+    private static String file(String chr) {
+	return("equipsets-" + chr.replaceAll("[^A-Za-z0-9_-]", "_") + ".txt");
+    }
+
+    private static String nn(String s) {return((s == null) ? "" : s);}
+    private static String en(String s) {return(((s == null) || s.isEmpty()) ? null : s);}
+
+    public static Set[] load(String chr) {
+	Set[] ret = new Set[SETS];
+	for(int i = 0; i < SETS; i++)
+	    ret[i] = new Set("Set " + (i + 1));
+	for(String ln : Store.read(file(chr))) {
+	    String[] p = ln.split("\t", -1);
+	    try {
+		int i = Integer.parseInt(p[0]);
+		if((i < 0) || (i >= SETS) || (p.length < 2))
+		    continue;
+		if(!p[1].isEmpty())
+		    ret[i].name = p[1];
+		for(int k = 0; k < ITEMS; k++) {
+		    if(p.length > 3 + (k * 2)) {
+			ret[i].res[k] = en(p[2 + (k * 2)]);
+			ret[i].title[k] = en(p[3 + (k * 2)]);
+		    }
+		}
+	    } catch(NumberFormatException e) {
+	    }
+	}
+	return(ret);
+    }
+
+    public static void save(String chr, Set[] sets) {
+	List<String> out = new ArrayList<>();
+	for(int i = 0; i < sets.length; i++) {
+	    StringBuilder b = new StringBuilder();
+	    b.append(i).append('\t').append(nn(sets[i].name).replace('\t', ' '));
+	    for(int k = 0; k < ITEMS; k++)
+		b.append('\t').append(nn(sets[i].res[k])).append('\t').append(nn(sets[i].title[k]).replace('\t', ' '));
+	    out.add(b.toString());
+	}
+	Store.write(file(chr), out);
+    }
+
+    /** The character's own equipment (not another player's being looked at). */
+    public static Equipory own(GameUI gui) {
+	for(Equipory e : gui.children(Equipory.class)) {
+	    if(e.parent instanceof GameUI.Hidewnd)
+		return(e);
+	}
+	return(null);
+    }
+
+    private static String resname(WItem w) {
+	try {
+	    return(w.item.resource().name);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    /** The main inventory, then everything held by worn things (the belt, bags). */
+    private static List<Inventory> carried(BotContext ctx) {
+	List<Inventory> ret = new ArrayList<>();
+	if(ctx.gui.maininv != null)
+	    ret.add(ctx.gui.maininv);
+	List<Inventory> worn = new ArrayList<>();
+	synchronized(ctx.ui) {
+	    for(GItem.ContentsWindow cw : ctx.gui.children(GItem.ContentsWindow.class)) {
+		if((cw.inv instanceof Inventory) && (cw.cont.getparent(Equipory.class) != null))
+		    worn.add((Inventory)cw.inv);
+	    }
+	}
+	/* The belt first: that is where spare gear is kept. */
+	ret.addAll(0, worn);
+	return(ret);
+    }
+
+    private static GItem held(BotContext ctx) {
+	WItem v = ctx.gui.vhand;
+	return((v == null) ? null : v.item);
+    }
+
+    private static boolean settled(BotContext ctx) {
+	return(ctx.holding() == (held(ctx) != null));
+    }
+
+    /** Starts putting set number i on. */
+    public static void equip(GameUI gui, int i) {
+	Set[] sets = load(gui.chrid);
+	if((i < 0) || (i >= sets.length))
+	    return;
+	Set set = sets[i];
+	if(set.empty()) {
+	    gui.ui.msg(set.name + " has no items yet (Options > Custom settings > Items > Equip sets).");
+	    return;
+	}
+	BotManager.get(gui).quick("Equip", ctx -> run(ctx, set));
+    }
+
+    private static void run(BotContext ctx, Set set) {
+	GameUI gui = ctx.gui;
+	if(ctx.holding()) {
+	    gui.ui.msg("Equip: put down the item on the cursor first.");
+	    return;
+	}
+	Equipory equ = own(gui);
+	if(equ == null) {
+	    gui.ui.msg("Equip: the equipment is not loaded yet.");
+	    return;
+	}
+	/* What is already worn, so a set asking for two of a thing counts both. */
+	Map<String, Integer> worn = new HashMap<>();
+	synchronized(ctx.ui) {
+	    java.util.Set<GItem> seen = new HashSet<>();
+	    for(WItem w : equ.children(WItem.class)) {
+		String r = resname(w);
+		if((r != null) && seen.add(w.item))
+		    worn.merge(r, 1, Integer::sum);
+	    }
+	}
+	int put = 0;
+	List<String> missing = new ArrayList<>();
+	for(int k = 0; k < ITEMS; k++) {
+	    String want = set.res[k];
+	    if(want == null)
+		continue;
+	    String title = (set.title[k] != null) ? set.title[k] : want;
+	    if(worn.getOrDefault(want, 0) > 0) {
+		worn.merge(want, -1, Integer::sum);
+		continue;
+	    }
+	    WItem src = null;
+	    Inventory from = null;
+	    for(Inventory inv : carried(ctx)) {
+		for(WItem w : ctx.items(inv)) {
+		    if(want.equals(resname(w))) {
+			src = w;
+			from = inv;
+			break;
+		    }
+		}
+		if(src != null)
+		    break;
+	    }
+	    if(src == null) {
+		missing.add(title);
+		continue;
+	    }
+	    Coord sq = src.c.sub(1, 1).div(Inventory.sqsz);
+	    ctx.note("Equip: putting on %s", title);
+	    ctx.take(src);
+	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000)) {
+		gui.ui.msg("Equip: could not pick up " + title + ".");
+		return;
+	    }
+	    GItem h = held(ctx);
+	    synchronized(ctx.ui) {equ.wdgmsg("drop", -1);}
+	    if(!ctx.waitfor(() -> settled(ctx) && (held(ctx) != h), 3000)) {
+		/* The game would not put it on: back where it was. */
+		ctx.putheld(from, sq);
+		ctx.waitfor(() -> !ctx.holding(), 3000);
+		gui.ui.msg("Equip: " + title + " could not be put on.");
+		return;
+	    }
+	    put++;
+	    if(ctx.holding()) {
+		/* What it replaced is on the cursor: into the square just emptied, else any free one. */
+		ctx.putheld(from, sq);
+		if(!ctx.waitfor(() -> settled(ctx) && !ctx.holding(), 3000)) {
+		    for(Inventory inv : carried(ctx)) {
+			Coord fs = ctx.freeslot(inv);
+			if(fs == null)
+			    continue;
+			ctx.putheld(inv, fs);
+			if(ctx.waitfor(() -> settled(ctx) && !ctx.holding(), 3000))
+			    break;
+		    }
+		    if(ctx.holding()) {
+			gui.ui.msg("Equip: no room for what was taken off; it is on the cursor.");
+			return;
+		    }
+		}
+	    }
+	}
+	if(!missing.isEmpty())
+	    gui.ui.msg(set.name + ": not in the belt or inventory: " + String.join(", ", missing) + ".");
+	else if(put == 0)
+	    gui.ui.msg(set.name + " is already on.");
+	else
+	    gui.ui.msg(set.name + " equipped.");
+    }
+}

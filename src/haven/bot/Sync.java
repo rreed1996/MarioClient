@@ -40,7 +40,7 @@ public class Sync {
     static boolean synced(String file) {
 	return(file.equals("areas.txt") || file.startsWith("nav-") || file.equals("scenarios.txt") || file.equals("dumplist.txt")
 	       || file.equals("swilllist.txt") || file.equals("cropitems.txt") || file.equals("fulllooks.txt") || file.equals("hitboxes.txt")
-	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("schedule")
+	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.startsWith("schedule")
 	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES) || file.equals(GameFacts.FILE)
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS));
     }
@@ -86,7 +86,7 @@ public class Sync {
 	    int i = ln.indexOf('|');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
-	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
+	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
 	   || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS)) {
 	    int i = ln.indexOf('\t');
 	    return((i < 0) ? ln : ln.substring(0, i));
