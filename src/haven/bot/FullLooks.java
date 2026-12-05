@@ -45,11 +45,11 @@ import java.util.*;
  * itself has since opened it in a state that ends that (sawfull, sawempty,
  * sawroom; all forgotten by newrun at each job start).
  *
- * Things with two needs (a chicken coop's fodder and water) are kept as two
- * kinds, "resource#fodder" and "resource#water", each with its own full,
- * partly full and empty looks (the same look can be "fodder full" and
- * "water empty"). After a game update the calibrate bot re-learns
- * everything.
+ * Containers, stockpiles, troughs, cisterns and compost bins are learned
+ * here. Objects whose state number says several things at once (a chicken coop: fodder and
+ * water) are not (owner): what their numbers mean is a setting, in the
+ * game facts (MarkerWindow). After a game update the calibrate bot
+ * re-learns everything.
  *
  * Shared by all characters, in ~/.haven-bot/fulllooks.txt:
  *   full|part|empty|room<TAB>resource<TAB>marker<TAB>times seen

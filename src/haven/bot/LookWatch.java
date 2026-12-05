@@ -17,11 +17,17 @@ import java.util.*;
  *    with the contents it had last.
  *  - Stockpiles: full at count = capacity, the smallest (one item) counts
  *    as empty, else room; their look follows the contents while open.
- *  - Troughs, cisterns (litres against their full amount), compost bins
- *    (the fill bar), chicken coops (both bars full / both empty): the same,
- *    and the look is also held against the state numbers in the game facts
- *    (a full trough is 7, a full bin 31, coop flags 2 and 1): a mismatch is
- *    said in the bot log and as an alert, with the !fact line that fixes it.
+ *  - Troughs and cisterns (litres against their full amount) and compost
+ *    bins (the fill bar): the same (owner: a trough or bin has one look
+ *    for full, one for empty and several for partly full).
+ *  - Chicken coops are NOT learned (owner): a coop's state number says two
+ *    things at once (fodder and water), and other objects work like it, so
+ *    what those numbers mean is a setting (the game facts: coop flags 2
+ *    and 1; changed in MarkerWindow or with !fact).
+ *  - For troughs, bins and coops, what the window shows is also held
+ *    against the state numbers in the game facts (a full trough 7, a full
+ *    bin 31, the coop flags): a mismatch is said in the bot log and as an
+ *    alert, with how to put it right.
  *
  * Which object a window belongs to: the one clicked last (Ledger.clicked),
  * within 8 seconds before the window opened and within reach. Bots' own
@@ -322,15 +328,14 @@ public class LookWatch {
     private static void learn(BotManager m, Gob g, Track tr, String st, long mk) {
 	if(mk < 0)
 	    return;
-	if(tr.kind == COOP) {
-	    /* A coop's look answers two questions: its fodder and its water are learned apart. */
-	    String[] two = st.split("/");
-	    if(two.length == 2) {
-		learnas(m, null, tr.res + "#fodder", two[0], mk);
-		learnas(m, null, tr.res + "#water", two[1], mk);
-	    }
+	/* Coops are not learned (owner): a coop's state number says two things
+	 * at once (fodder, water), and other objects work like it; what those
+	 * numbers mean is a setting (MarkerWindow, the game facts), and what
+	 * the window shows is only held against it, in facts(). Troughs and
+	 * compost bins are learned like containers (owner: one look for full,
+	 * one for empty, several for partly full). */
+	if(tr.kind == COOP)
 	    return;
-	}
 	learnas(m, g, tr.res, st, mk);
     }
 
@@ -379,7 +384,7 @@ public class LookWatch {
 	    long fullmk = GameFacts.i(fact);
 	    boolean full = "full".equals(tr.state);
 	    if(full && (mk != fullmk))
-		mismatch(m, fact + "-" + mk, String.format("a full %s shows state %d, but the bots expect %d. If that is right now: !fact %s %d", KINDS[tr.kind], mk, fullmk, fact, mk));
+		mismatch(m, fact + "-" + mk, String.format("a full %s shows state %d, but the bots expect %d. If the game changed it: Custom settings > Bots > State numbers, or !fact %s %d", KINDS[tr.kind], mk, fullmk, fact, mk));
 	    else if(!full && (mk == fullmk))
 		mismatch(m, fact + "-notfull", String.format("a %s that is not full shows state %d, which the bots take for full (fact %s)", KINDS[tr.kind], mk, fact));
 	} else if(tr.kind == COOP) {

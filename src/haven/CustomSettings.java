@@ -317,6 +317,11 @@ public class CustomSettings extends Widget {
 		    gui.ui.msg(AutoRun.savezoom(gui.map) ? "Scheduled runs will start at this zoom." : "This camera has no zoom to save.");
 	    }, ind);
 
+	p.head("Coops and other set state numbers");
+	p.button("State numbers (what each one means)...", () -> haven.bot.MarkerWindow.open(this), ind);
+	p.note("For objects whose looks are not learned (coops, wells, gates):", ind);
+	p.note("change one if a game update changed it.", ind);
+
 	p.head("Troubleshooting");
 	p.head("Full and empty looks");
 	p.check("Learn them from what I open", haven.bot.LookWatch.on, haven.bot.LookWatch::seton, ind);
