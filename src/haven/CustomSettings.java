@@ -1,0 +1,263 @@
+package haven;
+
+import java.util.*;
+import java.util.function.*;
+
+/**
+ * MarioClient: the contents of Options > Custom settings, as tabs (owner,
+ * 2026-12-05: one tab per kind of change, each change with its own
+ * settings under it, so things are easy to find and adjust). The tabs
+ * follow the groups of CLIENT-SURVEY.md. OptWnd.CustomPanel only holds
+ * this widget and its Back and Video buttons.
+ *
+ * A new setting goes on the page of its group: a check() for the change
+ * itself, then its own settings one step in (ind).
+ */
+public class CustomSettings extends Widget {
+    /* The tab shown last, so the page reopens where it was left. */
+    static int last = 0;
+    private static final int TABW = UI.scale(130), GAP = UI.scale(16), ind = UI.scale(20);
+    private final List<Page> pages = new ArrayList<>();
+    private final List<Button> btns = new ArrayList<>();
+    private int cur = -1;
+
+    public CustomSettings() {
+	items(page("Items"));
+	objects(page("Objects"));
+	look(page("World look"));
+	performance(page("Performance"));
+	map(page("Map"));
+	iface(page("Interface"));
+	controls(page("Controls"));
+	combat(page("Combat & safety"));
+	bots(page("Bots"));
+
+	/* Every page the size of the biggest, so the window keeps its size between tabs. */
+	Coord max = Coord.z;
+	for(Page p : pages) {
+	    p.pack();
+	    max = Coord.of(Math.max(max.x, p.sz.x), Math.max(max.y, p.sz.y));
+	}
+	int y = 0;
+	for(int i = 0; i < pages.size(); i++) {
+	    final int idx = i;
+	    Button b = add(new Button(TABW, pages.get(i).title, false).action(() -> show(idx)), UI.scale(8), y);
+	    btns.add(b);
+	    y = b.pos("bl").adds(0, 4).y;
+	}
+	max = Coord.of(max.x, Math.max(max.y, y));
+	for(Page p : pages) {
+	    p.resize(max);
+	    add(p, UI.scale(8) + TABW + GAP, 0);
+	    p.hide();
+	}
+	resize(Coord.of(UI.scale(8) + TABW + GAP + max.x, max.y));
+	show(Math.min(last, pages.size() - 1));
+    }
+
+    private void show(int i) {
+	if(cur >= 0)
+	    pages.get(cur).hide();
+	pages.get(cur = last = i).show();
+    }
+
+    public void draw(GOut g) {
+	super.draw(g);
+	/* A bar beside the open tab's button. */
+	if(cur >= 0) {
+	    Button b = btns.get(cur);
+	    g.chcolor(Theme.ACCENT);
+	    g.frect(Coord.of(0, b.c.y + UI.scale(2)), Coord.of(UI.scale(4), b.sz.y - UI.scale(4)));
+	    g.chcolor();
+	}
+    }
+
+    private Page page(String title) {
+	Page p = new Page(title);
+	pages.add(p);
+	return(p);
+    }
+
+    /** One tab's contents, filled top to bottom. */
+    public static class Page extends Widget {
+	public final String title;
+	private int y = 0;
+	private static final int W = UI.scale(330);
+
+	public Page(String title) {
+	    this.title = title;
+	    Label l = add(new Label(title, Theme.capf), 0, 0);
+	    y = l.pos("bl").adds(0, 10).y;
+	}
+
+	private <T extends Widget> T put(T w, int x, int gap) {
+	    add(w, x, y + UI.scale(gap));
+	    y = w.c.y + w.sz.y;
+	    return(w);
+	}
+
+	/** A heading for a group of related settings. */
+	public Label head(String text) {
+	    return(put(new Label(text), 0, 12));
+	}
+
+	/** A dim line of explanation. */
+	public Label note(String text, int x) {
+	    Label l = put(new Label(text), x, 4);
+	    l.setcolor(Theme.TEXTDIM);
+	    return(l);
+	}
+
+	public CheckBox check(String label, boolean on, Consumer<Boolean> set, int x) {
+	    CheckBox cb = new CheckBox(label);
+	    cb.a = on;
+	    cb.changed(set);
+	    return(put(cb, x, 6));
+	}
+
+	/** A labelled slider with its value written after it. */
+	public HSlider slider(String label, int min, int max, int val, IntConsumer set, IntFunction<String> text, int x) {
+	    Label l = put(new Label(label), x, 6);
+	    Label v = new Label("");
+	    HSlider s = new HSlider(UI.scale(90), min, max, val) {
+		    public void changed() {
+			set.accept(this.val);
+			if(text != null)
+			    v.settext(text.apply(this.val));
+		    }
+		};
+	    add(s, x + UI.scale(150), l.c.y + UI.scale(2));
+	    add(v, x + UI.scale(250), l.c.y);
+	    if(text != null)
+		v.settext(text.apply(val));
+	    return(s);
+	}
+
+	public Button button(String label, Runnable act, int x) {
+	    return(put(new Button(UI.scale(260), label, false).action(act), x, 6));
+	}
+
+	public void pack() {
+	    super.pack();
+	    resize(Coord.of(Math.max(sz.x, W), sz.y));
+	}
+    }
+
+    private GameUI gui() {
+	return(getparent(GameUI.class));
+    }
+
+    /* Inventories and the items in them. */
+    private void items(Page p) {
+	p.head("Item numbers");
+	p.button("Item numbers (count and quality)...", () -> ItemLabelWnd.open(this), ind);
+	p.note("Where and how the stack count and quality show on items.", ind);
+    }
+
+    /* What is written or drawn on objects in the world. */
+    private void objects(Page p) {
+	p.check("Show object boxes (Ctrl+Shift+X)", GobView.boxes, GobView::setboxes, 0);
+	p.note("The footprint of every object, flat on the ground.", ind);
+	p.check("Show crop stages", GobView.cropstage, GobView::setcropstage, 0);
+	p.note("A circle over each crop; green = ready.", ind);
+	p.check("Show what barrels hold", GobView.barrellabels, GobView::setbarrellabels, 0);
+	p.note("Written over each barrel; empty barrels show nothing.", ind);
+	p.check("Show bee hive reach", GobView.beeradius, GobView::setbeeradius, 0);
+	p.note("Tiles whose center is within 150 units.", ind);
+	p.check("Show mound bed reach", GobView.moundradius, GobView::setmoundradius, 0);
+	p.note("Tiles whose center is within 220 units.", ind);
+	p.check("Show internal names", GobView.devnames, GobView::setdevnames, 0);
+	p.note("In item and object tooltips; to tell the bots what things are.", ind);
+    }
+
+    /* How the world itself is drawn. */
+    private void look(Page p) {
+	p.check("Night vision (Ctrl+Shift+N)", GobView.night, GobView::setnight, 0);
+	p.slider("Brightness:", 0, 100, (int)Math.round(GobView.nightlevel * 100),
+		 v -> GobView.setnightlevel(v / 100.0), v -> v + "%", ind);
+	p.check("Simple crops", GobView.simplecrops, GobView::setsimplecrops, 0);
+	p.note("One plant per crop; for crops loaded from now on.", ind);
+	p.check("Hide objects as boxes (Ctrl+Shift+V)", GobView.hide, GobView::sethide, 0);
+	for(GobView.Category c : GobView.categories)
+	    p.check(c.label, c.on, c::set, ind);
+    }
+
+    private void performance(Page p) {
+	p.check("Hide ground clutter (grass tufts, pebbles)", GobView.noflavor, GobView::setnoflavor, 0);
+	p.check("No weather (rain, snow, cloud shadows)", GobView.noweather, GobView::setnoweather, 0);
+	p.slider("Terrain view distance:", 1, 3, GobView.viewdist, GobView::setviewdist,
+		 d -> (d == 1) ? "Near" : (d == 2) ? "Normal" : "Far", 0);
+	p.note("Hiding trees and bushes as boxes (World look) also helps a lot.", 0);
+	p.note("Frame rate, shadows and render scale: Video settings, below.", 0);
+    }
+
+    private void map(Page p) {
+	p.note("No map settings yet.", 0);
+    }
+
+    private void iface(Page p) {
+	p.head("HUD");
+	p.button("Edit HUD (move and resize the pieces)", () -> {
+		GameUI gui = gui();
+		if(gui != null)
+		    gui.mc.edithud(true);
+	    }, ind);
+	p.note("Also Ctrl+Shift+H.", ind);
+	p.head("Windows");
+	p.button("Cookbook (every food recipe seen)...", () -> haven.bot.CookbookWindow.open(this), ind);
+	p.head("This computer and the others");
+	p.button("Shared setup (same on every computer)...", () -> haven.bot.SyncWindow.open(this), ind);
+    }
+
+    private void controls(Page p) {
+	p.check("Invert mouse wheel", UI.wheelinv,
+		v -> {UI.wheelinv = v; Utils.setprefb("mc-wheelinv", v);}, 0);
+	p.note("Zoom, scrolling lists, hotbar pages.", ind);
+	p.note("Hotkeys can be changed under Keybindings.", 0);
+    }
+
+    private void combat(Page p) {
+	p.note("No combat or safety settings yet.", 0);
+    }
+
+    private void bots(Page p) {
+	p.head("Lists");
+	p.button("Dump list (items to drop in Dumping zones)...", () -> {
+		GameUI gui = gui();
+		if(gui != null)
+		    haven.bot.DumpWindow.open(gui);
+	    }, ind);
+	p.button("Swill list (surplus that goes to the trough)...", () -> {
+		GameUI gui = gui();
+		if(gui != null)
+		    haven.bot.SwillWindow.open(gui);
+	    }, ind);
+	p.button("Scenarios (bot steps run in order)...", () -> {
+		GameUI gui = gui();
+		if(gui != null)
+		    haven.bot.ScenarioWindow.open(haven.bot.BotManager.get(gui));
+	    }, ind);
+
+	/* While any bot runs: pause it to drink when stamina is low (haven.bot.Needs). */
+	p.check("Bots drink when stamina or energy is low", haven.bot.Needs.drinkon, haven.bot.Needs::setdrinkon, 0);
+	p.slider("Drink below stamina:", 5, 95, haven.bot.Needs.drinkat, haven.bot.Needs::setdrinkat, v -> v + "%", ind);
+	/* Milk can be drunk on and on, so drinking is stopped at this level. */
+	p.slider("Drink up to stamina:", 10, 100, haven.bot.Needs.drinkto, haven.bot.Needs::setdrinkto, v -> v + "%", ind);
+	/* Milk raises energy too (owner): low energy is answered with milk. */
+	p.slider("Drink milk below energy:", 5, 95, haven.bot.Needs.energyat, haven.bot.Needs::setenergyat, v -> v + "%", ind);
+	p.slider("Drink milk up to energy:", 10, 100, haven.bot.Needs.energyto, haven.bot.Needs::setenergyto, v -> v + "%", ind);
+	p.check("Drink water when there is no milk", haven.bot.Needs.water, haven.bot.Needs::setwater, ind);
+	p.note("Milk first, from the inventory, belt or hands.", ind);
+
+	p.head("Scheduled runs");
+	/* Scheduled runs start at this zoom (haven.AutoRun.runzoom; owner: runs began zoomed in). */
+	p.button("Use this zoom for scheduled runs", () -> {
+		GameUI gui = gui();
+		if((gui != null) && (gui.map != null))
+		    gui.ui.msg(AutoRun.savezoom(gui.map) ? "Scheduled runs will start at this zoom." : "This camera has no zoom to save.");
+	    }, ind);
+
+	p.head("Troubleshooting");
+	p.check("Log every window that opens", haven.bot.WindowLog.on, haven.bot.WindowLog::seton, ind);
+    }
+}

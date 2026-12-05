@@ -320,3 +320,9 @@ Set up: Bots → Areas: **Swill consumers** role on areas with feeding troughs, 
 ## HUD after the GameUI move (2026-12-05)
 - [ ] The movable HUD is exactly as before: every module where it was, Edit HUD (Ctrl+Shift+H, `:hud`, the buttons), extra hotbars with Shift/Ctrl+number and page scrolling, bots on hotbar slots, map buttons and resizing, the meter column, console messages above the chat, Ctrl+Shift+B/N/X/V, `:view`, `:bot`.
 - [ ] With the theme off (Options > Interface settings, restart): the stock HUD as before.
+
+## Custom settings in tabs (2026-12-05)
+- [ ] Options > Custom settings shows tabs down the left (Items, Objects, World look, Performance, Map, Interface, Controls, Combat & safety, Bots) with a bar beside the open one; the window keeps its size between tabs.
+- [ ] Every earlier setting is still there and still works: Items (Item numbers), Objects (boxes, crop stages, barrels, bee hive and mound bed reach, internal names), World look (night vision and brightness, simple crops, hiding objects and its kinds), Performance (ground clutter, weather, view distance), Interface (Cookbook, Shared setup, new: Edit HUD), Controls (invert mouse wheel), Bots (dump and swill lists, scenarios, drinking levels, zoom for scheduled runs, window log).
+- [ ] Closing and reopening the page returns to the tab last open; Back and Video settings work from every tab.
+- [ ] `:view` and the bot menu's Display button now open the Custom settings page itself (they used to land on the main Options page).

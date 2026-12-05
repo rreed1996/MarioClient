@@ -758,145 +758,16 @@ public class OptWnd extends Window {
     }
 
     /**
-     * MarioClient's own options: night vision, object boxes and hiding
-     * objects as boxes (see GobView). Also opened by ":view" and the bot
-     * menu's Display button.
+     * MarioClient's own options, in tabs (haven.CustomSettings). Also
+     * opened by ":view" and the bot menu's Display button.
      */
     public class CustomPanel extends Panel {
 	public CustomPanel(Panel back) {
-	    int w = UI.scale(300);
-	    Widget prev = add(new Label("Custom settings"), 0, 0);
-	    prev = add(check("Night vision (Ctrl+Shift+N)", GobView.night, GobView::setnight), 0, prev.pos("bl").adds(0, 10).y);
-	    prev = add(new Label("Brightness:"), UI.scale(18), prev.pos("bl").adds(0, 6).y);
-	    add(new HSlider(w - UI.scale(100), 0, 100, (int)Math.round(GobView.nightlevel * 100)) {
-		    public void changed() {GobView.setnightlevel(val / 100.0);}
-		}, UI.scale(100), prev.c.y + UI.scale(2));
-	    prev = add(check("Show object boxes (Ctrl+Shift+X)", GobView.boxes, GobView::setboxes), 0, prev.pos("bl").adds(0, 12).y);
-	    prev = add(check("Show crop stages (circle over each crop; green = ready)", GobView.cropstage, GobView::setcropstage), 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(check("Show what barrels hold (written over each barrel)", GobView.barrellabels, GobView::setbarrellabels), 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(check("Show bee hive reach (tiles whose center is within 150 units)", GobView.beeradius, GobView::setbeeradius), 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(check("Show mound bed reach (tiles whose center is within 220 units)", GobView.moundradius, GobView::setmoundradius), 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(check("Simple crops (one plant per crop; for crops loaded from now on)", GobView.simplecrops, GobView::setsimplecrops), 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(check("Show internal names (item and object tooltips; to tell the bots what things are)", GobView.devnames, GobView::setdevnames), 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(check("Invert mouse wheel (zoom, scroll lists, hotbar pages)", UI.wheelinv,
-			     v -> {UI.wheelinv = v; Utils.setprefb("mc-wheelinv", v);}), 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(check("Hide objects as boxes (Ctrl+Shift+V):", GobView.hide, GobView::sethide), 0, prev.pos("bl").adds(0, 12).y);
-	    for(GobView.Category c : GobView.categories)
-		prev = add(check(c.label, c.on, c::set), UI.scale(18), prev.pos("bl").adds(0, 4).y);
-
-	    /* Performance */
-	    prev = add(new Label("Performance"), 0, prev.pos("bl").adds(0, 16).y);
-	    prev = add(check("Hide ground clutter (grass tufts, pebbles)", GobView.noflavor, GobView::setnoflavor), 0, prev.pos("bl").adds(0, 8).y);
-	    prev = add(check("No weather (rain, snow, cloud shadows)", GobView.noweather, GobView::setnoweather), 0, prev.pos("bl").adds(0, 4).y);
-	    Label vd = new Label("");
-	    java.util.function.IntConsumer vdtext = d -> vd.settext((d == 1) ? "Near" : (d == 2) ? "Normal" : "Far");
-	    prev = add(new Label("Terrain view distance:"), 0, prev.pos("bl").adds(0, 8).y);
-	    add(new HSlider(UI.scale(90), 1, 3, GobView.viewdist) {
-		    public void changed() {GobView.setviewdist(val); vdtext.accept(val);}
-		}, UI.scale(150), prev.c.y + UI.scale(2));
-	    add(vd, UI.scale(250), prev.c.y);
-	    vdtext.accept(GobView.viewdist);
-	    Label tip = add(new Label("Hiding trees and bushes as boxes (above) also helps a lot."), 0, prev.pos("bl").adds(0, 8).y);
-	    tip.setcolor(Theme.TEXTDIM);
-	    prev = tip;
-	    prev = add(new PButton(UI.scale(260), "Video settings (frame rate, shadows, scale)", -1, () -> new VideoPanel(ui, this)), 0, prev.pos("bl").adds(0, 8).y);
-
-	    /* Item numbers: where and how the stack count and quality show on items. */
-	    prev = add(new Label("Items"), 0, prev.pos("bl").adds(0, 16).y);
-	    prev = add(new Button(UI.scale(260), "Item numbers (count and quality)...", false).action(() -> ItemLabelWnd.open(this)),
-		       0, prev.pos("bl").adds(0, 8).y);
-
-	    /* Bots */
-	    prev = add(new Label("Bots"), 0, prev.pos("bl").adds(0, 16).y);
-	    prev = add(new Button(UI.scale(260), "Dump list (items to drop in Dumping zones)...", false).action(() -> {
-			GameUI gui = getparent(GameUI.class);
-			if(gui != null)
-			    haven.bot.DumpWindow.open(gui);
-		}), 0, prev.pos("bl").adds(0, 8).y);
-	    prev = add(new Button(UI.scale(260), "Swill list (surplus that goes to the trough)...", false).action(() -> {
-			GameUI gui = getparent(GameUI.class);
-			if(gui != null)
-			    haven.bot.SwillWindow.open(gui);
-		}), 0, prev.pos("bl").adds(0, 4).y);
-	    prev = add(new Button(UI.scale(260), "Cookbook (every food recipe seen)...", false).action(() -> haven.bot.CookbookWindow.open(this)),
-		       0, prev.pos("bl").adds(0, 4).y);
-	    prev = add(new Button(UI.scale(260), "Shared setup (same on every computer)...", false).action(() -> haven.bot.SyncWindow.open(this)),
-		       0, prev.pos("bl").adds(0, 4).y);
-	    /* Scheduled runs start at this zoom (haven.AutoRun.runzoom; owner: runs began zoomed in). */
-	    prev = add(new Button(UI.scale(260), "Use this zoom for scheduled runs", false).action(() -> {
-			GameUI gui = getparent(GameUI.class);
-			if((gui != null) && (gui.map != null))
-			    gui.ui.msg(AutoRun.savezoom(gui.map) ? "Scheduled runs will start at this zoom." : "This camera has no zoom to save.");
-		}), 0, prev.pos("bl").adds(0, 4).y);
-	    prev = add(new CheckBox("Log every window that opens (for troubleshooting)") {
-		    {a = haven.bot.WindowLog.on;}
-		    public void set(boolean val) {haven.bot.WindowLog.seton(val); a = val;}
-		}, 0, prev.pos("bl").adds(0, 6).y);
-	    prev = add(new Button(UI.scale(260), "Scenarios (bot steps run in order)...", false).action(() -> {
-			GameUI gui = getparent(GameUI.class);
-			if(gui != null)
-			    haven.bot.ScenarioWindow.open(haven.bot.BotManager.get(gui));
-		}), 0, prev.pos("bl").adds(0, 4).y);
-	    /* While any bot runs: pause it to drink when stamina is low (haven.bot.Needs). */
-	    prev = add(new CheckBox("Bots drink when stamina or energy is low") {
-		    {a = haven.bot.Needs.drinkon;}
-		    public void set(boolean val) {haven.bot.Needs.setdrinkon(val); a = val;}
-		}, 0, prev.pos("bl").adds(0, 10).y);
-	    Label da = new Label("");
-	    java.util.function.IntConsumer datext = p -> da.settext(p + "%");
-	    prev = add(new Label("Drink below stamina:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
-	    add(new HSlider(UI.scale(90), 5, 95, haven.bot.Needs.drinkat) {
-		    public void changed() {haven.bot.Needs.setdrinkat(val); datext.accept(val);}
-		}, UI.scale(150), prev.c.y + UI.scale(2));
-	    add(da, UI.scale(250), prev.c.y);
-	    datext.accept(haven.bot.Needs.drinkat);
-	    /* Milk can be drunk on and on, so drinking is stopped at this level. */
-	    Label dt = new Label("");
-	    java.util.function.IntConsumer dttext = p -> dt.settext(p + "%");
-	    prev = add(new Label("Drink up to stamina:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
-	    add(new HSlider(UI.scale(90), 10, 100, haven.bot.Needs.drinkto) {
-		    public void changed() {haven.bot.Needs.setdrinkto(val); dttext.accept(val);}
-		}, UI.scale(150), prev.c.y + UI.scale(2));
-	    add(dt, UI.scale(250), prev.c.y);
-	    dttext.accept(haven.bot.Needs.drinkto);
-	    /* Milk raises energy too (owner): low energy is answered with milk. */
-	    Label ea = new Label("");
-	    java.util.function.IntConsumer eatext = p -> ea.settext(p + "%");
-	    prev = add(new Label("Drink milk below energy:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
-	    add(new HSlider(UI.scale(90), 5, 95, haven.bot.Needs.energyat) {
-		    public void changed() {haven.bot.Needs.setenergyat(val); eatext.accept(val);}
-		}, UI.scale(150), prev.c.y + UI.scale(2));
-	    add(ea, UI.scale(250), prev.c.y);
-	    eatext.accept(haven.bot.Needs.energyat);
-	    Label et = new Label("");
-	    java.util.function.IntConsumer ettext = p -> et.settext(p + "%");
-	    prev = add(new Label("Drink milk up to energy:"), UI.scale(20), prev.pos("bl").adds(0, 6).y);
-	    add(new HSlider(UI.scale(90), 10, 100, haven.bot.Needs.energyto) {
-		    public void changed() {haven.bot.Needs.setenergyto(val); ettext.accept(val);}
-		}, UI.scale(150), prev.c.y + UI.scale(2));
-	    add(et, UI.scale(250), prev.c.y);
-	    ettext.accept(haven.bot.Needs.energyto);
-	    prev = add(new CheckBox("Drink water when there is no milk") {
-		    {a = haven.bot.Needs.water;}
-		    public void set(boolean val) {haven.bot.Needs.setwater(val); a = val;}
-		}, UI.scale(20), prev.pos("bl").adds(0, 6).y);
-	    Label dn = add(new Label("Milk first, from the inventory, belt or hands."), UI.scale(20), prev.pos("bl").adds(0, 4).y);
-	    dn.setcolor(Theme.TEXTDIM);
-	    prev = dn;
-
-	    Label note = add(new Label("Hotkeys can be changed under Keybindings."), 0, prev.pos("bl").adds(0, 12).y);
-	    note.setcolor(Theme.TEXTDIM);
-	    prev = note;
-	    add(new PButton(UI.scale(200), "Back", 27, back), 0, prev.pos("bl").adds(0, 20).y);
+	    Widget prev = add(new CustomSettings(), Coord.z);
+	    int y = prev.pos("bl").adds(0, 16).y;
+	    add(new PButton(UI.scale(200), "Back", 27, back), 0, y);
+	    add(new PButton(UI.scale(260), "Video settings (frame rate, shadows, scale)", -1, () -> new VideoPanel(ui, this)), UI.scale(210), y);
 	    pack();
-	    resize(Coord.of(Math.max(sz.x, w), sz.y));
-	}
-
-	private CheckBox check(String label, boolean on, java.util.function.Consumer<Boolean> set) {
-	    CheckBox cb = new CheckBox(label);
-	    cb.a = on;
-	    cb.changed(set);
-	    return(cb);
 	}
     }
 
@@ -906,8 +777,8 @@ public class OptWnd extends Window {
 	if(custom != null)
 	    custom.destroy();
 	custom = add(new CustomPanel(main), Coord.z);
-	chpanel(custom);
 	show();
+	chpanel(custom);
 	raise();
     }
 
