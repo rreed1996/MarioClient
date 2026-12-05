@@ -186,6 +186,14 @@ public class Sync {
 	    p.store(w, "MarioClient shared setup (this computer only; never synced)");
 	} catch(Exception e) {
 	}
+	/* Used at once (owner: a new key pasted here kept failing, the running client still sent the old one until restarted). */
+	if(on) {
+	    Sync.url = p.getProperty("url", "").trim();
+	    Sync.secret = p.getProperty("secret", "").trim();
+	    String pr = p.getProperty("profile", "").trim();
+	    if(!pr.isEmpty())
+		Sync.profile = pr;
+	}
     }
 
     static String hash(String s) {
