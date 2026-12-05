@@ -964,13 +964,12 @@ public class FarmBot extends Bot {
     /*
      * Owner (2026-12-04): seeds below the Dump list cut-off are dumped only
      * when storage holds enough better ones to replant the whole field;
-     * else the best of them are kept, enough to make up the difference,
-     * and only the rest is dumped. Returns how many to keep: the field's
-     * plowed tiles x per tile, less the better ones carried and in the bulk
-     * storage areas (their reading from the last hour, else read now). The
-     * replanting then fetches the better ones from storage first and plants
-     * the best stacks first, so the kept low ones only fill the gap; what is
-     * left of them is dumped at the end.
+     * else the best of them are stored with the good ones (not carried: that
+     * filled the inventory), enough to make up the difference, and only the
+     * rest is dumped. Returns how many: the field's plowed tiles x per tile,
+     * less the good ones carried and every seed in the bulk storage areas
+     * (read now). Replanting takes the best from storage and plants the best
+     * stack first.
      */
     static int reserve(BotContext ctx, Areas.Area field, String item, int per) {
 	if(item == null)
@@ -994,23 +993,22 @@ public class FarmBot extends Bot {
 	int need = (plowed * per) - countok(ctx, item);
 	if(need <= 0)
 	    return(0);
+	/* Every seed in storage counts, whatever its quality (the ones stored
+	 * below the cut-off on earlier trips are there to replant with too); read
+	 * now, since this run's own storing changes the barrels. */
 	int avail = 0;
 	for(Areas.Area a : BulkSource.areas(ctx, item)) {
-	    BulkSource.Reading r = BulkSource.get(a, item);
-	    if((r == null) || (System.currentTimeMillis() - r.at > BulkSource.FRESH))
-		r = BulkSource.survey(ctx, a, item);
+	    BulkSource.Reading r = BulkSource.survey(ctx, a, item);
 	    if(r == null)
 		continue;
 	    for(BulkSource.Src s : r.srcs) {
-		for(double[] st : s.stacks) {
-		    if(!dl.dumpslow(item, st[0]))
-			avail += (int)st[1];
-		}
+		for(double[] st : s.stacks)
+		    avail += (int)st[1];
 	    }
 	}
 	int keep = Math.max(0, need - avail);
 	if(keep > 0)
-	    ctx.log("Farm: the field takes %d %s; storage has %d above the cut-off and %d are carried: keeping up to %d below the cut-off to replant with",
+	    ctx.log("Farm: the field takes %d %s; storage has %d and %d good ones are carried: storing up to %d below the cut-off too, to replant with",
 		    plowed * per, short_(item), avail, countok(ctx, item), keep);
 	return(keep);
     }
