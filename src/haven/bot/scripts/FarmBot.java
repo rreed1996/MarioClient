@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.function.Predicate;
 
 /**
- * farm area=NAME crop=NAME mode=bulk harvest=any|seeds|produce replant=any|seeds|produce item=RES
+ * farm area=NAME crop=NAME mode=bulk harvest=any|seeds|produce replant=any|seeds|produce item=RES extras=store|leave
  *
  * The farming engine (owner's design, CROPS.md "Crop groups"). For now the
  * single-harvest produce group (onions, garlic) and the seeds-plus-ground-
@@ -65,6 +65,8 @@ public class FarmBot extends Bot {
 	 * with are settings: seeds, produce or any. */
 	String hmode = multi ? arg(args, "harvest", "any").toLowerCase() : "any";
 	String rmode = multi ? arg(args, "replant", "any").toLowerCase() : "any";
+	/* Straw, fibres, leaves: store them (default) or leave them on the field to decay (owner, as farmq extras=leave). */
+	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
 	/* The crop's items: seeds and produce (one of them for the other groups).
 	 * An item given here wins for this run; else the remembered ones, which
 	 * a harvest confirms or corrects. */
@@ -342,8 +344,12 @@ public class FarmBot extends Bot {
 	 * and stored last (owner: valuable, either order works), once the
 	 * seeds kept for replanting are planted or stored: before that the
 	 * inventory was too full to pick anything up. */
-	if((crop.ground != null) && !crop.collectfirst)
-	    collect(ctx, area, crop);
+	if((crop.ground != null) && !crop.collectfirst) {
+	    if(keepextras)
+		collect(ctx, area, crop);
+	    else
+		ctx.log("Farm: leaving the %s on the field (extras=leave)", crop.ground.isEmpty() ? "dropped items" : crop.ground);
+	}
     }
 
     /** Is a plant at this stage to be harvested? Multi-stage: per the setting (seeds, produce or any). */
