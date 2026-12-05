@@ -12,7 +12,9 @@ import java.util.concurrent.TimeUnit;
  * computer): git pull, build with Ant, and restart the Scheduler on the new
  * build. Scheduled runs pick up the new build by themselves (Launcher
  * copies bin\hafen.jar before each run). A failed build leaves everything
- * as it was. Only for a git checkout of the client.
+ * as it was. A git checkout is pulled; a copy the installer made (no .git,
+ * MarioClient.exe one folder up) is updated by running the installer with
+ * --update --no-launch, which downloads the branch's latest commit and builds it.
  */
 public class Updater {
     public static class Result {
@@ -81,8 +83,11 @@ public class Updater {
 
     public static Result update(SchedData d) {
 	Path dir = Launcher.clientdir(d);
-	if(!Files.isDirectory(dir.resolve(".git")))
-	    return(new Result(false, false, dir + " isn't a git checkout; update it with MarioClient.exe or Update.bat instead"));
+	if(!Files.isDirectory(dir.resolve(".git"))) {
+	    if(Files.exists(installer(dir)))
+		return(viainstaller(dir));
+	    return(new Result(false, false, dir + " isn't a git checkout and has no MarioClient.exe beside it; update it with Update.bat instead"));
+	}
 	try {
 	    String before = run(dir, null, 1, "git", "rev-parse", "--short", "HEAD");
 	    run(dir, null, 5, "git", "pull", "--ff-only");
@@ -95,6 +100,64 @@ public class Updater {
 	} catch(Exception e) {
 	    return(new Result(false, false, e.getMessage()));
 	}
+    }
+
+    static Path installer(Path dir) {
+	return(dir.toAbsolutePath().getParent().resolve("MarioClient.exe"));
+    }
+
+    /** The commit the installer last built (client\.mario-commit), or null. */
+    static String stamp(Path dir) {
+	try {
+	    String s = new String(Files.readAllBytes(dir.resolve(".mario-commit")), StandardCharsets.US_ASCII).trim();
+	    return(s.isEmpty() ? null : s);
+	} catch(IOException e) {
+	    return(null);
+	}
+    }
+
+    private static String shortid(String sha) {
+	return((sha == null) ? "?" : sha.substring(0, Math.min(7, sha.length())));
+    }
+
+    /**
+     * An installer copy: MarioClient.exe --update --no-launch replaces the
+     * source with the branch's latest commit and builds it, keeping bin and
+     * lib if the build fails. Its input is closed, so an error doesn't wait
+     * for Enter. The commit stamp is written only after a good build.
+     */
+    private static Result viainstaller(Path dir) {
+	String before = stamp(dir);
+	String out;
+	try {
+	    Process p = new ProcessBuilder(installer(dir).toString(), "--update", "--no-launch")
+		.directory(dir.toAbsolutePath().getParent().toFile()).redirectErrorStream(true).start();
+	    p.getOutputStream().close();
+	    ByteArrayOutputStream buf = new ByteArrayOutputStream();
+	    Thread rd = new Thread(() -> {
+		    try(InputStream in = p.getInputStream()) {
+			in.transferTo(buf);
+		    } catch(IOException e) {
+		    }
+		});
+	    rd.start();
+	    if(!p.waitFor(20, TimeUnit.MINUTES)) {
+		p.destroyForcibly();
+		return(new Result(false, false, "MarioClient.exe took too long"));
+	    }
+	    rd.join(5000);
+	    out = buf.toString(StandardCharsets.UTF_8).trim();
+	    if(p.exitValue() != 0)
+		return(new Result(false, false, "MarioClient.exe failed:\n" + last(out, 15)));
+	} catch(Exception e) {
+	    return(new Result(false, false, "MarioClient.exe: " + e.getMessage()));
+	}
+	String after = stamp(dir);
+	if(out.contains("build failed") || out.contains("Could not check for updates"))
+	    return(new Result(false, false, last(out, 15)));
+	if((after == null) || after.equals(before))
+	    return(new Result(true, false, "Already up to date (" + shortid(after) + "); rebuilt."));
+	return(new Result(true, true, "Updated " + shortid(before) + " -> " + shortid(after) + " (installed copy)."));
     }
 
     /**
@@ -117,6 +180,11 @@ public class Updater {
 
     /** The build's commit, e.g. "4f732b8 Discord bot makes its own channels", or "?". */
     public static String version(SchedData d) {
+	Path dir = Launcher.clientdir(d);
+	if(!Files.isDirectory(dir.resolve(".git"))) {
+	    String sha = stamp(dir);
+	    return((sha == null) ? "?" : shortid(sha) + " (installed copy)");
+	}
 	try {
 	    return(run(Launcher.clientdir(d), null, 1, "git", "log", "-1", "--format=%h %s (%cr)"));
 	} catch(Exception e) {
