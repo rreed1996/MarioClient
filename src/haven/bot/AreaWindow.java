@@ -40,7 +40,16 @@ public class AreaWindow extends Window {
 	"Bulk seed sorting: barrels for one crop's seeds (in its Put and Take lists), kept apart by quality: each stack goes into the best barrel not better than it (better than all: an empty barrel); replanting takes from the top barrel, swill from the lowest",
 	"Quality seeds: containers of seeds kept apart by quality for the quality run (farmq). Bulk farming, storing, fetching and overflow never use it, whatever its Put and Take lists say; Surplus to swill keeps it at most half full",
 	"Normal bulk seeds/produce: containers (and barrels, piles) of seeds or produce for the bulk fields (in its Take list). Replanting takes the best quality from all of these and the Bulk seed sorting areas, after the excess quality seeds",
+	"Pathing testing: containers the path test bot (pathtest) opens one by one, timing how long it takes to reach and open each",
+	"Stockpile testing: piles the pile test bot (piletest) takes an item from and puts it back into, timed",
+	"Container testing: containers the container test bot (conttest) takes an item from and puts it back into, timed",
+	"Self test: the test character's fenced area; the self test bot uses the containers here (anything in it may be lost)",
     };
+
+    /** The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
+    static String roletip(int i) {
+	return(((i >= 0) && (i < ROLETIPS.length)) ? ROLETIPS[i] : "");
+    }
 
     private final BotManager mgr;
     private final Areas areas;
@@ -465,7 +474,7 @@ public class AreaWindow extends Window {
 	for(int i = 0; i < ROLES.length; i++) {
 	    if(!hasrole(a, ROLES[i])) {
 		opts.add(pretty(ROLES[i]));
-		tips.add(ROLETIPS[i]);
+		tips.add(roletip(i));
 	    }
 	}
 	if(opts.isEmpty())
@@ -648,7 +657,8 @@ public class AreaWindow extends Window {
 	    if(i >= a.specs.size())
 		return(null);
 	    int k = Arrays.asList(ROLES).indexOf(rolename(a.specs.get(i)));
-	    return(((k >= 0) ? ROLETIPS[k] + ". " : "") + "Click the x to remove.");
+	    String t = roletip(k);
+	    return((t.isEmpty() ? "" : t + ". ") + "Click the x to remove.");
 	}
     }
 
