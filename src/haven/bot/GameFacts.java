@@ -96,10 +96,10 @@ public class GameFacts {
 	f("bar.fodder", Kind.BAR, "fodder", null, "obj.chickencoop", "A coop window's food bar");
 	f("bar.drink", Kind.BAR, "drink", null, "obj.chickencoop", "A coop window's water bar");
 	/* State numbers (the number that also changes an object's look). */
-	f("mark.trough.full", Kind.MARKER, "7", null, "obj.trough", "A full trough");
+	f("mark.trough.full", Kind.MARKER, "7", null, "obj.trough", "A full trough (used until its looks are learned)");
 	f("mark.coop.fodder", Kind.MARKER, "2", null, "obj.chickencoop", "Coop flag: food full");
 	f("mark.coop.water", Kind.MARKER, "1", null, "obj.chickencoop", "Coop flag: water full");
-	f("mark.bin.full", Kind.MARKER, "31", null, "obj.compostbin", "A full compost bin");
+	f("mark.bin.full", Kind.MARKER, "31", null, "obj.compostbin", "A full compost bin (used until its looks are learned)");
 	f("mark.well.ready", Kind.MARKER, "2", null, "obj.well", "A well ready to fill a barrel");
 	f("mark.well.filling", Kind.MARKER, "1", null, "obj.well", "A well filling a barrel");
 	f("mark.gate.open", Kind.MARKER, "1", null, null, "An open gate (2 = closed)");
