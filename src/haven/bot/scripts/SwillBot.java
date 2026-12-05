@@ -483,9 +483,10 @@ public class SwillBot extends Bot {
 		    if((moved >= over) || (ctx.freeslots(ctx.maininv()) == 0))
 			break;
 		    names.add(BotContext.itemname(w));
-		    int before = ctx.items(ctx.maininv()).size();
+		    /* Judged by the chest losing it, not the inventory gaining a square:
+		     * seeds moved out can join a carried stack (as straw did from piles). */
 		    ctx.transfer(w);
-		    if(ctx.waitfor(() -> ctx.items(ctx.maininv()).size() > before, 2000))
+		    if(ctx.waitfor(() -> !ctx.items(inv).contains(w), 2000))
 			moved++;
 		}
 		ctx.sleep(300);

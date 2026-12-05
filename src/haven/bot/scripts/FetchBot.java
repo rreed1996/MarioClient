@@ -142,6 +142,17 @@ public class FetchBot extends Bot {
     }
 
     /** Takes from stockpiles of the item in the area: exactly via the pile window, or all with Shift+right-click. */
+    /** Carried items (stack contents counted) whose resource name wantname takes. */
+    private static int carried(BotContext ctx, Predicate<String> wantname) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if((nm != null) && (wantname.test(nm) || wantname.test(nm.toLowerCase())))
+		n += Math.max(1, BotContext.units(w));
+	}
+	return(n);
+    }
+
     static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need) {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
@@ -175,9 +186,11 @@ public class FetchBot extends Bot {
 	    int n = Math.min(box.count, need.getAsInt());
 	    for(int i = 0; (i < n) && (ctx.freeslots(ctx.maininv()) > 0); i++) {
 		ctx.check();
-		int before = ctx.items(ctx.maininv()).size();
+		/* Count the items, not the squares: a taken straw joins a carried
+		 * stack of straw (owner's swill run took one straw a pile). */
+		int before = carried(ctx, wantname);
 		synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
-		if(!ctx.waitfor(() -> ctx.items(ctx.maininv()).size() > before, 3000))
+		if(!ctx.waitfor(() -> carried(ctx, wantname) > before, 3000))
 		    break;
 	    }
 	    ctx.closewindow(box);
