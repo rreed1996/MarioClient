@@ -118,6 +118,8 @@ public class SchedulerApp extends JFrame {
 	setIconImage(icon(32));
 	JTabbedPane tabs = new JTabbedPane();
 	tabs.add("Schedules", schedtab());
+	/* Owner: make and change scenarios here too, steps with the schedule form. */
+	tabs.add("Scenarios", new ScenarioTab());
 	tabs.add("Accounts", accttab());
 	tabs.add("History", histtab());
 	tabs.add("Characters", LedgerTabs.characters());

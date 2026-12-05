@@ -58,6 +58,12 @@ public class Scenarios {
 	return(instance);
     }
 
+    /** Reads the file again (the Scheduler's Scenarios tab, before each change: the game may have changed it). */
+    public static synchronized Scenarios reload() {
+	instance = new Scenarios();
+	return(instance);
+    }
+
     public synchronized void save() {
 	List<String> out = new ArrayList<>();
 	for(Scenario s : list) {
