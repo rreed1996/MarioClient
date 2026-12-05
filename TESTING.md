@@ -122,16 +122,17 @@ Bot bar → Farming → **Farm for quality** (right-click for its settings): **Q
 - [ ] It harvests every ripe plant in the quality field, and stores each harvest's seeds in the chest in a square of its own (never on top of other seeds).
 - [ ] With two ripe tiles, both are harvested in one go (their seeds stay separate piles in the inventory), then stored in one trip, each pile in its own square.
 - [ ] It plants one empty tile with the best pile of 5 or more, and puts the rest back in a square of its own. The log says which pile ("planting from 18 at q20.0").
-- [ ] Best pile under 5 (e.g. 3): it takes that pile and the next-best pile with room into the inventory, drops the small one onto the other (log: "planting from [3 at q…, 15 at q…]"), plants one tile, and puts the rest back.
+- [x] Best pile under 5 (e.g. 3): it takes that pile and the next-best pile with room into the inventory, drops the small one onto the other (log: "planting from [3 at q…, 15 at q…]"), plants one tile, and puts the rest back. Seen 2026-12-05 in the scheduled scenario: carrot [3 at q500.0, 13 at q500.0] and radish [4 at q113.0, 18 at q113.0] merged and planted.
 - [ ] Not enough seeds for a tile: the log says so and nothing is planted.
 - [ ] Extras "store": the straw, fibres or leaves on the ground are picked up and stored. "leave": they stay on the ground.
 - [ ] Scheduled every 2-4 hours through the Scheduler: it logs in, does one run, logs out.
 
 ## Farming for quality: the other crops (2026-12-05)
 Same bot (Farming -> **Farm for quality**); the quality container must be in the Quality seeds area (or named under Quality seeds).
-- [ ] Onion, garlic or beetroot: every ripe tile harvested, the onions put in the quality container, then "planting with the best single ..., q..." and one empty tile planted. Check in the container that the one taken was the best, also when it sat inside a stack (the stack is one smaller).
+- [ ] Onion, garlic or beetroot: every ripe tile harvested, the onions put in the quality container, then "planting with the best single ..., q..." and one empty tile planted. Check in the container that the one taken was the best, also when it sat inside a stack (the stack is one smaller). (Seen 2026-12-05: red onion q522.0 and yellow onion q508.0 harvested, stored and the best single planted; whether it was the best, and from inside a stack, not checked yet.)
 - [ ] A crying onion from the harvest: with "store" it goes to its own area, with "leave" it is dropped on the ground right after that plant's harvest; never into the quality container, never planted.
-- [ ] Radish with "leave": the radishes are dropped right after each plant's harvest ("Dropped N item(s) that aren't replanted"), only seed piles go into the quality container, the tile is planted from a seed pile. With "store": the radishes go to the area that lists them under Put.
+- [x] Radish with "leave" (2026-12-05 scenario run): the radish dropped right after the harvest ("Dropped 1 item(s) that aren't replanted"), seeds stored, the tile planted from seed piles.
+- [ ] Radish with "store": the radishes go to the area that lists them under Put.
 - [x] Carrot with stage=3 (owner, 2026-12-05): the stage 3 plant (seeds) and the fully grown one (carrot) harvested, a plant below stage 3 left, seeds and carrot stored apart; seeds q500.0 against carrot q500.0: seeds planted (tie), #information line posted.
 - [x] Turnip with stage=1 (owner, 2026-12-05): both stage 1 plants harvested for seeds, a stage 0 plant left, piles stored apart, one tile planted from the best pile (13 at q484.0), #information line posted.
 - [ ] A plant in between (e.g. turnip stage 2 with stage=1, leek stage 3 with stage=2) is left until fully grown.
