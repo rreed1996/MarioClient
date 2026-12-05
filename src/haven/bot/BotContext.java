@@ -101,7 +101,56 @@ public class BotContext {
 
     /** Walks next to a gob with the pathfinder (the gob itself is not an obstacle). */
     public boolean approach(Gob g, double tol) {
+	/* Objects with a footprint: from a side when one is within tol (owner, see reach). */
+	if(!Pathfinder.grounditem(GobView.resname(g)) && (radius(g) > 0) && viaside(g, tol))
+	    return(true);
 	return(walker.walk(g.rc, tol, Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED);
+    }
+
+    /*
+     * Owner (2026-12-04): approach from a side, not the middle. Heading for
+     * the centre stopped the character behind a neighbour (the second of
+     * two troughs side by side never opened). The four spots straight out
+     * from the object's sides, just clear of it, with the character's room
+     * clear of every other object, no farther than maxdist from its centre;
+     * the nearest first. False if none could be walked to.
+     */
+    private boolean viaside(Gob g, double maxdist) {
+	double self = Math.max(radius(g), 2.0), off = self + GobBox.PLAYERHALF + 2.0;
+	if(off > maxdist)
+	    return(false);
+	Gob pl = player();
+	List<Gob> others = gobs(x -> (x.rc.dist(g.rc) < off + 30) && ((pl == null) || (x.id != pl.id)) && (x.id != g.id)
+				&& !Pathfinder.grounditem(GobView.resname(x)) && !carried(x));
+	List<Coord2d> sides = new ArrayList<>();
+	for(int k = 0; k < 4; k++) {
+	    double ang = g.a + k * (Math.PI / 2);
+	    Coord2d s = g.rc.add(Math.cos(ang) * off, Math.sin(ang) * off);
+	    double clr = Double.MAX_VALUE;
+	    for(Gob o : others)
+		clr = Math.min(clr, s.dist(o.rc) - Math.max(radius(o), 2.0));
+	    if(clr > GobBox.PLAYERHALF + 1.0)
+		sides.add(s);
+	}
+	Coord2d me = mypos();
+	if(me != null) {
+	    /* Already beside it on a clear side: nothing to do. */
+	    for(Coord2d s : sides) {
+		if(me.dist(s) <= 1.5) {
+		    lastside = s;
+		    return(true);
+		}
+	    }
+	    sides.sort(Comparator.comparingDouble(s -> s.dist(me)));
+	}
+	for(Coord2d s : sides) {
+	    check();
+	    if(walker.walk(s, 1.0, Collections.singleton(g.id), 60000) == Walker.Outcome.ARRIVED) {
+		lastside = s;
+		return(true);
+	    }
+	}
+	return(false);
     }
 
     /** How far g's footprint reaches from its centre (its farthest corner), or 0 if unknown. */
@@ -129,7 +178,10 @@ public class BotContext {
      * owner's feeding run got stuck over and over).
      */
     public boolean reach(Gob g) {
-	return(approach(g, Math.max(1.5 * MCache.tilesz.x, radius(g) + MCache.tilesz.x)));
+	/* From a side, at any distance (owner: approach from a side, not the middle; see viaside). */
+	if(viaside(g, Double.MAX_VALUE))
+	    return(true);
+	return(walker.walk(g.rc, Math.max(1.5 * MCache.tilesz.x, radius(g) + MCache.tilesz.x), Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED);
     }
 
     /** Walks to a position with the pathfinder. */
@@ -1128,6 +1180,26 @@ public class BotContext {
 	if(wnd != null) {
 	    synchronized(ui) {wnd.wdgmsg("close");}
 	}
+	backout();
+    }
+
+    /*
+     * Owner (2026-12-04): in and out from the same spot. The side spot an
+     * approach reached (viaside) is remembered; once done with the object
+     * (its window closed), the character steps back there if the game's
+     * own walk to the object moved it, so the next walk starts from clear
+     * ground and not from behind a neighbour. Only within 3 tiles.
+     */
+    private Coord2d lastside = null;
+
+    public void backout() {
+	Coord2d s = lastside, me = mypos();
+	lastside = null;
+	if((s == null) || (me == null))
+	    return;
+	double d = me.dist(s);
+	if((d > 1.5) && (d < 3 * MCache.tilesz.x))
+	    walker.walk(s, 1.0, Collections.emptySet(), 15000);
     }
 
     /* ---------------------------------------------------------------- */

@@ -186,6 +186,34 @@ public class Swill {
     }
 
     /** Right-clicks g and returns its window titled cap once its text has arrived, or null. */
+    /*
+     * Places to stand beside something at pos (its own size: self), off
+     * from its centre, with the character's room clear of every other
+     * object's edge (owner: troughs side by side, the barrel by the well),
+     * the most room first; 16 round it, the side towards angle a0 first
+     * among equals. Empty if none has room.
+     */
+    public static List<Coord2d> standspots(BotContext ctx, Coord2d pos, double self, double off, long ignore, double a0) {
+	List<Coord2d> spots = new ArrayList<>();
+	Map<Coord2d, Double> room = new HashMap<>();
+	Gob pl = ctx.player();
+	List<Gob> near = ctx.gobs(g -> (g.rc.dist(pos) < off + 30) && ((pl == null) || (g.id != pl.id)) && (g.id != ignore)
+				  && !Pathfinder.grounditem(GobView.resname(g)) && !BotContext.carried(g));
+	for(int k = 0; k < 16; k++) {
+	    double ang = a0 + ((k % 2 == 0) ? 1 : -1) * ((k + 1) / 2) * (Math.PI / 8);
+	    Coord2d s = pos.add(Math.cos(ang) * off, Math.sin(ang) * off);
+	    double clr = s.dist(pos) - self;
+	    for(Gob g : near)
+		clr = Math.min(clr, s.dist(g.rc) - Math.max(BotContext.radius(g), 2.0));
+	    if(clr > GobBox.PLAYERHALF + 1.5) {
+		room.put(s, clr);
+		spots.add(s);
+	    }
+	}
+	spots.sort((x, y) -> Double.compare(room.get(y), room.get(x)));
+	return(spots);
+    }
+
     public static Window openwnd(BotContext ctx, Gob g, String cap) {
 	if(ctx.holding())
 	    ctx.putback();
@@ -195,8 +223,28 @@ public class Swill {
 	if(!near)
 	    ctx.note("Couldn't walk next to the object at %s; right-clicking it so the game walks there", g.rc);
 	ctx.rclick(g);
-	if(!ctx.waitfor(() -> ctx.window(cap) != null, near ? 5000 : 20000))
-	    return(null);
+	if(!ctx.waitfor(() -> ctx.window(cap) != null, near ? 5000 : 20000)) {
+	    /* Owner: the second of two troughs side by side never opened: the
+	     * game's walk to it got stuck on the first. Stand on a clear side of
+	     * it and open it from there. */
+	    Coord2d me = ctx.mypos();
+	    double a0 = (me == null) ? 0 : Math.atan2(me.y - g.rc.y, me.x - g.rc.x);
+	    double self = Math.max(BotContext.radius(g), 4.0);
+	    boolean opened = false;
+	    for(Coord2d s : standspots(ctx, g.rc, self, self + GobBox.PLAYERHALF + 2.0, g.id, a0)) {
+		ctx.check();
+		if(!ctx.walk(s, 1.0))
+		    continue;
+		ctx.note("Opening the object at %s from a clear side", g.rc);
+		ctx.rclick(g);
+		if(ctx.waitfor(() -> ctx.window(cap) != null, 5000)) {
+		    opened = true;
+		    break;
+		}
+	    }
+	    if(!opened)
+		return(null);
+	}
 	Window w = ctx.window(cap);
 	/* Let its text arrive. */
 	ctx.waitfor(() -> !ctx.texts(w).isEmpty(), 1500);
@@ -297,30 +345,13 @@ public class Swill {
 	 * are used, the most room first (between equals, the side we come
 	 * from). The object always goes back to pos, where it was picked up.
 	 */
-	List<Coord2d> spots = new ArrayList<>();
-	Map<Coord2d, Double> room = new HashMap<>();
-	Gob pl = ctx.player();
-	List<Gob> near = ctx.gobs(g -> (g.rc.dist(pos) < off + 30) && ((pl == null) || (g.id != pl.id)) && (g.id != trough.id)
-				  && !Pathfinder.grounditem(GobView.resname(g)) && !BotContext.carried(g));
-	for(int k = 0; k < 16; k++) {
-	    double ang = a0 + ((k % 2 == 0) ? 1 : -1) * ((k + 1) / 2) * (Math.PI / 8);
-	    Coord2d s = pos.add(Math.cos(ang) * off, Math.sin(ang) * off);
-	    /* The object's own footprint at pos counts too: never stand on the spot. */
-	    double clr = s.dist(pos) - Math.max(BotContext.radius(trough), 4.0);
-	    for(Gob g : near)
-		clr = Math.min(clr, s.dist(g.rc) - Math.max(BotContext.radius(g), 2.0));
-	    room.put(s, clr);
-	    spots.add(s);
-	}
-	List<Coord2d> clear = new ArrayList<>();
-	for(Coord2d s : spots) {
-	    if(room.get(s) > GobBox.PLAYERHALF + 1.5)
-		clear.add(s);
-	}
-	clear.sort((x, y) -> Double.compare(room.get(y), room.get(x)));
+	List<Coord2d> clear = standspots(ctx, pos, Math.max(BotContext.radius(trough), 4.0), off, trough.id, a0);
 	if(clear.isEmpty()) {
 	    ctx.note("No clear place to stand round the spot; trying every side");
-	    clear = spots;
+	    for(int k = 0; k < 16; k++) {
+		double ang = a0 + ((k % 2 == 0) ? 1 : -1) * ((k + 1) / 2) * (Math.PI / 8);
+		clear.add(pos.add(Math.cos(ang) * off, Math.sin(ang) * off));
+	    }
 	}
 	for(int k = 0; k < Math.min(clear.size(), 8); k++) {
 	    ctx.check();

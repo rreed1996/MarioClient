@@ -217,7 +217,15 @@ public class FeedBot extends Bot {
 		}
 		double[] lq = Swill.readtrough(ctx, g);
 		if(lq == null) {
-		    ctx.log("Feed: the trough at %s in %s didn't open", g.rc, a.name);
+		    /* Owner: the second of two troughs side by side never opened and
+		     * was skipped run after run. Closer, once more; still not: its
+		     * marker isn't 7, so it isn't full: it gets swill anyway. */
+		    clearside(ctx, g);
+		    lq = Swill.readtrough(ctx, g);
+		}
+		if(lq == null) {
+		    ctx.log("Feed: the trough at %s in %s didn't open; not full by its marker (%d), so it gets swill", g.rc, a.name, BotContext.marker(g));
+		    ret.add(new Target(a.id, g.id, g.rc, Swill.TROUGHFULL_L));
 		    continue;
 		}
 		ctx.note("Trough at %s in %s: %.0f l", g.rc, a.name, lq[0]);
@@ -238,10 +246,19 @@ public class FeedBot extends Bot {
 		}
 		Window w = Swill.openwnd(ctx, g, COOPWND);
 		if(w == null) {
-		    ctx.log("Feed: the chicken coop at %s in %s didn't open", g.rc, a.name);
+		    clearside(ctx, g);
+		    w = Swill.openwnd(ctx, g, COOPWND);
+		}
+		if(w == null) {
+		    /* Not fodder-full by its marker: it gets swill anyway (as troughs). */
+		    ctx.log("Feed: the chicken coop at %s in %s didn't open; not fodder-full by its marker (%d), so it gets swill", g.rc, a.name, BotContext.marker(g));
+		    Target c = new Target(a.id, g.id, g.rc, 1);
+		    c.coop = true;
+		    ret.add(c);
 		    continue;
 		}
-		ctx.waitfor(() -> fodder(ctx, w) >= 0, 2000);
+		final Window fw = w;
+		ctx.waitfor(() -> fodder(ctx, fw) >= 0, 2000);
 		double f = fodder(ctx, w);
 		ctx.closewindow(w);
 		ctx.sleep(300);
@@ -310,6 +327,18 @@ public class FeedBot extends Bot {
      * (fodder and water full) and 2 (fodder full, no water); Nurgling reads
      * the marker as flags, fodder full adding 2, water full adding 1.
      */
+    /** Walks to a clear side of g (not behind a neighbouring trough; owner: troughs side by side). */
+    static void clearside(BotContext ctx, Gob g) {
+	Coord2d me = ctx.mypos();
+	double a0 = (me == null) ? 0 : Math.atan2(me.y - g.rc.y, me.x - g.rc.x);
+	double self = Math.max(BotContext.radius(g), 4.0);
+	for(Coord2d s : Swill.standspots(ctx, g.rc, self, self + GobBox.PLAYERHALF + 2.0, g.id, a0)) {
+	    if(ctx.walk(s, 1.0))
+		return;
+	}
+	ctx.approach(g, 1.0 * MCache.tilesz.x);
+    }
+
     /** Is a chicken coop's water full by its marker (flag 1)? */
     static boolean coopwatered(Gob g) {
 	long m = BotContext.marker(g);
@@ -483,7 +512,7 @@ public class FeedBot extends Bot {
 			if(!watery(b))
 			    break;
 			ctx.note("The chicken coop at %s isn't full of water yet (marker %d); pouring again", g.rc, BotContext.marker(g));
-			ctx.approach(g, 1.0 * MCache.tilesz.x);
+			clearside(ctx, g);
 			ctx.rclick(g);
 			ctx.sleep(1500);
 			ctx.waitidle(8000);
@@ -653,7 +682,7 @@ public class FeedBot extends Bot {
 		    if((ct0 == null) || (BotContext.marker(ct0) == 0))
 			break;	/* The carried trough ran dry: handled below. */
 		    ctx.note("The trough at %s isn't full yet (marker %d); pouring again", g.rc, BotContext.marker(g));
-		    ctx.approach(g, 1.0 * MCache.tilesz.x);
+		    clearside(ctx, g);
 		    ctx.rclick(g);
 		    ctx.sleep(1500);
 		    ctx.waitidle(8000);
