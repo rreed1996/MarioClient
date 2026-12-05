@@ -35,6 +35,7 @@ public class BotManager {
 	registry.put("pathtest", PathTestBot::new);
 	registry.put("piletest", PileTestBot::new);
 	registry.put("conttest", ContainerTestBot::new);
+	registry.put("gamecheck", GameCheckBot::new);
 	registry.put("scenario", ScenarioBot::new);
     }
 
@@ -67,6 +68,8 @@ public class BotManager {
 	this.recorder = new Recorder(gui, lc, graph, this);
 	this.scheduler = new Scheduler(gui.chrid, this);
 	scheduler.start();
+	/* Owner, 2026-12-05: names the bots use still in the game? Once a day, in the background. */
+	GameCheckBot.quick();
     }
 
     static synchronized Hitboxes hitboxes() {

@@ -35,7 +35,7 @@ public class SeedSort {
 	public String toString() {return(empty() ? "empty" : other ? "other" : String.format("%.0f at q%.1f", amount, q));}
     }
 
-    private static Window wnd(BotContext ctx) {return(ctx.window("Barrel"));}
+    private static Window wnd(BotContext ctx) {return(ctx.window(GameFacts.s("win.barrel")));}
 
     /** Opens barrel b and reads it into r. False if it didn't open. */
     static boolean read(BotContext ctx, Bar r, String item) {

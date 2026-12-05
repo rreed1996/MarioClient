@@ -12,7 +12,7 @@ import haven.render.*;
  * Empty barrels show nothing. Option: GobView.barrellabels.
  */
 public class BarrelLabel extends Sprite implements PView.Render2D {
-    public static final String BARREL = "gfx/terobjs/barrel";
+    public static final String BARREL = haven.bot.GameFacts.s("obj.barrel");
     private static final Text.Foundry fnd = new Text.Foundry(Text.sans.deriveFont(java.awt.Font.BOLD), 11, Color.WHITE).aa(true);
     private static final Map<String, Tex> texs = new HashMap<>();
 

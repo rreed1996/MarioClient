@@ -19,7 +19,7 @@ import java.util.*;
  *       "seed-<crop>" and then the crop's own item (e.g. carrots).
  */
 public class HarvestBot extends Bot {
-    public static final String PLANTS = "gfx/terobjs/plants/";
+    public static final String PLANTS = GameFacts.s("dir.plants");
 
     public void run(BotContext ctx, Map<String, String> args) {
 	String field = arg(args, "field", "field");

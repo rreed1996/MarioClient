@@ -25,7 +25,7 @@ import java.util.function.*;
  * since a barrel refuses anything else.
  */
 public class Barrels {
-    public static final String[] BARRELS = {"gfx/terobjs/barrel"};
+    public static final String[] BARRELS = {GameFacts.s("obj.barrel")};
 
     /** Is this a bulk item (it carries an amount, like a stack of seeds)? */
     public static boolean bulk(WItem w) {
@@ -161,7 +161,7 @@ public class Barrels {
     private static Window barrelwnd(BotContext ctx) {
 	synchronized(ctx.ui) {
 	    for(Window w : ctx.gui.children(Window.class)) {
-		if("Barrel".equals(w.cap) && w.visible())
+		if(GameFacts.s("win.barrel").equals(w.cap) && w.visible())
 		    return(w);
 	    }
 	}
@@ -171,7 +171,7 @@ public class Barrels {
     private static Button takebutton(BotContext ctx, Window w) {
 	synchronized(ctx.ui) {
 	    for(Button b : w.children(Button.class)) {
-		if((b.text != null) && "Take".equals(b.text.text))
+		if((b.text != null) && GameFacts.s("btn.take").equals(b.text.text))
 		    return(b);
 	    }
 	}

@@ -41,7 +41,7 @@ public class Sync {
 	return(file.equals("areas.txt") || file.startsWith("nav-") || file.equals("scenarios.txt") || file.equals("dumplist.txt")
 	       || file.equals("swilllist.txt") || file.equals("cropitems.txt") || file.equals("fulllooks.txt") || file.equals("hitboxes.txt")
 	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("schedule")
-	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
+	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES) || file.equals(GameFacts.FILE)
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS));
     }
 
@@ -97,6 +97,8 @@ public class Sync {
 	}
 	if(file.equals("fulllooks.txt"))
 	    return(ln);
+	if(file.equals(GameFacts.FILE))
+	    return(GameFacts.synckey(ln));
 	return("*");
     }
 

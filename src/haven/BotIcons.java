@@ -15,7 +15,7 @@ public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
 
@@ -43,6 +43,7 @@ public class BotIcons {
 	case "bot-goto":      flag(g); return(true);
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
+	case "bot-gamecheck": checklist(g); return(true);
 	case "bot-areas":     areas(g); return(true);
 	case "bot-log":       scroll(g); return(true);
 	case "bot-cookbook":  book(g); return(true);
@@ -208,6 +209,19 @@ public class BotIcons {
 	g.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 	line(g, WHITE, 1.8f, 16, 19, 23, 11);
 	shape(g, new Ellipse2D.Double(14, 17, 4, 4), STEELDK);
+    }
+
+    /* A clipboard with a tick: the game check. */
+    private static void checklist(Graphics2D g) {
+	shape(g, new RoundRectangle2D.Double(6, 5, 20, 24, 3, 3), WOOD);
+	shape(g, new Rectangle2D.Double(9, 9, 14, 17), new Color(232, 228, 214));
+	shape(g, new RoundRectangle2D.Double(12, 3, 8, 5, 2, 2), STEEL);
+	g.setColor(new Color(150, 146, 136));
+	for(int i = 0; i < 3; i++)
+	    g.fill(new Rectangle2D.Double(11, 12 + (i * 4), 6, 1.5));
+	g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	g.setColor(GREEN);
+	g.draw(new Path2D.Double() {{moveTo(14, 21); lineTo(18, 25); lineTo(28, 13);}});
     }
 
     /* Two overlapping marked areas. */

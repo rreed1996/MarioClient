@@ -330,7 +330,7 @@ public class Needs {
 	    double sb = ctx.stamina(), eb = ctx.energy();
 	    ctx.log("%s: drinking %s", levels(ctx), (l == null) ? "?" : l.toLowerCase());
 	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
-	    if(!ctx.choose("Drink", 2500)) {
+	    if(!ctx.choose(GameFacts.s("menu.drink"), 2500)) {
 		spent.add(it);
 		continue;
 	    }

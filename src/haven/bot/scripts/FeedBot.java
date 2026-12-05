@@ -29,10 +29,12 @@ import java.util.*;
  * later.
  */
 public class FeedBot extends Bot {
-    static final String BIN = "gfx/terobjs/compostbin", BINWND = "Compost Bin";
+    static final String BIN = GameFacts.s("obj.compostbin"), BINWND = GameFacts.s("win.compostbin");
     /** A full compost bin's marker (owner). */
-    static final long BINFULL = 31;
-    static final String COOP = "gfx/terobjs/chickencoop", COOPWND = "Chicken Coop";
+    static final long BINFULL = GameFacts.i("mark.bin.full");
+    static final String COOP = GameFacts.s("obj.chickencoop"), COOPWND = GameFacts.s("win.chickencoop");
+    /** Coop marker flags (owner): food full, water full. */
+    static final long COOPFOOD = GameFacts.i("mark.coop.fodder"), COOPWATER = GameFacts.i("mark.coop.water");
 
     /** A trough or bin to fill: where, and how much it still takes (bins: 1 until visited). */
     static class Target {
@@ -373,17 +375,17 @@ public class FeedBot extends Bot {
     /** Is a chicken coop's water full by its marker (flag 1)? */
     static boolean coopwatered(Gob g) {
 	long m = BotContext.marker(g);
-	return((m >= 0) && ((m & 1) != 0));
+	return((m >= 0) && ((m & COOPWATER) != 0));
     }
 
     static boolean coopfed(Gob g) {
 	long m = BotContext.marker(g);
-	return((m >= 0) && ((m & 2) != 0));
+	return((m >= 0) && ((m & COOPFOOD) != 0));
     }
 
-    static final String WELL = "gfx/terobjs/well", BARRELWND = "Barrel";
+    static final String WELL = GameFacts.s("obj.well"), BARRELWND = GameFacts.s("win.barrel");
     /** Well markers (owner): 2 = ready, 1 = filling the barrel held against it. */
-    static final long WELLREADY = 2, WELLFILLING = 1;
+    static final long WELLREADY = GameFacts.i("mark.well.ready"), WELLFILLING = GameFacts.i("mark.well.filling");
 
     /** Does a barrel hold water? Its contents plaque (overlay) names it. */
     static boolean watery(Gob b) {
@@ -424,7 +426,7 @@ public class FeedBot extends Bot {
 		continue;
 	    Area t = ctx.arrive(a);
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP)))) {
-		if(BotContext.marker(g) == 3) {
+		if(BotContext.marker(g) == (COOPFOOD | COOPWATER)) {
 		    ctx.note("Chicken coop at %s in %s: water full (marker 3)", g.rc, a.name);
 		    continue;
 		}
@@ -433,8 +435,8 @@ public class FeedBot extends Bot {
 		    ctx.log("Feed: the chicken coop at %s didn't open", g.rc);
 		    continue;
 		}
-		ctx.waitfor(() -> bar(ctx, w, "drink") >= 0, 2000);
-		double d = bar(ctx, w, "drink");
+		ctx.waitfor(() -> bar(ctx, w, GameFacts.s("bar.drink")) >= 0, 2000);
+		double d = bar(ctx, w, GameFacts.s("bar.drink"));
 		ctx.closewindow(w);
 		ctx.sleep(300);
 		ctx.note("Chicken coop at %s in %s: water %s", g.rc, a.name, (d < 0) ? "unreadable" : String.format("%.0f%%", d * 100));
@@ -530,7 +532,7 @@ public class FeedBot extends Bot {
 		     * want more, so it stays on the list. Still there: the coop
 		     * took all it could. */
 		    if(ctx.waitfor(() -> !watery(b), 1500)) {
-			if(BotContext.marker(g) == 3)
+			if(BotContext.marker(g) == (COOPFOOD | COOPWATER))
 			    t.need = 0;
 			ctx.note("Watered the chicken coop at %s; the barrel is empty now, going back to the well", g.rc);
 			break;
@@ -592,7 +594,7 @@ public class FeedBot extends Bot {
 
     /** A chicken coop window's Fodder bar (0-1), found by its name; -1 if not there. */
     static double fodder(BotContext ctx, Window w) {
-	return(bar(ctx, w, "fodder"));
+	return(bar(ctx, w, GameFacts.s("bar.fodder")));
     }
 
     /** A coop window's bar whose name has name in it ("fodder", "drink"), 0-1; -1 if not there. */

@@ -22,7 +22,7 @@ public class PlowBot extends Bot {
 	for(int i = 1; (times <= 0) || (i <= times); i++) {
 	    ctx.check();
 	    double s0 = ctx.stamina();
-	    if(!ctx.menuact("paginae/act/handplow")) {
+	    if(!ctx.menuact(GameFacts.s("act.handplow"))) {
 		ctx.log("Plow: there is no Hand plow action in your menu");
 		return;
 	    }

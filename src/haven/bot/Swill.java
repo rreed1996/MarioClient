@@ -22,11 +22,11 @@ import java.util.regex.*;
  * works, it stops and says why.
  */
 public class Swill {
-    public static final String TROUGH = "gfx/terobjs/trough", CISTERN = "gfx/terobjs/cistern";
+    public static final String TROUGH = GameFacts.s("obj.trough"), CISTERN = GameFacts.s("obj.cistern");
     /** A cistern is full at this many litres (owner). */
-    public static final double CISTERNFULL = 2000;
+    public static final double CISTERNFULL = GameFacts.d("num.cistern.litres");
     /** A full trough's sprite-data number (Nurgling). */
-    public static final long TROUGHFULL = 7;
+    public static final long TROUGHFULL = GameFacts.i("mark.trough.full");
 
     /** What a cistern holds, read from its window. */
     public static class Cistern {
@@ -177,9 +177,9 @@ public class Swill {
     }
 
     /** Window titles (owner's window log). */
-    public static final String CISTERNWND = "Cistern", TROUGHWND = "Food trough";
+    public static final String CISTERNWND = GameFacts.s("win.cistern"), TROUGHWND = GameFacts.s("win.trough");
     /** A feeding trough is full at this many litres (owner). */
-    public static final double TROUGHFULL_L = 200;
+    public static final double TROUGHFULL_L = GameFacts.d("num.trough.litres");
 
     private static Window opencistern(BotContext ctx, Gob c) {
 	return(openwnd(ctx, c, CISTERNWND));
@@ -279,7 +279,7 @@ public class Swill {
 	Window w = openwnd(ctx, g, cap);
 	if(w == null)
 	    return(false);
-	Button b = ctx.waitfor(() -> ctx.button(w, "Empty") != null, 2000) ? ctx.button(w, "Empty") : null;
+	Button b = ctx.waitfor(() -> ctx.button(w, GameFacts.s("btn.empty")) != null, 2000) ? ctx.button(w, GameFacts.s("btn.empty")) : null;
 	if(b == null) {
 	    ctx.closewindow(w);
 	    return(false);
@@ -287,7 +287,7 @@ public class Swill {
 	synchronized(ctx.ui) {b.click();}
 	ctx.sleep(800);
 	/* Should it ask to confirm, say yes. */
-	for(String y : new String[] {"Yes", "OK", "Empty"}) {
+	for(String y : new String[] {"Yes", "OK", GameFacts.s("btn.empty")}) {
 	    Window cw = null;
 	    synchronized(ctx.ui) {
 		for(Window x : ctx.gui.children(Window.class)) {
@@ -319,7 +319,7 @@ public class Swill {
 	    ctx.putback();
 	if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
 	    return(false);
-	ctx.act("carry");
+	ctx.act(GameFacts.s("act.carry"));
 	ctx.sleep(300);
 	ctx.clickgob(trough, 1, 0);
 	return(ctx.waitfor(() -> BotContext.carried(trough), 5000));

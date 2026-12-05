@@ -65,7 +65,7 @@ public class Quality {
     public static double[] withsource(List<ItemInfo> info) {
 	try {
 	    for(ItemInfo ii : info) {
-		if(!(ii instanceof ItemInfo.Contents) && ii.getClass().getSimpleName().contains("Quality")) {
+		if(!(ii instanceof ItemInfo.Contents) && ii.getClass().getSimpleName().contains(GameFacts.s("info.quality"))) {
 		    double q = field(ii, "q");
 		    if(q >= 0)
 			return(new double[] {q, 0});
@@ -84,7 +84,7 @@ public class Quality {
 		contents = find(((ItemInfo.Contents)ii).sub);
 		continue;
 	    }
-	    if(ii.getClass().getSimpleName().contains("Quality")) {
+	    if(ii.getClass().getSimpleName().contains(GameFacts.s("info.quality"))) {
 		double q = field(ii, "q");
 		if(q >= 0)
 		    return(q);

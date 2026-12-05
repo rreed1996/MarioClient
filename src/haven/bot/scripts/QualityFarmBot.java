@@ -97,7 +97,7 @@ public class QualityFarmBot extends Bot {
 		continue;
 	    }
 	    ctx.rclick(p);
-	    if(!ctx.choose("Harvest", 2500)) {
+	    if(!ctx.choose(GameFacts.s("menu.harvest"), 2500)) {
 		skip.add(p.id);
 		continue;
 	    }

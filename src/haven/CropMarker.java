@@ -34,12 +34,14 @@ public class CropMarker extends Sprite implements PView.Render2D {
 	    {"radish", 4, -1}, {"watermelon", 4, -1},	/* owner, 2026-12-03 */
 	};
 	for(Object[] r : t)
-	    STAGES.put((String)r[0], new int[] {(Integer)r[1], (Integer)r[2]});
+	    /* Changed after a game update in gamefacts.txt: crop.PLANT.stage / seedstage. */
+	    STAGES.put((String)r[0], new int[] {haven.bot.GameFacts.i("crop." + r[0] + ".stage", (Integer)r[1]),
+						 ((Integer)r[2] < 0) ? -1 : haven.bot.GameFacts.i("crop." + r[0] + ".seedstage", (Integer)r[2])});
     }
 
     /** Is res a crop (a plant in a field)? */
     public static boolean crop(String res) {
-	return((res != null) && res.startsWith("gfx/terobjs/plants/"));
+	return((res != null) && res.startsWith(haven.bot.GameFacts.s("dir.plants")));
     }
 
     private final Gob gob;

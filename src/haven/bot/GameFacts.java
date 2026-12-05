@@ -1,0 +1,237 @@
+package haven.bot;
+
+import java.util.*;
+
+/**
+ * The facts about the game the bots and display features rely on, in one
+ * list (owner, 2026-12-05: game updates can rename things without any client
+ * change; a fix after an update should be one edit): object and folder
+ * resource names, window titles, button and menu option names, the numbers
+ * an object's look carries for its state, full levels, item info names.
+ *
+ * Each fact has a default here. An update that changes one is fixed in
+ * ~/.haven-bot/gamefacts.txt (synced), one "key = value" per line, written
+ * by hand, by `!fact KEY VALUE` in Discord, or by the game check's
+ * suggestions; only the changed facts are in it. Values are read when the
+ * client starts, so a change takes effect at the next start.
+ *
+ * GameCheckBot (`gamecheck`) checks them after an update: resource names
+ * against the game's server, window titles, buttons and menu options by
+ * opening nearby objects, numbers against what the windows say.
+ */
+public class GameFacts {
+    public static final String FILE = "gamefacts.txt";
+
+    public enum Kind {
+	OBJECT("Object"), FOLDER("Object folder"), TILE("Ground"), ACTION("Action"), WINDOW("Window title"),
+	BUTTON("Button"), MENU("Menu option"), BAR("Window bar"), MARKER("State number"), NUMBER("Amount"), INFO("Item info");
+	public final String title;
+	Kind(String title) {this.title = title;}
+    }
+
+    public static class Fact {
+	public final String key, def, note;
+	public final Kind kind;
+	/** A resource the server must have for this fact to hold (null: not checkable that way). */
+	public final String probe;
+	/** For window, button and number facts: the object fact whose window shows it. */
+	public final String obj;
+
+	Fact(String key, Kind kind, String def, String probe, String obj, String note) {
+	    this.key = key; this.kind = kind; this.def = def; this.probe = probe; this.obj = obj; this.note = note;
+	}
+
+	public String value() {return(s(key));}
+	public boolean changed() {return(!value().equals(def));}
+    }
+
+    private static final LinkedHashMap<String, Fact> facts = new LinkedHashMap<>();
+
+    private static void f(String key, Kind kind, String def, String probe, String obj, String note) {
+	facts.put(key, new Fact(key, kind, def, probe, obj, note));
+    }
+    private static void obj(String key, String res, String note) {f(key, Kind.OBJECT, res, res, null, note);}
+
+    static {
+	/* Objects (probed on the server by name). */
+	obj("obj.barrel", "gfx/terobjs/barrel", "Barrels (bulk storage, water, milk)");
+	obj("obj.chest", "gfx/terobjs/chest", "Chests");
+	obj("obj.cupboard", "gfx/terobjs/cupboard", "Cupboards");
+	obj("obj.cistern", "gfx/terobjs/cistern", "Swill cisterns");
+	obj("obj.trough", "gfx/terobjs/trough", "Swill and feeding troughs");
+	obj("obj.compostbin", "gfx/terobjs/compostbin", "Compost bins");
+	obj("obj.chickencoop", "gfx/terobjs/chickencoop", "Chicken coops");
+	obj("obj.well", "gfx/terobjs/well", "Wells (watering)");
+	obj("obj.beehive", "gfx/terobjs/beehive", "Bee hives (reach overlay)");
+	obj("obj.moundbed", "gfx/terobjs/moundbed", "Mound beds (reach overlay)");
+	/* Folders: every object of a kind starts with these. */
+	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");
+	f("dir.grounditems", Kind.FOLDER, "gfx/terobjs/items/", "gfx/terobjs/items/tobacco-fresh", null, "Items lying on the ground (straw, fibres...)");
+	f("dir.arch", Kind.FOLDER, "gfx/terobjs/arch/", "gfx/terobjs/arch/stonemansion-door", null, "Buildings, walls, gates, doors");
+	f("dir.players", Kind.FOLDER, "gfx/borka/", null, null, "Players");
+	f("dir.animals", Kind.FOLDER, "gfx/kritter/", null, null, "Animals");
+	f("dir.invitems", Kind.FOLDER, "gfx/invobjs/", null, null, "Inventory items");
+	/* Ground. */
+	f("tile.field", Kind.TILE, "gfx/tiles/field", "gfx/tiles/field", null, "Plowed ground");
+	f("tile.blocked", Kind.TILE, "gfx/tiles/nil,gfx/tiles/deep,gfx/tiles/odeep,gfx/tiles/cave,gfx/tiles/rocks", null, null,
+	  "Ground that can't be walked on (comma separated, parts of names)");
+	/* Actions. */
+	f("act.handplow", Kind.ACTION, "paginae/act/handplow", "paginae/act/handplow", null, "The Plow action (menu)");
+	f("act.carry", Kind.ACTION, "carry", null, null, "The Lift action's command");
+	/* Windows (checked by opening the object named in obj). */
+	f("win.barrel", Kind.WINDOW, "Barrel", null, "obj.barrel", "A barrel's window");
+	f("win.cistern", Kind.WINDOW, "Cistern", null, "obj.cistern", "A cistern's window");
+	f("win.trough", Kind.WINDOW, "Food trough", null, "obj.trough", "A trough's window");
+	f("win.compostbin", Kind.WINDOW, "Compost Bin", null, "obj.compostbin", "A compost bin's window");
+	f("win.chickencoop", Kind.WINDOW, "Chicken Coop", null, "obj.chickencoop", "A chicken coop's window");
+	/* Buttons. */
+	f("btn.take", Kind.BUTTON, "Take", null, "obj.barrel", "Take button in a barrel holding something");
+	f("btn.empty", Kind.BUTTON, "Empty", null, "obj.cistern", "Empty button of cisterns, troughs and barrels");
+	/* Menu options. */
+	f("menu.harvest", Kind.MENU, "Harvest", null, null, "Right-clicking a ripe crop");
+	f("menu.drink", Kind.MENU, "Drink", null, null, "Right-clicking a drink container");
+	f("menu.split", Kind.MENU, "Split", null, null, "Right-clicking a head of lettuce");
+	f("menu.slice", Kind.MENU, "Slice", null, null, "Right-clicking a watermelon or pumpkin");
+	/* Window bars (part of the bar's name). */
+	f("bar.fodder", Kind.BAR, "fodder", null, "obj.chickencoop", "A coop window's food bar");
+	f("bar.drink", Kind.BAR, "drink", null, "obj.chickencoop", "A coop window's water bar");
+	/* State numbers (the number that also changes an object's look). */
+	f("mark.trough.full", Kind.MARKER, "7", null, "obj.trough", "A full trough");
+	f("mark.coop.fodder", Kind.MARKER, "2", null, "obj.chickencoop", "Coop flag: food full");
+	f("mark.coop.water", Kind.MARKER, "1", null, "obj.chickencoop", "Coop flag: water full");
+	f("mark.bin.full", Kind.MARKER, "31", null, "obj.compostbin", "A full compost bin");
+	f("mark.well.ready", Kind.MARKER, "2", null, "obj.well", "A well ready to fill a barrel");
+	f("mark.well.filling", Kind.MARKER, "1", null, "obj.well", "A well filling a barrel");
+	f("mark.gate.open", Kind.MARKER, "1", null, null, "An open gate (2 = closed)");
+	f("mark.pile.full", Kind.MARKER, "31", null, null, "A full stockpile (old rule; full looks are learned now)");
+	/* Amounts. */
+	f("num.cistern.litres", Kind.NUMBER, "2000", null, "obj.cistern", "Litres a cistern holds");
+	f("num.trough.litres", Kind.NUMBER, "200", null, "obj.trough", "Litres a trough holds");
+	/* Item infos. */
+	f("info.quality", Kind.INFO, "Quality", null, null, "Part of the name of an item's quality info");
+    }
+
+    /* ---- Values ---- */
+
+    private static volatile Map<String, String> over = null;
+
+    /* Read once (bots look facts up often); changed only under the class lock. */
+    private static Map<String, String> over() {
+	Map<String, String> o = over;
+	if(o != null)
+	    return(o);
+	synchronized(GameFacts.class) {
+	    if(over == null)
+		over = readfile();
+	    return(over);
+	}
+    }
+
+    private static Map<String, String> readfile() {
+	Map<String, String> n = new LinkedHashMap<>();
+	try {
+	    for(String ln : Store.read(FILE)) {
+		String[] kv = parse(ln);
+		if(kv != null)
+		    n.put(kv[0], kv[1]);
+	    }
+	} catch(RuntimeException e) {
+	    /* No file or unreadable: the defaults. */
+	}
+	return(n);
+    }
+
+    /** "key = value" -> {key, value}; null for comments and blank lines. */
+    static String[] parse(String ln) {
+	ln = ln.trim();
+	if(ln.isEmpty() || ln.startsWith("#"))
+	    return(null);
+	int i = ln.indexOf('=');
+	if(i <= 0)
+	    return(null);
+	return(new String[] {ln.substring(0, i).trim(), ln.substring(i + 1).trim()});
+    }
+
+    /** The record key of a gamefacts.txt line, for Sync. */
+    static String synckey(String ln) {
+	String[] kv = parse(ln);
+	return((kv == null) ? ln : kv[0]);
+    }
+
+    /** A listed fact's value. */
+    public static String s(String key) {
+	Fact f = facts.get(key);
+	if(f == null)
+	    throw(new IllegalArgumentException("No game fact " + key));
+	return(s(key, f.def));
+    }
+
+    /** Any fact's value, with its default (crop stages: crop.PLANT.stage). */
+    public static String s(String key, String def) {
+	String v = over().get(key);
+	return(((v == null) || v.isEmpty()) ? def : v);
+    }
+
+    public static long i(String key) {
+	return(Long.parseLong(s(key).trim()));
+    }
+
+    public static int i(String key, int def) {
+	try {
+	    return(Integer.parseInt(s(key, Integer.toString(def)).trim()));
+	} catch(NumberFormatException e) {
+	    return(def);
+	}
+    }
+
+    public static double d(String key) {
+	return(Double.parseDouble(s(key).trim()));
+    }
+
+    /** A comma separated fact as a list. */
+    public static List<String> list(String key) {
+	List<String> ret = new ArrayList<>();
+	for(String p : s(key).split(","))
+	    if(!p.trim().isEmpty())
+		ret.add(p.trim());
+	return(ret);
+    }
+
+    public static Collection<Fact> all() {return(Collections.unmodifiableCollection(facts.values()));}
+    public static Fact get(String key) {return(facts.get(key));}
+
+    /** The facts changed from their defaults, as written in the file. */
+    public static synchronized Map<String, String> overrides() {
+	return(readfile());
+    }
+
+    /**
+     * Sets a fact (null or its default removes the change). Takes effect for
+     * new readers at once in this program, and in the game at its next
+     * start.
+     */
+    public static synchronized void set(String key, String value) {
+	Fact f = facts.get(key);
+	if((f == null) && !key.matches("crop\\.[a-z]+\\.(stage|seedstage)"))
+	    throw(new IllegalArgumentException("No game fact called " + key + " (`!facts` lists them)"));
+	/* From the file as it is now (another program, e.g. the Scheduler's
+	 * !fact or a game's check, may have changed it), and a fresh map, so
+	 * readers never see one being changed. */
+	Map<String, String> o = readfile();
+	if((value == null) || value.trim().isEmpty() || ((f != null) && value.trim().equals(f.def)))
+	    o.remove(key);
+	else
+	    o.put(key, value.trim());
+	over = o;
+	List<String> lines = new ArrayList<>();
+	lines.add("# Game facts changed after a game update (key = value). Defaults: haven.bot.GameFacts. Read at the game's start.");
+	for(Map.Entry<String, String> e : o.entrySet())
+	    lines.add(e.getKey() + " = " + e.getValue());
+	Store.write(FILE, lines);
+    }
+
+    /** Forget the values read, so the next use reads the file again. */
+    public static synchronized void reload() {
+	over = null;
+    }
+}

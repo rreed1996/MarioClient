@@ -140,11 +140,11 @@ public class SwillBot extends Bot {
 	    if(!ctx.approach(b, 1.5 * MCache.tilesz.x))
 		continue;
 	    ctx.rclick(b);
-	    if(!ctx.waitfor(() -> ctx.window("Barrel") != null, 5000)) {
+	    if(!ctx.waitfor(() -> ctx.window(GameFacts.s("win.barrel")) != null, 5000)) {
 		ctx.log("Swill: the barrel at %s didn't open; not counted", b.rc);
 		continue;
 	    }
-	    Window w = ctx.window("Barrel");
+	    Window w = ctx.window(GameFacts.s("win.barrel"));
 	    ctx.waitfor(() -> !ctx.texts(w).isEmpty(), 1500);
 	    ctx.sleep(200);
 	    List<String> tx = ctx.texts(w);

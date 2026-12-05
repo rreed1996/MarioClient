@@ -54,7 +54,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -101,6 +101,8 @@ public class BotCatalog {
 		      "bot-scenario", null, m -> ScenarioWindow.open(m), false),
 	    new Entry("calibrate", "tools", "Calibrate", "Re-learns how full and empty piles and containers look (after a game update).",
 		      "bot-calibrate", "calibrate reset=yes", null, false),
+	    new Entry("gamecheck", "tools", "Game check", "After a game update: checks the names, window titles, buttons, menu options and state numbers the bots rely on (the game facts list) and reports what changed, with the fix. Asks the game server about every object and crop name, then opens the nearest barrel, cistern, trough, compost bin and chicken coop and a few menus (nothing is changed). Results in #information; changes also as an alert. Right-click for its settings.",
+		      "bot-gamecheck", "gamecheck", null, false),
 	    new Entry("record", "tools", "Record my actions", "Click to start, click again to stop. While on, the bot log records everything you do: clicks on objects and the map (named, with markers), menu options chosen, items taken, used or dropped, what you gain or lose in the inventory, what is on the cursor, and items appearing on or vanishing from the ground near you. Paste Copy log afterwards to teach a bot a new job.",
 		      "bot-log", null, m -> ActionLog.toggle(m), false),
 	    new Entry("plants", "tools", "Scan plants", "Lists every plant loaded around you by kind, with the stages seen, and says which kinds the farming engine and the crop markers don't know yet. Moves nothing.",

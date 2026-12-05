@@ -39,8 +39,7 @@ public class Pathfinder {
     public static final double PREDICT = 1.5;   /* seconds to project moving gobs ahead */
 
     /** Tilesets (by resource name substring) that can't be walked on. */
-    public static final List<String> blocktiles = new ArrayList<>(Arrays.asList(
-	"gfx/tiles/nil", "gfx/tiles/deep", "gfx/tiles/odeep", "gfx/tiles/cave", "gfx/tiles/rocks"));
+    public static final List<String> blocktiles = new ArrayList<>(GameFacts.list("tile.blocked"));
 
     public static class Circle {
 	public final Coord2d c;
@@ -91,11 +90,11 @@ public class Pathfinder {
     }
 
     static boolean creature(String nm) {
-	return((nm != null) && (nm.startsWith("gfx/kritter/") || nm.startsWith("gfx/borka/")));
+	return((nm != null) && (nm.startsWith(GameFacts.s("dir.animals")) || nm.startsWith(GameFacts.s("dir.players"))));
     }
 
     static double creaturer(String nm) {
-	if(nm.startsWith("gfx/borka/"))
+	if(nm.startsWith(GameFacts.s("dir.players")))
 	    return(3.0);
 	return(5.0);
     }
@@ -270,15 +269,15 @@ public class Pathfinder {
      * they only walk through gates that are already open, and treat a
      * closed gate as a wall.
      */
-    public static final long GATEOPEN = 1;
+    public static final long GATEOPEN = GameFacts.i("mark.gate.open");
 
     public static boolean isgate(String nm) {
-	return((nm != null) && nm.startsWith("gfx/terobjs/arch/") && nm.contains("gate"));
+	return((nm != null) && nm.startsWith(GameFacts.s("dir.arch")) && nm.contains("gate"));
     }
 
     /** An item lying on the ground (straw, seeds, fibres...): never an obstacle. */
     public static boolean grounditem(String nm) {
-	return((nm != null) && nm.startsWith("gfx/terobjs/items/"));
+	return((nm != null) && nm.startsWith(GameFacts.s("dir.grounditems")));
     }
 
     public static boolean opengate(Gob g, String nm) {

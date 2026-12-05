@@ -154,7 +154,7 @@ public class FarmBot extends Bot {
 		continue;
 	    }
 	    ctx.rclick(p);
-	    if(!ctx.choose("Harvest", 2500)) {
+	    if(!ctx.choose(GameFacts.s("menu.harvest"), 2500)) {
 		skip.add(p.id);
 		continue;
 	    }
@@ -232,7 +232,7 @@ public class FarmBot extends Bot {
 	    Area ft = ctx.arrive(area);
 	    if(ctx.gobs(BotContext.inarea(ft).and(g -> fc.gob().equals(BotContext.resname(g)))).isEmpty()) {
 		Map<String, Integer> seen = new TreeMap<>();
-		for(Gob g : ctx.gobs(BotContext.inarea(ft).and(BotContext.named("gfx/terobjs/plants/")))) {
+		for(Gob g : ctx.gobs(BotContext.inarea(ft).and(BotContext.named(GameFacts.s("dir.plants"))))) {
 		    String r = BotContext.resname(g);
 		    if(r != null)
 			seen.merge(r + " (stage " + CropMarker.stage(g) + ")", 1, Integer::sum);
@@ -801,11 +801,11 @@ public class FarmBot extends Bot {
     /** Is g an item the crop's harvest dropped on the ground? */
     private static boolean ground(Gob g, Crops.Crop crop) {
 	String r = BotContext.resname(g);
-	if((r == null) || r.contains("stockpile") || r.contains("barrel") || r.startsWith("gfx/terobjs/plants/"))
+	if((r == null) || r.contains("stockpile") || r.contains("barrel") || r.startsWith(GameFacts.s("dir.plants")))
 	    return(false);
 	if(!crop.ground.isEmpty())
 	    return(r.contains(crop.ground));
-	return(r.startsWith("gfx/invobjs/") || r.contains("/items/"));
+	return(r.startsWith(GameFacts.s("dir.invitems")) || r.contains("/items/"));
     }
 
     private static List<String> shorts(Collection<String> rs) {
@@ -828,7 +828,7 @@ public class FarmBot extends Bot {
     /** The plowed tiles in the area with no plant on them. */
     static List<Coord> freelist(BotContext ctx, Area tiles) {
 	Set<Coord> taken = new HashSet<>();
-	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named("gfx/terobjs/plants/"))))
+	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(GameFacts.s("dir.plants")))))
 	    taken.add(g.rc.floor(MCache.tilesz));
 	List<Coord> free = new ArrayList<>();
 	for(Coord t : tiles) {

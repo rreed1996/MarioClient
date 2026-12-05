@@ -138,6 +138,10 @@ public class BotParams {
 	    choice("approach", "Approach", "new", "New: rows, the side that worked for the row, real footprints. Old: what the other bots use now. Both: old then new from the same start",
 		   "new", "old", "both"),
 	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
+	bot("gamecheck", "Game check", "After a game update: checks the game facts the bots rely on and reports what changed, with the fix.",
+	    yesno("open", "Open nearby objects and menus", "yes", "Open the nearest barrel, cistern, trough, compost bin and chicken coop, a drink and a ripe crop's menu (nothing is changed); no: only ask the server about names"),
+	    number("range", "How far to go (tiles)", "40", false, "Objects and crops further than this are left out (1-100)"),
+	    yesno("fix", "Write the clear fixes", "no", "Write new window titles, menu options and crop stages it is sure of to gamefacts.txt (used from the next start)"));
 	bot("calibrate", "Calibrate", "Re-learns how full and empty piles and containers look.",
 	    yesno("reset", "Start over", "yes", "Forget what was learned first"),
 	    yesno("quick", "Quick", "no", "Open one of each kind and look instead of all"),

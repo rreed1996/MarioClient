@@ -20,11 +20,11 @@ import java.util.*;
 public class PlantScanBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
 	Map<String, TreeMap<Integer, Integer>> kinds = new TreeMap<>();
-	for(Gob g : ctx.gobs(BotContext.named("gfx/terobjs/plants/"))) {
+	for(Gob g : ctx.gobs(BotContext.named(GameFacts.s("dir.plants")))) {
 	    String r = BotContext.resname(g);
-	    if((r == null) || !r.startsWith("gfx/terobjs/plants/"))
+	    if((r == null) || !r.startsWith(GameFacts.s("dir.plants")))
 		continue;
-	    kinds.computeIfAbsent(r.substring("gfx/terobjs/plants/".length()), k -> new TreeMap<>())
+	    kinds.computeIfAbsent(r.substring(GameFacts.s("dir.plants").length()), k -> new TreeMap<>())
 		.merge(CropMarker.stage(g), 1, Integer::sum);
 	}
 	if(kinds.isEmpty()) {

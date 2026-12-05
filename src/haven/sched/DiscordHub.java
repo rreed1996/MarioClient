@@ -724,6 +724,8 @@ public class DiscordHub {
 	{"char", "!char [NAME]", "Your characters with health, stamina and energy; with a name, a picture of the character sheet (portrait, attributes and skills, equipment, inventory, belt)."},
 	{"item", "!item NAME", "Items seen whose name has NAME: how many you own and where, the quality range seen, which areas put or take them."},
 	{"area", "!area [NAME] [| CHANGE | CHANGE]", "Areas by folder; with a name, its roles and Put/Take items. Changes, separated by |: `put add ITEM [pile] [keep 500] [min 420] [max 600] [priority 2]` (min/max: the qualities stored here, either may be left out; priority: higher first when several areas take a copy), `put remove ITEM`, `take add ITEM`, `take remove ITEM`, `role add ROLE` (e.g. crop:Flax), `role remove ROLE`, `rename NEW`, `folder NEW`. Example: `!area Flax storage | put add flax fibres pile keep 500`. Areas are added, deleted and drawn in the game."},
+	{"facts", "!facts [WORD|all]", "The last game check's changes and the game facts changed from their defaults; with a word, the facts (names, window titles, buttons, menu options, state numbers the bots rely on) whose key, value or note has it; `all` lists every one."},
+	{"fact", "!fact KEY VALUE", "Changes a game fact after a game update, e.g. `!fact win.cistern Water Cistern` or `!fact crop.wheat.stage 4` (the game check suggests these); `!fact KEY default` puts it back. Games use it from their next start."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
 	{"help", "!help [COMMAND]", "This list, or one command in detail."},
     };
@@ -1076,6 +1078,63 @@ public class DiscordHub {
 	    for(BotParams.Bot b : BotParams.all())
 		sb.append('`').append(b.id).append("` ").append(b.title).append('\n');
 	    return(sb.toString());
+	}
+	case "facts": {
+	    /* Owner, 2026-12-05: the game facts the bots rely on, and the last game check. */
+	    GameFacts.reload();	/* a game may have changed the file */
+	    String s = rest.trim().toLowerCase();
+	    StringBuilder sb = new StringBuilder();
+	    if(s.isEmpty()) {
+		List<String> rep = new ArrayList<>();
+		try {
+		    rep = Files.readAllLines(Store.dir().resolve("gamecheck.txt"), StandardCharsets.UTF_8);
+		} catch(Exception e) {
+		}
+		if(rep.isEmpty()) {
+		    sb.append("No game check yet: run the Game check bot (`gamecheck`) in the game.\n");
+		} else {
+		    sb.append("**").append(rep.get(0)).append("**\n");
+		    int n = 0;
+		    for(String ln : rep) {
+			if(ln.startsWith("CHANGED") || ln.startsWith("FIXED"))
+			    n++;
+		    }
+		    sb.append((n == 0) ? "Nothing changed.\n" : (n + " changed:\n```\n"));
+		    for(String ln : rep) {
+			if(ln.startsWith("CHANGED") || ln.startsWith("FIXED"))
+			    sb.append(ln.replace("```", "'''")).append('\n');
+		    }
+		    if(n > 0)
+			sb.append("```\n");
+		}
+		Map<String, String> ov = GameFacts.overrides();
+		sb.append(ov.isEmpty() ? "No fact changed from its default." : "**Changed from the defaults:**\n");
+		for(Map.Entry<String, String> e : ov.entrySet())
+		    sb.append('`').append(e.getKey()).append("` = ").append(e.getValue()).append('\n');
+		sb.append("\n`!facts all` or `!facts WORD` lists the facts.");
+		return(sb.toString());
+	    }
+	    for(GameFacts.Fact f : GameFacts.all()) {
+		if(!s.equals("all") && !(f.key.toLowerCase().contains(s) || f.note.toLowerCase().contains(s) || f.value().toLowerCase().contains(s)))
+		    continue;
+		sb.append('`').append(f.key).append("` ").append(f.value());
+		if(f.changed())
+		    sb.append(" (default ").append(f.def).append(')');
+		sb.append(" — ").append(f.note).append('\n');
+	    }
+	    return(sb.length() == 0 ? ("No fact matches " + rest + ". `!facts all` lists them.") : sb.toString());
+	}
+	case "fact": {
+	    String[] p = rest.trim().split("\\s+", 2);
+	    if(p[0].isEmpty() || (p.length < 2))
+		return("`!fact KEY VALUE` changes a game fact (`!fact KEY default` puts it back). `!facts all` lists them.");
+	    String key = p[0], v = p[1].trim();
+	    if(v.length() > 1 && v.startsWith("\"") && v.endsWith("\""))
+		v = v.substring(1, v.length() - 1);
+	    boolean def = v.equalsIgnoreCase("default");
+	    GameFacts.set(key, def ? null : v);
+	    return("✅ `" + key + "` is now " + GameFacts.s(key, def ? "its default" : v)
+		   + ". Running games use it from their next start; scheduled runs start fresh, so they use it at once.");
 	}
 	case "shot": {
 	    /* !shot N for one run; !shot alone: the only run, else a client started by hand. */

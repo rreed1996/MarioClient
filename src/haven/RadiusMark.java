@@ -15,7 +15,7 @@ import java.util.*;
  * Options: GobView.beeradius, GobView.moundradius.
  */
 public class RadiusMark extends Sprite {
-    public static final String HIVE = "gfx/terobjs/beehive", MOUND = "gfx/terobjs/moundbed";
+    public static final String HIVE = haven.bot.GameFacts.s("obj.beehive"), MOUND = haven.bot.GameFacts.s("obj.moundbed");
     public static final double HIVER = 150, MOUNDR = 220;
     private static final float LIFT = 0.6f;
     private static final VertexArray.Layout fmt = new VertexArray.Layout(

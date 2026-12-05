@@ -201,7 +201,7 @@ public class ActionLog {
 		if(x.rc.dist(pl.rc) > 3 * MCache.tilesz.x)
 		    continue;
 		String r = GobView.resname(x);
-		if((r != null) && r.startsWith("gfx/terobjs/items/"))
+		if((r != null) && r.startsWith(GameFacts.s("dir.grounditems")))
 		    g.put(x.id, r);
 	    }
 	}

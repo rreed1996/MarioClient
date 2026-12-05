@@ -490,7 +490,7 @@ public class BotContext {
 
     /** Does this stockpile look full (marker 31), so it needn't be visited? */
     public static boolean pilefull(Gob g) {
-	return(marker(g) == 31);
+	return(marker(g) == GameFacts.i("mark.pile.full"));
     }
 
     /**
@@ -500,7 +500,7 @@ public class BotContext {
      */
     public static boolean containerfull(Gob g) {
 	String nm = resname(g);
-	if((nm == null) || !(nm.equals("gfx/terobjs/chest") || nm.equals("gfx/terobjs/cupboard")))
+	if((nm == null) || !(nm.equals(GameFacts.s("obj.chest")) || nm.equals(GameFacts.s("obj.cupboard"))))
 	    return(false);
 	long m = marker(g);
 	return((m >= 0) && ((m & 28) == 28));
@@ -783,7 +783,7 @@ public class BotContext {
      */
     public boolean plowed(Coord tc) {
 	String t = tilename(tc);
-	return((t == null) || t.contains("field"));
+	return((t == null) || t.contains(GameFacts.s("tile.field")));
     }
 
     /** Drops the item held on the cursor onto the ground at the player's feet. */
@@ -1266,7 +1266,7 @@ public class BotContext {
 	    return(true);
 	for(WItem w : items(maininv(), "waterskin", "waterflask", "kuksa", "glassjug", "bucket")) {
 	    iact(w);
-	    if(choose("Drink", 2000)) {
+	    if(choose(GameFacts.s("menu.drink"), 2000)) {
 		waitidle(15000);
 		return(true);
 	    }
