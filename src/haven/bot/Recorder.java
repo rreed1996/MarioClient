@@ -27,9 +27,13 @@ public class Recorder {
     public static final double JUMP = 33;
     public static final double CANDRANGE = 60;
 
-    /** Gob names that are likely portals, used if you didn't click one. */
+    /**
+     * Gob names that are likely portals, used if you didn't click one.
+     * Never gates (owner: bots must never open or close a gate; one is
+     * walked through only when already open, Pathfinder.opengate).
+     */
     public static final List<String> portalhints = new ArrayList<>(Arrays.asList(
-	"door", "stairs", "ladder", "minehole", "cellar", "gate", "upstairs", "downstairs"));
+	"door", "stairs", "ladder", "minehole", "cellar", "upstairs", "downstairs"));
 
     private final GameUI gui;
     private final Locator lc;

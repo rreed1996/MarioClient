@@ -263,6 +263,23 @@ public class Pathfinder {
 	return(in);
     }
 
+    /*
+     * Gates (owner's recording, 2026-12-04: drystonewallbiggate and
+     * palisadebiggate read marker 1 open, 2 closed). The bots never open
+     * or close a gate (owner: how gates are set is the base's security);
+     * they only walk through gates that are already open, and treat a
+     * closed gate as a wall.
+     */
+    public static final long GATEOPEN = 1;
+
+    public static boolean isgate(String nm) {
+	return((nm != null) && nm.startsWith("gfx/terobjs/arch/") && nm.contains("gate"));
+    }
+
+    public static boolean opengate(Gob g, String nm) {
+	return(isgate(nm) && (BotContext.marker(g) == GATEOPEN));
+    }
+
     private Grid build(Coord2d start, Coord2d goal, double clr, Set<Long> ignore) {
 	Grid gr = new Grid(start, goal, 20 * MCache.tilesz.x, clr);
 	double now = Utils.rtime();
@@ -316,6 +333,9 @@ public class Pathfinder {
 		continue;
 	    Resource res = gobres(g);
 	    String nm = (res == null) ? null : res.name;
+	    /* An open gate is a gap in the wall; a closed one stays a wall (its shape below). */
+	    if(opengate(g, nm))
+		continue;
 	    Coord2d fut = predict(g, PREDICT);
 	    if(fut != null) {
 		double r = creature(nm) ? creaturer(nm) : 4.0;

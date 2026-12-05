@@ -210,6 +210,11 @@ public class Navigator {
 		return(false);
 	    }
 	}
+	/* Owner: bots never open or close a gate (base security); an open one is simply walked through. */
+	if(Pathfinder.isgate(e.gobres)) {
+	    ctx.log("Route: %s is a gate; bots never open or close gates (re-record this route without clicking it)", e.gobres);
+	    return(false);
+	}
 	final Gob dg = door;
 	/* Where to click: the recorded spot on the gob (a house's door), else its center. */
 	Coord2d clickc = (e.clickoff != null) ? dg.rc.add(e.clickoff.rot(dg.a)) : dg.rc;
