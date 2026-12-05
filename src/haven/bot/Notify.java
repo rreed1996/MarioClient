@@ -21,6 +21,20 @@ import java.util.*;
  */
 public class Notify {
     public static final String INFO = "info.txt", ALERTS = "alerts.txt", SHOTREQ = "shot.req", SHOT = "shot.png", STOPREQ = "stop.req";
+    /*
+     * Several scheduled runs can go on at once (one per account, owner): each
+     * answers only its own requests, stop-N.req / shot-N.req -> shot-N.png
+     * for schedule N (mario.sched); a client started by hand answers the plain
+     * names.
+     */
+    public static final String RUN = haven.Utils.getprop("mario.sched", "");
+
+    public static String forrun(String file, String id) {
+	if((id == null) || id.isEmpty())
+	    return(file);
+	int dot = file.lastIndexOf('.');
+	return(file.substring(0, dot) + "-" + id + file.substring(dot));
+    }
     /* No progress for this long while a bot runs: an alert. */
     public static final long STUCKMS = 10 * 60 * 1000;
 
@@ -63,16 +77,16 @@ public class Notify {
 	at = t;
 	Path dir = Store.dir();
 	try {
-	    if(Files.exists(dir.resolve(STOPREQ))) {
-		Files.deleteIfExists(dir.resolve(STOPREQ));
+	    if(Files.exists(dir.resolve(forrun(STOPREQ, RUN)))) {
+		Files.deleteIfExists(dir.resolve(forrun(STOPREQ, RUN)));
 		if(m.running()) {
 		    m.log("Stopped from Discord");
 		    m.stop();
 		}
 	    }
-	    if(Files.exists(dir.resolve(SHOTREQ))) {
-		Files.deleteIfExists(dir.resolve(SHOTREQ));
-		Path png = dir.resolve(SHOT), tmp = dir.resolve(SHOT + ".tmp");
+	    if(Files.exists(dir.resolve(forrun(SHOTREQ, RUN)))) {
+		Files.deleteIfExists(dir.resolve(forrun(SHOTREQ, RUN)));
+		Path png = dir.resolve(forrun(SHOT, RUN)), tmp = dir.resolve(forrun(SHOT, RUN) + ".tmp");
 		UI ui = m.gui.ui;
 		new HackThread(() -> {
 			AutoRun.grab(ui, tmp);

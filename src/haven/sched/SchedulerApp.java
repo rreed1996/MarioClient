@@ -32,14 +32,60 @@ public class SchedulerApp extends JFrame {
 	};
     private final List<String> hfiles = new ArrayList<>();
     private final JLabel status = new JLabel(" ");
-    private volatile SchedData.Schedule running = null;
+    /*
+     * Runs going on, by schedule id (owner, 2026-12-04: accounts run side by
+     * side, a farmer farming while a miner mines; one run per account, since
+     * an account plays one character at a time; at most data.maxruns()).
+     */
+    private final Map<Integer, SchedData.Schedule> runs = new java.util.concurrent.ConcurrentHashMap<>();
     final DiscordHub hub;
 
-    /** The schedule running now, or null. */
-    SchedData.Schedule running() {return(running);}
+    /** The runs going on now. */
+    List<SchedData.Schedule> runs() {return(new ArrayList<>(runs.values()));}
 
-    /** Starts s now on a thread of its own (Discord !run). */
-    void runnow(SchedData.Schedule s) {new Thread(() -> runone(s), "Run now").start();}
+    boolean isrunning(SchedData.Schedule s) {return(runs.containsKey(s.id));}
+
+    /** The run going on with this account, or null. */
+    SchedData.Schedule runningon(String account) {
+	for(SchedData.Schedule r : runs.values()) {
+	    if(r.account.equals(account))
+		return(r);
+	}
+	return(null);
+    }
+
+    /** The run going on with an account that logs in as this user name, or null. */
+    SchedData.Schedule runninguser(String user) {
+	for(SchedData.Schedule r : runs.values()) {
+	    SchedData.Account a = data.account(r.account);
+	    if((a != null) && a.user.equalsIgnoreCase(user))
+		return(r);
+	}
+	return(null);
+    }
+
+    /** Why s can't start now, or null if it can. */
+    synchronized String cantstart(SchedData.Schedule s) {
+	if(runs.containsKey(s.id))
+	    return("#" + s.id + " is running already");
+	SchedData.Schedule b = runningon(s.account);
+	if(b != null)
+	    return("account " + s.account + " is busy with #" + b.id);
+	if(runs.size() >= data.maxruns())
+	    return(runs.size() + " runs are going on (most at once: " + data.maxruns() + ", Settings)");
+	return(null);
+    }
+
+    /** Starts s now on a thread of its own if it can; null, or why not. */
+    synchronized String start(SchedData.Schedule s) {
+	String why = cantstart(s);
+	if(why != null)
+	    return(why);
+	runs.put(s.id, s);
+	new Thread(() -> runone(s), "Run #" + s.id).start();
+	return(null);
+    }
+
 
     /** Schedules changed from elsewhere (Discord): refresh the window. */
     void changed() {SwingUtilities.invokeLater(this::refresh);}
@@ -135,24 +181,49 @@ public class SchedulerApp extends JFrame {
 	}
     }
 
-    /** Checks every 20 seconds for a due schedule and runs it; one run at a time. */
+    /*
+     * Every 20 seconds: each due schedule starts if its account is free and
+     * there is a free slot. Its account busy: it waits for that run to end,
+     * or with "skip" (owner's setting) waits for its next scheduled time,
+     * said in Discord. No free slot: it waits. While an !update waits for
+     * the runs to end, nothing new starts.
+     */
     private void loop() {
 	while(true) {
 	    try {
 		Thread.sleep(20000);
-		SchedData.Schedule due = null;
-		long now = System.currentTimeMillis(), best = Long.MAX_VALUE;
+		if(hub.updating())
+		    continue;
+		long now = System.currentTimeMillis();
+		List<SchedData.Schedule> due = new ArrayList<>();
+		Map<SchedData.Schedule, Long> at = new HashMap<>();
 		synchronized(data) {
 		    for(SchedData.Schedule s : data.schedules) {
 			long n = nextof(s);
-			if(s.on && (n <= now) && (n < best)) {
-			    best = n;
-			    due = s;
+			if(s.on && (n <= now) && !runs.containsKey(s.id)) {
+			    due.add(s);
+			    at.put(s, n);
 			}
 		    }
 		}
-		if(due != null)
-		    runone(due);
+		/* The one due longest goes first. */
+		due.sort(Comparator.comparingLong(at::get));
+		boolean changed = false;
+		for(SchedData.Schedule s : due) {
+		    SchedData.Schedule b = runningon(s.account);
+		    if((b != null) && !s.waitbusy) {
+			synchronized(data) {
+			    s.last = now;
+			    data.save();
+			}
+			hub.skipped(s, b);
+			changed = true;
+			continue;
+		    }
+		    start(s);
+		}
+		if(changed)
+		    SwingUtilities.invokeLater(this::refresh);
 	    } catch(InterruptedException e) {
 		return;
 	    } catch(RuntimeException e) {
@@ -162,36 +233,40 @@ public class SchedulerApp extends JFrame {
     }
 
     private void runone(SchedData.Schedule s) {
-	synchronized(this) {
-	    if(running != null)
-		return;
-	    running = s;
+	try {
+	    long start = System.currentTimeMillis();
+	    synchronized(data) {
+		s.last = start;
+		data.save();
+	    }
+	    SwingUtilities.invokeLater(this::refresh);
+	    hub.runstarted(s);
+	    Launcher.Result r = Launcher.run(data, s);
+	    long end = System.currentTimeMillis();
+	    SchedData.history(start, end, s, r.ok, r.msg, r.file);
+	    hub.runended(s, start, end, r);
+	    SwingUtilities.invokeLater(() -> {
+		    if(trayicon != null)
+			trayicon.displayMessage("MarioClient Scheduler", (r.ok ? "Done: " : "Failed: ") + s.job + "\n" + r.msg,
+						r.ok ? TrayIcon.MessageType.INFO : TrayIcon.MessageType.WARNING);
+		});
+	} finally {
+	    runs.remove(s.id);
+	    if(runs.isEmpty())
+		hub.afterrun();
+	    SwingUtilities.invokeLater(this::refresh);
 	}
-	long start = System.currentTimeMillis();
-	synchronized(data) {
-	    s.last = start;
-	    data.save();
-	}
-	SwingUtilities.invokeLater(this::refresh);
-	hub.runstarted(s);
-	Launcher.Result r = Launcher.run(data, s);
-	long end = System.currentTimeMillis();
-	SchedData.history(start, end, s, r.ok, r.msg, r.file);
-	hub.runended(s, start, end, r);
-	running = null;
-	hub.afterrun();
-	SwingUtilities.invokeLater(() -> {
-		refresh();
-		if(trayicon != null)
-		    trayicon.displayMessage("MarioClient Scheduler", (r.ok ? "Done: " : "Failed: ") + s.job + "\n" + r.msg,
-					    r.ok ? TrayIcon.MessageType.INFO : TrayIcon.MessageType.WARNING);
-	    });
     }
 
     private void updstatus() {
-	SchedData.Schedule r = running;
-	if(r != null) {
-	    status.setText("Running: " + r.account + " / " + r.chr + ": " + r.job);
+	List<SchedData.Schedule> rs = runs();
+	if(!rs.isEmpty()) {
+	    StringBuilder b = new StringBuilder("Running: ");
+	    for(int i = 0; i < rs.size(); i++) {
+		SchedData.Schedule r = rs.get(i);
+		b.append((i > 0) ? "; " : "").append("#").append(r.id).append(" ").append(r.account).append(" / ").append(r.chr).append(": ").append(r.job);
+	    }
+	    status.setText(b.toString());
 	    return;
 	}
 	SchedData.Schedule nx = null;
@@ -270,9 +345,11 @@ public class SchedulerApp extends JFrame {
 	    case 3: return(s.job);
 	    case 4: return(s.when);
 	    case 5: {
-		if(s == running)
+		if(isrunning(s))
 		    return("running now");
 		long n = nextof(s);
+		if(s.on && (n <= System.currentTimeMillis()) && (runningon(s.account) != null))
+		    return(s.waitbusy ? ("waiting for #" + runningon(s.account).id) : "skipped: account busy");
 		return((n == Long.MAX_VALUE) ? "-" : DF.format(new Date(Math.max(n, System.currentTimeMillis()))));
 	    }
 	    default: return((s.last <= 0) ? "never" : DF.format(new Date(s.last)));
@@ -319,12 +396,10 @@ public class SchedulerApp extends JFrame {
 		    int r = t.getSelectedRow();
 		    if(r < 0)
 			return;
-		    if(running != null) {
-			JOptionPane.showMessageDialog(this, "A run is going on already; wait for it to end.");
-			return;
-		    }
 		    SchedData.Schedule s = data.schedules.get(r);
-		    new Thread(() -> runone(s), "Run now").start();
+		    String why = start(s);
+		    if(why != null)
+			JOptionPane.showMessageDialog(this, "Not started: " + why + ".");
 		}));
 	JPanel p = new JPanel(new BorderLayout());
 	p.add(new JScrollPane(t), BorderLayout.CENTER);
@@ -436,8 +511,8 @@ public class SchedulerApp extends JFrame {
 		    JOptionPane.showMessageDialog(p, "Fill in the user name and token first (or use a saved login).");
 		    return;
 		}
-		if(running() != null) {
-		    JOptionPane.showMessageDialog(p, "A run is going on; try again when it has ended.");
+		if(runninguser(u) != null) {
+		    JOptionPane.showMessageDialog(p, "This account is in run #" + runninguser(u).id + "; logging in now would throw its character out. Try again when it has ended.");
 		    return;
 		}
 		final String fu = u, ft = t;
@@ -807,15 +882,21 @@ public class SchedulerApp extends JFrame {
     private JComponent settab() {
 	JTextField client = new JTextField(data.settings.getProperty("client", ""), 40);
 	JTextField java = new JTextField(data.settings.getProperty("java", ""), 40);
+	JSpinner maxruns = new JSpinner(new SpinnerNumberModel(data.maxruns(), 1, 10, 1));
 	JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
 	p.add(new JLabel("Client folder (the one with bin\\hafen.jar). Empty: " + Launcher.clientdir(data)));
 	p.add(client);
 	p.add(new JLabel("Java to run the client with. Empty: " + Launcher.java(data)));
 	p.add(java);
+	p.add(new JLabel("Most runs at once (different accounts side by side; each game takes about 2 GB of memory):"));
+	JPanel mr = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+	mr.add(maxruns);
+	p.add(mr);
 	p.add(button("Save settings", () -> {
 		    synchronized(data) {
 			data.settings.setProperty("client", client.getText().trim());
 			data.settings.setProperty("java", java.getText().trim());
+			data.settings.setProperty("maxruns", maxruns.getValue().toString());
 			data.save();
 		    }
 		    JOptionPane.showMessageDialog(this, "Saved.");

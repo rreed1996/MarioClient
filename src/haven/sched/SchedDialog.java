@@ -29,6 +29,8 @@ public class SchedDialog extends JDialog {
     private final JSpinner limit = new JSpinner(new SpinnerNumberModel(120, 5, 24 * 60, 5));
     private final JCheckBox on = new JCheckBox("On", true);
     private final JCheckBox record = new JCheckBox("Record runs (whole log and a screenshot; failures are always recorded)", true);
+    /* Owner: what to do when its account is already running something. */
+    private final JComboBox<String> busy = new JComboBox<>(new String[] {"Wait until the current run on that account is done", "Skip until the next scheduled time"});
     private boolean building = false;
 
     public SchedDialog(Frame owner, SchedData data, SchedData.Schedule s) {
@@ -84,6 +86,7 @@ public class SchedDialog extends JDialog {
 	lim.add(on);
 	row(top, c, y++, "Time limit:", lim);
 	row(top, c, y++, "Recording:", record);
+	row(top, c, y++, "If its account is busy:", busy);
 
 	JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 	JButton ok = new JButton("OK"), cancel = new JButton("Cancel");
@@ -380,6 +383,7 @@ public class SchedDialog extends JDialog {
 	limit.setValue(s.limit);
 	on.setSelected(s.on);
 	record.setSelected(s.record);
+	busy.setSelectedIndex(s.waitbusy ? 0 : 1);
     }
 
     private void ok(SchedData.Schedule s) {
@@ -413,6 +417,7 @@ public class SchedDialog extends JDialog {
 	r.limit = (Integer)limit.getValue();
 	r.on = on.isSelected();
 	r.record = record.isSelected();
+	r.waitbusy = (busy.getSelectedIndex() == 0);
 	SchedData.Account acc = data.account(a);
 	if((acc != null) && !acc.chars.contains(ch))
 	    acc.chars.add(ch);

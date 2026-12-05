@@ -48,6 +48,8 @@ public class SchedData {
 	public int limit = 120;
 	/* Keep each run's whole log and a screenshot (owner: off once the bot is proven, to save space; failures are always kept). */
 	public boolean record = true;
+	/* Its account already running something (owner): wait for that run to end (true), or skip until the next scheduled time. */
+	public boolean waitbusy = true;
     }
 
     public final List<Account> accounts = new ArrayList<>();
@@ -101,6 +103,8 @@ public class SchedData {
 		    s.limit = Integer.parseInt(p[7]);
 		if(p.length > 8)
 		    s.record = !p[8].equals("0");
+		if(p.length > 9)
+		    s.waitbusy = !p[9].equals("skip");
 		schedules.add(s);
 	    } catch(RuntimeException e) {
 	    }
@@ -120,11 +124,20 @@ public class SchedData {
 	out = new ArrayList<>();
 	for(Schedule s : schedules)
 	    out.add(String.join("\t", Integer.toString(s.id), s.on ? "1" : "0", clean(s.account), clean(s.chr), clean(s.when), clean(s.job),
-				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0"));
+				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0", s.waitbusy ? "wait" : "skip"));
 	write("schedules.txt", out);
 	try(Writer w = Files.newBufferedWriter(dir().resolve("settings.txt"))) {
 	    settings.store(w, "MarioClient Scheduler");
 	} catch(IOException e) {
+	}
+    }
+
+    /** Most runs at once (owner: accounts run side by side; each game takes about 2 GB). Setting "maxruns", default 2. */
+    public int maxruns() {
+	try {
+	    return(Math.max(1, Integer.parseInt(settings.getProperty("maxruns", "2").trim())));
+	} catch(NumberFormatException e) {
+	    return(2);
 	}
     }
 

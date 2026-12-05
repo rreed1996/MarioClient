@@ -145,6 +145,22 @@ public class DiscordHub {
     private volatile boolean updateafter = false;
 
     /** After a run: a waiting !update. */
+    /** An !update is waiting for the runs to end: the Scheduler starts nothing new meanwhile. */
+    public boolean updating() {return(updateafter);}
+
+    /** A schedule whose account was busy, set to skip (owner's setting): said in the notifications. */
+    public void skipped(SchedData.Schedule s, SchedData.Schedule busy) {
+	post("notify", String.format("⏭ Skipped #%d: %s (%s / %s): the account is busy with #%d; next time as scheduled.", s.id, s.job, s.account, s.chr, busy.id));
+    }
+
+    private static String ids(List<SchedData.Schedule> rs) {
+	List<String> l = new ArrayList<>();
+	for(SchedData.Schedule r : rs)
+	    l.add("#" + r.id + " " + r.account + " / " + r.chr);
+	return(String.join(", ", l));
+    }
+
+    /** Called when the last run going on has ended. */
     public void afterrun() {
 	if(updateafter) {
 	    updateafter = false;
@@ -676,19 +692,19 @@ public class DiscordHub {
 	{"add", "!add CHARACTER | WHEN | JOB", "Adds a schedule. WHEN: daily 06:00 / days Mon,Wed 06:00 / every 3 (hours) / once 2026-12-24 06:30. "
 	 + "JOB: a bot and its settings, as in the Scheduler, e.g. farmq field=\"Flax Q\" seeds=\"Q seeds\". CHARACTER may be ACCOUNT/CHARACTER. "
 	 + "Example: !add Mario | every 3 | farmq field=\"Flax Q\" seeds=\"Q seeds\""},
-	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char. Example: !edit 3 when=every 4 | limit=90"},
+	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char, busy (wait or skip: when its account is already running something, wait for that run to end or skip until the next time). Example: !edit 3 when=every 4 | limit=90 | busy=skip"},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
 	{"pause", "!pause N", "Turns schedule N off."},
 	{"resume", "!resume N", "Turns schedule N on again."},
-	{"run", "!run N", "Runs schedule N now (if nothing else is running)."},
-	{"stop", "!stop", "Stops the bot that is running now; the run ends and logs out."},
+	{"run", "!run N", "Runs schedule N now, if its account is free and there is a free slot (Settings: most runs at once)."},
+	{"stop", "!stop N", "Stops run N (`!stop` alone when only one is going on); it ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
-	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for a running run to end. A failed build changes nothing and says why."},
+	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for the runs going on to end, starting no new ones meanwhile. A failed build changes nothing and says why."},
 	{"version", "!version", "Which build is in use (its last change)."},
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
-	{"shot", "!shot", "A picture of the game as it is now (a client must be running)."},
+	{"shot", "!shot N", "A picture of run N's game as it is now (`!shot` alone when only one is going on)."},
 	{"log", "!log [N]", "The last N lines of the bot log (default 30)."},
 	{"recipe", "!recipe SEARCH", "Cookbook recipes matching a name or ingredient, best first. Also `from:carrot`, `str2>3`, `int>50%`, `fav`, combined with spaces."},
 	{"best", "!best FEP [N]", "The top recipes for one FEP at q10: `!best str2`, `!best int1 5`, `!best total`, `!best hunger` (FEPs per hunger)."},
@@ -715,12 +731,16 @@ public class DiscordHub {
 	    return("**Commands** (`!help add` for one in detail)\n" + b);
 	}
 	case "status": {
-	    SchedData.Schedule r = app.running();
+	    List<SchedData.Schedule> rs = app.runs();
 	    StringBuilder b = new StringBuilder();
-	    b.append((r == null) ? "Nothing running." : String.format("Running #%d: %s (%s / %s)", r.id, r.job, r.account, r.chr));
+	    if(rs.isEmpty())
+		b.append("Nothing running.");
+	    for(SchedData.Schedule r : rs)
+		b.append(String.format("Running #%d: %s (%s / %s)\n", r.id, r.job, r.account, r.chr));
+	    /* With several games the shared bot log mixes their lines: the last line only says something for one. */
 	    List<String> log = tail(Store.dir().resolve("botlog.txt"), 1);
-	    if((r != null) && !log.isEmpty())
-		b.append("\nNow: ").append(log.get(0));
+	    if((rs.size() == 1) && !log.isEmpty())
+		b.append("Now: ").append(log.get(0));
 	    b.append('\n').append(next(5));
 	    return(b.toString());
 	}
@@ -784,11 +804,12 @@ public class DiscordHub {
 		    break;
 		}
 		case "record": c.record = v.toLowerCase().matches("on|yes|1|true"); break;
-		default: throw(new IllegalArgumentException("Can't change \"" + k + "\": use when, job, limit, record or char"));
+		case "busy": c.waitbusy = busy(v); break;
+		default: throw(new IllegalArgumentException("Can't change \"" + k + "\": use when, job, limit, record, busy or char"));
 		}
 	    }
 	    synchronized(data) {
-		s.when = c.when; s.job = c.job; s.account = c.account; s.chr = c.chr; s.limit = c.limit; s.record = c.record;
+		s.when = c.when; s.job = c.job; s.account = c.account; s.chr = c.chr; s.limit = c.limit; s.record = c.record; s.waitbusy = c.waitbusy;
 		data.save();
 	    }
 	    app.changed();
@@ -819,9 +840,9 @@ public class DiscordHub {
 	}
 	case "run": {
 	    SchedData.Schedule s = byid(rest);
-	    if(app.running() != null)
-		return("A run is going on already (#" + app.running().id + "); `!stop` it first or wait.");
-	    app.runnow(s);
+	    String why = app.start(s);
+	    if(why != null)
+		return("Not started: " + why + ". `!status` shows what is running.");
 	    return("Starting #" + s.id + " now.");
 	}
 	case "recipe":
@@ -981,8 +1002,11 @@ public class DiscordHub {
 		    }
 		}
 	    }
-	    /* A run going on right now keeps its files. */
-	    int orphans = (everything && (orphansbefore >= 0)) ? delorphans((app.running() != null) ? Math.min(orphansbefore, System.currentTimeMillis() - (app.running().limit + 15) * 60000L) : orphansbefore) : 0;
+	    /* Runs going on keep their files: only recordings older than the oldest of them could have started. */
+	    long safe = orphansbefore;
+	    for(SchedData.Schedule r : app.runs())
+		safe = Math.min(safe, System.currentTimeMillis() - (r.limit + 15) * 60000L);
+	    int orphans = (everything && (orphansbefore >= 0)) ? delorphans(safe) : 0;
 	    if(pick.isEmpty() && (orphans > 0))
 		return(String.format("Deleted the recordings of %d run(s) on the PC whose threads were already gone (their logs and screenshots stay).", orphans));
 	    if(pick.isEmpty())
@@ -1001,10 +1025,10 @@ public class DiscordHub {
 		   + (bad.isEmpty() ? "" : "\nNot deleted:\n" + String.join("\n", bad)));
 	}
 	case "update": {
-	    SchedData.Schedule r = app.running();
-	    if(r != null) {
+	    List<SchedData.Schedule> rs = app.runs();
+	    if(!rs.isEmpty()) {
 		updateafter = true;
-		return("Run #" + r.id + " is going on: I'll update when it ends (or `!stop` it first).");
+		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll update when they have ended (or `!stop` them first).");
 	    }
 	    new Thread(this::doupdate, "Update").start();
 	    return("Updating: pulling the latest code and building (a minute or two)...");
@@ -1012,13 +1036,24 @@ public class DiscordHub {
 	case "version":
 	    return("Build: " + Updater.version(data));
 	case "stop": {
-	    SchedData.Schedule r = app.running();
+	    /* Several runs can go on at once (owner): !stop N for one; !stop alone when only one is going on. */
+	    List<SchedData.Schedule> rs = app.runs();
+	    SchedData.Schedule r = null;
+	    if(!rest.trim().isEmpty()) {
+		r = byid(rest);
+		if(!app.isrunning(r))
+		    return("#" + r.id + " isn't running." + (rs.isEmpty() ? "" : " Going on: " + ids(rs) + "."));
+	    } else if(rs.size() == 1) {
+		r = rs.get(0);
+	    } else if(rs.size() > 1) {
+		return("Several runs are going on: " + ids(rs) + ". Say which, e.g. `!stop " + rs.get(0).id + "`.");
+	    }
 	    try {
-		Files.write(Store.dir().resolve(Notify.STOPREQ), new byte[0]);
+		Files.write(Store.dir().resolve(Notify.forrun(Notify.STOPREQ, (r == null) ? "" : Integer.toString(r.id))), new byte[0]);
 	    } catch(Exception e) {
 		return("Couldn't ask the client to stop: " + e.getMessage());
 	    }
-	    return((r == null) ? "Asked any running client's bot to stop (no scheduled run is going on)." : ("Stopping #" + r.id + "; it will log out."));
+	    return((r == null) ? "Asked a client started by hand to stop its bot (no scheduled run is going on)." : ("Stopping #" + r.id + "; it will log out."));
 	}
 	case "bots": {
 	    if(!rest.isEmpty()) {
@@ -1037,19 +1072,28 @@ public class DiscordHub {
 	    return(sb.toString());
 	}
 	case "shot": {
-	    Path png = Store.dir().resolve(Notify.SHOT);
+	    /* !shot N for one run; !shot alone: the only run, else a client started by hand. */
+	    List<SchedData.Schedule> rs = app.runs();
+	    String id = "";
+	    if(!rest.trim().isEmpty())
+		id = Integer.toString(byid(rest).id);
+	    else if(rs.size() == 1)
+		id = Integer.toString(rs.get(0).id);
+	    else if(rs.size() > 1)
+		return("Several runs are going on: " + ids(rs) + ". Say which, e.g. `!shot " + rs.get(0).id + "`.");
+	    Path png = Store.dir().resolve(Notify.forrun(Notify.SHOT, id)), req = Store.dir().resolve(Notify.forrun(Notify.SHOTREQ, id));
 	    long before = png.toFile().lastModified();
 	    try {
-		Files.write(Store.dir().resolve(Notify.SHOTREQ), new byte[0]);
+		Files.write(req, new byte[0]);
 		long end = System.currentTimeMillis() + 20000;
 		while((png.toFile().lastModified() == before) && (System.currentTimeMillis() < end))
 		    Thread.sleep(500);
-		Files.deleteIfExists(Store.dir().resolve(Notify.SHOTREQ));
+		Files.deleteIfExists(req);
 	    } catch(Exception e) {
 	    }
 	    if(png.toFile().lastModified() == before)
-		return("No picture came back: is a client running?");
-	    postfile("commands", "The game now:", png);
+		return("No picture came back: is " + (id.isEmpty() ? "a client" : ("#" + id)) + " running?");
+	    postfile("commands", id.isEmpty() ? "The game now:" : ("#" + id + " now:"), png);
 	    return(null);
 	}
 	case "log": {
@@ -1239,8 +1283,8 @@ public class DiscordHub {
 	} catch(RuntimeException e) {
 	    nx = "?";
 	}
-	return(String.format("**#%d** %s · %s / %s · %s · `%s` · limit %d min · record %s · next %s", s.id, s.on ? "on" : "paused",
-			     s.account, s.chr, s.when, s.job, s.limit, s.record ? "on" : "off", nx));
+	return(String.format("**#%d** %s · %s / %s · %s · `%s` · limit %d min · record %s · if its account is busy: %s · next %s", s.id, s.on ? "on" : "paused",
+			     s.account, s.chr, s.when, s.job, s.limit, s.record ? "on" : "off", s.waitbusy ? "wait" : "skip", nx));
     }
 
     private SchedData.Schedule byid(String n) {
@@ -1262,7 +1306,18 @@ public class DiscordHub {
     private static SchedData.Schedule copy(SchedData.Schedule s) {
 	SchedData.Schedule c = new SchedData.Schedule();
 	c.id = s.id; c.on = s.on; c.account = s.account; c.chr = s.chr; c.when = s.when; c.job = s.job; c.last = s.last; c.limit = s.limit; c.record = s.record;
+	c.waitbusy = s.waitbusy;
 	return(c);
+    }
+
+    /** busy=wait or busy=skip (owner's setting for a schedule whose account is already running something). */
+    private static boolean busy(String v) {
+	v = v.trim().toLowerCase();
+	if(v.startsWith("wait"))
+	    return(true);
+	if(v.startsWith("skip"))
+	    return(false);
+	throw(new IllegalArgumentException("busy is wait (until the account's run ends) or skip (until the next scheduled time)"));
     }
 
     /* The same checks as the Scheduler's window. */

@@ -86,7 +86,8 @@ public class Launcher {
 	Path built = dir.resolve("bin").resolve("hafen.jar");
 	if(!Files.exists(built))
 	    return(new Result(false, "client not found in " + dir + " (set it under Settings)", ""));
-	Path jar = dir.resolve("bin").resolve("hafen-auto.jar");
+	/* One copy per schedule: runs of different accounts go on side by side, and a copy in use can't be replaced. */
+	Path jar = dir.resolve("bin").resolve("hafen-auto-" + s.id + ".jar");
 	try {
 	    Files.copy(built, jar, StandardCopyOption.REPLACE_EXISTING);
 	} catch(IOException e) {
@@ -103,6 +104,8 @@ public class Launcher {
 							     "-Dmario.autorun=1",
 							     "-Dmario.tokenfile=" + tok,
 							     "-Dmario.char=" + s.chr,
+							     /* Which schedule: its own stop and screenshot requests (Notify.forrun), several runs at once. */
+							     "-Dmario.sched=" + s.id,
 							     /* Base64: quotes in a job (field="Qual Flax Field") broke the Windows command line. */
 							     "-Dmario.job64=" + Base64.getUrlEncoder().encodeToString(s.job.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
 							     "-Dmario.result=" + result,
@@ -112,8 +115,8 @@ public class Launcher {
 							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),
 							     "-jar", jar.toString()));
 	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
-	    pb.redirectOutput(runs.resolve("client-out.txt").toFile());
-	    pb.redirectError(runs.resolve("client-err.txt").toFile());
+	    pb.redirectOutput(runs.resolve("client-out-" + s.id + ".txt").toFile());
+	    pb.redirectError(runs.resolve("client-err-" + s.id + ".txt").toFile());
 	    Process p = pb.start();
 	    /* The client ends itself; give it the limit plus a margin. */
 	    if(!p.waitFor(s.limit + 10, TimeUnit.MINUTES)) {
@@ -121,7 +124,7 @@ public class Launcher {
 		return(new Result(false, "the client didn't close in time and was ended", readlog(result)));
 	    }
 	    if(!Files.exists(result))
-		return(new Result(false, "the client closed without a result (exit code " + p.exitValue() + "; see runs/client-err.txt)", ""));
+		return(new Result(false, "the client closed without a result (exit code " + p.exitValue() + "; see runs/client-err-" + s.id + ".txt)", ""));
 	    String log = readlog(result);
 	    String first = log.split("\n", 2)[0];
 	    Result r = new Result(first.startsWith("OK"), first.replaceFirst("^(OK|FAILED): ?", ""), log);
