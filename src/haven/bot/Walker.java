@@ -178,6 +178,10 @@ public class Walker {
 	for(Gob g : ctx.gobs(g -> true)) {
 	    if((pl != null) && (g.id == pl.id))
 		continue;
+	    /* Items lying on the ground never block: look past them for the real obstacle. */
+	    Resource gr = Pathfinder.gobres(g);
+	    if((gr != null) && Pathfinder.grounditem(gr.name))
+		continue;
 	    Coord2d rel = g.rc.sub(me);
 	    double d = rel.abs();
 	    if((d > 12) || (d < 0.01) || (rel.norm().dmul(dir) < 0.3))
@@ -186,7 +190,7 @@ public class Walker {
 	}
 	if(blk != null) {
 	    Resource res = Pathfinder.gobres(blk);
-	    if((res != null) && (blk.getattr(Moving.class) == null) && !Pathfinder.creature(res.name)) {
+	    if((res != null) && (blk.getattr(Moving.class) == null) && !Pathfinder.creature(res.name) && !Pathfinder.grounditem(res.name)) {
 		boolean hasobst = false;
 		try {
 		    hasobst = !res.layers(Resource.Obstacle.class).isEmpty();

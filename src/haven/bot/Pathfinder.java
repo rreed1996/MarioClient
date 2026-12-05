@@ -276,6 +276,11 @@ public class Pathfinder {
 	return((nm != null) && nm.startsWith("gfx/terobjs/arch/") && nm.contains("gate"));
     }
 
+    /** An item lying on the ground (straw, seeds, fibres...): never an obstacle. */
+    public static boolean grounditem(String nm) {
+	return((nm != null) && nm.startsWith("gfx/terobjs/items/"));
+    }
+
     public static boolean opengate(Gob g, String nm) {
 	return(isgate(nm) && (BotContext.marker(g) == GATEOPEN));
     }
@@ -335,6 +340,10 @@ public class Pathfinder {
 	    String nm = (res == null) ? null : res.name;
 	    /* An open gate is a gap in the wall; a closed one stays a wall (its shape below). */
 	    if(opengate(g, nm))
+		continue;
+	    /* Items lying on the ground don't block walking (owner: paths bent
+	     * around every straw after a harvest; straw had a learned hitbox). */
+	    if(grounditem(nm))
 		continue;
 	    Coord2d fut = predict(g, PREDICT);
 	    if(fut != null) {
