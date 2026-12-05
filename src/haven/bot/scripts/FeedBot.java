@@ -52,6 +52,9 @@ public class FeedBot extends Bot {
     /** Troughs and coops read as full this run, and the areas that still needed swill last round (null: first round). */
     private final Set<Long> full = new HashSet<>();
     private Set<Integer> needed = null;
+    /** Consumer areas the swill rounds looked at, and those of them with chicken coops: the water
+     *  step skips an area seen without coops (owner, 2026-12-05: it walked back to the troughs for nothing). */
+    private final Set<Integer> surveyed = new HashSet<>(), coopareas = new HashSet<>();
     private Coord2d tpos;
     private double tang;
     private Areas.Area sa;
@@ -233,6 +236,9 @@ public class FeedBot extends Bot {
 	    if((needed != null) && !needed.contains(a.id))
 		continue;
 	    Area t = ctx.arrive(a);
+	    surveyed.add(a.id);
+	    if(!ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP))).isEmpty())
+		coopareas.add(a.id);
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(Swill.TROUGH)).and(x -> (x.id != troughid) && !full.contains(x.id)))) {
 		/* Owner: marker 7 = a full trough; no need to open it. */
 		if(BotContext.marker(g) == Swill.TROUGHFULL) {
@@ -414,6 +420,8 @@ public class FeedBot extends Bot {
 	List<Target> need = new ArrayList<>();
 	for(Areas.Area a : consumers) {
 	    ctx.check();
+	    if(surveyed.contains(a.id) && !coopareas.contains(a.id))
+		continue;
 	    Area t = ctx.arrive(a);
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP)))) {
 		if(BotContext.marker(g) == 3) {
