@@ -289,24 +289,68 @@ public class Swill {
 	double off = Math.max(BotContext.radius(trough), 4.0) + GobBox.PLAYERHALF + 4.0;
 	Coord2d me = ctx.mypos();
 	double a0 = (me == null) ? 0 : Math.atan2(me.y - pos.y, me.x - pos.x);
-	for(int k = 0; k < 8; k++) {
+	/*
+	 * Owner (2026-12-04): the barrel kept getting stuck on the well. Where
+	 * to stand is chosen by room: 16 places round the spot, each scored by
+	 * how far it is from every object's edge (the well, fences, the
+	 * barrel's own spot...); only places with the character's room clear
+	 * are used, the most room first (between equals, the side we come
+	 * from). The object always goes back to pos, where it was picked up.
+	 */
+	List<Coord2d> spots = new ArrayList<>();
+	Map<Coord2d, Double> room = new HashMap<>();
+	Gob pl = ctx.player();
+	List<Gob> near = ctx.gobs(g -> (g.rc.dist(pos) < off + 30) && ((pl == null) || (g.id != pl.id)) && (g.id != trough.id)
+				  && !Pathfinder.grounditem(GobView.resname(g)) && !BotContext.carried(g));
+	for(int k = 0; k < 16; k++) {
+	    double ang = a0 + ((k % 2 == 0) ? 1 : -1) * ((k + 1) / 2) * (Math.PI / 8);
+	    Coord2d s = pos.add(Math.cos(ang) * off, Math.sin(ang) * off);
+	    /* The object's own footprint at pos counts too: never stand on the spot. */
+	    double clr = s.dist(pos) - Math.max(BotContext.radius(trough), 4.0);
+	    for(Gob g : near)
+		clr = Math.min(clr, s.dist(g.rc) - Math.max(BotContext.radius(g), 2.0));
+	    room.put(s, clr);
+	    spots.add(s);
+	}
+	List<Coord2d> clear = new ArrayList<>();
+	for(Coord2d s : spots) {
+	    if(room.get(s) > GobBox.PLAYERHALF + 1.5)
+		clear.add(s);
+	}
+	clear.sort((x, y) -> Double.compare(room.get(y), room.get(x)));
+	if(clear.isEmpty()) {
+	    ctx.note("No clear place to stand round the spot; trying every side");
+	    clear = spots;
+	}
+	for(int k = 0; k < Math.min(clear.size(), 8); k++) {
 	    ctx.check();
-	    double ang = a0 + ((k % 2 == 0) ? 1 : -1) * ((k + 1) / 2) * (Math.PI / 4);
-	    Coord2d spot = pos.add(Math.cos(ang) * off, Math.sin(ang) * off);
-	    if(!ctx.walk(spot, 2.0) && (k < 7))
+	    Coord2d spot = clear.get(k);
+	    if(!ctx.walk(spot, 1.0) && (k < Math.min(clear.size(), 8) - 1))
 		continue;
 	    ctx.clickgob(trough, 3, 0);
 	    if(!ctx.waitfor(ctx::placing, 4000))
 		continue;
 	    ctx.placeat(pos, a, 1);
-	    if(ctx.waitfor(() -> !BotContext.carried(trough), 6000))
+	    if(ctx.waitfor(() -> placed(ctx, trough, pos), 6000))
 		return(true);
 	    ctx.note("The game wouldn't put it down from this side; trying another");
 	    if(ctx.placing())
 		ctx.cancelplace();
 	    ctx.sleep(500);
 	}
-	return(!BotContext.carried(trough));
+	if(ctx.placing())
+	    ctx.cancelplace();
+	return(placed(ctx, trough, pos));
+    }
+
+    /*
+     * Down for real: no placement ghost up, not carried, and standing at
+     * the spot. While the ghost is up the object no longer reads as carried
+     * (owner's run: the bot called the barrel down and the owner had to
+     * click to place it).
+     */
+    private static boolean placed(BotContext ctx, Gob g, Coord2d pos) {
+	return(!ctx.placing() && !BotContext.carried(g) && (g.rc.dist(pos) < 3.0));
     }
 
     /**
