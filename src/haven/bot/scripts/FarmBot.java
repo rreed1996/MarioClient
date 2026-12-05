@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.function.Predicate;
 
 /**
- * farm area=NAME crop=NAME mode=bulk harvest=any|seeds|produce replant=any|seeds|produce item=RES extras=store|leave
+ * farm area=NAME crop=NAME mode=bulk stage=N replant=any|seeds|produce item=RES extras=store|leave
  *
  * The farming engine (owner's design, CROPS.md "Crop groups"). For now the
  * single-harvest produce group (onions, garlic) and the seeds-plus-ground-
@@ -61,10 +61,26 @@ public class FarmBot extends Bot {
 	if(arg(args, "mode", "bulk").equalsIgnoreCase("quality"))
 	    throw(new IllegalArgumentException("For quality use the farmq bot (Farm for quality)"));
 	boolean multi = crop.group.equals(Crops.MULTI);
-	/* Multi-stage crops (owner): which stage to harvest and what to replant
-	 * with are settings: seeds, produce or any. */
-	String hmode = multi ? arg(args, "harvest", "any").toLowerCase() : "any";
+	/* Multi-stage crops (owner, 2026-12-05: like farmq): the stage to
+	 * harvest at is a number typed in (stage=); fully grown plants are
+	 * always harvested, plants in between wait. Old jobs' harvest=seeds|any
+	 * mean the crop's seed stage, harvest=produce fully grown only. What to
+	 * replant with stays a setting: seeds, produce or any. */
+	int pref = -1;
+	if(multi) {
+	    String st = arg(args, "stage", "").trim();
+	    if(!st.isEmpty()) {
+		try {
+		    pref = Integer.parseInt(st);
+		} catch(NumberFormatException e) {
+		    throw(new IllegalArgumentException("Harvest at stage: \"" + st + "\" isn't a number"));
+		}
+	    } else if(args.containsKey("harvest") && !arg(args, "harvest", "").toLowerCase().startsWith("prod")) {
+		pref = crop.seedstage;
+	    }
+	}
 	String rmode = multi ? arg(args, "replant", "any").toLowerCase() : "any";
+	String crying = GameFacts.s("item.crying");
 	/* Straw, fibres, leaves: store them (default) or leave them on the field to decay (owner, as farmq extras=leave). */
 	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
 	/* The crop's items: seeds and produce (one of them for the other groups).
@@ -82,7 +98,7 @@ public class FarmBot extends Bot {
 	    }
 	    items.put(seed, it);
 	}
-	ctx.log("Farm: %s in %s (bulk%s)", crop.title, area.name, multi ? (", harvest " + hmode + ", replant with " + rmode) : "");
+	ctx.log("Farm: %s in %s (bulk%s)", crop.title, area.name, !multi ? "" : (((pref >= 0) ? (", harvested at stage " + pref + " or fully grown (stage " + crop.stage + ")") : (", harvested fully grown (stage " + crop.stage + ")")) + ", replant with " + rmode));
 
 	/* 2-5: harvest, storing in trips. */
 	Area tiles = ctx.arrive(area);
@@ -98,7 +114,7 @@ public class FarmBot extends Bot {
 	/* Quality of what was harvested, per item, for the Information channel (owner). */
 	Map<String, double[]> hq = new TreeMap<>();
 	final Crops.Crop fc = crop;
-	final String fh = hmode;
+	final int fh = pref;
 	/*
 	 * Owner (2026-12-04): "Only harvest when the whole field is ripe"
 	 * (default on): any of the crop's plants in the field not ripe yet,
@@ -201,9 +217,15 @@ public class FarmBot extends Bot {
 		if(e.getValue() <= before.getOrDefault(e.getKey(), 0))
 		    continue;
 		got.add(e.getKey());
+		/* Owner: any onion can come out "crying"; never learned as the
+		 * crop's item (it could be the first one a harvest gives), never
+		 * replanted. */
+		if(e.getKey().contains(crying))
+		    continue;
 		boolean seed = multi ? e.getKey().contains("seed") : seedmain;
 		/* Seed crops: only the seeds are what is replanted. A radish
-		 * harvest also gives radishes (owner); those are just stored. */
+		 * harvest also gives radishes (owner); those are stored, or
+		 * dropped with extras=leave. */
 		if(seedmain && !e.getKey().contains("seed"))
 		    continue;
 		if(!confirmed.contains(seed)) {
@@ -218,6 +240,15 @@ public class FarmBot extends Bot {
 			Crops.learnitem(crop, seed, e.getKey());
 		    }
 		}
+	    }
+	    /* Owner (as farmq): with extras left, what isn't replanted (radishes,
+	     * crying onions) goes on the ground right after each harvest, so it
+	     * never takes room in the inventory. */
+	    if(!keepextras) {
+		Set<String> drop = new LinkedHashSet<>(got);
+		drop.removeAll(items.values());
+		drop.removeIf(nm -> seedmain && nm.contains("seed"));
+		dropall(ctx, drop);
 	    }
 	}
 	int harvested = 0;
@@ -255,7 +286,7 @@ public class FarmBot extends Bot {
 	/* Lettuce, watermelon, pumpkin (owner): the seeds come from what lies
 	 * on the ground, opened in the inventory, so pick that up first. */
 	if(crop.collectfirst && (crop.ground != null)) {
-	    collect(ctx, area, crop, true);
+	    collect(ctx, area, crop, true, keepextras);
 	    String s = Crops.item(crop, true);
 	    if(s != null)
 		items.put(true, s);
@@ -487,15 +518,9 @@ public class FarmBot extends Bot {
 	Store.write(UNFINISHED, l);
     }
 
-    private static boolean harvestable(Crops.Crop c, String mode, int stage) {
-	if(!c.group.equals(Crops.MULTI))
-	    return(stage >= c.stage);
-	boolean seeds = (stage == c.seedstage), produce = (stage >= c.stage);
-	if(mode.startsWith("seed"))
-	    return(seeds);
-	if(mode.startsWith("prod"))
-	    return(produce);
-	return(seeds || produce);
+    /** Harvest now? Fully grown always; multi-stage crops also at exactly the stage typed in (pref; -1: none). Same rule as farmq. */
+    private static boolean harvestable(Crops.Crop c, int pref, int stage) {
+	return(QualityFarmBot.ripe(c, c.group.equals(Crops.MULTI) ? pref : -1, stage));
     }
 
     /**
@@ -613,7 +638,41 @@ public class FarmBot extends Bot {
      * stores them, in trips at 5 free squares like the harvest.
      */
     static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
-	collect(ctx, area, crop, false);
+	collect(ctx, area, crop, false, true);
+    }
+
+    static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds) throws Exception {
+	collect(ctx, area, crop, keepseeds, true);
+    }
+
+    /**
+     * Drops every carried item named in names on the ground where the
+     * character stands (extras=leave: they decay there). Returns how many.
+     */
+    static int dropall(BotContext ctx, Set<String> names) {
+	int n = 0;
+	if(names.isEmpty())
+	    return(0);
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(names.contains(BotContext.itemname(w))) {
+		ctx.drop(w);
+		ctx.sleep(150);
+		n++;
+	    }
+	}
+	if(n > 0)
+	    ctx.note("Dropped %d item(s) that aren't replanted (extras=leave)", n);
+	return(n);
+    }
+
+    /** What opening gave that isn't seeds (leaves, slices), dropped with extras=leave. */
+    private static Set<String> notseeds(Set<String> got) {
+	Set<String> ret = new LinkedHashSet<>();
+	for(String nm : got) {
+	    if(!nm.contains("seed"))
+		ret.add(nm);
+	}
+	return(ret);
     }
 
     /**
@@ -624,9 +683,11 @@ public class FarmBot extends Bot {
      * lettuce; Slice a watermelon or pumpkin) have each one opened as soon
      * as it is picked up, and the seeds it gives are learned. keepseeds:
      * seeds stay in the inventory for replanting (stored only when the
-     * inventory is still full after storing the rest).
+     * inventory is still full after storing the rest). keepextras false
+     * (extras=leave): what opening gives besides seeds (leaves, slices) is
+     * dropped right after each opening (owner, as farmq).
      */
-    static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds) throws Exception {
+    static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds, boolean keepextras) throws Exception {
 	Set<String> names = new LinkedHashSet<>(), picked = new LinkedHashSet<>(), noproc = new HashSet<>();
 	Set<Long> skip = new HashSet<>();
 	int n = 0;
@@ -729,13 +790,21 @@ public class FarmBot extends Bot {
 		    picked.add(e.getKey());
 		}
 	    }
-	    if(crop.proc != null)
-		names.addAll(process(ctx, crop, picked, noproc));
+	    if(crop.proc != null) {
+		Set<String> out = process(ctx, crop, picked, noproc);
+		names.addAll(out);
+		if(!keepextras)
+		    dropall(ctx, notseeds(out));
+	    }
 	}
 	if(n > 0)
 	    ctx.log("Farm: picked up %d item(s) from the field (%s)", n, String.join(", ", shorts(names)));
-	if(crop.proc != null)
-	    names.addAll(process(ctx, crop, picked, noproc));
+	if(crop.proc != null) {
+	    Set<String> out = process(ctx, crop, picked, noproc);
+	    names.addAll(out);
+	    if(!keepextras)
+		dropall(ctx, notseeds(out));
+	}
 	storepicked(ctx, names, keepseeds);
     }
 
@@ -803,6 +872,10 @@ public class FarmBot extends Bot {
 	String r = BotContext.resname(g);
 	if((r == null) || r.contains("stockpile") || r.contains("barrel") || r.startsWith(GameFacts.s("dir.plants")))
 	    return(false);
+	/* Lettuce, watermelon, pumpkin (owner, as farmq): only the thing to
+	 * open, by its exact name; leaves and slices lie there too. */
+	if((crop.proc != null) && (crop.procgob != null))
+	    return(r.equals(crop.procgob));
 	if(!crop.ground.isEmpty())
 	    return(r.contains(crop.ground));
 	return(r.startsWith(GameFacts.s("dir.invitems")) || r.contains("/items/"));

@@ -103,15 +103,16 @@ Needs: a field with a Crop role (e.g. "Wheat"), a seed storage area whose Put li
 
 ## Farming: the crops added on 2026-12-03 (bulk)
 - [ ] Green kale, poppy: like flax; the kale / poppy flowers (and any pods) on the ground picked up and stored.
-- [ ] Radish: seeds and radishes into the inventory; radishes stored, seeds replanted 5 a tile ("Radish gives …seed…").
+- [ ] Radish: seeds and radishes into the inventory; radishes stored, seeds replanted 5 a tile ("Radish gives …seed…"). With extras=leave: the radishes dropped right after each harvest ("Dropped N item(s) that aren't replanted").
+- [ ] Red, yellow or white onion: a crying onion is never learned as the crop's item nor replanted; stored ("store") or dropped right after the harvest ("leave").
 - [ ] Beetroot: like the onions (1 a tile), leaves picked up afterwards.
-- [ ] Lettuce: after the harvest it picks up every head, Splits each one in the inventory (seeds and leaves), stores the leaves, replants with the seeds.
-- [ ] Watermelon: picks up the melons (2x2), Slices each (3 slices and seeds), stores the slices, replants with the seeds.
+- [ ] Lettuce: after the harvest it picks up every head, Splits each one in the inventory (seeds and leaves), stores the leaves, replants with the seeds. Only heads are picked up, never leaves left from before. With extras=leave the leaves are dropped right after each Split.
+- [ ] Watermelon: picks up the melons (2x2), Slices each (3 slices and seeds), stores the slices, replants with the seeds. Only melons are picked up, never old slices; with extras=leave the slices are dropped right after each Slice.
 - [ ] Pumpkin: picks up each pumpkin (3x3; if it lands on the cursor for lack of room, it drops it, stores, and comes back for it), Slices it (8 slices and seeds), stores the slices, replants with the seeds.
 
 ## Farming: carrots, turnips, leeks (bulk)
-Right-click Farming → Farm a field for the settings: **Harvest at** (any / seeds / produce) and **Replant with** (any / seeds / produce).
-- [ ] Harvest at "seeds" harvests only plants at the seed stage (carrots 3, turnips 1, leeks 2); "produce" only at the produce stage; "any" both. Plants in between are left.
+Right-click Farming → Farm a field for the settings: **Harvest at stage** (a number, as in farm for quality) and **Replant with** (any / seeds / produce).
+- [ ] Harvest at stage empty: only fully grown plants. With the seed stage typed (carrot 3, turnip 1, leek 2): those and fully grown ones; plants in between wait (also for "Only harvest when the whole field is ripe"). The log's first line says "harvested at stage N or fully grown".
 - [ ] Seeds and produce are remembered separately ("Carrot gives gfx/invobjs/seed-…" and "… gives gfx/invobjs/carrot").
 - [ ] Replant with "seeds" uses 5 seeds a tile, "produce" 1 a tile; "any" uses seeds first (carried, or fetched from storage) and the produce only when there are no seeds.
 - [ ] Leeks (1x3): it goes to storage before the inventory can't take two more leeks, not only at 5 free squares.
