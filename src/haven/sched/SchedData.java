@@ -50,6 +50,9 @@ public class SchedData {
 	public boolean record = true;
 	/* Its account already running something (owner): wait for that run to end (true), or skip until the next scheduled time. */
 	public boolean waitbusy = true;
+	/* A one-time re-check a farm step asked for (owner): deleted once it has run; tag says what for, e.g. "recheck:AREAID". */
+	public boolean temp = false;
+	public String tag = "";
     }
 
     public final List<Account> accounts = new ArrayList<>();
@@ -105,6 +108,10 @@ public class SchedData {
 		    s.record = !p[8].equals("0");
 		if(p.length > 9)
 		    s.waitbusy = !p[9].equals("skip");
+		if(p.length > 10)
+		    s.tag = p[10];
+		if(p.length > 11)
+		    s.temp = p[11].equals("1");
 		schedules.add(s);
 	    } catch(RuntimeException e) {
 	    }
@@ -124,7 +131,7 @@ public class SchedData {
 	out = new ArrayList<>();
 	for(Schedule s : schedules)
 	    out.add(String.join("\t", Integer.toString(s.id), s.on ? "1" : "0", clean(s.account), clean(s.chr), clean(s.when), clean(s.job),
-				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0", s.waitbusy ? "wait" : "skip"));
+				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0", s.waitbusy ? "wait" : "skip", clean(s.tag), s.temp ? "1" : "0"));
 	write("schedules.txt", out);
 	try(Writer w = Files.newBufferedWriter(dir().resolve("settings.txt"))) {
 	    settings.store(w, "MarioClient Scheduler");

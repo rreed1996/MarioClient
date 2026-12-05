@@ -145,6 +145,11 @@ public class DiscordHub {
     private volatile boolean updateafter = false;
 
     /** After a run: a waiting !update. */
+    /** A re-check of a partly ripe field was scheduled (owner): said in the notifications. */
+    public void rechecked(SchedData.Schedule s, String field) {
+	post("notify", String.format("🔁 Re-check of %s scheduled (#%d, %s, %s / %s); it deletes itself after running.", field, s.id, s.when, s.account, s.chr));
+    }
+
     /** An !update is waiting for the runs to end: the Scheduler starts nothing new meanwhile. */
     public boolean updating() {return(updateafter);}
 
@@ -1299,7 +1304,7 @@ public class DiscordHub {
 	    nx = "?";
 	}
 	return(String.format("**#%d** %s · %s / %s · %s · `%s` · limit %d min · record %s · if its account is busy: %s · next %s", s.id, s.on ? "on" : "paused",
-			     s.account, s.chr, s.when, s.job, s.limit, s.record ? "on" : "off", s.waitbusy ? "wait" : "skip", nx));
+			     s.account, s.chr, s.when, s.job, s.limit, s.record ? "on" : "off", s.waitbusy ? "wait" : "skip", nx) + (s.temp ? " · re-check, deletes itself after running" : ""));
     }
 
     private SchedData.Schedule byid(String n) {
@@ -1322,6 +1327,8 @@ public class DiscordHub {
 	SchedData.Schedule c = new SchedData.Schedule();
 	c.id = s.id; c.on = s.on; c.account = s.account; c.chr = s.chr; c.when = s.when; c.job = s.job; c.last = s.last; c.limit = s.limit; c.record = s.record;
 	c.waitbusy = s.waitbusy;
+	c.temp = s.temp;
+	c.tag = s.tag;
 	return(c);
     }
 

@@ -120,6 +120,7 @@ public class FarmBot extends Bot {
 		} else {
 		    ctx.log("Farm: %d of %d plants ripe in %s; waiting until all are ripe (Only harvest when the whole field is ripe)", ripen, plants.size(), area.name);
 		    harvestok = false;
+		    recheck(ctx, args, area, ripen, plants.size());
 		}
 	    }
 	}
@@ -409,6 +410,67 @@ public class FarmBot extends Bot {
     }
 
     /** Is a plant at this stage to be harvested? Multi-stage: per the setting (seeds, produce or any). */
+    /*
+     * Owner (2026-12-04): a partly ripe field posts its percentage in
+     * #information and, in a scheduled run, asks the Scheduler for a
+     * one-time re-check of just this farm step (same settings) after
+     * "Check again after (minutes)" (recheck=, default 60; 0: only post).
+     * The re-check job carries since= (when the field was first found
+     * partly ripe); after 24 h without ripening: an alert, no more.
+     * The request: a line in recheck.req (schedule id, minutes, field id,
+     * field name, job line), read by the Scheduler (SchedulerApp).
+     */
+    public static final String RECHECKREQ = "recheck.req";
+    static final long RECHECKMAX = 24L * 60 * 60 * 1000;
+
+    private static void recheck(BotContext ctx, Map<String, String> args, Areas.Area area, int ripen, int total) {
+	int pct = (int)Math.floor(100.0 * ripen / Math.max(1, total));
+	int mins;
+	try {
+	    mins = Math.max(0, Integer.parseInt(arg(args, "recheck", "60").trim()));
+	} catch(NumberFormatException e) {
+	    mins = 60;
+	}
+	long now = System.currentTimeMillis(), since;
+	try {
+	    since = Long.parseLong(arg(args, "since", Long.toString(now)));
+	} catch(NumberFormatException e) {
+	    since = now;
+	}
+	String head = String.format("%s: %d%% ripe (%d of %d)", area.name, pct, ripen, total);
+	if(mins == 0) {
+	    Notify.info("%s; not harvested (whole field not ripe)", head);
+	    return;
+	}
+	if(now - since > RECHECKMAX) {
+	    Notify.info("%s; still not all ripe after 24 h of re-checks, so no more re-checks", head);
+	    Notify.alert("recheck" + area.id, "%s has been partly ripe for over 24 hours (%d%%): check the field (a dead row? the right crop?)", area.name, pct);
+	    return;
+	}
+	if(Notify.RUN.isEmpty()) {
+	    Notify.info("%s; not harvested (started by hand, so no re-check is scheduled)", head);
+	    return;
+	}
+	/* The same step again, its settings kept, carrying when this began. */
+	Map<String, String> vals = new LinkedHashMap<>();
+	for(Map.Entry<String, String> e : args.entrySet()) {
+	    if(!e.getKey().equals("since"))
+		vals.put(e.getKey(), e.getValue());
+	}
+	vals.put("since", Long.toString(since));
+	String job = BotParams.job("farm", vals);
+	String when = new java.text.SimpleDateFormat("HH:mm").format(new Date(now + mins * 60000L));
+	try {
+	    java.nio.file.Path f = Store.dir().resolve(RECHECKREQ);
+	    String ln = String.join("\t", Notify.RUN, Integer.toString(mins), Integer.toString(area.id), area.name.replace('\t', ' '), job.replace('\t', ' ')) + "\n";
+	    java.nio.file.Files.write(f, ln.getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+	    Notify.info("%s; checking again at %s", head, when);
+	} catch(java.io.IOException e) {
+	    ctx.log("Farm: couldn't ask for a re-check (%s)", e.getMessage());
+	    Notify.info("%s; not harvested", head);
+	}
+    }
+
     /* Fields whose harvest was started and not yet finished (farmunfinished.txt, area ids; this computer). */
     private static final String UNFINISHED = "farmunfinished.txt";
 

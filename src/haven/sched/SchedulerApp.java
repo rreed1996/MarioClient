@@ -194,6 +194,7 @@ public class SchedulerApp extends JFrame {
 	while(true) {
 	    try {
 		Thread.sleep(20000);
+		rechecks();
 		if(hub.updating())
 		    continue;
 		long now = System.currentTimeMillis();
@@ -232,6 +233,70 @@ public class SchedulerApp extends JFrame {
 		e.printStackTrace();
 	    }
 	}
+    }
+
+    /*
+     * Owner (2026-12-04): a farm step that found its field partly ripe asks
+     * for a re-check (FarmBot.recheck writes recheck.req). Each request
+     * becomes a one-time schedule of just that step, with the account,
+     * character, time limit and recording of the schedule it ran under,
+     * after the minutes asked; one pending re-check per field (an older
+     * one not yet run is replaced). Re-checks that have run are deleted.
+     */
+    private void rechecks() {
+	boolean changed = false;
+	java.nio.file.Path f = haven.bot.Store.dir().resolve(haven.bot.scripts.FarmBot.RECHECKREQ);
+	List<String> lines = new ArrayList<>();
+	try {
+	    if(java.nio.file.Files.exists(f)) {
+		lines = java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8);
+		java.nio.file.Files.deleteIfExists(f);
+	    }
+	} catch(java.io.IOException e) {
+	    return;
+	}
+	long now = System.currentTimeMillis();
+	synchronized(data) {
+	    for(String ln : lines) {
+		String[] p = ln.split("\t", -1);
+		if(p.length < 5)
+		    continue;
+		try {
+		    int sid = Integer.parseInt(p[0].trim()), mins = Integer.parseInt(p[1].trim());
+		    SchedData.Schedule o = null;
+		    for(SchedData.Schedule x : data.schedules) {
+			if(x.id == sid)
+			    o = x;
+		    }
+		    if(o == null)
+			continue;
+		    String tag = "recheck:" + p[2].trim();
+		    data.schedules.removeIf(x -> x.temp && tag.equals(x.tag) && !runs.containsKey(x.id));
+		    SchedData.Schedule s = new SchedData.Schedule();
+		    s.id = data.newid();
+		    s.account = o.account;
+		    s.chr = o.chr;
+		    s.job = p[4].trim();
+		    s.limit = o.limit;
+		    s.record = o.record;
+		    s.waitbusy = true;
+		    s.temp = true;
+		    s.tag = tag;
+		    s.when = "once " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date(now + mins * 60000L));
+		    s.last = now;
+		    data.schedules.add(s);
+		    hub.rechecked(s, p[3]);
+		    changed = true;
+		} catch(RuntimeException e) {
+		}
+	    }
+	    if(data.schedules.removeIf(x -> x.temp && !runs.containsKey(x.id) && (nextof(x) == Long.MAX_VALUE)))
+		changed = true;
+	    if(changed)
+		data.save();
+	}
+	if(changed)
+	    SwingUtilities.invokeLater(this::refresh);
     }
 
     private void runone(SchedData.Schedule s) {

@@ -96,7 +96,8 @@ public class BotParams {
 		   "any", "seeds", "produce"),
 	    text("item", "Replant item", "", false, "Only before the first harvest of a crop: the item's resource name"),
 	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves: pick them up and store them in their areas, or leave them on the ground to decay", "store", "leave"),
-	    yesno("whole", "Only harvest when the whole field is ripe", "yes", "No harvest while any of the crop's plants in the field isn't ripe yet (a harvest a run left half done is finished anyway); empty tiles are still replanted"));
+	    yesno("whole", "Only harvest when the whole field is ripe", "yes", "No harvest while any of the crop's plants in the field isn't ripe yet (a harvest a run left half done is finished anyway); empty tiles are still replanted"),
+	    number("recheck", "Check again after (minutes)", "60", false, "A partly ripe field: its percentage goes to #information and, in a scheduled run, a one-time re-check of just this step is scheduled this many minutes later (0: only post); gives up after 24 hours"));
 	bot("farmq", "Farm for quality", "Wheat, barley, millet, flax, pipeweed: harvests the ripe tiles of the quality field, stores each harvest's seeds apart, plants one empty tile with the best seeds. Schedule it every 2-4 hours.",
 	    area("field", "Quality field", null, true, "The quality field: 1x1 plowed tiles between paved ones"),
 	    area("seeds", "Quality seeds", Areas.QSEEDS, false, "The area with the container(s) the quality seeds are kept in (never barrels). Empty: the area with the Quality seeds role that lists this crop's seeds"),
