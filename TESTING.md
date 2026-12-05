@@ -130,7 +130,8 @@ Bot bar → Farming → **Farm for quality** (right-click for its settings): **Q
 ## Farming for quality: the other crops (2026-12-05)
 Same bot (Farming -> **Farm for quality**); the quality container must be in the Quality seeds area (or named under Quality seeds).
 - [ ] Onion, garlic or beetroot: every ripe tile harvested, the onions put in the quality container, then "planting with the best single ..., q..." and one empty tile planted. Check in the container that the one taken was the best, also when it sat inside a stack (the stack is one smaller).
-- [ ] A crying onion from the harvest: with "store" it goes to its own area, with "leave" it is dropped on the ground; never into the quality container, never planted.
+- [ ] A crying onion from the harvest: with "store" it goes to its own area, with "leave" it is dropped on the ground right after that plant's harvest; never into the quality container, never planted.
+- [ ] Radish with "leave": the radishes are dropped right after each plant's harvest ("Dropped N item(s) that aren't replanted"), only seed piles go into the quality container, the tile is planted from a seed pile. With "store": the radishes go to the area that lists them under Put.
 - [x] Carrot with stage=3 (owner, 2026-12-05): the stage 3 plant (seeds) and the fully grown one (carrot) harvested, a plant below stage 3 left, seeds and carrot stored apart; seeds q500.0 against carrot q500.0: seeds planted (tie), #information line posted.
 - [x] Turnip with stage=1 (owner, 2026-12-05): both stage 1 plants harvested for seeds, a stage 0 plant left, piles stored apart, one tile planted from the best pile (13 at q484.0), #information line posted.
 - [ ] A plant in between (e.g. turnip stage 2 with stage=1, leek stage 3 with stage=2) is left until fully grown.

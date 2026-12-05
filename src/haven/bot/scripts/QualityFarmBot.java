@@ -29,7 +29,8 @@ import java.util.*;
  *     the rest goes back;
  *  6. the rest of the harvest (straw, fibres, leaves on the ground; crying
  *     onions, radishes, slices, leaves carried) is stored like deposit does,
- *     or left on the ground to decay (extras=leave: carried ones are dropped);
+ *     or left on the ground to decay (extras=leave: carried ones are dropped
+ *     right after each harvest or split);
  *  7. one line to #information.
  * Areas are given by name (owner: parameters, no extra roles); the crop
  * comes from crop= or the field's Crop role.
@@ -180,6 +181,12 @@ public class QualityFarmBot extends Bot {
 		    }
 		}
 	    }
+	    /* Owner: with extras left, what can't be replanted (radishes,
+	     * crying onions) is dropped right after each harvest, as lettuce
+	     * leaves and melon slices are after each split, so it never takes
+	     * up room in the inventory. */
+	    if(!keepextras)
+		storeextras(ctx, got, items.repl(), false);
 	}
 
 	/* 3: seeds that come from opening what lies on the ground. */
@@ -408,12 +415,16 @@ public class QualityFarmBot extends Bot {
 	    ctx.note("Storing the rest of the harvest");
 	    FarmBot.store(ctx, other);
 	} else {
+	    int n = 0;
 	    for(WItem w : ctx.items(ctx.maininv())) {
 		if(other.contains(BotContext.itemname(w))) {
 		    ctx.drop(w);
 		    ctx.sleep(150);
+		    n++;
 		}
 	    }
+	    if(n > 0)
+		ctx.note("Dropped %d item(s) that aren't replanted (extras=leave)", n);
 	}
     }
 
