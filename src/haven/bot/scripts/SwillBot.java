@@ -117,6 +117,7 @@ public class SwillBot extends Bot {
 	    if(inv == null)
 		continue;
 	    StoreBot.waitloaded(ctx, inv);
+	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
 		if(isit.test(BotContext.itemname(w))) {
@@ -297,6 +298,7 @@ public class SwillBot extends Bot {
 	    if(inv == null)
 		continue;
 	    StoreBot.waitloaded(ctx, inv);
+	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
 		if(want.test(w))
@@ -354,6 +356,7 @@ public class SwillBot extends Bot {
 	    if(inv == null)
 		continue;
 	    StoreBot.waitloaded(ctx, inv);
+	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<WItem> inside = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
 		if(want.test(w))
@@ -461,6 +464,7 @@ public class SwillBot extends Bot {
 		if(inv == null)
 		    break;
 		StoreBot.waitloaded(ctx, inv);
+		FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 		int squares = inv.isz.x * inv.isz.y, items = ctx.items(inv).size();
 		int over = items - squares / 2;
 		if(round == 0)

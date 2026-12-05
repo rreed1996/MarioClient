@@ -347,7 +347,7 @@ public class LookWatch {
 	    else
 		FullLooks.learnpart(res, mk);
 	    if(g != null)
-		FullLooks.sawroom(g);
+		FullLooks.sawcontents(g, st.equals("empty"));
 	}
 	String is = FullLooks.known(res, mk);
 	String word = st.equals("room") ? "partly full" : st;

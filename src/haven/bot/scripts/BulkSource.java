@@ -159,6 +159,7 @@ public class BulkSource {
 	    if(inv == null)
 		continue;
 	    StoreBot.waitloaded(ctx, inv);
+	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    Src s = src(ctx, c, "c");
 	    for(WItem w : ctx.items(inv)) {
 		if(want.test(w))
@@ -362,6 +363,7 @@ public class BulkSource {
 	if(inv == null)
 	    return(false);
 	StoreBot.waitloaded(ctx, inv);
+	FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	List<WItem> inside = new ArrayList<>();
 	for(WItem w : ctx.items(inv))
 	    if(want.test(w)) inside.add(w);

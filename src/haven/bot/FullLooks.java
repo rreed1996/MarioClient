@@ -38,8 +38,12 @@ import java.util.*;
  * seen in two states, even once, is never relied on: such an object is
  * opened and judged by its window, so it still counts as full when it is.
  *
- * Apart from looks: an object opened and found full during a bot run is
- * not opened again in that run while its look stays the same (newrun).
+ * Apart from looks (owner): within one task (bot job), an object a bot
+ * opened and found full is not opened again to put things in, and one it
+ * opened and found empty is not opened again to take things out, whatever
+ * is known of its looks: unless its look has changed since, or the bot
+ * itself has since opened it in a state that ends that (sawfull, sawempty,
+ * sawroom; all forgotten by newrun at each job start).
  *
  * Things with two needs (a chicken coop's fodder and water) are kept as two
  * kinds, "resource#fodder" and "resource#water", each with its own full,
@@ -263,27 +267,49 @@ public class FullLooks {
 	if(k == null)
 	    return(false);
 	load();
+	Long seen = seenempty.get(g.id);
+	if((seen != null) && (seen == BotContext.marker(g)))
+	    return(true);
 	return(onlyempty(k) && threeseen(k.substring(0, k.indexOf('\t'))));
     }
 
-    /* Objects opened and found full in this bot run: gob id -> its look then. */
-    private static final Map<Long, Long> seenfull = new HashMap<>();
+    /* Objects opened and found full, or empty, in this task: gob id -> its look then. */
+    private static final Map<Long, Long> seenfull = new HashMap<>(), seenempty = new HashMap<>();
 
-    /** A bot run starts: what earlier runs found full is forgotten. */
+    /** A task (bot job) starts: what earlier ones found full or empty is forgotten. */
     public static synchronized void newrun() {
 	seenfull.clear();
+	seenempty.clear();
     }
 
-    /** g was just opened and is full. */
+    /** g was just opened and is full: not opened again in this task to put things in. */
     public static synchronized void sawfull(Gob g) {
 	long m = BotContext.marker(g);
+	seenempty.remove(g.id);
 	if(m >= 0)
 	    seenfull.put(g.id, m);
     }
 
-    /** g was just opened and has room. */
+    /** g was just opened and is empty: not opened again in this task to take things out. */
+    public static synchronized void sawempty(Gob g) {
+	long m = BotContext.marker(g);
+	seenfull.remove(g.id);
+	if(m >= 0)
+	    seenempty.put(g.id, m);
+    }
+
+    /** g was just opened and is neither known full nor empty any more (it has room; something was put in or may have been taken). */
     public static synchronized void sawroom(Gob g) {
 	seenfull.remove(g.id);
+	seenempty.remove(g.id);
+    }
+
+    /** A bot taking things out has opened g: empty, or not (it may take from it, so it is no longer known full). */
+    public static synchronized void sawcontents(Gob g, boolean empty) {
+	if(empty)
+	    sawempty(g);
+	else
+	    sawroom(g);
     }
 
     /** Which pile object an item makes (e.g. intestines -> stockpile-...), learned; null if not yet seen. */

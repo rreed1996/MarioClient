@@ -125,6 +125,7 @@ public class FetchBot extends Bot {
 	    if(inv == null)
 		continue;
 	    StoreBot.waitloaded(ctx, inv);
+	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<WItem> inside = ctx.items(inv);
 	    if(quality)
 		inside.sort(Comparator.comparingDouble((WItem x) -> BotContext.q(x)).reversed());	/* best first */
