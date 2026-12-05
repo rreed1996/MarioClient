@@ -5,25 +5,32 @@ import haven.bot.*;
 import java.util.*;
 
 /**
- * farmq field=AREA seeds=AREA crop=NAME extras=store|leave
+ * farmq field=AREA seeds=AREA crop=NAME extras=store|leave stage=N
  *
- * Quality farming for the seeds-plus-ground-item group (wheat, barley,
- * millet, flax, hemp, pipeweed), the owner's design (CROPS.md "Decided quality
- * run"). One run, meant to be started by the Scheduler every 2-4 hours (a
- * new quality roll for the crop only comes after about 3 hours):
+ * Quality farming, the owner's design (CROPS.md "Decided quality run" and
+ * the quality routines of the other groups, 2026-12-05). One run, meant to
+ * be started by the Scheduler every 2-4 hours (a new quality roll for the
+ * crop only comes after about 3 hours):
  *  1. go to the quality field (1x1 plowed tiles between paved ones);
- *  2. harvest every ripe plant there;
- *  3. put the seeds in the quality seed area's containers, each pile in its
- *     own square: Shift+click, which never merges (owner, confirmed), never
- *     barrels (they average quality). Harvests of different quality don't
- *     merge in the inventory (owner), so this is one trip at the end;
- *  4. pick the best pile with at least 5 seeds; if the best has fewer than
- *     5 (owner), it goes onto the next-best pile with room (50 at most),
- *     and so on until there are 5; plant one empty tile of the field with
- *     it, and put the rest back;
- *  5. the rest of the harvest (straw, fibres, leaves on the ground; other
- *     items carried) is stored like deposit does, or left on the ground to
- *     decay (extras=leave).
+ *  2. harvest every ripe plant there (carrot, turnip, leek: also plants at
+ *     exactly the stage typed in as stage=, owner; a fully grown plant is
+ *     always harvested so the loop can't stall);
+ *  3. lettuce, watermelon, pumpkin: pick up each head / melon / pumpkin and
+ *     Split or Slice it for its seeds;
+ *  4. put everything that can be replanted (seeds; onions, garlic, beetroot;
+ *     both for the multi-stage crops) in the quality seed area's containers:
+ *     Shift+click, which never merges seed piles (owner, confirmed), never
+ *     barrels (they average quality);
+ *  5. plant ONE empty tile with the best there is: the best seed pile of at
+ *     least 5 (a best pile under 5 goes onto the next-best with room, 50 at
+ *     most), or the best single onion / garlic / beetroot / carrot..., looked
+ *     for inside stacks too (each item in a stack keeps its own quality);
+ *     multi-stage crops: whichever of the two is better, seeds on a tie;
+ *     the rest goes back;
+ *  6. the rest of the harvest (straw, fibres, leaves on the ground; crying
+ *     onions, radishes, slices, leaves carried) is stored like deposit does,
+ *     or left on the ground to decay (extras=leave: carried ones are dropped);
+ *  7. one line to #information.
  * Areas are given by name (owner: parameters, no extra roles); the crop
  * comes from crop= or the field's Crop role.
  */
@@ -42,6 +49,31 @@ public class QualityFarmBot extends Bot {
 	public String toString() {return(n + " at q" + ((q < 0) ? "?" : String.format("%.1f", q)));}
     }
 
+    /** One single produce item (an onion, a carrot) in a container, maybe inside a stack. */
+    static class Single {
+	final long cont;
+	final double q;
+	Single(long cont, double q) {this.cont = cont; this.q = q;}
+    }
+
+    /** The crop's items: seeds and produce (either may be unknown or not apply). */
+    private static class Items {
+	String seed, prod;
+	Set<String> repl() {
+	    Set<String> r = new LinkedHashSet<>();
+	    if(prod != null) r.add(prod);	/* Produce before seeds (a carrot mustn't try to go onto carrot seeds). */
+	    if(seed != null) r.add(seed);
+	    return(r);
+	}
+    }
+
+    /** What a run planted with, and the best left in storage after it (-1: unknown / nothing). */
+    static class Planted {
+	String what = null;
+	double q = -1, bestleft = -1;
+	String why = "nothing planted";
+    }
+
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	Areas.Area field = area(ctx, arg(args, "field", arg(args, "area", "")), "field");
 	String seedname = arg(args, "seeds", "");
@@ -54,36 +86,54 @@ public class QualityFarmBot extends Bot {
 	}
 	if(crop == null)
 	    throw(new IllegalArgumentException("Which crop? Give crop= or the field a Crop role with the crop's name"));
-	if(crop.proc != null)
-	    throw(new IllegalArgumentException(crop.title + "'s seeds come from opening what lies on the ground (" + crop.proc + "); quality farming isn't written for that yet"));
-	if(!crop.group.equals(Crops.SEEDS))
-	    throw(new IllegalArgumentException("Quality farming is only for wheat, barley, millet, flax, hemp, pipeweed, green kale, poppy and radish so far; " + crop.title + " isn't one of them"));
+	boolean multi = crop.group.equals(Crops.MULTI), seedgroup = crop.group.equals(Crops.SEEDS);
+	/* Owner: the preferred harvest stage is a number typed in, saved per field (this job's setting). */
+	int pref = -1;
+	String st = arg(args, "stage", "").trim();
+	if(!st.isEmpty()) {
+	    try {
+		pref = Integer.parseInt(st);
+	    } catch(NumberFormatException e) {
+		throw(new IllegalArgumentException("Harvest at stage: \"" + st + "\" isn't a number"));
+	    }
+	    if(!multi) {
+		ctx.log("Quality farm: Harvest at stage is only for carrots, turnips and leeks; %s is harvested when ripe (stage %d)", crop.title, crop.stage);
+		pref = -1;
+	    }
+	}
 	/* Owner: with no seeds area named, the Quality seeds area (the one listing this crop's seeds, if there are several). */
 	Areas.Area seeds = seedname.isEmpty() ? qseedsfor(ctx, crop) : area(ctx, seedname, "seeds");
 	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
-	String seed = Crops.item(crop);
-	ctx.log("Quality farm: %s in %s, seeds kept in %s", crop.title, field.name, seeds.name);
+	Items items = new Items();
+	if(seedgroup || multi)
+	    items.seed = Crops.item(crop, true);
+	if(!seedgroup)
+	    items.prod = Crops.item(crop, false);
+	ctx.log("Quality farm: %s in %s, kept in %s%s", crop.title, field.name, seeds.name,
+		!multi ? "" : ((pref >= 0) ? (", harvested at stage " + pref + " or fully grown (stage " + crop.stage + ")") : (", harvested fully grown (stage " + crop.stage + ")")));
 
-	/* 2-3: harvest, storing the seeds after every harvest. */
+	/* 2: harvest. */
 	Area tiles = ctx.arrive(field);
 	Set<String> got = new LinkedHashSet<>();
 	Set<Long> skip = new HashSet<>();
+	Set<Boolean> confirmed = new HashSet<>();
+	double[] hq = {Double.MAX_VALUE, -1, 0};
+	String crying = GameFacts.s("item.crying");
 	int harvested = 0;
 	final Crops.Crop fc = crop;
+	final int fpref = pref;
 	while(true) {
 	    ctx.check();
 	    final Area ft = tiles;
 	    List<Gob> ripe = ctx.gobs(BotContext.inarea(ft).and(g -> fc.gob().equals(BotContext.resname(g)))
-				      .and(g -> !skip.contains(g.id) && (CropMarker.stage(g) >= fc.stage)));
+				      .and(g -> !skip.contains(g.id) && ripe(fc, fpref, CropMarker.stage(g))));
 	    if(ripe.isEmpty())
 		break;
 	    /* Harvests of different quality don't merge in the inventory
-	     * (owner), so the seeds are only stored when room runs short. */
+	     * (owner), so things are only stored when room runs short. */
 	    if(ctx.freeslots(ctx.maininv()) < 2) {
-		if((seed != null) && (FarmBot.count(ctx, Collections.singleton(seed)) > 0))
-		    storeseeds(ctx, seeds, seed);
-		if(!got.isEmpty())
-		    storeextras(ctx, got, seed, keepextras);
+		storerepl(ctx, seeds, items.repl(), hq);
+		storeextras(ctx, got, items.repl(), keepextras);
 		if(ctx.freeslots(ctx.maininv()) < 2)
 		    throw(new IllegalStateException("No room in the inventory to harvest into"));
 		tiles = ctx.arrive(field);
@@ -107,37 +157,199 @@ public class QualityFarmBot extends Bot {
 	    ctx.waitquiet(500, 15000);
 	    harvested++;
 	    for(Map.Entry<String, Integer> e : FarmBot.counts(ctx).entrySet()) {
-		if(e.getValue() <= before.getOrDefault(e.getKey(), 0))
+		String k = e.getKey();
+		if(e.getValue() <= before.getOrDefault(k, 0))
 		    continue;
-		got.add(e.getKey());
-		if(e.getKey().contains("seed") && !e.getKey().equals(seed)) {
-		    if(seed != null)
-			ctx.log("Quality farm: %s gives %s, not %s as remembered; remembering %s now", crop.title, e.getKey(), seed, e.getKey());
-		    seed = e.getKey();
-		    Crops.learnitem(crop, seed);
+		got.add(k);
+		/* Owner: every onion can give a "crying" one; never planted or kept with the quality ones. */
+		if(k.contains(crying))
+		    continue;
+		boolean isseed = k.contains("seed");
+		/* Seed crops replant only with seeds (a radish harvest also gives radishes); produce crops only with the produce. */
+		if(isseed ? !(seedgroup || multi) : seedgroup)
+		    continue;
+		if(confirmed.add(isseed)) {
+		    String was = isseed ? items.seed : items.prod;
+		    if(!k.equals(was)) {
+			if(was == null)
+			    ctx.log("Quality farm: %s gives %s (remembered)", crop.title, k);
+			else
+			    ctx.log("Quality farm: %s gives %s, not %s as remembered; remembering %s now", crop.title, k, was, k);
+			Crops.learnitem(crop, isseed, k);
+			if(isseed) items.seed = k; else items.prod = k;
+		    }
 		}
 	    }
 	}
-	/* Each harvested pile's quality, for the Information channel (owner). */
-	if((harvested > 0) && (seed != null)) {
-	    List<String> qs = new ArrayList<>();
-	    for(WItem w : ctx.items(ctx.maininv())) {
-		if(seed.equals(BotContext.itemname(w)))
-		    qs.add(String.format("q%.1f (%d)", BotContext.q(w), BotContext.units(w)));
-	    }
-	    Notify.info("Quality farm %s: harvested %d tile(s) of %s, seeds %s", field.name, harvested, crop.title, String.join(", ", qs));
+
+	/* 3: seeds that come from opening what lies on the ground. */
+	if((crop.proc != null) && (crop.procgob != null))
+	    openground(ctx, field, seeds, crop, items, got, keepextras, hq);
+
+	/* 4: everything replantable into the quality containers. */
+	storerepl(ctx, seeds, items.repl(), hq);
+	if(harvested == 0)
+	    ctx.log("Quality farm: nothing ripe in %s", field.name);
+	else
+	    ctx.log("Quality farm: harvested %d tile(s), the harvest stored in %s", harvested, seeds.name);
+	storeextras(ctx, got, items.repl(), keepextras);
+
+	/* 5: plant one empty tile with the best there is. The line for
+	 * #information goes out even if planting fails. */
+	Planted pl = new Planted();
+	try {
+	    pl = plant(ctx, field, seeds, crop, items);
+	    /* 6: what the harvest dropped on the ground. */
+	    if(keepextras && (crop.ground != null) && (crop.proc == null) && (harvested > 0))
+		FarmBot.collect(ctx, field, crop);
+	    else if(!keepextras && (harvested > 0))
+		ctx.log("Quality farm: leaving the rest of the harvest on the ground (extras=leave)");
+	} finally {
+	    /* 7 (owner's line). */
+	    Notify.info("%s", summary(crop.title, field.name, harvested, hq, pl));
 	}
-	if((seed != null) && (FarmBot.count(ctx, Collections.singleton(seed)) > 0))
-	    storeseeds(ctx, seeds, seed);
-	ctx.log((harvested == 0) ? "Quality farm: nothing ripe in %s" : "Quality farm: harvested %d tile(s), seeds stored apart", field.name, harvested);
-	storeextras(ctx, got, seed, keepextras);
+    }
 
-	/* 4: plant one empty tile with the best seeds. */
-	plant(ctx, field, seeds, crop, seed);
+    /** Harvest this plant? Fully grown always; multi-stage crops also at exactly the stage typed in (owner: in between waits). */
+    static boolean ripe(Crops.Crop c, int pref, int stage) {
+	return((stage >= c.stage) || ((pref >= 0) && (stage == pref)));
+    }
 
-	/* 5: what the harvest dropped on the ground. */
-	if(keepextras && (crop.ground != null) && (harvested > 0))
-	    FarmBot.collect(ctx, field, crop);
+    static String summary(String crop, String field, int harvested, double[] hq, Planted pl) {
+	StringBuilder b = new StringBuilder(String.format("Quality farm %s (%s): harvested %d tile(s)", crop, field, harvested));
+	if(hq[2] > 0)
+	    b.append(String.format(Locale.ROOT, " (q%.1f-q%.1f)", hq[0], hq[1]));
+	if(pl.what != null)
+	    b.append(String.format(Locale.ROOT, "; planted 1 tile with %s q%.1f", pl.what, pl.q));
+	else
+	    b.append("; ").append(pl.why);
+	if(pl.bestleft >= 0)
+	    b.append(String.format(Locale.ROOT, "; best left in storage q%.1f", pl.bestleft));
+	return(b.toString());
+    }
+
+    /** The single items in a stack (empty for an item that isn't one). */
+    static List<GItem> inside(WItem w) {
+	List<GItem> ret = new ArrayList<>();
+	Widget c = w.item.contents;
+	if(c != null) {
+	    for(Widget ch = c.child; ch != null; ch = ch.next) {
+		if(ch instanceof GItem)
+		    ret.add((GItem)ch);
+	    }
+	}
+	return(ret);
+    }
+
+    /** The quality of every single item w is (a stack: each item in it; else its own). */
+    static List<Double> singleqs(WItem w) {
+	List<Double> ret = new ArrayList<>();
+	List<GItem> in = inside(w);
+	if(in.isEmpty()) {
+	    ret.add(BotContext.q(w));
+	} else {
+	    for(GItem gi : in)
+		ret.add(Quality.of(gi));
+	}
+	return(ret);
+    }
+
+    /** Stores every carried replantable item in the quality containers; hq (if given) notes their qualities first: {lowest, highest, count}. */
+    private static void storerepl(BotContext ctx, Areas.Area seeds, Set<String> repl, double[] hq) {
+	if(repl.isEmpty() || (FarmBot.count(ctx, repl) == 0))
+	    return;
+	if(hq != null) {
+	    waitq(ctx, ctx.maininv(), repl);
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(!repl.contains(BotContext.itemname(w)))
+		    continue;
+		for(double q : singleqs(w)) {
+		    if(q < 0)
+			continue;
+		    hq[0] = Math.min(hq[0], q);
+		    hq[1] = Math.max(hq[1], q);
+		    hq[2]++;
+		}
+	    }
+	}
+	ctx.note("Storing the carried seeds / produce to replant with in %s, each pile apart", seeds.name);
+	Area t = ctx.arrive(seeds);
+	/* A non-null order makes deposit Shift+click one pile at a time
+	 * (Shift+Ctrl would move every pile; seed piles still never merge).
+	 * Produce first, the best first. */
+	List<String> kinds = new ArrayList<>(repl);
+	Comparator<WItem> order = Comparator.comparingInt((WItem w) -> kinds.indexOf(BotContext.itemname(w)));
+	order = order.thenComparingDouble(w -> -BotContext.q(w));
+	int left = StoreBot.deposit(ctx, t, w -> repl.contains(BotContext.itemname(w)), StoreBot.DEFCONTAINERS, order);
+	if(left > 0)
+	    throw(new IllegalStateException("The quality containers in " + seeds.name + " are full (" + left + " pile(s) left over)"));
+    }
+
+    /**
+     * Lettuce, watermelon, pumpkin (owner): each head / melon / pumpkin on
+     * the field is picked up and opened (Split / Slice) for its seeds. What
+     * else that gives (leaves, slices) is dropped right away when extras are
+     * left, else carried and stored with the other extras. Only the thing to
+     * open is picked up (by its exact name: dropped slices lie there too).
+     */
+    private static void openground(BotContext ctx, Areas.Area field, Areas.Area seeds, Crops.Crop crop, Items items, Set<String> got, boolean keepextras, double[] hq) throws Exception {
+	Set<Long> skip = new HashSet<>();
+	Set<String> picked = new LinkedHashSet<>(), noproc = new HashSet<>();
+	String what = FarmBot.short_(crop.procgob);
+	int n = 0;
+	for(int i = 0; i < 500; i++) {
+	    ctx.check();
+	    Area t = ctx.arrive(field);
+	    List<Gob> heads = ctx.gobs(BotContext.inarea(t).and(g -> !skip.contains(g.id) && crop.procgob.equals(BotContext.resname(g))));
+	    if(heads.isEmpty())
+		break;
+	    if(ctx.fitcount(ctx.maininv(), crop.procsz) < 1) {
+		ctx.note("No room for a %s: storing first", what);
+		storerepl(ctx, seeds, items.repl(), hq);
+		storeextras(ctx, got, items.repl(), keepextras);
+		if(ctx.fitcount(ctx.maininv(), crop.procsz) < 1)
+		    throw(new IllegalStateException("No room in the inventory to pick up a " + what + " (" + crop.procsz.x + "x" + crop.procsz.y + ")"));
+		continue;
+	    }
+	    Gob g = ctx.nearest(heads);
+	    ctx.note("Picking up a %s to %s it (%d left)", what, crop.proc.toLowerCase(), heads.size());
+	    if(!ctx.approach(g, 1.0 * MCache.tilesz.x)) {
+		skip.add(g.id);
+		continue;
+	    }
+	    Map<String, Integer> before = FarmBot.counts(ctx);
+	    long id = g.id;
+	    ctx.rclick(g);
+	    ctx.waitfor(() -> ctx.holding() || ctx.gobs(x -> x.id == id).isEmpty(), 8000);
+	    ctx.sleep(300);
+	    if(ctx.holding()) {
+		ctx.dropheld();
+		ctx.waitfor(() -> !ctx.holding(), 3000);
+		ctx.log("Quality farm: a %s didn't fit in the inventory; left on the ground", what);
+		skip.add(id);
+		continue;
+	    }
+	    if(!ctx.gobs(x -> x.id == id).isEmpty()) {
+		skip.add(id);
+		continue;
+	    }
+	    n++;
+	    for(Map.Entry<String, Integer> e : FarmBot.counts(ctx).entrySet()) {
+		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
+		    picked.add(e.getKey());
+		    got.add(e.getKey());
+		}
+	    }
+	    got.addAll(FarmBot.process(ctx, crop, picked, noproc));
+	    String s = Crops.item(crop, true);
+	    if(s != null)
+		items.seed = s;
+	    /* Owner: the leaves / slices are dropped after the split; the leave/store setting deals with them. */
+	    if(!keepextras)
+		storeextras(ctx, got, items.repl(), false);
+	}
+	if(n > 0)
+	    ctx.log("Quality farm: opened %d %s (%s)", n, what, crop.proc);
     }
 
     /** The area with the Quality seeds role for this crop: the only one, or the one whose Put/Take lists name the crop. */
@@ -182,23 +394,14 @@ public class QualityFarmBot extends Bot {
 	return(ret);
     }
 
-    /** Shift+clicks every carried pile of the seed into the seed area's containers, each in its own square. */
-    private static void storeseeds(BotContext ctx, Areas.Area seeds, String seed) {
-	ctx.note("Storing the carried seed piles (harvested, or left from planting), each pile apart");
-	Area t = ctx.arrive(seeds);
-	/* A non-null order makes deposit Shift+click one pile at a time
-	 * (Shift+Ctrl would move every pile; the piles still never merge). */
-	int left = StoreBot.deposit(ctx, t, w -> seed.equals(BotContext.itemname(w)), StoreBot.DEFCONTAINERS,
-				    Comparator.comparingDouble(w -> -BotContext.q(w)));
-	if(left > 0)
-	    throw(new IllegalStateException("The quality seed containers in " + seeds.name + " are full (" + left + " pile(s) left over)"));
-    }
-
-    /** Harvested items other than the seeds: stored like deposit does, or dropped on the ground to decay. */
-    private static void storeextras(BotContext ctx, Set<String> got, String seed, boolean store) throws Exception {
+    /**
+     * Harvested items other than the replantable ones (crying onions,
+     * radishes, leaves, slices): stored like deposit does, or dropped on the
+     * ground to decay.
+     */
+    private static void storeextras(BotContext ctx, Set<String> got, Set<String> repl, boolean store) throws Exception {
 	Set<String> other = new LinkedHashSet<>(got);
-	if(seed != null)
-	    other.remove(seed);
+	other.removeAll(repl);
 	if(other.isEmpty() || (FarmBot.count(ctx, other) == 0))
 	    return;
 	if(store) {
@@ -241,11 +444,43 @@ public class QualityFarmBot extends Bot {
 	return((total >= PERTILE) ? pick : null);
     }
 
-    /** Waits until every item of the seed in inv shows its quality (at most 5 s). */
-    private static void waitq(BotContext ctx, Inventory inv, String seed) {
+    /** The quality the chosen piles have once merged: the average weighted by their sizes (unknown counts as 0). */
+    static double mergedq(List<Pile> use) {
+	double sum = 0;
+	int n = 0;
+	for(Pile p : use) {
+	    sum += Math.max(0, p.q) * p.n;
+	    n += p.n;
+	}
+	return((n > 0) ? (sum / n) : -1);
+    }
+
+    /**
+     * Seeds or produce (owner, multi-stage crops): whichever is the better
+     * quality; seeds on a tie (the produce has other uses). seedq: the
+     * merged quality of the piles to plant from, or negative if there aren't
+     * 5 seeds; prodq: the best single produce, or negative if there is none.
+     */
+    static boolean useseeds(double seedq, double prodq) {
+	if(seedq < 0)
+	    return(false);
+	return((prodq < 0) || (seedq >= prodq));
+    }
+
+    /** Is every quality of w known (a stack: of each item in it)? */
+    private static boolean known(WItem w) {
+	for(double q : singleqs(w)) {
+	    if(q < 0)
+		return(false);
+	}
+	return(true);
+    }
+
+    /** Waits until every item of these kinds in inv shows its quality (at most 5 s). */
+    private static void waitq(BotContext ctx, Inventory inv, Set<String> names) {
 	ctx.waitfor(() -> {
 		for(WItem w : ctx.items(inv)) {
-		    if(seed.equals(BotContext.itemname(w)) && (BotContext.q(w) < 0))
+		    if(names.contains(BotContext.itemname(w)) && !known(w))
 			return(false);
 		}
 		return(true);
@@ -261,18 +496,22 @@ public class QualityFarmBot extends Bot {
 	return(inv);
     }
 
-    private void plant(BotContext ctx, Areas.Area field, Areas.Area seeds, Crops.Crop crop, String seed) throws Exception {
+    private Planted plant(BotContext ctx, Areas.Area field, Areas.Area seeds, Crops.Crop crop, Items items) throws Exception {
+	Planted res = new Planted();
+	boolean seedgroup = crop.group.equals(Crops.SEEDS), prodgroup = crop.group.equals(Crops.PRODUCE);
 	Area ft = ctx.arrive(field);
 	if(FarmBot.freelist(ctx, ft).isEmpty()) {
 	    ctx.log("Quality farm: no empty plowed tile in %s; nothing planted this run", field.name);
-	    return;
+	    res.why = "no empty tile, nothing planted";
+	    return(res);
 	}
-	/* Look at every pile in the seed area's containers. */
+	/* Look at every seed pile and every single produce item in the quality containers. */
 	Area st = ctx.arrive(seeds);
 	List<Gob> conts = containers(ctx, st);
 	if(conts.isEmpty())
 	    throw(new IllegalStateException("No containers in " + seeds.name));
 	List<Pile> piles = new ArrayList<>();
+	List<Single> singles = new ArrayList<>();
 	for(Gob c : conts) {
 	    ctx.check();
 	    Inventory inv = open(ctx, c);
@@ -280,106 +519,94 @@ public class QualityFarmBot extends Bot {
 		ctx.log("Quality farm: couldn't open the container at %s", c.rc);
 		continue;
 	    }
-	    if(seed == null) {
-		/* Never harvested: the seed is whatever in here is named after the crop. */
-		for(WItem w : ctx.items(inv)) {
-		    String nm = BotContext.itemname(w);
-		    if((nm != null) && nm.contains("seed") && nm.contains(crop.plant)) {
-			seed = nm;
-			Crops.learnitem(crop, seed);
-			break;
-		    }
-		}
-	    }
-	    if(seed != null) {
-		waitq(ctx, inv, seed);
-		for(WItem w : ctx.items(inv)) {
-		    if(seed.equals(BotContext.itemname(w)))
-			piles.add(new Pile(c.id, BotContext.q(w), BotContext.units(w)));
-		}
-	    }
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
-	}
-	if(seed == null)
-	    throw(new IllegalStateException("No " + crop.title + " seeds in " + seeds.name));
-	List<Integer> pick = choose(piles);
-	if(pick == null) {
-	    ctx.log("Quality farm: not enough %s seeds in %s for a tile (%d pile(s): %s); nothing planted", crop.title, seeds.name, piles.size(), piles);
-	    return;
-	}
-	List<Pile> use = new ArrayList<>();
-	for(int i : pick)
-	    use.add(piles.get(i));
-	ctx.log("Quality farm: planting from %s", use);
-	double bestq = -1;
-	for(Pile pl : piles)
-	    bestq = Math.max(bestq, pl.q);
-	Notify.info("Quality farm %s: planting from %s; best %s in storage q%.1f, %d pile(s)", field.name, use, crop.title, bestq, piles.size());
-
-	/* Take the chosen piles out (found again by quality and size). */
-	if(ctx.freeslots(ctx.maininv()) < use.size())
-	    throw(new IllegalStateException("No room in the inventory for the seed piles"));
-	final String fs = seed;
-	List<Pile> todo = new ArrayList<>(use);
-	for(Gob c : conts) {
-	    boolean here = false;
-	    for(Pile p : todo)
-		here |= (p.cont == c.id);
-	    if(!here)
-		continue;
-	    Inventory inv = open(ctx, c);
-	    if(inv == null)
-		throw(new IllegalStateException("The container at " + c.rc + " didn't open again"));
-	    waitq(ctx, inv, seed);
-	    for(Iterator<Pile> it = todo.iterator(); it.hasNext();) {
-		Pile p = it.next();
-		if(p.cont != c.id)
+	    /* Never harvested: the items are whatever in here is named after the crop. */
+	    for(WItem w : ctx.items(inv)) {
+		String nm = BotContext.itemname(w);
+		if(nm == null)
 		    continue;
-		WItem w = null;
-		for(WItem o : ctx.items(inv)) {
-		    if(fs.equals(BotContext.itemname(o)) && (BotContext.units(o) == p.n) && (BotContext.q(o) == p.q)) {
-			w = o;
-			break;
-		    }
+		if(!prodgroup && (items.seed == null) && nm.contains("seed") && nm.contains(crop.plant)) {
+		    items.seed = nm;
+		    Crops.learnitem(crop, true, nm);
+		} else if(!seedgroup && (items.prod == null) && nm.endsWith("/" + crop.plant)) {
+		    items.prod = nm;	/* A guess by name: a harvest sets the remembered one. */
 		}
-		if(w == null)
-		    throw(new IllegalStateException("The seed pile " + p + " is no longer in the container"));
-		int was = FarmBot.count(ctx, Collections.singleton(fs));
-		ctx.transfer(w);
-		if(!ctx.waitfor(() -> FarmBot.count(ctx, Collections.singleton(fs)) > was, 3000))
-		    throw(new IllegalStateException("Couldn't take the seed pile " + p + " out"));
-		it.remove();
+	    }
+	    waitq(ctx, inv, items.repl());
+	    for(WItem w : ctx.items(inv)) {
+		String nm = BotContext.itemname(w);
+		if(nm == null)
+		    continue;
+		if(nm.equals(items.seed)) {
+		    piles.add(new Pile(c.id, BotContext.q(w), BotContext.units(w)));
+		} else if(nm.equals(items.prod)) {
+		    for(double q : singleqs(w))
+			singles.add(new Single(c.id, q));
+		}
 	    }
 	    ctx.closewindow(inv);
 	    ctx.sleep(300);
 	}
-
-	/* Merge (owner): the small best pile onto the next-best one. */
-	WItem target = carried(ctx, fs, use.get(Math.min(1, use.size() - 1)));
-	for(int k = 0; k < use.size(); k++) {
-	    if(use.size() == 1)
-		break;
-	    if(k == 1)
-		continue;
-	    WItem src = carried(ctx, fs, use.get(k), target);
-	    if((src == null) || (target == null))
-		throw(new IllegalStateException("Lost track of the seed piles to merge"));
-	    int tn = BotContext.units(target);
-	    ctx.take(src);
-	    if(!ctx.waitfor(ctx::holding, 3000))
-		throw(new IllegalStateException("Couldn't pick up the seed pile " + use.get(k)));
-	    ctx.itemact(target);
-	    final WItem ftg = target;
-	    if(!ctx.waitfor(() -> !ctx.holding() && (BotContext.units(ftg) > tn), 3000)) {
-		ctx.putback();
-		throw(new IllegalStateException("The seed piles didn't merge"));
-	    }
+	if(seedgroup && (items.seed == null))
+	    throw(new IllegalStateException("No " + crop.title + " seeds in " + seeds.name));
+	List<Integer> pick = piles.isEmpty() ? null : choose(piles);
+	List<Pile> use = new ArrayList<>();
+	if(pick != null) {
+	    for(int i : pick)
+		use.add(piles.get(i));
 	}
-	WItem pile = (use.size() == 1) ? carried(ctx, fs, use.get(0)) : target;
-	if(pile == null)
-	    throw(new IllegalStateException("Lost track of the seed pile to plant"));
-	ctx.log("Quality farm: planting with %d seeds at q%.1f", BotContext.units(pile), BotContext.q(pile));
+	Single best = null;
+	for(Single s : singles) {
+	    if((best == null) || (s.q > best.q))
+		best = s;
+	}
+	if((pick == null) && (best == null)) {
+	    ctx.log("Quality farm: nothing in %s to plant a tile of %s with (%d seed pile(s): %s; no produce); nothing planted", seeds.name, crop.title, piles.size(), piles);
+	    res.why = "nothing to plant with";
+	    for(Pile p : piles)
+		res.bestleft = Math.max(res.bestleft, p.q);
+	    return(res);
+	}
+	boolean byseed = useseeds((pick == null) ? -1 : mergedq(use), (best == null) ? -1 : best.q);
+	if((pick != null) && (best != null))
+	    ctx.log("Quality farm: seeds %s (q%.1f together) against the best %s q%.1f: planting the %s", use, mergedq(use), FarmBot.short_(items.prod), best.q, byseed ? "seeds" : "produce");
+
+	/* The best left in storage afterwards (for the #information line). */
+	for(int i = 0; i < piles.size(); i++) {
+	    if(!byseed || !pick.contains(i))
+		res.bestleft = Math.max(res.bestleft, piles.get(i).q);
+	}
+	boolean skipped = false;
+	for(Single s : singles) {
+	    if(!byseed && !skipped && (s == best)) {
+		skipped = true;
+		continue;
+	    }
+	    res.bestleft = Math.max(res.bestleft, s.q);
+	}
+
+	String item;
+	int per;
+	if(byseed) {
+	    item = items.seed;
+	    per = PERTILE;
+	    int total = 0;
+	    for(Pile p : use)
+		total += p.n;
+	    if(total > PERTILE)
+		res.bestleft = Math.max(res.bestleft, mergedq(use));
+	    takepiles(ctx, conts, use, item);
+	    WItem pile = merge(ctx, use, item);
+	    res.what = "seeds";
+	    res.q = BotContext.q(pile);
+	    ctx.log("Quality farm: planting with %d seeds at q%.1f", BotContext.units(pile), res.q);
+	} else {
+	    item = items.prod;
+	    per = 1;
+	    takesingle(ctx, conts, best, item);
+	    res.what = "one " + FarmBot.short_(item);
+	    res.q = best.q;
+	    ctx.log("Quality farm: planting with the best single %s, q%.1f", FarmBot.short_(item), best.q);
+	}
 
 	/* Plant the nearest empty tile with it. */
 	ft = ctx.arrive(field);
@@ -394,12 +621,13 @@ public class QualityFarmBot extends Bot {
 		continue;
 	    WItem w = null;
 	    for(WItem o : ctx.items(ctx.maininv())) {
-		if(fs.equals(BotContext.itemname(o)) && ((w == null) || (BotContext.units(o) > BotContext.units(w))))
+		if(item.equals(BotContext.itemname(o)) && ((w == null) || (BotContext.units(o) > BotContext.units(w))))
 		    w = o;
 	    }
-	    if((w == null) || (BotContext.units(w) < PERTILE))
+	    if((w == null) || (BotContext.units(w) < per))
 		break;
-	    ctx.iactshift(w.item);
+	    /* Produce: a single item, from inside the stack if it is one (owner's way); seeds: the pile itself. */
+	    ctx.iactshift(BotContext.single(w));
 	    if(!ctx.selectarea(Area.sized(t, Coord.of(1, 1)), UI.MOD_SHIFT, 3000))
 		continue;
 	    final Area fa = ft;
@@ -414,10 +642,141 @@ public class QualityFarmBot extends Bot {
 	    ctx.log("Quality farm: couldn't plant any empty tile in %s", field.name);
 
 	/* The rest goes back, each pile apart. */
-	if(FarmBot.count(ctx, Collections.singleton(fs)) > 0)
-	    storeseeds(ctx, seeds, fs);
-	if(!done)
+	storerepl(ctx, seeds, items.repl(), null);
+	if(!done) {
+	    res.what = null;
+	    res.why = "couldn't plant the empty tile";
 	    throw(new IllegalStateException("No tile planted"));
+	}
+	return(res);
+    }
+
+    /** Takes the chosen seed piles out of their containers (found again by quality and size). */
+    private static void takepiles(BotContext ctx, List<Gob> conts, List<Pile> use, String seed) {
+	if(ctx.freeslots(ctx.maininv()) < use.size())
+	    throw(new IllegalStateException("No room in the inventory for the seed piles"));
+	ctx.log("Quality farm: planting from %s", use);
+	Set<String> ss = Collections.singleton(seed);
+	List<Pile> todo = new ArrayList<>(use);
+	for(Gob c : conts) {
+	    boolean here = false;
+	    for(Pile p : todo)
+		here |= (p.cont == c.id);
+	    if(!here)
+		continue;
+	    Inventory inv = open(ctx, c);
+	    if(inv == null)
+		throw(new IllegalStateException("The container at " + c.rc + " didn't open again"));
+	    waitq(ctx, inv, ss);
+	    for(Iterator<Pile> it = todo.iterator(); it.hasNext();) {
+		Pile p = it.next();
+		if(p.cont != c.id)
+		    continue;
+		WItem w = null;
+		for(WItem o : ctx.items(inv)) {
+		    if(seed.equals(BotContext.itemname(o)) && (BotContext.units(o) == p.n) && (BotContext.q(o) == p.q)) {
+			w = o;
+			break;
+		    }
+		}
+		if(w == null)
+		    throw(new IllegalStateException("The seed pile " + p + " is no longer in the container"));
+		int was = FarmBot.count(ctx, ss);
+		ctx.transfer(w);
+		if(!ctx.waitfor(() -> FarmBot.count(ctx, ss) > was, 3000))
+		    throw(new IllegalStateException("Couldn't take the seed pile " + p + " out"));
+		it.remove();
+	    }
+	    ctx.closewindow(inv);
+	    ctx.sleep(300);
+	}
+    }
+
+    /** Merges the carried chosen piles (owner): the small best pile onto the next-best one. Returns the pile to plant from. */
+    private static WItem merge(BotContext ctx, List<Pile> use, String seed) {
+	WItem target = carried(ctx, seed, use.get(Math.min(1, use.size() - 1)));
+	for(int k = 0; k < use.size(); k++) {
+	    if(use.size() == 1)
+		break;
+	    if(k == 1)
+		continue;
+	    WItem src = carried(ctx, seed, use.get(k), target);
+	    if((src == null) || (target == null))
+		throw(new IllegalStateException("Lost track of the seed piles to merge"));
+	    int tn = BotContext.units(target);
+	    ctx.take(src);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		throw(new IllegalStateException("Couldn't pick up the seed pile " + use.get(k)));
+	    ctx.itemact(target);
+	    final WItem ftg = target;
+	    if(!ctx.waitfor(() -> !ctx.holding() && (BotContext.units(ftg) > tn), 3000)) {
+		ctx.putback();
+		throw(new IllegalStateException("The seed piles didn't merge"));
+	    }
+	}
+	WItem pile = (use.size() == 1) ? carried(ctx, seed, use.get(0)) : target;
+	if(pile == null)
+	    throw(new IllegalStateException("Lost track of the seed pile to plant"));
+	return(pile);
+    }
+
+    /**
+     * Takes the best single produce item out of its container: one lying
+     * there by itself with Shift+click; one inside a stack by picking just
+     * that item out of the stack (owner's recording: "take" on an item in a
+     * stack's contents) and putting it in a free inventory square, where it
+     * is a single.
+     */
+    private static void takesingle(BotContext ctx, List<Gob> conts, Single best, String item) {
+	if(ctx.freeslots(ctx.maininv()) < 1)
+	    throw(new IllegalStateException("No room in the inventory for the item to plant"));
+	Set<String> si = Collections.singleton(item);
+	Gob c = null;
+	for(Gob g : conts) {
+	    if(g.id == best.cont)
+		c = g;
+	}
+	Inventory inv = (c == null) ? null : open(ctx, c);
+	if(inv == null)
+	    throw(new IllegalStateException("The container with the best " + FarmBot.short_(item) + " didn't open again"));
+	waitq(ctx, inv, si);
+	WItem plain = null;
+	GItem inner = null;
+	for(WItem o : ctx.items(inv)) {
+	    if(!item.equals(BotContext.itemname(o)))
+		continue;
+	    List<GItem> in = inside(o);
+	    if(in.isEmpty()) {
+		if(BotContext.q(o) == best.q)
+		    plain = o;
+	    } else {
+		for(GItem gi : in) {
+		    if(Quality.of(gi) == best.q)
+			inner = gi;
+		}
+	    }
+	}
+	int was = FarmBot.count(ctx, si);
+	if(plain != null) {
+	    ctx.transfer(plain);
+	} else if(inner != null) {
+	    ctx.take(inner);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		throw(new IllegalStateException("Couldn't pick the best " + FarmBot.short_(item) + " out of its stack"));
+	    Coord fs = ctx.freeslot(ctx.maininv());
+	    if(fs == null) {
+		throw(new IllegalStateException("No free inventory square for the item to plant"));
+	    }
+	    ctx.putheld(ctx.maininv(), fs);
+	    if(!ctx.waitfor(() -> !ctx.holding(), 3000))
+		throw(new IllegalStateException("Couldn't put the item to plant into the inventory; it is on the cursor"));
+	} else {
+	    throw(new IllegalStateException("The best " + FarmBot.short_(item) + " (q" + best.q + ") is no longer in the container"));
+	}
+	if(!ctx.waitfor(() -> FarmBot.count(ctx, si) > was, 3000))
+	    throw(new IllegalStateException("Couldn't take the best " + FarmBot.short_(item) + " out"));
+	ctx.closewindow(inv);
+	ctx.sleep(300);
     }
 
     /** The carried pile of the seed with this pile's size and quality. */

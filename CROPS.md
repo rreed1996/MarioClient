@@ -96,7 +96,7 @@ Bulk routine for this group (owner), done by the `farm` bot:
 
 A freshly plowed field with nothing planted (owner): nothing to harvest, so it goes straight to planting: it gets the crop's item from storage (an area listing it under Take, or else the area storing it under Put), as many as are needed or as many as there are, and plants them. If the crop was never harvested, its item is found in the areas' Put/Take lists by the crop's name.
 
-Quality routine for this group (owner, 2026-12-05; onions, garlic, beetroot; design, not built):
+Quality routine for this group (owner, 2026-12-05; onions, garlic, beetroot; built into `farmq` with the multi-stage and Split/Slice crops below, not yet verified in game; as built, with "store" the crying onions, leaves and slices are stored straight from the inventory instead of being dropped and picked up again, with "leave" they are dropped):
 1. Harvest the quality field; **every replantable item** goes to the quality storage, into its container.
 2. After storing, check the field for empty plowed tiles. If there are any: find the **best-quality single item** in the container, looking inside stacks too (each item in a stack keeps its own quality), take just that item and plant it.
 3. Setting: leave what the harvest dropped on the ground, or store it. Leave: post the run's information to Discord and end. Store: pick the items up, store them, then post and end.

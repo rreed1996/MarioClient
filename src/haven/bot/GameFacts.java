@@ -64,6 +64,10 @@ public class GameFacts {
 	obj("obj.well", "gfx/terobjs/well", "Wells (watering)");
 	obj("obj.beehive", "gfx/terobjs/beehive", "Bee hives (reach overlay)");
 	obj("obj.moundbed", "gfx/terobjs/moundbed", "Mound beds (reach overlay)");
+	obj("obj.lettucehead", "gfx/terobjs/items/lettucehead", "A head of lettuce on the ground (picked up and Split for seeds)");
+	obj("obj.watermelon", "gfx/terobjs/items/watermelon", "A watermelon on the ground (picked up and Sliced for seeds)");
+	obj("obj.pumpkin", "gfx/terobjs/items/pumpkin", "A pumpkin on the ground (picked up and Sliced for seeds)");
+	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
 	/* Folders: every object of a kind starts with these. */
 	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");
 	f("dir.grounditems", Kind.FOLDER, "gfx/terobjs/items/", "gfx/terobjs/items/tobacco-fresh", null, "Items lying on the ground (straw, fibres...)");

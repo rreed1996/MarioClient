@@ -127,6 +127,16 @@ Bot bar → Farming → **Farm for quality** (right-click for its settings): **Q
 - [ ] Extras "store": the straw, fibres or leaves on the ground are picked up and stored. "leave": they stay on the ground.
 - [ ] Scheduled every 2-4 hours through the Scheduler: it logs in, does one run, logs out.
 
+## Farming for quality: the other crops (2026-12-05)
+Same bot (Farming -> **Farm for quality**); the quality container must be in the Quality seeds area (or named under Quality seeds).
+- [ ] Onion, garlic or beetroot: every ripe tile harvested, the onions put in the quality container, then "planting with the best single ..., q..." and one empty tile planted. Check in the container that the one taken was the best, also when it sat inside a stack (the stack is one smaller).
+- [ ] A crying onion from the harvest: with "store" it goes to its own area, with "leave" it is dropped on the ground; never into the quality container, never planted.
+- [ ] Carrot, turnip or leek with **Harvest at stage** empty: only fully grown plants are harvested. With a number (e.g. leek 2): plants at exactly that stage and fully grown ones; a plant in between is left.
+- [ ] Carrot, turnip or leek planting: the log says "seeds [...] (q... together) against the best ... q...: planting the seeds/produce" and the better one is planted; equal: seeds. Fewer than 5 seeds in all: the best single produce.
+- [ ] Lettuce: each head picked up and Split, seeds into the quality container (each pile in its own square), one tile planted from the best pile; the leaves stored ("store") or dropped ("leave"). Watermelon and pumpkin the same with Slice; a pumpkin needs a free 3x3 in the inventory ("No room for a pumpkin: storing first").
+- [ ] #information after every run: "Quality farm CROP (FIELD): harvested N tile(s) (qA-qB); planted 1 tile with ... qX; best left in storage qY"; with no empty tile: "no empty tile, nothing planted".
+- [ ] The seed crops (flax, wheat...) still work as before.
+
 ## Storage
 ### Empty inventory into containers
 - [ ] Bulk: items go into the area's chests or cabinets in one Shift+Ctrl move per kind (a few seconds, not one by one).

@@ -46,8 +46,16 @@ public class Crops {
 	/** Pick up (and open) the ground items before replanting: the seeds come from them. */
 	public boolean collectfirst = false;
 
+	/** The object lying on the ground that is picked up and opened (its exact name). */
+	public String procgob = null;
+
 	Crop process(String option, int w, int h, boolean first) {
 	    proc = option; procsz = Coord.of(w, h); collectfirst = first;
+	    return(this);
+	}
+
+	Crop opens(String gob) {
+	    procgob = gob;
 	    return(this);
 	}
 
@@ -87,9 +95,9 @@ public class Crops {
 	new Crop(SEEDS, "Green Kale", "greenkale", 4, 5, "kale"),
 	new Crop(SEEDS, "Poppy", "poppy", 4, 5, "poppy"),	/* flowers, and now and then a pod */
 	new Crop(SEEDS, "Radish", "radish", 4, 5, null),	/* seeds and radishes into the inventory; only seeds replant */
-	new Crop(SEEDS, "Lettuce", "lettuce", 4, 5, "lettuce").process(GameFacts.s("menu.split"), 2, 1, true),
-	new Crop(SEEDS, "Watermelon", "watermelon", 4, 5, "watermelon").process(GameFacts.s("menu.slice"), 2, 2, true),
-	new Crop(SEEDS, "Pumpkin", "pumpkin", 4, 5, "pumpkin").process(GameFacts.s("menu.slice"), 3, 3, true),
+	new Crop(SEEDS, "Lettuce", "lettuce", 4, 5, "lettuce").process(GameFacts.s("menu.split"), 2, 1, true).opens(GameFacts.s("obj.lettucehead")),
+	new Crop(SEEDS, "Watermelon", "watermelon", 4, 5, "watermelon").process(GameFacts.s("menu.slice"), 2, 2, true).opens(GameFacts.s("obj.watermelon")),
+	new Crop(SEEDS, "Pumpkin", "pumpkin", 4, 5, "pumpkin").process(GameFacts.s("menu.slice"), 3, 3, true).opens(GameFacts.s("obj.pumpkin")),
 	new Crop(PRODUCE, "Beetroot", "beet", 3, 1, "beet"),	/* leaves on the ground */
 	new Crop(MULTI, "Carrot", "carrot", 4, 3, 1, null),
 	new Crop(MULTI, "Turnip", "turnip", 3, 1, 1, null),

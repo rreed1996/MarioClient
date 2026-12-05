@@ -1113,6 +1113,12 @@ public class BotContext {
 	touch(); synchronized(ui) {w.item.wdgmsg("take", Coord.z);}
     }
 
+    /** Picks up one item by itself, e.g. a single onion out of a stack's contents (owner's recording). */
+    public void take(GItem it) {
+	takenfrom = null;
+	touch(); synchronized(ui) {it.wdgmsg("take", Coord.z);}
+    }
+
     /**
      * Empties the cursor into the main inventory: first into the slot the
      * held item was taken from (which fits it, whatever its size), else any

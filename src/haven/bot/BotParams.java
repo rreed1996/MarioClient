@@ -98,12 +98,14 @@ public class BotParams {
 	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves: pick them up and store them in their areas, or leave them on the ground to decay", "store", "leave"),
 	    yesno("whole", "Only harvest when the whole field is ripe", "yes", "No harvest while any of the crop's plants in the field isn't ripe yet (a harvest a run left half done is finished anyway); empty tiles are still replanted"),
 	    number("recheck", "Check again after (minutes)", "60", false, "A partly ripe field: its percentage goes to #information and, in a scheduled run, a one-time re-check of just this step is scheduled this many minutes later (0: only post); gives up after 24 hours"));
-	bot("farmq", "Farm for quality", "Wheat, barley, millet, flax, pipeweed: harvests the ripe tiles of the quality field, stores each harvest's seeds apart, plants one empty tile with the best seeds. Schedule it every 2-4 hours.",
+	bot("farmq", "Farm for quality", "Any field crop: harvests the ripe tiles of the quality field, stores everything that can be replanted in the quality containers (seed piles apart), then plants one empty tile with the best there is: the best seed pile, or the best single onion, garlic, beetroot, carrot... (inside stacks too). Schedule it every 2-4 hours.",
 	    area("field", "Quality field", null, true, "The quality field: 1x1 plowed tiles between paved ones"),
 	    area("seeds", "Quality seeds", Areas.QSEEDS, false, "The area with the container(s) the quality seeds are kept in (never barrels). Empty: the area with the Quality seeds role that lists this crop's seeds"),
 	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the field's Crop role",
-		  "", "wheat", "barley", "millet", "flax", "hemp", "pipeweed", "greenkale", "poppy", "radish"),
-	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves: store them in their areas, or leave them on the ground to decay", "store", "leave"));
+		  "", "redonion", "yellowonion", "whiteonion", "garlic", "beet", "wheat", "barley", "millet", "flax", "hemp", "pipeweed", "greenkale", "poppy", "radish", "lettuce", "watermelon", "pumpkin",
+		  "carrot", "turnip", "leek"),
+	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves, crying onions, slices: store them in their areas, or leave them on the ground to decay", "store", "leave"),
+	    number("stage", "Harvest at stage", "", false, "Carrots, turnips, leeks: also harvest plants at exactly this growth stage (the number in the crop circle); fully grown plants are always harvested, plants in between wait. Empty: fully grown only"));
 	bot("swill", "Surplus to swill", "Pours farming surplus on the Swill list into the swill trough: above each area's keep amounts, and quality seed chests past half full.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
 	    yesno("dry", "Only show the plan", "no", "Count and list the surplus without moving anything"));

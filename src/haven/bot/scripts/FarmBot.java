@@ -756,7 +756,7 @@ public class FarmBot extends Bot {
      * the seeds) are remembered in noproc and left alone. Returns what the
      * opening gave; seeds among it are learned as the crop's seeds.
      */
-    private static Set<String> process(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc) {
+    static Set<String> process(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc) {
 	Set<String> got = new LinkedHashSet<>();
 	for(int i = 0; i < 100; i++) {
 	    ctx.check();
