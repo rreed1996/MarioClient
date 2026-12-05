@@ -589,9 +589,10 @@ public class SwillBot extends Bot {
     }
 
     /**
-     * Quality seed chests (owner, like Nurgling): each container more than
-     * half full gives its lowest-quality items on the Swill list until it
-     * is half full. Returns how many went.
+     * Quality seed chests (owner, like Nurgling): each container's close
+     * piles are merged first (mergeclose), then one still more than half
+     * full gives its lowest-quality items on the Swill list until it is
+     * half full. Returns how many went.
      */
     static int halve(BotContext ctx, Areas.Area a, boolean dry) {
 	SwillList sl = SwillList.get();
@@ -614,6 +615,14 @@ public class SwillBot extends Bot {
 		    break;
 		StoreBot.waitloaded(ctx, inv);
 		FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
+		/* Owner (2026-12-05): close piles are merged first, so fewer squares
+		 * are taken and less goes to swill; only what is still over half
+		 * full goes. */
+		if((round == 0) && !dry) {
+		    int m = mergeclose(ctx, inv);
+		    if(m > 0)
+			ctx.log("Swill: merged %d seed pile(s) in the quality chest at %s into piles of close quality (within %.1f) before counting", m, c.rc, CLOSEQ);
+		}
 		int squares = inv.isz.x * inv.isz.y, items = ctx.items(inv).size();
 		int over = items - squares / 2;
 		if(round == 0)
