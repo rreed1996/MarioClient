@@ -328,8 +328,9 @@ public class AutoRun {
 	    List<String> cmd = Arrays.asList(ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
 					     "-f", "rawvideo", "-pix_fmt", "rgba", "-s", w + "x" + h, "-use_wallclock_as_timestamps", "1", "-i", "-",
 					     "-t", Integer.toString(maxmin * 60 + 120),
-					     "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2", "-fps_mode", "cfr", "-r", Integer.toString(RECFPS),
-					     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p",
+					     /* 1280 wide (the clips' width) and veryfast: ultrafast at full size was 28 Mbit/s, 4 GB for a 20-minute run (owner's walk test); this is about 1/8 and still encodes ~10x faster than real time. */
+					     "-vf", "crop=trunc(iw/2)*2:trunc(ih/2)*2,scale='min(1280,iw)':-2", "-fps_mode", "cfr", "-r", Integer.toString(RECFPS),
+					     "-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-pix_fmt", "yuv420p",
 					     base() + ".mkv");
 	    p = new ProcessBuilder(cmd).redirectErrorStream(true).redirectOutput(new File(base() + ".rec-log.txt")).start();
 	} catch(Exception e) {
