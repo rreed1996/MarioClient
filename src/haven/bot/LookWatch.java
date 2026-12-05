@@ -136,6 +136,10 @@ public class LookWatch {
 	return(-1);
     }
 
+    private static String bystate(double fill) {
+	return((fill >= 0.999) ? "full" : (fill <= 0.001) ? "empty" : "room");
+    }
+
     private static String byamount(double have, double fullat) {
 	if(have < 0)
 	    return(null);
@@ -208,8 +212,8 @@ public class LookWatch {
 	    double fo = bar(w, GameFacts.s("bar.fodder")), dr = bar(w, GameFacts.s("bar.drink"));
 	    if((fo < 0) || (dr < 0))
 		return(null);
-	    /* "fodder full, water not" and so on: the flags are checked in facts(). */
-	    return(((fo >= 0.999) && (dr >= 0.999)) ? "full" : ((fo <= 0.001) && (dr <= 0.001)) ? "empty" : "room");
+	    /* Two needs in one look: told as "fodder state/water state" and learned as two kinds. */
+	    return(bystate(fo) + "/" + bystate(dr));
 	}
 	}
 	return(null);
@@ -318,30 +322,45 @@ public class LookWatch {
     private static void learn(BotManager m, Gob g, Track tr, String st, long mk) {
 	if(mk < 0)
 	    return;
-	String was = FullLooks.known(tr.res, mk);
-	boolean wascal = FullLooks.calibrated(tr.res);
+	if(tr.kind == COOP) {
+	    /* A coop's look answers two questions: its fodder and its water are learned apart. */
+	    String[] two = st.split("/");
+	    if(two.length == 2) {
+		learnas(m, null, tr.res + "#fodder", two[0], mk);
+		learnas(m, null, tr.res + "#water", two[1], mk);
+	    }
+	    return;
+	}
+	learnas(m, g, tr.res, st, mk);
+    }
+
+    private static void learnas(BotManager m, Gob g, String res, String st, long mk) {
+	String was = FullLooks.known(res, mk);
+	boolean wascal = FullLooks.calibrated(res);
 	if(st.equals("full")) {
-	    FullLooks.learnfull(tr.res, mk);
-	    FullLooks.sawfull(g);
+	    FullLooks.learnfull(res, mk);
+	    if(g != null)
+		FullLooks.sawfull(g);
 	} else {
 	    if(st.equals("empty"))
-		FullLooks.learnempty(tr.res, mk);
+		FullLooks.learnempty(res, mk);
 	    else
-		FullLooks.learnpart(tr.res, mk);
-	    FullLooks.sawroom(g);
+		FullLooks.learnpart(res, mk);
+	    if(g != null)
+		FullLooks.sawroom(g);
 	}
-	String is = FullLooks.known(tr.res, mk);
+	String is = FullLooks.known(res, mk);
 	String word = st.equals("room") ? "partly full" : st;
-	int n = FullLooks.times(tr.res, mk, st.equals("room") ? "part" : st);
+	int n = FullLooks.times(res, mk, st.equals("room") ? "part" : st);
 	if((is != null) && is.contains("+")) {
 	    if(!is.equals(was))
 		m.note(String.format("Looks: %s look %d has now been seen as %s: this look doesn't tell those apart, so ones looking like this are always opened",
-				     title(tr.res), mk, is.replace("part", "partly full").replace("+", " and ")));
+				     title(res), mk, is.replace("part", "partly full").replace("+", " and ")));
 	} else if(n <= FullLooks.need) {
-	    m.note(String.format("Looks: %s look %d seen %s, %d of the %d times needed to rely on it", title(tr.res), mk, word, n, FullLooks.need));
+	    m.note(String.format("Looks: %s look %d seen %s, %d of the %d times needed to rely on it", title(res), mk, word, n, FullLooks.need));
 	}
-	if(!wascal && FullLooks.calibrated(tr.res))
-	    m.log(String.format("Looks: %s is now confirmed (a full, a partly full and an empty look each seen %d times, never mixed): bots skip full ones and empty ones unopened", title(tr.res), FullLooks.need));
+	if(!wascal && FullLooks.calibrated(res))
+	    m.log(String.format("Looks: %s: full, partly full and empty have each been seen %d times and the full look is its own: full ones are skipped unopened from now on", title(res), FullLooks.need));
     }
 
     private static void mismatch(BotManager m, String key, String msg) {

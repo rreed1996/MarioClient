@@ -24,16 +24,28 @@ import java.util.*;
  * nothing. Every sighting is counted, and a look is "confirmed" for a
  * state once it has been seen in it `need` times (3 unless changed) and
  * never in another state.
- *  - skipped as full: the kind has a confirmed full look, a confirmed
- *    partly full look and a confirmed empty look, and this object's look is
- *    one of the confirmed full ones;
- *  - skipped as empty (when taking things out): the same, and its look is
- *    a confirmed empty one.
- * A kind missing any of the three is never skipped (a "full" look could as
- * well be the only look it has), and a look seen in two states, even once,
- * is never skipped: such an object is opened every time and judged by its
- * window, so it still counts as full when it is. After a game update the
- * calibrate bot re-learns everything.
+ *  - skipped as full (when putting in): all three states have been seen
+ *    for the kind (each `need` times, on whatever looks), and this
+ *    object's look is a confirmed full one;
+ *  - skipped as empty (when taking out): all three states have been seen,
+ *    and its look is a confirmed empty one.
+ * The owner's cases: a kind with one look, or with none, is never skipped.
+ * Full and empty looks known but no partly full one seen yet: never
+ * skipped (when one is opened partly full, that gets recorded). Partly
+ * full sharing its look with full: full ones are not skipped when putting
+ * in, empty ones still are when taking out; sharing with empty: the other
+ * way round. All three with looks of their own: both are skipped. A look
+ * seen in two states, even once, is never relied on: such an object is
+ * opened and judged by its window, so it still counts as full when it is.
+ *
+ * Apart from looks: an object opened and found full during a bot run is
+ * not opened again in that run while its look stays the same (newrun).
+ *
+ * Things with two needs (a chicken coop's fodder and water) are kept as two
+ * kinds, "resource#fodder" and "resource#water", each with its own full,
+ * partly full and empty looks (the same look can be "fodder full" and
+ * "water empty"). After a game update the calibrate bot re-learns
+ * everything.
  *
  * Shared by all characters, in ~/.haven-bot/fulllooks.txt:
  *   full|part|empty|room<TAB>resource<TAB>marker<TAB>times seen
@@ -166,21 +178,33 @@ public class FullLooks {
 	return(false);
     }
 
-    /* The kind has a confirmed look for each of the three states. */
-    private static boolean threeknown(String res) {
-	return(any(full, res, FullLooks::onlyfull) && any(part, res, FullLooks::onlypart) && any(empty, res, FullLooks::onlyempty));
+    private static boolean enough(String k, Map<String, Integer> set) {
+	return(set.getOrDefault(k, 0) >= need);
+    }
+
+    /* Each of the three states has been seen often enough for the kind, on whatever looks. */
+    private static boolean threeseen(String res) {
+	return(any(full, res, k -> enough(k, full)) && any(part, res, k -> enough(k, part)) && any(empty, res, k -> enough(k, empty)));
     }
 
     /**
-     * Calibrated: the kind has a confirmed full look, a confirmed partly
-     * full look and a confirmed empty look (each seen often enough, and
-     * never in another state). Only then is one skipped unopened.
+     * Calibrated: full ones of the kind can be skipped unopened: all three
+     * states have been seen, and a full look is confirmed (seen often
+     * enough, never in another state).
      */
     public static synchronized boolean calibrated(String res) {
 	if(res == null)
 	    return(false);
 	load();
-	return(threeknown(res));
+	return(threeseen(res) && any(full, res, FullLooks::onlyfull));
+    }
+
+    /** The same for empty ones of the kind (when taking things out). */
+    public static synchronized boolean calibratedempty(String res) {
+	if(res == null)
+	    return(false);
+	load();
+	return(threeseen(res) && any(empty, res, FullLooks::onlyempty));
     }
 
     /** How many times this look has been seen in a state ("full", "part", "empty"). */
@@ -205,40 +229,50 @@ public class FullLooks {
     }
 
     /**
-     * Can g be passed over as full without opening it? Its kind's looks
-     * are confirmed for full, partly full and empty, and its own look has
-     * only ever been seen full.
+     * Can g be passed over as full without opening it? All three states
+     * have been seen for its kind and its own look is a confirmed full one;
+     * or a bot opened it and found it full earlier in this run and it
+     * looks the same since.
      */
     public static synchronized boolean looksfull(Gob g) {
 	String k = key(g);
 	if(k == null)
 	    return(false);
 	load();
-	/* Opened and seen full this session, and its look unchanged since:
-	 * not opened again (owner: a new computer reopened the same full
-	 * cabinets on every trip), unless that look has also been seen not
-	 * full: then the look doesn't show it, and it is opened again. */
 	Long seen = seenfull.get(g.id);
-	if((seen != null) && (seen == BotContext.marker(g)) && !part.containsKey(k) && !empty.containsKey(k) && !room.containsKey(k))
+	if((seen != null) && (seen == BotContext.marker(g)))
 	    return(true);
-	return(onlyfull(k) && threeknown(k.substring(0, k.indexOf('\t'))));
+	return(looksfull(k.substring(0, k.indexOf('\t')), BotContext.marker(g)));
+    }
+
+    /** The same by kind and look (kinds with two needs: "resource#fodder"). */
+    public static synchronized boolean looksfull(String res, long marker) {
+	if((res == null) || (marker < 0))
+	    return(false);
+	load();
+	return(onlyfull(res + "\t" + marker) && threeseen(res));
     }
 
     /**
      * Can g be passed over as empty without opening it (when taking things
-     * out)? The same confirmation, and its look has only ever been seen
-     * empty.
+     * out)? All three states have been seen for its kind and its own look
+     * is a confirmed empty one.
      */
     public static synchronized boolean looksempty(Gob g) {
 	String k = key(g);
 	if(k == null)
 	    return(false);
 	load();
-	return(onlyempty(k) && threeknown(k.substring(0, k.indexOf('\t'))));
+	return(onlyempty(k) && threeseen(k.substring(0, k.indexOf('\t'))));
     }
 
-    /* Objects opened and seen full this session: gob id -> its look then. */
+    /* Objects opened and found full in this bot run: gob id -> its look then. */
     private static final Map<Long, Long> seenfull = new HashMap<>();
+
+    /** A bot run starts: what earlier runs found full is forgotten. */
+    public static synchronized void newrun() {
+	seenfull.clear();
+    }
 
     /** g was just opened and is full. */
     public static synchronized void sawfull(Gob g) {
@@ -299,10 +333,21 @@ public class FullLooks {
 	List<String> out = new ArrayList<>();
 	for(String res : kinds) {
 	    List<String> miss = new ArrayList<>();
-	    if(!any(empty, res, FullLooks::onlyempty)) miss.add(any(empty, res, k -> true) ? "an empty look seen " + need + " times and in no other state" : "an empty one");
-	    if(!any(part, res, FullLooks::onlypart)) miss.add(any(part, res, k -> true) ? "a partly full look seen " + need + " times and in no other state" : "a partly full one");
-	    if(!any(full, res, FullLooks::onlyfull)) miss.add(any(full, res, k -> true) ? "a full look seen " + need + " times and in no other state" : "a full one");
-	    String why = miss.isEmpty() ? "confirmed: full ones and empty ones are told by their look" : ("not confirmed, always opened; still needed: " + String.join("; ", miss));
+	    if(!any(empty, res, k -> enough(k, empty))) miss.add("an empty one seen " + need + " times");
+	    if(!any(part, res, k -> enough(k, part))) miss.add("a partly full one seen " + need + " times");
+	    if(!any(full, res, k -> enough(k, full))) miss.add("a full one seen " + need + " times");
+	    boolean f = any(full, res, FullLooks::onlyfull), e = any(empty, res, FullLooks::onlyempty);
+	    String why;
+	    if(!miss.isEmpty())
+		why = "never skipped; still needed: " + String.join("; ", miss);
+	    else if(f && e)
+		why = "full ones are skipped when putting in, empty ones when taking out";
+	    else if(f)
+		why = "full ones are skipped when putting in; an empty one looks like another state, so all are opened when taking out";
+	    else if(e)
+		why = "empty ones are skipped when taking out; a full one looks like another state, so all are opened when putting in";
+	    else
+		why = "its looks don't tell the states apart: always opened";
 	    out.add(String.format("%s: empty look%s, partly full look%s, full look%s: %s", res.substring(res.lastIndexOf('/') + 1),
 				  looks(empty, res), looks(part, res), looks(full, res), why));
 	}

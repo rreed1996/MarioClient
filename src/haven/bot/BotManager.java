@@ -290,6 +290,7 @@ public class BotManager {
 	}
 	current = job.trim();
 	note("Job started: " + current);
+	FullLooks.newrun();	/* what earlier runs opened and found full is checked afresh */
 	thread = new HackThread(() -> runsteps(steps), "Bot: " + current);
 	thread.setDaemon(true);
 	thread.start();
