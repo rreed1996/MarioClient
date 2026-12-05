@@ -29,6 +29,13 @@ public class DiscordHub {
     public DiscordHub(SchedulerApp app, SchedData data) {
 	this.app = app;
 	this.data = data;
+	String v;
+	try {
+	    v = Updater.version(data);
+	} catch(RuntimeException e) {
+	    v = "?";
+	}
+	this.startbuild = v;
     }
 
     private String set(String k) {return(data.settings.getProperty("discord." + k, "").trim());}
@@ -735,20 +742,8 @@ public class DiscordHub {
 		return("No command called " + rest + ". `!help` lists them.");
 	    return("**Commands** (`!help add` for one in detail)\n" + b);
 	}
-	case "status": {
-	    List<SchedData.Schedule> rs = app.runs();
-	    StringBuilder b = new StringBuilder();
-	    if(rs.isEmpty())
-		b.append("Nothing running.");
-	    for(SchedData.Schedule r : rs)
-		b.append(String.format("Running #%d: %s (%s / %s)\n", r.id, r.job, r.account, r.chr));
-	    /* With several games the shared bot log mixes their lines: the last line only says something for one. */
-	    List<String> log = tail(Store.dir().resolve("botlog.txt"), 1);
-	    if((rs.size() == 1) && !log.isEmpty())
-		b.append("Now: ").append(log.get(0));
-	    b.append('\n').append(next(5));
-	    return(b.toString());
-	}
+	case "status":
+	    return(status());
 	case "runs": {
 	    int n = rest.isEmpty() ? 10 : Integer.parseInt(rest.trim());
 	    StringBuilder b = new StringBuilder();
@@ -1268,6 +1263,154 @@ public class DiscordHub {
 	if(hits.isEmpty())
 	    return(spec.trim());
 	return(null);
+    }
+
+    /* The Scheduler's own build, as it started (owner: !status shows the version actually running). */
+    private final String startbuild;
+
+    /*
+     * !status (owner, 2026-12-04: neater, like a card): the Scheduler's
+     * build, runs going on, games open, storage used, and the next 5
+     * schedules as a table (fixed-width code block: ID, event, start).
+     */
+    private String status() {
+	StringBuilder b = new StringBuilder("📊 **MarioClient status**\n");
+	/* Version. */
+	String now = Updater.version(data);
+	/* Compared by the commit only: the text ends in a relative time ("5 minutes ago"). */
+	String h0 = startbuild.split(" ", 2)[0], h1 = now.split(" ", 2)[0];
+	String shown = h0.equals(h1) ? now : startbuild.replaceFirst(" \\([^()]*ago\\)$", "");
+	b.append("🔧 Scheduler build: `").append(shown.replace("`", "'")).append('`');
+	if(!h0.equals(h1) && !now.equals("?"))
+	    b.append("\n    newer build pulled: `").append(now.replace("`", "'")).append("` (`!update` restarts on it)");
+	b.append('\n');
+	/* Runs and games. */
+	List<SchedData.Schedule> rs = app.runs();
+	if(rs.isEmpty()) {
+	    b.append("⏸ No scheduled run going on\n");
+	} else {
+	    for(SchedData.Schedule r : rs)
+		b.append(String.format("▶ Running #%d: `%s` (%s / %s)\n", r.id, shortjob(r.job, 60), r.account, r.chr));
+	    List<String> log = tail(Store.dir().resolve("botlog.txt"), 1);
+	    if((rs.size() == 1) && !log.isEmpty())
+		b.append("    Now: ").append(log.get(0)).append('\n');
+	}
+	List<String> games = games();
+	b.append("🖥 Games open: ").append(games.isEmpty() ? "none" : String.join(", ", games)).append('\n');
+	/* Storage. */
+	b.append("💾 ").append(storage()).append('\n');
+	/* Next 5, as a table. */
+	List<long[]> due = new ArrayList<>();
+	synchronized(data) {
+	    for(SchedData.Schedule s : data.schedules) {
+		if(!s.on)
+		    continue;
+		try {
+		    long t = SchedData.next(s.when, s.last, System.currentTimeMillis());
+		    if(t != Long.MAX_VALUE)
+			due.add(new long[] {t, s.id});
+		} catch(RuntimeException e) {
+		}
+	    }
+	}
+	due.sort(Comparator.comparingLong(x -> x[0]));
+	b.append("\n🗓 **Next scheduled**\n");
+	if(due.isEmpty()) {
+	    b.append("Nothing scheduled.");
+	} else {
+	    /* Narrow enough for a phone (about 40 characters): "Sat 05:10" within the week. */
+	    java.text.SimpleDateFormat dw = new java.text.SimpleDateFormat("EEE HH:mm"), dl = new java.text.SimpleDateFormat("d MMM HH:mm");
+	    StringBuilder t = new StringBuilder();
+	    t.append(String.format("%-4s %-20s %s\n", "ID", "Event", "Starts"));
+	    t.append(String.format("%-4s %-20s %s\n", "----", "--------------------", "---------"));
+	    for(int i = 0; (i < 5) && (i < due.size()); i++) {
+		SchedData.Schedule s = byid(Long.toString(due.get(i)[1]));
+		String name = shortjob(s.job, 20);
+		long at = Math.max(due.get(i)[0], System.currentTimeMillis());
+		String when = ((at - System.currentTimeMillis()) < 6L * 24 * 3600 * 1000) ? dw.format(new Date(at)) : dl.format(new Date(at));
+		t.append(String.format("%-4s %-20s %s\n", "#" + s.id, name, when));
+	    }
+	    b.append("```\n").append(t.toString().replace("`", "'")).append("```");
+	}
+	return(b.toString());
+    }
+
+    /** A job as a short name: a scenario's name, a farm's field, else the job itself; at most n characters. */
+    static String shortjob(String job, int n) {
+	List<String> w = BotManager.words(job);
+	Map<String, String> v = BotParams.values(job);
+	String s = job;
+	if(!w.isEmpty() && (v != null)) {
+	    String bot = w.get(0);
+	    if(bot.equals("scenario") && v.containsKey("name"))
+		s = "scenario " + v.get("name");
+	    else if((bot.equals("farm") || bot.equals("farmq")) && (v.containsKey("area") || v.containsKey("field")))
+		s = (v.containsKey("since") ? "re-check " : (bot + " ")) + (v.containsKey("area") ? v.get("area") : v.get("field"));
+	}
+	return((s.length() > n) ? (s.substring(0, n - 1) + "…") : s);
+    }
+
+    /** Games open on this PC, from their heartbeat files (Notify.heartbeat). */
+    private static List<String> games() {
+	List<String> ret = new ArrayList<>();
+	Path d = Store.dir().resolve(Notify.CLIENTS);
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(d, "alive-*.txt")) {
+	    for(Path f : ds) {
+		if(System.currentTimeMillis() - Files.getLastModifiedTime(f).toMillis() > 90000) {
+		    Files.deleteIfExists(f);	/* A game that ended without cleaning up. */
+		    continue;
+		}
+		String[] p = new String(Files.readAllBytes(f), StandardCharsets.UTF_8).split("\t", -1);
+		String chr = p[0].isEmpty() ? "at the login screen" : p[0];
+		ret.add(chr + (((p.length > 1) && !p[1].isEmpty()) ? (" (run #" + p[1] + ")") : " (played by hand)"));
+	    }
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
+    /** Storage the client and Scheduler use on this PC. */
+    private String storage() {
+	Path bot = Store.dir(), sched = SchedData.dir(), runs = sched.resolve("runs");
+	long runsz = dirsize(runs), schedsz = dirsize(sched), botsz = dirsize(bot);
+	long client = dirsize(Launcher.clientdir(data));
+	String appdata = System.getenv("APPDATA");
+	long cache = (appdata == null) ? 0 : dirsize(Paths.get(appdata, "Haven and Hearth"));
+	long total = botsz + client + cache;
+	String free = "";
+	try {
+	    free = String.format(" · %s free on the drive", size(Files.getFileStore(bot).getUsableSpace()));
+	} catch(Exception e) {
+	}
+	return(String.format("Storage used: **%s** — recordings, screenshots & run logs %s · bot data %s · Scheduler %s · client program %s · game cache %s%s",
+			     size(total), size(runsz), size(botsz - schedsz), size(schedsz - runsz), size(client), size(cache), free));
+    }
+
+    private static long dirsize(Path d) {
+	if(!Files.isDirectory(d))
+	    return(0);
+	long[] n = {0};
+	try {
+	    Files.walkFileTree(d, new SimpleFileVisitor<Path>() {
+		    public FileVisitResult visitFile(Path f, java.nio.file.attribute.BasicFileAttributes a) {
+			n[0] += a.size();
+			return(FileVisitResult.CONTINUE);
+		    }
+		    public FileVisitResult visitFileFailed(Path f, java.io.IOException e) {
+			return(FileVisitResult.CONTINUE);
+		    }
+		});
+	} catch(java.io.IOException e) {
+	}
+	return(n[0]);
+    }
+
+    private static String size(long b) {
+	if(b >= (1L << 30))
+	    return(String.format("%.1f GB", b / (double)(1L << 30)));
+	if(b >= (1L << 20))
+	    return(String.format("%.0f MB", b / (double)(1L << 20)));
+	return(String.format("%.0f KB", b / 1024.0));
     }
 
     private String next(int n) {

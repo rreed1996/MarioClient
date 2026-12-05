@@ -70,12 +70,43 @@ public class Notify {
     private static long stuckfor = -1;
 
     /** From BotManager.tick: answers the Scheduler's requests and watches for a stuck bot. */
+    /*
+     * Owner (2026-12-04): !status says which games are open. Each game
+     * writes clients/alive-PID.txt (character, schedule id or "", time)
+     * every 30 s and deletes it on exit; the Scheduler counts files
+     * touched in the last 90 s.
+     */
+    public static final String CLIENTS = "clients";
+    private static double beat = -1000;
+    private static boolean hooked = false;
+
+    private static void heartbeat(BotManager m) {
+	if(t - beat < 30)
+	    return;
+	beat = t;
+	try {
+	    Path d = Store.dir().resolve(CLIENTS);
+	    Files.createDirectories(d);
+	    Path f = d.resolve("alive-" + ProcessHandle.current().pid() + ".txt");
+	    String chr = (m.gui != null) ? m.gui.chrid : "";
+	    Files.write(f, (chr + "\t" + RUN + "\t" + System.currentTimeMillis()).getBytes(StandardCharsets.UTF_8));
+	    if(!hooked) {
+		hooked = true;
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			try {Files.deleteIfExists(f);} catch(Exception e) {}
+		}, "Heartbeat off"));
+	    }
+	} catch(Exception e) {
+	}
+    }
+
     static void tick(BotManager m, double dt) {
 	t += dt;
 	if(t - at < 2)
 	    return;
 	at = t;
 	Path dir = Store.dir();
+	heartbeat(m);
 	try {
 	    if(Files.exists(dir.resolve(forrun(STOPREQ, RUN)))) {
 		Files.deleteIfExists(dir.resolve(forrun(STOPREQ, RUN)));
