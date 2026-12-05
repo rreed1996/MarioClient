@@ -503,22 +503,68 @@ public class FarmBot extends Bot {
 	    if(items.isEmpty())
 		break;
 	    Gob g = ctx.nearest(items);
-	    ctx.note("Picking up %s from the field (%d left)", short_(BotContext.resname(g)), items.size());
+	    ctx.note("Picking up %s from the field with Shift+right-click (%d left)", short_(BotContext.resname(g)), items.size());
 	    if(!ctx.approach(g, 1.0 * MCache.tilesz.x)) {
 		skip.add(g.id);
 		continue;
 	    }
 	    Map<String, Integer> before = counts(ctx);
-	    /* One at a time, nearest first (owner: Shift+right-click picks up
-	     * the nearby ones of the kind, but on a large field it stops
-	     * short of the farther items; one by one never misses any). */
-	    ctx.rclick(g);
-	    long id = g.id;
-	    if(!ctx.waitfor(() -> ctx.gobs(x -> x.id == id).isEmpty(), 4000)) {
-		skip.add(id);
+	    Set<Long> was = new HashSet<>();
+	    for(Gob x : items)
+		was.add(x.id);
+	    int free0 = ctx.freeslots(ctx.maininv());
+	    /*
+	     * Owner (2026-12-04): Shift+right-click picks up the nearby items of
+	     * the kind in one go, much faster than one by one. It can stop short
+	     * of the farther ones on a large field, and the character can wander
+	     * out of the field after items: so once the character has stopped,
+	     * whatever is left in the field is picked up the same way again
+	     * (the loop), and if it leaves the field it is stopped, walked back
+	     * (arrive, next round) and the field looked over again.
+	     */
+	    ctx.clickgob(g, 3, UI.MOD_SHIFT);
+	    Area near = t.margin(1);
+	    boolean left = false;
+	    long since = System.currentTimeMillis(), end = since + (10 * 60 * 1000);
+	    ctx.waitfor(ctx::busy, 2000);
+	    while(System.currentTimeMillis() < end) {
+		ctx.sleep(200);
+		if(ctx.holding())
+		    break;
+		Coord2d me = ctx.mypos();
+		if((me != null) && !near.contains(BotContext.tileof(me))) {
+		    ctx.stopaction();
+		    left = true;
+		    break;
+		}
+		if(ctx.busy())
+		    since = System.currentTimeMillis();
+		else if(System.currentTimeMillis() - since >= 700)
+		    break;
+	    }
+	    if(left)
+		ctx.note("Left the field while picking up; going back to look for what is left");
+	    ctx.sleep(200);
+	    int got = 0;
+	    for(long id : was) {
+		if(ctx.gobs(x -> x.id == id).isEmpty())
+		    got++;
+	    }
+	    if((got == 0) && !ctx.holding()) {
+		/* Nothing picked up: no room left (the game stops picking up when
+		 * the inventory is full), else this one can't be had. */
+		if(ctx.freeslots(ctx.maininv()) == 0) {
+		    ctx.note("The inventory is full: storing first");
+		    store(ctx, names);
+		    if(ctx.freeslots(ctx.maininv()) <= free0) {
+			ctx.log("Farm: storing made no room; leaving the rest on the ground");
+			break;
+		    }
+		} else {
+		    skip.add(g.id);
+		}
 		continue;
 	    }
-	    ctx.sleep(200);
 	    /* Owner: no checking for room first. An item that doesn't fit lands
 	     * on the cursor: drop it back on the ground, empty the inventory,
 	     * and come back for it. */
@@ -526,6 +572,11 @@ public class FarmBot extends Bot {
 		ctx.dropheld();
 		ctx.waitfor(() -> !ctx.holding(), 3000);
 		ctx.note("No room for %s: dropped it again, storing first", short_(BotContext.resname(g)));
+		n += got;
+		for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
+		    if(e.getValue() > before.getOrDefault(e.getKey(), 0))
+			names.add(e.getKey());
+		}
 		int free = ctx.freeslots(ctx.maininv());
 		/* Owner: every storage trip takes the seeds too, so there is room
 		 * for the big items (pumpkins, melons); replanting fetches seeds
@@ -537,7 +588,7 @@ public class FarmBot extends Bot {
 		}
 		continue;
 	    }
-	    n++;
+	    n += got;
 	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
 		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
 		    names.add(e.getKey());
