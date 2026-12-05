@@ -253,6 +253,11 @@ public class SeedSort {
 	    r.full = true;
 	    return(false);
 	}
+	/* Owner's recording (2026-12-04): Shift+Ctrl into an EMPTY barrel pours
+	 * only the held stack; into one already holding the seed, every stack.
+	 * So an empty barrel gets the first stack, and the next round (it now
+	 * holds seeds) pours the rest; it is not full for having left some. */
+	boolean wasempty = r.empty() || (r.amount <= 0);
 	ctx.take(s);
 	if(!ctx.waitfor(ctx::holding, 3000))
 	    return(false);
@@ -270,7 +275,7 @@ public class SeedSort {
 	    }
 	}
 	int n1 = stacks(ctx, kind).size();
-	if(n1 > 0)
+	if((n1 > 0) && !(wasempty && (n1 < n0) && !r.full))
 	    r.full = true;	/* It stopped taking them: full; the rest goes on by the rule. */
 	read(ctx, r, item);
 	if(n1 >= n0) {
