@@ -137,6 +137,8 @@ Same bot (Farming -> **Farm for quality**); the quality container must be in the
 - [ ] #information after every run: "Quality farm CROP (FIELD): harvested N tile(s) (qA-qB); planted 1 tile with ... qX; best left in storage qY"; with no empty tile: "no empty tile, nothing planted".
 - [ ] The seed crops (flax, wheat...) still work as before.
 
+- [ ] `swill` on a quality chest with gaps: after it is down to half full (or if it already was), the log says "packed the quality chest ... to the top, best first (N moved)" and the chest shows its piles from the top-left with no gaps, grouped by item, best quality first; no two seed piles merged (same number of piles and the same qualities as before).
+
 ## Storage
 ### Empty inventory into containers
 - [ ] Bulk: items go into the area's chests or cabinets in one Shift+Ctrl move per kind (a few seconds, not one by one).

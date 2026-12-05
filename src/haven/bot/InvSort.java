@@ -14,9 +14,10 @@ import java.util.*;
  * First step only (owner, 2026-12-05): whole items and whole stacks are
  * sorted, a stack by its average quality. Moving single items between
  * stacks, so the first stack holds the best, comes after this is seen
- * working. Dropping an item on a stack of its own kind that has room may
- * put it into that stack instead of swapping; the layout is read again
- * after every move, so the sort carries on from whatever happened.
+ * working. Dropping a held pile on another pile's square (a left click) swaps
+ * them and never merges (owner, 2026-12-05: only a right-click with a held
+ * pile merges), so quality seed piles are safe to sort; the layout is
+ * still read again after every move.
  */
 public class InvSort {
     private static class It {

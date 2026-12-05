@@ -440,6 +440,24 @@ public class SwillBot extends Bot {
     }
 
     /**
+     * Owner (2026-12-05): once a quality chest is down to half full (or was
+     * already), what is left is packed to the top-left, by name and then the
+     * best quality first, so it looks half full instead of having gaps: the
+     * Sort button's code. A pile is moved by dropping it on its square with
+     * a left click, which swaps with a pile there and never merges (owner:
+     * only a right-click with a held pile merges).
+     */
+    private static void repack(BotContext ctx, Inventory inv, Gob c) {
+	int moves = InvSort.run(ctx, inv);
+	if(moves > 0)
+	    ctx.log("Swill: packed the quality chest at %s to the top, best first (%d moved)", c.rc, moves);
+	else if(moves < 0)
+	    ctx.log("Swill: couldn't finish packing the quality chest at %s", c.rc);
+	if(ctx.holding())
+	    ctx.putback();
+    }
+
+    /**
      * Quality seed chests (owner, like Nurgling): each container more than
      * half full gives its lowest-quality items on the Swill list until it
      * is half full. Returns how many went.
@@ -471,6 +489,8 @@ public class SwillBot extends Bot {
 		    ctx.log("Swill: quality chest at %s in %s holds %d item(s) in %d squares%s", c.rc, a.name, items, squares,
 			    (over > 0) ? (": " + over + " lowest to swill") : "");
 		if((over <= 0) || dry) {
+		    if(!dry)
+			repack(ctx, inv, c);
 		    ctx.closewindow(inv);
 		    ctx.sleep(300);
 		    break;
@@ -494,6 +514,8 @@ public class SwillBot extends Bot {
 			moved++;
 		}
 		ctx.sleep(300);
+		if(moved == 0)
+		    repack(ctx, inv, c);
 		ctx.closewindow(inv);
 		ctx.sleep(300);
 		if(moved == 0) {
