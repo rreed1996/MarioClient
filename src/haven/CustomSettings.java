@@ -318,6 +318,11 @@ public class CustomSettings extends Widget {
 	    }, ind);
 
 	p.head("Troubleshooting");
+	p.head("Full and empty looks");
+	p.check("Learn them from what I open", haven.bot.LookWatch.on, haven.bot.LookWatch::seton, ind);
+	p.note("Opening a container, pile, trough, cistern, compost bin or coop", 2 * ind);
+	p.note("teaches the bots how a full, partly full or empty one looks.", 2 * ind);
+
 	p.check("Log every window that opens", haven.bot.WindowLog.on, haven.bot.WindowLog::seton, ind);
     }
 }

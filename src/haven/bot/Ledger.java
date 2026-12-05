@@ -32,6 +32,10 @@ public class Ledger {
 
     private static volatile long lastgob = -1, lastgobat = 0;
 
+    /** The object last clicked on the map and when (ms), for LookWatch. */
+    public static long lastgob() {return(lastgob);}
+    public static long lastgobat() {return(lastgobat);}
+
     /** From UI.wdgmsg: a map click on an object. */
     public static void clicked(long gobid) {
 	lastgob = gobid;

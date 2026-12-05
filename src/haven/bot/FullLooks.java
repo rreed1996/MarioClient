@@ -133,6 +133,21 @@ public class FullLooks {
 	return(f && e);
     }
 
+    /** What is known of this look: "full", "room", "empty" (empty implies room) or null. */
+    public static synchronized String known(String res, long marker) {
+	if((res == null) || (marker < 0))
+	    return(null);
+	load();
+	String k = res + "\t" + marker;
+	if(empty.contains(k))
+	    return("empty");
+	if(room.contains(k))
+	    return("room");
+	if(full.contains(k))
+	    return("full");
+	return(null);
+    }
+
     /** Does g look full: its kind is calibrated and it shows a look only ever seen full? */
     public static synchronized boolean looksfull(Gob g) {
 	String k = key(g);

@@ -347,3 +347,12 @@ All on Options > Custom settings > Items.
 - [ ] The run's video shows each check, and its events list has a "TEST PASS/FAIL/SKIP: name" line per check to clip at.
 - [ ] After the run everything is as before: the same items in the inventory and the containers, the same things worn, the same settings (quick slots, overlays, switches), nothing on the cursor, no windows left open that weren't.
 - [ ] `selftest only=sort` runs only the sorting checks; the Self test role can be given to an area in the Areas window.
+
+## Looks learned from what you open (2026-12-05)
+Custom settings > Bots > "Learn them from what I open" (on by default). What it learns shows in the bot log as lines starting "Looks:".
+- [ ] Right-click a cupboard or chest the bots haven't calibrated: a few seconds after its window opens the bot log says "Looks: learned cupboard look N = has room / full / empty". Opening a full one and an empty one of a kind ends with "… is now calibrated", and bots then skip full ones of that kind unopened.
+- [ ] Fill a container by hand and close it: about 2 seconds later its new (closed) look is learned as full; the same after emptying one.
+- [ ] A kind whose look is the same full and not full: the log says the look doesn't show fullness, and bots keep opening that kind.
+- [ ] Stockpiles: opening a pile at x/x teaches "full"; a pile with room "has room"; a one-item pile "empty".
+- [ ] Trough, cistern, compost bin, chicken coop: opening one teaches its look the same way; nothing else is said while the looks agree with the game facts (full trough 7, full bin 31, coop flags 2 and 1). If one disagrees, the bot log and a Discord alert say so with the `!fact` line.
+- [ ] With the switch off, opening things teaches nothing.

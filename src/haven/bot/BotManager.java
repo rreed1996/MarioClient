@@ -439,6 +439,7 @@ public class BotManager {
 	    ActionLog.tick(this, dt);
 	    Notify.tick(this, dt);
 	    Ledger.tick(this, dt);
+	    LookWatch.tick(this, dt);
 	    areatick(dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */

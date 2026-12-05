@@ -74,6 +74,7 @@ public class SelfTestBot extends Bot {
 	test("Sort the inventory", () -> sort(gui.maininv, "inventory"));
 	test("Sort a container", this::sortcontainer);
 	test("Container windows beside each other", this::spread);
+	test("Looks learned from opening a container", this::looks);
 	test("Study time and progress on items", this::labels);
 	test("Quick slots", this::quickslots);
 	test("Equip set", this::equip);
@@ -487,6 +488,31 @@ public class SelfTestBot extends Bot {
 	    if((a != null) && (a.parent != null))
 		ctx.closewindow(a);
 	}
+    }
+
+    private String looks() {
+	if(!LookWatch.on)
+	    throw(new Skip("\"Learn them from what I open\" is switched off in Custom settings > Bots"));
+	List<Gob> cs = containers();
+	if(cs.isEmpty())
+	    throw(new Skip("no container to open"));
+	Gob g = cs.get(0);
+	String res = BotContext.resname(g);
+	long mk = BotContext.marker(g);
+	Inventory inv = open(g);
+	String shows;
+	try {
+	    shows = ctx.items(inv).isEmpty() ? "empty" : (ctx.freeslots(inv) == 0) ? "full" : "room";
+	    ctx.sleep(5500);
+	} finally {
+	    ctx.closewindow(inv);
+	}
+	String k = FullLooks.known(res, mk);
+	if(k == null)
+	    throw(new Fail("opening the " + res + " (look " + mk + ", " + shows + ") taught nothing"));
+	if(shows.equals("full") != k.equals("full"))
+	    return("the container is " + shows + " and its look " + mk + " is kept as \"" + k + "\": this look has been seen both full and with room, so bots always open this kind");
+	return("the container is " + shows + "; its look " + mk + " is now known as \"" + k + "\"" + (FullLooks.calibrated(res) ? "; the kind is calibrated" : "; the kind is not calibrated yet (needs one seen empty and one seen full)"));
     }
 
     /* A curiosity in inv: {name, study time in game seconds}, or null. */
