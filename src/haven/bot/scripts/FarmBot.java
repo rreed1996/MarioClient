@@ -132,7 +132,23 @@ public class FarmBot extends Bot {
 		continue;
 	    }
 	    long id = p.id;
-	    ctx.waitfor(() -> ctx.gobs(g -> g.id == id).isEmpty(), 15000);
+	    /* Wait for the plant to go, but not 15 s for a Harvest the game
+	     * ignored (owner's millet run: the character was still finishing the
+	     * plants the first Harvest took): once the character has stood idle
+	     * for 2 s with the plant still there, the next round tries again. */
+	    {
+		long t0 = System.currentTimeMillis(), idle = t0;
+		while(System.currentTimeMillis() - t0 < 15000) {
+		    if(ctx.gobs(g -> g.id == id).isEmpty())
+			break;
+		    ctx.sleep(150);
+		    long now = System.currentTimeMillis();
+		    if(ctx.busy())
+			idle = now;
+		    else if((now - idle >= 2000) && (now - t0 >= 2000))
+			break;
+		}
+	    }
 	    /* The game may go on harvesting the neighbouring ripe plants by
 	     * itself (owner: one Harvest took a whole 2x2 field); let it finish
 	     * rather than interrupt it with the next right-click, but stop it
