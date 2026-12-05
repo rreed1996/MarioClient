@@ -486,7 +486,7 @@ public class OptWnd extends Window {
 	    prev = add(new Button(UI.scale(200), "Edit HUD layout (Ctrl+Shift+H)", false).action(() -> {
 			GameUI gui = getparent(GameUI.class);
 			if(gui != null)
-			    gui.edithud(true);
+			    gui.mc.edithud(true);
 			else
 			    error("Log in first to edit the HUD layout.");
 		}), prev.pos("bl").adds(0, 5));
@@ -603,14 +603,14 @@ public class OptWnd extends Window {
 		y = addbtn(cont, String.format("Combat action %d", i + 1), Fightsess.kb_acts[i], y);
 	    y = addbtn(cont, "Switch targets", Fightsess.kb_relcycle, y);
 	    y = cont.adda(new Label("MarioClient"), cont.sz.x / 2, y + UI.scale(10), 0.5, 0.0).pos("bl").adds(0, 5).y;
-	    y = addbtn(cont, "Bot menu", GameUI.kb_bot, y);
-	    y = addbtn(cont, "Edit HUD", GameUI.kb_hudedit, y);
-	    y = addbtn(cont, "Night vision", GameUI.kb_night, y);
-	    y = addbtn(cont, "Object boxes", GameUI.kb_boxes, y);
-	    y = addbtn(cont, "Hide objects", GameUI.kb_hideobj, y);
-	    for(int b = 0; b < GameUI.kb_xbelt.length; b++) {
-		for(int i = 0; i < GameUI.kb_xbelt[b].length; i++)
-		    y = addbtn(cont, String.format("Hotbar %d slot %d", b + 2, (i + 1) % 10), GameUI.kb_xbelt[b][i], y);
+	    y = addbtn(cont, "Bot menu", MarioHud.kb_bot, y);
+	    y = addbtn(cont, "Edit HUD", MarioHud.kb_hudedit, y);
+	    y = addbtn(cont, "Night vision", MarioHud.kb_night, y);
+	    y = addbtn(cont, "Object boxes", MarioHud.kb_boxes, y);
+	    y = addbtn(cont, "Hide objects", MarioHud.kb_hideobj, y);
+	    for(int b = 0; b < MarioHud.kb_xbelt.length; b++) {
+		for(int i = 0; i < MarioHud.kb_xbelt[b].length; i++)
+		    y = addbtn(cont, String.format("Hotbar %d slot %d", b + 2, (i + 1) % 10), MarioHud.kb_xbelt[b][i], y);
 	    }
 	    prev = adda(new PointBind(UI.scale(200)), scroll.pos("bl").adds(0, 10).x(scroll.sz.x / 2), 0.5, 0.0);
 	    prev = adda(new PButton(UI.scale(200), "Back", 27, back), prev.pos("bl").adds(0, 10).x(scroll.sz.x / 2), 0.5, 0.0);

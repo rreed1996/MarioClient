@@ -31,7 +31,6 @@ import java.util.function.*;
 import java.awt.Color;
 import java.awt.event.KeyEvent;
 import java.awt.image.WritableRaster;
-import java.awt.image.BufferedImage;
 import haven.render.Location;
 import static haven.Inventory.invsq;
 import static haven.PType.*;
@@ -157,76 +156,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     }
 
-    /*
-     * MarioClient: bots dragged from the bot bar onto hotbar slots, kept by
-     * the client per character (haven.bot.BeltBots), since the server only
-     * keeps its own actions. A slot shows its server action if it has one,
-     * else its bot.
-     */
-    private Map<Integer, String> botbelt = null;
-
-    private Map<Integer, String> botbelt() {
-	if(botbelt == null)
-	    botbelt = haven.bot.BeltBots.load(chrid);
-	return(botbelt);
-    }
-
-    private final Map<Integer, BotBeltSlot> botslots = new HashMap<>();
-
-    /** What hotbar slot i holds: the server's action, else a bot put there, else null. */
-    public BeltSlot beltat(int i) {
-	if(belt[i] != null)
-	    return(belt[i]);
-	String id = botbelt().get(i);
-	if(id == null)
-	    return(null);
-	BotBeltSlot s = botslots.get(i);
-	if((s == null) || !s.entry.equals(id))
-	    botslots.put(i, s = new BotBeltSlot(i, id));
-	return(s);
-    }
-
-    /** Puts bot bar entry id on hotbar slot i (null clears it). */
-    public void setbeltbot(int i, String id) {
-	if(id == null) {
-	    if(botbelt().remove(i) == null)
-		return;
-	} else {
-	    botbelt().put(i, id);
-	}
-	haven.bot.BeltBots.save(chrid, botbelt());
-    }
-
-    public class BotBeltSlot extends BeltSlot {
-	public final String entry;
-	private Tex tex = null;
-	private String texkey = null;
-
-	public BotBeltSlot(int idx, String entry) {
-	    super(idx);
-	    this.entry = entry;
-	}
-
-	public void draw(GOut g) {
-	    haven.bot.BotCatalog.Entry e = haven.bot.BotCatalog.byid(entry);
-	    String icon = (e == null) ? "bot-stop" : e.icon;
-	    String key = icon + "/" + g.sz().x;
-	    if(!key.equals(texkey)) {
-		tex = new TexI(HudIcons.get(icon, Math.max(g.sz().x, 8)));
-		texkey = key;
-	    }
-	    g.image(tex, Coord.z);
-	}
-
-	public void use(MenuGrid.Interaction iact) {
-	    haven.bot.BotCatalog.Entry e = haven.bot.BotCatalog.byid(entry);
-	    if(e == null) {
-		haven.bot.BotManager.get(GameUI.this).log("That bot isn't on the bot bar any more (right-click the slot to clear it)");
-		return;
-	    }
-	    BotBar.run(GameUI.this, e);
-	}
-    }
+    /* MarioClient: our HUD, hotbar bots and keys (MarioHud), kept out of this file. */
+    public final boolean themedhud = Theme.on;
+    public final MarioHud mc = new MarioHud(this);
+    /** What hotbar slot i holds: the server's action, else a bot we put there. */
+    public BeltSlot beltat(int i) {return(mc.beltat(i));}
 
     /* XXX: Remove me */
     public BeltSlot mkbeltslot(int idx, ResData rdt) {
@@ -288,13 +222,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(slot != -1) {
 		if(ev.b == 1)
 		    act(slot, new MenuGrid.Interaction(1, ui.modflags()));
-		if(ev.b == 3) {
-		    /* A bot put here by us is cleared here; the rest by the server. */
-		    if((belt[slot] == null) && (beltat(slot) != null))
-			setbeltbot(slot, null);
-		    else
-			GameUI.this.wdgmsg("setbelt", slot, null);
-		}
+		if((ev.b == 3) && !mc.clearbot(slot))	/* MarioClient: our hotbar bots are cleared by us */
+		    GameUI.this.wdgmsg("setbelt", slot, null);
 		return(true);
 	    }
 	    return(super.mousedown(ev));
@@ -314,16 +243,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	public boolean dropthing(Coord c, Object thing) {
 	    int slot = beltslot(c);
 	    if(slot != -1) {
-		if(thing instanceof haven.bot.BotCatalog.Entry) {
-		    /* A bot dragged from the bot bar: kept by the client, in an
-		     * empty slot only (a game action there would hide it). */
-		    if(belt[slot] != null) {
-			haven.bot.BotManager.get(GameUI.this).log("That hotbar slot is in use; right-click it to clear it first");
-			return(true);
-		    }
-		    setbeltbot(slot, ((haven.bot.BotCatalog.Entry)thing).id);
+		if(mc.dropbot(slot, thing))	/* MarioClient: a bot from the bot bar */
 		    return(true);
-		}
 		if(thing instanceof MenuGrid.Pagina) {
 		    MenuGrid.Pagina pag = (MenuGrid.Pagina)thing;
 		    try {
@@ -399,7 +320,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	if(themedhud) {
 	    minimapc = Coord.z;
 	    menugridc = Coord.z;
-	    buildhud();
+	    mc.buildhud();
 	} else {
 	mapmenupanel.add(new MapMenu(), 0, 0);
 	blpanel.add(new Img(Resource.loadtex("gfx/hud/blframe")), 0, 0);
@@ -434,89 +355,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	haven.bot.BotManager.get(this); /* starts the bot scheduler */
     }
 
-    /* ---------------------------------------------------------------- */
-    /* MarioClient movable HUD (used when the UI theme is on)            */
-    /* ---------------------------------------------------------------- */
-
-    public final boolean themedhud = Theme.on;
-    public final List<HudModule> hudmods = new ArrayList<>();
-    private HudModule hmap, hmapbtn, hmenu, hmainbtn, hchar, hbuffs, hcal, hbelt, hfight, hchat, hbelt2, hbelt3, hbeltinv, hbots;
-    private Coord chatdefsz;
-    private Widget charbox;
-
-    private HudModule hudmod(String id, String title, boolean framed, double fx, double fy,
-			     java.util.function.Function<HudModule, Coord> defpos) {
-	HudModule m = add(new HudModule(id, title, framed, fx, fy));
-	m.defpos = defpos;
-	hudmods.add(m);
-	return(m);
-    }
-
-    private void buildhud() {
-	HudModule.editing = false;
-	int gap = UI.scale(4);
-	hmap = hudmod("minimap", "Minimap", true, 0, 1, m -> Coord.of(0, sz.y - m.sz.y))
-	    .resizable(UI.scale(Coord.of(100, 100)), UI.scale(Coord.of(700, 700)));
-	/* Map buttons stick to the minimap: slid along its edges, resized by button size. */
-	hmapbtn = hudmod("mapbuttons", "Map buttons", true, 0, 1, null).attach(hmap, HudModule.TOP, 0, UI.scale(2));
-	hmapbtn.rescalable(UI.scale(24), UI.scale(16), UI.scale(48), s -> hmapbtn.set(new MapBar(s)));
-	hmenu = hudmod("menugrid", "Action menu", true, 1, 1, m -> sz.sub(m.sz));
-	hmainbtn = hudmod("mainbuttons", "Main buttons", true, 1, 1, m -> nextto(m, hmenu, gap, true));
-	hmainbtn.set(new MainBar());
-	hchar = hudmod("character", "Character", false, 0, 0, m -> Coord.z);
-	charbox = new Widget(Coord.z);
-	portrait = charbox.add(Frame.with(new Avaview(Avaview.dasz, plid, "avacam"), false), UI.scale(10, 10));
-	charbox.add(new Button(portrait.sz.x, "Bots", () -> haven.bot.BotManager.get(this).openwindow()), portrait.c.x, portrait.c.y + portrait.sz.y + UI.scale(5));
-	charbox.pack();
-	hchar.set(charbox);
-	hbuffs = hudmod("buffs", "Buffs", false, 0, 0, m -> Coord.of(hchar.c.x + portrait.c.x + portrait.sz.x + UI.scale(4),
-								   hchar.c.y + Math.max(meterbottom, portrait.c.y) + UI.scale(3)));
-	buffs = hbuffs.set(new Bufflist());
-	hcal = hudmod("calendar", "Calendar", false, 0.5, 0, m -> Coord.of((sz.x - m.sz.x) / 2, 0));
-	hcal.set(new Cal());
-	hfight = hudmod("fight", "Combat", false, 1, 0, m -> Coord.of(sz.x - m.sz.x, 0));
-	hbelt = hudmod("belt", "Hotbar", false, 0.5, 1, m -> Coord.of(blpw + UI.scale(10), sz.y - m.sz.y - UI.scale(5)));
-	hbelt.set(beltwdg);
-	/* Extra hotbars, off until switched on in Edit HUD: by default to the
-	 * right of the main one, the third above the second. */
-	hbelt2 = hudmod("belt2", "Hotbar 2", false, 0.5, 1, m -> Coord.of(hbelt.c.x + hbelt.sz.x + gap, hbelt.c.y));
-	hbelt2.set(new ExtraBelt(2));
-	hbelt2.enable(Utils.getprefb("hud-belt2-on", false));
-	hbelt3 = hudmod("belt3", "Hotbar 3", false, 0.5, 1, m -> Coord.of(hbelt2.c.x, hbelt2.c.y - m.sz.y - gap));
-	hbelt3.set(new ExtraBelt(3));
-	hbelt3.enable(Utils.getprefb("hud-belt3-on", false));
-	/* The equipped belt's contents as one line of slots (owner), by default
-	 * just above the hotbar, left end. */
-	hbeltinv = hudmod("beltinv", "Belt", false, 0.5, 1, m -> Coord.of(hbelt.c.x, hbelt.c.y - m.sz.y - gap));
-	hbeltinv.set(new BeltLine());
-	/* The bot bar (owner; like Nurgling's): a column of category buttons at
-	 * the left edge, middle. */
-	hbots = hudmod("bots", "Bots", false, 0, 0.5, m -> Coord.of(0, (sz.y - m.sz.y) / 2)).vertdefault(true);
-	hbots.set(new BotBar());
-	/* Chat: by default just above the hotbar, right of the minimap. */
-	chatdefsz = Coord.of(UI.scale(480), UI.scale(Math.max(111, Utils.getprefi("chatsize", 111))));
-	hchat = hudmod("chat", "Chat", false, 0, 1, m -> Coord.of(hmap.c.x + hmap.sz.x + gap, hbelt.c.y - m.sz.y - gap))
-	    .resizable(UI.scale(Coord.of(250, 111)), UI.scale(Coord.of(1600, 1000)));
-	chat.resize(hchat.savedsize(chatdefsz));
-	hchat.set(chat);
-    }
-
-    /**
-     * Default spot for module m attached to module to: just above it
-     * (below if there is no room above), aligned to its left edge, or to
-     * its right edge if right is set.
+    /*
+     * MarioClient: our HUD, hotbar bots and keys live in MarioHud (gui.mc),
+     * so this file keeps only hook lines. Below: what it needs of GameUI's
+     * private parts.
      */
-    private static Coord nextto(HudModule m, HudModule to, int gap, boolean right) {
-	int x = right ? (to.c.x + to.sz.x - m.sz.x) : to.c.x;
-	int y = to.c.y - m.sz.y - gap;
-	if(y < 0)
-	    y = to.c.y + to.sz.y + gap;
-	return(Coord.of(x, y));
-    }
-
     private void setbelt(Belt nb) {
 	if(themedhud) {
-	    beltwdg = hbelt.set(nb);
+	    beltwdg = mc.hbelt.set(nb);
 	} else {
 	    beltwdg.destroy();
 	    beltwdg = add(nb);
@@ -524,271 +370,22 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	resize(sz);
     }
 
-    /** Enters/leaves HUD edit mode (drag modules around, resize the minimap). */
-    private HudEditWnd hudedit = null;
-    public void edithud(boolean on) {
-	if(!themedhud) {
-	    error("The movable HUD needs the MarioClient UI theme (Options > Interface settings).");
-	    return;
-	}
-	HudModule.editing = on;
-	if(on) {
-	    for(HudModule m : hudmods) {
-		if(!m.enabled)
-		    continue;
-		m.show();
-		m.raise();
-	    }
-	    if((hudedit == null) || (hudedit.parent == null))
-		hudedit = add(new HudEditWnd(), Utils.getprefc("wndc-hudedit", UI.scale(300, 120)));
-	    hudedit.raise();
-	} else if(hudedit != null) {
-	    Utils.setprefc("wndc-hudedit", hudedit.c);
-	    hudedit.reqdestroy();
-	    hudedit = null;
+    Window mcwnd(String which) {
+	switch(which) {
+	case "inv": return(invwnd);
+	case "equ": return(equwnd);
+	case "srch": return(srchwnd);
+	case "icon": return(iconwnd);
+	case "zerg": return(zerg);
+	default: return(null);
 	}
     }
-
-    public void resethud() {
-	for(HudModule m : hudmods)
-	    m.reset((m == hmap) ? UI.scale(new Coord(133, 133)) : (m == hchat) ? chatdefsz : null);
-    }
-
-    /**
-     * Themed HUD: the character's meters as one tight column against the
-     * portrait, each bar a little shorter than the one above. Other kinds of
-     * meter widgets follow below the column.
-     */
-    private static final int METERGAP = UI.scale(2), METERSTEP = UI.scale(12);
-    private void stackmeters() {
-	int x = portrait.c.x + portrait.sz.x + UI.scale(4), y = portrait.c.y, i = 0;
-	for(Widget m : meters) {
-	    if(m instanceof IMeter) {
-		m.resize(Coord.of(IMeter.tsz.x - (i++ * METERSTEP), IMeter.tsz.y));
-		m.c = Coord.of(x, y);
-		y += m.sz.y + METERGAP;
-	    }
-	}
-	for(Widget m : meters) {
-	    if(!(m instanceof IMeter)) {
-		m.c = Coord.of(x, y);
-		y += m.sz.y + METERGAP;
-	    }
-	}
-	meterbottom = y;
-	charbox.pack();
-	/* The column can grow (riding adds two bars) without the character box
-	 * changing size, so move the buffs below it explicitly. */
-	if(hbuffs != null)
-	    hbuffs.place();
-    }
-    private int meterbottom = 0;
-
-    /** Switches extra hotbar n (2 or 3) on or off, and remembers it. */
-    private void setxbelt(int n, boolean on) {
-	HudModule m = (n == 2) ? hbelt2 : hbelt3;
-	if(m == null)
-	    return;
-	m.enable(on);
-	if(on)
-	    m.raise();
-	Utils.setprefb("hud-belt" + n + "-on", on);
-    }
-
-    private class HudEditWnd extends Window {
-	HudEditWnd() {
-	    super(Coord.z, "Edit HUD", true);
-	    Widget prev = add(new Label("Drag HUD pieces to move them; they snap to screen edges."), 0, 0);
-	    prev = add(new Label("Drag the bottom-right corner of the minimap, chat or map buttons to resize them."), prev.pos("bl").adds(0, 2));
-	    prev = add(new Label("Right-click the main buttons or the hotbar to turn them vertical or back."), prev.pos("bl").adds(0, 2));
-	    prev = add(new Label("Map buttons stay on the minimap's edges: drag them along or around a corner."), prev.pos("bl").adds(0, 2));
-	    prev = add(new Label("Positions adapt to any screen size."), prev.pos("bl").adds(0, 2));
-	    for(int n = 2; n <= 3; n++) {
-		final int bn = n;
-		HudModule m = (n == 2) ? hbelt2 : hbelt3;
-		CheckBox cb = new CheckBox(String.format("Show hotbar %d (%s+1 to 0, scroll it to change page)", n, (n == 2) ? "Shift" : "Ctrl"));
-		cb.a = (m != null) && m.enabled;
-		cb.changed(on -> setxbelt(bn, on));
-		prev = add(cb, prev.pos("bl").adds(0, (n == 2) ? 8 : 2));
-	    }
-	    Widget r = add(new Button(UI.scale(120), "Reset all", () -> resethud()), prev.pos("bl").adds(0, 10));
-	    add(new Button(UI.scale(120), "Done", () -> edithud(false)), r.pos("ur").adds(UI.scale(10), 0));
-	    pack();
-	}
-	public void wdgmsg(Widget sender, String msg, Object... args) {
-	    if((sender == this) && (msg == "close")) {
-		edithud(false);
-		return;
-	    }
-	    super.wdgmsg(sender, msg, args);
-	}
-    }
-
-    /** Square steel button images (s pixels) showing one of our own HudIcons. */
-    private static BufferedImage[] iconbtns(String name, int s) {
-	int margin = Math.max(UI.scale(4), s / 6);
-	TexI ic = new TexI(HudIcons.get(name, s - margin));
-	return(squarebtns(new TexI[] {ic, ic, ic, ic}, s, margin));
-    }
-    private static BufferedImage[] mainbtns(String name) {return(iconbtns(name, UI.scale(30)));}
-
-    /**
-     * Square steel button images with an icon fitted inside: states are
-     * {up, down/on, hover, hover-on}. icons are the icon images per state.
-     */
-    private static BufferedImage[] squarebtns(TexI[] icons) {
-	return(squarebtns(icons, UI.scale(30), UI.scale(6)));
-    }
-
-    private static BufferedImage[] squarebtns(TexI[] icons, int s, int margin) {
-	int in = s - margin;
-	BufferedImage[] ret = new BufferedImage[icons.length];
-	for(int i = 0; i < icons.length; i++) {
-	    boolean on = (i == 1) || (i == 3), hov = (i >= 2);
-	    BufferedImage plate = on ?
-		Theme.plate(s, s, hov ? Theme.CTRLHI : Theme.CTRL, Theme.CTRLDN, Color.WHITE) :
-		Theme.plate(s, s, hov ? Theme.CTRLHI : Theme.CTRL, Theme.CTRLLO, hov ? Theme.EDGEHI : Theme.EDGE);
-	    java.awt.Graphics2D g = plate.createGraphics();
-	    g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-	    g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
-	    BufferedImage ic = icons[i].back;
-	    double sc = Math.min((double)in / ic.getWidth(), (double)in / ic.getHeight());
-	    int w = (int)Math.round(ic.getWidth() * sc), h = (int)Math.round(ic.getHeight() * sc);
-	    int o = on ? 1 : 0;
-	    g.drawImage(ic, (s - w) / 2 + o, (s - h) / 2 + o, w, h, null);
-	    g.dispose();
-	    ret[i] = plate;
-	}
-	return(ret);
-    }
-
-    public static class HudCheck extends ICheckBox {
-	private HudCheck(BufferedImage[] t, KeyBinding gkey, String tooltip) {
-	    super(new TexI(t[0]), new TexI(t[1]), new TexI(t[2]), new TexI(t[3]));
-	    if(gkey != null)
-		setgkey(gkey);
-	    settip(tooltip);
-	}
-    }
-
-    /** A straight row (or, turned, column) of HUD buttons. */
-    public static class HudRow extends Widget implements HudModule.Orientable {
-	private boolean vertical = false;
-	public HudRow() {super(Coord.z);}
-	public <T extends Widget> T push(T w) {
-	    add(w);
-	    relayout();
-	    return(w);
-	}
-	public void vertical(boolean v) {
-	    vertical = v;
-	    relayout();
-	}
-	private void relayout() {
-	    int gap = UI.scale(3), across = 0, at = 0;
-	    for(Widget ch = child; ch != null; ch = ch.next)
-		across = Math.max(across, vertical ? ch.sz.x : ch.sz.y);
-	    for(Widget ch = child; ch != null; ch = ch.next) {
-		if(vertical) {
-		    ch.c = Coord.of((across - ch.sz.x) / 2, at);
-		    at += ch.sz.y + gap;
-		} else {
-		    ch.c = Coord.of(at, (across - ch.sz.y) / 2);
-		    at += ch.sz.x + gap;
-		}
-	    }
-	    pack();
-	}
-    }
-
-    public class MainBar extends HudRow {
-	public MainBar() {
-	    push(new HudCheck(mainbtns("inventory"), kb_inv, "Inventory")).state(() -> wndstate(invwnd)).click(() -> togglewnd(invwnd));
-	    push(new HudCheck(mainbtns("equipment"), kb_equ, "Equipment")).state(() -> wndstate(equwnd)).click(() -> togglewnd(equwnd));
-	    push(new HudCheck(mainbtns("character"), kb_chr, "Character Sheet")).state(() -> wndstate(chrwdg)).click(() -> togglewnd(chrwdg));
-	    push(new HudCheck(mainbtns("kin"), kb_bud, "Kith & Kin")).state(() -> wndstate(zerg)).click(() -> togglewnd(zerg));
-	    push(new HudCheck(mainbtns("options"), kb_opt, "Options")).state(() -> wndstate(opts)).click(() -> togglewnd(opts));
-	    BufferedImage[] s = mainbtns("search");
-	    IButton srch = push(new IButton(s[0], s[1], s[2]) {
-		    public void click() {
-			if(srchwnd == null)
-			    return;
-			if(srchwnd.visible() && !srchwnd.hasfocus)
-			    this.setfocus(srchwnd);
-			else
-			    togglewnd(srchwnd);
-		    }
-		});
-	    srch.setgkey(kb_srch);
-	    srch.settip("Search actions...");
-	    /* Chat toggle, moved here from the stock hotbar artwork. Ctrl+C is
-	     * handled in GameUI.keydown, so no key binding here. */
-	    push(new HudCheck(mainbtns("chat"), null, "Chat (Ctrl+C)"))
-		.state(() -> chat.targetshow)
-		.click(() -> {
-			if(chat.targetshow) {
-			    chat.sshow(false);
-			} else {
-			    chat.sshow(true);
-			    setfocus(chat);
-			}
-			Utils.setprefb("chatvis", chat.targetshow);
-		    });
-	}
-    }
-
-    /* Map overlays switched on from the map buttons; kept here so the
-     * buttons can be rebuilt (resized) without losing their state. */
-    private final Set<String> mapbarol = new HashSet<>();
-
-    public class MapBar extends HudRow {
-	private void toggleol(String tag) {
-	    boolean a = !mapbarol.contains(tag);
-	    if(a)
-		mapbarol.add(tag);
-	    else
-		mapbarol.remove(tag);
-	    if(map != null) {
-		if(a)
-		    map.enol(tag);
-		else
-		    map.disol(tag);
-	    }
-	}
-
-	private HudCheck olbtn(String icon, int bsz, KeyBinding key, String tip, String tag) {
-	    HudCheck b = new HudCheck(iconbtns(icon, bsz), key, tip);
-	    b.state(() -> mapbarol.contains(tag)).click(() -> toggleol(tag));
-	    return(b);
-	}
-
-	public MapBar(int bsz) {
-	    push(olbtn("claim", bsz, kb_claim, "Display personal claims", "cplot"));
-	    push(olbtn("village", bsz, kb_vil, "Display village claims", "vlg"));
-	    push(olbtn("realm", bsz, kb_rlm, "Display provinces", "prov"));
-	    push(new HudCheck(iconbtns("map", bsz), kb_map, "Map")).state(() -> wndstate(mapfile)).click(() -> {
-		    togglewnd(mapfile);
-		    if(mapfile != null)
-			Utils.setprefb("wndvis-map", mapfile.visible());
-		});
-	    push(new HudCheck(iconbtns("icons", bsz), kb_ico, "Icon settings")).state(() -> wndstate(iconwnd)).click(() -> {
-		    if(iconconf == null)
-			return;
-		    if(iconwnd == null) {
-			iconwnd = new GobIcon.SettingsWindow(iconconf).reqclose(() -> {
-			    if(iconwnd != null)
-				iconwnd.reqdestroy();
-			    iconwnd = null;
-			});
-			fitwdg(GameUI.this.add(iconwnd, Utils.getprefc("wndc-icon", new Coord(200, 200))));
-		    } else {
-			iconwnd.reqclose();
-		    }
-		});
-	}
-    }
-
-    public static final KeyBinding kb_hudedit = KeyBinding.get("hud-edit", KeyMatch.forcode(KeyEvent.VK_H, KeyMatch.C | KeyMatch.S));
+    void mcseticonwnd(Window w) {iconwnd = w;}
+    boolean mcwndstate(Window w) {return(wndstate(w));}
+    void mctogglewnd(Window w) {togglewnd(w);}
+    void mcfitwdg(Widget w) {fitwdg(w);}
+    List<Widget> mcmeters() {return(meters);}
+    static int mcblpw() {return(blpw);}
 
     public static final KeyBinding kb_srch = KeyBinding.get("scm-srch", KeyMatch.forchar('Z', KeyMatch.C));
     private void menubuttons(Widget bg) {
@@ -1417,7 +1014,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		    throw(new RuntimeException("failed to load mapfile", e));
 		}
 		if(themedhud) {
-		    mmap = hmap.set(new CornerMap(hmap.savedsize(UI.scale(new Coord(133, 133))), file));
+		    mmap = mc.hmap.set(new CornerMap(mc.hmap.savedsize(UI.scale(new Coord(133, 133))), file));
 		} else {
 		    mmap = blpanel.add(new CornerMap(UI.scale(new Coord(133, 133)), file), minimapc);
 		    mmap.lower();
@@ -1431,11 +1028,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		add(mapfile, Utils.getprefc("wndc-map", new Coord(50, 50)));
 	    }
 	} else if(place == "menu") {
-	    menu = (MenuGrid)(themedhud ? hmenu.set(child) : brpanel.add(child, menugridc));
+	    menu = (MenuGrid)(themedhud ? mc.hmenu.set(child) : brpanel.add(child, menugridc));
 	    fitwdg(srchwnd = GameUI.this.add(new MenuSearch.Main(menu), Utils.getprefc("wndc-srch", UI.scale(200, 200))));
 	    srchwnd.reqclose(srchwnd::hide).hide();
 	} else if(place == "fight") {
-	    fv = themedhud ? hfight.set((Fightview)child) : urpanel.add((Fightview)child, 0, 0);
+	    fv = themedhud ? mc.hfight.set((Fightview)child) : urpanel.add((Fightview)child, 0, 0);
 	} else if(place == "fsess") {
 	    add(child, Coord.z);
 	} else if(place == "inv") {
@@ -1503,13 +1100,13 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    int x = (meters.size() % 3) * (IMeter.fsz.x + UI.scale(5));
 	    int y = (meters.size() / 3) * (IMeter.fsz.y + UI.scale(2));
 	    if(themedhud) {
-		charbox.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
+		mc.charbox.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
 	    } else {
 		ulpanel.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
 	    }
 	    meters.add(child);
 	    if(themedhud)
-		stackmeters();
+		mc.stackmeters();
 	} else if(place == "buff") {
 	    buffs.addchild(child);
 	} else if(place == "qq") {
@@ -1643,7 +1240,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    chrwdg = null;
 	}
 	if(meters.remove(w) && themedhud)
-	    stackmeters();
+	    mc.stackmeters();
     }
 
     public static class Progress extends Widget {
@@ -1685,19 +1282,17 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	if(!themedhud)
 	    beltwdg.c = new Coord(chat.c.x, Math.min(chat.c.y - beltwdg.sz.y, sz.y - beltwdg.sz.y));
 	super.draw(g);
-	int by = sz.y, bx = blpw + UI.scale(10);
+	int by = sz.y;
+	if(chat.visible())
+	    by = Math.min(by, chat.c.y);
+	if(beltwdg.visible())
+	    by = Math.min(by, beltwdg.c.y);
+	/* MarioClient: with the movable HUD, by the chat module, wherever it is. */
+	int bx = blpw + UI.scale(10);
 	if(themedhud) {
-	    /* Console line and messages go just above the chat, wherever it is
-	     * (below it when it sits at the top of the screen). */
-	    if(chat.visible() && hchat.visible()) {
-		bx = hchat.c.x + UI.scale(10);
-		by = (hchat.c.y > UI.scale(60)) ? hchat.c.y : (hchat.c.y + hchat.sz.y + UI.scale(25));
-	    }
-	} else {
-	    if(chat.visible())
-		by = Math.min(by, chat.c.y);
-	    if(beltwdg.visible())
-		by = Math.min(by, beltwdg.c.y);
+	    Coord mp = mc.msgpos();
+	    bx = (mp == null) ? bx : mp.x;
+	    by = (mp == null) ? sz.y : mp.y;
 	}
 	if(cmdline != null) {
 	    drawcmd(g, new Coord(bx, by -= UI.scale(20)));
@@ -1873,7 +1468,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(args.length < 2) {
 		belt[slot] = null;
 	    } else {
-		setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
+		mc.setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
 		Indir<Resource> res = ui.sess.getresv(args[1]);
 		Message sdt = Message.nil;
 		if(args.length > 2)
@@ -1888,7 +1483,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(args.length < 2) {
 		belt[slot] = null;
 	    } else {
-		setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
+		mc.setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
 		switch((String)args[1]) {
 		case "p": {
 		    Object id = args[2];
@@ -2082,38 +1677,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     public static final KeyBinding kb_hide = KeyBinding.get("ui-toggle", KeyMatch.nil);
     public static final KeyBinding kb_logout = KeyBinding.get("logout", KeyMatch.nil);
     public static final KeyBinding kb_switchchr = KeyBinding.get("logout-cs", KeyMatch.nil);
-    public static final KeyBinding kb_bot = KeyBinding.get("bot-menu", KeyMatch.forcode(KeyEvent.VK_B, KeyMatch.C | KeyMatch.S));
-    /* MarioClient display toggles (see GobView). */
-    public static final KeyBinding kb_night = KeyBinding.get("mc-night", KeyMatch.forcode(KeyEvent.VK_N, KeyMatch.C | KeyMatch.S));
-    public static final KeyBinding kb_boxes = KeyBinding.get("mc-boxes", KeyMatch.forcode(KeyEvent.VK_X, KeyMatch.C | KeyMatch.S));
-    public static final KeyBinding kb_hideobj = KeyBinding.get("mc-hide", KeyMatch.forcode(KeyEvent.VK_V, KeyMatch.C | KeyMatch.S));
-
-    /** Opens the Options window on its Custom settings page (night vision, boxes, hiding). */
-    public void viewwindow() {
-	if(opts != null)
-	    opts.showcustom();
-    }
     public boolean globtype(GlobKeyEvent ev) {
 	if(ev.c == ':') {
 	    entercmd();
 	    return(true);
-	} else if(kb_bot.key().match(ev)) {
-	    haven.bot.BotManager.get(this).openwindow();
-	    return(true);
-	} else if(kb_hudedit.key().match(ev)) {
-	    edithud(!HudModule.editing);
-	    return(true);
-	} else if(kb_night.key().match(ev)) {
-	    GobView.setnight(!GobView.night);
-	    ui.msg("Night vision " + (GobView.night ? "on" : "off"));
-	    return(true);
-	} else if(kb_boxes.key().match(ev)) {
-	    GobView.setboxes(!GobView.boxes);
-	    ui.msg("Object boxes " + (GobView.boxes ? "shown" : "hidden"));
-	    return(true);
-	} else if(kb_hideobj.key().match(ev)) {
-	    GobView.sethide(!GobView.hide);
-	    ui.msg("Hiding objects " + (GobView.hide ? "on" : "off"));
+	} else if(mc.globtype(ev)) {	/* MarioClient: bot menu, Edit HUD, display toggles */
 	    return(true);
 	} else if(kb_shoot.key().match(ev) && (Screenshooter.screenurl.get() != null)) {
 	    Screenshooter.take(this, Screenshooter.screenurl.get());
@@ -2150,10 +1718,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     private int uimode = 1;
     public void toggleui(int mode) {
 	Hidepanel[] panels = {blpanel, brpanel, ulpanel, umpanel, urpanel, menupanel, mapmenupanel};
-	if(themedhud) {
-	    for(HudModule m : hudmods)
-		m.hudshow(mode != 2);
-	}
+	if(themedhud)
+	    mc.hudshow(mode != 2);
 	switch(uimode = mode) {
 	case 0:
 	    for(Hidepanel p : panels)
@@ -2306,8 +1872,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     
     private static final Tex nkeybg = Resource.loadtex("gfx/hud/hb-main");
     /* Themed number-key hotbar: ten slots in a plain steel box. */
-    private static final int TBELTM = Theme.BORDER + UI.scale(8);
-    private static Coord tbeltsz() {
+    static final int TBELTM = Theme.BORDER + UI.scale(8);
+    static Coord tbeltsz() {
 	return(Coord.of(UI.scale((36 * 9) + 10) + invsq.sz().x + (TBELTM * 2), invsq.sz().y + (TBELTM * 2)));
     }
     public class NKeyBelt extends Belt {
@@ -2389,7 +1955,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if((ev.code < KeyEvent.VK_0) || (ev.code > KeyEvent.VK_9))
 		return(super.globtype(ev));
 	    /* Leave Shift/Ctrl+number to the extra hotbars while they are on. */
-	    if((((ev.mods & KeyMatch.S) != 0) && xbelton(2)) || (((ev.mods & KeyMatch.C) != 0) && xbelton(3)))
+	    if((((ev.mods & KeyMatch.S) != 0) && mc.xbelton(2)) || (((ev.mods & KeyMatch.C) != 0) && mc.xbelton(3)))
 		return(super.globtype(ev));
 	    int i = Utils.floormod(ev.code - KeyEvent.VK_0 - 1, 10);
 	    boolean M = (ev.mods & KeyMatch.M) != 0;
@@ -2399,99 +1965,6 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		keyact(i + (curbelt * 12));
 	    }
 	    return(true);
-	}
-    }
-
-    /*
-     * MarioClient: up to two extra number hotbars (themed HUD). Each shows
-     * its own page of the same 144 server-side belt slots the main bar
-     * uses (12 pages of 12), so skills and items are dragged onto them,
-     * used and cleared exactly like on the main bar. Bar 2 answers to
-     * Shift+1..0 and bar 3 to Ctrl+1..0 by default (rebindable as
-     * "belt2/N" and "belt3/N"); the mouse wheel over a bar changes its page.
-     */
-    public static final KeyBinding[][] kb_xbelt = new KeyBinding[2][10];
-    static {
-	for(int b = 0; b < 2; b++) {
-	    for(int i = 0; i < 10; i++) {
-		int code = KeyEvent.VK_0 + ((i + 1) % 10);
-		kb_xbelt[b][i] = KeyBinding.get("belt" + (b + 2) + "/" + i, KeyMatch.forcode(code, (b == 0) ? KeyMatch.S : KeyMatch.C));
-	    }
-	}
-    }
-
-    /** Is extra hotbar n (2 or 3) switched on? */
-    private boolean xbelton(int n) {
-	HudModule m = (n == 2) ? hbelt2 : hbelt3;
-	return((m != null) && m.enabled);
-    }
-
-    public class ExtraBelt extends Belt {
-	public final int n;
-	public int page;
-
-	public ExtraBelt(int n) {
-	    super(tbeltsz());
-	    this.n = n;
-	    this.page = Utils.clip(Utils.getprefi("belt" + n + "-page", n - 1), 0, 11);
-	}
-
-	private Coord beltc(int i) {
-	    int a = TBELTM + UI.scale((36 * i) + (10 * (i / 5)));
-	    return(vertical ? Coord.of(TBELTM, a) : Coord.of(a, TBELTM));
-	}
-
-	public int beltslot(Coord c) {
-	    for(int i = 0; i < 10; i++) {
-		if(c.isect(beltc(i), invsq.sz()))
-		    return(i + (page * 12));
-	    }
-	    return(-1);
-	}
-
-	public void draw(GOut g) {
-	    Theme.panel(g, Coord.z, sz, Theme.BODY);
-	    for(int i = 0; i < 10; i++) {
-		int slot = i + (page * 12);
-		Coord c = beltc(i);
-		g.image(invsq, c);
-		try {
-		    if(beltat(slot) != null)
-			beltat(slot).draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
-		} catch(Loading e) {}
-		g.chcolor(Theme.TEXTDIM);
-		FastText.aprintf(g, c.add(invsq.sz().sub(UI.scale(2), 0)), 1, 1, "%d", (i + 1) % 10);
-		g.chcolor();
-	    }
-	    /* Page number in the top-left corner of the frame. */
-	    g.chcolor(Theme.TEXT);
-	    FastText.aprintf(g, Coord.of(Theme.BORDER + UI.scale(1), Theme.BORDER), 0, 0, "%d", page + 1);
-	    g.chcolor();
-	    super.draw(g);
-	}
-
-	public boolean mousewheel(MouseWheelEvent ev) {
-	    page = Utils.clip(page + ev.a, 0, 11);
-	    Utils.setprefi("belt" + n + "-page", page);
-	    return(true);
-	}
-
-	public Object tooltip(Coord c, Widget prev) {
-	    return(String.format("Hotbar %d, page %d. Scroll to change page. Keys: %s+1 to 0.",
-				 n, page + 1, (n == 2) ? "Shift" : "Ctrl"));
-	}
-
-	public boolean globtype(GlobKeyEvent ev) {
-	    if(xbelton(n)) {
-		KeyBinding[] keys = kb_xbelt[n - 2];
-		for(int i = 0; i < keys.length; i++) {
-		    if(keys[i].key().match(ev)) {
-			keyact(i + (page * 12));
-			return(true);
-		    }
-		}
-	    }
-	    return(super.globtype(ev));
 	}
     }
     
@@ -2523,16 +1996,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		resize(sz);
 	    }
 	});
-	cmdmap.put("view", (cons, args) -> viewwindow());
-	cmdmap.put("hud", (cons, args) -> {
-	    if((args.length > 1) && args[1].equals("reset"))
-		resethud();
-	    else
-		edithud(!HudModule.editing);
-	});
-	cmdmap.put("bot", (cons, args) -> {
-	    haven.bot.BotManager.get(this).console(args);
-	});
+	mc.commands(cmdmap);	/* MarioClient: :view, :hud, :bot */
 	cmdmap.put("chrmap", (cons, args) -> {
 	    Utils.setpref("mapfile/" + GameUI.this.chrid, args[1]);
 	});

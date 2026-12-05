@@ -76,14 +76,14 @@ public class BotWindow extends Window {
 	y += UI.scale(30);
 
 	add(new Button(UI.scale(160), "Areas...", mgr::openareas), 0, y);
-	add(new Button(UI.scale(160), "Edit HUD", () -> mgr.gui.edithud(true)), UI.scale(170), y);
+	add(new Button(UI.scale(160), "Edit HUD", () -> mgr.gui.mc.edithud(true)), UI.scale(170), y);
 	y += UI.scale(28);
 	add(new Button(UI.scale(160), "Empty inventory", () -> mgr.startjob("deposit mode=bulk")), 0, y)
 	    .settip("Take every item to the area set up for it (Areas > Put), fast. Job: deposit mode=bulk");
 	add(new Button(UI.scale(160), "Empty (by quality)", () -> mgr.startjob("deposit mode=quality")), UI.scale(170), y)
 	    .settip("Same, but lowest quality first and exact counts, so the best are what's left over. Job: deposit mode=quality");
 	y += UI.scale(28);
-	add(new Button(UI.scale(160), "Display...", mgr.gui::viewwindow), 0, y)
+	add(new Button(UI.scale(160), "Display...", mgr.gui.mc::viewwindow), 0, y)
 	    .settip("Options > Custom settings: night vision, object boxes, hiding houses and walls (also :view)");
 	add(new Button(UI.scale(160), "Scenarios...", () -> ScenarioWindow.open(mgr)), UI.scale(170), y)
 	    .settip("Create and run scenarios: lists of bot steps run in order");
