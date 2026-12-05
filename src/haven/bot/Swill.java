@@ -28,6 +28,37 @@ public class Swill {
     /** A full trough's sprite-data number (Nurgling). */
     public static final long TROUGHFULL = GameFacts.i("mark.trough.full");
 
+    /**
+     * Is g (a trough, a compost bin) full by its look? The learned looks
+     * (owner, 2026-12-05: feed uses the learning method), once its kind's
+     * full, partly full and empty looks are confirmed (FullLooks); until
+     * then the set state number setfull (the game facts), which is what a
+     * bot carrying a trough has to go by, as it can't open a window then.
+     */
+    public static boolean fullbylook(Gob g, long setfull) {
+	String res = BotContext.resname(g);
+	if((res != null) && FullLooks.calibrated(res))
+	    return(FullLooks.looksfull(res, BotContext.marker(g)));
+	return(BotContext.marker(g) == setfull);
+    }
+
+    public static boolean troughfull(Gob g) {
+	return(fullbylook(g, TROUGHFULL));
+    }
+
+    /** One sighting for the learned looks: g looked like mk while holding this share (0-1) of what it can. */
+    public static void learnlevel(Gob g, long mk, double share) {
+	String res = BotContext.resname(g);
+	if((res == null) || (mk < 0) || (share < 0))
+	    return;
+	if(share >= 0.999)
+	    FullLooks.learnfull(res, mk);
+	else if(share <= 0.001)
+	    FullLooks.learnempty(res, mk);
+	else
+	    FullLooks.learnpart(res, mk);
+    }
+
     /** What a cistern holds, read from its window. */
     public static class Cistern {
 	public final Gob g;
@@ -105,7 +136,7 @@ public class Swill {
 	    if(w == null)
 		break;
 	    String kind = BotContext.itemname(w);
-	    if(BotContext.marker(trough) == TROUGHFULL) {
+	    if(troughfull(trough)) {
 		ctx.note("The trough is full: emptying it into a cistern");
 		trough = empty(ctx, sa, tiles, trough);
 		continue;
@@ -254,12 +285,16 @@ public class Swill {
 
     /** The trough's {litres, quality} from its window, or null if it won't open. */
     public static double[] readtrough(BotContext ctx, Gob trough) {
+	long mk = BotContext.marker(trough);
 	Window w = openwnd(ctx, trough, TROUGHWND);
 	if(w == null)
 	    return(null);
 	double[] lq = readcistern(ctx.texts(w));
 	if(lq[1] < 0)
 	    lq[1] = ctx.quality(w);
+	/* What it holds and how it looks, for the learned looks (unless its look changed meanwhile). */
+	if(mk == BotContext.marker(trough))
+	    learnlevel(trough, mk, Math.min(1, lq[0] / (TROUGHFULL_L - 0.5)));
 	ctx.closewindow(w);
 	ctx.sleep(300);
 	return(lq);

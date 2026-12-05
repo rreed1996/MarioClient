@@ -242,10 +242,10 @@ public class FeedBot extends Bot {
 	    if(!ctx.gobs(BotContext.inarea(t).and(BotContext.named(COOP))).isEmpty())
 		coopareas.add(a.id);
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(Swill.TROUGH)).and(x -> (x.id != troughid) && !full.contains(x.id)))) {
-		/* Owner: marker 7 = a full trough; no need to open it. */
-		if(BotContext.marker(g) == Swill.TROUGHFULL) {
+		/* Full by its look (learned; the set number 7 until the looks are confirmed): no need to open it. */
+		if(Swill.troughfull(g)) {
 		    full.add(g.id);
-		    ctx.note("Trough at %s in %s: full (marker 7)", g.rc, a.name);
+		    ctx.note("Trough at %s in %s: full by its look (marker %d)", g.rc, a.name, BotContext.marker(g));
 		    continue;
 		}
 		double[] lq = Swill.readtrough(ctx, g);
@@ -323,12 +323,13 @@ public class FeedBot extends Bot {
 	    ctx.check();
 	    Area t = ctx.arrive(a);
 	    for(Gob g : ctx.gobs(BotContext.inarea(t).and(BotContext.named(BIN)).and(x -> !full.contains(x.id)))) {
-		/* Owner: marker 31 = a full compost bin; no need to open it. */
-		if(BotContext.marker(g) == BINFULL) {
+		/* Full by its look (learned; the set number 31 until the looks are confirmed): no need to open it. */
+		if(Swill.fullbylook(g, BINFULL)) {
 		    full.add(g.id);
-		    ctx.note("Compost bin at %s: full (marker 31)", g.rc);
+		    ctx.note("Compost bin at %s: full by its look (marker %d)", g.rc, BotContext.marker(g));
 		    continue;
 		}
+		long mk = BotContext.marker(g);
 		Window w = Swill.openwnd(ctx, g, BINWND);
 		if(w == null) {
 		    ctx.log("Feed: the compost bin at %s didn't open", g.rc);
@@ -338,6 +339,8 @@ public class FeedBot extends Bot {
 		double f = fill(ctx, w);
 		ctx.closewindow(w);
 		ctx.sleep(300);
+		if(mk == BotContext.marker(g))
+		    Swill.learnlevel(g, mk, f);
 		ctx.note("Compost bin at %s: %.0f%% full", g.rc, f * 100);
 		if((f >= 0) && (f < 0.99))
 		    ret.add(new Target(a.id, g.id, g.rc, 1));
@@ -718,7 +721,7 @@ public class FeedBot extends Bot {
 		 * and pour again, twice; still not: read it again next round.
 		 */
 		for(int tries = 0; tries < 2; tries++) {
-		    if(ctx.waitfor(() -> BotContext.marker(g) == Swill.TROUGHFULL, 2000))
+		    if(ctx.waitfor(() -> Swill.troughfull(g), 2000))
 			break;
 		    Gob ct0 = trough(ctx);
 		    if((ct0 == null) || (BotContext.marker(ct0) == 0))
@@ -731,13 +734,13 @@ public class FeedBot extends Bot {
 		}
 		Gob ct = trough(ctx);
 		boolean empty = (ct != null) && (BotContext.marker(ct) == 0);
-		if(BotContext.marker(g) == Swill.TROUGHFULL) {
+		if(Swill.troughfull(g)) {
 		    double x = Math.min(carried, t.need);
 		    carried = empty ? 0 : Math.max(carried - x, 1);
 		    t.need = 0;
 		    full.add(t.id);
 		    fedtroughs++;
-		    ctx.note("Poured into the trough at %s; it reads full (marker %d)", g.rc, Swill.TROUGHFULL);
+		    ctx.note("Poured into the trough at %s; it looks full (marker %d)", g.rc, BotContext.marker(g));
 		} else if(empty) {
 		    carried = 0;
 		    if(t.need <= 0.5)
