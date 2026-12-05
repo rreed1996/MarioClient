@@ -23,7 +23,7 @@ public class InvSort {
     private static class It {
 	final WItem w;
 	final Coord pos;
-	final String name, key;
+	final String name, kind, key;
 	final double q;
 	final int units;
 
@@ -31,9 +31,10 @@ public class InvSort {
 	    this.w = w;
 	    this.pos = w.c.sub(1, 1).div(Inventory.sqsz);
 	    this.name = name(w);
+	    this.kind = kind(w);
 	    this.q = BotContext.q(w);
 	    this.units = BotContext.units(w);
-	    this.key = name + "|" + Math.round(q * 10) + "|" + units;
+	    this.key = kind + "|" + Math.round(q * 10) + "|" + units;
 	}
     }
 
@@ -45,8 +46,19 @@ public class InvSort {
 	return(w.item.resource().name);
     }
 
+    /**
+     * What kind of item w is, for grouping: the resource of the item (of the
+     * items inside, for a stack). Not the tooltip name: a seed pile's says
+     * its amount ("18 seeds of Lettuce"), so piles of one seed sorted by
+     * their amounts and never grouped (seen in the swill run, 2026-12-05).
+     * Throws Loading until known.
+     */
+    public static String kind(WItem w) {
+	return(BotContext.single(w).resource().name);
+    }
+
     private static final Comparator<It> order = (a, b) -> {
-	int c = a.name.compareToIgnoreCase(b.name);
+	int c = a.kind.compareToIgnoreCase(b.kind);
 	if(c != 0)
 	    return(c);
 	c = Double.compare(b.q, a.q);

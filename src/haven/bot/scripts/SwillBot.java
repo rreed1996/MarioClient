@@ -555,7 +555,7 @@ public class SwillBot extends Bot {
 		continue;
 	    String nm;
 	    try {
-		nm = InvSort.name(w);
+		nm = InvSort.kind(w);	/* not the tooltip name: it carries the amount */
 	    } catch(Loading l) {
 		continue;
 	    }

@@ -180,7 +180,7 @@ public class SelfTestBot extends Bot {
 		    ret.clear();
 		    synchronized(ctx.ui) {
 			for(WItem w : ctx.items(inv))
-			    ret.merge(InvSort.name(w), BotContext.units(w), Integer::sum);
+			    ret.merge(InvSort.kind(w), BotContext.units(w), Integer::sum);
 		    }
 		    return(true);
 		}, 5000))
@@ -386,10 +386,10 @@ public class SelfTestBot extends Bot {
 	    if(!square(singles.get(i)).equals(squares.get(i)))
 		return("a gap: square " + (squares.get(i).x + 1) + "," + (squares.get(i).y + 1) + " is empty but later ones are not");
 	}
-	/* ...by name, then best quality first. */
+	/* ...by kind (resource, not the tooltip name, which carries a pile's amount), then best quality first. */
 	for(int i = 1; i < singles.size(); i++) {
 	    WItem a = singles.get(i - 1), b = singles.get(i);
-	    String na = InvSort.name(a), nb = InvSort.name(b);
+	    String na = InvSort.kind(a), nb = InvSort.kind(b);
 	    int c = na.compareToIgnoreCase(nb);
 	    if(c > 0)
 		return(na + " comes before " + nb);
