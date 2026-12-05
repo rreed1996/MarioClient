@@ -376,3 +376,6 @@ Custom settings > Bots > "Learn them from what I open" (on by default). What it 
 - [ ] After the next game start on this PC, the 11 removed route records stay gone (they don't come back from the shared setup), also after the other computer has started the game once.
 - [ ] Going through a recorded door still works (house, cellar, stairs): no "did not lead where the recorded route says" for the good routes.
 - [ ] If route records arrive from another computer, the bot log and Discord say "N route record(s) from another computer were added".
+
+## Zoom buttons (2026-12-05)
+- [ ] Custom settings > Controls > "Zoom buttons on screen": a "+" and a "-" appear at the right edge; a click on "-" zooms out a step, "+" zooms in; holding one keeps zooming; works over Remote Desktop. Edit HUD moves them (right-click there turns them sideways); the place and the switch are kept after a restart; unticking removes them.

@@ -270,6 +270,9 @@ public class CustomSettings extends Widget {
     }
 
     private void controls(Page p) {
+	p.check("Zoom buttons on screen (+ and -)", MarioHud.zoombtns(), on -> MarioHud.setzoombtns(gui(), on), 0);
+	p.note("For zooming without a mouse wheel (Remote Desktop); hold one to keep", ind);
+	p.note("zooming. Move them with Edit HUD.", ind);
 	p.check("Invert mouse wheel", UI.wheelinv,
 		v -> {UI.wheelinv = v; Utils.setprefb("mc-wheelinv", v);}, 0);
 	p.note("Zoom, scrolling lists, hotbar pages.", ind);

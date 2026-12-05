@@ -180,6 +180,11 @@ public class MarioHud {
 	 * just above the hotbar, left end. */
 	hbeltinv = hudmod("beltinv", "Belt", false, 0.5, 1, m -> Coord.of(hbelt.c.x, hbelt.c.y - m.sz.y - gap));
 	hbeltinv.set(new BeltLine());
+	/* Zoom buttons (owner: no mouse wheel over Remote Desktop), off until
+	 * switched on; by default at the right edge, middle. */
+	hzoom = hudmod("zoom", "Zoom buttons", false, 1, 0.5, m -> Coord.of(gui.sz.x - m.sz.x - UI.scale(4), (gui.sz.y - m.sz.y) / 2)).vertdefault(true);
+	hzoom.set(new ZoomBar());
+	hzoom.enable(zoombtns());
 	/* Quick slots (owner): each equipment slot its own piece, off until
 	 * switched on (Custom settings > Items); by default in a row under
 	 * the character box. */
@@ -214,6 +219,25 @@ public class MarioHud {
 	if(y < 0)
 	    y = to.c.y + to.sz.y + gap;
 	return(Coord.of(x, y));
+    }
+
+    /* ---- Zoom buttons ---- */
+    public HudModule hzoom;
+
+    public static boolean zoombtns() {
+	return(Utils.getprefb("hud-zoom-on", false));
+    }
+
+    /** Switches the on-screen zoom buttons on or off (from the settings page; gui may be null there). */
+    public static void setzoombtns(GameUI gui, boolean on) {
+	Utils.setprefb("hud-zoom-on", on);
+	if((gui != null) && (gui.mc.hzoom != null)) {
+	    gui.mc.hzoom.enable(on);
+	    if(on) {
+		gui.mc.hzoom.place();
+		gui.mc.hzoom.raise();
+	    }
+	}
     }
 
     /* ---- Quick slots: equipment slots as HUD pieces ---- */

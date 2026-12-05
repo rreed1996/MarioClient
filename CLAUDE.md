@@ -37,6 +37,7 @@ Work happens on the `bot` branch of github.com/rreed1996/MarioClient.
 - The `MarioHud.HudCheck` / `HudRow` / `MainBar` / `MapBar` classes build the square steel buttons. Their icons are our own, drawn in code in `src/haven/HudIcons.java` (map bar 24px by default, main bar 30px).
 - Orientation: content implementing `HudModule.Orientable` (`HudRow`, `Belt`) can be turned vertical by right-clicking it in edit mode (pref `hud-<id>-vert`).
 - Map buttons are attached to the minimap (`HudModule.attach`): they slide along its edges and switch sides past a corner (pref `hud-mapbuttons-att` = side,fraction). They are resized by button size (`HudModule.rescalable`, pref `hud-mapbuttons-size`, 16-48px), which rebuilds `MapBar`; overlay toggles live in `MarioHud.mapbarol` so they survive that.
+- Zoom buttons (owner, 2026-12-05: no mouse wheel over Remote Desktop; built, not yet verified in game): `ZoomBar`, module `zoom` (`MarioHud.hzoom`, pref `hud-zoom-on`, off; Custom settings > Controls): "+" closer, "-" further out, through `MapView.Camera.zoom()` (x1.12 a step), repeating while held; right edge by default, movable, upright or sideways.
 - Edit mode: `gui.mc.edithud()`; Ctrl+Shift+H; `:hud`; the Edit HUD buttons.
 - The stock HUD (Hidepanels) is still built when the theme is off.
 - Chat is a resizable module too: `ChatUI.hudded` turns off its slide-up animation and top drag handle.
