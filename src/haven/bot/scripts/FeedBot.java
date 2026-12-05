@@ -310,6 +310,12 @@ public class FeedBot extends Bot {
      * (fodder and water full) and 2 (fodder full, no water); Nurgling reads
      * the marker as flags, fodder full adding 2, water full adding 1.
      */
+    /** Is a chicken coop's water full by its marker (flag 1)? */
+    static boolean coopwatered(Gob g) {
+	long m = BotContext.marker(g);
+	return((m >= 0) && ((m & 1) != 0));
+    }
+
     static boolean coopfed(Gob g) {
 	long m = BotContext.marker(g);
 	return((m >= 0) && ((m & 2) != 0));
@@ -467,8 +473,30 @@ public class FeedBot extends Bot {
 			ctx.note("Watered the chicken coop at %s; the barrel is empty now, going back to the well", g.rc);
 			break;
 		    }
-		    t.need = 0;
-		    ctx.note("Watered the chicken coop at %s; water left in the barrel, so it is full", g.rc);
+		    /* Owner (2026-12-04): ticked off only when the coop's own marker
+		     * says water full (flag 1; 3 = fodder and water full), not because
+		     * water is left in the barrel: the pour may not have happened.
+		     * Not full: walk up and pour again, twice; else next round. */
+		    for(int tries = 0; tries < 2; tries++) {
+			if(ctx.waitfor(() -> coopwatered(g), 2000))
+			    break;
+			if(!watery(b))
+			    break;
+			ctx.note("The chicken coop at %s isn't full of water yet (marker %d); pouring again", g.rc, BotContext.marker(g));
+			ctx.approach(g, 1.0 * MCache.tilesz.x);
+			ctx.rclick(g);
+			ctx.sleep(1500);
+			ctx.waitidle(8000);
+		    }
+		    if(coopwatered(g)) {
+			t.need = 0;
+			ctx.note("Watered the chicken coop at %s; it reads water full (marker %d)", g.rc, BotContext.marker(g));
+		    } else if(!watery(b)) {
+			ctx.note("Watered the chicken coop at %s; the barrel is empty now, going back to the well", g.rc);
+			break;
+		    } else {
+			ctx.log("Feed: the chicken coop at %s didn't take water (marker %d); trying it again next round", g.rc, BotContext.marker(g));
+		    }
 		}
 		ctx.arrive(wa);
 		Gob back = byid(ctx, bid);
