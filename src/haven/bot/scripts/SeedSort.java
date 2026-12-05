@@ -189,7 +189,13 @@ public class SeedSort {
 		ctx.log("Seed sorting: no barrel left with room for %s (%d stack(s) stay)", short_(item), todo.size());
 		break;
 	    }
-	    if((byq.size() == 1) || sametarget(bars, todo, top)) {
+	    /* Shift+Ctrl pours every copy of the kind: only when every carried copy is to go in (owner: none below a dump cut-off). */
+	    boolean allin = true;
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(item.equals(BotContext.itemname(w)) && !kind.test(w))
+		    allin = false;
+	    }
+	    if(allin && ((byq.size() == 1) || sametarget(bars, todo, top))) {
 		pourall(ctx, top, best, kind, item, todo.size(), byq);
 		continue;
 	    }

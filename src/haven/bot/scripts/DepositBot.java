@@ -113,6 +113,26 @@ public class DepositBot extends Bot {
 	if(dry)
 	    return;
 
+	/* Owner (2026-12-04): the low copies go to the Dumping zone first, so
+	 * storing never carries them along (3 straw below the cut-off went into
+	 * a pile with the others), and storing can use the fast "move all"
+	 * shortcuts. */
+	if(!lows.isEmpty()) {
+	    Predicate<WItem> lowmine = w -> {
+		String nm = BotContext.itemname(w);
+		return((nm != null) && !kept(nm, keep) && (only.isEmpty() || kept(nm, only)) && low.test(w));
+	    };
+	    Set<Integer> dz = new LinkedHashSet<>();
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has("dump", null))
+		    dz.add(a.id);
+	    }
+	    if(dz.isEmpty())
+		ctx.log("No Dumping zone: the copies below their cut-off stay in the inventory, and storing moves the others one by one");
+	    else
+		dump(ctx, nearest(ctx, dz), lowmine);
+	}
+
 	/* Visit the areas, nearest first each time. */
 	Set<Integer> left = new LinkedHashSet<>(byarea.keySet());
 	int notstored = 0;

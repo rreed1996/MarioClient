@@ -114,7 +114,15 @@ public class Barrels {
 	    ctx.take(todo.get(0));
 	    if(!ctx.waitfor(ctx::holding, 3000))
 		continue;
-	    ctx.itemactgob(b, UI.MOD_SHIFT | UI.MOD_CTRL);
+	    /* Owner: Shift+Ctrl pours every copy of the kind, so only when all
+	     * carried copies are to go in (none below a dump cut-off); else this
+	     * stack alone, plainly. */
+	    boolean allin = true;
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(k.equals(BotContext.itemname(w)) && !what.test(w))
+		    allin = false;
+	    }
+	    ctx.itemactgob(b, allin ? (UI.MOD_SHIFT | UI.MOD_CTRL) : 0);
 	    ctx.waitfor(() -> !ctx.holding(), 3000);
 	    settle(ctx, same);
 	    if(ctx.holding()) {

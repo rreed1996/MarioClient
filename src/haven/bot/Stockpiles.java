@@ -189,6 +189,7 @@ public class Stockpiles {
      * (where the player already is). Returns how many are left over.
      */
     public int store(Predicate<WItem> what) {
+	this.what = what;
 	int fails = 0;
 	while(true) {
 	    ctx.check();
@@ -305,14 +306,16 @@ public class Stockpiles {
 	Supplier<List<WItem>> mine = () -> {
 	    List<WItem> l = new ArrayList<>();
 	    for(WItem w : ctx.items(ctx.maininv())) {
-		if((k != null) && k.equals(BotContext.itemname(w)))
+		if((k != null) && k.equals(BotContext.itemname(w)) && what.test(w))
 		    l.add(w);
 	    }
 	    if(quality)
 		l.sort(Comparator.comparingDouble(BotContext::q));
 	    return(l);
 	};
-	if(quality) {
+	/* Copies not to be stored are carried too: exact moves only. */
+	boolean exact = quality || !allwanted(k);
+	if(exact) {
 	    /* Hold one at a time and drop it on the window, until it stops counting. */
 	    for(WItem w : mine.get()) {
 		ctx.check();
@@ -372,7 +375,7 @@ public class Stockpiles {
 	    /* The window moved nothing: the owner's way, once, as a last try. */
 	    ctx.take(mine.get().get(0));
 	    if(ctx.waitfor(ctx::holding, 3000)) {
-		ctx.itemactgob(p, quality ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
+		ctx.itemactgob(p, exact ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 		ctx.sleep(2500);
 		if(ctx.holding())
 		    putback();
@@ -525,6 +528,25 @@ public class Stockpiles {
 		break;
 	    }
 	}
+    }
+
+    /*
+     * Safety (owner, 2026-12-04): the "move all" shortcuts (Shift+Ctrl on a
+     * pile or when placing one, and the window's move-one-in, which the
+     * game feeds from any copy) only when every copy of the kind carried is
+     * to be stored. Deposit dumps the copies below a cut-off first; if any
+     * are still carried (no Dumping zone), the items are moved one by one.
+     */
+    private Predicate<WItem> what = w -> true;
+
+    private boolean allwanted(String kn) {
+	if(kn == null)
+	    return(false);
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(kn.equals(BotContext.itemname(w)) && !what.test(w))
+		return(false);
+	}
+	return(true);
     }
 
     /** Items of this exact kind in the main inventory and on the cursor. */
@@ -736,7 +758,9 @@ public class Stockpiles {
 	for(Gob g : ctx.gobs(BotContext.named(PILES)))
 	    had.add(g.id);
 	java.util.function.Predicate<Gob> isnew = g -> !had.contains(g.id) && (g.rc.dist(spot) < MCache.tilesz.x);
-	ctx.place(spot, (quality || calib) ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
+	/* Placing with Shift+Ctrl moves every copy in: only when all are to be stored. */
+	boolean bulkplace = !quality && !calib && allwanted(kn);
+	ctx.place(spot, bulkplace ? (UI.MOD_SHIFT | UI.MOD_CTRL) : 0);
 	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(isnew)).isEmpty(), 6000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
 	if(made && calib) {
@@ -753,7 +777,7 @@ public class Stockpiles {
 			    shortname(BotContext.resname(g)), r[0], r[1], BotContext.marker(g), (r[0] >= r[1]) ? "full" : "not full");
 		break;
 	    }
-	} else if(made && (kn != null)) {
+	} else if(made && (kn != null) && bulkplace) {
 	    /* Shift+Ctrl placement keeps moving items in for a while after the
 	     * pile appears: wait until it stops. Moving on early made the next
 	     * fill count those items as its own ("put 25" into a pile that was
