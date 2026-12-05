@@ -452,6 +452,7 @@ public class Sync {
 		    keys.add(id[2]);
 	    }
 	    boolean changed = false;
+	    int newroutes = 0;
 	    for(String k : keys) {
 		String id = fscope(file) + "\u0001\u0001" + k;
 		String lv = local.get(k);
@@ -468,6 +469,8 @@ public class Sync {
 		    else
 			out.put(k, rv);
 		    changed |= !Objects.equals(lv, rv);
+		    if((lv == null) && (rv != null) && file.startsWith("nav-") && (mtime > 0))
+			newroutes++;
 		    base.put(id, new Base(hash(rv), r.time));
 		} else if(lch) {
 		    long t = Math.max(mtime, System.currentTimeMillis() - 1000);
@@ -483,6 +486,14 @@ public class Sync {
 		} finally {
 		    applying = false;
 		}
+	    }
+	    /* Route records this computer didn't have, added to routes it did
+	     * (owner's failed run, 2026-12-05: another computer's old records
+	     * joined Mario's routes unnoticed and sent a bot through a house). */
+	    if(newroutes > 0) {
+		String msg = String.format("Shared setup: %d route record(s) from another computer were added to %s. If that computer has old routes, bots here may take wrong turns: check the routes, or remove its old ones.", newroutes, file);
+		BotManager.filelog(msg);
+		Notify.alert("sync-routes-" + file, "%s", msg);
 	    }
 	}
 	/* Options. */

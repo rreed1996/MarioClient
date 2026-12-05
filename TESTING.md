@@ -370,3 +370,9 @@ Custom settings > Bots > "Learn them from what I open" (on by default). What it 
 - [ ] Custom settings > Bots > "State numbers": lists each state number and amount the bots use (full trough 7, full bin 31, coop food 2 and water 1, well, gate, litres) with its value; Set changes one, Default puts it back, and the status line says it applies after a restart; the same change shows in `!facts`.
 - [ ] Opening a chicken coop by hand teaches nothing (no "Looks:" line, no chickencoop kinds in the calibrate report) but still alerts if its state number disagrees with the settings. Opening troughs and compost bins does teach their looks.
 - [ ] `feed` after the switch to learned looks: runs as before (full troughs and bins passed over, the rest read and filled, each poured trough confirmed full). The calibrate report lists "trough" and "compostbin" with the looks seen and their counts growing run by run; once a full, a partly full and an empty one have each been seen 3 times it says full ones are skipped by their look.
+
+## Routes after the cleanup (2026-12-05)
+- [ ] The Bulk Farming schedule runs through again: feed carries the trough to the animal troughs and back to the swill area the long way round (not through the mansion), and puts it down.
+- [ ] After the next game start on this PC, the 11 removed route records stay gone (they don't come back from the shared setup), also after the other computer has started the game once.
+- [ ] Going through a recorded door still works (house, cellar, stairs): no "did not lead where the recorded route says" for the good routes.
+- [ ] If route records arrive from another computer, the bot log and Discord say "N route record(s) from another computer were added".

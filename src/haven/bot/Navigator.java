@@ -27,6 +27,15 @@ public class Navigator {
     public static final double PORTALCOST = 100;
     public static final int MAXREPLANS = 3;
 
+    /*
+     * Door and stairs steps that led somewhere other than the route data
+     * says, this session: never planned through again (owner's run of
+     * 2026-12-05: stale records from another computer made a house by the
+     * troughs look like a shortcut to the swill area; the bot went in
+     * carrying the trough and could not find its way from there).
+     */
+    private static final Set<NavGraph.Edge> distrusted = Collections.synchronizedSet(new HashSet<>());
+
     private final BotContext ctx;
     private final Locator lc;
     private final NavGraph graph;
@@ -83,7 +92,7 @@ public class Navigator {
 	List<NavGraph.Edge> edges = graph.edges();
 	Map<Integer, List<NavGraph.Edge>> adj = new HashMap<>();
 	for(NavGraph.Edge e : edges) {
-	    if(bad.contains(e))
+	    if(bad.contains(e) || distrusted.contains(e))
 		continue;
 	    adj.computeIfAbsent(e.a, k -> new ArrayList<>()).add(e);
 	    if(!e.portal)
@@ -239,10 +248,75 @@ public class Navigator {
 		/* Let the new area load before planning in it. */
 		ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && lc.loaded(now));}, 15000);
 		ctx.sleep(1000);
+		/* Is this where the route says the step leads? If not, the route
+		 * data is wrong: don't wander on from an unknown place; go back
+		 * out the way we came and never use this step again. */
+		if(!arrived(e)) {
+		    distrusted.add(e);
+		    String msg = String.format("Route: going through %s did not lead where the recorded route says (waypoint %d). That step is not used again this session; the route data needs fixing (re-record it, or remove the wrong step)", e.gobres, e.b);
+		    ctx.log("%s", msg);
+		    Notify.alert("route-" + e.a + "-" + e.b, "%s", msg);
+		    if(backout(before))
+			ctx.log("Route: went back out; planning another way");
+		    else
+			ctx.log("Route: could not get back out; the character is inside");
+		    return(false);
+		}
 		return(true);
 	    }
 	}
 	ctx.log("Going through %s did not work", e.gobres);
+	return(false);
+    }
+
+    /* After a jump through e: is the waypoint it leads to in this place, and near? */
+    private boolean arrived(NavGraph.Edge e) {
+	NavGraph.Node nb = graph.node(e.b);
+	if(nb == null)
+	    return(false);
+	for(int i = 0; i < 6; i++) {
+	    Coord2d c = lc.resolve(nb.loc), me = ctx.mypos();
+	    if((c != null) && (me != null))
+		return(me.dist(c) <= NEAR);
+	    ctx.sleep(500);	/* the map of the new place may still be arriving */
+	}
+	return(false);
+    }
+
+    /*
+     * Leaves the place just entered by mistake: right-clicks the nearest
+     * door, stairs or ladder (we stand at the one we came through) and
+     * waits for the jump back. from: where we stood before going in.
+     */
+    private boolean backout(Coord2d from) {
+	Coord2d me = ctx.mypos();
+	if(me == null)
+	    return(false);
+	Gob exit = null;
+	double bd = 8 * MCache.tilesz.x;
+	for(Gob g : ctx.gobs(g -> {String n = BotContext.resname(g); return((n != null) && GobView.isdoor(n) && !Pathfinder.isgate(n));})) {
+	    double d = g.rc.dist(me);
+	    if(d < bd) {bd = d; exit = g;}
+	}
+	if(exit == null)
+	    return(false);
+	final Gob eg = exit;
+	for(int tries = 0; tries < 2; tries++) {
+	    Coord2d before = ctx.mypos();
+	    long segbefore = lc.cursegment();
+	    ctx.rclick(eg);
+	    boolean jumped = ctx.waitfor(() -> {
+		    Coord2d now = ctx.mypos();
+		    long sg = lc.cursegment();
+		    return((now != null) && (before != null) &&
+			   ((now.dist(before) > Recorder.JUMP) || ((sg >= 0) && (segbefore >= 0) && (sg != segbefore))));
+		}, 20000);
+	    if(jumped) {
+		ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && lc.loaded(now));}, 15000);
+		ctx.sleep(1000);
+		return(true);
+	    }
+	}
 	return(false);
     }
 }
