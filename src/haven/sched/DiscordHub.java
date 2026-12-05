@@ -603,8 +603,8 @@ public class DiscordHub {
 	    }
 	    /* "!delete" in a video's own thread deletes that video (owner). */
 	    if(m.content.trim().toLowerCase().startsWith("!delete") && m.author.equals(set("owner"))) {
-		String all = m.content.trim().toLowerCase();
-		String why = delvideo(m.channel, all.contains("everything"));
+		/* Owner: !delete in the thread also deletes the recording on the PC (the run log and screenshot stay). */
+		String why = delvideo(m.channel, true);
 		if(why != null)
 		    post("videos", "Couldn't delete that video: " + why);
 		return;
@@ -652,7 +652,7 @@ public class DiscordHub {
 	{"run", "!run N", "Runs schedule N now (if nothing else is running)."},
 	{"stop", "!stop", "Stops the bot that is running now; the run ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
-	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's video files, frames and comments for those runs (the run log and screenshot stay). Typing `!delete` inside a video's thread deletes that video."},
+	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's video files, frames and comments for those runs (the run log and screenshot stay). Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for a running run to end. A failed build changes nothing and says why."},
 	{"version", "!version", "Which build is in use (its last change)."},
