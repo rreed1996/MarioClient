@@ -233,7 +233,7 @@ public class Swill {
 	    boolean opened = false;
 	    for(Coord2d s : standspots(ctx, g.rc, self, self + GobBox.PLAYERHALF + 2.0, g.id, a0)) {
 		ctx.check();
-		if(!ctx.walk(s, 1.0))
+		if(!ctx.walk(s, BotContext.SIDETOL))
 		    continue;
 		ctx.note("Opening the object at %s from a clear side", g.rc);
 		ctx.rclick(g);
@@ -356,7 +356,7 @@ public class Swill {
 	for(int k = 0; k < Math.min(clear.size(), 8); k++) {
 	    ctx.check();
 	    Coord2d spot = clear.get(k);
-	    if(!ctx.walk(spot, 1.0) && (k < Math.min(clear.size(), 8) - 1))
+	    if(!ctx.walk(spot, BotContext.SIDETOL) && (k < Math.min(clear.size(), 8) - 1))
 		continue;
 	    ctx.clickgob(trough, 3, 0);
 	    if(!ctx.waitfor(ctx::placing, 4000))

@@ -333,7 +333,7 @@ public class FeedBot extends Bot {
 	double a0 = (me == null) ? 0 : Math.atan2(me.y - g.rc.y, me.x - g.rc.x);
 	double self = Math.max(BotContext.radius(g), 4.0);
 	for(Coord2d s : Swill.standspots(ctx, g.rc, self, self + GobBox.PLAYERHALF + 2.0, g.id, a0)) {
-	    if(ctx.walk(s, 1.0))
+	    if(ctx.walk(s, BotContext.SIDETOL))
 		return;
 	}
 	ctx.approach(g, 1.0 * MCache.tilesz.x);
@@ -715,6 +715,41 @@ public class FeedBot extends Bot {
 	     * one may want more (read again next round). */
 	    Gob ct = trough(ctx);
 	    boolean empty = (ct != null) && (BotContext.marker(ct) == 0);
+	    if(t.coop && !bins) {
+		/* Owner: a coop's fodder is ticked off only when its own marker
+		 * says fodder full (flag 2), not because swill is left in the
+		 * carried trough. Not full: pour again, twice; else next round. */
+		for(int tries = 0; tries < 2; tries++) {
+		    if(ctx.waitfor(() -> coopfed(g), 2000))
+			break;
+		    Gob ct0 = trough(ctx);
+		    if((ct0 == null) || (BotContext.marker(ct0) == 0))
+			break;
+		    ctx.note("The chicken coop at %s isn't fodder-full yet (marker %d); pouring again", g.rc, BotContext.marker(g));
+		    clearside(ctx, g);
+		    ctx.rclick(g);
+		    ctx.sleep(1500);
+		    ctx.waitidle(8000);
+		}
+		Gob ctc = trough(ctx);
+		boolean dry = (ctc != null) && (BotContext.marker(ctc) == 0);
+		poured.add(t.id);
+		if(coopfed(g)) {
+		    t.need = 0;
+		    full.add(t.id);
+		    if(!dry)
+			carried = Math.max(carried, 1);
+		    ctx.note("Poured into the chicken coop at %s; it reads fodder full (marker %d)", g.rc, BotContext.marker(g));
+		} else if(dry) {
+		    carried = 0;
+		    ctx.note("Poured into the chicken coop at %s; the trough is empty now, going back to refill", g.rc);
+		} else {
+		    ctx.log("Feed: the chicken coop at %s didn't take swill (marker %d); trying it again next round", g.rc, BotContext.marker(g));
+		}
+		if(dry)
+		    break;
+		continue;
+	    }
 	    if(bins || t.coop) {
 		t.need = 0;
 		poured.add(t.id);
@@ -746,10 +781,10 @@ public class FeedBot extends Bot {
 	Gob back = trough(ctx);
 	if((back == null) || !Swill.putdown(ctx, back, tpos, tang))
 	    throw(new IllegalStateException("Couldn't put the trough back down (it may still be carried)"));
-	/* Owner: swill still in the trough after the trip means every coop
-	 * and bin it was poured into took all it could: they are full, no need
-	 * to open them again. */
-	if(!poured.isEmpty()) {
+	/* Swill still in the trough after the trip means every bin it was poured
+	 * into took all it could. Coops are judged by their own marker instead
+	 * (owner, 2026-12-04: fodder full only when it reads so). */
+	if(bins && !poured.isEmpty()) {
 	    double[] left = Swill.readtrough(ctx, back);
 	    if((left != null) && (left[0] >= 1)) {
 		full.addAll(poured);

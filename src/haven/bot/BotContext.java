@@ -116,7 +116,7 @@ public class BotContext {
      * the nearest first. False if none could be walked to.
      */
     /* Close enough to a side spot: within 3 units (owner's feed run: the last unit to a spot lies inside the pathfinder's margin, so "no path" eleven times, from 1.5-2 units away). */
-    static final double SIDETOL = 3.0;
+    public static final double SIDETOL = 3.0;
 
     private boolean viaside(Gob g, double maxdist) {
 	double self = Math.max(radius(g), 2.0), off = self + GobBox.PLAYERHALF + 2.0;
