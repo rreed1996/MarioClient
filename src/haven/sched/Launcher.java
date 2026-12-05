@@ -103,7 +103,8 @@ public class Launcher {
 							     "-Dmario.autorun=1",
 							     "-Dmario.tokenfile=" + tok,
 							     "-Dmario.char=" + s.chr,
-							     "-Dmario.job=" + s.job,
+							     /* Base64: quotes in a job (field="Qual Flax Field") broke the Windows command line. */
+							     "-Dmario.job64=" + Base64.getUrlEncoder().encodeToString(s.job.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
 							     "-Dmario.result=" + result,
 							     "-Dmario.maxmin=" + s.limit,
 							     "-Dmario.record=" + (s.record ? "1" : "0"),

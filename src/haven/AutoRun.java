@@ -14,6 +14,7 @@ import haven.bot.*;
  *                              never on the command line
  *   mario.char=NAME            character to play
  *   mario.job=JOB              what to run, e.g. scenario name=Pumpkins AREA=x
+ *   mario.job64=B64            the same, URL-safe base64 (the Scheduler uses this: quotes in a job broke the Windows command line)
  *   mario.result=PATH          where to write how it went
  *   mario.maxmin=N             time limit in minutes (default 120)
  *   mario.record=0             proven bot: successful runs keep only their result line
@@ -27,7 +28,9 @@ public class AutoRun {
     /* mario.record=0: a proven bot (owner): successful runs keep only their result line, no log or screenshot. */
     public static final boolean record = !"0".equals(Utils.getprop("mario.record", "1"));
     private static final String chr = Utils.getprop("mario.char", null);
-    private static final String job = Utils.getprop("mario.job", null);
+    private static final String job = (Utils.getprop("mario.job64", null) != null)
+	? new String(java.util.Base64.getUrlDecoder().decode(Utils.getprop("mario.job64", "")), java.nio.charset.StandardCharsets.UTF_8)
+	: Utils.getprop("mario.job", null);
     private static final String result = Utils.getprop("mario.result", null);
     private static final int maxmin = Integer.parseInt(Utils.getprop("mario.maxmin", "120"));
     private static volatile boolean ingame = false, picked = false, done = false;
