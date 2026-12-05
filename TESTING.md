@@ -133,8 +133,11 @@ Same bot (Farming -> **Farm for quality**); the quality container must be in the
 - [ ] A crying onion from the harvest: with "store" it goes to its own area, with "leave" it is dropped on the ground; never into the quality container, never planted.
 - [ ] Carrot, turnip or leek with **Harvest at stage** empty: only fully grown plants are harvested. With a number (e.g. leek 2): plants at exactly that stage and fully grown ones; a plant in between is left.
 - [ ] Carrot, turnip or leek planting: the log says "seeds [...] (q... together) against the best ... q...: planting the seeds/produce" and the better one is planted; equal: seeds. Fewer than 5 seeds in all: the best single produce.
-- [ ] Lettuce: each head picked up and Split, seeds into the quality container (each pile in its own square), one tile planted from the best pile; the leaves stored ("store") or dropped ("leave"). Watermelon and pumpkin the same with Slice; a pumpkin needs a free 3x3 in the inventory ("No room for a pumpkin: storing first").
-- [ ] #information after every run: "Quality farm CROP (FIELD): harvested N tile(s) (qA-qB); planted 1 tile with ... qX; best left in storage qY"; with no empty tile: "no empty tile, nothing planted".
+- [x] Lettuce with "leave" (owner, 2026-12-05): 3 heads picked up and Split, seed piles stored in squares of their own, one tile planted from the best pile (18 at q508.0), the rest put back, leaves left on the ground. (Splitting merges seeds of the same quality in the inventory: fine, owner.)
+- [ ] Lettuce with "store": the leaves go to their area.
+- [ ] Watermelon and pumpkin the same with Slice; a pumpkin needs a free 3x3 in the inventory ("No room for a pumpkin: storing first").
+- [x] #information after a run: "Quality farm Lettuce (Lettuce Quality Field): harvested 3 tile(s) (q505.0-q508.0); planted 1 tile with seeds q508.0; best left in storage q508.0".
+- [ ] #information with no empty tile: "no empty tile, nothing planted".
 - [ ] The seed crops (flax, wheat...) still work as before.
 
 - [ ] `swill` on a quality chest with gaps: after it is down to half full (or if it already was), the log says "packed the quality chest ... to the top, best first (N moved)" and the chest shows its piles from the top-left with no gaps, grouped by item, best quality first; no two seed piles merged (same number of piles and the same qualities as before).
