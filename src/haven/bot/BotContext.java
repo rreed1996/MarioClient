@@ -115,6 +115,9 @@ public class BotContext {
      * clear of every other object, no farther than maxdist from its centre;
      * the nearest first. False if none could be walked to.
      */
+    /* Close enough to a side spot: within 3 units (owner's feed run: the last unit to a spot lies inside the pathfinder's margin, so "no path" eleven times, from 1.5-2 units away). */
+    static final double SIDETOL = 3.0;
+
     private boolean viaside(Gob g, double maxdist) {
 	double self = Math.max(radius(g), 2.0), off = self + GobBox.PLAYERHALF + 2.0;
 	if(off > maxdist)
@@ -136,7 +139,7 @@ public class BotContext {
 	if(me != null) {
 	    /* Already beside it on a clear side: nothing to do. */
 	    for(Coord2d s : sides) {
-		if(me.dist(s) <= 1.5) {
+		if(me.dist(s) <= SIDETOL) {
 		    lastside = s;
 		    return(true);
 		}
@@ -145,7 +148,7 @@ public class BotContext {
 	}
 	for(Coord2d s : sides) {
 	    check();
-	    if(walker.walk(s, 1.0, Collections.singleton(g.id), 60000) == Walker.Outcome.ARRIVED) {
+	    if(walker.walk(s, SIDETOL, Collections.singleton(g.id), 60000) == Walker.Outcome.ARRIVED) {
 		lastside = s;
 		return(true);
 	    }
@@ -1198,8 +1201,8 @@ public class BotContext {
 	if((s == null) || (me == null))
 	    return;
 	double d = me.dist(s);
-	if((d > 1.5) && (d < 3 * MCache.tilesz.x))
-	    walker.walk(s, 1.0, Collections.emptySet(), 15000);
+	if((d > SIDETOL) && (d < 3 * MCache.tilesz.x))
+	    walker.walk(s, SIDETOL, Collections.emptySet(), 15000);
     }
 
     /* ---------------------------------------------------------------- */
