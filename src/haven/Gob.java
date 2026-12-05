@@ -640,9 +640,136 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 	    if(a instanceof SetupMod)
 		setupmods.add((SetupMod)a);
 	    attr.put(ac, a);
+	    /* MarioClient: a new model for an object that is hidden stays hidden. */
+	    if(viewhidden && (a instanceof Drawable) && (a.slots != null))
+		RUtils.multirem(new ArrayList<>(a.slots));
 	}
 	if(prev != null)
 	    prev.dispose();
+    }
+
+    /* MarioClient display options (see GobView): hidden model, and the box overlay. */
+    private boolean viewhidden = false, viewfilled = false;
+    private Overlay viewbox = null;
+    private Overlay viewcrop = null;
+    private Overlay viewbarrel = null;
+    private Overlay viewradius = null;
+
+    /** Applies GobView's hiding and boxes to this object (called periodically). */
+    public void refreshview() {
+	boolean hid = GobView.hidden(this);
+	boolean want = hid || GobView.boxes;
+	if((viewbox != null) && (!want || (viewfilled != hid))) {
+	    viewbox.remove();
+	    viewbox = null;
+	}
+	if(want && (viewbox == null)) {
+	    GobBox b = GobBox.of(this, hid, GobView.boxclickable(this, hid));
+	    if(b != null) {
+		viewbox = new Overlay(this, b);
+		viewfilled = hid;
+		addol(viewbox);
+	    } else if(hid) {
+		/* No collision shape to stand in for it: keep it visible. */
+		hid = false;
+	    }
+	}
+	/* Crop stage circle (GobView.cropstage); the marker checks the option itself. */
+	boolean crop = GobView.cropstage && CropMarker.crop(GobView.resname(this));
+	if(crop && (viewcrop == null))
+	    addol(viewcrop = new Overlay(this, new CropMarker(this)));
+	else if(!crop && (viewcrop != null)) {
+	    viewcrop.remove();
+	    viewcrop = null;
+	}
+	/* What a barrel holds, written over it (GobView.barrellabels). */
+	boolean barrel = GobView.barrellabels && BarrelLabel.barrel(GobView.resname(this));
+	if(barrel && (viewbarrel == null))
+	    addol(viewbarrel = new Overlay(this, new BarrelLabel(this)));
+	else if(!barrel && (viewbarrel != null)) {
+	    viewbarrel.remove();
+	    viewbarrel = null;
+	}
+	/* Bee hive / mound bed reach (GobView.beeradius, moundradius). */
+	double rr = RadiusMark.radius(GobView.resname(this));
+	boolean wantrad = (rr > 0) && ((rr == RadiusMark.HIVER) ? GobView.beeradius : GobView.moundradius);
+	if(wantrad && (viewradius == null)) {
+	    RadiusMark m = RadiusMark.of(this);
+	    if(m != null)
+		addol(viewradius = new Overlay(this, m));
+	} else if(!wantrad && (viewradius != null)) {
+	    viewradius.remove();
+	    viewradius = null;
+	}
+	Drawable d = getattr(Drawable.class);
+	if(d != null) {
+	    if(hid &&(d.slots != null) && !d.slots.isEmpty())
+		RUtils.multirem(new ArrayList<>(d.slots));
+	    else if(!hid && viewhidden && ((d.slots == null) || d.slots.isEmpty()))
+		RUtils.multiadd(this.slots, d);
+	}
+	viewhidden = hid;
+	/* A hidden house keeps its door drawn and clickable. */
+	boolean keep = hid && (d != null) && GobView.keepparts(this);
+	if((viewkeep != null) && (!keep || (keepfor != d))) {
+	    RUtils.multirem(new ArrayList<>(viewkeep.slots));
+	    viewkeep = null;
+	    keepfor = null;
+	}
+	if(keep && (viewkeep == null) && (d instanceof ResDrawable)) {
+	    KeepParts k = KeepParts.of((ResDrawable)d);
+	    keepfor = d;
+	    if(k != null) {
+		viewkeep = k;
+		RUtils.multiadd(this.slots, k);
+	    }
+	}
+    }
+
+    /*
+     * The parts of a hidden house that stay drawn: its numbered parts that
+     * are showing (e.g. the stone mansion's outside door is part 16), drawn
+     * straight under the house object, not as an overlay, so a click on
+     * them goes out exactly like a click on the house's door.
+     */
+    private KeepParts viewkeep = null;
+    private Drawable keepfor = null;
+
+    private static class KeepParts implements RenderTree.Node {
+	final RenderTree.Node[] parts;
+	final Collection<RenderTree.Slot> slots = new ArrayList<>();
+
+	KeepParts(RenderTree.Node[] parts) {this.parts = parts;}
+
+	static KeepParts of(ResDrawable d) {
+	    Resource res;
+	    try {
+		res = d.getres();
+	    } catch(Loading l) {
+		return(null);
+	    }
+	    if(res == null)
+		return(null);
+	    MessageBuf sdt = d.sdt();
+	    int fl = sdt.eom() ? 0xffff0000 : Sprite.decnum(sdt);
+	    List<RenderTree.Node> ret = new ArrayList<>();
+	    for(FastMesh.MeshRes mr : res.layers(FastMesh.MeshRes.class)) {
+		/* As StaticSprite shows them, but only the numbered parts. */
+		if((mr.mat != null) && (mr.id >= 0) && (mr.id < 32) && (((1 << mr.id) & fl) != 0))
+		    ret.add(mr.mat.get().apply(mr.m));
+	    }
+	    return(ret.isEmpty() ? null : new KeepParts(ret.toArray(new RenderTree.Node[0])));
+	}
+
+	public void added(RenderTree.Slot slot) {
+	    synchronized(slots) {slots.add(slot);}
+	    for(RenderTree.Node p : parts)
+		slot.add(p);
+	}
+
+	public void removed(RenderTree.Slot slot) {
+	    synchronized(slots) {slots.remove(slot);}
+	}
     }
 
     public void setattr(GAttrib a) {
@@ -759,9 +886,13 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 		slot.add(ol);
 	}
 	for(GAttrib a : attr.values()) {
+	    if(viewhidden && (a instanceof Drawable))
+		continue;
 	    if(a instanceof RenderTree.Node)
 		slot.add((RenderTree.Node)a);
 	}
+	if(viewkeep != null)
+	    slot.add(viewkeep);
 	slots.add(slot);
     }
 

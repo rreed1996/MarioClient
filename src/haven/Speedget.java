@@ -59,12 +59,16 @@ public class Speedget extends Widget {
     }
 
     public Speedget(int cur, int max) {
-	super(tsz);
+	super(Theme.on ? ttsz : tsz);
 	this.cur = cur;
 	this.max = max;
     }
 
     public void draw(GOut g) {
+	if(Theme.on) {
+	    tdraw(g);
+	    return;
+	}
 	int x = 0;
 	for(int i = 0; i < 4; i++) {
 	    Tex t;
@@ -91,6 +95,12 @@ public class Speedget extends Widget {
     }
 
     public boolean mousedown(MouseDownEvent ev) {
+	if(Theme.on) {
+	    int i = ev.c.x / (TB + TGAP);
+	    if((i >= 0) && (i < 4) && (ev.c.x - (i * (TB + TGAP)) < TB))
+		set(i);
+	    return(true);
+	}
 	int x = 0;
 	for(int i = 0; i < 4; i++) {
 	    x += imgs[i][0].sz().x;
@@ -141,5 +151,50 @@ public class Speedget extends Widget {
 	    }
 	}
 	return(super.globtype(ev));
+    }
+
+    /* ---------------------------------------------------------------- */
+    /* MarioClient theme: four small numbered steel buttons              */
+    /* ---------------------------------------------------------------- */
+
+    private static final int TB = UI.scale(18), TGAP = UI.scale(2);
+    public static final Coord ttsz = Coord.of((TB * 4) + (TGAP * 3), TB);
+    private static Tex[][] timgs = null;	/* [speed][disabled, off, on] */
+
+    private static Tex[][] timgs() {
+	if(timgs == null) {
+	    java.awt.Font font = Theme.uifont.deriveFont((float)UI.scale(12));
+	    Tex[][] ret = new Tex[4][3];
+	    for(int i = 0; i < 4; i++) {
+		for(int st = 0; st < 3; st++) {
+		    java.awt.image.BufferedImage img =
+			(st == 2) ? Theme.plate(TB, TB, Theme.CTRLHI, Theme.CTRLDN, java.awt.Color.WHITE) :
+			(st == 1) ? Theme.plate(TB, TB, Theme.CTRL, Theme.CTRLLO, Theme.EDGE) :
+			Theme.plate(TB, TB, Theme.CTRLDN, Theme.CTRLDN, Theme.EDGELO);
+		    java.awt.Graphics2D g = img.createGraphics();
+		    g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+		    g.setFont(font);
+		    java.awt.FontMetrics fm = g.getFontMetrics();
+		    String s = Integer.toString(i + 1);
+		    int x = (TB - fm.stringWidth(s)) / 2, y = (TB + fm.getAscent() - fm.getDescent()) / 2;
+		    g.setColor(new java.awt.Color(0, 0, 0, 200));
+		    g.drawString(s, x + 1, y + 1);
+		    g.setColor((st == 2) ? java.awt.Color.WHITE : (st == 1) ? Theme.TEXT : new java.awt.Color(90, 95, 102));
+		    g.drawString(s, x, y);
+		    g.dispose();
+		    ret[i][st] = new TexI(img);
+		}
+	    }
+	    timgs = ret;
+	}
+	return(timgs);
+    }
+
+    private void tdraw(GOut g) {
+	Tex[][] t = timgs();
+	for(int i = 0; i < 4; i++) {
+	    int st = (i == cur) ? 2 : (i > max) ? 0 : 1;
+	    g.image(t[i][st], Coord.of(i * (TB + TGAP), 0));
+	}
     }
 }

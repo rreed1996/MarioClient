@@ -43,6 +43,7 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
     public Object contentsid = null;
     public ContentsWindow contentswnd = null;
     public int infoseq;
+    private int cookseq = -1;
     private Widget hovering;
     private boolean hoverset;
     private GSprite spr;
@@ -191,6 +192,16 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
 	if(spr != null)
 	    spr.tick(dt);
 	updcontinfo();
+	/* MarioClient: the cookbook records food recipes once an item's information is there. */
+	if((cookseq != infoseq) && (rawinfo != null)) {
+	    try {
+		haven.bot.Cookbook.seen(this, info());
+		cookseq = infoseq;
+	    } catch(Loading l) {
+	    } catch(RuntimeException e) {
+		cookseq = infoseq;
+	    }
+	}
 	if(!hoverset)
 	    hovering = null;
 	hoverset = false;
@@ -431,7 +442,21 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
 	    }
 	}
 
+	/* MarioClient: an equipped belt's contents are shown by the HUD's
+	 * BeltLine (one line of slots), so its box window stays hidden. */
+	private boolean lined() {
+	    if(!Theme.on || (cont.getparent(Equipory.class) == null))
+		return(false);
+	    try {
+		return(cont.resource().name.contains("belt"));
+	    } catch(Loading l) {
+		return(false);
+	    }
+	}
+
 	private void chstate(String nst) {
+	    if((nst != "hide") && lined())
+		nst = "hide";
 	    if(nst == st)
 		return;
 	    if(st == "wnd") {
@@ -494,6 +519,8 @@ public class GItem extends AWidget implements ItemInfo.SpriteOwner, GSprite.Owne
 	private Coord lc = null;
 	public void tick(double dt) {
 	    super.tick(dt);
+	    if((st != "hide") && lined())
+		chstate("hide");
 	    if(st == "hide") {
 		ckhover();
 	    } else if(st == "hover") {

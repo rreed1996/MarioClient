@@ -1,0 +1,600 @@
+package haven.bot;
+
+import haven.*;
+import haven.bot.scripts.*;
+import java.util.*;
+import java.util.function.*;
+
+/*
+ * Per-character bot state: the running job, areas, route graph, recorder
+ * and scheduler. One job at a time.
+ */
+public class BotManager {
+    private static final Map<GameUI, BotManager> managers = new WeakHashMap<>();
+    private static Hitboxes hitboxes;
+
+    /* Bots available by name. Add new scripts here. */
+    public static final Map<String, Supplier<Bot>> registry = new LinkedHashMap<>();
+    static {
+	registry.put("goto", GotoBot::new);
+	registry.put("harvest", HarvestBot::new);
+	registry.put("store", StoreBot::new);
+	registry.put("sortq", SortQualityBot::new);
+	registry.put("deposit", DepositBot::new);
+	registry.put("fetch", FetchBot::new);
+	registry.put("calibrate", CalibrateBot::new);
+	registry.put("plow", PlowBot::new);
+	registry.put("farm", FarmBot::new);
+	registry.put("farmq", QualityFarmBot::new);
+	/* Manage inventory replaces Surplus to swill; old jobs naming swill run it. */
+	registry.put("swill", ManageBot::new);
+	registry.put("manage", ManageBot::new);
+	registry.put("feed", FeedBot::new);
+	registry.put("plants", PlantScanBot::new);
+	registry.put("walktest", WalkTestBot::new);
+	registry.put("pathtest", PathTestBot::new);
+	registry.put("piletest", PileTestBot::new);
+	registry.put("conttest", ContainerTestBot::new);
+	registry.put("gamecheck", GameCheckBot::new);
+	registry.put("selftest", SelfTestBot::new);
+	registry.put("scenario", ScenarioBot::new);
+    }
+
+    /* Hard time limit per job step, and how long a step may go without doing anything. */
+    public static long steplimit = 90 * 60000L;
+    public static long stalllimit = 5 * 60000L;
+
+    public final GameUI gui;
+    private final WindowLog winlog = new WindowLog();
+    public final Locator lc;
+    public final Areas areas;
+    public final AreaOverlays overlays;
+    public final NavGraph graph;
+    public final Recorder recorder;
+    public final Scheduler scheduler;
+    private Thread thread = null;
+    private String current = null;
+    /* The job running now, or null. */
+    public synchronized String currentjob() {return(running() ? current : null);}
+    private volatile BotContext curctx = null;
+    private volatile long stepstart = 0;
+    private BotWindow wnd = null;
+
+    private BotManager(GameUI gui) {
+	this.gui = gui;
+	this.lc = new Locator(gui);
+	this.areas = new Areas(gui.chrid);
+	this.overlays = new AreaOverlays(gui, areas, lc);
+	this.graph = new NavGraph(gui.chrid);
+	this.recorder = new Recorder(gui, lc, graph, this);
+	this.scheduler = new Scheduler(gui.chrid, this);
+	scheduler.start();
+	/* Are the names the bots use still in the game? Once a day, in the background. */
+	GameCheckBot.quick();
+    }
+
+    static synchronized Hitboxes hitboxes() {
+	if(hitboxes == null)
+	    hitboxes = new Hitboxes();
+	return(hitboxes);
+    }
+
+    public static synchronized BotManager get(GameUI gui) {
+	return(managers.computeIfAbsent(gui, BotManager::new));
+    }
+
+    /* Called when the GameUI goes away (logout, disconnect). */
+    public static synchronized void shutdown(GameUI gui) {
+	BotManager m = managers.remove(gui);
+	if(m != null) {
+	    m.stop();
+	    try {m.overlays.clear();} catch(RuntimeException e) {}
+	    m.recorder.stop();
+	    m.scheduler.stop();
+	}
+    }
+
+    /* Activity and log, for troubleshooting */
+
+    private static final int LOGKEEP = 1000;	/* Long enough for a recording session (ActionLog). */
+    private static final long LOGFILEMAX = 512 * 1024;
+    private final LinkedList<String> recent = new LinkedList<>();
+    /* Scheduled runs keep the whole session's log for the run file. */
+    private final List<String> session = new ArrayList<>();
+    private static final int SESSIONMAX = 50000;
+    private volatile String activity = null;
+    private volatile long activityat = 0;
+
+    /*
+     * Records a line for the bot menu's activity line, its "Copy log" and
+     * ~/.haven-bot/botlog.txt, without showing it in chat: for progress
+     * steps such as "walking to ..." that would be noise in chat.
+     */
+    public void note(String msg) {
+	String line = String.format("%tT %s", new Date(), msg);
+	synchronized(recent) {
+	    recent.add(line);
+	    if(haven.AutoRun.on && haven.AutoRun.record && (session.size() < SESSIONMAX))
+		session.add(line);
+	    while(recent.size() > LOGKEEP)
+		recent.removeFirst();
+	}
+	activity = msg;
+	activityat = System.currentTimeMillis();
+	tofile(line);
+    }
+
+    /* Appends to botlog.txt without a bot manager (e.g. from Sync before login). */
+    public static void filelog(String msg) {
+	tofile(String.format("%tT %s", new Date(), msg));
+    }
+
+    private static void tofile(String line) {
+	try {
+	    java.nio.file.Path f = Store.dir().resolve("botlog.txt");
+	    java.nio.file.Files.createDirectories(f.getParent());
+	    if(java.nio.file.Files.exists(f) && (java.nio.file.Files.size(f) > LOGFILEMAX)) {
+		/* Keep the newer half. */
+		List<String> all = java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8);
+		java.nio.file.Files.write(f, all.subList(all.size() / 2, all.size()), java.nio.charset.StandardCharsets.UTF_8);
+	    }
+	    java.nio.file.Files.write(f, Collections.singletonList(line), java.nio.charset.StandardCharsets.UTF_8,
+				      java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+	} catch(Exception e) {
+	}
+    }
+
+    /* When the activity line last changed (epoch ms), 0 if never. */
+    public long activitysince() {return(activityat);}
+
+    /* What the bot is doing now and how long ago that started, or null when idle. */
+    public String activity() {
+	if(!running() || (activity == null))
+	    return(null);
+	long s = (System.currentTimeMillis() - activityat) / 1000;
+	return(activity + " (" + s + "s ago)");
+    }
+
+    /* The recent bot log, ready to paste into a message. */
+    public String recentlog() {
+	StringBuilder b = new StringBuilder();
+	b.append("MarioClient bot log, ").append(status());
+	String a = activity();
+	if(a != null)
+	    b.append(" - now: ").append(a);
+	b.append('\n');
+	synchronized(recent) {
+	    for(String l : (haven.AutoRun.on && !session.isEmpty()) ? session : recent)
+		b.append(l).append('\n');
+	}
+	return(b.toString());
+    }
+
+    public void log(String msg) {
+	note(msg);
+	Debug.log.println("[bot] " + msg);
+	try {
+	    synchronized(gui.ui) {
+		gui.ui.msg("[bot] " + msg);
+	    }
+	} catch(RuntimeException e) {
+	    /* UI may be going away. */
+	}
+    }
+
+    public synchronized boolean running() {
+	return((thread != null) && thread.isAlive());
+    }
+
+    public synchronized String status() {
+	return(running() ? ("Running: " + current) : "Idle");
+    }
+
+    /* Jobs */
+
+    public static class Step {
+	public final String bot;
+	public final Map<String, String> args;
+	Step(String bot, Map<String, String> args) {this.bot = bot; this.args = args;}
+    }
+
+    /* Splits a job at ";" outside quotes. */
+    public static List<String> splitjob(String job) {
+	List<String> ret = new ArrayList<>();
+	StringBuilder cur = new StringBuilder();
+	boolean q = false;
+	for(char c : job.toCharArray()) {
+	    if(c == '"')
+		q = !q;
+	    if((c == ';') && !q) {
+		ret.add(cur.toString());
+		cur.setLength(0);
+	    } else {
+		cur.append(c);
+	    }
+	}
+	ret.add(cur.toString());
+	return(ret);
+    }
+
+    /*
+     * Words of one step, split at spaces outside quotes, quotes removed:
+     * farm area="Pumpkin field" mode=quality -> farm, area=Pumpkin field, mode=quality.
+     */
+    public static List<String> words(String step) {
+	List<String> ret = new ArrayList<>();
+	StringBuilder cur = new StringBuilder();
+	boolean q = false, any = false;
+	for(char c : step.trim().toCharArray()) {
+	    if(c == '"') {
+		q = !q;
+		any = true;
+	    } else if(Character.isWhitespace(c) && !q) {
+		if(any || (cur.length() > 0))
+		    ret.add(cur.toString());
+		cur.setLength(0);
+		any = false;
+	    } else {
+		cur.append(c);
+	    }
+	}
+	if(any || (cur.length() > 0))
+	    ret.add(cur.toString());
+	return(ret);
+    }
+
+    /* A value for a job line: quoted if it has spaces. */
+    public static String quote(String v) {
+	return((v.isEmpty() || v.matches(".*[\\s;].*")) ? ("\"" + v.replace("\"", "") + "\"") : v);
+    }
+
+    /* Parses "harvest field=f1 storage=s1 ; sortq" into steps. Throws on an unknown bot. */
+    public List<Step> parsejob(String job) {
+	List<Step> steps = new ArrayList<>();
+	for(String part : splitjob(job)) {
+	    List<String> w = words(part);
+	    if(w.isEmpty())
+		continue;
+	    if(!registry.containsKey(w.get(0)))
+		throw(new IllegalArgumentException("No such bot: " + w.get(0)));
+	    Map<String, String> args = new LinkedHashMap<>();
+	    for(int i = 1; i < w.size(); i++) {
+		int eq = w.get(i).indexOf('=');
+		if(eq > 0)
+		    args.put(w.get(i).substring(0, eq), w.get(i).substring(eq + 1));
+		else
+		    args.put(w.get(i), "");
+	    }
+	    steps.add(new Step(w.get(0), args));
+	}
+	if(steps.isEmpty())
+	    throw(new IllegalArgumentException("Empty job"));
+	return(steps);
+    }
+
+    public synchronized boolean startjob(String job) {
+	List<Step> steps;
+	try {
+	    steps = parsejob(job);
+	} catch(IllegalArgumentException e) {
+	    log(e.getMessage());
+	    return(false);
+	}
+	if(running()) {
+	    log("Already running " + current + "; stop it first.");
+	    return(false);
+	}
+	current = job.trim();
+	note("Job started: " + current);
+	FullLooks.newrun();	/* what earlier runs opened and found full is checked afresh */
+	thread = new HackThread(() -> runsteps(steps), "Bot: " + current);
+	thread.setDaemon(true);
+	thread.start();
+	return(true);
+    }
+
+
+    /*
+     * Runs a short hand-started action (sorting an inventory, an equip set)
+     * on its own thread with a BotContext; one at a time, and never while a
+     * job runs, so two things never use the cursor at once.
+     */
+    private Thread quickthread = null;
+    public synchronized boolean quick(String what, java.util.function.Consumer<BotContext> act) {
+	if(running()) {
+	    gui.ui.msg(what + ": a bot is running; stop it first.");
+	    return(false);
+	}
+	if((quickthread != null) && quickthread.isAlive()) {
+	    gui.ui.msg(what + ": still busy with the last one.");
+	    return(false);
+	}
+	quickthread = new HackThread(() -> {
+		BotContext ctx = new BotContext(gui, this);
+		try {
+		    act.accept(ctx);
+		} catch(BotContext.Stopped e) {
+		} catch(Exception e) {
+		    e.printStackTrace(Debug.log);
+		    log(what + " failed: " + e.getMessage());
+		}
+	}, "Quick: " + what);
+	quickthread.setDaemon(true);
+	quickthread.start();
+	return(true);
+    }
+    /*
+     * Runs one step on the current thread, with logging and the watchdog's
+     * timing. A failure is cleaned up after (menus closed, cursor emptied)
+     * and rethrown; being stopped throws BotContext.Stopped.
+     */
+    public void runstep(Step st) throws Exception {
+	Bot bot = registry.get(st.bot).get();
+	BotContext ctx = new BotContext(gui, this);
+	BotContext prev = curctx;
+	long prevstart = stepstart;
+	curctx = ctx;
+	stepstart = System.currentTimeMillis();
+	log("Started " + st.bot);
+	try {
+	    bot.run(ctx, st.args);
+	    log("Finished " + st.bot);
+	} catch(BotContext.Stopped e) {
+	    log("Stopped " + st.bot);
+	    throw(e);
+	} catch(Exception e) {
+	    e.printStackTrace(Debug.log);
+	    log(st.bot + " failed: " + e.getMessage());
+	    /* Get out of any half-done state before whatever comes next. */
+	    try {ctx.reset();} catch(Throwable t2) {}
+	    throw(e);
+	} finally {
+	    curctx = prev;
+	    stepstart = (prev != null) ? System.currentTimeMillis() : prevstart;
+	}
+    }
+
+    /* How the last job ended (null while running or before any), and who wants to know. */
+    public volatile Boolean lastok = null;
+    public final List<java.util.function.Consumer<Boolean>> onjobend = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    private void runsteps(List<Step> steps) {
+	boolean ok = true;
+	lastok = null;
+	try {
+	    for(Step st : steps) {
+		try {
+		    runstep(st);
+		} catch(BotContext.Stopped e) {
+		    ok = false;
+		    break;
+		} catch(Throwable t) {
+		    ok = false;
+		    if(!st.args.containsKey("continue"))
+			break;
+		}
+		if(Thread.currentThread().isInterrupted()) {
+		    ok = false;
+		    break;
+		}
+	    }
+	} finally {
+	    lastok = ok;
+	    note("Job " + (ok ? "finished" : "ended with a failure or stop") + ": " + current);
+	    for(java.util.function.Consumer<Boolean> cb : onjobend) {
+		try {
+		    cb.accept(ok);
+		} catch(Throwable t) {
+		    t.printStackTrace(Debug.log);
+		}
+	    }
+	}
+    }
+
+    public synchronized void stop() {
+	if(thread != null)
+	    thread.interrupt();
+	if(quickthread != null)
+	    quickthread.interrupt();
+    }
+
+    /* Stops a step that has run too long or stopped acting. Called periodically by the scheduler. */
+    void watchdog() {
+	BotContext ctx = curctx;
+	if((ctx == null) || !running())
+	    return;
+	long now = System.currentTimeMillis();
+	if(now - stepstart > steplimit) {
+	    log("Step exceeded time limit; stopping it");
+	    stop();
+	} else if(now - ctx.lastaction() > stalllimit) {
+	    log("Step has done nothing for a while; stopping it");
+	    stop();
+	}
+    }
+
+    /* Areas and places */
+
+    /* Called from GameUI.tick on the UI thread. */
+    private double areat = 0;
+
+    /* Every few seconds: areas changed elsewhere (the Scheduler's Areas tab) are read again. */
+    private void areatick(double dt) {
+	areat += dt;
+	if(areat < 4)
+	    return;
+	areat = 0;
+	areas.refresh();
+    }
+
+    public void tick(double dt) {
+	try {
+	    overlays.tick(dt);
+	    winlog.tick(this, dt);
+	    ActionLog.tick(this, dt);
+	    Notify.tick(this, dt);
+	    Ledger.tick(this, dt);
+	    LookWatch.tick(this, dt);
+	    areatick(dt);
+	} catch(RuntimeException e) {
+	    /* Never let bot drawing break the game UI. */
+	}
+    }
+
+    /* Lets the user drag out a tile rectangle on the map and saves it as a new area. */
+    public void newarea(String name, java.util.function.Consumer<Areas.Area> done) {
+	if(name.isEmpty()) {
+	    log("Type a name for the new area first");
+	    return;
+	}
+	if(areas.byname(name) != null) {
+	    log("There is already an area named \"" + name + "\"");
+	    return;
+	}
+	log("Drag on the map to draw area \"" + name + "\"");
+	gui.map.localselect(t -> {
+		try {
+		    Areas.Area a = areas.create(lc, name, t);
+		    log(String.format("Area \"%s\" created: %dx%d tiles", name, t.sz().x, t.sz().y));
+		    if(done != null)
+			done.accept(a);
+		} catch(Loading l) {
+		    log("Map not loaded there yet; try again.");
+		}
+	    });
+    }
+
+    /* Lets the user drag out a new rectangle for an existing area. */
+    public void redrawarea(Areas.Area a) {
+	log("Drag on the map to redraw area \"" + a.name + "\"");
+	gui.map.localselect(t -> {
+		try {
+		    areas.redraw(lc, a, t);
+		    log(String.format("Area \"%s\" redrawn: %dx%d tiles", a.name, t.sz().x, t.sz().y));
+		} catch(Loading l) {
+		    log("Map not loaded there yet; try again.");
+		}
+	    });
+    }
+
+    private AreaWindow awnd = null;
+    public void openareas() {
+	synchronized(gui.ui) {
+	    if((awnd == null) || (awnd.parent == null))
+		awnd = gui.add(new AreaWindow(this), Utils.getprefc("wndc-botareas", UI.scale(250, 150)));
+	    else
+		awnd.raise();
+	}
+    }
+
+    /* Saves the player's current position as a named place in the route graph. */
+    public void saveplace(String name) {
+	if(name.isEmpty()) {
+	    log("Give the place a name");
+	    return;
+	}
+	try {
+	    NavGraph.Node n = graph.nearoradd(lc, lc.here(), 0.5);
+	    graph.name(n, name);
+	    log("Saved place \"" + name + "\"");
+	} catch(Loading l) {
+	    log("Map not loaded yet; try again.");
+	}
+    }
+
+    public void openwindow() {
+	synchronized(gui.ui) {
+	    if((wnd == null) || (wnd.parent == null)) {
+		wnd = gui.add(new BotWindow(this), Utils.getprefc("wndc-bot", UI.scale(200, 200)));
+	    } else {
+		wnd.raise();
+	    }
+	}
+    }
+
+    /* Console */
+
+    /* :bot                     open the menu
+     * :bot run JOB             e.g. :bot run harvest field=f1 ; store
+     * :bot stop
+     * :bot area NAME          draw a new area
+     * :bot areas              open the areas window
+     * :bot place NAME          save current position as a place
+     * :bot goto NAME           walk to a place or area
+     * :bot record on|off
+     * :bot sched every 60 JOB | sched daily 06:30 JOB | unsched ID
+     * :bot list
+     * :bot near [TILES]        objects around the character: names and stages */
+    /*
+     * :bot near [TILES]: logs objects within TILES tiles (default 2) with
+     * resource name and stage, and the cursor item.
+     */
+    private void near(String rest) {
+	double r = 2;
+	try {
+	    if(!rest.trim().isEmpty())
+		r = Double.parseDouble(rest.trim());
+	} catch(NumberFormatException e) {
+	}
+	Gob pl = gui.map.player();
+	if(pl == null) {
+	    log("Not in the world yet");
+	    return;
+	}
+	List<Gob> near = new ArrayList<>();
+	synchronized(gui.ui.sess.glob.oc) {
+	    for(Gob g : gui.ui.sess.glob.oc) {
+		if((g != pl) && (g.rc.dist(pl.rc) <= r * MCache.tilesz.x))
+		    near.add(g);
+	    }
+	}
+	near.sort(Comparator.comparingDouble(g -> g.rc.dist(pl.rc)));
+	log(String.format("Within %s tiles: %d object(s)", (r == Math.floor(r)) ? Integer.toString((int)r) : Double.toString(r), near.size()));
+	for(Gob g : near.subList(0, Math.min(near.size(), 25))) {
+	    String res = BotContext.resname(g);
+	    log(String.format("  %s  stage/marker %d  (%.1f tiles away)", (res == null) ? "(still loading)" : res,
+			      BotContext.marker(g), g.rc.dist(pl.rc) / MCache.tilesz.x));
+	}
+	if(near.size() > 25)
+	    log("  ... and " + (near.size() - 25) + " more");
+	WItem h = gui.vhand;
+	if(h != null)
+	    log("Holding: " + BotContext.itemname(h));
+    }
+
+    public void console(String[] args) {
+	String cmd = (args.length > 1) ? args[1] : "";
+	String rest = (args.length > 2) ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)) : "";
+	try {
+	    switch(cmd) {
+	    case "": openwindow(); break;
+	    case "run": startjob(rest); break;
+	    case "stop": stop(); break;
+	    case "area": newarea(rest, null); break;
+	    case "areas": openareas(); break;
+	    case "place": saveplace(rest); break;
+	    case "goto": startjob("goto to=" + rest); break;
+	    case "record":
+		if(rest.equals("off")) recorder.stop(); else recorder.start();
+		break;
+	    case "sched":
+		log("Scheduled " + scheduler.add(rest).describe());
+		break;
+	    case "unsched": scheduler.remove(Integer.parseInt(rest)); break;
+	    case "near": near(rest); break;
+	    case "list":
+		log("Bots: " + String.join(", ", registry.keySet()));
+		for(Areas.Area a : areas.all())
+		    log("Area " + a.describe());
+		log("Places: " + String.join(", ", graph.names()));
+		for(Scheduler.Entry e : scheduler.entries())
+		    log(e.describe());
+		break;
+	    default:
+		log("Usage: :bot [run JOB | stop | area N | areas | place N | goto N | record on|off | sched ... | list | near [TILES]]");
+	    }
+	} catch(RuntimeException e) {
+	    log("Error: " + e.getMessage());
+	}
+    }
+}

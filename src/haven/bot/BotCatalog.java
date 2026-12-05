@@ -1,0 +1,301 @@
+package haven.bot;
+
+import java.util.*;
+import java.util.function.Consumer;
+
+/*
+ * Bot bar contents and layout, in botbar.txt:
+ *   cat<TAB>id<TAB>title<TAB>icon
+ *   bot<TAB>id<TAB>category id            ("" = not on the bar)
+ *   custom<TAB>id<TAB>category id<TAB>title<TAB>icon<TAB>job
+ * A job with words in capitals (AREA, ITEM, PLACE, N) opens the Run box.
+ */
+public class BotCatalog {
+    private static final String FILE = "botbar.txt";
+
+    public static class Cat {
+	public final String id;
+	public String title, icon;
+	Cat(String id, String title, String icon) {this.id = id; this.title = title; this.icon = icon;}
+    }
+
+    public static class Entry {
+	public final String id, desc, job, defcat;
+	public final Consumer<BotManager> open;
+	public final boolean custom;
+	public String cat, title, icon;
+
+	Entry(String id, String cat, String title, String desc, String icon, String job, Consumer<BotManager> open, boolean custom) {
+	    this.id = id; this.defcat = cat; this.cat = cat; this.title = title; this.desc = desc;
+	    this.icon = icon; this.job = job; this.open = open; this.custom = custom;
+	}
+
+	/* Does the job need details filled in before it can run? */
+	public boolean asks() {
+	    return((job != null) && asks(job));
+	}
+
+	public static boolean asks(String job) {
+	    return(job.matches(".*\\b(AREA|ITEM|PLACE|N)\\b.*"));
+	}
+    }
+
+    /* Icons that can be given to a category or custom button. */
+    public static final String[] ICONS = {
+	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
+    };
+
+    private static final List<Cat> DEFCATS = Arrays.asList(
+	new Cat("storage", "Storage", "cat-storage"),
+	new Cat("farming", "Farming", "cat-farming"),
+	new Cat("travel", "Travel", "cat-travel"),
+	new Cat("tools", "Tools", "cat-tools"));
+
+    private static List<Entry> builtins() {
+	return(new ArrayList<>(Arrays.asList(
+	    new Entry("deposit", "storage", "Empty inventory", "Puts everything in the inventory into the areas set up for it: containers first, then stockpiles where allowed, overflow and dumping zones. Bulk: fast, whole kinds at once.",
+		      "bot-deposit", "deposit mode=bulk", null, false),
+	    new Entry("depositq", "storage", "Empty inventory (quality)", "Like Empty inventory, but lowest quality first with exact counts, so the best stay with you. Never uses barrels.",
+		      "bot-depositq", "deposit mode=quality", null, false),
+	    new Entry("fetch", "storage", "Fetch items", "Takes an item from the nearest area that lists it under Take: barrels, then containers, then stockpiles.",
+		      "bot-fetch", "fetch item=ITEM count=N", null, false),
+	    new Entry("store", "storage", "Store in area", "Moves inventory items into the containers of one area.",
+		      "bot-store", "store storage=AREA", null, false),
+	    new Entry("sortq", "storage", "Keep the best", "Keeps the N best of an item and stores the rest.",
+		      "bot-sortq", "sortq item=ITEM keep=N storage=AREA", null, false),
+	    new Entry("manage", "storage", "Manage inventory", "Raises the base's quality over time: what areas hold above their keep amounts goes to Storage areas (then swill, then the Dumping zone); Storage areas over their limits lose their lowest quality to swill or the Dumping zone (barrels: the lowest emptied; stockpiles: piles over the most cleared); quality seed chests merged, brought down to half full and packed. Replaces Surplus to swill. Right-click for a dry run.",
+		      "bot-manage", "manage", null, false),
+	    new Entry("farm", "farming", "Farm a field", "Harvests the ripe crop in a field (onions, garlic, beetroot, wheat, barley, millet, flax, hemp, pipeweed, green kale, poppy, radish, lettuce, watermelon, pumpkin, carrots, turnips, leeks), stores it in trips, replants the free plowed tiles (fetching what it needs), and picks up what drops on the ground (straw, fibres, leaves; lettuce heads are split and watermelons and pumpkins sliced for their seeds). Right-click for its settings.",
+		      "bot-harvest", "farm area=AREA", null, false),
+	    new Entry("farmq", "farming", "Farm for quality", "Quality farming for any field crop: harvests the ripe tiles of a quality field, stores what can be replanted in the quality containers (seed piles each in a square of their own), then plants one empty tile with the best there is: the best seed pile (a best pile under 5 merged into the next best), or the best single onion, garlic, beetroot, carrot, turnip or leek, looked for inside stacks too. Lettuce, watermelons and pumpkins are picked up and Split or Sliced for their seeds. Meant to be scheduled every 2-4 hours. Right-click for its settings.",
+		      "bot-farmq", "farmq field=AREA seeds=AREA", null, false),
+	    new Entry("feed", "farming", "Feed swill", "Fills the feeding troughs in Swill consumer areas (200 l each) with swill from the lowest-quality cistern, carrying the Swill area trough; then compost bins, only once every trough is full and the cisterns hold more than the threshold. Right-click for its settings.",
+		      "bot-feed", "feed", null, false),
+	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
+		      "bot-plow", "plow area=AREA times=0", null, false),
+	    new Entry("harvest", "farming", "Harvest (old)", "The old harvest bot; being replaced by per-crop farming bots.",
+		      "bot-harvest", "harvest field=AREA storage=AREA", null, false),
+	    new Entry("goto", "travel", "Go to", "Travels to a saved place or area over the recorded routes.",
+		      "bot-goto", "goto to=PLACE", null, false),
+	    new Entry("walktest", "travel", "Walk test", "Walks about 10 tiles away and back to where it started: a short run to test scheduled runs and their recordings.",
+		      "bot-goto", "walktest", null, false),
+	    new Entry("pathtest", "tools", "Pathing test", "Opens every container in the areas with the Pathing testing role one after another and times each one (walking there, opening it), with a total. Approach new, old or both to compare; order by rows or nearest first. Results in the bot log and #information. Right-click for its settings.",
+		      "bot-goto", "pathtest", null, false),
+	    new Entry("piletest", "tools", "Stockpile testing", "Takes an item out of the stockpiles in the areas with the Stockpile testing role and puts it all back, timing each part (piles visited, walking). Approach new, old or both to compare; the new one passes over piles buried in a block and takes from the outside in. Results in the bot log and #information. Right-click for its settings.",
+		      "bot-goto", "piletest item=ITEM", null, false),
+	    new Entry("conttest", "tools", "Container testing", "Takes an item out of the cabinets and chests in the areas with the Container testing role and puts it all back, timing each part (containers visited, walking). Approach new, old or both to compare. Results in the bot log and #information. Right-click for its settings.",
+		      "bot-goto", "conttest item=ITEM", null, false),
+	    new Entry("scenarios", "tools", "Scenarios", "Named lists of bot steps run in order; edit and run them here.",
+		      "bot-scenario", null, m -> ScenarioWindow.open(m), false),
+	    new Entry("calibrate", "tools", "Calibrate", "Re-learns how full and empty piles and containers look (after a game update).",
+		      "bot-calibrate", "calibrate reset=yes", null, false),
+	    new Entry("gamecheck", "tools", "Game check", "After a game update: checks the names, window titles, buttons, menu options and state numbers the bots rely on (the game facts list) and reports what changed, with the fix. Asks the game server about every object and crop name, then opens the nearest barrel, cistern, trough, compost bin and chicken coop and a few menus (nothing is changed). Results in #information; changes also as an alert. Right-click for its settings.",
+		      "bot-gamecheck", "gamecheck", null, false),
+	    new Entry("selftest", "tools", "Self test", "Tests the client's own features on a test character and says PASS, FAIL or SKIP for each: settings tabs, HUD pieces, the Sort button and sorting (inventory and a test container), container windows beside each other, study time on items, quick slots, an equip set, item drop protection, and the world overlays shown for you to judge. Everything taken is put back. Run it as a recorded scheduled run to review the video; report in selftest.txt and #information. Right-click for its settings.",
+		      "bot-gamecheck", "selftest", null, false),
+	    new Entry("record", "tools", "Record my actions", "Click to start, click again to stop. While on, the bot log records everything you do: clicks on objects and the map (named, with markers), menu options chosen, items taken, used or dropped, what you gain or lose in the inventory, what is on the cursor, and items appearing on or vanishing from the ground near you. Paste Copy log afterwards to teach a bot a new job.",
+		      "bot-log", null, m -> ActionLog.toggle(m), false),
+	    new Entry("plants", "tools", "Scan plants", "Lists every plant loaded around you by kind, with the stages seen, and says which kinds the farming engine and the crop markers don't know yet. Moves nothing.",
+		      "bot-harvest", "plants", null, false),
+	    new Entry("cookbook", "tools", "Cookbook", "Every food recipe seen, with its FEPs at quality 10: search by name or ingredient, filter (str2>3, int>50%), sort, favourites and notes. Recipes are recorded by themselves whenever food is shown.",
+		      "bot-cookbook", null, m -> CookbookWindow.open(m.gui), false),
+	    new Entry("areas", "tools", "Areas", "Draw, organise and set up areas: roles, and items to put and take.",
+		      "bot-areas", null, m -> m.openareas(), false),
+	    new Entry("log", "tools", "Bot menu and log", "The full bot menu: what the bot is doing, its log, routes, places and schedules.",
+		      "bot-log", null, m -> m.openwindow(), false),
+	    new Entry("organize", "tools", "Organize bots", "Add, rename, reorder and delete categories; move and reorder bots; remove custom buttons.",
+		      "cat-tools", null, m -> BotOrganizer.open(m), false))));
+    }
+
+    private static List<Cat> cats = null;
+    private static List<Entry> order = null;
+    private static int version = 0;
+
+    private static void load() {
+	if(cats != null)
+	    return;
+	cats = new ArrayList<>();
+	order = new ArrayList<>();
+	Map<String, Entry> bi = new LinkedHashMap<>();
+	for(Entry e : builtins())
+	    bi.put(e.id, e);
+	List<String> lines = Store.read(FILE);
+	for(String ln : lines) {
+	    String[] p = ln.split("\t", -1);
+	    try {
+		if(p[0].equals("cat") && (p.length >= 4)) {
+		    cats.add(new Cat(p[1], p[2], p[3]));
+		} else if(p[0].equals("bot") && (p.length >= 3)) {
+		    Entry e = bi.remove(p[1]);
+		    if(e != null) {
+			e.cat = p[2];
+			order.add(e);
+		    }
+		} else if(p[0].equals("custom") && (p.length >= 6)) {
+		    Entry e = new Entry(p[1], p[2], p[3], "Your saved job: " + p[5], p[4], p[5], null, true);
+		    order.add(e);
+		}
+	    } catch(RuntimeException ex) {
+	    }
+	}
+	if(cats.isEmpty()) {
+	    for(Cat c : DEFCATS)
+		cats.add(new Cat(c.id, c.title, c.icon));
+	}
+	/* Bots not in the file yet (first start, or added by an update). */
+	for(Entry e : bi.values()) {
+	    if(cat(e.defcat) == null)
+		e.cat = cats.isEmpty() ? "" : cats.get(0).id;
+	    order.add(e);
+	}
+    }
+
+    private static void save() {
+	List<String> out = new ArrayList<>();
+	for(Cat c : cats)
+	    out.add(String.join("\t", "cat", c.id, clean(c.title), c.icon));
+	for(Entry e : order) {
+	    if(e.custom)
+		out.add(String.join("\t", "custom", e.id, e.cat, clean(e.title), e.icon, clean(e.job)));
+	    else
+		out.add(String.join("\t", "bot", e.id, e.cat));
+	}
+	Store.write(FILE, out);
+	version++;
+    }
+
+    private static String clean(String s) {
+	return(s.replace('\t', ' ').replace('\n', ' '));
+    }
+
+    /* Changes with every edit, so the bar knows to rebuild. */
+    public static synchronized int version() {load(); return(version);}
+
+    public static synchronized List<Cat> cats() {load(); return(new ArrayList<>(cats));}
+
+    public static synchronized Cat cat(String id) {
+	load();
+	for(Cat c : cats) {
+	    if(c.id.equals(id))
+		return(c);
+	}
+	return(null);
+    }
+
+    /* The bots of a category, in order ("" = the ones not on the bar). */
+    public static synchronized List<Entry> of(String cat) {
+	load();
+	List<Entry> ret = new ArrayList<>();
+	for(Entry e : order) {
+	    if(e.cat.equals(cat) || (cat.isEmpty() && (cat(e.cat) == null)))
+		ret.add(e);
+	}
+	return(ret);
+    }
+
+    public static synchronized Entry byid(String id) {
+	load();
+	for(Entry e : order) {
+	    if(e.id.equals(id))
+		return(e);
+	}
+	return(null);
+    }
+
+    /* Editing (the Organize window and the Run box) */
+
+    public static synchronized Cat addcat(String title) {
+	load();
+	int n = 1;
+	while(cat("c" + n) != null)
+	    n++;
+	Cat c = new Cat("c" + n, title, "cat-tools");
+	cats.add(c);
+	save();
+	return(c);
+    }
+
+    public static synchronized void renamecat(Cat c, String title) {
+	c.title = title;
+	save();
+    }
+
+    public static synchronized void seticon(Cat c, String icon) {
+	c.icon = icon;
+	save();
+    }
+
+    public static synchronized void movecat(Cat c, int dir) {
+	int i = cats.indexOf(c), j = i + dir;
+	if((i < 0) || (j < 0) || (j >= cats.size()))
+	    return;
+	Collections.swap(cats, i, j);
+	save();
+    }
+
+    /* Deletes a category; its bots go off the bar (they can be put back). */
+    public static synchronized void delcat(Cat c) {
+	cats.remove(c);
+	for(Entry e : order) {
+	    if(e.cat.equals(c.id))
+		e.cat = "";
+	}
+	save();
+    }
+
+    /* Moves a bot to another category ("" = off the bar), at its end. */
+    public static synchronized void setcat(Entry e, String cat) {
+	order.remove(e);
+	order.add(e);
+	e.cat = cat;
+	save();
+    }
+
+    /* Moves a bot up (-1) or down (+1) among the bots of its category. */
+    public static synchronized void move(Entry e, int dir) {
+	List<Entry> same = of(e.cat);
+	int i = same.indexOf(e), j = i + dir;
+	if((i < 0) || (j < 0) || (j >= same.size()))
+	    return;
+	Entry o = same.get(j);
+	Collections.swap(order, order.indexOf(e), order.indexOf(o));
+	save();
+    }
+
+    public static synchronized void rename(Entry e, String title) {
+	if(!e.custom)
+	    return;
+	e.title = title;
+	save();
+    }
+
+    public static synchronized void seticon(Entry e, String icon) {
+	if(!e.custom)
+	    return;
+	e.icon = icon;
+	save();
+    }
+
+    /* Saves a filled-in job as a button of its own. */
+    public static synchronized Entry addcustom(String title, String job, String icon, String cat) {
+	load();
+	int n = 1;
+	while(byid("u" + n) != null)
+	    n++;
+	Entry e = new Entry("u" + n, (cat(cat) != null) ? cat : (cats.isEmpty() ? "" : cats.get(0).id),
+			    title, "Your saved job: " + job, icon, job, null, true);
+	order.add(e);
+	save();
+	return(e);
+    }
+
+    /* Deletes a custom button (built-in bots can only be taken off the bar). */
+    public static synchronized void delete(Entry e) {
+	if(!e.custom)
+	    return;
+	order.remove(e);
+	save();
+    }
+}

@@ -1118,7 +1118,7 @@ public class Resource implements Serializable {
 		}
 		this.info = info.isEmpty() ? Collections.emptyMap() : info;
 		try {
-		    img = readimage(new MessageInputStream(buf));
+		    img = HudSkin.filter(Resource.this.name, readimage(new MessageInputStream(buf)));
 		} catch(IOException e) {
 		    throw(new LoadException(e, Resource.this));
 		}
@@ -1145,7 +1145,7 @@ public class Resource implements Serializable {
 		    }
 		    this.info = info.isEmpty() ? Collections.emptyMap() : info;
 		    try {
-			img = readimage(new MessageInputStream(buf));
+			img = HudSkin.filter(Resource.this.name, readimage(new MessageInputStream(buf)));
 		    } catch(IOException e) {
 			throw(new LoadException(e, Resource.this));
 		    }
@@ -1226,10 +1226,16 @@ public class Resource implements Serializable {
     public class Neg extends Layer {
 	public Coord cc;
 	public Coord[][] ep;
-		
+	/* MarioClient: the object's footprint box, corners ac..bc in world
+	 * units around its center. Objects with no "obst" layer (barrels,
+	 * chests...) have their collision box here. */
+	public Coord ac, bc;
+
 	public Neg(Message buf) {
 	    cc = cdec(buf);
-	    buf.skip(12);
+	    ac = cdec(buf);
+	    bc = cdec(buf);
+	    buf.skip(4);
 	    ep = new Coord[8][0];
 	    int en = buf.uint8();
 	    for(int i = 0; i < en; i++) {

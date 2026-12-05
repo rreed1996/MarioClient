@@ -40,17 +40,18 @@ public class Inventory extends Widget implements DTarget {
     static {
 	Coord sz = sqsz.add(1, 1);
 	WritableRaster buf = PUtils.imgraster(sz);
+	/* Slot colors: stock greenish, or steel for the MarioClient theme. */
+	int[] e = HudSkin.on ? new int[] {8, 9, 11, 210} : new int[] {20, 28, 21, 167};
+	int[] f = HudSkin.on ? new int[] {40, 43, 48, 150} : new int[] {36, 52, 38, 125};
 	for(int i = 1, y = sz.y - 1; i < sz.x - 1; i++) {
-	    buf.setSample(i, 0, 0, 20); buf.setSample(i, 0, 1, 28); buf.setSample(i, 0, 2, 21); buf.setSample(i, 0, 3, 167);
-	    buf.setSample(i, y, 0, 20); buf.setSample(i, y, 1, 28); buf.setSample(i, y, 2, 21); buf.setSample(i, y, 3, 167);
+	    for(int b = 0; b < 4; b++) {buf.setSample(i, 0, b, e[b]); buf.setSample(i, y, b, e[b]);}
 	}
 	for(int i = 1, x = sz.x - 1; i < sz.y - 1; i++) {
-	    buf.setSample(0, i, 0, 20); buf.setSample(0, i, 1, 28); buf.setSample(0, i, 2, 21); buf.setSample(0, i, 3, 167);
-	    buf.setSample(x, i, 0, 20); buf.setSample(x, i, 1, 28); buf.setSample(x, i, 2, 21); buf.setSample(x, i, 3, 167);
+	    for(int b = 0; b < 4; b++) {buf.setSample(0, i, b, e[b]); buf.setSample(x, i, b, e[b]);}
 	}
 	for(int y = 1; y < sz.y - 1; y++) {
 	    for(int x = 1; x < sz.x - 1; x++) {
-		buf.setSample(x, y, 0, 36); buf.setSample(x, y, 1, 52); buf.setSample(x, y, 2, 38); buf.setSample(x, y, 3, 125);
+		for(int b = 0; b < 4; b++) buf.setSample(x, y, b, f[b]);
 	    }
 	}
 	invsq = new TexI(PUtils.rasterimg(buf));
@@ -80,6 +81,12 @@ public class Inventory extends Widget implements DTarget {
 	super.draw(g);
     }
 	
+    /* MarioClient: a Sort button beside inventories in windows. */
+    protected void added() {
+	super.added();
+	InvSortButton.attach(this);
+    }
+
     public Inventory(Coord sz) {
 	super(sqsz.mul(sz).add(1, 1));
 	isz = sz;

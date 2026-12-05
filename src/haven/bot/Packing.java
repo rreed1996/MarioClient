@@ -1,0 +1,84 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+import java.util.function.*;
+
+/*
+ * First-fit placement of a footprint inside an area, scanning rows from the
+ * top-left. Footprints are axis-aligned boxes in world units.
+ */
+public class Packing {
+    /* Space kept between footprints, in world units. */
+    public static final double GAP = 0.25;
+    /* Scan step, in world units. */
+    public static final double STEP = 0.5;
+
+    /* An axis-aligned box. */
+    public static class Box {
+	public final double x1, y1, x2, y2;
+
+	public Box(double x1, double y1, double x2, double y2) {
+	    this.x1 = Math.min(x1, x2); this.y1 = Math.min(y1, y2);
+	    this.x2 = Math.max(x1, x2); this.y2 = Math.max(y1, y2);
+	}
+
+	/* The bounding box of a polygon. */
+	public static Box of(Coord2d[] p) {
+	    double x1 = Double.MAX_VALUE, y1 = Double.MAX_VALUE, x2 = -Double.MAX_VALUE, y2 = -Double.MAX_VALUE;
+	    for(Coord2d c : p) {
+		x1 = Math.min(x1, c.x); y1 = Math.min(y1, c.y);
+		x2 = Math.max(x2, c.x); y2 = Math.max(y2, c.y);
+	    }
+	    return(new Box(x1, y1, x2, y2));
+	}
+
+	boolean overlaps(Box o, double gap) {
+	    return((x1 < o.x2 + gap) && (o.x1 < x2 + gap) && (y1 < o.y2 + gap) && (o.y1 < y2 + gap));
+	}
+
+	public String toString() {return(String.format(Locale.ROOT, "(%.2f,%.2f)-(%.2f,%.2f)", x1, y1, x2, y2));}
+    }
+
+    /*
+     * The center for a new object with footprint fp (relative to its
+     * center) inside area (world units), avoiding taken boxes and blocked
+     * tiles; null if there is no room.
+     */
+    public static Coord2d find(Box area, Box fp, List<Box> taken, Predicate<Coord> blocked) {
+	double cy0 = area.y1 - fp.y1, cy1 = area.y2 - fp.y2;
+	double cx0 = area.x1 - fp.x1, cx1 = area.x2 - fp.x2;
+	for(double cy = cy0; cy <= cy1 + 1e-9; cy += STEP) {
+	    for(double cx = cx0; cx <= cx1 + 1e-9; cx += STEP) {
+		Box at = new Box(cx + fp.x1, cy + fp.y1, cx + fp.x2, cy + fp.y2);
+		boolean ok = true;
+		for(Box t : taken) {
+		    if(at.overlaps(t, GAP)) {
+			ok = false;
+			/* Skip past this obstacle along the row. */
+			cx = Math.max(cx, t.x2 + GAP - fp.x1 - STEP);
+			break;
+		    }
+		}
+		if(ok && (blocked != null) && covers(at, blocked))
+		    ok = false;
+		if(ok)
+		    return(Coord2d.of(cx, cy));
+	    }
+	}
+	return(null);
+    }
+
+    /* Does box b cover any blocked tile? */
+    private static boolean covers(Box b, Predicate<Coord> blocked) {
+	int tx1 = (int)Math.floor(b.x1 / MCache.tilesz.x), tx2 = (int)Math.floor((b.x2 - 1e-6) / MCache.tilesz.x);
+	int ty1 = (int)Math.floor(b.y1 / MCache.tilesz.y), ty2 = (int)Math.floor((b.y2 - 1e-6) / MCache.tilesz.y);
+	for(int y = ty1; y <= ty2; y++) {
+	    for(int x = tx1; x <= tx2; x++) {
+		if(blocked.test(Coord.of(x, y)))
+		    return(true);
+	    }
+	}
+	return(false);
+    }
+}

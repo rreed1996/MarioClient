@@ -59,6 +59,13 @@ public class WItem extends Widget implements DTarget {
 	    this.info = info;
 	    if(img == null)
 		throw(new Loading());
+	    /* MarioClient: "Show internal names" adds the item's resource name. */
+	    if(GobView.devnames) {
+		try {
+		    img = ItemInfo.catimgs(UI.scale(2), img, Text.render(item.resource().name, new java.awt.Color(170, 200, 255)).img);
+		} catch(Loading l) {
+		}
+	    }
 	    tex = new TexI(img);
 	}
 
@@ -119,7 +126,18 @@ public class WItem extends Widget implements DTarget {
 	    GItem.InfoOverlay<?>[] ret = buf.toArray(new GItem.InfoOverlay<?>[0]);
 	    return(() -> ret);
 	});
-    public final AttrCache<Double> itemmeter = new AttrCache<>(this::info, AttrCache.map1(GItem.MeterInfo.class, minf -> minf::meter));
+    /* MarioClient: {stack count or -1, quality or -1, 1 if contents' quality} for ItemLabels. */
+    public final AttrCache<double[]> mclabels = new AttrCache<>(this::info, info -> {
+	    int num = -1;
+	    for(ItemInfo inf : info) {
+		if(inf instanceof GItem.NumberInfo)
+		    num = ((GItem.NumberInfo)inf).itemnum();
+	    }
+	    double[] q = haven.bot.Quality.withsource(info);
+	    double[] ret = {num, q[0], q[1]};
+	    return(() -> ret);
+	});
+    public final AttrCache<Double> itemmeter =new AttrCache<>(this::info, AttrCache.map1(GItem.MeterInfo.class, minf -> minf::meter));
 
     private Widget contparent() {
 	/* XXX: This is a bit weird, but I'm not sure what the alternative is... */
@@ -153,8 +171,26 @@ public class WItem extends Widget implements DTarget {
 	    g.defstate();
 	    GItem.InfoOverlay<?>[] ols = itemols.get();
 	    if(ols != null) {
-		for(GItem.InfoOverlay<?> ol : ols)
+		for(GItem.InfoOverlay<?> ol : ols) {
+		    /* MarioClient: the count and quality are drawn by ItemLabels instead. */
+		    if(ItemLabels.on && ((ol.inf instanceof GItem.NumberInfo) || ol.inf.getClass().getSimpleName().contains("Quality")))
+			continue;
 		    ol.draw(g);
+		}
+	    }
+	    if(ItemLabels.on) {
+		double[] l = mclabels.get();
+		if(l != null) {
+		    /* A stack (onions...) has no quality of its own: show the
+		     * average of the items in it. */
+		    double q = l[1];
+		    boolean cont = l[2] > 0;
+		    if((q < 0) && (item.contents != null)) {
+			q = haven.bot.Quality.stack(item);
+			cont = false;
+		    }
+		    ItemLabels.draw(g, sz, (int)l[0], q, cont);
+		}
 	    }
 	    Double meter = (item.meter > 0) ? Double.valueOf(item.meter / 100.0) : itemmeter.get();
 	    if((meter != null) && (meter > 0)) {
@@ -163,6 +199,7 @@ public class WItem extends Widget implements DTarget {
 		g.prect(half, half.inv(), half, meter * Math.PI * 2);
 		g.chcolor();
 	    }
+	    ItemTweaks.drawitem(g, this, sz, meter);	/* MarioClient: progress number, study time */
 	} else {
 	    g.image(missing.layer(Resource.imgc).tex(), Coord.z, sz);
 	}
@@ -197,7 +234,7 @@ public class WItem extends Widget implements DTarget {
     }
 
     public boolean mousehover(MouseHoverEvent ev, boolean on) {
-	if(on && (item.contents != null)) {
+	if(on && (item.contents != null) && ItemTweaks.hoverok(ui)) {	/* MarioClient: only with Shift, if set */
 	    item.hovering(this);
 	    return(true);
 	}

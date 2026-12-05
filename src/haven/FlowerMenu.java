@@ -258,10 +258,16 @@ public class FlowerMenu extends Widget {
 	return(super.keydown(ev));
     }
 
+    /* Bot hook: last option the user picked, for the route recorder. */
+    public static volatile String lastchoice = null;
+    public static volatile double lastchoicetime = 0;
+
     public void choose(Petal option) {
 	if(option == null) {
 	    wdgmsg("cl", -1);
 	} else {
+	    lastchoice = option.name;
+	    lastchoicetime = Utils.rtime();
 	    wdgmsg("cl", option.num, ui.modflags());
 	}
     }

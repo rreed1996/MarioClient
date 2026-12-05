@@ -52,6 +52,13 @@ public class CSprite extends Sprite {
     }
 
     public void addpart(float xo, float yo, float a, Pipe.Op mat, RenderTree.Node part) {
+	if(simple()) {
+	    /* MarioClient simple crops: one plant, in the middle of the tile. */
+	    if(!parts.isEmpty())
+		return;
+	    xo = 0;
+	    yo = 0;
+	}
 	Coord3f pc = new Coord3f(xo, -yo, owner.context(Glob.class).map.getcz(cc.x + xo, cc.y + yo) - cc.z);
 	Location loc = new Location(Transform.makexlate(new Matrix4f(), pc)
 				    .mul1(Transform.makerot(new Matrix4f(), Coord3f.zu, a)));
@@ -60,6 +67,11 @@ public class CSprite extends Sprite {
 
     public void addpart(float xo, float yo, Pipe.Op mat, RenderTree.Node part) {
 	addpart(xo, yo, (float)(rnd.nextFloat() * Math.PI * 2), mat, part);
+    }
+
+    /** MarioClient: is this a crop to draw as a single plant (Custom settings, Simple crops)? */
+    private boolean simple() {
+	return(GobView.simplecrops && (res != null) && CropMarker.crop(res.name));
     }
 
     public void added(RenderTree.Slot slot) {

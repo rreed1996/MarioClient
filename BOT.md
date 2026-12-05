@@ -1,0 +1,234 @@
+# MarioClient
+
+A Haven & Hearth client based on the official one, with a steel UI theme, a movable HUD and a bot framework.
+
+## Installing
+
+**Windows, nothing installed:** put `MarioClient.exe` (from the `installer` folder) in an empty folder and run it. It downloads Java 21, Apache Ant and the client source, builds and starts the game. Later runs update only when there is a new version.
+
+- `--update` forces a rebuild.
+- `--no-launch` doesn't start the game.
+- If GitHub can't be reached, the installed client starts. If a build fails, the previous one starts.
+
+**With git:**
+
+1. Install a Java 21 JDK (https://adoptium.net) and Git.
+2. `git clone https://github.com/rreed1996/MarioClient.git`
+3. Run `Update.bat` (Linux/macOS: `./update.sh`). It pulls, builds with Ant (downloaded into `tools\` if missing) and launches.
+
+# Interface
+
+**Theme.** Black and steel-grey windows, buttons, text fields, checkboxes and sliders, with the HUD artwork recolored to match. Turn it off under Options > Interface settings > "MarioClient UI theme" and restart.
+
+**Movable HUD.** With the theme on, each HUD piece is a module: minimap, map buttons, action menu, main buttons, character, buffs, calendar, hotbars, belt contents, combat view, chat, bot bar.
+
+- Edit mode: Ctrl+Shift+H, `:hud`, or the Edit HUD button.
+- Drag a module to move it. Modules snap to screen edges.
+- Drag the bottom-right corner of the minimap or chat to resize.
+- Right-click a button row or hotbar in edit mode to turn it vertical.
+- "Reset all" restores the default layout.
+
+Positions are saved as fractions of the screen, so the layout holds when the resolution changes.
+
+**Custom settings** (Options > Custom settings, or `:view`):
+
+| Setting | Key | Notes |
+|---|---|---|
+| Night vision | Ctrl+Shift+N | brightness slider |
+| Object boxes | Ctrl+Shift+X | collision footprints on the ground |
+| Hide objects | Ctrl+Shift+V | houses, walls, trees, bushes, boulders as flat boxes |
+| Crop stages | | circle per crop, see below |
+| Simple crops | | one plant per tile |
+| Item numbers | | count and quality: corner, size, color, color rules |
+| Performance | | no ground clutter, no weather, view distance |
+
+Keys can be changed under Options > Keybindings > MarioClient.
+
+Crop stage colors: red = just planted, yellow to lime = growing, blue = seed stage (carrot 3, turnip 1, leek 2), green = ripe, grey = final stage unknown.
+
+# Bots
+
+Source is in `src/haven/bot/`, scripts in `src/haven/bot/scripts/`.
+
+## Bot bar
+
+A column of buttons at the left edge, one per category (Storage, Farming, Travel, Tools). A category opens a row of its bots.
+
+- Bots without settings start at once. Others open a Run box with the job line; replace the words in capitals or click an area name, then Run.
+- Right-click a bot for its settings form.
+- "Add to bar" in the Run box saves the job as a button of its own.
+- While a bot runs, a gear shows at the end of the bar. Hover for status, click to stop.
+- Drag a bot onto an empty hotbar slot to run it from there. Right-click the slot to clear it.
+- Tools > Organize bots rearranges categories and bots. Layout is in `~/.haven-bot/botbar.txt`.
+
+The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, or `:bot`.
+
+## Setting up a base
+
+1. Turn on "Record routes" in the bot menu and walk your usual paths, including through doors, stairs and mine holes. Waypoints are dropped every few tiles and crossing paths are joined.
+2. Save places: type a name, press "Save place".
+3. Draw areas: Areas..., new-area button, drag a rectangle on the map. For each area set:
+   - **Roles**: Crop (with the crop name), Storage, Overflow, Dumping zone, Swill, Water source and so on.
+   - **Put**: items brought here. **Take**: items fetched from here. Drop items on the panel or type names.
+   - The badge on a Put item switches between containers only and containers plus stockpiles.
+
+Areas are shared by all characters and work out of render range. The minimap must be enabled.
+
+## Jobs
+
+A job is one or more steps separated by `;`:
+
+    farm area=field ; deposit
+
+Add `continue` to a step to go on if it fails.
+
+| Bot | Arguments |
+|---|---|
+| `goto` | `to=NAME` |
+| `deposit` | `mode=bulk/quality keep=a,b only=a,b dry=yes` |
+| `fetch` | `item=NAME count=N mode=bulk/quality` |
+| `store` | `storage=AREA items=a,b keep=x,y containers=chest,crate` |
+| `sortq` | `item=NAME keep=N storage=AREA` |
+| `farm` | `area=NAME crop=NAME stage=N replant=seeds/produce/any extras=store/leave whole=yes/no recheck=60` |
+| `farmq` | `field=AREA seeds=AREA crop=NAME extras=store/leave stage=N` |
+| `manage` | `quality=AREA,AREA dry=yes` |
+| `feed` | `threshold=LITRES water=yes/no` |
+| `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
+| `gamecheck` | `open=yes/no range=40 fix=no/yes` |
+| `scenario` | `id=N` or `name=NAME` |
+| `plants` | |
+| `plow` | `area=NAME times=N` |
+| `selftest` | `only= pause=3 area=` |
+| `harvest` | old harvest bot, use `farm` |
+
+### deposit
+
+Empties the inventory into the areas whose Put list matches each item.
+
+- Order in an area: barrels (bulk items), containers, then stockpiles if the badge allows.
+- No area, or area full: nearest Overflow area.
+- Items on the dump list (Custom settings > Bots) go to the nearest Dumping zone. A dump entry can have a quality cut-off; copies below it are always dumped.
+- Swill-list items that don't fit go to the swill trough before overflow.
+- `mode=quality` stores lowest quality first and skips barrels.
+- `only=` limits it to some items, `dry=yes` only prints the plan.
+
+### fetch
+
+Takes an item from the nearest area listing it under Take (or Put if none): barrels, containers, then stockpiles. No count means as many as fit. `mode=quality` skips barrels and takes the best first.
+
+### farm
+
+Bulk farming for field crops. See CROPS.md for the crop groups.
+
+- Harvests ripe plants, storing in trips when 5 inventory squares are left.
+- Picks up and stores ground items (straw, fibres), or leaves them with `extras=leave`.
+- Replants every free plowed tile, fetching what is missing, until the field is full.
+- `whole=yes` (default) waits until the whole field is ripe. In a scheduled run it then asks the Scheduler to check again after `recheck` minutes.
+- `stage=N` adds a harvest stage for carrots, turnips and leeks.
+- The crop comes from the area's Crop role or `crop=`.
+
+### farmq
+
+Quality farming, meant to run every 2-4 hours. Harvests the ripe tiles of a quality field, stores the seeds unmerged in containers, and plants one tile from the best. Details in CROPS.md.
+
+### manage
+
+Storage upkeep. `swill` is an alias.
+
+1. Put items above their keep amount are moved, lowest quality first, to a Storage area, else swill (if on the Swill list), else the Dumping zone (if on the dump list), else Overflow.
+2. Storage areas over an item's limit are trimmed the same way. Barrel areas empty their lowest-quality barrel; stockpile areas are cut down to their pile limit.
+3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full and packed.
+
+`dry=yes` reports without moving anything.
+
+### feed
+
+Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns, using the Swill area's trough. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
+
+### calibrate
+
+Rebuilds the learned "looks full" data, for example after a game update. Opens every pile and container in the storage areas (`quick=yes`: one per kind and look). A kind is only skipped by look once full, partly full and empty looks have each been seen.
+
+With `cycle=yes` it also fills an empty container from a Filling material area, and makes a one-item pile in a Stockpile calibration zone, to get the looks it is missing.
+
+### gamecheck
+
+Checks the names, window titles, menu options and state numbers the bots depend on. Resource names are checked against the server; with `open=yes` nearby barrels, cisterns, troughs, bins and coops are opened. Each fact is reported as OK, CHANGED or not checked. `fix=yes` writes the unambiguous fixes to `gamefacts.txt`. Report in `~/.haven-bot/gamecheck.txt`.
+
+### selftest
+
+Runs checks of client features on a test character and reports PASS, FAIL or SKIP: settings tabs, HUD modules, inventory sorting, quick slots, equip sets, drop protection. Use a character you don't mind losing items on. `only=sort,equip` runs matching checks. Report in `~/.haven-bot/selftest.txt`.
+
+### Others
+
+- `plants`: lists the plant kinds loaded nearby with their stages. Report in `plantscan.txt`.
+- `plow`: hand-plows an area repeatedly.
+- `scenario`: runs a saved scenario (bot menu > Scenarios). Steps may use `$NAME` variables, filled from the job: `scenario name=Pumpkins AREA="Pumpkin field"`.
+
+## Drinking
+
+A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. With no milk left it refills at an area with the Milk source role. Levels are under Custom settings > Bots.
+
+## Troubleshooting
+
+- Custom settings > Show internal names adds resource names to tooltips.
+- `:bot near [TILES]` lists nearby objects with resource names and stages.
+- "Now:" in the bot menu shows the current step. "Copy log" copies the recent bot log, which is also in `~/.haven-bot/botlog.txt`.
+
+## Scheduler
+
+`Scheduler.bat` starts a separate program that launches the game at set times, logs in, runs a job and closes the game. `--minimized` starts it in the tray.
+
+1. Accounts: add an account with a login token. The easiest way is to log in once in the game with the login saved, then use "Use a login saved in the client".
+2. Schedules: account, character, bot or scenario, when (daily, days, every N hours, once) and a time limit.
+3. History lists the runs with their logs. Failed runs keep a screenshot.
+
+Runs of different accounts can go on at the same time (Settings, default 2). The game must not be logged in on the account when a run starts. Data is in `~/.haven-bot/scheduler/`.
+
+The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
+
+## Pathfinding
+
+- A* over the loaded map with hitboxes from the `obst` resource layer.
+- When stuck, the spot is blocked, the walker sidesteps and replans, then tries less clearance.
+- Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
+- Moving animals and players are projected about 1.5 s ahead.
+- Gates are never opened or closed. An open gate is passable.
+
+## Files
+
+Under `~/.haven-bot/`:
+
+- `nav-CHR.txt`: routes and places
+- `areas.txt`: areas
+- `schedule-CHR.txt`: in-game schedules
+- `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete
+- `gamefacts.txt`: overrides for game names and numbers
+- `botlog.txt`: bot log
+
+## Writing a bot
+
+1. Extend `haven.bot.Bot` and implement `run()` with `BotContext`.
+2. Register it in `BotManager.registry`.
+3. Declare its settings in `BotParams` and add an entry to `BotCatalog`.
+
+## Shared setup
+
+Custom settings > Shared setup syncs the bot files and options through a Supabase table, for playing from several computers. Each computer needs the project URL, the service role key and a profile name. They are stored in `~/.haven-bot/sync.properties`.
+
+Create the table once in the SQL editor:
+
+```sql
+create table public.kv (
+  scope text not null,
+  profile text not null default '',
+  key text not null,
+  value text,
+  deleted boolean not null default false,
+  updated_at timestamptz not null,
+  updated_by text,
+  primary key (scope, profile, key)
+);
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.kv to service_role;
+```

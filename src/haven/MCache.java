@@ -919,6 +919,29 @@ public class MCache implements MapSource {
 	}
     }
 
+    /* Bot hook: snapshot of currently loaded grids. */
+    public List<Grid> loadedgrids() {
+	synchronized(grids) {
+	    List<Grid> ret = new ArrayList<>();
+	    for(Grid g : grids.values()) {
+		if(!g.removed)
+		    ret.add(g);
+	    }
+	    return(ret);
+	}
+    }
+
+    /* Bot hook: look up a loaded grid by its persistent ID. */
+    public Grid findgrid(long id) {
+	synchronized(grids) {
+	    for(Grid g : grids.values()) {
+		if((g.id == id) && !g.removed)
+		    return(g);
+	    }
+	}
+	return(null);
+    }
+
     public Grid getgridt(Coord tc) {
 	return(getgrid(tc.div(cmaps)));
     }

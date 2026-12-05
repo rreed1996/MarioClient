@@ -40,7 +40,7 @@ import java.awt.image.BufferedImage;
 import java.text.AttributedCharacterIterator.Attribute;
 
 public class ChatUI extends Widget {
-    public static final RichText.Foundry fnd = new RichText.Foundry(new ChatParser(TextAttribute.FONT, Text.dfont.deriveFont(UI.scale(12f)), TextAttribute.FOREGROUND, Color.BLACK)).aa(true);
+    public static final RichText.Foundry fnd = new RichText.Foundry(new ChatParser(TextAttribute.FONT, Text.dfont.deriveFont(UI.scale(12f)), TextAttribute.FOREGROUND, Theme.on ? Theme.TEXT : Color.BLACK)).aa(true);
     public static final Text.Foundry qfnd = new Text.Foundry(Text.dfont, 12, new java.awt.Color(192, 255, 192));
     public static final int selw = UI.scale(130);
     public static final Coord marg = UI.scale(new Coord(9, 9));
@@ -57,6 +57,11 @@ public class ChatUI extends Widget {
     private QuickLine qline = null;
     private final LinkedList<Notification> notifs = new LinkedList<Notification>();
     private UI.Grab qgrab;
+    /* Set when the chat lives in a movable HudModule (themed HUD): it then
+     * stays where the module puts it, shows and hides at once instead of
+     * sliding up from the screen bottom, and is resized from the module's
+     * grip in HUD edit mode rather than by its own top handle. */
+    public boolean hudded = false;
 
     public ChatUI() {
 	super(Coord.of(0, UI.scale(Math.max(minh, Utils.getprefi("chatsize", minh)))));
@@ -264,10 +269,15 @@ public class ChatUI extends Widget {
 	    }
 	}
 
+	private static IButton themedclose() {
+	    BufferedImage[] t = Theme.closebtn();
+	    return(new IButton(t[0], t[1], t[2]));
+	}
+
 	public Channel(boolean closable) {
 	    sb = add(new Scrollbar(0, 0, 0));
 	    if(closable)
-		cb = add(new IButton("gfx/hud/chat-close", "", "-d", "-h"));
+		cb = add(Theme.on ? themedclose() : new IButton("gfx/hud/chat-close", "", "-d", "-h"));
 	    else
 		cb = null;
 	}
@@ -432,7 +442,10 @@ public class ChatUI extends Widget {
 	    }
 	    dy = sb.val;
 	    if(cb != null) {
-		cb.c = new Coord(sz.x + marg.x - cb.sz.x, -marg.y);
+		if(Theme.on)
+		    cb.c = new Coord(sz.x + marg.x - cb.sz.x - UI.scale(5), -marg.y + UI.scale(5));
+		else
+		    cb.c = new Coord(sz.x + marg.x - cb.sz.x, -marg.y);
 	    }
 	}
 
@@ -1114,7 +1127,7 @@ public class ChatUI extends Widget {
 	if(w instanceof Channel) {
 	    Channel chan = (Channel)w;
 	    chan.c = chansel.c.add(chansel.sz.x, 0);
-	    chan.resize(sz.x - marg.x - chan.c.x, sz.y - chan.c.y);
+	    chan.resize(sz.x - marg.x - chan.c.x, sz.y - chan.c.y - (hudded ? marg.y : 0));
 	    super.add(w);
 	    chansel.add(chan);
 	    select(chan, false);
@@ -1150,6 +1163,8 @@ public class ChatUI extends Widget {
 	private int ts = 0;
 	private double ds = 0;
 	private Channel cstart;
+
+	private final Text.Foundry ttf = new Text.Foundry(Theme.uifont, 12).aa(true);
 
 	private Text namedeco(String name, BufferedImage img, Color col) {
 	    PUtils.tilemod(img.getRaster(), ctex.getRaster(), Coord.z);
@@ -1200,7 +1215,18 @@ public class ChatUI extends Widget {
 			raw = tf.render(name.substring(0, len) + "...");
 		    }
 		    BufferedImage img = raw.img;
-		    rname = namedeco(name, img, uc[urgency = urg]);
+		    if(hudded) {
+			/* Flat lettering on the steel box; urgent channels in their alert color. */
+			urgency = urg;
+			Text.Line ln = ttf.render(name, (urg > 0) ? uc[urg] : Theme.TEXT);
+			if(ln.sz().x > maxnmw) {
+			    int len = ln.charat(maxnmw - ttf.strsize("...").x);
+			    ln = ttf.render(name.substring(0, len) + "...", (urg > 0) ? uc[urg] : Theme.TEXT);
+			}
+			rname = ln;
+		    } else {
+			rname = namedeco(name, img, uc[urgency = urg]);
+		    }
 		}
 		return(rname);
 	    }
@@ -1250,8 +1276,20 @@ public class ChatUI extends Widget {
 		    if(y >= sz.y)
 			break;
 		    DarkChannel ch = chls.get(i);
-		    if(ch.chan == sel)
-			g.image(chanseld, Coord.of(0, y));
+		    if(ch.chan == sel) {
+			if(hudded) {
+			    /* Flat steel plate with a bevel line, no ornament. */
+			    g.chcolor(Theme.CTRLHI);
+			    g.frect(Coord.of(0, y), Coord.of(sz.x, chanseld.sz().y));
+			    g.chcolor(Theme.EDGEHI);
+			    g.line(Coord.of(0, y), Coord.of(sz.x - 1, y), 1);
+			    g.chcolor(Theme.EDGELO);
+			    g.line(Coord.of(0, y + chanseld.sz().y - 1), Coord.of(sz.x - 1, y + chanseld.sz().y - 1), 1);
+			    g.chcolor();
+			} else {
+			    g.image(chanseld, Coord.of(0, y));
+			}
+		    }
 		    Tex name = ch.rname().tex(), icon = null;
 		    try {
 			icon = ch.ricon();
@@ -1265,7 +1303,14 @@ public class ChatUI extends Widget {
 			g.aimage(icon, Coord.of(x, my), 0.0, 0.5); x += icon.sz().x;
 			g.aimage(name, Coord.of(x, my), 0.0, 0.5);
 		    }
-		    g.image(chandiv, Coord.of(0, y + chanseld.sz().y));
+		    if(hudded) {
+			int dy = y + chanseld.sz().y + (chandiv.sz().y / 2);
+			g.chcolor(Theme.EDGELO);
+			g.line(Coord.of(UI.scale(6), dy), Coord.of(sz.x - UI.scale(6), dy), 1);
+			g.chcolor();
+		    } else {
+			g.image(chandiv, Coord.of(0, y + chanseld.sz().y));
+		    }
 		}
 	    }
 	}
@@ -1460,6 +1505,12 @@ public class ChatUI extends Widget {
     private static final Tex bmf = Resource.loadtex("gfx/hud/chat-mid");
     private static final Tex bcbd = Resource.loadtex("gfx/hud/chat-close-g");
     public void draw(GOut g) {
+	if(hudded) {
+	    /* Plain steel box instead of the stock ornamented border. */
+	    Theme.panel(g, Coord.z, sz, Theme.BODY);
+	    super.draw(g);
+	    return;
+	}
 	g.rimage(Window.bg, marg, sz.sub(marg.x * 2, marg.y));
 	super.draw(g);
 	g.image(bulc, new Coord(0, 0));
@@ -1501,20 +1552,27 @@ public class ChatUI extends Widget {
 
     public void resize(Coord sz) {
 	super.resize(sz);
-	if(visible)
+	if(visible && !hudded)
 	    this.c = base.add(0, -this.sz.y);
-	chansel.resize(new Coord(selw, this.sz.y - marg.y));
+	int bm = hudded ? marg.y : 0;	/* keep clear of the steel frame's bottom edge */
+	chansel.resize(new Coord(selw, this.sz.y - marg.y - bm));
 	if(sel != null)
-	    sel.resize(new Coord(this.sz.x - marg.x - sel.c.x, this.sz.y - sel.c.y));
+	    sel.resize(new Coord(this.sz.x - marg.x - sel.c.x, this.sz.y - sel.c.y - bm));
     }
 
     public void presize() {
+	if(hudded)
+	    return;
 	if(sz.y > parent.sz.y - UI.scale(100))
 	    hresize(Math.max(UI.scale(minh), parent.sz.y - UI.scale(100)));
     }
 
     public boolean targetshow = false;
     public void sshow(boolean show) {
+	if(hudded) {
+	    show(show);
+	    return;
+	}
 	clearanims(Spring.class);
 	new Spring(show ? -sz.y : 0);
 	targetshow = show;
@@ -1530,6 +1588,8 @@ public class ChatUI extends Widget {
     }
 
     public void move(Coord base) {
+	if(hudded)
+	    return;
 	this.c = (this.base = base).add(0, visible ? -sz.y : 0);
     }
 
@@ -1586,7 +1646,7 @@ public class ChatUI extends Widget {
     public boolean mousedown(MouseDownEvent ev) {
 	int bmfx = (sz.x - bmf.sz().x) / 2;
 	Coord c= ev.c;
-	if((ev.b == 1) && (c.y < bmf.sz().y) && (c.x >= bmfx) && (c.x <= (bmfx + bmf.sz().x))) {
+	if(!hudded && (ev.b == 1) && (c.y < bmf.sz().y) && (c.x >= bmfx) && (c.x <= (bmfx + bmf.sz().x))) {
 	    dm = ui.grabmouse(this);
 	    doff = c;
 	    return(true);

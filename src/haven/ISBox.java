@@ -55,7 +55,13 @@ public class ISBox extends Widget implements DTarget {
 	}
     }
 
+    /* MarioClient bots: what the pile holds and how full it is ("count/capacity"). */
+    public int count = -1, capacity = -1;
+    public Indir<Resource> itemres() {return(res);}
+
     private void setlabel(int rem, int av, int bi) {
+	this.count = rem;
+	this.capacity = av;
 	if(bi < 0)
 	    label = lf.renderf("%d/%d", rem, av);
 	else

@@ -156,6 +156,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     }
 
+    /* MarioClient: our HUD, hotbar bots and keys (MarioHud), kept out of this file. */
+    public final boolean themedhud = Theme.on;
+    public final MarioHud mc = new MarioHud(this);
+    /** What hotbar slot i holds: the server's action, else a bot we put there. */
+    public BeltSlot beltat(int i) {return(mc.beltat(i));}
+
     /* XXX: Remove me */
     public BeltSlot mkbeltslot(int idx, ResData rdt) {
 	Resource res = rdt.res.get();
@@ -168,19 +174,32 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	return(new ResBeltSlot(idx, rdt));
     }
 
-    public abstract class Belt extends Widget implements DTarget, DropTarget {
+    public abstract class Belt extends Widget implements DTarget, DropTarget, HudModule.Orientable {
+	private final Coord hsz;
+	/* Slots run downward instead of across (themed HUD only). */
+	protected boolean vertical = false;
+
 	public Belt(Coord sz) {
 	    super(sz);
+	    this.hsz = sz;
+	}
+
+	public void vertical(boolean v) {
+	    if(!Theme.on)
+		return;
+	    vertical = v;
+	    resize(v ? Coord.of(hsz.y, hsz.x) : hsz);
 	}
 
 	public void act(int idx, MenuGrid.Interaction iact) {
-	    if(belt[idx] != null)
-		belt[idx].use(iact);
+	    BeltSlot s = beltat(idx);
+	    if(s != null)
+		s.use(iact);
 	}
 
 	public void keyact(int slot) {
 	    if(map != null) {
-		BeltSlot si = belt[slot];
+		BeltSlot si = beltat(slot);
 		Coord mvc = map.rootxlate(ui.mc);
 		if(mvc.isect(Coord.z, map.sz)) {
 		    map.new Hittest(mvc) {
@@ -203,7 +222,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(slot != -1) {
 		if(ev.b == 1)
 		    act(slot, new MenuGrid.Interaction(1, ui.modflags()));
-		if(ev.b == 3)
+		if((ev.b == 3) && !mc.clearbot(slot))	/* MarioClient: our hotbar bots are cleared by us */
 		    GameUI.this.wdgmsg("setbelt", slot, null);
 		return(true);
 	    }
@@ -224,6 +243,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	public boolean dropthing(Coord c, Object thing) {
 	    int slot = beltslot(c);
 	    if(slot != -1) {
+		if(mc.dropbot(slot, thing))	/* MarioClient: a bot from the bot bar */
+		    return(true);
 		if(thing instanceof MenuGrid.Pagina) {
 		    MenuGrid.Pagina pag = (MenuGrid.Pagina)thing;
 		    try {
@@ -260,9 +281,17 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	this.genus = genus;
 	setcanfocus(true);
 	setfocusctl(true);
-	chat = add(new ChatUI());
+	if(themedhud) {
+	    /* Added to its HudModule by buildhud(). */
+	    chat = new ChatUI();
+	    chat.hudded = true;
+	} else {
+	    chat = add(new ChatUI());
+	}
 	chat.show(Utils.getprefb("chatvis", true));
-	beltwdg.raise();
+	/* With the themed HUD the belt is only added later, into its HudModule. */
+	if(beltwdg.parent != null)
+	    beltwdg.raise();
 	blpanel = add(new Hidepanel("gui-bl", null, new Coord(-1,  1)) {
 		public void move(double a) {
 		    super.move(a);
@@ -288,6 +317,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	ulpanel = add(new Hidepanel("gui-ul", null, new Coord(-1, -1)));
 	umpanel = add(new Hidepanel("gui-um", null, new Coord( 0, -1)));
 	urpanel = add(new Hidepanel("gui-ur", null, new Coord( 1, -1)));
+	if(themedhud) {
+	    minimapc = Coord.z;
+	    menugridc = Coord.z;
+	    mc.buildhud();
+	} else {
 	mapmenupanel.add(new MapMenu(), 0, 0);
 	blpanel.add(new Img(Resource.loadtex("gfx/hud/blframe")), 0, 0);
 	minimapc = new Coord(UI.scale(4), UI.scale(34));
@@ -300,7 +334,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	foldbuttons();
 	portrait = ulpanel.add(Frame.with(new Avaview(Avaview.dasz, plid, "avacam"), false), UI.scale(10, 10));
 	buffs = ulpanel.add(new Bufflist(), portrait.c.x + portrait.sz.x + UI.scale(10), portrait.c.y + ((IMeter.fsz.y + UI.scale(2)) * 2) + UI.scale(5 - 2));
+	ulpanel.add(new Button(portrait.sz.x, "Bots", () -> haven.bot.BotManager.get(this).openwindow()), portrait.c.x, portrait.c.y + portrait.sz.y + UI.scale(5));
 	umpanel.add(new Cal(), Coord.z);
+	}
 	syslog = chat.add(new ChatUI.Log("System"));
 	opts = add(new OptWnd());
 	opts.hide();
@@ -308,10 +344,48 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	zerg.hide();
     }
 
+    public void destroy() {
+	haven.bot.BotManager.shutdown(this);
+	super.destroy();
+    }
+
     protected void attached() {
 	iconconf = loadiconconf();
 	super.attached();
+	haven.bot.BotManager.get(this); /* starts the bot scheduler */
     }
+
+    /*
+     * MarioClient: our HUD, hotbar bots and keys live in MarioHud (gui.mc),
+     * so this file keeps only hook lines. Below: what it needs of GameUI's
+     * private parts.
+     */
+    private void setbelt(Belt nb) {
+	if(themedhud) {
+	    beltwdg = mc.hbelt.set(nb);
+	} else {
+	    beltwdg.destroy();
+	    beltwdg = add(nb);
+	}
+	resize(sz);
+    }
+
+    Window mcwnd(String which) {
+	switch(which) {
+	case "inv": return(invwnd);
+	case "equ": return(equwnd);
+	case "srch": return(srchwnd);
+	case "icon": return(iconwnd);
+	case "zerg": return(zerg);
+	default: return(null);
+	}
+    }
+    void mcseticonwnd(Window w) {iconwnd = w;}
+    boolean mcwndstate(Window w) {return(wndstate(w));}
+    void mctogglewnd(Window w) {togglewnd(w);}
+    void mcfitwdg(Widget w) {fitwdg(w);}
+    List<Widget> mcmeters() {return(meters);}
+    static int mcblpw() {return(blpw);}
 
     public static final KeyBinding kb_srch = KeyBinding.get("scm-srch", KeyMatch.forchar('Z', KeyMatch.C));
     private void menubuttons(Widget bg) {
@@ -331,6 +405,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     private final IButton[] fold_br = new IButton[4];
     private final IButton[] fold_bl = new IButton[4];
     private void updfold(boolean reset) {
+	if(themedhud) {
+	    /* The themed HUD has no fold buttons (foldbuttons() is never called). */
+	    if(reset)
+		resetui();
+	    return;
+	}
 	int br;
 	if(brpanel.tvis && menupanel.tvis)
 	    br = 0;
@@ -443,6 +523,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     protected void added() {
 	resize(parent.sz);
+	AutoRun.ingame(this);
 	ui.cons.out = new java.io.PrintWriter(new java.io.Writer() {
 		StringBuilder buf = new StringBuilder();
 		
@@ -932,8 +1013,12 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		     * existing mapfile with a new one is better. */
 		    throw(new RuntimeException("failed to load mapfile", e));
 		}
-		mmap = blpanel.add(new CornerMap(UI.scale(new Coord(133, 133)), file), minimapc);
-		mmap.lower();
+		if(themedhud) {
+		    mmap = mc.hmap.set(new CornerMap(mc.hmap.savedsize(UI.scale(new Coord(133, 133))), file));
+		} else {
+		    mmap = blpanel.add(new CornerMap(UI.scale(new Coord(133, 133)), file), minimapc);
+		    mmap.lower();
+		}
 		mapfile = new MapWnd(file, map, Utils.getprefc("wndsz-map", UI.scale(new Coord(700, 500))), "Map");
 		mapfile.reqclose(() -> {
 		    Utils.setprefb("wndvis-map", false);
@@ -943,11 +1028,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		add(mapfile, Utils.getprefc("wndc-map", new Coord(50, 50)));
 	    }
 	} else if(place == "menu") {
-	    menu = (MenuGrid)brpanel.add(child, menugridc);
+	    menu = (MenuGrid)(themedhud ? mc.hmenu.set(child) : brpanel.add(child, menugridc));
 	    fitwdg(srchwnd = GameUI.this.add(new MenuSearch.Main(menu), Utils.getprefc("wndc-srch", UI.scale(200, 200))));
 	    srchwnd.reqclose(srchwnd::hide).hide();
 	} else if(place == "fight") {
-	    fv = urpanel.add((Fightview)child, 0, 0);
+	    fv = themedhud ? mc.hfight.set((Fightview)child) : urpanel.add((Fightview)child, 0, 0);
 	} else if(place == "fsess") {
 	    add(child, Coord.z);
 	} else if(place == "inv") {
@@ -1014,8 +1099,14 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	} else if(place == "meter") {
 	    int x = (meters.size() % 3) * (IMeter.fsz.x + UI.scale(5));
 	    int y = (meters.size() / 3) * (IMeter.fsz.y + UI.scale(2));
-	    ulpanel.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
+	    if(themedhud) {
+		mc.charbox.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
+	    } else {
+		ulpanel.add(child, portrait.c.x + portrait.sz.x + UI.scale(10) + x, portrait.c.y + y);
+	    }
 	    meters.add(child);
+	    if(themedhud)
+		mc.stackmeters();
 	} else if(place == "buff") {
 	    buffs.addchild(child);
 	} else if(place == "qq") {
@@ -1072,7 +1163,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		    }
 		}
 	    }
-	    add(child, c);
+	    add(child, ItemTweaks.spreadpos(this, child, c));	/* MarioClient: not on top of another window, if set */
 	} else if(place == "abt") {
 	    add(child, Coord.z);
 	} else {
@@ -1148,7 +1239,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	} else if(w == chrwdg) {
 	    chrwdg = null;
 	}
-	meters.remove(w);
+	if(meters.remove(w) && themedhud)
+	    mc.stackmeters();
     }
 
     public static class Progress extends Widget {
@@ -1187,27 +1279,35 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     }
 
     public void draw(GOut g) {
-	beltwdg.c = new Coord(chat.c.x, Math.min(chat.c.y - beltwdg.sz.y, sz.y - beltwdg.sz.y));
+	if(!themedhud)
+	    beltwdg.c = new Coord(chat.c.x, Math.min(chat.c.y - beltwdg.sz.y, sz.y - beltwdg.sz.y));
 	super.draw(g);
 	int by = sz.y;
 	if(chat.visible())
 	    by = Math.min(by, chat.c.y);
 	if(beltwdg.visible())
 	    by = Math.min(by, beltwdg.c.y);
+	/* MarioClient: with the movable HUD, by the chat module, wherever it is. */
+	int bx = blpw + UI.scale(10);
+	if(themedhud) {
+	    Coord mp = mc.msgpos();
+	    bx = (mp == null) ? bx : mp.x;
+	    by = (mp == null) ? sz.y : mp.y;
+	}
 	if(cmdline != null) {
-	    drawcmd(g, new Coord(blpw + UI.scale(10), by -= UI.scale(20)));
+	    drawcmd(g, new Coord(bx, by -= UI.scale(20)));
 	} else if(lastmsg != null) {
 	    if((Utils.rtime() - msgtime) > 3.0) {
 		lastmsg = null;
 	    } else {
 		g.chcolor(0, 0, 0, 192);
-		g.frect(new Coord(blpw + UI.scale(8), by - UI.scale(22)), lastmsg.sz().add(UI.scale(4), UI.scale(4)));
+		g.frect(new Coord(bx - UI.scale(2), by - UI.scale(22)), lastmsg.sz().add(UI.scale(4), UI.scale(4)));
 		g.chcolor();
-		g.image(lastmsg.tex(), new Coord(blpw + UI.scale(10), by -= UI.scale(20)));
+		g.image(lastmsg.tex(), new Coord(bx, by -= UI.scale(20)));
 	    }
 	}
 	if(!chat.visible()) {
-	    chat.drawsmall(g, new Coord(blpw + UI.scale(10), by), UI.scale(100));
+	    chat.drawsmall(g, new Coord(bx, by), UI.scale(100));
 	}
     }
     
@@ -1327,6 +1427,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     private double lastwndsave = 0;
     public void tick(double dt) {
 	super.tick(dt);
+	haven.bot.BotManager.get(this).tick(dt);
 	double now = Utils.rtime();
 	if(now - lastwndsave > 60) {
 	    savewndpos();
@@ -1367,6 +1468,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(args.length < 2) {
 		belt[slot] = null;
 	    } else {
+		mc.setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
 		Indir<Resource> res = ui.sess.getresv(args[1]);
 		Message sdt = Message.nil;
 		if(args.length > 2)
@@ -1381,6 +1483,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    if(args.length < 2) {
 		belt[slot] = null;
 	    } else {
+		mc.setbeltbot(slot, null);	/* The server's own action replaces a bot here. */
 		switch((String)args[1]) {
 		case "p": {
 		    Object id = args[2];
@@ -1578,6 +1681,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	if(ev.c == ':') {
 	    entercmd();
 	    return(true);
+	} else if(mc.globtype(ev)) {	/* MarioClient: bot menu, Edit HUD, display toggles */
+	    return(true);
 	} else if(kb_shoot.key().match(ev) && (Screenshooter.screenurl.get() != null)) {
 	    Screenshooter.take(this, Screenshooter.screenurl.get());
 	    return(true);
@@ -1613,6 +1718,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     private int uimode = 1;
     public void toggleui(int mode) {
 	Hidepanel[] panels = {blpanel, brpanel, ulpanel, umpanel, urpanel, menupanel, mapmenupanel};
+	if(themedhud)
+	    mc.hudshow(mode != 2);
 	switch(uimode = mode) {
 	case 0:
 	    for(Hidepanel p : panels)
@@ -1642,13 +1749,16 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 
     public void resize(Coord sz) {
 	super.resize(sz);
-	chat.resize(sz.x - blpw - brpw);
-	chat.move(new Coord(blpw, sz.y));
+	if(!themedhud) {
+	    chat.resize(sz.x - blpw - brpw);
+	    chat.move(new Coord(blpw, sz.y));
+	}
 	if(map != null)
 	    map.resize(sz);
 	if(prog != null)
 	    prog.move(sz.sub(prog.sz).mul(0.5, 0.35));
-	beltwdg.c = new Coord(blpw + UI.scale(10), sz.y - beltwdg.sz.y - UI.scale(5));
+	if(!themedhud)
+	    beltwdg.c = new Coord(blpw + UI.scale(10), sz.y - beltwdg.sz.y - UI.scale(5));
     }
     
     public void presize() {
@@ -1668,6 +1778,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	else
 	    logged = new ChatUI.Channel.SimpleMessage(msg.message(), msg.color());
 	msgtime = Utils.rtime();
+	/* MarioClient: the game's last message, for bots to say why something was refused. */
+	lastmsgtext = msg.message();
+	lastmsgat = System.currentTimeMillis();
 	lastmsg = RootWidget.msgfoundry.render(msg.message(), msg.color());
 	syslog.append(logged);
 	ui.sfxrl(msg.sfx());
@@ -1677,6 +1790,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     public void error(String msg) {
 	ui.error(msg);
     }
+
+    public volatile String lastmsgtext = null;
+    public volatile long lastmsgat = 0;
     
     public void act(String... args) {
 	wdgmsg("act", (Object[])args);
@@ -1710,7 +1826,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 
 	private Coord beltc(int i) {
-	    return(new Coord((((invsq.sz().x + UI.scale(2)) * i) + (10 * (i / 4))), 0));
+	    int a = ((invsq.sz().x + UI.scale(2)) * i) + (10 * (i / 4));
+	    return(vertical ? Coord.of(0, a) : Coord.of(a, 0));
 	}
     
 	public int beltslot(Coord c) {
@@ -1727,8 +1844,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 		Coord c = beltc(i);
 		g.image(invsq, beltc(i));
 		try {
-		    if(belt[slot] != null)
-			belt[slot].draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
+		    if(beltat(slot) != null)
+			beltat(slot).draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
 		} catch(Loading e) {}
 		g.chcolor(156, 180, 158, 255);
 		FastText.aprintf(g, c.add(invsq.sz().sub(UI.scale(2), 0)), 1, 1, "F%d", i + 1);
@@ -1754,12 +1871,19 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     }
     
     private static final Tex nkeybg = Resource.loadtex("gfx/hud/hb-main");
+    /* Themed number-key hotbar: ten slots in a plain steel box. */
+    static final int TBELTM = Theme.BORDER + UI.scale(8);
+    static Coord tbeltsz() {
+	return(Coord.of(UI.scale((36 * 9) + 10) + invsq.sz().x + (TBELTM * 2), invsq.sz().y + (TBELTM * 2)));
+    }
     public class NKeyBelt extends Belt {
 	public int curbelt = 0;
 	final Coord pagoff = UI.scale(new Coord(5, 25));
 
 	public NKeyBelt() {
-	    super(nkeybg.sz());
+	    super(Theme.on ? tbeltsz() : nkeybg.sz());
+	    /* Themed HUD: the chat button is on the main button bar instead. */
+	    if(!Theme.on)
 	    adda(new IButton("gfx/hud/hb-btn-chat", "", "-d", "-h") {
 		    Tex glow;
 		    {
@@ -1790,9 +1914,11 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
 	
 	private Coord beltc(int i) {
+	    if(Theme.on)
+		return(vertical ? Coord.of(TBELTM, TBELTM + UI.scale((36 * i) + (10 * (i / 5)))) : Coord.of(TBELTM + UI.scale((36 * i) + (10 * (i / 5))), TBELTM));
 	    return(pagoff.add(UI.scale((36 * i) + (10 * (i / 5))), 0));
 	}
-    
+
 	public int beltslot(Coord c) {
 	    for(int i = 0; i < 10; i++) {
 		if(c.isect(beltc(i), invsq.sz()))
@@ -1802,17 +1928,23 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	}
     
 	public void draw(GOut g) {
-	    g.image(nkeybg, Coord.z);
+	    if(Theme.on)
+		Theme.panel(g, Coord.z, sz, Theme.BODY);	/* plain steel box, no ornament */
+	    else
+		g.image(nkeybg, Coord.z);
 	    for(int i = 0; i < 10; i++) {
 		int slot = i + (curbelt * 12);
 		Coord c = beltc(i);
 		g.image(invsq, beltc(i));
 		try {
-		    if(belt[slot] != null) {
-			belt[slot].draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
+		    if(beltat(slot) != null) {
+			beltat(slot).draw(g.reclip(c.add(UI.scale(1), UI.scale(1)), invsq.sz().sub(UI.scale(2), UI.scale(2))));
 		    }
 		} catch(Loading e) {}
-		g.chcolor(156, 180, 158, 255);
+		if(Theme.on)
+		    g.chcolor(Theme.TEXTDIM);
+		else
+		    g.chcolor(156, 180, 158, 255);
 		FastText.aprintf(g, c.add(invsq.sz().sub(UI.scale(2), 0)), 1, 1, "%d", (i + 1) % 10);
 		g.chcolor();
 	    }
@@ -1821,6 +1953,9 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	
 	public boolean globtype(GlobKeyEvent ev) {
 	    if((ev.code < KeyEvent.VK_0) || (ev.code > KeyEvent.VK_9))
+		return(super.globtype(ev));
+	    /* Leave Shift/Ctrl+number to the extra hotbars while they are on. */
+	    if((((ev.mods & KeyMatch.S) != 0) && mc.xbelton(2)) || (((ev.mods & KeyMatch.C) != 0) && mc.xbelton(3)))
 		return(super.globtype(ev));
 	    int i = Utils.floormod(ev.code - KeyEvent.VK_0 - 1, 10);
 	    boolean M = (ev.mods & KeyMatch.M) != 0;
@@ -1835,13 +1970,8 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
     
     {
 	String val = Utils.getpref("belttype", "n");
-	if(val.equals("n")) {
-	    beltwdg = add(new NKeyBelt());
-	} else if(val.equals("f")) {
-	    beltwdg = add(new FKeyBelt());
-	} else {
-	    beltwdg = add(new NKeyBelt());
-	}
+	Belt nb = val.equals("f") ? new FKeyBelt() : new NKeyBelt();
+	beltwdg = Theme.on ? nb : add(nb);
     }
     
     private Map<String, Console.Command> cmdmap = new TreeMap<String, Console.Command>();
@@ -1857,17 +1987,16 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	});
 	cmdmap.put("belt", (cons, args) -> {
 	    if(args[1].equals("f")) {
-		beltwdg.destroy();
-		beltwdg = add(new FKeyBelt());
+		setbelt(new FKeyBelt());
 		Utils.setpref("belttype", "f");
 		resize(sz);
 	    } else if(args[1].equals("n")) {
-		beltwdg.destroy();
-		beltwdg = add(new NKeyBelt());
+		setbelt(new NKeyBelt());
 		Utils.setpref("belttype", "n");
 		resize(sz);
 	    }
 	});
+	mc.commands(cmdmap);	/* MarioClient: :view, :hud, :bot */
 	cmdmap.put("chrmap", (cons, args) -> {
 	    Utils.setpref("mapfile/" + GameUI.this.chrid, args[1]);
 	});

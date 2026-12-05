@@ -1,0 +1,1305 @@
+package haven.bot;
+
+import haven.*;
+import java.awt.Color;
+import java.util.*;
+
+/*
+ * Areas window: area list with folders and roles on the left, the selected
+ * area's settings and its Take and Put item panels on the right.
+ */
+public class AreaWindow extends Window {
+    private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
+    private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
+    private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest"};
+    private static final String[] ROLETIPS = {
+	"Field where the crop grows", "Where seeds for replanting the crop are kept",
+	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
+	"Overflow storage: items with no area of their own, or whose area is full, go to the nearest overflow area's containers (the next nearest when full)",
+	"Dumping zone: items on the dump list (Options > Custom settings) that would go to overflow are dropped on the ground here",
+	"Filling material: containers of spare items the calibrate bot uses to fill an empty container completely, to learn how a full one looks; it takes them back afterwards",
+	"Stockpile calibration zone: free ground where the calibrate bot puts a one-item pile, to learn how an almost empty pile looks; it puts the item back afterwards",
+	"Milk source: barrels of milk; when a bot runs out of milk to drink, it fills its waterskins, jugs and buckets here",
+	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough; a full trough is carried to a cistern and put back",
+	"Swill consumers: feeding troughs for animals; the feeding bot fills every one below 200 l with swill from the Swill area",
+	"Compost: compost bins; the feeding bot fills them with swill once every consumer trough is full and enough swill is stored",
+	"Excess quality seeds: chests for what the quality seed chests have too much of (items in both its Put and Take lists); the bulk farm replants with it first. Ordinary storing and fetching leave it alone",
+	"Bulk seed sorting: barrels for one crop's seeds (in its Put and Take lists), kept apart by quality: each stack goes into the best barrel not better than it (better than all: an empty barrel); replanting takes from the top barrel, swill from the lowest",
+	"Quality seeds: containers of seeds kept apart by quality for the quality run (farmq). Bulk farming, storing, fetching and overflow never use it, whatever its Put and Take lists say; Surplus to swill keeps it at most half full",
+	"Normal bulk seeds/produce: containers (and barrels, piles) of seeds or produce for the bulk fields (in its Take list). Replanting takes the best quality from all of these and the Bulk seed sorting areas, after the excess quality seeds",
+	"Pathing testing: containers the path test bot (pathtest) opens one by one, timing how long it takes to reach and open each",
+	"Stockpile testing: piles the pile test bot (piletest) takes an item from and puts it back into, timed",
+	"Container testing: containers the container test bot (conttest) takes an item from and puts it back into, timed",
+	"Self test: the test character's fenced area; the self test bot uses the containers here (anything in it may be lost)",
+    };
+
+    /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
+    static String roletip(int i) {
+	return(((i >= 0) && (i < ROLETIPS.length)) ? ROLETIPS[i] : "");
+    }
+
+    private final BotManager mgr;
+    private final Areas areas;
+    private final int W = UI.scale(700), LW = UI.scale(230), GAP = UI.scale(10);
+    private final int RX = LW + GAP, RW = W - RX;
+    private final AreaList list;
+    private final RoleList roles;
+    private final TextEntry search;
+    private Widget right = null;
+
+    /* Selection: an area id, or a folder name. */
+    private int selarea = -1;
+    private String selfolder = null;
+    private boolean dirty = false;
+    private double dirtyat = 0;
+
+    public AreaWindow(BotManager mgr) {
+	super(Coord.z, "Areas", true);
+	this.mgr = mgr;
+	this.areas = mgr.areas;
+	int bs = UI.scale(26);
+	add(iconbutton("newfolder", bs, "New folder", this::newfolder), 0, 0);
+	add(iconbutton("newarea", bs, "New area: drag a rectangle on the map", this::newarea), bs + UI.scale(4), 0);
+	int sx = (bs + UI.scale(4)) * 2 + UI.scale(6);
+	add(new Label("Search:"), sx, UI.scale(5));
+	search = add(new TextEntry(W - sx - UI.scale(56), "") {
+		protected void changed() {
+		    super.changed();
+		}
+	    }, sx + UI.scale(54), UI.scale(2));
+	search.settip("Find areas by name, role or item");
+	int y = bs + UI.scale(8);
+	list = add(new AreaList(Coord.of(LW, UI.scale(250))), 0, y);
+	y += list.sz.y + UI.scale(8);
+	Label rl = add(new Label("Roles"), 0, y + UI.scale(4));
+	rl.setcolor(Theme.TEXT);
+	add(iconbutton("plus", UI.scale(20), "Add a role", this::rolepopup), LW - UI.scale(20), y);
+	y += UI.scale(24);
+	roles = add(new RoleList(Coord.of(LW, UI.scale(112))), 0, y);
+	y += roles.sz.y + UI.scale(8);
+	CheckBox show = new CheckBox("Show areas on the map");
+	show.a = mgr.overlays.enabled;
+	show.changed(on -> mgr.overlays.setenabled(on));
+	add(show, 0, y);
+	rebuild();
+    }
+
+    private static IButton iconbutton(String icon, int s, String tip, Runnable action) {
+	java.awt.image.BufferedImage[] b;
+	if(icon.equals("plus")) {
+	    /* A plain plus, drawn on the same plates. */
+	    b = new java.awt.image.BufferedImage[3];
+	    for(int i = 0; i < 3; i++) {
+		b[i] = Theme.plate(s, s, (i == 2) ? Theme.CTRLHI : Theme.CTRL, (i == 1) ? Theme.CTRLDN : Theme.CTRLLO,
+				   (i == 1) ? Color.WHITE : (i == 2) ? Theme.EDGEHI : Theme.EDGE);
+		java.awt.Graphics2D g = b[i].createGraphics();
+		g.setColor(new Color(120, 210, 120));
+		int m = s / 4, t = Math.max(2, s / 8), o = (i == 1) ? 1 : 0;
+		g.fillRect(m + o, (s - t) / 2 + o, s - 2 * m, t);
+		g.fillRect((s - t) / 2 + o, m + o, t, s - 2 * m);
+		g.dispose();
+	    }
+	} else {
+	    b = HudIcons.button(icon, s);
+	}
+	IButton ret = new IButton(b[0], b[1], b[2], action);
+	ret.settip(tip);
+	return(ret);
+    }
+
+    /* Selection and the right-hand side */
+
+    private Areas.Area selected() {
+	return((selarea < 0) ? null : areas.get(selarea));
+    }
+
+    void select(Areas.Area a) {
+	flush();
+	selarea = a.id;
+	selfolder = null;
+	rebuild();
+    }
+
+    void select(String folder) {
+	flush();
+	selarea = -1;
+	selfolder = folder;
+	rebuild();
+    }
+
+    private void rebuild() {
+	if(right != null)
+	    right.destroy();
+	if(popup != null) {
+	    popup.destroy();
+	    popup = null;
+	}
+	right = add(new Widget(Coord.of(RW, list.c.y + list.sz.y + UI.scale(8) + UI.scale(24) + roles.sz.y)), Coord.of(RX, list.c.y));
+	Areas.Area a = selected();
+	if(a != null)
+	    areaeditor(right, a);
+	else if((selfolder != null) && areas.folders().contains(selfolder))
+	    foldereditor(right, selfolder);
+	else
+	    emptyeditor(right);
+	pack();
+    }
+
+    /* Marks the data changed; it is saved shortly after the last change. */
+    private void touch() {
+	dirty = true;
+	dirtyat = Utils.rtime();
+    }
+
+    private void flush() {
+	if(dirty) {
+	    dirty = false;
+	    areas.save();
+	}
+    }
+
+    private static Label hint(Widget p, String text, int x, int y) {
+	Label l = p.add(new Label(text), x, y);
+	l.setcolor(Theme.TEXTDIM);
+	return(l);
+    }
+
+    private void emptyeditor(Widget p) {
+	int y = 0;
+	p.add(new Img(headf.render("No area selected").tex()), 0, y);
+	y += UI.scale(28);
+	for(String s : new String[] {
+		"Areas tell the bots where things are: fields, seed storage,",
+		"troughs, and where to take or fetch items.",
+		"",
+		"Click the area button at the top left and drag a rectangle",
+		"on the map to make one, or pick an area on the left.",
+		"",
+		"Drag areas onto a folder to file them; drag one below the",
+		"list to take it out of its folder.",
+	    }) {
+	    hint(p, s, 0, y);
+	    y += UI.scale(16);
+	}
+    }
+
+    private void foldereditor(Widget p, String folder) {
+	int y = 0, lw = UI.scale(60);
+	p.add(new Img(headf.render("Folder").tex()), 0, y);
+	y += UI.scale(28);
+	p.add(new Label("Name:"), 0, y + UI.scale(3));
+	p.add(new TextEntry(UI.scale(260), folder) {
+		protected void changed() {
+		    super.changed();
+		    String nm = text().trim();
+		    if(!nm.isEmpty() && !nm.equals(selfolder) && areas.renamefolder(selfolder, nm))
+			selfolder = nm;
+		}
+	    }, lw, y);
+	y += UI.scale(30);
+	int n = 0;
+	for(Areas.Area a : areas.all())
+	    if(a.folder.equals(folder)) n++;
+	hint(p, String.format("%d area%s in this folder.", n, (n == 1) ? "" : "s"), 0, y);
+	y += UI.scale(26);
+	int bw = UI.scale(110);
+	p.add(new Button(bw, "Move up", () -> areas.movefolder(selfolder, -1)), 0, y);
+	p.add(new Button(bw, "Move down", () -> areas.movefolder(selfolder, 1)), bw + UI.scale(4), y);
+	p.add(new Button(bw, "New area here", this::newarea), (bw + UI.scale(4)) * 2, y);
+	y += UI.scale(34);
+	confirmbutton(p, bw * 2 + UI.scale(4), "Delete folder", "Really? (its areas are kept)", () -> {
+		areas.removefolder(selfolder);
+		select((String)null);
+	    }, 0, y);
+    }
+
+    private void areaeditor(Widget p, Areas.Area a) {
+	int y = 0, lw = UI.scale(52);
+	/* Name and folder */
+	p.add(new Label("Name:"), 0, y + UI.scale(3));
+	p.add(new TextEntry(UI.scale(250), a.name) {
+		public void tick(double dt) {
+		    super.tick(dt);
+		    /* Follow renames from elsewhere (e.g. named after a dropped item). */
+		    if(!hasfocus && !text().equals(a.name))
+			settext(a.name);
+		}
+		protected void changed() {
+		    super.changed();
+		    String nm = text().trim();
+		    Areas.Area o = areas.byname(nm);
+		    if(!nm.isEmpty() && ((o == null) || (o == a))) {
+			a.name = nm;
+			touch();
+		    }
+		}
+	    }, lw, y);
+	int fx = lw + UI.scale(260);
+	p.add(new Label("Folder:"), fx, y + UI.scale(3));
+	Button fb = p.add(new Button(RW - fx - UI.scale(52), a.folder.isEmpty() ? "(none)" : a.folder, (Runnable)null), fx + UI.scale(50), y - UI.scale(2));
+	fb.action(() -> folderpopup(a, fb));
+	fb.settip("Move this area to another folder");
+	y += UI.scale(30);
+	/* Color and crop */
+	p.add(new Label("Color:"), 0, y + UI.scale(3));
+	Swatches sw = p.add(new Swatches(a), lw, y);
+	if(hasrole(a, Areas.STORAGE)) {
+	    /* A Storage area holds one kind of storage. */
+	    p.add(new Label("Storage:"), fx, y + UI.scale(3));
+	    Button kb = p.add(new Button(RW - fx - UI.scale(58), Areas.storagekind(a), (Runnable)null), fx + UI.scale(56), y - UI.scale(2));
+	    kb.action(() -> menu(kb.c.add(UI.scale(40), UI.scale(24)), UI.scale(130), Areas.KINDS,
+				 Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take", "Stockpiles; one item, the same in Put and Take"),
+				 k -> setkind(a, k)));
+	    kb.settip("Which kind of storage this Storage area uses (bots use only that kind here)");
+	} else {
+	    p.add(new Label("Crop:"), fx, y + UI.scale(3));
+	    p.add(new TextEntry(RW - fx - UI.scale(52), croptype(a)) {
+		    protected void changed() {
+			super.changed();
+			setcroptype(a, text().trim());
+		    }
+		}, fx + UI.scale(50), y).settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
+	}
+	y += UI.scale(32);
+	/* Take and Put */
+	int pw = (RW - UI.scale(8)) / 2, ph = UI.scale(250);
+	p.add(new ItemPanel(a, a.take, "Take", "Items bots may fetch from this area", Coord.of(pw, ph)), 0, y);
+	p.add(new ItemPanel(a, a.put, "Put", "Items bots should bring to this area", Coord.of(pw, ph)), pw + UI.scale(8), y);
+	y += ph + UI.scale(8);
+	/* Actions */
+	p.add(new Label("") {
+		public void tick(double dt) {
+		    settext(String.format("%d x %d tiles", a.sz.x, a.sz.y));
+		}
+	    }, 0, y + UI.scale(4)).setcolor(Theme.TEXTDIM);
+	int bw = UI.scale(100), x = RW - (bw * 3) - UI.scale(8);
+	p.add(new Button(bw, "Redraw", () -> mgr.redrawarea(a)), x, y).settip("Drag a new rectangle on the map for this area");
+	x += bw + UI.scale(4);
+	p.add(new Button(bw, "Go there", () -> mgr.startjob("goto area=" + a.id)), x, y);
+	x += bw + UI.scale(4);
+	confirmbutton(p, bw, "Delete area", "Sure?", () -> {
+		areas.remove(a);
+		selarea = -1;
+		rebuild();
+	    }, x, y);
+    }
+
+    /* A button that asks once more before doing something. */
+    private void confirmbutton(Widget p, int w, String text, String confirm, Runnable action, int x, int y) {
+	Button b = p.add(new Button(w, text, (Runnable)null), x, y);
+	boolean[] armed = {false};
+	b.action(() -> {
+		if(armed[0]) {
+		    action.run();
+		} else {
+		    armed[0] = true;
+		    b.change(confirm, new Color(255, 140, 120));
+		}
+	    });
+    }
+
+    /* Roles (stored as specs; crop and seed carry the crop: "crop:Carrot") */
+
+    static String rolename(String spec) {
+	int c = spec.indexOf(':');
+	return(((c < 0) ? spec : spec.substring(0, c)).toLowerCase());
+    }
+
+    static String croptype(Areas.Area a) {
+	for(String s : a.specs) {
+	    int c = s.indexOf(':');
+	    String r = rolename(s);
+	    if((c > 0) && (r.equals("crop") || r.equals("seed")))
+		return(s.substring(c + 1));
+	}
+	return("");
+    }
+
+    private static String spec(String role, String type) {
+	return(((role.equals("crop") || role.equals("seed")) && !type.isEmpty()) ? (role + ":" + type) : role);
+    }
+
+    static boolean hasrole(Areas.Area a, String role) {
+	for(String s : a.specs)
+	    if(rolename(s).equals(role)) return(true);
+	return(false);
+    }
+
+    private void setcroptype(Areas.Area a, String type) {
+	for(int i = 0; i < a.specs.size(); i++) {
+	    String r = rolename(a.specs.get(i));
+	    if(r.equals("crop") || r.equals("seed"))
+		a.specs.set(i, spec(r, type));
+	}
+	touch();
+    }
+
+    /* Sets a Storage area's kind; refused (with the reason) if its lists don't fit it. */
+    private void setkind(Areas.Area a, String kind) {
+	String prob = Areas.kindproblem(kind, a.put, a.take);
+	if(prob != null) {
+	    ui.error("Not changed: " + prob + ".");
+	    return;
+	}
+	List<String> ns = Areas.withkind(a.specs, kind);
+	a.specs.clear();
+	a.specs.addAll(ns);
+	areas.save();
+	rebuild();
+    }
+
+    private void addrole(Areas.Area a, String role) {
+	if(!hasrole(a, role)) {
+	    a.specs.add(spec(role, croptype(a)));
+	    areas.save();
+	    if(role.equals(Areas.STORAGE))
+		rebuild();	/* show its Storage kind button */
+	}
+    }
+
+    private static String pretty(String s) {
+	if(s.equals("dump"))
+	    return("Dumping zone");
+	if(s.equals("filler"))
+	    return("Filling material");
+	if(s.equals("pilecal"))
+	    return("Stockpile calibration zone");
+	if(s.equals("milk"))
+	    return("Milk source");
+	if(s.equals("swill"))
+	    return("Swill (trough and cisterns)");
+	if(s.equals("water"))
+	    return("Water source");
+	if(s.equals("consumer"))
+	    return("Swill consumers");
+	if(s.equals("seedsort"))
+	    return("Bulk seed sorting");
+	if(s.equals("excess"))
+	    return("Excess quality seeds");
+	if(s.equals("qseeds"))
+	    return("Quality seeds");
+	if(s.equals("bulkseed"))
+	    return("Normal bulk seeds/produce");
+	if(s.equals("compost"))
+	    return("Compost");
+	if(s.equals("pathtest"))
+	    return("Pathing testing");
+	if(s.equals("piletest"))
+	    return("Stockpile testing");
+	if(s.equals("conttest"))
+	    return("Container testing");
+	if(s.equals("selftest"))
+	    return("Self test");
+	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
+    }
+
+    /* The role id for a label shown in the role picker. */
+    private static String roleid(String label) {
+	for(String r : ROLES)
+	    if(pretty(r).equals(label)) return(r);
+	return(label.toLowerCase());
+    }
+
+    /* Pop-up menus */
+
+    private Widget popup = null;
+
+    private void closepopup() {
+	if(popup != null) {
+	    popup.destroy();
+	    popup = null;
+	}
+    }
+
+    /* A small menu of choices at c (window coordinates). */
+    private void menu(Coord c, int w, List<String> opts, List<String> tips, java.util.function.Consumer<String> pick) {
+	closepopup();
+	int bh = UI.scale(24);
+	Widget m = new Widget(Coord.z) {
+		public void draw(GOut g) {
+		    Theme.panel(g, Coord.z, sz, Theme.BODY);
+		    super.draw(g);
+		}
+	    };
+	/* Taller than the room below c in the window: a fixed height with a
+	 * scroll bar (mouse wheel works too), so no option gets cut off. */
+	int pad = UI.scale(4);
+	int full = (opts.size() * bh) + (2 * pad);
+	int room = Math.max(UI.scale(120), sz.y - c.y - UI.scale(60));
+	Widget host = m;
+	int bw = w - (2 * pad);
+	if(full > room) {
+	    Scrollport sp = m.add(new Scrollport(Coord.of(w - (2 * pad), room - (2 * pad))), pad, pad);
+	    host = sp.cont;
+	    bw = sp.cont.sz.x - UI.scale(2);
+	}
+	int y = (host == m) ? pad : 0;
+	int x = (host == m) ? pad : 0;
+	for(int i = 0; i < opts.size(); i++) {
+	    String o = opts.get(i);
+	    Button b = host.add(new Button(bw, o, () -> {closepopup(); pick.accept(o);}), x, y);
+	    if((tips != null) && (tips.get(i) != null))
+		b.settip(tips.get(i));
+	    y += bh;
+	}
+	m.resize(Coord.of(w, Math.min(full, room)));
+	popup = add(m, c);
+	popup.raise();
+    }
+
+    private void folderpopup(Areas.Area a, Button under) {
+	if(popup != null) {
+	    closepopup();
+	    return;
+	}
+	List<String> opts = new ArrayList<>();
+	opts.add("(none)");
+	opts.addAll(areas.folders());
+	opts.add("+ New folder");
+	menu(right.c.add(under.c).add(0, under.sz.y), under.sz.x, opts, null, o -> {
+		if(o.equals("(none)"))
+		    areas.setfolder(a, "");
+		else if(o.equals("+ New folder"))
+		    areas.setfolder(a, areas.newfolder("New folder"));
+		else
+		    areas.setfolder(a, o);
+		list.expand(a.folder, true);
+		rebuild();
+	    });
+    }
+
+    private void rolepopup() {
+	Areas.Area a = selected();
+	if(a == null) {
+	    mgr.log("Select an area first");
+	    return;
+	}
+	if(popup != null) {
+	    closepopup();
+	    return;
+	}
+	List<String> opts = new ArrayList<>(), tips = new ArrayList<>();
+	for(int i = 0; i < ROLES.length; i++) {
+	    if(!hasrole(a, ROLES[i])) {
+		opts.add(pretty(ROLES[i]));
+		tips.add(roletip(i));
+	    }
+	}
+	if(opts.isEmpty())
+	    return;
+	menu(roles.c.add(UI.scale(40), 0), UI.scale(150), opts, tips, o -> addrole(a, roleid(o)));
+    }
+
+    /* Actions */
+
+    /* The folder new things go in: the selected folder, or the selected area's folder. */
+    private String curfolder() {
+	Areas.Area a = selected();
+	if(a != null)
+	    return(a.folder);
+	return((selfolder != null) ? selfolder : "");
+    }
+
+    private void newarea() {
+	String folder = curfolder();
+	mgr.newarea(areas.freename("New Area"), a -> {
+		if(!folder.isEmpty())
+		    areas.setfolder(a, folder);
+		select(a);
+	    });
+    }
+
+    private void newfolder() {
+	select(areas.newfolder("New folder"));
+	list.expand(selfolder, true);
+    }
+
+    /* Colors */
+
+    private class Swatches extends Widget {
+	final Areas.Area a;
+	final int S = UI.scale(20), G = UI.scale(4);
+
+	Swatches(Areas.Area a) {
+	    super(Coord.z);
+	    this.a = a;
+	    resize(Coord.of(Areas.PALETTE.length * (S + G) - G, S));
+	}
+
+	public void draw(GOut g) {
+	    for(int i = 0; i < Areas.PALETTE.length; i++) {
+		Coord c = Coord.of(i * (S + G), 0);
+		boolean on = Areas.PALETTE[i].getRGB() == a.color.getRGB();
+		g.chcolor(on ? Color.WHITE : Theme.EDGELO);
+		g.frect(c, Coord.of(S, S));
+		g.chcolor(Areas.PALETTE[i]);
+		g.frect(c.add(2, 2), Coord.of(S - 4, S - 4));
+	    }
+	    g.chcolor();
+	}
+
+	public boolean mousedown(MouseDownEvent ev) {
+	    int i = ev.c.x / (S + G);
+	    if((ev.b == 1) && (i >= 0) && (i < Areas.PALETTE.length) && (ev.c.x - i * (S + G) < S)) {
+		a.color = Areas.PALETTE[i];
+		areas.save();
+		return(true);
+	    }
+	    return(super.mousedown(ev));
+	}
+    }
+
+    /* Shared drawing */
+
+    /* Dark inset box with a steel edge, used behind lists and panels. */
+    private static void well(GOut g, Coord sz) {
+	g.chcolor(10, 11, 13, 210);
+	g.frect(Coord.z, sz);
+	g.chcolor(Theme.EDGELO);
+	g.rect(Coord.z, sz);
+	g.chcolor();
+    }
+
+    private static void cross(GOut g, Coord c, int s, Color col) {
+	g.chcolor(col);
+	g.line(c, c.add(s, s), 2);
+	g.line(c.add(s, 0), c.add(0, s), 2);
+	g.chcolor();
+    }
+
+    private static void eye(GOut g, Coord c, int s, boolean open, Color col) {
+	g.chcolor(col);
+	int h = s / 2;
+	g.line(c.add(0, h), c.add(h, h / 2), 1);
+	g.line(c.add(h, h / 2), c.add(s, h), 1);
+	g.line(c.add(0, h), c.add(h, s - h / 2), 1);
+	g.line(c.add(h, s - h / 2), c.add(s, h), 1);
+	if(open)
+	    g.frect(c.add(h - 1, h - 1), Coord.of(3, 3));
+	else
+	    g.line(c.add(1, s - 1), c.add(s - 1, 1), 1);
+	g.chcolor();
+    }
+
+    private final Map<String, Tex> tcache = new HashMap<>();
+    private Tex text(Text.Foundry f, String s, Color c) {
+	if(tcache.size() > 500)
+	    tcache.clear();
+	return(tcache.computeIfAbsent(c.getRGB() + "\0" + f.hashCode() + "\0" + s, k -> f.render(s, c).tex()));
+    }
+
+    /* Roles list (left, under the areas) */
+
+    private class RoleList extends Widget {
+	final int RH = UI.scale(22);
+	private Coord mc = Coord.z;
+
+	RoleList(Coord sz) {super(sz);}
+
+	private List<String> specs() {
+	    Areas.Area a = selected();
+	    return((a == null) ? Collections.emptyList() : new ArrayList<>(a.specs));
+	}
+
+	public void draw(GOut g) {
+	    well(g, sz);
+	    List<String> sp = specs();
+	    if(selected() == null) {
+		g.image(text(dimf, "Select an area", Theme.TEXTDIM), Coord.of(UI.scale(6), UI.scale(5)));
+		return;
+	    }
+	    if(sp.isEmpty()) {
+		g.image(text(dimf, "No roles - add one with +", Theme.TEXTDIM), Coord.of(UI.scale(6), UI.scale(5)));
+		return;
+	    }
+	    for(int i = 0; i < sp.size(); i++) {
+		int y = i * RH;
+		if(y + RH > sz.y)
+		    break;
+		String s = sp.get(i), r = rolename(s);
+		String label = pretty(r) + (s.contains(":") ? "  (" + s.substring(s.indexOf(':') + 1) + ")" : "");
+		boolean hov = mc.isect(Coord.of(0, y), Coord.of(sz.x, RH));
+		if(hov) {
+		    g.chcolor(255, 255, 255, 14);
+		    g.frect(Coord.of(1, y + 1), Coord.of(sz.x - 2, RH - 2));
+		    g.chcolor();
+		}
+		Tex t = text(rowf, label, Theme.TEXT);
+		g.image(t, Coord.of(UI.scale(8), y + (RH - t.sz().y) / 2));
+		int xs = UI.scale(8);
+		cross(g, Coord.of(sz.x - xs - UI.scale(8), y + (RH - xs) / 2), xs, hov ? new Color(240, 120, 110) : Theme.TEXTDIM);
+	    }
+	}
+
+	public void mousemove(MouseMoveEvent ev) {
+	    mc = ev.c;
+	    super.mousemove(ev);
+	}
+
+	public boolean mousedown(MouseDownEvent ev) {
+	    Areas.Area a = selected();
+	    if((a == null) || (ev.b != 1))
+		return(super.mousedown(ev));
+	    int i = ev.c.y / RH;
+	    if((i < a.specs.size()) && (ev.c.x >= sz.x - UI.scale(24))) {
+		boolean st = rolename(a.specs.get(i)).equals(Areas.STORAGE);
+		a.specs.remove(i);
+		areas.save();
+		if(st)
+		    rebuild();	/* the Crop field comes back in place of the Storage kind */
+		return(true);
+	    }
+	    return(true);
+	}
+
+	public Object tooltip(Coord c, Widget prev) {
+	    Areas.Area a = selected();
+	    if(a == null)
+		return(null);
+	    int i = c.y / RH;
+	    if(i >= a.specs.size())
+		return(null);
+	    int k = Arrays.asList(ROLES).indexOf(rolename(a.specs.get(i)));
+	    String t = roletip(k);
+	    return((t.isEmpty() ? "" : t + ". ") + "Click the x to remove.");
+	}
+    }
+
+    /* Take / Put item panels */
+
+    /* Shown name and icon for an item entry: a resource path (dropped item) or typed text. */
+    private static class ItemView {
+	final String entry;
+	final Indir<Resource> res;
+	String name;
+	Tex icon;
+
+	ItemView(String entry) {
+	    this.entry = entry;
+	    String p = Areas.itempat(entry);
+	    this.res = p.contains("/") ? Resource.remote().load(p) : null;
+	    this.name = p.substring(p.lastIndexOf('/') + 1);
+	}
+
+	/* Loads the icon and proper name when the resource is ready. */
+	void update() {
+	    if((res == null) || (icon != null))
+		return;
+	    try {
+		Resource r = res.get();
+		Resource.Image img = r.layer(Resource.imgc);
+		if(img != null)
+		    icon = img.tex();
+		Resource.Tooltip tt = r.layer(Resource.tooltip);
+		if(tt != null)
+		    name = tt.t;
+	    } catch(Loading l) {
+	    } catch(RuntimeException e) {
+		icon = null;
+	    }
+	}
+    }
+
+    private class ItemPanel extends Widget implements DTarget {
+	final Areas.Area a;
+	final List<String> items;
+	final String title, tip;
+	final int CS = UI.scale(36), CG = UI.scale(4), TOP = UI.scale(24), BOT = UI.scale(30);
+	final Map<String, ItemView> views = new HashMap<>();
+	final TextEntry in;
+	private Coord mc = Coord.of(-1, -1);
+
+	ItemPanel(Areas.Area a, List<String> items, String title, String tip, Coord sz) {
+	    super(sz);
+	    this.a = a;
+	    this.items = items;
+	    this.title = title;
+	    this.tip = tip;
+	    in = add(new TextEntry(sz.x - UI.scale(64), "") {
+		    public void activate(String text) {
+			additem(text);
+			settext("");
+		    }
+		}, UI.scale(4), sz.y - BOT + UI.scale(4));
+	    in.settip("Type part of an item name (e.g. straw) and press Enter");
+	    add(new Button(UI.scale(52), "Add", () -> {additem(in.text()); in.settext("");}), sz.x - UI.scale(56), sz.y - BOT + UI.scale(3));
+	}
+
+	private ItemView view(String e) {
+	    return(views.computeIfAbsent(Areas.itempat(e), ItemView::new));
+	}
+
+	private int cols() {
+	    return(Math.max(1, (sz.x - UI.scale(8) + CG) / (CS + CG)));
+	}
+
+	private Coord cellc(int i) {
+	    int c = cols();
+	    return(Coord.of(UI.scale(4) + (i % c) * (CS + CG), TOP + UI.scale(4) + (i / c) * (CS + CG)));
+	}
+
+	private int cellat(Coord c) {
+	    for(int i = 0; i < items.size(); i++) {
+		if(c.isect(cellc(i), Coord.of(CS, CS)))
+		    return(i);
+	    }
+	    return(-1);
+	}
+
+	void additem(String entry) {
+	    entry = entry.trim();
+	    if(entry.isEmpty())
+		return;
+	    for(String s : items) {
+		if(Areas.itempat(s).equalsIgnoreCase(entry))
+		    return;
+	    }
+	    boolean first = a.put.isEmpty() && a.take.isEmpty();
+	    /* A barrels or stockpiles Storage area holds one
+	     * item, the same in Put and Take: setting Put sets Take to match. */
+	    String kind = Areas.storagekind(a);
+	    if(Areas.KBARRELS.equals(kind) || Areas.KPILES.equals(kind)) {
+		List<String> np = new ArrayList<>(a.put), nt = new ArrayList<>(a.take);
+		if(items == a.put) {
+		    np.add(entry);
+		    nt.clear();
+		    nt.add(Areas.itempat(entry));
+		} else {
+		    nt.add(entry);
+		}
+		String prob = Areas.kindproblem(kind, np, nt);
+		if(prob != null) {
+		    ui.error("Not added: " + prob + ".");
+		    return;
+		}
+		if(items == a.put) {
+		    a.take.clear();
+		    a.take.add(Areas.itempat(entry));
+		}
+	    }
+	    items.add(entry);
+	    /* An unnamed area takes the name of its first item. */
+	    if(first && a.name.startsWith("New Area")) {
+		ItemView v = view(entry);
+		v.update();
+		String nm = v.name;
+		if(!nm.isEmpty() && (areas.byname(nm) == null))
+		    a.name = nm;
+	    }
+	    areas.save();
+	}
+
+	public void draw(GOut g) {
+	    well(g, sz);
+	    g.chcolor(Theme.TAB);
+	    g.frect(Coord.of(1, 1), Coord.of(sz.x - 2, TOP - 2));
+	    g.chcolor();
+	    g.image(text(headf, title, Theme.TEXT), Coord.of(UI.scale(8), UI.scale(4)));
+	    Tex n = text(dimf, items.size() + ((items.size() == 1) ? " item" : " items"), Theme.TEXTDIM);
+	    g.image(n, Coord.of(sz.x - n.sz().x - UI.scale(8), UI.scale(5)));
+	    int hov = cellat(mc);
+	    for(int i = 0; i < items.size(); i++) {
+		Coord c = cellc(i);
+		if(c.y + CS > sz.y - BOT)
+		    break;
+		ItemView v = view(items.get(i));
+		v.update();
+		g.image(Inventory.invsq, c, Coord.of(CS, CS));
+		if(v.icon != null) {
+		    g.image(v.icon, c.add(UI.scale(2), UI.scale(2)), Coord.of(CS - UI.scale(4), CS - UI.scale(4)));
+		} else {
+		    /* Typed name: show its first letters. */
+		    String ab = v.name.length() > 4 ? v.name.substring(0, 4) : v.name;
+		    Tex t = text(dimf, ab, Theme.TEXT);
+		    g.image(t, c.add((CS - t.sz().x) / 2, (CS - t.sz().y) / 2));
+		}
+		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
+		badge(g, c.add(0, CS - BS), pile, (i == hov) && onbadge(i, mc));
+		int keep = Areas.keep(items.get(i));
+		if(keep > 0) {
+		    Tex kt = text(dimf, Integer.toString(keep), Theme.TEXT);
+		    g.chcolor(0, 0, 0, 190);
+		    g.frect(c, kt.sz().add(UI.scale(2), 0));
+		    g.chcolor();
+		    g.image(kt, c.add(UI.scale(1), 0));
+		}
+		if(i == hov) {
+		    g.chcolor(255, 255, 255, 30);
+		    g.frect(c, Coord.of(CS, CS));
+		    g.chcolor(0, 0, 0, 190);
+		    g.frect(c.add(CS - UI.scale(12), 0), Coord.of(UI.scale(12), UI.scale(12)));
+		    cross(g, c.add(CS - UI.scale(10), UI.scale(2)), UI.scale(8), new Color(240, 120, 110));
+		}
+	    }
+	    if(items.isEmpty()) {
+		g.image(text(dimf, "Drop items here", Theme.TEXTDIM), Coord.of(UI.scale(8), TOP + UI.scale(8)));
+		g.image(text(dimf, "or type a name below", Theme.TEXTDIM), Coord.of(UI.scale(8), TOP + UI.scale(24)));
+	    }
+	    g.chcolor(Theme.EDGELO);
+	    g.line(Coord.of(1, sz.y - BOT), Coord.of(sz.x - 2, sz.y - BOT), 1);
+	    g.chcolor();
+	    super.draw(g);
+	}
+
+	public void mousemove(MouseMoveEvent ev) {
+	    mc = ev.c;
+	    super.mousemove(ev);
+	}
+
+	public boolean mousedown(MouseDownEvent ev) {
+	    if(super.mousedown(ev))
+		return(true);
+	    int i = cellat(ev.c);
+	    if((i >= 0) && (ev.b == 1) && onbadge(i, ev.c)) {
+		/* Switch between containers and a stockpile. */
+		String e = items.get(i);
+		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(e));
+		items.set(i, Areas.withmode(e, pile ? Areas.CONTAINER : Areas.STOCKPILE));
+		areas.save();
+		return(true);
+	    }
+	    if((i >= 0) && ((ev.b == 3) || ((ev.b == 1) && (ev.c.x >= cellc(i).x + CS - UI.scale(12)) && (ev.c.y <= cellc(i).y + UI.scale(12))))) {
+		items.remove(i);
+		areas.save();
+		return(true);
+	    }
+	    if((i >= 0) && (ev.b == 1) && (items == a.put)) {
+		/* Put items: set how many of it this area keeps (swill takes the rest). */
+		keepwnd(i);
+		return(true);
+	    }
+	    return(true);
+	}
+
+	private Window keepw = null;
+
+	private String fmtq(double v) {return((v == Math.rint(v)) ? Long.toString((long)v) : Double.toString(v));}
+
+	/* Options box for Put item i: keep amount, quality range, priority. */
+	private void keepwnd(int i) {
+	    if((keepw != null) && (keepw.parent != null))
+		keepw.reqdestroy();
+	    String e = items.get(i);
+	    String nm = view(e).name;
+	    Widget root = AreaWindow.this.parent;
+	    Window w = new Window(Coord.z, nm + " in " + a.name, true) {
+		    /* The click that opened it raises the Areas window afterwards,
+		     * which hid this box behind it: come to the front once
+		     * it has settled. */
+		    int raises = 3;
+		    public void tick(double dt) {
+			super.tick(dt);
+			if(raises > 0) {
+			    raises--;
+			    raise();
+			}
+		    }
+		    public void wdgmsg(Widget sender, String msg, Object... args) {
+			if((sender == this) && (msg == "close")) {
+			    reqdestroy();
+			    return;
+			}
+			super.wdgmsg(sender, msg, args);
+		    }
+		};
+	    Widget prev = w.add(new Label("How many " + nm + " this area keeps."), 0, 0);
+	    prev = w.add(new Label("Manage inventory moves the rest to a Storage area,"), prev.pos("bl").adds(0, 6));
+	    prev = w.add(new Label("then swill, then the Dumping zone. Empty or 0: none taken."), prev.pos("bl").adds(0, 2));
+	    int k = Areas.keep(e);
+	    TextEntry in = w.add(new TextEntry(UI.scale(80), (k > 0) ? Integer.toString(k) : ""), prev.pos("bl").adds(0, 8));
+	    Widget sw = in;
+	    if(!SwillList.get().listed(Areas.itempat(e)))
+		{Label nl = w.add(new Label("Not on the Swill list (Options > Custom settings)."), in.pos("bl").adds(0, 6)); nl.setcolor(Theme.TEXTDIM); sw = nl;}
+	    /* The qualities this area takes of the item, and its priority among the areas that take them. */
+	    prev = w.add(new Label("Qualities stored here (empty: no limit that way):"), sw.pos("bl").adds(0, 12));
+	    double lo0 = Areas.qmin(e), hi0 = Areas.qmax(e);
+	    Label fl = w.add(new Label("from"), prev.pos("bl").adds(0, 8));
+	    TextEntry lo = w.add(new TextEntry(UI.scale(70), Double.isNaN(lo0) ? "" : fmtq(lo0)), fl.pos("ur").adds(6, -2));
+	    Label tl = w.add(new Label("to"), lo.pos("ur").adds(8, 2));
+	    TextEntry hi = w.add(new TextEntry(UI.scale(70), Double.isNaN(hi0) ? "" : fmtq(hi0)), tl.pos("ur").adds(6, -2));
+	    prev = w.add(new Label("Priority (higher first when several areas take a copy; empty: 0):"), fl.pos("bl").adds(0, 12));
+	    int p0 = Areas.pri(e);
+	    TextEntry pr = w.add(new TextEntry(UI.scale(70), (p0 != 0) ? Integer.toString(p0) : ""), prev.pos("bl").adds(0, 6));
+	    /* Storage areas' limits for the Manage inventory bot. */
+	    String kind = Areas.storagekind(a);
+	    TextEntry lim = null, mp = null;
+	    Widget last = pr;
+	    if(kind != null) {
+		if(Areas.KPILES.equals(kind)) {
+		    prev = w.add(new Label("Most stockpiles of it here (more are cleared; empty: no limit):"), pr.pos("bl").adds(0, 12));
+		    int m0 = Areas.maxpiles(e);
+		    mp = w.add(new TextEntry(UI.scale(70), (m0 > 0) ? Integer.toString(m0) : ""), prev.pos("bl").adds(0, 6));
+		    last = mp;
+		} else {
+		    prev = w.add(new Label("Limit: most kept here (over it, the lowest go; empty: no limit):"), pr.pos("bl").adds(0, 12));
+		    int l0 = Areas.limit(e);
+		    lim = w.add(new TextEntry(UI.scale(70), (l0 > 0) ? Integer.toString(l0) : ""), prev.pos("bl").adds(0, 6));
+		    last = lim;
+		}
+	    }
+	    final TextEntry flim = lim, fmp = mp;
+	    Label err = w.add(new Label(" "), last.pos("bl").adds(0, 6));
+	    err.setcolor(new Color(240, 120, 110));
+	    Runnable set = () -> {
+		int n, p, l, m;
+		double qlo, qhi;
+		try {
+		    n = in.text().trim().isEmpty() ? 0 : Math.max(0, Integer.parseInt(in.text().trim()));
+		    qlo = lo.text().trim().isEmpty() ? Double.NaN : Double.parseDouble(lo.text().trim());
+		    qhi = hi.text().trim().isEmpty() ? Double.NaN : Double.parseDouble(hi.text().trim());
+		    p = pr.text().trim().isEmpty() ? 0 : Integer.parseInt(pr.text().trim());
+		    l = ((flim == null) || flim.text().trim().isEmpty()) ? Areas.limit(e) : Math.max(0, Integer.parseInt(flim.text().trim()));
+		    if((flim != null) && flim.text().trim().isEmpty()) l = 0;
+		    m = ((fmp == null) || fmp.text().trim().isEmpty()) ? Areas.maxpiles(e) : Math.max(0, Integer.parseInt(fmp.text().trim()));
+		    if((fmp != null) && fmp.text().trim().isEmpty()) m = 0;
+		} catch(NumberFormatException ex) {
+		    err.settext("Numbers only, please.");
+		    return;
+		}
+		if(!Double.isNaN(qlo) && !Double.isNaN(qhi) && (qlo > qhi)) {
+		    err.settext("\"From\" is above \"to\".");
+		    return;
+		}
+		int j = items.indexOf(e);
+		if(j >= 0) {
+		    items.set(j, Areas.withmaxpiles(Areas.withlimit(Areas.withpri(Areas.withrange(Areas.withkeep(e, n), qlo, qhi), p), l), m));
+		    areas.save();
+		}
+		w.reqdestroy();
+	    };
+	    w.add(new Button(UI.scale(60), "Set", set), in.pos("ur").adds(8, -2));
+	    w.pack();
+	    keepw = root.add(w, AreaWindow.this.c.add(UI.scale(40), UI.scale(80)));
+	}
+
+	final int BS = UI.scale(14);
+
+	private boolean onbadge(int i, Coord c) {
+	    Coord cc = cellc(i);
+	    return((c.x < cc.x + BS) && (c.y >= cc.y + CS - BS));
+	}
+
+	/* Storage badge: a box (containers only) or a heap (containers first, then stockpiles allowed). */
+	private void badge(GOut g, Coord c, boolean pile, boolean hot) {
+	    g.chcolor(0, 0, 0, 200);
+	    g.frect(c, Coord.of(BS, BS));
+	    g.chcolor(hot ? Color.WHITE : (pile ? new Color(230, 190, 90) : new Color(150, 190, 235)));
+	    int m = UI.scale(3), s = BS - 2 * m;
+	    if(pile) {
+		/* Three stacked logs, narrowing upward. */
+		int h = Math.max(2, s / 3);
+		g.frect(c.add(m, m + 2 * h), Coord.of(s, h - 1));
+		g.frect(c.add(m + h / 2, m + h), Coord.of(s - h, h - 1));
+		g.frect(c.add(m + h, m), Coord.of(Math.max(1, s - 2 * h), h - 1));
+	    } else {
+		/* A box with a lid line. */
+		g.rect(c.add(m, m), Coord.of(s, s));
+		g.line(c.add(m, m + s / 3), c.add(m + s - 1, m + s / 3), 1);
+	    }
+	    g.chcolor();
+	}
+
+	/* Drop an item held on the cursor here to add it. */
+	public boolean drop(Drop ev) {
+	    try {
+		additem(ev.src.item.resource().name);
+	    } catch(Loading l) {
+	    }
+	    return(true);
+	}
+
+	public boolean iteminteract(Interact ev) {
+	    return(drop(new Drop(ev.c, ev.src)));
+	}
+
+	public Object tooltip(Coord c, Widget prev) {
+	    int i = cellat(c);
+	    if(i >= 0) {
+		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
+		if(onbadge(i, c))
+		    return(pile ? "Containers first, then stockpiles - click to allow containers only" : "Containers only - click to also allow stockpiles when the containers are full or missing");
+		int keep = Areas.keep(items.get(i));
+		return(view(items.get(i)).name + (pile ? " (containers, then stockpiles)" : " (containers only)") +
+		       ((items == a.put) ? ((keep > 0) ? (", keeps " + keep) : "") + (Areas.rangetext(items.get(i)).isEmpty() ? "" : (", " + Areas.rangetext(items.get(i)))) + (Areas.limittext(items.get(i)).isEmpty() ? "" : (", " + Areas.limittext(items.get(i)))) + " - click to set how many to keep, which qualities and the priority" : "") +
+		       " - right-click or click the x to remove");
+	    }
+	    if(c.y < TOP)
+		return(tip + ". Bots fill the containers here first; the corner badge says whether an item may also go in stockpiles (heap) or only in containers (box).");
+	    return(super.tooltip(c, prev));
+	}
+    }
+
+    /* The folder/area list */
+
+    private class AreaList extends Widget {
+	final int RH = UI.scale(22), IND = UI.scale(14), ICON = UI.scale(10);
+	final Scrollbar sb;
+	final Set<String> collapsed = new HashSet<>();
+	List<Object> rows = new ArrayList<>();	/* String folder or Areas.Area */
+	private UI.Grab grab = null;
+	private Areas.Area dragging = null, pressed = null;
+	private Coord pressc = null, mc = Coord.of(-1, -1);
+	private int armed = -1;	/* area id whose delete x was clicked once */
+
+	AreaList(Coord sz) {
+	    super(sz);
+	    sb = add(new Scrollbar(sz.y, 0, 0), sz.x - UI.scale(2), 0);
+	    for(String s : Utils.getpref("bot-areas-collapsed", "").split("\t"))
+		if(!s.isEmpty()) collapsed.add(s);
+	}
+
+	void expand(String folder, boolean on) {
+	    if((folder == null) || folder.isEmpty())
+		return;
+	    if(on) collapsed.remove(folder); else collapsed.add(folder);
+	    Utils.setpref("bot-areas-collapsed", String.join("\t", collapsed));
+	}
+
+	private boolean matches(Areas.Area a, String q) {
+	    if(q.isEmpty())
+		return(true);
+	    if(a.name.toLowerCase().contains(q) || a.folder.toLowerCase().contains(q))
+		return(true);
+	    for(List<String> l : Arrays.asList(a.specs, a.put, a.take)) {
+		for(String s : l)
+		    if(s.toLowerCase().contains(q)) return(true);
+	    }
+	    return(false);
+	}
+
+	private void layoutrows() {
+	    String q = search.text().trim().toLowerCase();
+	    List<Object> r = new ArrayList<>();
+	    List<Areas.Area> all = areas.all();
+	    for(String f : areas.folders()) {
+		List<Areas.Area> in = new ArrayList<>();
+		for(Areas.Area a : all)
+		    if(a.folder.equals(f) && matches(a, q)) in.add(a);
+		if(!q.isEmpty() && in.isEmpty() && !f.toLowerCase().contains(q))
+		    continue;
+		r.add(f);
+		if(!collapsed.contains(f) || !q.isEmpty())
+		    r.addAll(in);
+	    }
+	    for(Areas.Area a : all)
+		if(a.folder.isEmpty() && matches(a, q)) r.add(a);
+	    rows = r;
+	    sb.max = Math.max(0, rows.size() * RH - sz.y);
+	    sb.val = Utils.clip(sb.val, 0, sb.max);
+	    sb.show(sb.max > 0);
+	}
+
+	private int rowat(Coord c) {
+	    if(!c.isect(Coord.z, sz))
+		return(-1);
+	    int i = (c.y + sb.val) / RH;
+	    return((i < rows.size()) ? i : -2);	/* -2: empty space below the list */
+	}
+
+	private int width() {
+	    return(sz.x - (sb.visible() ? UI.scale(12) : 0));
+	}
+
+	/* Hit areas of an area row's buttons, from the right: delete x, then the eye. */
+	private boolean ondelete(Coord c) {return(c.x >= width() - UI.scale(22));}
+	private boolean oneye(Coord c) {return(!ondelete(c) && (c.x >= width() - UI.scale(44)));}
+
+	private int count(String folder) {
+	    int n = 0;
+	    for(Areas.Area a : areas.all())
+		if(a.folder.equals(folder)) n++;
+	    return(n);
+	}
+
+	public void draw(GOut g) {
+	    layoutrows();
+	    well(g, sz);
+	    int w = width();
+	    int hover = rowat(mc);
+	    for(int i = sb.val / RH; i < rows.size(); i++) {
+		int y = i * RH - sb.val;
+		if(y >= sz.y)
+		    break;
+		Object r = rows.get(i);
+		boolean sel = (r instanceof String) ? r.equals(selfolder) : (((Areas.Area)r).id == selarea);
+		if(sel) {
+		    g.chcolor(Theme.CTRLHI);
+		    g.frect(Coord.of(1, y), Coord.of(w - 2, RH));
+		    g.chcolor(Theme.EDGEHI);
+		    g.line(Coord.of(1, y), Coord.of(w - 2, y), 1);
+		} else if((dragging != null) && (i == hover) && (r instanceof String)) {
+		    g.chcolor(90, 130, 200, 120);
+		    g.frect(Coord.of(1, y), Coord.of(w - 2, RH));
+		} else if(i == hover) {
+		    g.chcolor(255, 255, 255, 14);
+		    g.frect(Coord.of(1, y), Coord.of(w - 2, RH));
+		}
+		g.chcolor();
+		if(r instanceof String) {
+		    String f = (String)r;
+		    boolean open = !collapsed.contains(f) || !search.text().trim().isEmpty();
+		    g.chcolor(Theme.EDGEHI);
+		    int ax = UI.scale(6), ay = y + RH / 2;
+		    for(int k = 0; k < UI.scale(4); k++) {
+			if(open) g.line(Coord.of(ax + k, ay - UI.scale(2) + k), Coord.of(ax + UI.scale(8) - k, ay - UI.scale(2) + k), 1);
+			else g.line(Coord.of(ax + k, ay - UI.scale(4) + k), Coord.of(ax + k, ay + UI.scale(4) - k), 1);
+		    }
+		    g.chcolor();
+		    Tex t = text(rowf, f, Theme.TEXT);
+		    g.image(t, Coord.of(UI.scale(20), y + (RH - t.sz().y) / 2));
+		    Tex n = text(dimf, Integer.toString(count(f)), Theme.TEXTDIM);
+		    g.image(n, Coord.of(w - n.sz().x - UI.scale(8), y + (RH - n.sz().y) / 2));
+		} else {
+		    Areas.Area a = (Areas.Area)r;
+		    int x = a.folder.isEmpty() ? UI.scale(6) : IND + UI.scale(6);
+		    g.chcolor(a.hidden ? Theme.EDGELO : a.color);
+		    g.frect(Coord.of(x, y + (RH - ICON) / 2), Coord.of(ICON, ICON));
+		    g.chcolor();
+		    Tex t = text(rowf, a.name, a.hidden ? Theme.TEXTDIM : Theme.TEXT);
+		    /* Long names are cut off before the row's buttons. */
+		    int tx = x + ICON + UI.scale(6);
+		    g.reclip(Coord.of(tx, y), Coord.of(Math.max(1, w - tx - UI.scale(48)), RH)).image(t, Coord.of(0, (RH - t.sz().y) / 2));
+		    boolean rowhov = (i == hover);
+		    int es = UI.scale(12);
+		    eye(g, Coord.of(w - UI.scale(40), y + (RH - es) / 2), es, !a.hidden,
+			(rowhov && oneye(mc)) ? Color.WHITE : (a.hidden ? Theme.EDGELO : Theme.TEXTDIM));
+		    int xs = UI.scale(8);
+		    Color dc = (armed == a.id) ? new Color(255, 90, 70) : (rowhov && ondelete(mc)) ? new Color(240, 120, 110) : Theme.TEXTDIM;
+		    cross(g, Coord.of(w - UI.scale(16), y + (RH - xs) / 2), xs, dc);
+		}
+	    }
+	    if((dragging != null) && (hover == -2)) {
+		int y = rows.size() * RH - sb.val;
+		g.chcolor(90, 130, 200, 90);
+		g.frect(Coord.of(1, y), Coord.of(w - 2, sz.y - y - 1));
+		g.chcolor();
+	    }
+	    if(rows.isEmpty()) {
+		String m = search.text().trim().isEmpty() ? "No areas yet." : "Nothing matches.";
+		g.image(text(dimf, m, Theme.TEXTDIM), Coord.of(UI.scale(8), UI.scale(6)));
+	    }
+	    super.draw(g);
+	    if(dragging != null) {
+		Tex t = text(rowf, dragging.name, Color.WHITE);
+		g.chcolor(0, 0, 0, 170);
+		g.frect(mc.add(UI.scale(10), 0), t.sz().add(UI.scale(8), UI.scale(4)));
+		g.chcolor();
+		g.image(t, mc.add(UI.scale(14), UI.scale(2)));
+	    }
+	}
+
+	public boolean mousedown(MouseDownEvent ev) {
+	    if(super.mousedown(ev))
+		return(true);
+	    if(ev.b != 1)
+		return(true);
+	    int i = rowat(ev.c);
+	    if(i < 0)
+		return(true);
+	    Object r = rows.get(i);
+	    if(r instanceof String) {
+		armed = -1;
+		String f = (String)r;
+		if((ev.c.x < UI.scale(20)) || f.equals(selfolder))
+		    expand(f, collapsed.contains(f));
+		select(f);
+		return(true);
+	    }
+	    Areas.Area a = (Areas.Area)r;
+	    if(ondelete(ev.c)) {
+		if(armed == a.id) {
+		    armed = -1;
+		    areas.remove(a);
+		    if(selarea == a.id) {
+			selarea = -1;
+			rebuild();
+		    }
+		} else {
+		    armed = a.id;
+		}
+		return(true);
+	    }
+	    armed = -1;
+	    if(oneye(ev.c)) {
+		a.hidden = !a.hidden;
+		areas.save();
+		return(true);
+	    }
+	    select(a);
+	    pressed = a;
+	    pressc = ev.c;
+	    grab = ui.grabmouse(this);
+	    return(true);
+	}
+
+	public void mousemove(MouseMoveEvent ev) {
+	    mc = ev.c;
+	    if((pressed != null) && (dragging == null) && (pressc.dist(ev.c) > UI.scale(5)))
+		dragging = pressed;
+	    if(!ev.c.isect(Coord.z, sz))
+		armed = -1;
+	    super.mousemove(ev);
+	}
+
+	public boolean mouseup(MouseUpEvent ev) {
+	    if(grab != null) {
+		grab.remove();
+		grab = null;
+		if(dragging != null) {
+		    int i = rowat(ev.c);
+		    if((i >= 0) && (rows.get(i) instanceof String)) {
+			areas.setfolder(dragging, (String)rows.get(i));
+			expand(dragging.folder, true);
+		    } else if((i == -2) || ((i >= 0) && (rows.get(i) instanceof Areas.Area) && ((Areas.Area)rows.get(i)).folder.isEmpty())) {
+			areas.setfolder(dragging, "");
+		    }
+		    rebuild();
+		}
+		dragging = pressed = null;
+		return(true);
+	    }
+	    return(super.mouseup(ev));
+	}
+
+	public boolean mousewheel(MouseWheelEvent ev) {
+	    sb.ch(ev.a * RH);
+	    return(true);
+	}
+
+	public Object tooltip(Coord c, Widget prev) {
+	    int i = rowat(c);
+	    if((i < 0) || !(rows.get(i) instanceof Areas.Area))
+		return(null);
+	    Areas.Area a = (Areas.Area)rows.get(i);
+	    if(ondelete(c))
+		return((armed == a.id) ? "Click again to delete \"" + a.name + "\"" : "Delete area");
+	    if(oneye(c))
+		return(a.hidden ? "Show on the map" : "Hide on the map");
+	    return(a.describe());
+	}
+    }
+
+
+    public void tick(double dt) {
+	super.tick(dt);
+	if(dirty && (Utils.rtime() - dirtyat > 0.5))
+	    flush();
+	if((selarea >= 0) && (areas.get(selarea) == null)) {
+	    selarea = -1;
+	    rebuild();
+	}
+    }
+
+    public void wdgmsg(Widget sender, String msg, Object... args) {
+	if((sender == this) && (msg == "close")) {
+	    flush();
+	    Utils.setprefc("wndc-botareas", this.c);
+	    reqdestroy();
+	    return;
+	}
+	if((sender instanceof TextEntry) && (msg == "activate"))
+	    return;
+	super.wdgmsg(sender, msg, args);
+    }
+}

@@ -52,7 +52,33 @@ public class HSlider extends Widget {
 	this.max = max;
     }
 
+    private static Tex tknob = null;
+    /* MarioClient theme: steel groove and knob (see Theme). */
+    private void drawtheme(GOut g) {
+	int kw = sflarp.sz().x;
+	int gh = Math.max(4, UI.scale(5));
+	int gy = (sz.y - gh) / 2;
+	int fx = ((sz.x - kw) * (val - min)) / (max - min);
+	g.chcolor(Theme.EDGEOUT);
+	g.frect(Coord.of(0, gy), Coord.of(sz.x, gh));
+	g.chcolor(Theme.EDGELO);
+	g.rect(Coord.of(0, gy), Coord.of(sz.x, gh));
+	g.chcolor(Theme.EDGE);
+	g.frect(Coord.of(1, gy + 1), Coord.of(Math.max(0, fx + kw / 2 - 1), gh - 2));
+	g.chcolor();
+	if(tknob == null)
+	    tknob = new TexI(Theme.plate(kw, sz.y, Theme.CTRLHI, Theme.CTRLLO, Theme.EDGEHI));
+	g.image(tknob, Coord.of(fx, 0));
+	g.chcolor(Theme.EDGEOUT);
+	g.line(Coord.of(fx + kw / 2, UI.scale(4)), Coord.of(fx + kw / 2, sz.y - UI.scale(4)), 1);
+	g.chcolor();
+    }
+
     public void draw(GOut g) {
+	if(Theme.on) {
+	    drawtheme(g);
+	    return;
+	}
 	int ew = sz.x + chcut, cw = schain.sz().x;
 	int n = Math.max((ew + cw - 1) / cw, 2);
 	int cy = (sflarp.sz().y - schain.sz().y) / 2;

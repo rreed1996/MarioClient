@@ -328,10 +328,18 @@ public class UI {
 	public void drain() {
 	    boolean irq = false;
 	    synchronized(this) {
+		/* MarioClient: a command that failed never finishes, and waiting
+		 * for it forever left the client unable to close. Give up after
+		 * a few seconds instead. */
+		double start = Utils.rtime();
 		while(inflight > 0) {
-		    double st = Utils.rtime();
+		    double left = 5.0 - (Utils.rtime() - start);
+		    if(left <= 0) {
+			System.err.printf("haven: gave up waiting for %d unfinished ui command(s)\n", inflight);
+			break;
+		    }
 		    try {
-			wait();
+			wait(Math.max(1, (long)(left * 1000)));
 		    } catch(InterruptedException e) {
 			irq = true;
 		    }
@@ -674,6 +682,18 @@ public class UI {
 	    new Warning("wdgmsg sender (%s) is not in rwidgets, message is %s", sender.getClass().getName(), msg).issue();
 	    return;
 	}
+	/* MarioClient: the action recorder (haven.bot.ActionLog). */
+	if(haven.bot.ActionLog.on)
+	    haven.bot.ActionLog.sent(this, sender, msg, args);
+	/* MarioClient: which object a container window that opens next belongs to (haven.bot.Ledger). */
+	if((sender instanceof MapView) && "click".equals(msg) && (sess != null)) {
+	    for(Object a : args) {
+		if((a instanceof Integer) && ((Integer)a != 0) && (sess.glob.oc.getgob(((Integer)a).longValue()) != null)) {
+		    haven.bot.Ledger.clicked(((Integer)a).longValue());
+		    break;
+		}
+	    }
+	}
 	if(rcvr != null)
 	    rcvr.rcvmsg(id, msg, args);
     }
@@ -887,9 +907,14 @@ public class UI {
 	
     public void mousewheel(Toolkit.MouseWheelEvent ev) {
 	setmods(ev.mods());
-	if(ev.axis() == Toolkit.MouseWheelEvent.Axis.VERT)
-	    dispatch(root, new Widget.MouseWheelEvent(mc = ev.wndc(), ev.amount(), ev.subamount()));
+	if(ev.axis() == Toolkit.MouseWheelEvent.Axis.VERT) {
+	    int f = wheelinv ? -1 : 1;
+	    dispatch(root, new Widget.MouseWheelEvent(mc = ev.wndc(), f * ev.amount(), f * ev.subamount()));
+	}
     }
+
+    /* MarioClient: invert the mouse wheel everywhere in the client (pref mc-wheelinv, Custom settings). */
+    public static boolean wheelinv = Utils.getprefb("mc-wheelinv", false);
 
     public static enum Cursor {
 	DEFAULT, POINTER, HAND, MOVE,

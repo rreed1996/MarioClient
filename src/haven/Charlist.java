@@ -166,6 +166,7 @@ public class Charlist extends Widget {
     private int scrolltgt = -1;
     private double scrollval = -1;
     public void tick(double dt) {
+	AutoRun.pickchar(this);
 	if(scrolltgt >= 0) {
 	    if(scrollval < 0)
 		scrollval = list.scrollval();

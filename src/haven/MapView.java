@@ -50,8 +50,20 @@ public class MapView extends PView implements DTarget, Console.Directory {
     private Collection<Delayed> delayed2 = new LinkedList<Delayed>();
     public Camera camera = restorecam();
     private Loader.Future<Plob> placing = null;
+    /** MarioClient bots: is a placement ghost (e.g. a new stockpile) waiting to be placed? */
+    public boolean placingready() {
+	Loader.Future<Plob> p = placing;
+	return((p != null) && p.done());
+    }
+    /** MarioClient bots: the placement ghost itself (to read its footprint), or null. */
+    public Gob placingob() {
+	Loader.Future<Plob> p = placing;
+	return(((p != null) && p.done()) ? p.get() : null);
+    }
     private Grabber grab;
     private Selector selection;
+    /** MarioClient: is the map asking for an area (e.g. after Hand plow)? For bots. */
+    public boolean selecting() {return(selection != null);}
     private Coord3f camoff = new Coord3f(Coord3f.o);
     public double shake = 0.0;
     public static double plobpgran = Utils.getprefd("plobpgran", 8);
@@ -103,6 +115,10 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	
 	public abstract float angle();
 	public abstract void tick(double dt);
+
+	/* MarioClient: zoom as one number (bigger = further out); NaN if the camera has none. */
+	public float zoom() {return(Float.NaN);}
+	public void zoom(float z) {}
 
 	public String stats() {return("N/A");}
     }
@@ -248,6 +264,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    dist = d;
 	    return(true);
 	}
+
+	public float zoom() {return(dist);}
+	public void zoom(float z) {dist = Math.max(5, z);}
     }
     static {camtypes.put("worse", SimpleCam.class);}
 
@@ -306,6 +325,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    tdist = d;
 	    return(true);
 	}
+
+	public float zoom() {return(tdist);}
+	public void zoom(float z) {tdist = Math.max(5, z);}
     }
     static {camtypes.put("bad", FreeCam.class);}
     
@@ -452,6 +474,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    chfield(tfield + (float)ev.s * 10);
 	    return(true);
 	}
+
+	public float zoom() {return(tfield);}
+	public void zoom(float z) {chfield(z);}
 
 	public boolean keydown(KeyDownEvent ev) {
 	    if(kb_camleft.key().match(ev)) {
@@ -734,18 +759,35 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	private Terrain() {
 	}
 
+	/* MarioClient: ground clutter (grass tufts, pebbles...) can be switched off (GobView.noflavor). */
+	private RenderTree.Slot tslot = null, fslot = null;
+
 	void tick() {
 	    super.tick();
+	    if((tslot != null) && GobView.noflavor && (fslot != null)) {
+		fslot.remove();
+		fslot = null;
+	    } else if((tslot != null) && !GobView.noflavor && (fslot == null)) {
+		fslot = tslot.add(flavobjs);
+	    }
 	    if(area != null) {
 		main.tick();
-		flavobjs.tick();
+		if(fslot != null)
+		    flavobjs.tick();
 	    }
 	}
 
 	public void added(RenderTree.Slot slot) {
+	    tslot = slot;
 	    slot.add(main);
-	    slot.add(flavobjs);
+	    if(!GobView.noflavor)
+		fslot = slot.add(flavobjs);
 	    super.added(slot);
+	}
+
+	public void removed(RenderTree.Slot slot) {
+	    super.removed(slot);
+	    tslot = fslot = null;
 	}
 
 	public Loading loading() {
@@ -754,7 +796,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 		return(ret);
 	    if((ret = main.lastload) != null)
 		return(ret);
-	    if((ret = flavobjs.lastload) != null)
+	    if((fslot != null) && ((ret = flavobjs.lastload) != null))
 		return(ret);
 	    return(null);
 	}
@@ -1018,11 +1060,19 @@ public class MapView extends PView implements DTarget, Console.Directory {
     }
 
     public DirLight amblight = null;
+    private double viewsweep = 0;	/* time to the next GobView sweep */
     private RenderTree.Slot s_amblight = null;
     private void amblight() {
 	synchronized(glob) {
 	    if(glob.lightamb != null) {
-		amblight = new DirLight(glob.lightamb, glob.lightdif, glob.lightspc, Coord3f.o.sadd((float)glob.lightelev, (float)glob.lightang, 1f));
+		/* MarioClient night vision brightens the game's light toward daylight (no-op when off). */
+		amblight = new DirLight(GobView.bright(glob.lightamb), GobView.bright(glob.lightdif), GobView.bright(glob.lightspc),
+					Coord3f.o.sadd((float)glob.lightelev, (float)glob.lightang, 1f));
+		amblight.prio(100);
+	    } else if(GobView.night) {
+		/* No light from the game here (e.g. some caves): give a plain one. */
+		Color c = GobView.fallback(GobView.nightlevel);
+		amblight = new DirLight(c, c, c, Coord3f.o.sadd((float)(Math.PI / 4), 0f, 1f));
 		amblight.prio(100);
 	    } else {
 		amblight = null;
@@ -1099,7 +1149,8 @@ public class MapView extends PView implements DTarget, Console.Directory {
 
     private final Map<RenderTree.Node, RenderTree.Slot> rweather = new HashMap<>();
     private void updweather() {
-	Glob.Weather[] wls = glob.weather().toArray(new Glob.Weather[0]);
+	/* MarioClient: "no weather" drops rain/snow and sky effects such as cloud shadows. */
+	Glob.Weather[] wls = GobView.noweather ? new Glob.Weather[0] : glob.weather().toArray(new Glob.Weather[0]);
 	Pipe.Op[] wst = new Pipe.Op[wls.length];
 	for(int i = 0; i < wls.length; i++)
 	    wst[i] = wls[i].state();
@@ -1688,7 +1739,12 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    camload = e;
 	}
 	basic(Camera.class, camera);
+	view = Utils.clip(GobView.viewdist, 1, 4);	/* terrain draw distance, in map cuts */
 	amblight();
+	if((viewsweep -= dt) <= 0) {
+	    viewsweep = 0.5;
+	    GobView.sweep(glob);
+	}
 	updsmap(amblight);
 	updweather();
 	synchronized(glob.map) {
@@ -1981,6 +2037,21 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	protected void nohit(Coord pc) {}
     }
 
+    /* Bot hook: the last gob the user clicked, for the route recorder. */
+    public static class GobClickRec {
+	public final Gob gob;
+	public final Coord2d rc;
+	public final int button;
+	public final double time;
+	public final Coord2d mc;      /* where on the map the click landed */
+	public final Object[] args;   /* gob click args: overlay flag, gob id, gob pos, overlay id, mesh id */
+	GobClickRec(Gob gob, int button, Coord2d mc, Object[] args) {
+	    this.gob = gob; this.rc = gob.rc; this.button = button; this.time = Utils.rtime();
+	    this.mc = mc; this.args = args;
+	}
+    }
+    public volatile GobClickRec lastclick = null;
+
     private class Click extends Hittest {
 	int clickb;
 	
@@ -1990,6 +2061,8 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	}
 	
 	protected void hit(Coord pc, Coord2d mc, ClickData inf) {
+	    if((inf != null) && (inf.ci instanceof Gob.GobClick))
+		lastclick = new GobClickRec(((Gob.GobClick)inf.ci).gob, clickb, mc, inf.clickargs());
 	    Object[] args = {pc, mc.floor(posres), clickb, ui.modflags()};
 	    if(inf != null)
 		args = Utils.extend(args, inf.clickargs());
@@ -2066,6 +2139,8 @@ public class MapView extends PView implements DTarget, Console.Directory {
     }
     
     public boolean drop(final Coord cc, Coord ul) {
+	if(ItemTweaks.blockdrop(this))	/* MarioClient: item drop protection */
+	    return(true);
 	new Hittest(cc) {
 	    public void hit(Coord pc, Coord2d mc, ClickData inf) {
 		wdgmsg("drop", pc, mc.floor(posres), ui.modflags());
@@ -2114,7 +2189,45 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    if(selection.tt != null)
 		return(selection.tt);
 	}
+	/* MarioClient "Show internal names": the object under the mouse, by
+	 * its resource name and stage/marker, from a hit-test run a few times
+	 * a second as the mouse moves (to name things for the bots). */
+	if(GobView.devnames) {
+	    double now = Utils.rtime();
+	    if(((devtc == null) || !devtc.equals(c)) && (now - devlast > 0.2)) {
+		devlast = now;
+		devtc = c;
+		new Hittest(c) {
+		    protected void hit(Coord pc, Coord2d mc, ClickData inf) {
+			Gob g = null;
+			if((inf != null) && (inf.ci instanceof Gob.GobClick))
+			    g = ((Gob.GobClick)inf.ci).gob;
+			devtip = (g == null) ? null : devtext(g);
+		    }
+		    protected void nohit(Coord pc) {devtip = null;}
+		}.run();
+	    }
+	    if(devtip != null)
+		return(devtip);
+	}
 	return(super.tooltip(c, prev));
+    }
+
+    private double devlast = 0;
+    private Coord devtc = null;
+    private volatile Object devtip = null;
+
+    private static Object devtext(Gob g) {
+	String res = GobView.resname(g);
+	if(res == null)
+	    return(null);
+	long m = -1;
+	ResDrawable d = g.getattr(ResDrawable.class);
+	if(d != null) {
+	    MessageBuf b = d.sdt();
+	    m = b.eom() ? -1 : b.uint8();
+	}
+	return(Text.render(res + ((m >= 0) ? ("   stage/marker " + m) : ""), new java.awt.Color(170, 200, 255)).tex());
     }
 
     public class GrabXL implements Grabber {
@@ -2172,8 +2285,19 @@ public class MapView extends PView implements DTarget, Console.Directory {
 
 	    public Material mat() {return(mat);}
 	};
+    /* Bot hook: select a tile area locally without telling the server. */
+    public void localselect(java.util.function.Consumer<Area> cb) {
+	synchronized(this) {
+	    if(selection != null)
+		selection.destroy();
+	    selection = new Selector(null);
+	    selection.localcb = cb;
+	}
+    }
+
     public class Selector implements Grabber {
 	public final Coord max;
+	java.util.function.Consumer<Area> localcb = null;
 	public Coord sc;
 	public int modflags;
 	private MCache.RectOverlay ol;
@@ -2234,6 +2358,17 @@ public class MapView extends PView implements DTarget, Console.Directory {
 		    tt = null;
 		    glob.map.remove(ol);
 		    mgrab.remove();
+		    if(localcb != null) {
+			Coord c1 = new Coord(Math.min(sc.x, ec.x), Math.min(sc.y, ec.y));
+			Coord c2 = new Coord(Math.max(sc.x, ec.x), Math.max(sc.y, ec.y));
+			java.util.function.Consumer<Area> cb = localcb;
+			sc = null;
+			destroy();
+			if(selection == this)
+			    selection = null;
+			cb.accept(new Area(c1, c2.add(1, 1)));
+			return(true);
+		    }
 		    wdgmsg("sel", sc, ec, modflags);
 		    sc = null;
 		}

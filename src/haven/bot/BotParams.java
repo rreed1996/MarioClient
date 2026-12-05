@@ -1,0 +1,211 @@
+package haven.bot;
+
+import java.util.*;
+
+/*
+ * Declared settings of each bot. The Run box, scenario editor and Scheduler
+ * build forms from these and turn them into job lines. No UI here.
+ */
+public class BotParams {
+    public enum Kind {
+	AREA,	/* one of the saved areas (optionally with a role) */
+	CHOICE,	/* one of a few words */
+	YESNO,	/* yes or no */
+	NUMBER,	/* a whole number */
+	TEXT,	/* free text, e.g. an item name */
+	SCENARIO, /* a saved scenario's name */
+    }
+
+    public static class P {
+	public final String name, label, desc, def, role;
+	public final Kind kind;
+	public final String[] choices;
+	public final boolean required;
+
+	P(String name, Kind kind, String label, String def, boolean required, String role, String desc, String... choices) {
+	    this.name = name; this.kind = kind; this.label = label; this.def = def; this.required = required;
+	    this.role = role; this.desc = desc; this.choices = choices;
+	}
+    }
+
+    public static class Bot {
+	public final String id, title, desc;
+	public final List<P> params;
+	Bot(String id, String title, String desc, P... params) {
+	    this.id = id; this.title = title; this.desc = desc; this.params = Arrays.asList(params);
+	}
+    }
+
+    private static final Map<String, Bot> bots = new LinkedHashMap<>();
+
+    private static void bot(String id, String title, String desc, P... ps) {
+	bots.put(id, new Bot(id, title, desc, ps));
+    }
+
+    private static P area(String name, String label, String role, boolean req, String desc) {
+	return(new P(name, Kind.AREA, label, "", req, role, desc));
+    }
+    private static P choice(String name, String label, String def, String desc, String... choices) {
+	return(new P(name, Kind.CHOICE, label, def, false, null, desc, choices));
+    }
+    private static P yesno(String name, String label, String def, String desc) {
+	return(new P(name, Kind.YESNO, label, def, false, null, desc));
+    }
+    private static P number(String name, String label, String def, boolean req, String desc) {
+	return(new P(name, Kind.NUMBER, label, def, req, null, desc));
+    }
+    private static P text(String name, String label, String def, boolean req, String desc) {
+	return(new P(name, Kind.TEXT, label, def, req, null, desc));
+    }
+
+    static {
+	bot("deposit", "Empty inventory", "Puts the inventory into the areas set up for each item.",
+	    choice("mode", "How", "bulk", "Bulk: fast, whole kinds at once. Quality: lowest quality first, best kept.", "bulk", "quality"),
+	    text("keep", "Never store", "", false, "Item name fragments to keep in the inventory, comma separated"),
+	    yesno("dry", "Only show the plan", "no", "List what would go where without moving anything"));
+	bot("fetch", "Fetch items", "Takes an item from the nearest area that lists it under Take.",
+	    text("item", "Item", "", true, "Item name, e.g. seed-carrot"),
+	    number("count", "How many", "", false, "Empty: as many as fit"),
+	    choice("mode", "How", "bulk", "Quality: skip barrels, take the area's best first. Best: the area's best from containers, then barrels and piles", "bulk", "quality", "best"));
+	bot("store", "Store in area", "Moves inventory items into the containers of one area.",
+	    area("storage", "Area", null, true, "Where to store"),
+	    text("items", "Only these", "", false, "Item name fragments, comma separated; empty: everything"),
+	    text("keep", "Never store", "", false, "Item name fragments to keep"));
+	bot("sortq", "Keep the best", "Keeps the N best of an item and stores the rest.",
+	    text("item", "Item", "", true, "Item name"),
+	    number("keep", "Keep", "1", true, "How many of the best to keep"),
+	    area("storage", "Store the rest in", null, false, "Area for the rest"));
+	bot("plow", "Hand plow", "Hand-plows an area over and over.",
+	    area("area", "Area", null, true, "The area to plow"),
+	    number("times", "Passes", "0", false, "0: until stopped"));
+	bot("farm", "Farm", "Harvests a field, stores the harvest in trips, then fetches exactly enough to replant the free plowed tiles and replants.",
+	    area("area", "Field", "crop", true, "An area with a Crop role (its crop name says what grows there)"),
+	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the area's Crop role",
+		  "", "redonion", "yellowonion", "whiteonion", "garlic", "wheat", "barley", "millet", "flax", "hemp", "pipeweed", "greenkale", "poppy", "radish", "lettuce", "watermelon", "pumpkin", "beet",
+		  "carrot", "turnip", "leek"),
+	    choice("mode", "How", "bulk", "Bulk; for quality use the Farm for quality bot (farmq)", "bulk"),
+	    number("stage", "Harvest at stage", "", false, "Carrots, turnips, leeks: also harvest plants at exactly this growth stage (the number in the crop circle; seeds: carrot 3, turnip 1, leek 2); fully grown plants are always harvested, plants in between wait. Empty: fully grown only"),
+	    choice("replant", "Replant with", "any", "Carrots, turnips, leeks: seeds (5 a tile), the produce (1 a tile), or any (what is carried first)",
+		   "any", "seeds", "produce"),
+	    text("item", "Replant item", "", false, "Only before the first harvest of a crop: the item's resource name"),
+	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves: pick them up and store them in their areas, or leave them on the ground to decay", "store", "leave"),
+	    yesno("whole", "Only harvest when the whole field is ripe", "yes", "No harvest while any of the crop's plants in the field isn't ripe yet (a harvest a run left half done is finished anyway); empty tiles are still replanted"),
+	    number("recheck", "Check again after (minutes)", "60", false, "A partly ripe field: its percentage goes to #information and, in a scheduled run, a one-time re-check of just this step is scheduled this many minutes later (0: only post); gives up after 24 hours"));
+	bot("farmq", "Farm for quality", "Any field crop: harvests the ripe tiles of the quality field, stores everything that can be replanted in the quality containers (seed piles apart), then plants one empty tile with the best there is: the best seed pile, or the best single onion, garlic, beetroot, carrot... (inside stacks too). Schedule it every 2-4 hours.",
+	    area("field", "Quality field", null, true, "The quality field: 1x1 plowed tiles between paved ones"),
+	    area("seeds", "Quality seeds", Areas.QSEEDS, false, "The area with the container(s) the quality seeds are kept in (never barrels). Empty: the area with the Quality seeds role that lists this crop's seeds"),
+	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the field's Crop role",
+		  "", "redonion", "yellowonion", "whiteonion", "garlic", "beet", "wheat", "barley", "millet", "flax", "hemp", "pipeweed", "greenkale", "poppy", "radish", "lettuce", "watermelon", "pumpkin",
+		  "carrot", "turnip", "leek"),
+	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves, crying onions, slices: store them in their areas, or leave them on the ground to decay", "store", "leave"),
+	    number("stage", "Harvest at stage", "", false, "Carrots, turnips, leeks: also harvest plants at exactly this growth stage (the number in the crop circle); fully grown plants are always harvested, plants in between wait. Empty: fully grown only"));
+	bot("manage", "Manage inventory", "Above keep amounts into Storage areas (then swill, the Dumping zone for Dump-list items, else Overflow); Storage areas over their limits or most piles trimmed, lowest quality first (barrels: the lowest emptied); quality seed chests merged, down to half full and packed. Replaces Surplus to swill.",
+	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
+	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
+	/* Old jobs and scenario steps naming swill run Manage inventory. */
+	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
+	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
+	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
+	bot("feed", "Feed swill", "Fills the feeding troughs in Swill consumer areas from the cisterns, then compost bins above the threshold.",
+	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"),
+	    yesno("water", "Water the chicken coops", "yes", "Fill coops short of water from the well in the Water source area, carrying its barrel"));
+	bot("plants", "Scan plants", "Lists every plant around you and what the crop data is missing for each kind.");
+	bot("harvest", "Harvest (old)", "The old harvest bot.",
+	    area("field", "Field", "crop", true, "The field"),
+	    area("storage", "Storage", null, true, "Where the harvest goes"));
+	bot("goto", "Go to", "Travels to a saved place or area.",
+	    text("to", "Place or area", "", true, "Name of a saved place or area"));
+	bot("selftest", "Self test", "Tests the client's own features on a test character (settings, HUD, sorting, quick slots, equip sets, drop protection, overlays) and says PASS, FAIL or SKIP for each; for recorded runs.",
+	    text("only", "Only these checks", "", false, "Words from the checks' names, comma separated (e.g. sort, equip); empty: all of them"),
+	    number("pause", "Seconds to show each thing", "3", false, "How long things that are judged by eye stay on screen for the video (0-30)"),
+	    area("area", "Test area", "selftest", false, "Empty: the area with the Self test role, else the containers within 15 tiles"));
+	bot("walktest", "Walk test", "Walks about that many tiles away and back to where it started (to test scheduled runs and recordings).",
+	    number("tiles", "Tiles", "10", false, "How far to walk before coming back (1-50)"));
+	bot("pathtest", "Pathing test", "Opens every container in the Pathing testing areas one after another and times each (walking there, opening), to tune how bots approach objects in rows.",
+	    area("area", "Area", "pathtest", false, "Empty: every area with the Pathing testing role"),
+	    choice("approach", "Approach", "new", "New: rows, the side that worked for the row, row order, real footprints. Old: what the other bots use now. Both: old (nearest first) then new, from the same start, to compare",
+		   "new", "old", "both"),
+	    choice("order", "Order", "rows", "Rows: each line of containers end to end. Nearest: nearest first, each time from the last one", "rows", "nearest"),
+	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
+	bot("piletest", "Stockpile testing", "Takes an item out of the stockpiles in the Stockpile testing areas and puts it all back, timing both, to improve how bots use piles.",
+	    text("item", "Item", "", true, "Part of the item's name, e.g. straw"),
+	    number("count", "How many", "", false, "Empty: as many as fit"),
+	    area("area", "Area", "piletest", false, "Empty: every area with the Stockpile testing role"),
+	    choice("approach", "Approach", "new", "New: rows, real footprints, buried piles passed over (taking from the outside in). Old: what the other bots use now. Both: old then new from the same start",
+		   "new", "old", "both"),
+	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
+	bot("conttest", "Container testing", "Takes an item out of the cabinets and chests in the Container testing areas and puts it all back, timing both, to improve how bots use containers.",
+	    text("item", "Item", "", true, "Part of the item's name"),
+	    number("count", "How many", "", false, "Empty: as many as fit"),
+	    area("area", "Area", "conttest", false, "Empty: every area with the Container testing role"),
+	    choice("approach", "Approach", "new", "New: rows, the side that worked for the row, real footprints. Old: what the other bots use now. Both: old then new from the same start",
+		   "new", "old", "both"),
+	    number("rounds", "Rounds", "1", false, "Repeat the whole test this many times (1-20)"));
+	bot("gamecheck", "Game check", "After a game update: checks the game facts the bots rely on and reports what changed, with the fix.",
+	    yesno("open", "Open nearby objects and menus", "yes", "Open the nearest barrel, cistern, trough, compost bin and chicken coop, a drink and a ripe crop's menu (nothing is changed); no: only ask the server about names"),
+	    number("range", "How far to go (tiles)", "40", false, "Objects and crops further than this are left out (1-100)"),
+	    yesno("fix", "Write the clear fixes", "no", "Write new window titles, menu options and crop stages it is sure of to gamefacts.txt (used from the next start)"));
+	bot("calibrate", "Calibrate", "Re-learns how full and empty piles and containers look.",
+	    yesno("reset", "Start over", "yes", "Forget what was learned first"),
+	    yesno("quick", "Quick", "no", "Open one of each kind and look instead of all"),
+	    yesno("cycle", "Fill and empty to learn", "yes", "Use the Filling material and Stockpile calibration zone areas"));
+	bot("scenario", "Scenario", "Runs a saved scenario's steps in order.",
+	    new P("name", Kind.SCENARIO, "Scenario", "", true, null, "Which scenario"));
+    }
+
+    public static Bot get(String id) {return(bots.get(id));}
+    public static Collection<Bot> all() {return(bots.values());}
+
+    /*
+     * The job line for bot id with these values: empty values and values
+     * equal to the default are left out (the bot uses its default).
+     */
+    public static String job(String id, Map<String, String> vals) {
+	StringBuilder sb = new StringBuilder(id);
+	Bot b = bots.get(id);
+	for(Map.Entry<String, String> e : vals.entrySet()) {
+	    String v = (e.getValue() == null) ? "" : e.getValue().trim();
+	    if(v.isEmpty())
+		continue;
+	    P p = null;
+	    if(b != null) {
+		for(P q : b.params) {
+		    if(q.name.equals(e.getKey()))
+			p = q;
+		}
+	    }
+	    if((p != null) && !p.required && v.equals(p.def))
+		continue;
+	    sb.append(' ').append(e.getKey()).append('=').append(BotManager.quote(v));
+	}
+	return(sb.toString());
+    }
+
+    /* The values in a job line for one bot ("plow area=x" -> {area=x}); null if it isn't that bot. */
+    public static Map<String, String> values(String job) {
+	List<String> w = BotManager.words(job);
+	if(w.isEmpty())
+	    return(null);
+	Map<String, String> ret = new LinkedHashMap<>();
+	for(int i = 1; i < w.size(); i++) {
+	    int eq = w.get(i).indexOf('=');
+	    if(eq > 0)
+		ret.put(w.get(i).substring(0, eq), w.get(i).substring(eq + 1));
+	}
+	return(ret);
+    }
+
+    /* What is missing before the job can run: required values left empty. */
+    public static List<String> missing(String id, Map<String, String> vals) {
+	List<String> ret = new ArrayList<>();
+	Bot b = bots.get(id);
+	if(b == null)
+	    return(ret);
+	for(P p : b.params) {
+	    String v = vals.getOrDefault(p.name, "");
+	    if(p.required && ((v == null) || v.trim().isEmpty()))
+		ret.add(p.label);
+	}
+	return(ret);
+    }
+}

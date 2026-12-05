@@ -49,7 +49,9 @@ public class Button extends SIWidget {
     public BufferedImage cont;
     public Runnable action = null;
     static Text.Foundry tf = new Text.Foundry(Text.serif.deriveFont(Font.BOLD, UI.scale(12f))).aa(true);
-    static Text.Furnace nf = new PUtils.BlurFurn(new PUtils.TexFurn(tf, Window.ctex), UI.rscale(0.75), UI.rscale(0.75), new Color(80, 40, 0));
+    static Text.Furnace nf = Theme.on ?
+	new PUtils.BlurFurn(new Text.Foundry(Theme.uifont.deriveFont(UI.scale(12f)), Theme.TEXT).aa(true), UI.rscale(0.75), UI.rscale(0.9), Color.BLACK) :
+	new PUtils.BlurFurn(new PUtils.TexFurn(tf, Window.ctex), UI.rscale(0.75), UI.rscale(0.75), new Color(80, 40, 0));
     private boolean a = false, dis = false;
     private UI.Grab d = null;
 	
@@ -119,7 +121,28 @@ public class Button extends SIWidget {
 	return(this);
     }
 
+    private boolean hover = false;
+
+    /* MarioClient theme: flat dark button with a steel edge (see Theme). */
+    private void drawtheme(BufferedImage img) {
+	java.awt.Graphics2D g = img.createGraphics();
+	BufferedImage plate = a ? Theme.plate(sz.x, sz.y, Theme.CTRLDN, Theme.CTRLDN, Theme.EDGE) :
+	    Theme.plate(sz.x, sz.y, hover ? Theme.CTRLHI : Theme.CTRL, Theme.CTRLLO, hover ? Theme.EDGEHI : Theme.EDGE);
+	g.drawImage(plate, 0, 0, null);
+	Coord tc = sz.sub(Utils.imgsz(cont)).div(2);
+	if(a)
+	    tc = tc.add(UI.scale(1), UI.scale(1));
+	g.drawImage(cont, tc.x, tc.y, null);
+	g.dispose();
+	if(dis)
+	    PUtils.monochromize(img, Color.LIGHT_GRAY);
+    }
+
     public void draw(BufferedImage img) {
+	if(Theme.on) {
+	    drawtheme(img);
+	    return;
+	}
 	Graphics g = img.getGraphics();
 	int yo = lg?((hl - hs) / 2):0;
 
@@ -185,6 +208,13 @@ public class Button extends SIWidget {
     
     public void mousemove(MouseMoveEvent ev) {
 	super.mousemove(ev);
+	if(Theme.on) {
+	    boolean h = ev.c.isect(Coord.z, sz);
+	    if(h != hover) {
+		hover = h;
+		redraw();
+	    }
+	}
 	if(d != null) {
 	    boolean a = ev.c.isect(Coord.z, sz);
 	    if(a != this.a) {

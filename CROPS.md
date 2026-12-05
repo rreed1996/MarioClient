@@ -1,0 +1,153 @@
+# Farming guide
+
+Game facts about crops and how the farming bots use them. Some stage data comes from the Nurgling 2 client. Entries marked "?" are unverified.
+
+## General mechanics
+
+**Plants.** Plants in a field are objects named `gfx/terobjs/plants/<crop>`. Their growth stage is the first byte of the sprite data (the client can show it as a coloured circle: Custom settings > Objects).
+
+**Harvesting.**
+- Right-click the plant and choose **Harvest**. The plant disappears when done.
+- One Harvest can take several plants: the game carries on to neighbouring ripe plants by itself. The bots let it finish rather than click the next plant, but stop it when only 5 inventory squares are free, to store the harvest.
+- **The stage you harvest at changes what you get.** Carrots give seeds at stage 3 and carrots at stage 4.
+- Byproducts (straw, fibres, leaves, flowers) drop on the ground in the field.
+- Harvested crops are never dropped on the ground by the bots: they are carried to storage when the inventory is nearly full, and harvesting carries on afterwards.
+
+**Weeds.** Weeds (`gfx/terobjs/plants/fallowplant`) are harvested with Harvest too, to clear the tile.
+
+**Planting.**
+- Right-click the seed item in the inventory (Shift for a stack). The cursor becomes an area selector; select the field tiles. Every free tile in the selection is planted.
+- Seeds plant **5 per tile**, all from one stack. Crops replanted from the produce itself (onions, garlic, beetroot, carrots...) use **1 item per tile**.
+- After the area is selected, the game walks the character from tile to tile in straight lines; an object in the way leaves that tile empty. The farm bot then plants the tiles left over one at a time, walking to each with its own pathfinder.
+- **Produce comes in stacks.** A stack of onions doesn't plant when Shift+right-clicked; hover it until its contents show, then Shift+right-click a single onion. The bots do this themselves.
+- Only plowed tiles free of other objects can be planted. Never right-click plowed ground while holding a plantable item: that plants it.
+
+**Seeds.** Seed piles hold up to 50. One tile gives 10-18. A seed pile's quality is the average of what went into it, so merging piles averages their quality. Shift+clicking a seed pile into a container never merges it with others: it goes into a free square. Holding a pile and left-clicking another swaps them; only a right-click with a held pile merges.
+
+## Raising quality
+
+- **The roll:** a planted tile gets a quality roll of about -2 to +5 on the quality of what was planted.
+- **Fresh rolls take time:** planting the same crop again within about 3 hours gives the same roll. The 3 hours are per crop, over a large region: two different crops planted side by side each get their own roll.
+- **Layout:** quality fields are 1x1 plowed tiles separated by paved tiles, so a Harvest takes just one tile. Give each crop 2 or more.
+- **Keep quality seeds in containers, never in barrels:** a barrel averages the quality of everything poured into it.
+- When putting items back, put produce before seeds, or "Carrot" may stack into "Carrot Seeds".
+
+### Quality run
+
+The quality farm bot (`farmq field= seeds= crop= extras=store|leave stage=`) is meant to run from the Scheduler every 3 hours or so:
+1. Go to the quality field and harvest every ripe plant (multi-stage crops: also plants at exactly `stage=`; a fully grown plant is always harvested, so the cycle can't stall).
+2. Lettuce, watermelon, pumpkin: pick up each head / melon / pumpkin and Split or Slice it for its seeds.
+3. Store everything replantable in the quality seed area's containers, one pile per square, never merged.
+4. Plant **one** empty tile with the best there is: the best seed pile of at least 5 (a best pile under 5 is merged onto the next-best one with room, 50 at most), or the best single produce item, looked for inside stacks too. For carrots, turnips and leeks, whichever of the two is better, seeds on a tie. The rest goes back.
+5. The rest of the harvest (straw, fibres, leaves, crying onions, slices) is stored, or with `extras=leave` left on the ground to decay.
+6. One line goes to #information: what was harvested, what was planted and the best left in storage.
+
+## Crop groups
+
+The farm bot (`farm`) works by group: one way of farming per group.
+
+**Single-harvest produce.** One harvestable stage; the harvest is one non-seed item, which is also what is replanted (1 per tile).
+
+| Crop | Plant | Stage | Item |
+|---|---|---|---|
+| Red Onion | `redonion` | 3 | Red Onion |
+| Yellow Onion | `yellowonion` | 3 | Yellow Onion |
+| White Onion | `whiteonion` | 3 | White Onion |
+| Garlic | `garlic` | 4 | Garlic |
+| Beetroot | `beet` | 3 | Beetroot (leaves drop on the ground) |
+
+Any onion can come out "crying"; crying onions are never replanted.
+
+**Seeds plus a ground item.** Seeds into the inventory, one item dropped on the ground: wheat, barley, millet (straw), flax, hemp (fibres), pipeweed (fresh leaf), green kale (kale), poppy (flowers, sometimes pods). Shift+right-click on the seed pile itself gives the planting cursor. The ground items are valuable and take hours to despawn; the bots pick them up (Shift+right-click picks up the nearby ones of a kind) and store them, or leave them with `extras=leave`. Hemp at stage 3 gives a bud and no seeds, so that stage isn't used.
+
+**Multi-stage crops.** Carrot (seeds 3, carrot 4), turnip (seeds 1, turnip 3), leek (seeds 2, leek 4; a leek is 1x3 in the inventory). Replanted with seeds (5 a tile) or produce (1 a tile); `stage=N` harvests at exactly that stage as well as fully grown, plants in between wait. `replant=seeds|produce|any`: with any, seeds first, produce only when no seeds can be had.
+
+**Opened for seeds.** Lettuce (stage 4; seeds plus a 2x1 head on the ground, which Splits into seeds and leaves), watermelon (stage 4; 2-4 melons on the ground, 2x2, each Slices into 3 slices and seeds), pumpkin (stage 4; one 3x3 pumpkin, Slices into 8 slices and seeds). Replanted with seeds.
+
+**Radish.** Stage 4; radishes and seeds into the inventory, nothing on the ground. The radish can't be planted; replant with seeds.
+
+### Bulk farming
+
+`farm area= crop= stage= replant= extras=store|leave whole=yes|no recheck=60`:
+1. Go to the field (an area with a Crop role, or `crop=`).
+2. Harvest the ripe plants, nearest first, storing in trips when 5 inventory squares are left. With "Only harvest when the whole field is ripe" (`whole=yes`, the default) nothing is harvested until every plant is ripe; in a scheduled run the bot posts the field's ripe percentage and asks the Scheduler to check again later (`recheck=` minutes).
+3. Pick up and store (or leave) what dropped on the ground.
+4. Replant every free plowed tile with the best seeds or produce there are: excess quality seeds first, then the best of all bulk storage (see below), in trips until the field is full.
+5. Store what is left, and post one line to #information: harvest quality and tiles, replanted quality and tiles.
+
+A freshly plowed empty field is planted from storage straight away. The item to replant with is learned at the first harvest; before that, it is found in the areas' Put/Take lists by the crop's name.
+
+### Where replanting seeds/produce come from
+
+1. Areas with the **Excess quality seeds** role that list the item under Take: all of it, best first.
+2. Still short: every area with the **Normal bulk seeds/produce** or **Bulk seed sorting** role that lists it under Take: the highest quality first, wherever it is. Stockpiles (quality unknown) only when containers and barrels don't have enough. Readings of containers and barrels are reused for an hour.
+
+**Quality seeds** areas are never used by bulk bots, whatever their lists say.
+
+## Per-crop data
+
+| Crop | Plant | Stage -> result | Replant with | On the ground |
+|---|---|---|---|---|
+| Carrot | `carrot` | 3 -> seeds; 4 -> carrot | seeds or carrot | - |
+| Turnip | `turnip` | 1 -> seeds; 3 -> turnip | seeds or turnip | - |
+| Leek | `leek` | 2 -> seeds; 4 -> leek | seeds or leek | - |
+| Beetroot | `beet` | 3 -> beetroot | beetroot | leaves |
+| Red / Yellow / White Onion | `redonion` ... | 3 -> onion | onion | - |
+| Garlic | `garlic` | 4 -> garlic | garlic | - |
+| Lettuce | `lettuce` | 4 -> seeds | seeds | head (Split) |
+| Green Kale | `greenkale` | 4 -> seeds | seeds | kale |
+| Pumpkin | `pumpkin` | 4 -> (ground) | seeds | pumpkin (Slice) |
+| Watermelon | `watermelon` | 4 -> (ground) | seeds | melons (Slice) |
+| Radish | `radish` | 4 -> seeds + radish | seeds | - |
+| Flax | `flax` | 3 -> seeds | seeds | fibres |
+| Hemp | `hemp` | 4 -> seeds | seeds | fibres |
+| Wheat / Barley / Millet | `wheat` ... | 3 -> seeds | seeds | straw |
+| Poppy | `poppy` | 4 -> seeds | seeds | flowers, pods |
+| Pipeweed | `pipeweed` | 4 -> seeds | seeds | fresh leaf |
+| String Grass | `stringgrass` | 3 -> seeds | ? | ? |
+| Wild Kale | `wildbrassica` | 3 -> seeds | ? | ? |
+| Wild Onion | `wildonion` | 3 -> wild onion | ? | ? |
+| Wild Tuber | `tuber` | 3 -> wild tuber | ? | ? |
+
+Trellis crops (grapes `wine`, hops, peppercorn `pepper`, peas, cucumber, wild gourd) are planted on trellises and aren't farmed by the bots yet.
+
+## Barrels
+
+- A barrel holds one kind of bulk item. Its window ("Barrel") shows e.g. "3730 seeds of Wheat" and the quality, with **Take** and **Empty** buttons. The bots never press a barrel's Empty except in Manage inventory's barrel Storage areas.
+- **A barrel averages the quality of everything poured into it**, so barrels are for bulk only; quality work keeps seeds in containers.
+- **Pouring in:** hold one stack and Shift+Ctrl right-click the barrel: every stack of that kind goes in, but only if the barrel already holds that item. Into an empty barrel only the held stack goes; the next pour fills the rest.
+- **Taking out:** Take gives a stack (50 seeds) per press.
+
+### Quality-sorted seed barrels
+
+An area with the **Bulk seed sorting** role holds one crop's seeds in several barrels kept apart by quality. Each stack goes into the best barrel that is not better than it (raising that barrel, never lowering a better one); better than every barrel: an empty barrel, else the top one; worse than every barrel: the lowest. Stacks of one quality, or all bound for the same barrel, go in with one Shift+Ctrl pour. Replanting takes from the top barrel, swill from the lowest.
+
+## Swill
+
+Farming surplus becomes swill, which feeds animals and compost bins.
+- **Swill list** (Options > Custom settings): only items on it ever go to swill. Each entry can have a minimum quality; copies below it are dumped instead (low-quality feed lowers the animals' quality).
+- **Keep amounts:** a Put item in an area can carry a keep amount. Manage inventory (`manage`) moves what an area holds above it to a Storage area, then swill, then the Dumping zone (Dump-list items only), else Overflow.
+- **Quality seed chests** are kept at most half full: close piles are merged first, then the lowest piles go to their Excess quality seeds area, else swill.
+- **The Swill area** holds the trough and the cisterns. Items are poured into the trough (hold one, Shift+Ctrl right-click it). After every trip the trough is lifted, emptied into the cistern with the most room (right-click the cistern while carrying it) and put back where it stood, facing the same way.
+- **Cisterns** (`gfx/terobjs/cistern`, window "Cistern": litres and quality, an Empty button) are full at 2000 l. When every cistern is full, the one with the lowest-quality swill is emptied and used; if the trough's swill is worse than every cistern's, the trough's is thrown away instead.
+- Swill per item: seeds about 0.02 l each (500 wheat seeds make about 10 l), most produce 0.1 l.
+
+## Feeding swill
+
+`feed threshold=LITRES water=yes|no`:
+- Areas with the **Swill consumers** role hold feeding troughs (full at 200 l, window "Food trough") and chicken coops; **Compost** areas hold compost bins.
+- The Swill area's trough is filled from the lowest-quality cistern holding any (right-click the cistern while carrying the trough) and carried to each trough or coop that isn't full; a right-click with the carried trough pours. A trough reads 0 when empty and 7 when full; a compost bin 31 when full.
+- A coop's state number is two flags: fodder full adds 2, water full adds 1 (3 = both full). A coop is ticked off only when its own number says so.
+- Compost bins are filled only when every consumer trough is full and the cisterns hold more than the threshold.
+- Leftover swill goes back into the lowest-quality cistern with room. One line goes to #information: swill used and what the cisterns hold.
+
+## Watering chicken coops
+
+- A **Water source** area holds a well (`gfx/terobjs/well`) and a barrel.
+- A barrel holding anything but water is emptied first. It is lifted and held against the well, which reads 1 while filling and 2 when done; the barrel then shows a water plaque.
+- The barrel is carried to the coops that need water and poured into each; the plaque gone means the barrel is empty: back to the well. At the end it goes back where it stood.
+
+## Bee hives and mound beds
+
+- Bee hives (`gfx/terobjs/beehive`, reach 150 units) speed up growth within their reach; mound beds (`gfx/terobjs/moundbed`, reach 220 units) supplied with mulch keep crops growing in winter. A tile counts only if its centre is within the reach. The client can show both (Custom settings > Objects).
+- Growth speed differs from place to place, and crops keep growing while nobody is logged in.

@@ -476,6 +476,20 @@ public class OptWnd extends Window {
 			   },
 		       dpy);
 	    }
+	    prev = add(new CheckBox("MarioClient UI theme (requires restart)") {
+		    {a = Utils.getprefb("ui-theme", true);}
+		    public void set(boolean val) {
+			Utils.setprefb("ui-theme", val);
+			a = val;
+		    }
+		}, prev.pos("bl").adds(0, 5));
+	    prev = add(new Button(UI.scale(200), "Edit HUD layout (Ctrl+Shift+H)", false).action(() -> {
+			GameUI gui = getparent(GameUI.class);
+			if(gui != null)
+			    gui.mc.edithud(true);
+			else
+			    error("Log in first to edit the HUD layout.");
+		}), prev.pos("bl").adds(0, 5));
 	    prev = add(new Label("Object fine-placement granularity"), prev.pos("bl").adds(0, 5));
 	    {
 		Label pos = add(new Label("Position"), prev.pos("bl").adds(5, 2));
@@ -588,6 +602,18 @@ public class OptWnd extends Window {
 	    for(int i = 0; i < Fightsess.kb_acts.length; i++)
 		y = addbtn(cont, String.format("Combat action %d", i + 1), Fightsess.kb_acts[i], y);
 	    y = addbtn(cont, "Switch targets", Fightsess.kb_relcycle, y);
+	    y = cont.adda(new Label("MarioClient"), cont.sz.x / 2, y + UI.scale(10), 0.5, 0.0).pos("bl").adds(0, 5).y;
+	    y = addbtn(cont, "Bot menu", MarioHud.kb_bot, y);
+	    y = addbtn(cont, "Edit HUD", MarioHud.kb_hudedit, y);
+	    y = addbtn(cont, "Night vision", MarioHud.kb_night, y);
+	    y = addbtn(cont, "Object boxes", MarioHud.kb_boxes, y);
+	    y = addbtn(cont, "Hide objects", MarioHud.kb_hideobj, y);
+	    for(int i = 0; i < MarioHud.kb_equip.length; i++)
+		y = addbtn(cont, String.format("Equip set %d", i + 1), MarioHud.kb_equip[i], y);
+	    for(int b = 0; b < MarioHud.kb_xbelt.length; b++) {
+		for(int i = 0; i < MarioHud.kb_xbelt[b].length; i++)
+		    y = addbtn(cont, String.format("Hotbar %d slot %d", b + 2, (i + 1) % 10), MarioHud.kb_xbelt[b][i], y);
+	    }
 	    prev = adda(new PointBind(UI.scale(200)), scroll.pos("bl").adds(0, 10).x(scroll.sz.x / 2), 0.5, 0.0);
 	    prev = adda(new PButton(UI.scale(200), "Back", 27, back), prev.pos("bl").adds(0, 10).x(scroll.sz.x / 2), 0.5, 0.0);
 	    pack();
@@ -733,12 +759,38 @@ public class OptWnd extends Window {
 	}
     }
 
+    /**
+     * MarioClient's own options, in tabs (haven.CustomSettings). Also
+     * opened by ":view" and the bot menu's Display button.
+     */
+    public class CustomPanel extends Panel {
+	public CustomPanel(Panel back) {
+	    Widget prev = add(new CustomSettings(), Coord.z);
+	    int y = prev.pos("bl").adds(0, 16).y;
+	    add(new PButton(UI.scale(200), "Back", 27, back), 0, y);
+	    add(new PButton(UI.scale(260), "Video settings (frame rate, shadows, scale)", -1, () -> new VideoPanel(ui, this)), UI.scale(210), y);
+	    pack();
+	}
+    }
+
+    /** Opens the Custom settings page. */
+    private Panel custom = null;
+    public void showcustom() {
+	if(custom != null)
+	    custom.destroy();
+	custom = add(new CustomPanel(main), Coord.z);
+	show();
+	chpanel(custom);
+	raise();
+    }
+
     public OptWnd(boolean gopts) {
 	super(Coord.z, "Options", true);
 	main = add(new Panel());
 
 	int y = 0;
 	Widget prev;
+	y = main.add(new PButton(UI.scale(200), "Custom settings", 'c', () -> new CustomPanel(main)), 0, y).pos("bl").adds(0, 5).y;
 	y = main.add(new PButton(UI.scale(200), "Interface settings", 'v', () -> new InterfacePanel(main)), 0, y).pos("bl").adds(0, 5).y;
 	y = main.add(new PButton(UI.scale(200), "Video settings", 'v', () -> new VideoPanel(ui, main)), 0, y).pos("bl").adds(0, 5).y;
 	y = main.add(new PButton(UI.scale(200), "Audio settings", 'a', () -> new AudioPanel(ui, main)), 0, y).pos("bl").adds(0, 5).y;

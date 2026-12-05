@@ -1,0 +1,719 @@
+package haven.bot;
+
+import haven.*;
+import haven.bot.Locator.Loc;
+import java.awt.Color;
+import java.nio.file.*;
+import java.util.*;
+
+/*
+ * Saved areas, in ~/.haven-bot/areas.txt. An area is a named rectangle of
+ * tiles with roles (crop:Carrot, storage, ...) and put/take item lists.
+ * Bots find areas by role or item, not by name. Stored as grid ID + offset.
+ */
+public class Areas {
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest");
+
+    /*
+     * Put/take entries are an item name pattern (or resource path), and
+     * optionally "|pile" when the item may also be stockpiled in the area:
+     * bots fill the area's containers first and stockpile what is left. Without
+     * it (the default) the item only goes in containers.
+     */
+    public static final String CONTAINER = "container", STOCKPILE = "stockpile";
+
+    /* The item name pattern of an entry, without its storage mode. */
+    public static String itempat(String entry) {
+	int i = entry.indexOf('|');
+	return((i < 0) ? entry : entry.substring(0, i));
+    }
+
+    /* The entry's options after its item pattern ("pile", "keep500"). */
+    private static List<String> opts(String entry) {
+	List<String> ret = new ArrayList<>();
+	String[] p = entry.split("[|]");
+	for(int i = 1; i < p.length; i++) {
+	    if(!p[i].trim().isEmpty())
+		ret.add(p[i].trim());
+	}
+	return(ret);
+    }
+
+    private static String join(String entry, List<String> opts) {
+	StringBuilder sb = new StringBuilder(itempat(entry));
+	for(String o : opts)
+	    sb.append('|').append(o);
+	return(sb.toString());
+    }
+
+    /* CONTAINER or STOCKPILE. */
+    public static String storemode(String entry) {
+	return(opts(entry).contains("pile") ? STOCKPILE : CONTAINER);
+    }
+
+    /* The entry with its storage mode set (its other options kept). */
+    public static String withmode(String entry, String mode) {
+	List<String> o = opts(entry);
+	o.remove("pile");
+	if(STOCKPILE.equals(mode))
+	    o.add(0, "pile");
+	return(join(entry, o));
+    }
+
+    /*
+     * "|keep500" on a Put entry: amount to keep in this area; the rest may be
+     * moved out. Counted per area.
+     */
+
+    /* The entry's keep amount, or 0 if it has none. */
+    public static int keep(String entry) {
+	for(String o : opts(entry)) {
+	    if(o.startsWith("keep")) {
+		try {
+		    return(Math.max(0, Integer.parseInt(o.substring(4).trim())));
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+	return(0);
+    }
+
+    /* The entry with keep amount n (0 removes it). */
+    public static String withkeep(String entry, int n) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("keep"));
+	if(n > 0)
+	    o.add("keep" + n);
+	return(join(entry, o));
+    }
+
+    /*
+     * "|qmin420", "|qmax500", "|pri2" on a Put entry: quality range and
+     * priority. Items go to the highest priority area whose range fits, then
+     * the nearest.
+     */
+
+    private static double optnum(String entry, String key) {
+	for(String o : opts(entry)) {
+	    if(o.startsWith(key)) {
+		try {
+		    return(Double.parseDouble(o.substring(key.length()).trim()));
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+	return(Double.NaN);
+    }
+
+    /* The entry's lowest quality taken, NaN if no lower limit. */
+    public static double qmin(String entry) {return(optnum(entry, "qmin"));}
+    /* The entry's highest quality taken, NaN if no upper limit. */
+    public static double qmax(String entry) {return(optnum(entry, "qmax"));}
+    /* The entry's priority (higher goes first), 0 if none. */
+    public static int pri(String entry) {
+	double p = optnum(entry, "pri");
+	return(Double.isNaN(p) ? 0 : (int)p);
+    }
+
+    private static String fmt(double v) {
+	return((v == Math.rint(v)) ? Long.toString((long)v) : Double.toString(v));
+    }
+
+    /* The entry with its quality range set (NaN: no limit that way). */
+    public static String withrange(String entry, double min, double max) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("qmin") || s.startsWith("qmax"));
+	if(!Double.isNaN(min))
+	    o.add("qmin" + fmt(min));
+	if(!Double.isNaN(max))
+	    o.add("qmax" + fmt(max));
+	return(join(entry, o));
+    }
+
+    /* The entry with priority p (0 removes it). */
+    public static String withpri(String entry, int p) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("pri"));
+	if(p != 0)
+	    o.add("pri" + p);
+	return(join(entry, o));
+    }
+
+    /* "q420-q500", "q420 and up", "up to q500", "" if no range; plus " priority N". */
+    public static String rangetext(String entry) {
+	double lo = qmin(entry), hi = qmax(entry);
+	String r = Double.isNaN(lo) ? (Double.isNaN(hi) ? "" : ("up to q" + fmt(hi)))
+	    : (Double.isNaN(hi) ? ("q" + fmt(lo) + " and up") : ("q" + fmt(lo) + "-q" + fmt(hi)));
+	int p = pri(entry);
+	return((r + ((p != 0) ? ((r.isEmpty() ? "" : ", ") + "priority " + p) : "")).trim());
+    }
+
+    /*
+     * Storage areas: "|lim3000" is the most of an item to keep (the excess is
+     * trimmed by manage, storing is never refused), "|piles4" the most piles.
+     */
+
+    /* The entry's limit (most kept in a Storage area), or 0 if none. */
+    public static int limit(String entry) {
+	double v = optnum(entry, "lim");
+	return(Double.isNaN(v) ? 0 : Math.max(0, (int)v));
+    }
+
+    /* The entry's most number of stockpiles, or 0 if none. */
+    public static int maxpiles(String entry) {
+	double v = optnum(entry, "piles");
+	return(Double.isNaN(v) ? 0 : Math.max(0, (int)v));
+    }
+
+    /* The entry with limit n (0 removes it). */
+    public static String withlimit(String entry, int n) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("lim"));
+	if(n > 0)
+	    o.add("lim" + n);
+	return(join(entry, o));
+    }
+
+    /* The entry with most piles n (0 removes it). */
+    public static String withmaxpiles(String entry, int n) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("piles"));
+	if(n > 0)
+	    o.add("piles" + n);
+	return(join(entry, o));
+    }
+
+    /* "limit 3000, at most 4 piles", "" if neither. */
+    public static String limittext(String entry) {
+	List<String> l = new ArrayList<>();
+	if(limit(entry) > 0)
+	    l.add("limit " + limit(entry));
+	if(maxpiles(entry) > 0)
+	    l.add("at most " + maxpiles(entry) + " piles");
+	return(String.join(", ", l));
+    }
+
+    /* Storage role; its detail is the storage kind ("storage:barrels"). */
+    public static final String STORAGE = "storage";
+    public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";
+    public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES);
+
+    /* A Storage area's kind of storage (containers if not set); null if it isn't a Storage area. */
+    public static String storagekind(Area a) {
+	String ret = null;
+	for(String s : a.specs) {
+	    int c = s.indexOf(':');
+	    String sn = (c < 0) ? s : s.substring(0, c);
+	    if(!sn.equalsIgnoreCase(STORAGE))
+		continue;
+	    String k = (c < 0) ? "" : s.substring(c + 1).trim().toLowerCase();
+	    ret = KINDS.contains(k) ? k : KCONTAINERS;
+	}
+	return(ret);
+    }
+
+    /* The specs with the Storage role's kind set (the role added if missing). */
+    public static List<String> withkind(List<String> specs, String kind) {
+	List<String> ret = new ArrayList<>();
+	for(String s : specs) {
+	    int c = s.indexOf(':');
+	    if(!((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(STORAGE))
+		ret.add(s);
+	}
+	ret.add(STORAGE + ":" + kind);
+	return(ret);
+    }
+
+    /*
+     * Barrel and stockpile Storage areas hold one item, the same in Put and
+     * Take. Returns why the lists don't fit kind, or null.
+     */
+    public static String kindproblem(String kind, List<String> put, List<String> take) {
+	if(!KBARRELS.equals(kind) && !KPILES.equals(kind))
+	    return(null);
+	Set<String> items = new LinkedHashSet<>();
+	for(String e : put) items.add(itempat(e).toLowerCase());
+	if(items.size() > 1)
+	    return("a " + kind + " Storage area holds one item; its Put list has " + items.size());
+	Set<String> ti = new LinkedHashSet<>();
+	for(String e : take) ti.add(itempat(e).toLowerCase());
+	if(ti.size() > 1)
+	    return("a " + kind + " Storage area holds one item; its Take list has " + ti.size());
+	if(!items.isEmpty() && !ti.isEmpty() && !items.equals(ti))
+	    return("a " + kind + " Storage area has the same item in Put and Take");
+	return(null);
+    }
+
+    /* Does the entry take quality q? Unknown quality (q < 0) is always taken. */
+    public static boolean inrange(String entry, double q) {
+	if(q < 0)
+	    return(true);
+	double lo = qmin(entry), hi = qmax(entry);
+	return((Double.isNaN(lo) || (q >= lo)) && (Double.isNaN(hi) || (q <= hi)));
+    }
+
+    public static class Area {
+	public final int id;
+	public String name;
+	public Loc ul;
+	public Coord sz;
+	public Color color;
+	public final List<String> specs = new ArrayList<>();
+	public final List<String> put = new ArrayList<>();
+	public final List<String> take = new ArrayList<>();
+	public boolean hidden = false;
+	/* Folder this area is filed under in the areas window; "" for none. */
+	public String folder = "";
+
+	Area(int id, String name, Loc ul, Coord sz, Color color) {
+	    this.id = id; this.name = name; this.ul = ul; this.sz = sz; this.color = color;
+	}
+
+	/* Current tile area, or null if not in the current map segment. */
+	public haven.Area tiles(Locator lc) {
+	    Coord2d c = lc.resolve(ul);
+	    if(c == null)
+		return(null);
+	    return(haven.Area.sized(c.add(MCache.tilesz.div(2)).floor(MCache.tilesz), sz));
+	}
+
+	public Loc center() {
+	    return(new Loc(ul.grid, ul.off.add(Coord2d.of(sz).mul(MCache.tilesz).div(2))));
+	}
+
+	/* Has role spec, for sub if given ("crop", "Carrot"); case-insensitive. */
+	public boolean has(String spec, String sub) {
+	    for(String s : specs) {
+		int c = s.indexOf(':');
+		String sn = (c < 0) ? s : s.substring(0, c);
+		String ss = (c < 0) ? null : s.substring(c + 1);
+		if(!sn.equalsIgnoreCase(spec))
+		    continue;
+		if((sub == null) || ((ss != null) && ss.equalsIgnoreCase(sub)))
+		    return(true);
+	    }
+	    return(false);
+	}
+
+	/* The entry in list matching item, or null. */
+	static String entryfor(List<String> list, String item) {
+	    String il = item.toLowerCase();
+	    for(String e : list) {
+		String p = itempat(e);
+		if(!p.isEmpty() && il.contains(p.toLowerCase()))
+		    return(e);
+	    }
+	    return(null);
+	}
+
+	static boolean matches(List<String> list, String item) {
+	    return(entryfor(list, item) != null);
+	}
+
+	public boolean puts(String item) {return(matches(put, item));}
+	public boolean takes(String item) {return(matches(take, item));}
+
+	/* Is a copy of item at quality q stored here (listed under Put, its range takes q)? */
+	public boolean putsq(String item, double q) {
+	    String e = entryfor(put, item);
+	    return((e != null) && inrange(e, q));
+	}
+
+	/* The priority of item's Put entry here (0 if none). */
+	public int putpri(String item) {
+	    String e = entryfor(put, item);
+	    return((e == null) ? 0 : pri(e));
+	}
+
+	/* CONTAINER or STOCKPILE for item brought here; null if it doesn't go here. */
+	public String putmode(String item) {
+	    String e = entryfor(put, item);
+	    return((e == null) ? null : storemode(e));
+	}
+
+	/* CONTAINER or STOCKPILE (also stockpiles) for item fetched here; null if it isn't fetched here. */
+	public String takemode(String item) {
+	    String e = entryfor(take, item);
+	    return((e == null) ? null : storemode(e));
+	}
+
+	private static String pretty(List<String> l) {
+	    List<String> out = new ArrayList<>();
+	    for(String e : l) {
+		String p = itempat(e);
+		out.add(p.substring(p.lastIndexOf('/') + 1) + (STOCKPILE.equals(storemode(e)) ? " (stockpile)" : ""));
+	    }
+	    return(String.join(", ", out));
+	}
+
+	public String describe() {
+	    StringBuilder b = new StringBuilder(String.format("%s %dx%d", name, sz.x, sz.y));
+	    if(!specs.isEmpty()) b.append(" [").append(String.join(", ", specs)).append("]");
+	    if(!put.isEmpty()) b.append(" put: ").append(pretty(put));
+	    if(!take.isEmpty()) b.append(" take: ").append(pretty(take));
+	    return(b.toString());
+	}
+    }
+
+    private static final String FILE = "areas.txt";
+    public static final Color[] PALETTE = {
+	new Color(230, 200, 60), new Color(80, 200, 90), new Color(70, 150, 230), new Color(220, 90, 70),
+	new Color(170, 100, 220), new Color(60, 200, 200), new Color(230, 140, 40), new Color(200, 200, 200),
+    };
+
+    private final Map<Integer, Area> areas = new LinkedHashMap<>();
+    /* Folder names in display order, including empty folders. Saved as
+     * "#folder<TAB>name" lines, which older versions skip. */
+    private final List<String> folders = new ArrayList<>();
+    private int nextid = 1;
+    private int version = 0;
+
+    public Areas(String chrid) {
+	read();
+	migrate(chrid);
+    }
+
+    /* Time the file was last read or written here. */
+    private long filetime = 0;
+
+    private long mtime() {
+	try {
+	    java.nio.file.Path p = Store.dir().resolve(FILE);
+	    return(Files.exists(p) ? Files.getLastModifiedTime(p).toMillis() : 0);
+	} catch(java.io.IOException e) {
+	    return(0);
+	}
+    }
+
+    /*
+     * Reloads the file if it changed on disk (the Scheduler edits it too).
+     * Area objects are updated in place.
+     */
+    public synchronized void refresh() {
+	if(mtime() <= filetime)
+	    return;
+	Map<Integer, Area> old = new LinkedHashMap<>(areas);
+	areas.clear();
+	folders.clear();
+	read();
+	for(Map.Entry<Integer, Area> e : new ArrayList<>(areas.entrySet())) {
+	    Area o = old.get(e.getKey());
+	    if(o == null)
+		continue;
+	    Area n = e.getValue();
+	    o.name = n.name; o.ul = n.ul; o.sz = n.sz; o.color = n.color; o.hidden = n.hidden; o.folder = n.folder;
+	    o.specs.clear(); o.specs.addAll(n.specs);
+	    o.put.clear(); o.put.addAll(n.put);
+	    o.take.clear(); o.take.addAll(n.take);
+	    areas.put(o.id, o);
+	}
+	version++;
+    }
+
+    private void read() {
+	filetime = mtime();
+	for(String ln : Store.read(FILE)) {
+	    String[] p = ln.split("\t", -1);
+	    if(p[0].equals("#folder")) {
+		if((p.length > 1) && !p[1].trim().isEmpty() && !folders.contains(p[1].trim()))
+		    folders.add(p[1].trim());
+		continue;
+	    }
+	    try {
+		Area a = new Area(Integer.parseInt(p[0]), p[1], Loc.decode(p[2]),
+				  Coord.of(Integer.parseInt(p[3]), Integer.parseInt(p[4])),
+				  new Color((int)Long.parseLong(p[5], 16), true));
+		list(a.specs, p[6]);
+		list(a.put, p[7]);
+		list(a.take, p[8]);
+		a.hidden = p[9].equals("1");
+		if(p.length > 10)
+		    a.folder = p[10].trim();
+		if(!a.folder.isEmpty() && !folders.contains(a.folder))
+		    folders.add(a.folder);
+		areas.put(a.id, a);
+		nextid = Math.max(nextid, a.id + 1);
+	    } catch(RuntimeException e) {
+	    }
+	}
+    }
+
+    private static void list(List<String> dst, String s) {
+	for(String x : s.split(";")) {
+	    if(!x.trim().isEmpty())
+		dst.add(x.trim());
+	}
+    }
+
+    /* Imports zones saved by the earlier version of this client. */
+    private void migrate(String chrid) {
+	String old = "zones-" + Store.safe(chrid) + ".txt";
+	if(!Files.exists(Store.dir().resolve(old)))
+	    return;
+	for(String ln : Store.read(old)) {
+	    String[] p = ln.split(" ");
+	    try {
+		if(byname(p[0]) == null)
+		    add(p[0], Loc.decode(p[1]), Coord.of(Integer.parseInt(p[2]), Integer.parseInt(p[3])));
+	    } catch(RuntimeException e) {
+	    }
+	}
+	try {
+	    Files.move(Store.dir().resolve(old), Store.dir().resolve(old + ".imported"), StandardCopyOption.REPLACE_EXISTING);
+	} catch(java.io.IOException e) {
+	}
+    }
+
+    public synchronized void save() {
+	List<String> out = new ArrayList<>();
+	for(String f : folders)
+	    out.add("#folder\t" + f);
+	for(Area a : areas.values()) {
+	    out.add(String.join("\t", String.valueOf(a.id), a.name.replace('\t', ' '), a.ul.encode(),
+				String.valueOf(a.sz.x), String.valueOf(a.sz.y),
+				Integer.toHexString(a.color.getRGB()),
+				String.join(";", a.specs), String.join(";", a.put), String.join(";", a.take),
+				a.hidden ? "1" : "0", a.folder.replace('\t', ' ')));
+	}
+	Store.write(FILE, out);
+	filetime = mtime();
+	version++;
+    }
+
+    /* Folders */
+
+    public synchronized List<String> folders() {return(new ArrayList<>(folders));}
+
+    /* Adds a folder with a free name based on name; returns the name used. */
+    public synchronized String newfolder(String name) {
+	String n = name;
+	for(int i = 2; folders.contains(n); i++)
+	    n = name + " " + i;
+	folders.add(n);
+	save();
+	return(n);
+    }
+
+    /* Renames a folder and moves its areas along; false if the new name is taken or empty. */
+    public synchronized boolean renamefolder(String from, String to) {
+	to = to.trim().replace('\t', ' ');
+	int i = folders.indexOf(from);
+	if((i < 0) || to.isEmpty() || (!to.equals(from) && folders.contains(to)))
+	    return(false);
+	folders.set(i, to);
+	for(Area a : areas.values()) {
+	    if(a.folder.equals(from))
+		a.folder = to;
+	}
+	save();
+	return(true);
+    }
+
+    /* Removes a folder; its areas are kept and move out of it. */
+    public synchronized void removefolder(String name) {
+	folders.remove(name);
+	for(Area a : areas.values()) {
+	    if(a.folder.equals(name))
+		a.folder = "";
+	}
+	save();
+    }
+
+    /* Files an area under folder ("" for none), creating the folder if needed. */
+    public synchronized void setfolder(Area a, String folder) {
+	folder = folder.trim().replace('\t', ' ');
+	if(!folder.isEmpty() && !folders.contains(folder))
+	    folders.add(folder);
+	a.folder = folder;
+	save();
+    }
+
+    /* Moves a folder one place up (-1) or down (1) in the list. */
+    public synchronized void movefolder(String name, int dir) {
+	int i = folders.indexOf(name), j = i + dir;
+	if((i < 0) || (j < 0) || (j >= folders.size()))
+	    return;
+	Collections.swap(folders, i, j);
+	save();
+    }
+
+    /* A name not used by any area, based on base ("Area" -> "Area 3"). */
+    public synchronized String freename(String base) {
+	for(int i = 1; ; i++) {
+	    String n = base + " " + i;
+	    if(byname(n) == null)
+		return(n);
+	}
+    }
+
+    /* Bumped on every change, so displays know to refresh. */
+    public synchronized int version() {return(version);}
+
+    public synchronized List<Area> all() {return(new ArrayList<>(areas.values()));}
+    public synchronized Area get(int id) {return(areas.get(id));}
+
+    public synchronized Area byname(String name) {
+	for(Area a : areas.values()) {
+	    if(a.name.equalsIgnoreCase(name))
+		return(a);
+	}
+	return(null);
+    }
+
+    private Area add(String name, Loc ul, Coord sz) {
+	/* A number unlikely to be taken on another computer too (shared setup merges areas by number). */
+	int id = nextid + new Random().nextInt(10000);
+	nextid = id + 1;
+	Area a = new Area(id, name, ul, sz, PALETTE[areas.size() % PALETTE.length]);
+	areas.put(a.id, a);
+	save();
+	return(a);
+    }
+
+    /* Creates an area from a tile rectangle. Throws Loading if the map there isn't loaded. */
+    public synchronized Area create(Locator lc, String name, haven.Area tiles) {
+	return(add(name, lc.loc(Coord2d.of(tiles.ul).mul(MCache.tilesz)), tiles.sz()));
+    }
+
+    /* Moves/resizes an existing area to a new tile rectangle. */
+    public synchronized void redraw(Locator lc, Area a, haven.Area tiles) {
+	a.ul = lc.loc(Coord2d.of(tiles.ul).mul(MCache.tilesz));
+	a.sz = tiles.sz();
+	save();
+    }
+
+    public synchronized void remove(Area a) {
+	areas.remove(a.id);
+	save();
+    }
+
+    /* Sets roles/items from user text: comma- or space-separated lists. */
+    public synchronized void edit(Area a, String name, String specs, String put, String take) {
+	if(!name.trim().isEmpty())
+	    a.name = name.trim();
+	a.specs.clear(); a.put.clear(); a.take.clear();
+	for(String s : specs.split("[,\\s]+")) if(!s.isEmpty()) a.specs.add(s);
+	for(String s : put.split(",")) if(!s.trim().isEmpty()) a.put.add(s.trim());
+	for(String s : take.split(",")) if(!s.trim().isEmpty()) a.take.add(s.trim());
+	save();
+    }
+
+    /* Lookup */
+
+    private Area nearest(Locator lc, List<Area> cands) {
+	if(cands.isEmpty())
+	    return(null);
+	Loc here;
+	try {
+	    here = lc.here();
+	} catch(Loading l) {
+	    return(cands.get(0));
+	}
+	Area best = cands.get(0);
+	double bd = Double.MAX_VALUE;
+	for(Area a : cands) {
+	    double d = lc.dist(here, a.center());
+	    if(d < bd) {bd = d; best = a;}
+	}
+	return(best);
+    }
+
+    /* Nearest area with a role, e.g. spec(lc, "crop", "Carrot"); null if none. */
+    public Area spec(Locator lc, String spec, String sub) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.has(spec, sub))
+		c.add(a);
+	}
+	return(nearest(lc, c));
+    }
+
+    /* Nearest area that items named item should be taken to; null if none. */
+    public Area putfor(Locator lc, String item) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    /* Excess quality seed areas are filled only from the quality chests. */
+	    if(a.puts(item) && !a.has(EXCESS, null) && !a.has(QSEEDS, null))
+		c.add(a);
+	}
+	return(nearest(lc, c));
+    }
+
+    /* Areas storing item at quality q: highest priority first, then nearest. */
+    public List<Area> putareas(Locator lc, String item, double q) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.putsq(item, q) && !a.has(EXCESS, null) && !a.has(QSEEDS, null))
+		c.add(a);
+	}
+	List<Area> ret = new ArrayList<>();
+	while(!c.isEmpty()) {
+	    /* Storage areas only once no other area takes it
+	     * (the bulk areas fill first; the inventory bot moves what is above
+	     * their keep amounts into Storage). */
+	    List<Area> pool = new ArrayList<>();
+	    for(Area a : c) {
+		if(!a.has(STORAGE, null))
+		    pool.add(a);
+	    }
+	    if(pool.isEmpty())
+		pool = c;
+	    int best = Integer.MIN_VALUE;
+	    for(Area a : pool)
+		best = Math.max(best, a.putpri(item));
+	    List<Area> top = new ArrayList<>();
+	    for(Area a : pool) {
+		if(a.putpri(item) == best)
+		    top.add(a);
+	    }
+	    Area n = nearest(lc, top);
+	    ret.add(n);
+	    c.remove(n);
+	}
+	return(ret);
+    }
+
+    /* Storage areas taking item at quality q: highest priority first, then nearest. */
+    public List<Area> storageareas(Locator lc, String item, double q) {
+	List<Area> ret = new ArrayList<>();
+	for(Area a : putareas(lc, item, q)) {
+	    if(a.has(STORAGE, null))
+		ret.add(a);
+	}
+	return(ret);
+    }
+
+    /* Quality seed areas. Bulk bots skip them. */
+    public static final String QSEEDS = "qseeds";
+    /* Bulk seed/produce storage, searched for replanting. */
+    public static final String BULKSEED = "bulkseed";
+
+    /* Role of areas holding excess quality seeds/produce for the bulk fields. */
+    public static final String EXCESS = "excess";
+
+    /* Excess areas for item (role excess, item in both Put and Take), nearest first. */
+    public List<Area> excessfor(Locator lc, String item) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.has(EXCESS, null) && a.puts(item) && a.takes(item))
+		c.add(a);
+	}
+	List<Area> ret = new ArrayList<>();
+	while(!c.isEmpty()) {
+	    Area n = nearest(lc, c);
+	    ret.add(n);
+	    c.remove(n);
+	}
+	return(ret);
+    }
+
+    /* Nearest area items named item can be fetched from; null if none. */
+    public Area takefrom(Locator lc, String item) {
+	List<Area> c = new ArrayList<>();
+	for(Area a : all()) {
+	    if(a.takes(item) && !a.has(QSEEDS, null) && !a.has(EXCESS, null))
+		c.add(a);
+	}
+	return(nearest(lc, c));
+    }
+}

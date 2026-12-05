@@ -1,0 +1,272 @@
+package haven;
+
+import java.awt.*;
+import java.awt.geom.*;
+import java.awt.geom.Area;
+import static haven.HudIcons.*;
+
+/* Bot bar icons, drawn in code on a 32x32 grid. Used through HudIcons. */
+public class BotIcons {
+    public static final String[] NAMES = {
+	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
+	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
+    };
+
+    private static final Color WOOD = new Color(176, 124, 72), WOODDK = new Color(122, 82, 46);
+    private static final Color GREEN = new Color(96, 168, 76), WHEAT = new Color(226, 190, 92);
+    private static final Color BLUE = new Color(78, 146, 222), RED = new Color(206, 58, 50);
+    private static final Color GOLD = new Color(232, 186, 58), SOIL = new Color(124, 92, 64);
+
+    static boolean draw(String name, Graphics2D g) {
+	switch(name) {
+	case "cat-storage":   crate(g); return(true);
+	case "cat-farming":   sprout(g); return(true);
+	case "cat-travel":    compass(g); return(true);
+	case "cat-tools":     wrench(g); return(true);
+	case "bot-deposit":   crate(g, 0); return(true);
+	case "bot-depositq":  crate(g, 0); star(g, 24, 8, 6); return(true);
+	case "bot-fetch":     crate(g, 1); return(true);
+	case "bot-store":     chest(g); return(true);
+	case "bot-sortq":     sortq(g); return(true);
+	case "bot-manage":    crate(g, 0); line(g, RED, 2.2f, 22, 26, 30, 18); line(g, RED, 2.2f, 30, 18, 30, 24); line(g, RED, 2.2f, 30, 18, 24, 18); return(true);
+	case "bot-plow":      plow(g); return(true);
+	case "bot-harvest":   wheat(g); return(true);
+	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
+	case "bot-swill":     swill(g); return(true);
+	case "bot-feed":      swill(g); line(g, RED, 2.2f, 27, 18, 31, 12); return(true);
+	case "bot-goto":      flag(g); return(true);
+	case "bot-scenario":  scenario(g); return(true);
+	case "bot-calibrate": gauge(g); return(true);
+	case "bot-gamecheck": checklist(g); return(true);
+	case "bot-areas":     areas(g); return(true);
+	case "bot-log":       scroll(g); return(true);
+	case "bot-cookbook":  book(g); return(true);
+	case "bot-running":   gear(g); return(true);
+	case "bot-stop":      stop(g); return(true);
+	}
+	return(false);
+    }
+
+    /* A wooden crate. */
+    private static void crate(Graphics2D g) {
+	Rectangle2D box = new Rectangle2D.Double(5, 9, 22, 18);
+	shape(g, box, WOOD);
+	g.setColor(WOODDK);
+	g.draw(new Line2D.Double(5, 15, 27, 15));
+	g.draw(new Line2D.Double(5, 21, 27, 21));
+	g.draw(new Line2D.Double(5, 9, 27, 27));
+	g.setColor(OUTLINE);
+	g.draw(box);
+    }
+
+    /* A crate with an arrow: dir 0 = into it (deposit), 1 = out of it (fetch). */
+    private static void crate(Graphics2D g, int dir) {
+	Rectangle2D box = new Rectangle2D.Double(5, 15, 22, 13);
+	shape(g, box, WOOD);
+	g.setColor(WOODDK);
+	g.draw(new Line2D.Double(5, 21, 27, 21));
+	g.setColor(OUTLINE);
+	g.draw(box);
+	Path2D arrow = (dir == 0) ? poly(12, 2, 20, 2, 20, 9, 24, 9, 16, 17, 8, 9, 12, 9)
+	                          : poly(16, 1, 24, 9, 20, 9, 20, 16, 12, 16, 12, 9, 8, 9);
+	shape(g, arrow, (dir == 0) ? GREEN : BLUE);
+    }
+
+    /* A chest with a lid and a lock. */
+    private static void chest(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(4, 14, 24, 14), WOOD);
+	Path2D lid = new Path2D.Double();
+	lid.moveTo(4, 14);
+	lid.lineTo(4, 10);
+	lid.quadTo(16, 2, 28, 10);
+	lid.lineTo(28, 14);
+	lid.closePath();
+	shape(g, lid, WOODDK);
+	shape(g, new Rectangle2D.Double(13.5, 12, 5, 6), GOLD);
+    }
+
+    /* Bars getting taller, the tallest starred: keep the best. */
+    private static void sortq(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(4, 20, 6, 8), STEELDK);
+	shape(g, new Rectangle2D.Double(13, 15, 6, 13), STEEL);
+	shape(g, new Rectangle2D.Double(22, 10, 6, 18), GOLD);
+	star(g, 25, 5.5, 4.5);
+    }
+
+    /* Five-pointed star centered at (cx, cy) with outer radius r. */
+    private static void star(Graphics2D g, double cx, double cy, double r) {
+	Path2D p = new Path2D.Double();
+	for(int i = 0; i < 10; i++) {
+	    double a = -Math.PI / 2 + i * Math.PI / 5;
+	    double rr = ((i % 2) == 0) ? r : r * 0.45;
+	    double x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+	    if(i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+	}
+	p.closePath();
+	shape(g, p, GOLD);
+    }
+
+    /* A sprout from a mound of soil. */
+    private static void sprout(Graphics2D g) {
+	Path2D mound = new Path2D.Double();
+	mound.moveTo(3, 28);
+	mound.quadTo(16, 16, 29, 28);
+	mound.closePath();
+	shape(g, mound, SOIL);
+	line(g, GREEN, 2.2f, 16, 22, 16, 11);
+	Path2D l1 = new Path2D.Double();
+	l1.moveTo(16, 14); l1.quadTo(8, 13, 6, 6); l1.quadTo(14, 6, 16, 14);
+	shape(g, l1, GREEN);
+	Path2D l2 = new Path2D.Double();
+	l2.moveTo(16, 12); l2.quadTo(22, 4, 28, 5); l2.quadTo(26, 13, 16, 12);
+	shape(g, l2, GREEN);
+    }
+
+    /* A compass rose. */
+    private static void compass(Graphics2D g) {
+	shape(g, new Ellipse2D.Double(3, 3, 26, 26), STEEL);
+	shape(g, poly(16, 5, 19.5, 16, 12.5, 16), RED);
+	shape(g, poly(16, 27, 12.5, 16, 19.5, 16), WHITE);
+	shape(g, new Ellipse2D.Double(14, 14, 4, 4), STEELDK);
+    }
+
+    /* A wrench. */
+    private static void wrench(Graphics2D g) {
+	Area w = new Area(new RoundRectangle2D.Double(13, 10, 6, 21, 4, 4));
+	w.transform(AffineTransform.getRotateInstance(Math.toRadians(-45), 16, 16));
+	Area head = new Area(new Ellipse2D.Double(3, 3, 13, 13));
+	head.subtract(new Area(new Rectangle2D.Double(8, 1, 5, 9)));
+	w.add(head);
+	shape(g, w, STEEL);
+    }
+
+    /* Plowed furrows with a hand plow's blade. */
+    private static void plow(Graphics2D g) {
+	shape(g, poly(2, 30, 30, 30, 26, 20, 6, 20), SOIL);
+	g.setColor(new Color(84, 60, 40));
+	for(double x : new double[] {9, 16, 23})
+	    g.draw(new Line2D.Double(x, 21, x - 2 + (x - 16) * 0.3, 29));
+	line(g, WOOD, 2.4f, 24, 3, 14, 17);
+	shape(g, poly(10, 14, 17, 17, 13, 22, 7, 19), STEEL);
+    }
+
+    /* Three ears of wheat. */
+    private static void wheat(Graphics2D g) {
+	for(int i = -1; i <= 1; i++) {
+	    double bx = 16 + i * 6, tx = 16 + i * 9;
+	    line(g, WHEAT, 1.6f, bx, 29, tx, 12);
+	    for(int k = 0; k < 3; k++) {
+		double y = 5 + k * 4.5, x = tx - (tx - bx) * (k * 4.5 / 17.0);
+		shape(g, new Ellipse2D.Double(x - 2.2, y, 4.4, 5), WHEAT);
+	    }
+	}
+    }
+
+    /* A wooden trough with swill in it, and a seed falling in. */
+    private static void swill(Graphics2D g) {
+	shape(g, poly(3, 14, 29, 14, 25, 27, 7, 27), WOOD);
+	shape(g, new Ellipse2D.Double(6, 13, 20, 4), new Color(150, 120, 60));
+	line(g, WOODDK, 1.4f, 6, 21, 26, 21);
+	shape(g, new Ellipse2D.Double(14, 3, 4.5, 6), WHEAT);
+	shape(g, new Ellipse2D.Double(21, 6, 3.5, 4.5), GREEN);
+    }
+
+    /* A flag on a pole with a dotted path. */
+    private static void flag(Graphics2D g) {
+	g.setColor(STEELDK);
+	for(double[] d : new double[][] {{4, 27}, {8, 24}, {12, 26}})
+	    g.fill(new Ellipse2D.Double(d[0] - 1.3, d[1] - 1.3, 2.6, 2.6));
+	line(g, STEEL, 2f, 18, 4, 18, 28);
+	shape(g, poly(19, 4, 29, 8, 19, 13), RED);
+    }
+
+    /* A list with numbered steps. */
+    private static void scenario(Graphics2D g) {
+	shape(g, new RoundRectangle2D.Double(5, 3, 22, 26, 3, 3), new Color(222, 210, 168));
+	for(int i = 0; i < 3; i++) {
+	    double y = 9 + i * 7;
+	    shape(g, new Ellipse2D.Double(8, y - 2, 4, 4), BLUE);
+	    g.setColor(new Color(90, 80, 60));
+	    g.draw(new Line2D.Double(14, y, 23, y));
+	}
+    }
+
+    /* A gauge with a needle. */
+    private static void gauge(Graphics2D g) {
+	Arc2D dial = new Arc2D.Double(3, 6, 26, 26, 0, 180, Arc2D.CHORD);
+	shape(g, dial, STEEL);
+	g.setColor(GREEN);
+	g.setStroke(new BasicStroke(2.5f));
+	g.draw(new Arc2D.Double(6, 9, 20, 20, 120, 60, Arc2D.OPEN));
+	g.setColor(RED);
+	g.draw(new Arc2D.Double(6, 9, 20, 20, 0, 50, Arc2D.OPEN));
+	g.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	line(g, WHITE, 1.8f, 16, 19, 23, 11);
+	shape(g, new Ellipse2D.Double(14, 17, 4, 4), STEELDK);
+    }
+
+    /* A clipboard with a tick: the game check. */
+    private static void checklist(Graphics2D g) {
+	shape(g, new RoundRectangle2D.Double(6, 5, 20, 24, 3, 3), WOOD);
+	shape(g, new Rectangle2D.Double(9, 9, 14, 17), new Color(232, 228, 214));
+	shape(g, new RoundRectangle2D.Double(12, 3, 8, 5, 2, 2), STEEL);
+	g.setColor(new Color(150, 146, 136));
+	for(int i = 0; i < 3; i++)
+	    g.fill(new Rectangle2D.Double(11, 12 + (i * 4), 6, 1.5));
+	g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	g.setColor(GREEN);
+	g.draw(new Path2D.Double() {{moveTo(14, 21); lineTo(18, 25); lineTo(28, 13);}});
+    }
+
+    /* Two overlapping marked areas. */
+    private static void areas(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(4, 4, 16, 14), new Color(78, 146, 222, 200));
+	shape(g, new Rectangle2D.Double(12, 13, 16, 14), new Color(96, 168, 76, 220));
+    }
+
+    /* A scroll: the bot log. */
+    private static void scroll(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(7, 5, 18, 22), new Color(222, 210, 168));
+	shape(g, new RoundRectangle2D.Double(5, 3, 22, 5, 4, 4), WOOD);
+	shape(g, new RoundRectangle2D.Double(5, 25, 22, 5, 4, 4), WOOD);
+	g.setColor(new Color(90, 80, 60));
+	for(int i = 0; i < 3; i++)
+	    g.draw(new Line2D.Double(10, 12 + i * 4.5, 22, 12 + i * 4.5));
+    }
+
+    /* A closed book with a spoon on its cover: the cookbook. */
+    private static void book(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(7, 4, 19, 24), RED.darker());
+	shape(g, new Rectangle2D.Double(7, 4, 4, 24), new Color(120, 34, 30));
+	shape(g, new Rectangle2D.Double(24, 6, 3, 21), new Color(232, 226, 206));
+	shape(g, new Ellipse2D.Double(15, 8, 6, 7), new Color(214, 220, 228));
+	line(g, new Color(214, 220, 228), 2f, 18, 14, 18, 24);
+    }
+
+    /* A cog: a bot is running. */
+    private static void gear(Graphics2D g) {
+	Area cog = new Area(new Ellipse2D.Double(7, 7, 18, 18));
+	for(int i = 0; i < 8; i++) {
+	    Area t = new Area(new Rectangle2D.Double(14, 2, 4, 7));
+	    t.transform(AffineTransform.getRotateInstance(i * Math.PI / 4, 16, 16));
+	    cog.add(t);
+	}
+	cog.subtract(new Area(new Ellipse2D.Double(12, 12, 8, 8)));
+	shape(g, cog, GOLD);
+    }
+
+    /* A stop sign: red octagon with a white bar. */
+    private static void stop(Graphics2D g) {
+	Path2D o = new Path2D.Double();
+	for(int i = 0; i < 8; i++) {
+	    double a = Math.PI / 8 + i * Math.PI / 4;
+	    double x = 16 + Math.cos(a) * 13, y = 16 + Math.sin(a) * 13;
+	    if(i == 0) o.moveTo(x, y); else o.lineTo(x, y);
+	}
+	o.closePath();
+	shape(g, o, RED);
+	shape(g, new Rectangle2D.Double(9, 14, 14, 4), WHITE);
+    }
+}

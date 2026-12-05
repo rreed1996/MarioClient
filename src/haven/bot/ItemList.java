@@ -1,0 +1,215 @@
+package haven.bot;
+
+import haven.*;
+import java.awt.Color;
+import java.util.*;
+
+/*
+ * Panel with a list of items shown as icons. Entries are resource paths or
+ * name fragments (Areas.itempat). onchange runs after every edit.
+ */
+public class ItemList extends Widget implements DTarget {
+    private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
+    private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
+    private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
+
+    public final List<String> items;
+    public final String title;
+    private final Runnable onchange;
+    private final int CS = UI.scale(36), CG = UI.scale(4), TOP = UI.scale(24), BOT = UI.scale(30);
+    private final Map<String, View> views = new HashMap<>();
+    private final Map<String, Tex> tcache = new HashMap<>();
+    private final TextEntry in;
+    private Coord mc = Coord.of(-1, -1);
+
+    /* Icon and proper name for an entry, loaded when its resource is ready. */
+    private static class View {
+	final Indir<Resource> res;
+	String name;
+	Tex icon;
+
+	View(String entry) {
+	    String p = Areas.itempat(entry);
+	    this.res = p.contains("/") ? Resource.remote().load(p) : null;
+	    this.name = p.substring(p.lastIndexOf('/') + 1);
+	}
+
+	void update() {
+	    if((res == null) || (icon != null))
+		return;
+	    try {
+		Resource r = res.get();
+		Resource.Image img = r.layer(Resource.imgc);
+		if(img != null)
+		    icon = img.tex();
+		Resource.Tooltip tt = r.layer(Resource.tooltip);
+		if(tt != null)
+		    name = tt.t;
+	    } catch(Loading l) {
+	    } catch(RuntimeException e) {
+	    }
+	}
+    }
+
+    public ItemList(List<String> items, String title, Coord sz, Runnable onchange) {
+	super(sz);
+	this.items = items;
+	this.title = title;
+	this.onchange = onchange;
+	in = add(new TextEntry(sz.x - UI.scale(64), "") {
+		public void activate(String text) {
+		    additem(text);
+		    settext("");
+		}
+	    }, UI.scale(4), sz.y - BOT + UI.scale(4));
+	in.settip("Type part of an item name (e.g. entrails) and press Enter");
+	add(new Button(UI.scale(52), "Add", () -> {additem(in.text()); in.settext("");}), sz.x - UI.scale(56), sz.y - BOT + UI.scale(3));
+    }
+
+    private View view(String e) {
+	return(views.computeIfAbsent(Areas.itempat(e), View::new));
+    }
+
+    private Tex text(Text.Foundry f, String s, Color c) {
+	if(tcache.size() > 200)
+	    tcache.clear();
+	return(tcache.computeIfAbsent(c.getRGB() + "\0" + f.hashCode() + "\0" + s, k -> f.render(s, c).tex()));
+    }
+
+    private Coord cellc(int i) {
+	int c = Math.max(1, (sz.x - UI.scale(8) + CG) / (CS + CG));
+	return(Coord.of(UI.scale(4) + (i % c) * (CS + CG), TOP + UI.scale(4) + (i / c) * (CS + CG)));
+    }
+
+    private int cellat(Coord c) {
+	for(int i = 0; i < items.size(); i++) {
+	    if(c.isect(cellc(i), Coord.of(CS, CS)))
+		return(i);
+	}
+	return(-1);
+    }
+
+    /* Adds an entry (unless already there). */
+    public void additem(String entry) {
+	entry = entry.trim();
+	if(entry.isEmpty())
+	    return;
+	for(String s : items) {
+	    if(Areas.itempat(s).equalsIgnoreCase(entry))
+		return;
+	}
+	items.add(entry);
+	onchange.run();
+    }
+
+    public void draw(GOut g) {
+	g.chcolor(10, 11, 13, 210);
+	g.frect(Coord.z, sz);
+	g.chcolor(Theme.TAB);
+	g.frect(Coord.of(1, 1), Coord.of(sz.x - 2, TOP - 2));
+	g.chcolor();
+	g.image(text(headf, title, Theme.TEXT), Coord.of(UI.scale(8), UI.scale(4)));
+	Tex n = text(dimf, items.size() + ((items.size() == 1) ? " item" : " items"), Theme.TEXTDIM);
+	g.image(n, Coord.of(sz.x - n.sz().x - UI.scale(8), UI.scale(5)));
+	int hov = cellat(mc);
+	for(int i = 0; i < items.size(); i++) {
+	    Coord c = cellc(i);
+	    if(c.y + CS > sz.y - BOT)
+		break;
+	    View v = view(items.get(i));
+	    v.update();
+	    g.image(Inventory.invsq, c, Coord.of(CS, CS));
+	    if(v.icon != null) {
+		g.image(v.icon, c.add(UI.scale(2), UI.scale(2)), Coord.of(CS - UI.scale(4), CS - UI.scale(4)));
+	    } else {
+		String ab = (v.name.length() > 4) ? v.name.substring(0, 4) : v.name;
+		Tex t = text(dimf, ab, Theme.TEXT);
+		g.image(t, c.add((CS - t.sz().x) / 2, (CS - t.sz().y) / 2));
+	    }
+	    String bd = badge(items.get(i));
+	    if(bd != null) {
+		Tex t = text(dimf, bd, new Color(255, 215, 120));
+		g.chcolor(0, 0, 0, 200);
+		g.frect(c.add(0, CS - t.sz().y - UI.scale(2)), t.sz().add(UI.scale(4), UI.scale(2)));
+		g.chcolor();
+		g.image(t, c.add(UI.scale(2), CS - t.sz().y - UI.scale(1)));
+	    }
+	    if(i == sel) {
+		g.chcolor(Color.WHITE);
+		g.rect(c, Coord.of(CS, CS));
+		g.chcolor();
+	    }
+	    if(i == hov) {
+		g.chcolor(255, 255, 255, 30);
+		g.frect(c, Coord.of(CS, CS));
+		g.chcolor(0, 0, 0, 190);
+		g.frect(c.add(CS - UI.scale(12), 0), Coord.of(UI.scale(12), UI.scale(12)));
+		g.chcolor(240, 120, 110, 255);
+		Coord x = c.add(CS - UI.scale(10), UI.scale(2));
+		int s = UI.scale(8);
+		g.line(x, x.add(s, s), 2);
+		g.line(x.add(s, 0), x.add(0, s), 2);
+		g.chcolor();
+	    }
+	}
+	if(items.isEmpty()) {
+	    g.image(text(dimf, "Drop items here", Theme.TEXTDIM), Coord.of(UI.scale(8), TOP + UI.scale(8)));
+	    g.image(text(dimf, "or type a name below", Theme.TEXTDIM), Coord.of(UI.scale(8), TOP + UI.scale(24)));
+	}
+	g.chcolor(Theme.EDGELO);
+	g.rect(Coord.z, sz);
+	g.line(Coord.of(1, sz.y - BOT), Coord.of(sz.x - 2, sz.y - BOT), 1);
+	g.chcolor();
+	super.draw(g);
+    }
+
+    public void mousemove(MouseMoveEvent ev) {
+	mc = ev.c;
+	super.mousemove(ev);
+    }
+
+    public boolean mousedown(MouseDownEvent ev) {
+	if(super.mousedown(ev))
+	    return(true);
+	int i = cellat(ev.c);
+	if((i >= 0) && ((ev.b == 3) || ((ev.b == 1) && (ev.c.x >= cellc(i).x + CS - UI.scale(12)) && (ev.c.y <= cellc(i).y + UI.scale(12))))) {
+	    items.remove(i);
+	    sel = -1;
+	    selected(-1);
+	    onchange.run();
+	} else if((i >= 0) && (ev.b == 1)) {
+	    sel = i;
+	    selected(i);
+	}
+	return(true);
+    }
+
+    /* The clicked (selected) entry's index, or -1. */
+    public int sel = -1;
+
+    /* Called when an entry is clicked (i) or the selection goes away (-1). */
+    protected void selected(int i) {}
+
+    /* A short label drawn in the bottom-left corner of an entry's icon, or null. */
+    protected String badge(String entry) {return(null);}
+
+    /* Drop an item held on the cursor here to add it. */
+    public boolean drop(Drop ev) {
+	try {
+	    additem(ev.src.item.resource().name);
+	} catch(Loading l) {
+	}
+	return(true);
+    }
+
+    public boolean iteminteract(Interact ev) {
+	return(drop(new Drop(ev.c, ev.src)));
+    }
+
+    public Object tooltip(Coord c, Widget prev) {
+	int i = cellat(c);
+	if(i >= 0)
+	    return(view(items.get(i)).name + " - right-click or click the x to remove");
+	return(super.tooltip(c, prev));
+    }
+}
