@@ -134,7 +134,7 @@ public class DepositBot extends Bot {
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if((nm != null) && !kept(nm, keep) && (only.isEmpty() || kept(nm, only)) && low.test(w))
-		lows.merge(short_(nm), 1, Integer::sum);
+		lows.merge(short_(nm), Math.max(1, BotContext.units(w)), Integer::sum);	/* items, not squares: a straw stack holds 5 (owner) */
 	}
 	if(!lows.isEmpty()) {
 	    List<String> l = new ArrayList<>();
@@ -384,8 +384,8 @@ public class DepositBot extends Bot {
 	int n = 0;
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(junk.test(w)) {
+		n += Math.max(1, BotContext.units(w));	/* items, not squares (stacks) */
 		ctx.drop(w);
-		n++;
 		ctx.sleep(120);
 	    }
 	}
