@@ -193,6 +193,10 @@ Runs checks of client features on a test character and reports PASS, FAIL or SKI
 
 A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. With no milk left it refills at an area with the Milk source role. Levels are under Custom settings > Bots.
 
+- It first stops what it is doing with a short step aside, then drinks, then the bot carries on.
+- Low stamina: it drinks until stamina is back to its level, even if energy is not full.
+- Low energy: it drinks milk until energy is back to its level.
+
 ## Troubleshooting
 
 - Custom settings > Show internal names adds resource names to tooltips.

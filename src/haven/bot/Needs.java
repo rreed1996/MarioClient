@@ -2,6 +2,7 @@ package haven.bot;
 
 import haven.*;
 import java.util.*;
+import java.util.function.*;
 
 /*
  * Drinking while a bot runs. Called from BotContext.check(); skipped while
@@ -47,11 +48,39 @@ public class Needs {
 	    return;
 	busy.set(true);
 	try {
-	    if(!drink(ctx))
+	    /* Stop whatever the character is doing first: drinking doesn't start mid-action. */
+	    stepaside(ctx);
+	    if(!drink(ctx, stamlow, enlow))
 		st[1] = now + 60000;
 	} finally {
 	    busy.set(false);
 	}
+    }
+
+    /* Ends the current action with a short step to a clear spot beside the character. */
+    static void stepaside(BotContext ctx) {
+	Coord2d me = ctx.mypos();
+	if(me == null)
+	    return;
+	double d = MCache.tilesz.x * 0.6;
+	Coord2d to = null;
+	for(Coord2d dir : new Coord2d[] {Coord2d.of(1, 0), Coord2d.of(-1, 0), Coord2d.of(0, 1), Coord2d.of(0, -1)}) {
+	    Coord2d c = me.add(dir.mul(d));
+	    if(ctx.clearline(c, Collections.emptySet())) {
+		to = c;
+		break;
+	    }
+	}
+	if(to == null) {
+	    ctx.stopaction();
+	} else {
+	    ctx.note("Stepping aside to drink");
+	    ctx.clickmap(to);
+	    ctx.waitfor(ctx::moving, 800);
+	    ctx.waitfor(() -> !ctx.moving(), 3000);
+	}
+	ctx.waitfor(() -> ctx.gui.prog == null, 2000);
+	ctx.sleep(200);
     }
 
     /* The liquid in a container item ("Milk", "Water"...), or null if none or not known yet. */
@@ -263,6 +292,16 @@ public class Needs {
      * there was nothing to drink.
      */
     public static boolean drink(BotContext ctx) {
+	return(drink(ctx, !stamok(ctx), !enok(ctx)));
+    }
+
+    /*
+     * forstam/foren: what made it drink. Stamina only: stops once stamina is
+     * back up (energy takes long and is needed less often). Energy: milk until
+     * energy is back up.
+     */
+    public static boolean drink(BotContext ctx, boolean forstam, boolean foren) {
+	BooleanSupplier done = () -> (!forstam || stamok(ctx)) && (!foren || enok(ctx));
 	double s0 = ctx.stamina(), e0 = ctx.energy();
 	String start = levels(ctx);
 	/* No milk on us: fetch more from a Milk source first, if there is one. */
@@ -286,10 +325,10 @@ public class Needs {
 	Set<GItem> spent = new HashSet<>();
 	for(int round = 0; round < 12; round++) {
 	    ctx.check();
-	    if(stamok(ctx) && enok(ctx))
+	    if(done.getAsBoolean())
 		break;
 	    /* Only milk helps energy: water only while stamina is short. */
-	    boolean waterok = !stamok(ctx);
+	    boolean waterok = forstam && !stamok(ctx);
 	    GItem it = null;
 	    for(GItem c : drinks(ctx)) {
 		if(!spent.contains(c) && (waterok || ismilk(liquid(c)))) {
@@ -322,7 +361,7 @@ public class Needs {
 	    long still = System.currentTimeMillis(), end = still + 90000;
 	    while(System.currentTimeMillis() < end) {
 		ctx.sleep(300);
-		if(stamok(ctx) && (!milk || enok(ctx)))
+		if(done.getAsBoolean())
 		    break;
 		double s = ctx.stamina(), e = ctx.energy();
 		if((s > ls + 0.001) || (e > le + 0.001)) {
@@ -341,7 +380,7 @@ public class Needs {
 	    else if(liquid(it) == null)
 		ctx.log("That one is empty; moving on to the next");
 	}
-	if(stamok(ctx) && enok(ctx)) {
+	if(done.getAsBoolean()) {
 	    ctx.log("Back to %s; carrying on", levels(ctx));
 	    return(true);
 	}
