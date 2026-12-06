@@ -594,7 +594,7 @@ public class Animals {
 
     /*
      * One animal milked with the carried barrel: the right-click walks up and milks on
-     * touch, and the liquid sound plays. Reached without the sound: the animal is dry.
+     * touch, and the liquid sound plays. No walk and no sound: dry (or the barrel is full).
      */
     static boolean milkone(BotContext ctx, Herd h, Gob barrel, long id) {
 	String sound = GameFacts.s("sfx.liquid");
@@ -611,21 +611,17 @@ public class Animals {
 		return(false);
 	    long t = System.currentTimeMillis();
 	    ctx.rclick(g);
-	    if(ctx.waitfor(() -> Sounds.heard(t, sound), 4000))
+	    /* An animal with milk makes the character walk to it (owner); a dry one, or a full barrel, doesn't. */
+	    boolean moved = ctx.waitfor(() -> ctx.moving() || Sounds.heard(t, sound), 1500);
+	    if(Sounds.heard(t, sound))
 		return(true);
-	    /* Let the walk to it start and end before judging. */
-	    ctx.waitfor(ctx::busy, 1000);
+	    if(!moved)
+		return(false);
 	    ctx.waitidle(8000);
-	    if(ctx.waitfor(() -> Sounds.heard(t, sound), 1500))
+	    if(ctx.waitfor(() -> Sounds.heard(t, sound), 2000))
 		return(true);
-	    Gob x = byid(ctx, id);
-	    Coord2d me = ctx.mypos();
-	    if((x == null) || (me == null))
-		return(false);
-	    /* Next to it and no sound: dry. */
-	    if(me.dist(x.rc) <= BotContext.radius(x) + 2.5 * MCache.tilesz.x)
-		return(false);
-	    ctx.sleep(1000);
+	    /* Walked but no milk: it moved off before the touch; again. */
+	    ctx.sleep(500);
 	}
 	skipped(ctx, h, "milking", byid(ctx, id));
 	return(false);
