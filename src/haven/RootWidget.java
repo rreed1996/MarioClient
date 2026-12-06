@@ -126,6 +126,7 @@ public class RootWidget extends ConsoleHost implements UI.Notice.Handler, Widget
 	    double vol = (args.length > a) ? Utils.dv(args[a++]) : 1.0;
 	    double spd = (args.length > a) ? Utils.dv(args[a++]) : 1.0;
 	    ui.sess.glob.loader.defer(() -> {
+		    haven.bot.Sounds.played(resid.get().name, -1);	/* MarioClient: sounds for bots and the recorder */
 		    Audio.CS clip = Audio.fromres(resid.get());
 		    if(spd != 1.0)
 			clip = new Audio.Resampler(clip).sp(spd);

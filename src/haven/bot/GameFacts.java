@@ -145,6 +145,7 @@ public class GameFacts {
 	f("rf.colw", Kind.ROSTER, "w", null, "win.roster", "A column's width");
 	f("rf.tag", Kind.ROSTER, "CattleId", null, null, "The tag on a tamed animal that links it to its roster row");
 	/* Sheep (herd bots). */
+	f("dir.footsteps", Kind.FOLDER, "sfx/tiles/", null, null, "Footstep sounds (left out of the action recording)");
 	f("dir.sheep", Kind.FOLDER, "gfx/kritter/sheep/", "gfx/kritter/sheep/lamb", null, "Sheep and lambs: a name in this folder");
 	f("part.fleece", Kind.OBJECT, "-fleece", null, null, "An animal body part ending in this is its wool (ewe-fleece); gone once shorn");
 	f("pose.dead", Kind.OBJECT, "/knock", null, null, "An animal pose ending in this means it is dead (sheep: knock)");

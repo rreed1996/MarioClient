@@ -23,8 +23,13 @@ public class Sounds {
 		id = g.id;
 	} catch(RuntimeException e) {
 	}
+	played(res.name, id);
+    }
+
+    /* A sound by name, on object gob (-1: none, e.g. one the server has the client play). */
+    public static void played(String res, long gob) {
 	synchronized(recent) {
-	    recent.addLast(new Heard(res.name, id, System.currentTimeMillis()));
+	    recent.addLast(new Heard(res, gob, System.currentTimeMillis()));
 	    while(recent.size() > 100)
 		recent.removeFirst();
 	}

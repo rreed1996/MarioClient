@@ -237,7 +237,10 @@ public class ActionLog {
 	hourglass(gui);
 	/* Sounds played on objects since the last look (milking, pouring...). */
 	long snow = System.currentTimeMillis();
+	String steps = GameFacts.s("dir.footsteps");
 	for(Sounds.Heard s : Sounds.since(soundat)) {
+	    if(s.res.startsWith(steps))
+		continue;
 	    Gob g = (s.gob < 0) ? null : gui.ui.sess.glob.oc.getgob(s.gob);
 	    String on = (g == null) ? "" : (" on " + Inv.shortname(GobView.resname(g)) + " (" + GobView.resname(g) + ")");
 	    out("Sound: " + s.res + on);

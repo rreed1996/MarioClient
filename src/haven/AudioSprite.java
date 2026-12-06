@@ -115,6 +115,7 @@ public class AudioSprite {
 
 	public RepeatSprite(Owner owner, Resource res, Audio.Clip beg, List<Audio.Clip> clips, Audio.Clip end) {
 	    super(owner, res);
+	    haven.bot.Sounds.played(res, owner);	/* MarioClient: sounds for bots and the recorder */
 	    this.end = end;
 	    CS rep = new Audio.Repeater() {
 		    private boolean f = true;
