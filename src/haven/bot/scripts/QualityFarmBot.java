@@ -50,6 +50,7 @@ public class QualityFarmBot extends Bot {
     }
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	FarmBot.dropped.clear();
 	Areas.Area field = area(ctx, arg(args, "field", arg(args, "area", "")), "field");
 	String seedname = arg(args, "seeds", "");
 	Crops.Crop crop = Crops.find(arg(args, "crop", ""));
@@ -155,12 +156,10 @@ public class QualityFarmBot extends Bot {
 		    }
 		}
 	    }
-	    /* With extras left, what can't be replanted (radishes,
-	     * crying onions) is dropped right after each harvest, as lettuce
-	     * leaves and melon slices are after each split, so it never takes
-	     * up room in the inventory. */
-	    if(!keepextras)
-		storeextras(ctx, got, items.repl(), false);
+	    /* What can't be replanted (radishes, crying onions) is dropped
+	     * right after each harvest, as lettuce leaves and melon slices are
+	     * after each split, so it never takes up room in the inventory. */
+	    storeextras(ctx, got, items.repl(), keepextras);
 	}
 
 	/* 3: seeds that come from opening what lies on the ground. */
@@ -180,11 +179,14 @@ public class QualityFarmBot extends Bot {
 	Planted pl = new Planted();
 	try {
 	    pl = plant(ctx, field, seeds, crop, items);
-	    /* 6: what the harvest dropped on the ground. */
-	    if(keepextras && (crop.ground != null) && (crop.proc == null) && (harvested > 0))
-		FarmBot.collect(ctx, field, crop);
-	    else if(!keepextras && (harvested > 0))
+	    /* 6: what the harvest dropped on the ground, and the extras dropped during the run. */
+	    if(keepextras) {
+		if((crop.ground != null) && (crop.proc == null) && (harvested > 0))
+		    FarmBot.collect(ctx, field, crop);
+		FarmBot.pickextras(ctx, field, crop);
+	    } else if(harvested > 0) {
 		ctx.log("Quality farm: leaving the rest of the harvest on the ground (extras=leave)");
+	    }
 	} finally {
 	    /* 7: the #information line. */
 	    Notify.info("%s", summary(crop.title, field.name, harvested, hq, pl));
@@ -326,8 +328,7 @@ public class QualityFarmBot extends Bot {
 	    if(s != null)
 		items.seed = s;
 	    /* The leaves / slices are dropped after the split; the leave/store setting deals with them. */
-	    if(!keepextras)
-		storeextras(ctx, got, items.repl(), false);
+	    storeextras(ctx, got, items.repl(), keepextras);
 	}
 	if(n > 0)
 	    ctx.log("Quality farm: opened %d %s (%s)", n, what, crop.proc);
@@ -377,28 +378,27 @@ public class QualityFarmBot extends Bot {
 
     /*
      * Harvested items other than the replantable ones (crying onions,
-     * radishes, leaves, slices): stored like deposit does, or dropped on the
-     * ground to decay.
+     * radishes, leaves, slices) are dropped on the ground; with store they
+     * are picked up at the end of the run. Seeds that aren't replanted
+     * can't be told apart on the ground, so those are stored, or dropped
+     * to decay, from the inventory.
      */
     private static void storeextras(BotContext ctx, Set<String> got, Set<String> repl, boolean store) throws Exception {
-	Set<String> other = new LinkedHashSet<>(got);
+	Set<String> other = new LinkedHashSet<>(got), seedy = new LinkedHashSet<>();
 	other.removeAll(repl);
-	if(other.isEmpty() || (FarmBot.count(ctx, other) == 0))
+	for(String nm : other) {
+	    if(nm.contains("seed"))
+		seedy.add(nm);
+	}
+	other.removeAll(seedy);
+	FarmBot.dropextras(ctx, other);
+	if(seedy.isEmpty() || (FarmBot.count(ctx, seedy) == 0))
 	    return;
 	if(store) {
 	    ctx.note("Storing the rest of the harvest");
-	    FarmBot.store(ctx, other);
+	    FarmBot.store(ctx, seedy);
 	} else {
-	    int n = 0;
-	    for(WItem w : ctx.items(ctx.maininv())) {
-		if(other.contains(BotContext.itemname(w))) {
-		    ctx.drop(w);
-		    ctx.sleep(150);
-		    n++;
-		}
-	    }
-	    if(n > 0)
-		ctx.note("Dropped %d item(s) that aren't replanted (extras=leave)", n);
+	    FarmBot.dropall(ctx, seedy);
 	}
     }
 

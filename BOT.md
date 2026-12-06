@@ -126,6 +126,7 @@ Bulk farming for field crops. See CROPS.md for the crop groups.
 
 - Harvests ripe plants, storing in trips when 5 inventory squares are left.
 - Picks up and stores ground items (straw, fibres), or leaves them with `extras=leave`.
+- Extras (what a harvest or Split/Slice gives that is not replanted: leaves, slices, radishes, crying onions) are dropped at once so they take no room. With `extras=store` they are picked up at the end, which stacks them, and stored.
 - Replants every free plowed tile, fetching what is missing, until the field is full.
 - `whole=yes` (default) waits until the whole field is ripe. In a scheduled run it then asks the Scheduler to check again after `recheck` minutes.
 - `stage=N` adds a harvest stage for carrots, turnips and leeks.

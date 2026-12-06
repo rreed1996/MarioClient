@@ -22,6 +22,7 @@ public class FarmBot extends Bot {
     }
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	dropped.clear();
 	String an = arg(args, "area", "");
 	Areas.Area area = ctx.areas.byname(an);
 	if(area == null)
@@ -214,14 +215,14 @@ public class FarmBot extends Bot {
 		    }
 		}
 	    }
-	    /* As farmq: with extras left, what isn't replanted (radishes,
-	     * crying onions) goes on the ground right after each harvest, so it
-	     * never takes room in the inventory. */
-	    if(!keepextras) {
+	    /* What isn't replanted (radishes, crying onions) goes on the
+	     * ground right after each harvest, so it never takes room in the
+	     * inventory. With extras=store it is picked up at the end. */
+	    {
 		Set<String> drop = new LinkedHashSet<>(got);
 		drop.removeAll(items.values());
-		drop.removeIf(nm -> seedmain && nm.contains("seed"));
-		dropall(ctx, drop);
+		drop.removeIf(nm -> nm.contains("seed"));
+		dropextras(ctx, drop);
 	    }
 	}
 	int harvested = 0;
@@ -256,7 +257,7 @@ public class FarmBot extends Bot {
 	/* Lettuce, watermelon, pumpkin: the seeds come from what lies
 	 * on the ground, opened in the inventory, so pick that up first. */
 	if(crop.collectfirst && (crop.ground != null)) {
-	    collect(ctx, area, crop, true, keepextras);
+	    collect(ctx, area, crop, true);
 	    String s = Crops.item(crop, true);
 	    if(s != null)
 		items.put(true, s);
@@ -405,6 +406,8 @@ public class FarmBot extends Bot {
 	    else
 		ctx.log("Farm: leaving the %s on the field (extras=leave)", crop.ground.isEmpty() ? "dropped items" : crop.ground);
 	}
+	if(keepextras)
+	    pickextras(ctx, area, crop);
 
 	/* One line in #information for every bulk run. */
 	double[] h = null;
@@ -609,16 +612,61 @@ public class FarmBot extends Bot {
      * stores them, in trips at 5 free squares like the harvest.
      */
     static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
-	collect(ctx, area, crop, false, true);
+	collect(ctx, area, crop, false);
     }
 
     static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds) throws Exception {
-	collect(ctx, area, crop, keepseeds, true);
+	collect(ctx, area, crop, keepseeds, g -> ground(g, crop), 0, true);
+    }
+
+    /* Ground names of the extras dropped this run (see dropextras). */
+    static final Set<String> dropped = new LinkedHashSet<>();
+
+    private static Set<Long> groundnear(BotContext ctx) {
+	Set<Long> ret = new HashSet<>();
+	Coord2d me = ctx.mypos();
+	for(Gob g : ctx.gobs(g -> {String r = BotContext.resname(g); return((r != null) && r.contains("/items/"));})) {
+	    if((me != null) && (g.rc.dist(me) <= 4 * MCache.tilesz.x))
+		ret.add(g.id);
+	}
+	return(ret);
+    }
+
+    /*
+     * Drops the carried extras (what a harvest or opening gave that isn't
+     * replanted) and notes what they are called on the ground, so they can
+     * be picked up at the end. Returns how many were dropped.
+     */
+    static int dropextras(BotContext ctx, Set<String> names) {
+	if(names.isEmpty() || (count(ctx, names) == 0))
+	    return(0);
+	Set<Long> was = groundnear(ctx);
+	int n = dropall(ctx, names);
+	if(n == 0)
+	    return(0);
+	ctx.waitfor(() -> !was.containsAll(groundnear(ctx)), 2000);
+	ctx.sleep(200);
+	Set<Long> now = groundnear(ctx);
+	now.removeAll(was);
+	for(Gob g : ctx.gobs(g -> now.contains(g.id))) {
+	    String r = BotContext.resname(g);
+	    if((r != null) && dropped.add(r))
+		ctx.note("Extras on the ground: %s", short_(r));
+	}
+	return(n);
+    }
+
+    /* Picks up the extras dropped this run, which stack as they come in, and stores them. */
+    static void pickextras(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
+	if(dropped.isEmpty())
+	    return;
+	ctx.note("Picking up the extras dropped during the run (%s)", String.join(", ", shorts(dropped)));
+	collect(ctx, area, crop, false, g -> dropped.contains(BotContext.resname(g)), 2, false);
     }
 
     /*
      * Drops every carried item named in names on the ground where the
-     * character stands (extras=leave: they decay there). Returns how many.
+     * character stands. Returns how many.
      */
     static int dropall(BotContext ctx, Set<String> names) {
 	int n = 0;
@@ -632,11 +680,11 @@ public class FarmBot extends Bot {
 	    }
 	}
 	if(n > 0)
-	    ctx.note("Dropped %d item(s) that aren't replanted (extras=leave)", n);
+	    ctx.note("Dropped %d item(s) that aren't replanted", n);
 	return(n);
     }
 
-    /* What opening gave that isn't seeds (leaves, slices), dropped with extras=leave. */
+    /* What opening gave that isn't seeds (leaves, slices). */
     private static Set<String> notseeds(Set<String> got) {
 	Set<String> ret = new LinkedHashSet<>();
 	for(String nm : got) {
@@ -647,18 +695,21 @@ public class FarmBot extends Bot {
     }
 
     /*
-     * Picks up the ground items and stores them in trips. Items that must be
-     * opened for seeds are opened as they come in. keepseeds: seeds stay for
-     * replanting. keepextras false: other outputs are dropped at once.
+     * Picks up the ground items matching what, in the area widened by
+     * margin tiles, and stores them in trips. open: items that must be
+     * opened for seeds are opened as they come in, and what that gives
+     * besides seeds is dropped at once. keepseeds: seeds stay for replanting.
      */
-    static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds, boolean keepextras) throws Exception {
+    static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds, Predicate<Gob> what, int margin, boolean open) throws Exception {
 	Set<String> names = new LinkedHashSet<>(), picked = new LinkedHashSet<>(), noproc = new HashSet<>();
 	Set<Long> skip = new HashSet<>();
 	int n = 0;
 	for(int i = 0; i < 5000; i++) {
 	    ctx.check();
 	    Area t = ctx.arrive(area);
-	    List<Gob> items = ctx.gobs(BotContext.inarea(t).and(g -> !skip.contains(g.id) && ground(g, crop)));
+	    if(margin > 0)
+		t = t.margin(margin);
+	    List<Gob> items = ctx.gobs(BotContext.inarea(t).and(g -> !skip.contains(g.id) && what.test(g)));
 	    if(items.isEmpty())
 		break;
 	    Gob g = ctx.nearest(items);
@@ -750,20 +801,18 @@ public class FarmBot extends Bot {
 		    picked.add(e.getKey());
 		}
 	    }
-	    if(crop.proc != null) {
+	    if(open && (crop.proc != null)) {
 		Set<String> out = process(ctx, crop, picked, noproc);
 		names.addAll(out);
-		if(!keepextras)
-		    dropall(ctx, notseeds(out));
+		dropextras(ctx, notseeds(out));
 	    }
 	}
 	if(n > 0)
 	    ctx.log("Farm: picked up %d item(s) from the field (%s)", n, String.join(", ", shorts(names)));
-	if(crop.proc != null) {
+	if(open && (crop.proc != null)) {
 	    Set<String> out = process(ctx, crop, picked, noproc);
 	    names.addAll(out);
-	    if(!keepextras)
-		dropall(ctx, notseeds(out));
+	    dropextras(ctx, notseeds(out));
 	}
 	storepicked(ctx, names, keepseeds);
     }
