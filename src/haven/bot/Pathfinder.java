@@ -526,6 +526,24 @@ public class Pathfinder {
 	return(true);
     }
 
+    /* Length of a walk found from a to within tol of b, or infinity when there is none. */
+    public double length(Coord2d a, Coord2d b, double tol) {
+	try {
+	    Result r = find(a, b, tol, Collections.emptySet());
+	    if((r == null) || r.partial)
+		return(Double.POSITIVE_INFINITY);
+	    double len = 0;
+	    Coord2d p = a;
+	    for(Coord2d c : r.path) {
+		len += p.dist(c);
+		p = c;
+	    }
+	    return(len);
+	} catch(Loading l) {
+	    return(Double.POSITIVE_INFINITY);
+	}
+    }
+
     /* Whether any predicted sweep comes within clearance of the path segments. */
     public boolean pathblocked(Coord2d from, List<Coord2d> rest, List<Sweep> sweeps, Set<Long> ignore, double lookahead) {
 	Coord2d a = from;

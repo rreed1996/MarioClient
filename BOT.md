@@ -249,6 +249,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
 - Moving animals and players are projected about 1.5 s ahead.
 - Gates are never opened or closed. An open gate is passable.
+- Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.
 - Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Waypoints within 4 tiles of each other count as joined, so legs recorded separately (crossing to crossing) link up when each starts where another passed.
 - Objects within 3 tiles with a clear straight line to them are right-clicked from where the character stands; the game walks there itself. Otherwise the bot walks to a clear side first. A container whose window doesn't open that way is tried again from a side.
 - New stockpiles are placed from where the character stands when it is clear of the spot with a clear line to it (up to 8 tiles); otherwise it stands beside the spot first.
@@ -257,7 +258,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 
 Under `~/.haven-bot/`:
 
-- `nav-shared.txt`: routes and places, shared by every character (bot menu: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
+- `nav-shared.txt`: routes and places, shared by every character (bot menu: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route, a yellow line from each area's middle to the waypoint its routes end at, and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
 - `areas.txt`: areas
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete

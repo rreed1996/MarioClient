@@ -135,14 +135,11 @@ public class Navigator {
 	    ctx.note("No recorded waypoints near here; walking straight there");
 	    return(null);
 	}
-	Map<Integer, Double> goalcost = new HashMap<>();
-	for(NavGraph.Node n : nodes) {
-	    double d = lc.dist(n.loc, target);
-	    if(d <= NEAR)
-		goalcost.put(n.id, d);
-	}
+	boolean[] walled = {false};
+	Map<Integer, Double> goalcost = ends(lc, nodes, target, ctx.pf, walled);
 	if(goalcost.isEmpty()) {
-	    ctx.log("No recorded waypoints near the destination. Record a route that ends there.");
+	    ctx.log(walled[0] ? "No recorded waypoint near the destination can walk into it (fences or walls in the way). Record a leg that ends inside."
+		    : "No recorded waypoints near the destination. Record a route that ends there.");
 	    return(null);
 	}
 	/*
@@ -271,6 +268,62 @@ public class Navigator {
 	} catch(RuntimeException e) {
 	}
 	return(l.encode());
+    }
+
+    /*
+     * The waypoints a route to target may end at, with what the rest of the
+     * way costs: when the destination and the waypoints near it are loaded, the
+     * nearest (up to STARTS) the pathfinder can walk from into it, by that
+     * walk; else every waypoint within NEAR by the straight distance. walled[0]
+     * is set when some were tried and none could walk there.
+     */
+    public static Map<Integer, Double> ends(Locator lc, Collection<NavGraph.Node> nodes, Loc target, Pathfinder pf, boolean[] walled) {
+	Map<Integer, Double> ret = new HashMap<>();
+	List<NavGraph.Node> near = new ArrayList<>();
+	Map<Integer, Double> sd = new HashMap<>();
+	for(NavGraph.Node n : nodes) {
+	    double d;
+	    try {
+		d = lc.dist(n.loc, target);
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if(d <= NEAR) {
+		near.add(n);
+		sd.put(n.id, d);
+	    }
+	}
+	near.sort(Comparator.comparingDouble(n -> sd.get(n.id)));
+	Coord2d tc = null;
+	try {
+	    tc = lc.resolve(target);
+	} catch(RuntimeException e) {
+	}
+	int checked = 0;
+	if((tc != null) && (pf != null)) {
+	    for(NavGraph.Node n : near) {
+		Coord2d rc;
+		try {
+		    rc = lc.resolve(n.loc);
+		} catch(RuntimeException e) {
+		    rc = null;
+		}
+		if(rc == null)
+		    continue;
+		if(checked++ >= STARTS)
+		    break;
+		double d = pf.length(rc, tc, 3 * MCache.tilesz.x);
+		if(!Double.isInfinite(d))
+		    ret.put(n.id, d);
+	    }
+	}
+	if(checked == 0) {
+	    for(NavGraph.Node n : near)
+		ret.put(n.id, sd.get(n.id));
+	} else if(ret.isEmpty() && (walled != null)) {
+	    walled[0] = true;
+	}
+	return(ret);
     }
 
     /* Follows a route; returns the edge that failed, or null on success. */

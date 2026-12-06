@@ -8,12 +8,14 @@ import java.util.*;
  * Shows the recorded routes on the map while on (pref mc-showroutes): a pink
  * dot per waypoint (doors and stairs: a bigger one with a red rim), a thin
  * white line between waypoints joined into a route (recorded links, and pairs
- * within Navigator.JOIN). Drawn over the map view each frame from positions
- * worked out once a second.
+ * within Navigator.JOIN), and for each area a yellow line to the waypoint its
+ * routes end at, or a red cross when none is near enough. Drawn over the map
+ * view each frame from positions worked out once a second (areas: every 10 s).
  */
 public class RouteView {
     public static boolean on = Utils.getprefb("mc-showroutes", false);
     static final Color DOT = new Color(255, 105, 180), LINE = new Color(255, 255, 255, 200), RIM = new Color(220, 30, 30);
+    static final Color ALINE = new Color(255, 220, 40, 220);
     /* Only waypoints this close to the character are shown. */
     static final double RANGE = 60 * MCache.tilesz.x;
 
@@ -21,6 +23,7 @@ public class RouteView {
 	on = v;
 	Utils.setprefb("mc-showroutes", v);
 	last = 0;
+	alast = 0;
     }
 
     private static double last = 0;
@@ -67,6 +70,36 @@ public class RouteView {
 	    g.fellipse(s.round2(), Coord.of(rr, rr));
 	    g.chcolor(DOT);
 	    g.fellipse(s.round2(), Coord.of(ri, ri));
+	}
+	/* Each area's route end: a yellow line from its middle; none within reach: a red cross. */
+	g.chcolor(ALINE);
+	for(Coord3f[] l : alines) {
+	    Coord3f a = map.screenxf(l[0]), b = map.screenxf(l[1]);
+	    if((a != null) && (b != null))
+		g.line(a.round2(), b.round2(), 2);
+	}
+	g.chcolor(RIM);
+	int cr = UI.scale(7);
+	for(Coord3f c : crosses) {
+	    Coord3f s = map.screenxf(c);
+	    if(s == null)
+		continue;
+	    Coord p = s.round2();
+	    g.line(p.add(-cr, -cr), p.add(cr, cr), 3);
+	    g.line(p.add(-cr, cr), p.add(cr, -cr), 3);
+	}
+	if((now - alast > 10.0) && !working) {
+	    alast = now;
+	    working = true;
+	    BotManager mgr = BotManager.get(gui);
+	    new HackThread(() -> {
+		    try {
+			arealinks(mgr, map, gui);
+		    } catch(RuntimeException e) {
+		    } finally {
+			working = false;
+		    }
+	    }, "Route view").start();
 	}
 	g.chcolor();
     }
@@ -125,6 +158,73 @@ public class RouteView {
 	dots = ds;
 	portals = ps;
 	lines = ls;
+    }
+
+    private static double alast = 0;
+    private static volatile boolean working = false;
+    private static volatile List<Coord3f[]> alines = new ArrayList<>();
+    private static volatile List<Coord3f> crosses = new ArrayList<>();
+    private static Pathfinder vpf = null;
+
+    /*
+     * For each area near the character: the waypoint its routes end at (as the
+     * planner picks it, Navigator.ends), or a cross when none is near enough.
+     * Runs off the render thread every 10 s: it asks the pathfinder.
+     */
+    private static void arealinks(BotManager mgr, MapView map, GameUI gui) {
+	if(vpf == null)
+	    vpf = new Pathfinder(gui, BotManager.hitboxes());
+	Locator lc = mgr.lc;
+	MCache mc = map.ui.sess.glob.map;
+	Gob pl = map.player();
+	if(pl == null)
+	    return;
+	Collection<NavGraph.Node> nodes = mgr.graph.nodes();
+	List<Coord3f[]> ls = new ArrayList<>();
+	List<Coord3f> cs = new ArrayList<>();
+	for(Areas.Area a : mgr.areas.all()) {
+	    if(a.hidden)
+		continue;
+	    Coord2d c;
+	    try {
+		c = lc.resolve(a.center());
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if((c == null) || (c.dist(pl.rc) > RANGE))
+		continue;
+	    Coord3f c3;
+	    try {
+		c3 = new Coord3f((float)c.x, (float)c.y, (float)mc.getcz(c) + 1f);
+	    } catch(Loading l) {
+		continue;
+	    }
+	    Map<Integer, Double> ends = Navigator.ends(lc, nodes, a.center(), vpf, null);
+	    int best = -1;
+	    double bd = Double.MAX_VALUE;
+	    for(Map.Entry<Integer, Double> e : ends.entrySet()) {
+		if(e.getValue() < bd) {
+		    bd = e.getValue();
+		    best = e.getKey();
+		}
+	    }
+	    NavGraph.Node n = (best < 0) ? null : mgr.graph.node(best);
+	    Coord2d nc = null;
+	    try {
+		nc = (n == null) ? null : lc.resolve(n.loc);
+	    } catch(RuntimeException e) {
+	    }
+	    if(nc == null) {
+		cs.add(c3);
+		continue;
+	    }
+	    try {
+		ls.add(new Coord3f[] {c3, new Coord3f((float)nc.x, (float)nc.y, (float)mc.getcz(nc) + 1f)});
+	    } catch(Loading l) {
+	    }
+	}
+	alines = ls;
+	crosses = cs;
     }
 
     private static long key(int a, int b) {
