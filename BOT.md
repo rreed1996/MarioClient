@@ -134,7 +134,7 @@ Bulk farming for field crops. See CROPS.md for the crop groups.
 
 ### farmq
 
-Quality farming, meant to run every 2-4 hours. Harvests the ripe tiles of a quality field, stores the seeds unmerged in containers, and plants one tile from the best. Details in CROPS.md.
+Quality farming, meant to run on a schedule at the interval set in the Scheduler (commonly about 2 hours, see CROPS.md). Harvests the ripe tiles of a quality field, stores the seeds unmerged in containers, and plants one tile from the best. Details in CROPS.md.
 
 ### manage
 
