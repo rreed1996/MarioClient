@@ -64,7 +64,9 @@ public class ItemList extends Widget implements DTarget {
     static String grouptip(String entry) {
 	List<String> m = Areas.members(Areas.itempat(entry));
 	String seen = m.isEmpty() ? "none seen yet" : ((m.size() > 8) ? (String.join(", ", m.subList(0, 8)) + " and " + (m.size() - 8) + " more") : String.join(", ", m));
-	return(Areas.grouplabel(entry) + " (every item named " + Areas.itempat(entry) + "...; seen: " + seen + ")");
+	String p = Areas.itempat(entry);
+	String what = p.startsWith(Areas.PILEGROUP) ? ("every item that goes into " + p.substring(Areas.PILEGROUP.length()) + " piles") : ("every item named " + p + "...");
+	return(Areas.grouplabel(entry) + " (" + what + "; seen: " + seen + ")");
     }
 
     private static final Text.Foundry anyf = new Text.Foundry(Theme.uifont, 10, Color.BLACK).aa(true);

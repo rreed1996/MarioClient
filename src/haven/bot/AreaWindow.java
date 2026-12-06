@@ -12,7 +12,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
@@ -33,6 +33,7 @@ public class AreaWindow extends Window {
 	"Container testing: containers the container test bot (conttest) takes an item from and puts it back into, timed",
 	"Self test: the test character's fenced area; the self test bot uses the containers here (anything in it may be lost)",
 	"Logs: logs lying here are sawn into boards by the board sawing bot",
+	"Stone digging: ground the stone digging bot digs stone from (it learns which tile gives which stone)",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -390,6 +391,8 @@ public class AreaWindow extends Window {
 	    return("Stockpile testing");
 	if(s.equals("conttest"))
 	    return("Container testing");
+	if(s.equals("stonedig"))
+	    return("Stone digging");
 	if(s.equals("selftest"))
 	    return("Self test");
 	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));

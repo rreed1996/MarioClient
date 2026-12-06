@@ -62,8 +62,7 @@ public class DumpList {
     }
 
     private static boolean matches(String entry, String resname) {
-	String p = Areas.itempat(entry).toLowerCase();
-	return(!p.isEmpty() && resname.toLowerCase().contains(p));
+	return(Areas.matchpat(Areas.itempat(entry), resname));
     }
 
     /*

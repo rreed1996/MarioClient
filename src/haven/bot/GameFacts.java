@@ -60,6 +60,10 @@ public class GameFacts {
 	f("item.logend", Kind.OBJECT, "log", null, null, "How a log's name ends (larchlog, cherrylog)");
 	f("item.board", Kind.OBJECT, "/board-", null, null, "Part of every board's name; the wood comes after the dash (board-larch)");
 	obj("obj.boardpile", "gfx/terobjs/stockpile-board", "A pile of boards (every wood shares it)");
+	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
+	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");
+	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
+	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (in the belt or hands to dig)");
 	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");
 	f("menu.makeboards", Kind.MENU, "Make boards", null, null, "Right-clicking a log");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
@@ -192,9 +196,12 @@ public class GameFacts {
     }
 
     /* A comma separated fact as a list. */
+    /* Every fact key. */
+    public static List<String> keys() {return(new ArrayList<>(facts.keySet()));}
+
     public static List<String> list(String key) {
 	List<String> ret = new ArrayList<>();
-	for(String p : s(key).split(","))
+	for(String p : (facts.containsKey(key) ? s(key) : s(key, "")).split(","))
 	    if(!p.trim().isEmpty())
 		ret.add(p.trim());
 	return(ret);

@@ -12,7 +12,7 @@ import java.util.*;
  * Bots find areas by role or item, not by name. Stored as grid ID + offset.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and
@@ -250,24 +250,74 @@ public class Areas {
      * its last part. "|fromwhitebeam" remembers the item it was made from.
      */
 
+    /*
+     * Items whose names have no dash (granite, soapstone) are grouped by the
+     * pile they go into instead: "@stockpile-stone" takes every item known to
+     * go into stone piles (learned by the bots, seeded by the pilegroup facts).
+     */
+    public static final String PILEGROUP = "@";
+
+    /* Does pattern pat take the item (resource name)? "Name contains", or a pile group. */
+    public static boolean matchpat(String pat, String item) {
+	if((pat == null) || (item == null) || pat.isEmpty())
+	    return(false);
+	if(pat.startsWith(PILEGROUP))
+	    return(inpilegroup(pat.substring(PILEGROUP.length()), item));
+	return(item.toLowerCase().contains(pat.toLowerCase()));
+    }
+
+    /* Does the item go into piles named pile (e.g. stockpile-stone)? */
+    public static boolean inpilegroup(String pile, String item) {
+	String sh = item.substring(item.lastIndexOf('/') + 1).toLowerCase();
+	for(String s : GameFacts.list("pilegroup." + pile)) {
+	    if(s.trim().equalsIgnoreCase(sh))
+		return(true);
+	}
+	String pr = FullLooks.pileres(item);
+	return((pr != null) && pr.substring(pr.lastIndexOf('/') + 1).equalsIgnoreCase(pile));
+    }
+
+    /* The pile group of an item (its pile's short name), or null if not known. */
+    private static String pilegroupof(String item) {
+	String pr = FullLooks.pileres(item);
+	if(pr != null)
+	    return(pr.substring(pr.lastIndexOf('/') + 1));
+	String sh = item.substring(item.lastIndexOf('/') + 1).toLowerCase();
+	for(String k : GameFacts.keys()) {
+	    if(!k.startsWith("pilegroup."))
+		continue;
+	    for(String s : GameFacts.list(k)) {
+		if(s.trim().equalsIgnoreCase(sh))
+		    return(k.substring("pilegroup.".length()));
+	    }
+	}
+	return(null);
+    }
+
     /* The group pattern of an item pattern, or null if it has none (or is one). */
     public static String groupof(String pat) {
-	if(pat.endsWith("-"))
+	if(pat.endsWith("-") || pat.startsWith(PILEGROUP))
 	    return(null);
 	String sh = pat.substring(pat.lastIndexOf('/') + 1);
 	int d = sh.lastIndexOf('-');
-	if(d <= 0)
-	    return(null);
-	return(pat.substring(0, pat.length() - sh.length() + d + 1));
+	if(d > 0)
+	    return(pat.substring(0, pat.length() - sh.length() + d + 1));
+	String pg = pilegroupof(pat);
+	return((pg == null) ? null : (PILEGROUP + pg));
     }
 
     public static boolean isgroup(String entry) {
-	return(itempat(entry).endsWith("-"));
+	String p = itempat(entry);
+	return(p.endsWith("-") || p.startsWith(PILEGROUP));
     }
 
-    /* "Any board" for a group entry, else null. */
+    /* "Any board" or "Any stone" for a group entry, else null. */
     public static String grouplabel(String entry) {
 	String p = itempat(entry);
+	if(p.startsWith(PILEGROUP)) {
+	    String k = p.substring(PILEGROUP.length());
+	    return("Any " + (k.startsWith("stockpile-") ? k.substring("stockpile-".length()) : k));
+	}
 	if(!p.endsWith("-"))
 	    return(null);
 	String sh = p.substring(p.lastIndexOf('/') + 1);
@@ -280,7 +330,7 @@ public class Areas {
 	    return(null);
 	for(String o : opts(entry)) {
 	    if(o.startsWith("from") && (o.length() > 4))
-		return(itempat(entry) + o.substring(4));
+		return(itempat(entry).startsWith(PILEGROUP) ? o.substring(4) : (itempat(entry) + o.substring(4)));
 	}
 	return(null);
     }
@@ -299,7 +349,7 @@ public class Areas {
 	if(g == null)
 	    return(null);
 	o.removeIf(s -> s.startsWith("from"));
-	o.add("from" + p.substring(g.length()));
+	o.add("from" + (g.startsWith(PILEGROUP) ? p : p.substring(g.length())));
 	return(join(g, o));
     }
 
@@ -322,10 +372,9 @@ public class Areas {
 
     private static List<String> members0(String pat) {
 	List<String> ret = new ArrayList<>();
-	String pl = pat.toLowerCase();
 	try {
 	    for(Map.Entry<String, Map<String, Object>> e : Ledger.items().entrySet()) {
-		if(e.getKey().toLowerCase().contains(pl)) {
+		if(matchpat(pat, e.getKey())) {
 		    Object n = e.getValue().get("name");
 		    ret.add((n instanceof String) ? (String)n : e.getKey().substring(e.getKey().lastIndexOf('/') + 1));
 		}
@@ -342,10 +391,10 @@ public class Areas {
 	String from = groupfrom(entry);
 	if(from != null)
 	    return(from);
-	String pl = itempat(entry).toLowerCase();
+	String p = itempat(entry);
 	try {
 	    for(String k : Ledger.items().keySet()) {
-		if(k.toLowerCase().contains(pl))
+		if(matchpat(p, k))
 		    return(k);
 	    }
 	} catch(RuntimeException e) {
@@ -406,10 +455,9 @@ public class Areas {
 
 	/* The entry in list matching item, or null. */
 	static String entryfor(List<String> list, String item) {
-	    String il = item.toLowerCase();
 	    for(String e : list) {
 		String p = itempat(e);
-		if(!p.isEmpty() && il.contains(p.toLowerCase()))
+		if(matchpat(p, item))
 		    return(e);
 	    }
 	    return(null);

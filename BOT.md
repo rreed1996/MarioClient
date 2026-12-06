@@ -71,7 +71,7 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
    - **Roles**: Crop (with the crop name), Storage, Overflow, Dumping zone, Swill, Water source and so on.
    - **Put**: items brought here. **Take**: items fetched from here. Drop items on the panel or type names.
    - The badge on a Put item switches between containers only and containers plus stockpiles.
-   - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put add any board`).
+   - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash are grouped by the pile they go into instead: granite and soapstone become **Any stone** (stone kinds come from a game fact and are learned as bots stockpile and dig them). Items with neither have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put add any board`).
 
 Areas are shared by all characters and work out of render range. The minimap must be enabled.
 
@@ -95,6 +95,7 @@ Add `continue` to a step to go on if it fails.
 | `manage` | `quality=AREA,AREA dry=yes` |
 | `tidy` | `area=NAME dry=yes` |
 | `boards` | `count=N wood=any/NAME logs=AREA` |
+| `stone` | `count=N stone=any/NAME area=AREA` |
 | `feed` | `threshold=LITRES water=yes/no` |
 | `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
 | `gamecheck` | `open=yes/no range=40 fix=no/yes` |
@@ -166,6 +167,16 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 - In an order run it never saws more than the board storage takes: per Storage area listing boards, the free space in its piles plus new piles up to its most stockpiles and only as many as fit on its free ground, and no more than its Limit (whichever is less), one less for lag. The piles are read at the start and after each storing; when full it stops ("the board storage is full") and the order waits for the next window. Areas without either setting don't cap it.
 - Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("logs left in LogArea: 6 (4 pine, 2 larch)").
 - Order runs report what they have stored after each storing trip: the Orders tab and `!orders` show "35 (+14 this run)" while it runs.
+
+### stone
+
+Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
+
+- Needs a pickaxe in the belt or hands; one in the inventory is moved to the belt.
+- Dig: the Dig action, a click on a tile, a right-click once it has started (drops the Dig cursor, the digging goes on). At 5 free squares a click at the feet stops it and the stone is stored like `deposit`.
+- Which stone each tile gives is learned (`digtiles.txt`). `stone=granite` digs only tiles known to give granite (and tries new ones); `stone=any` digs any. A tile that gives nothing is left for the rest of the run.
+- A stone kind not known yet joins Any stone the first time it is dug.
+- Order runs: the same as boards (room left in the stone storage, no Overflow, progress after each storing, window end).
 
 ### feed
 

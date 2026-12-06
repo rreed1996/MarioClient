@@ -544,6 +544,11 @@ public class BotContext {
 
     public void rclick(Gob gob) {clickgob(gob, 3, 0);}
 
+    /* A right-click on the ground, e.g. to drop an action cursor (Dig) and keep the action going. */
+    public void rclickmap(Coord2d mc) {
+	mapmsg("click", Coord.z, mc.floor(OCache.posres), 3, 0);
+    }
+
     /*
      * Clicks a specific part of a gob, e.g. a house's door: mc is where on
      * the map the click lands; ovflag/olid/mesh say which overlay/mesh

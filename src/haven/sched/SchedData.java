@@ -307,7 +307,7 @@ public class SchedData {
 	for(Maker m : makers)
 	    if(m.item.equalsIgnoreCase(item)) return(m);
 	for(Maker m : makers)
-	    if(!m.item.isEmpty() && item.toLowerCase().contains(m.item.toLowerCase())) return(m);
+	    if(!m.item.isEmpty() && haven.bot.Areas.matchpat(m.item, item)) return(m);
 	/* A group typed without its folder ("/board-", from Discord). */
 	for(Maker m : makers)
 	    if(item.startsWith("/") && m.item.toLowerCase().endsWith(item.toLowerCase())) return(m);

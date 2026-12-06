@@ -188,6 +188,56 @@ public class EquipSets {
 	return((worn(ctx, isit) != null) ? null : ("the " + title + " didn't stay on"));
     }
 
+    /*
+     * Makes sure an item isit takes is worn or in the belt (or another worn
+     * container): one in the main inventory is moved into the belt. Returns null
+     * when it is there, else why not.
+     */
+    public static String inbelt(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
+	if(worn(ctx, isit) != null)
+	    return(null);
+	List<Inventory> inv = carried(ctx);
+	Inventory main = ctx.gui.maininv;
+	for(Inventory i : inv) {
+	    if(i == main)
+		continue;
+	    for(WItem w : ctx.items(i)) {
+		String r = resname(w);
+		if((r != null) && isit.test(r))
+		    return(null);
+	    }
+	}
+	WItem src = null;
+	for(WItem w : ctx.items(main)) {
+	    String r = resname(w);
+	    if((r != null) && isit.test(r)) {
+		src = w;
+		break;
+	    }
+	}
+	if(src == null)
+	    return("no " + title + " in the hands, belt or inventory");
+	for(Inventory i : inv) {
+	    if(i == main)
+		continue;
+	    Coord fs = ctx.freeslot(i);
+	    if(fs == null)
+		continue;
+	    if(ctx.holding())
+		ctx.putback();
+	    ctx.note("Putting the %s in the belt", title);
+	    ctx.take(src);
+	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
+		return("couldn't pick up the " + title);
+	    ctx.putheld(i, fs);
+	    if(ctx.waitfor(() -> !ctx.holding(), 3000))
+		return(null);
+	    ctx.putback();
+	    return("the belt wouldn't take the " + title);
+	}
+	return("the " + title + " is in the inventory and the belt has no free square");
+    }
+
     public static void run(BotContext ctx, Set set) {
 	GameUI gui = ctx.gui;
 	if(ctx.holding()) {

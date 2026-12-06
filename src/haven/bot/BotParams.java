@@ -109,6 +109,10 @@ public class BotParams {
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
 	    text("wood", "Wood", "any", false, "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
+	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
+	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),
+	    text("stone", "Stone", "any", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug"),
+	    area("area", "Stone digging area", "stonedig", false, "The area to dig in. Empty: the nearest area with the Stone digging role"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),

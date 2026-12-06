@@ -1603,6 +1603,9 @@ public class DiscordHub {
 		if((g != null) && Areas.grouplabel(g).equalsIgnoreCase("any " + kind))
 		    return(g);
 	    }
+	    /* Not seen yet: a pile group if the facts name one (any stone), else a name group. */
+	    if(!haven.bot.GameFacts.list("pilegroup.stockpile-" + kind).isEmpty())
+		return(Areas.PILEGROUP + "stockpile-" + kind);
 	    return("/" + kind + "-");
 	}
 	List<String> hits = new ArrayList<>();

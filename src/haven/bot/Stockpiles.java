@@ -413,7 +413,7 @@ public class Stockpiles {
 	int want = 0;
 	for(WItem w : todo) {
 	    String nm = BotContext.itemname(w);
-	    if((fg != null) ? ((nm != null) && nm.contains(fg)) : kn.equals(nm))
+	    if((fg != null) ? Areas.matchpat(fg, nm) : kn.equals(nm))
 		want++;
 	}
 	if(want < before)
@@ -548,7 +548,7 @@ public class Stockpiles {
 	int n = ctx.holding() ? 1 : 0;
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm != null) && nm.contains(g))
+	    if(Areas.matchpat(g, nm))
 		n++;
 	}
 	return(n);
@@ -559,7 +559,7 @@ public class Stockpiles {
 	Set<String> kinds = new HashSet<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm == null) || !nm.contains(g))
+	    if(!Areas.matchpat(g, nm))
 		continue;
 	    if(!what.test(w))
 		return(false);

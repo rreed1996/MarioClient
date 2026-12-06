@@ -27,7 +27,7 @@ public class ManageBot extends Bot {
 		    continue;
 		String pat = Areas.itempat(e);
 		Area tiles = ctx.arrive(a);
-		Predicate<String> isit = nm -> (nm != null) && nm.toLowerCase().contains(pat.toLowerCase());
+		Predicate<String> isit = nm -> Areas.matchpat(pat, nm);
 		Map<Long, List<double[]>> seen = new HashMap<>();
 		int have = SwillBot.stock(ctx, tiles, isit, pat, seen);
 		int extra = have - keep;
@@ -59,7 +59,7 @@ public class ManageBot extends Bot {
 		ctx.check();
 		String pat = Areas.itempat(e);
 		int keep = Areas.keep(e);
-		Predicate<String> isit = nm -> (nm != null) && nm.toLowerCase().contains(pat.toLowerCase());
+		Predicate<String> isit = nm -> Areas.matchpat(pat, nm);
 		if(Areas.KBARRELS.equals(kind)) {
 		    if(Areas.limit(e) > 0)
 			barrels += barrels(ctx, s, pat, Areas.limit(e), keep, dry);

@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone",
 	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
@@ -33,6 +33,7 @@ public class BotIcons {
 	case "bot-manage":    crate(g, 0); line(g, RED, 2.2f, 22, 26, 30, 18); line(g, RED, 2.2f, 30, 18, 30, 24); line(g, RED, 2.2f, 30, 18, 24, 18); return(true);
 	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-boards":    planks(g); return(true);
+	case "bot-stone":     rocks(g); return(true);
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
@@ -49,6 +50,18 @@ public class BotIcons {
 	case "bot-stop":      stop(g); return(true);
 	}
 	return(false);
+    }
+
+    /* A heap of grey stones. */
+    private static void rocks(Graphics2D g) {
+	Color st = new Color(150, 152, 158), dk = new Color(96, 98, 104);
+	double[][] r = {{5, 17, 11, 9}, {15, 16, 12, 10}, {9, 9, 11, 9}, {19, 8, 8, 8}};
+	for(double[] s : r) {
+	    java.awt.geom.Ellipse2D e = new java.awt.geom.Ellipse2D.Double(s[0], s[1], s[2], s[3]);
+	    shape(g, e, st);
+	    g.setColor(dk);
+	    g.draw(e);
+	}
     }
 
     /* Three planks, stacked a little apart. */

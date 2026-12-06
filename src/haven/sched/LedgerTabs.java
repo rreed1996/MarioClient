@@ -212,7 +212,7 @@ public class LedgerTabs {
 				     {"dump", "Dumping zone"}, {"swill", "Swill (trough and cisterns)"}, {"consumer", "Swill consumers"}, {"compost", "Compost"},
 				     {"water", "Water source"}, {"milk", "Milk source"}, {"excess", "Excess quality seeds"}, {"seedsort", "Bulk seed sorting"},
 				     {"bulkseed", "Normal bulk seeds/produce"}, {"qseeds", "Quality seeds"},
-				     {"filler", "Filling material"}, {"pathtest", "Pathing testing"}, {"piletest", "Stockpile testing"}, {"conttest", "Container testing"}, {"selftest", "Self test"}, {"logs", "Logs"}, {"pilecal", "Stockpile calibration zone"}, {"trough", "Trough"}};
+				     {"filler", "Filling material"}, {"pathtest", "Pathing testing"}, {"piletest", "Stockpile testing"}, {"conttest", "Container testing"}, {"selftest", "Self test"}, {"logs", "Logs"}, {"stonedig", "Stone digging"}, {"pilecal", "Stockpile calibration zone"}, {"trough", "Trough"}};
 
     public static JComponent areas(Component owner) {
 	DefaultListModel<Object> lm = new DefaultListModel<>();
