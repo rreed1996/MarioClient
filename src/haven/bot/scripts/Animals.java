@@ -57,9 +57,35 @@ public class Animals {
 	return(ret);
     }
 
-    /* Stores what the run gained, where each item goes. */
+    /* Products learned from earlier runs (items a herd job brought), in herdproducts.txt. */
+    static final String PRODUCTS = "herdproducts.txt";
+
+    static Set<String> products() {
+	Set<String> ret = new TreeSet<>(GameFacts.list("herd.products"));
+	for(String ln : Store.read(PRODUCTS)) {
+	    if(!ln.trim().isEmpty())
+		ret.add(ln.trim());
+	}
+	return(ret);
+    }
+
+    /*
+     * Stores what the run gained, and every animal product carried from earlier runs,
+     * where each item goes. What the run gained is remembered as a product.
+     */
     public static void store(BotContext ctx, Herd h) throws Exception {
 	Set<String> g = gained(ctx, h);
+	Set<String> known = products();
+	if(!known.containsAll(g)) {
+	    Set<String> learned = new TreeSet<>(Store.read(PRODUCTS));
+	    learned.addAll(g);
+	    Store.write(PRODUCTS, new ArrayList<>(learned));
+	    known.addAll(g);
+	}
+	for(String nm : counts(ctx).keySet()) {
+	    if(known.contains(nm))
+		g.add(nm);
+	}
 	if(g.isEmpty())
 	    return;
 	ctx.note("Storing %s", String.join(", ", g));

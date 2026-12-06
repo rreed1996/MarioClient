@@ -199,7 +199,7 @@ Jobs, in the order `do=all` runs them:
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
 - cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before and during each step it keeps a free 2x2 space: with none left it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
 - A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
-- Everything gained is stored where it goes at the end.
+- Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay.
 
 Herd settings can leave out milking or shearing from `do=all`, and can send carcasses to the Butcher area.
 
@@ -307,6 +307,7 @@ Under `~/.haven-bot/`:
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete
 - `gamefacts.txt`: overrides for game names and numbers
 - `herds.txt`: herd score settings
+- `herdproducts.txt`: items the herd bot has learned to store as animal products
 - `botlog.txt`: bot log
 
 ## Writing a bot
