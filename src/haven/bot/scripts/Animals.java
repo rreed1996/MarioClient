@@ -370,7 +370,12 @@ public class Animals {
 		    continue;
 		}
 		tried.add(s);
-		ctx.walker.walk(s, SPOTTOL, self, Math.min(15000, Math.max(1000, end - System.currentTimeMillis())));
+		/* The path is checked all the way: as soon as it is clear the walk stops and the target is acted on. */
+		long left = Math.min(15000, Math.max(1000, end - System.currentTimeMillis()));
+		ctx.walker.walk(s, SPOTTOL, self, left, () -> {Gob x = byid(ctx, id); return((x != null) && ctx.clearpath(x));});
+		Gob x = byid(ctx, id);
+		if((x != null) && ctx.clearpath(x))
+		    return(true);
 		ctx.waitfor(() -> !ctx.moving(), 3000);
 	    }
 	    return(false);

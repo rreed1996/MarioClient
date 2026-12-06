@@ -2,6 +2,7 @@ package haven.bot;
 
 import haven.*;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 /*
  * Follows Pathfinder paths. On getting stuck it blocks the spot, sidesteps
@@ -25,6 +26,27 @@ public class Walker {
 	this.learned = learned;
     }
 
+    /* Set while a walk may stop early, as soon as it holds (see the walk below). */
+    private BooleanSupplier until = null;
+
+    /* Walks as walk() does, but stops (ARRIVED) as soon as until holds; checked every step. */
+    public Outcome walk(Coord2d goal, double tol, Set<Long> ignore, long timeout, BooleanSupplier until) {
+	this.until = until;
+	try {
+	    return(walk(goal, tol, ignore, timeout));
+	} finally {
+	    this.until = null;
+	}
+    }
+
+    private boolean stop() {
+	try {
+	    return((until != null) && until.getAsBoolean());
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
     public Outcome walk(Coord2d goal, double tol, Set<Long> ignore, long timeout) {
 	ctx.note("Walking to %s", goal);
 	long deadline = System.currentTimeMillis() + timeout;
@@ -33,6 +55,8 @@ public class Walker {
 	int noprogress = 0;
 	while(System.currentTimeMillis() < deadline) {
 	    ctx.check();
+	    if(stop())
+		return(Outcome.ARRIVED);
 	    Coord2d me = ctx.mypos();
 	    if(me == null) {
 		ctx.sleep(200);
@@ -105,6 +129,8 @@ public class Walker {
 	    boolean started = false;
 	    while(true) {
 		ctx.sleep(100);
+		if(stop())
+		    return(Step.DONE);
 		long now = System.currentTimeMillis();
 		if(now > deadline)
 		    return(Step.DONE);
