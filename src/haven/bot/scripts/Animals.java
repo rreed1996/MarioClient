@@ -136,11 +136,27 @@ public class Animals {
 	String cap = GameFacts.s("win.roster");
 	Window w = ctx.window(cap);
 	if(w == null) {
+	    /* The game sends the whole roster first, which can take several seconds. */
 	    ctx.act(GameFacts.s("act.roster"));
-	    if(!ctx.waitfor(() -> ctx.window(cap) != null, 6000))
-		throw(new IllegalStateException("The Cattle Roster didn't open"));
+	    if(!ctx.waitfor(() -> ctx.window(cap) != null, 8000)) {
+		ctx.note("The Cattle Roster hasn't opened yet; asking again");
+		ctx.act(GameFacts.s("act.roster"));
+		if(!ctx.waitfor(() -> ctx.window(cap) != null, 20000))
+		    throw(new IllegalStateException("The Cattle Roster didn't open"));
+	    }
 	    w = ctx.window(cap);
-	    ctx.sleep(1500);	/* rows arrive after the window */
+	    /* Rows arrive after the window: wait until their count stops changing. */
+	    int last = -1;
+	    for(int i = 0; i < 20; i++) {
+		ctx.sleep(500);
+		int n;
+		synchronized(ctx.ui) {
+		    n = w.children(Widget.class).size();
+		}
+		if((n == last) && (n > 0))
+		    break;
+		last = n;
+	    }
 	}
 	return(w);
     }
