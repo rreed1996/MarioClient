@@ -755,7 +755,7 @@ public class Animals {
 	return(n);
     }
 
-    /* Room for a butchering step: Skin a free square of the biggest hide size (2x2), Collect bones 3 squares, the others 2. */
+    /* Room for a butchering step: Skin a free 2x2 space (the biggest hides), Collect bones 3 squares, the others 2. */
     static boolean room(BotContext ctx, String step, String skin, String bones) {
 	Inventory inv = ctx.maininv();
 	if(step.equals(skin))
