@@ -735,8 +735,14 @@ public class Animals {
 		c.full = true;
 		continue;
 	    }
-	    if(!ctx.reach(cg))
-		ctx.note("Couldn't walk next to the cistern at %s; right-clicking it so the game walks there", cg.rc);
+	    /* As for animals: a free spot near it with a clear line, as animals crowd round a cistern in a pen. */
+	    if(!near(ctx, c.id, System.currentTimeMillis() + CHASE, new ArrayList<>(), BotContext.radius(cg) + NEAR))
+		ctx.note("Couldn't get a clear line to the cistern at %s; right-clicking it so the game walks there", cg.rc);
+	    cg = byid(ctx, c.id);
+	    if(cg == null) {
+		c.full = true;
+		continue;
+	    }
 	    ctx.rclick(cg);
 	    if(ctx.waitfor(() -> !Barrels.filled(barrel), 8000))
 		return(true);
