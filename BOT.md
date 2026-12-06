@@ -183,6 +183,26 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 
 Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns, using the Swill area's trough. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
 
+### herd
+
+`herd kind=sheep do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep) and one for each job.
+
+Areas it uses (Bots > Areas):
+- Sheep pen: the pen. Give it Low traffic too, so other walks go around it.
+- Milking barrel: one barrel, kept empty.
+- Milk source with cisterns: set its Milk button to Sheepsmilk, or Any kind. Sheep milk goes to Sheepsmilk ones first, then Any kind ones.
+- Butcher area (only if Herd settings say to butcher there).
+
+Jobs, in the order `do=all` runs them:
+- add: memorizes every sheep and lamb in the pen that isn't in the roster yet.
+- milk: the ewes in milk (the roster's flag), each once. The Milking barrel is emptied and lifted, up to 4 ewes are milked, then it is poured into a cistern with room. Every cistern is read first; a full one is never poured into. When all are full, milking stops. The barrel goes back to its spot, emptied.
+- shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
+- cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before each step it checks for room (Skin a 1x2 space, Collect bones 3 squares, the others 2); at 1 free square it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
+- A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
+- Everything gained is stored where it goes at the end.
+
+Herd settings can leave out milking or shearing from `do=all`, and can send carcasses to the Butcher area.
+
 ### calibrate
 
 Rebuilds the learned "looks full" data, for example after a game update. Opens every pile and container in the storage areas (`quick=yes`: one per kind and look). A kind is only skipped by look once full, partly full and empty looks have each been seen.
@@ -227,6 +247,7 @@ Custom settings > Bots > Herd settings sets, for sheep and goats separately:
 - A weight for each product quality (meat, milk, wool, hide). It adds weight x quality % x starting value / 100.
 - A weight for each amount (meat, milk, wool), with a second weight above a threshold.
 - Breeding counted for males only, weights on the % alone, never cull young, or rank only.
+- For the herd bot: skip milking, skip shearing, and butcher at the Butcher area.
 - With every weight at 0 the score is the starting value alone. Saved in `herds.txt`, shared by Shared setup.
 
 ## Troubleshooting

@@ -197,6 +197,8 @@ public class Areas {
     public static final String STORAGE = "storage";
     /* Walks keep out of these areas unless they start or end in one (Pathfinder). */
     public static final String LOWTRAFFIC = "lowtraffic";
+    /* Herd bot roles, and the Milk source role (its detail: the milk kind, none = any kind). */
+    public static final String SHEEPPEN = "sheeppen", MILKBARREL = "milkbarrel", BUTCHER = "butcher", MILK = "milk";
     public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";
     public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES);
 

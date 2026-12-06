@@ -12,7 +12,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
@@ -35,6 +35,9 @@ public class AreaWindow extends Window {
 	"Logs: logs lying here are sawn into boards by the board sawing bot",
 	"Stone digging: ground the stone digging bot digs stone from (it learns which tile gives which stone)",
 	"Low traffic: walks keep out of this area unless the job starts or ends inside it. Any way around is taken, however long; only with no way around does a walk go through. For pens and other busy places",
+	"Sheep pen: the sheep the herd bot looks after (memorizing, milking, shearing, culling); give it Low traffic too so other walks go around",
+	"Milking barrel: one barrel, kept empty, that the herd bot carries to milk the animals",
+	"Butcher area: where carcasses are carried and butchered, when the herd setting says so",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -255,6 +258,19 @@ public class AreaWindow extends Window {
 				 Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take", "Stockpiles; one item, the same in Put and Take"),
 				 k -> setkind(a, k)));
 	    kb.settip("Which kind of storage this Storage area uses (bots use only that kind here)");
+	} else if(hasrole(a, Areas.MILK)) {
+	    /* A Milk source takes any kind of milk, or one kind (the herd bot pours only that there). */
+	    p.add(new Label("Milk:"), fx, y + UI.scale(3));
+	    String cur = milkkind(a);
+	    Button mb = p.add(new Button(RW - fx - UI.scale(58), cur.isEmpty() ? "Any kind" : cur, (Runnable)null), fx + UI.scale(56), y - UI.scale(2));
+	    List<String> kinds = new ArrayList<>(Collections.singletonList("Any kind"));
+	    kinds.addAll(GameFacts.list("milk.kinds"));
+	    List<String> tips = new ArrayList<>(Collections.singletonList("Any milk; kinds poured together become plain Milk"));
+	    for(String k : GameFacts.list("milk.kinds"))
+		tips.add("Only " + k);
+	    mb.action(() -> menu(mb.c.add(UI.scale(40), UI.scale(24)), UI.scale(130), kinds, tips,
+				 k -> setmilkkind(a, k.equals("Any kind") ? "" : k)));
+	    mb.settip("Which milk this Milk source holds; the herd bot pours each kind only where it belongs");
 	} else {
 	    p.add(new Label("Crop:"), fx, y + UI.scale(3));
 	    p.add(new TextEntry(RW - fx - UI.scale(52), croptype(a)) {
@@ -319,6 +335,25 @@ public class AreaWindow extends Window {
 	return("");
     }
 
+    /* A Milk source's kind ("Sheepsmilk"), or "" for any kind. */
+    static String milkkind(Areas.Area a) {
+	for(String s : a.specs) {
+	    int c = s.indexOf(':');
+	    if((c > 0) && rolename(s).equals(Areas.MILK))
+		return(s.substring(c + 1));
+	}
+	return("");
+    }
+
+    private void setmilkkind(Areas.Area a, String kind) {
+	for(int i = 0; i < a.specs.size(); i++) {
+	    if(rolename(a.specs.get(i)).equals(Areas.MILK))
+		a.specs.set(i, kind.isEmpty() ? Areas.MILK : (Areas.MILK + ":" + kind));
+	}
+	areas.save();
+	rebuild();
+    }
+
     private static String spec(String role, String type) {
 	return(((role.equals("crop") || role.equals("seed")) && !type.isEmpty()) ? (role + ":" + type) : role);
     }
@@ -356,8 +391,8 @@ public class AreaWindow extends Window {
 	if(!hasrole(a, role)) {
 	    a.specs.add(spec(role, croptype(a)));
 	    areas.save();
-	    if(role.equals(Areas.STORAGE))
-		rebuild();	/* show its Storage kind button */
+	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK))
+		rebuild();	/* show its Storage or Milk kind button */
 	}
     }
 
@@ -394,6 +429,12 @@ public class AreaWindow extends Window {
 	    return("Container testing");
 	if(s.equals("stonedig"))
 	    return("Stone digging");
+	if(s.equals("sheeppen"))
+	    return("Sheep pen");
+	if(s.equals("milkbarrel"))
+	    return("Milking barrel");
+	if(s.equals("butcher"))
+	    return("Butcher area");
 	if(s.equals("lowtraffic"))
 	    return("Low traffic");
 	if(s.equals("selftest"))

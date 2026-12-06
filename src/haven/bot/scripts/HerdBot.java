@@ -1,0 +1,49 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/*
+ * herd kind=sheep do=all|add|milk|shear|cull pen=AREA
+ * Looks after a herd in its pen: adds new animals to the roster, milks, shears,
+ * culls by the herd ranking and butchers. do=all runs every job in that order,
+ * leaving out milking or shearing when the herd settings say so.
+ */
+public class HerdBot extends Bot {
+    static final List<String> JOBS = Arrays.asList("all", "add", "milk", "shear", "cull");
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	String kind = arg(args, "kind", "sheep").toLowerCase();
+	if(!kind.equals("sheep"))
+	    throw(new IllegalArgumentException("kind= can only be sheep for now"));
+	String job = arg(args, "do", "all").toLowerCase();
+	if(!JOBS.contains(job))
+	    throw(new IllegalArgumentException("do= must be one of " + String.join(", ", JOBS)));
+	String role = kind + "pen";
+	String pn = arg(args, "pen", "");
+	Areas.Area pen = pn.isEmpty() ? ctx.role(role, null) : ctx.areas.byname(pn);
+	if(pen == null)
+	    throw(new IllegalStateException("No area named " + pn));
+	Animals.Herd h = new Animals.Herd(ctx, kind, pen);
+	ctx.log("Herd: %s in %s, %s", kind, pen.name, job.equals("all") ? "every job" : job);
+	boolean all = job.equals("all");
+	try {
+	    if(all || job.equals("add"))
+		Animals.memorize(ctx, h);
+	    if(job.equals("milk") || (all && !Herds.yes(kind, "skipmilk")))
+		Animals.milk(ctx, h);
+	    if(job.equals("shear") || (all && !Herds.yes(kind, "skipshear")))
+		Animals.shear(ctx, h);
+	    if(all || job.equals("cull"))
+		Animals.cull(ctx, h);
+	} finally {
+	    Animals.store(ctx, h);
+	}
+	String line = String.format("Herd (%s, %s): %d added to the roster, %d milked, %d shorn, %d culled, %d butchered%s",
+				    kind, pen.name, h.memorized, h.milked, h.shorn, h.culled, h.butchered,
+				    (h.skipped > 0) ? String.format("; %d skipped (couldn't be reached)", h.skipped) : "");
+	ctx.log("%s", line);
+	Notify.info("%s", line);
+    }
+}

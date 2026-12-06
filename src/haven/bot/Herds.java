@@ -43,7 +43,10 @@ public class Herds {
 	new Setting("maleonly", "Breeding counts for males only", "no", true, "Females are valued on their own quality"),
 	new Setting("rawpct", "Weights use the % alone", "no", true, "Quality weights ignore the animal's quality"),
 	new Setting("spareyoung", "Never cull young animals", "no", true, "Young ones are left until they are adults"),
-	new Setting("nocull", "Rank only, never cull", "no", true, "Scores are shown, nothing is marked to cull"));
+	new Setting("nocull", "Rank only, never cull", "no", true, "Scores are shown, nothing is marked to cull"),
+	new Setting("skipmilk", "Skip milking", "no", true, "The herd bot leaves milking out"),
+	new Setting("skipshear", "Skip shearing", "no", true, "The herd bot leaves shearing out (animals to cull are still shorn first)"),
+	new Setting("atbutcher", "Butcher at the Butcher area", "no", true, "Carry each carcass to the nearest Butcher area; else butcher it where it fell"));
 
     private static Map<String, String> vals = null;
 

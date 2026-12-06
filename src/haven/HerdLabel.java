@@ -25,8 +25,12 @@ public class HerdLabel extends Sprite implements PView.Render2D {
 	return((res != null) && res.startsWith(GameFacts.s("dir.kritter")));
     }
 
-    /* The id on the animal's roster tag, or null if it has none. */
     private Object tagid() {
+	return(tagid(gob));
+    }
+
+    /* The id on an animal's roster tag, or null if it has none (not in the roster). */
+    public static Object tagid(Gob gob) {
 	String tag = GameFacts.s("rf.tag");
 	synchronized(gob) {
 	    for(GAttrib a : gob.attr.values()) {

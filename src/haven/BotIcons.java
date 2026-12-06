@@ -10,7 +10,8 @@ public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
+	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
 
@@ -39,6 +40,11 @@ public class BotIcons {
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
 	case "bot-swill":     swill(g); return(true);
 	case "bot-feed":      swill(g); line(g, RED, 2.2f, 27, 18, 31, 12); return(true);
+	case "bot-sheep":     sheep(g); return(true);
+	case "bot-sheepadd":  sheep(g); line(g, GREEN, 2.4f, 26, 3, 26, 11); line(g, GREEN, 2.4f, 22, 7, 30, 7); return(true);
+	case "bot-sheepmilk": sheep(g); shape(g, poly(26, 2, 30, 9, 22, 9), BLUE); shape(g, new Ellipse2D.Double(22, 6, 8, 7), BLUE); return(true);
+	case "bot-sheepshear": sheep(g); shears(g); return(true);
+	case "bot-sheepcull": sheep(g); line(g, RED, 2.6f, 22, 2, 30, 10); line(g, RED, 2.6f, 30, 2, 22, 10); return(true);
 	case "bot-goto":      flag(g); return(true);
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
@@ -187,6 +193,30 @@ public class BotIcons {
 		shape(g, new Ellipse2D.Double(x - 2.2, y, 4.4, 5), WHEAT);
 	    }
 	}
+    }
+
+    /* Open shears, blades to the right, ring handles to the left. */
+    private static void shears(Graphics2D g) {
+	Color steel = new Color(176, 180, 188);
+	line(g, steel, 2.0f, 23, 7, 31, 2);
+	line(g, steel, 2.0f, 23, 7, 31, 11);
+	g.setColor(RED);
+	g.setStroke(new BasicStroke(1.8f));
+	g.draw(new Ellipse2D.Double(17, 1, 5, 5));
+	g.draw(new Ellipse2D.Double(17, 8, 5, 5));
+    }
+
+    /* A sheep side on: a woolly body of puffs, a dark head and legs. */
+    private static void sheep(Graphics2D g) {
+	Color wool = new Color(232, 230, 222), woolsh = new Color(186, 184, 176), dark = new Color(58, 54, 52);
+	line(g, dark, 2.2f, 9, 22, 9, 29);
+	line(g, dark, 2.2f, 21, 22, 21, 29);
+	double[][] puffs = {{4, 14, 9, 9}, {9, 11, 10, 10}, {15, 11, 10, 10}, {19, 14, 8, 9}, {7, 17, 18, 8}};
+	for(double[] p : puffs)
+	    shape(g, new Ellipse2D.Double(p[0], p[1], p[2], p[3]), wool);
+	g.setColor(woolsh);
+	g.draw(new Ellipse2D.Double(4, 11, 23, 14));
+	shape(g, new Ellipse2D.Double(1, 10, 7, 8), dark);
     }
 
     /* A wooden trough with swill in it, and a seed falling in. */

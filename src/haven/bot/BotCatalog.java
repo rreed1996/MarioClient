@@ -44,7 +44,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -79,6 +79,16 @@ public class BotCatalog {
 		      "bot-farmq", "farmq field=AREA seeds=AREA", null, false),
 	    new Entry("feed", "farming", "Feed swill", "Fills the feeding troughs in Swill consumer areas (200 l each) with swill from the lowest-quality cistern, carrying the Swill area trough; then compost bins, only once every trough is full and the cisterns hold more than the threshold. Right-click for its settings.",
 		      "bot-feed", "feed", null, false),
+	    new Entry("sheep", "farming", "Tend sheep", "Looks after the sheep in the Sheep pen, in order: adds new sheep and lambs to the roster, milks the ewes in milk with the Milking barrel (up to 4 a trip, poured into Sheepsmilk cisterns first, then any-kind ones, never into a full one), shears every woolly sheep, then culls what the herd ranking marks CULL (shorn first) and butchers it, storing everything where it goes. Herd settings can leave out milking or shearing. Right-click for its settings.",
+		      "bot-sheep", "herd kind=sheep do=all", null, false),
+	    new Entry("sheepadd", "farming", "Add sheep to roster", "Memorizes every sheep and lamb in the Sheep pen that isn't in the roster yet.",
+		      "bot-sheepadd", "herd kind=sheep do=add", null, false),
+	    new Entry("sheepmilk", "farming", "Milk sheep", "Milks the ewes in milk with the Milking barrel, up to 4 a trip, and pours into the milk cisterns (Sheepsmilk first, then any kind). Stops when every cistern is full; the barrel goes back empty.",
+		      "bot-sheepmilk", "herd kind=sheep do=milk", null, false),
+	    new Entry("sheepshear", "farming", "Shear sheep", "Shears every sheep in the Sheep pen that has wool, storing the wool when the inventory fills and at the end.",
+		      "bot-sheepshear", "herd kind=sheep do=shear", null, false),
+	    new Entry("sheepcull", "farming", "Cull sheep", "Slaughters the sheep the herd ranking marks CULL (shorn first), butchers them in the pen or at the Butcher area (Herd settings), stores the products and takes them off the roster.",
+		      "bot-sheepcull", "herd kind=sheep do=cull", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
 	    new Entry("goto", "travel", "Go to", "Travels to a saved place or area over the recorded routes.",
@@ -97,7 +107,7 @@ public class BotCatalog {
 		      "bot-calibrate", "calibrate reset=yes", null, false),
 	    new Entry("gamecheck", "tools", "Game check", "After a game update: checks the names, window titles, buttons, menu options and state numbers the bots rely on (the game facts list) and reports what changed, with the fix. Asks the game server about every object and crop name, then opens the nearest barrel, cistern, trough, compost bin and chicken coop and a few menus (nothing is changed). Results in #information; changes also as an alert. Right-click for its settings.",
 		      "bot-gamecheck", "gamecheck", null, false),
-	    new Entry("selftest", "tools", "Self test", "Tests the client's own features on a test character and says PASS, FAIL or SKIP for each: settings tabs, HUD pieces, the Sort button and sorting (inventory and a test container), container windows beside each other, study time on items, quick slots, an equip set, item drop protection, and the world overlays shown for you to judge. Everything taken is put back. Run it as a recorded scheduled run to review the video; report in selftest.txt and #information. Right-click for its settings.",
+	    new Entry("selftest", "tools", "Self test", "Tests the client's own features on a test character and says PASS, FAIL or SKIP for each: settings tabs, HUD pieces, the Sort button and sorting (inventory and a test container), container windows beside each other, study time on items, quick slots, an equip set, item drop protection, the world overlays shown for you to judge, and the sheep roster read and ranked. Everything taken is put back. Run it as a recorded scheduled run to review the video; report in selftest.txt and #information. Right-click for its settings.",
 		      "bot-gamecheck", "selftest", null, false),
 	    new Entry("record", "tools", "Record my actions", "Click to start, click again to stop. While on, the bot log records everything you do: clicks on objects and the map (named, with how each object looks), changes in the look of objects you clicked, menu options chosen, items taken, used or dropped, what you gain or lose in the inventory, what is on the cursor, items appearing on or vanishing from the ground near you, when the hourglass shows, starts over and goes, the game's own messages, and every window that opens. Paste Copy log afterwards to teach a bot a new job.",
 		      "bot-log", null, m -> ActionLog.toggle(m), false),

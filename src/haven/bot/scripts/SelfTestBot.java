@@ -65,6 +65,7 @@ public class SelfTestBot extends Bot {
 	test("Equip set", this::equip);
 	test("Item drop protection", this::dropguard);
 	test("World overlays", this::overlays);
+	test("Herd roster read and ranked", this::herd);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -707,6 +708,17 @@ public class SelfTestBot extends Bot {
 		    String n = BotContext.resname(g);
 		    return((n != null) && n.startsWith(res));
 		}).size());
+    }
+
+    /* The sheep rows of the Cattle Roster read and ranked (the herd scores and the herd bot use this). */
+    private String herd() {
+	List<Herds.Animal> all = Animals.ranked(ctx, "sheep");
+	if(all.isEmpty())
+	    throw(new Skip("no sheep in the roster"));
+	Map<Herds.Verdict, Integer> n = new EnumMap<>(Herds.Verdict.class);
+	for(Herds.Animal a : all)
+	    n.merge(a.verdict, 1, Integer::sum);
+	return(String.format("%d sheep read: %s", all.size(), n));
     }
 
     private String overlays() {

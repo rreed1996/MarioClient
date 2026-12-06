@@ -1,0 +1,807 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+import java.util.function.*;
+
+/*
+ * Herd steps shared by the herd bots: the roster, catching a moving animal, memorizing,
+ * shearing, milking with the Milking barrel, slaughtering and butchering.
+ * One Herd per run holds the kind, the pen and what was gained.
+ */
+public class Animals {
+    /* An animal is chased this long before it is skipped for the run. */
+    static final long CHASE = 120000;
+    /* Shearing and butchering stop at this many free squares to store. */
+    static final int KEEPFREE = 1;
+    /* Ewes tried per barrel trip: a sheep holds at most 25 l, a barrel 100 l. */
+    static final int PERTRIP = 4;
+
+    /* Results of act(). */
+    static final int STARTED = 0, NOOPTION = 1, GONE = 2, TIMEOUT = 3;
+    /* Results of watch(). */
+    static final int DONE = 0, FULL = 1, IDLE = 2;
+
+    public static class Herd {
+	public final String kind;
+	public final Areas.Area pen;
+	/* Units of each item carried at the start; more of a name than this is gained. */
+	final Map<String, Integer> start = new HashMap<>();
+	public int memorized, milked, shorn, culled, butchered, skipped;
+	public double poured;
+	public Herd(BotContext ctx, String kind, Areas.Area pen) {
+	    this.kind = kind;
+	    this.pen = pen;
+	    start.putAll(counts(ctx));
+	}
+    }
+
+    static Map<String, Integer> counts(BotContext ctx) {
+	Map<String, Integer> ret = new HashMap<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(nm != null)
+		ret.merge(nm, Math.max(1, BotContext.units(w)), Integer::sum);
+	}
+	return(ret);
+    }
+
+    /* Item names the run has gained (more carried than at the start). */
+    static Set<String> gained(BotContext ctx, Herd h) {
+	Set<String> ret = new TreeSet<>();
+	for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
+	    if(e.getValue() > h.start.getOrDefault(e.getKey(), 0))
+		ret.add(e.getKey());
+	}
+	return(ret);
+    }
+
+    /* Stores what the run gained, where each item goes. */
+    public static void store(BotContext ctx, Herd h) throws Exception {
+	Set<String> g = gained(ctx, h);
+	if(g.isEmpty())
+	    return;
+	ctx.note("Storing %s", String.join(", ", g));
+	try(Timing.Span t = Timing.begin("storing")) {
+	    Farming.store(ctx, g);
+	}
+    }
+
+    /* Objects */
+
+    static Gob byid(BotContext ctx, long id) {
+	List<Gob> g = ctx.gobs(x -> x.id == id);
+	return(g.isEmpty() ? null : g.get(0));
+    }
+
+    /* Animals of the kind in the pen (adults and young). */
+    static List<Gob> inpen(BotContext ctx, Area tiles, String kind) {
+	String dir = GameFacts.s("dir." + kind);
+	return(ctx.gobs(BotContext.inarea(tiles).and(g -> {String r = GobView.resname(g); return((r != null) && r.startsWith(dir));})));
+    }
+
+    private static String resname(Indir<Resource> r) {
+	try {
+	    return((r == null) ? "" : r.get().name);
+	} catch(Loading l) {
+	    return("");
+	}
+    }
+
+    private static Composite comp(Gob g) {
+	Drawable d = g.getattr(Drawable.class);
+	return((d instanceof Composite) ? (Composite)d : null);
+    }
+
+    /* Has the animal wool on it (a fleece body part)? */
+    static boolean fleece(Gob g) {
+	Composite c = comp(g);
+	if(c == null)
+	    return(false);
+	String f = GameFacts.s("part.fleece");
+	for(Composited.MD md : new ArrayList<>(c.comp.cmod)) {
+	    if(resname(md.mod).endsWith(f))
+		return(true);
+	}
+	return(false);
+    }
+
+    /* Is the animal dead (its pose)? */
+    static boolean dead(Gob g) {
+	Composite c = comp(g);
+	if(c == null)
+	    return(false);
+	String p = GameFacts.s("pose.dead");
+	for(ResData r : new ArrayList<>(c.seenposes)) {
+	    if(resname(r.res).endsWith(p))
+		return(true);
+	}
+	return(false);
+    }
+
+    /* The animal in the pen whose roster tag carries id, or null. */
+    static Gob byrosterid(BotContext ctx, Area tiles, String kind, Object id) {
+	for(Gob g : inpen(ctx, tiles, kind)) {
+	    if(id.equals(HerdLabel.tagid(g)))
+		return(g);
+	}
+	return(null);
+    }
+
+    /* Roster */
+
+    /* The Cattle Roster, opened if it isn't. */
+    static Window roster(BotContext ctx) {
+	String cap = GameFacts.s("win.roster");
+	Window w = ctx.window(cap);
+	if(w == null) {
+	    ctx.act(GameFacts.s("act.roster"));
+	    if(!ctx.waitfor(() -> ctx.window(cap) != null, 6000))
+		throw(new IllegalStateException("The Cattle Roster didn't open"));
+	    w = ctx.window(cap);
+	    ctx.sleep(1500);	/* rows arrive after the window */
+	}
+	return(w);
+    }
+
+    /* The kind's roster rows by animal id. */
+    static Map<Object, Widget> rows(BotContext ctx, String kind) {
+	Window w = roster(ctx);
+	Map<Object, Widget> ret = new LinkedHashMap<>();
+	synchronized(ctx.ui) {
+	    for(Widget c : w.children(Widget.class)) {
+		if(kind.equals(Herds.kindof(c))) {
+		    Herds.Animal a = Herds.read(c);
+		    if(a != null)
+			ret.put(a.id, c);
+		}
+	    }
+	}
+	return(ret);
+    }
+
+    /* The kind's animals as the roster has them, scored and given a verdict. */
+    static List<Herds.Animal> ranked(BotContext ctx, String kind) {
+	List<Herds.Animal> all = new ArrayList<>();
+	synchronized(ctx.ui) {
+	    for(Widget c : rows(ctx, kind).values()) {
+		Herds.Animal a = Herds.read(c);
+		if(a != null)
+		    all.add(a);
+	    }
+	}
+	Herds.rank(all);
+	return(all);
+    }
+
+    /* Removes an animal from the roster: its tab gets the rm message with its id. */
+    static void unroster(BotContext ctx, String kind, Object id) {
+	Widget row = rows(ctx, kind).get(id);
+	if(row == null)
+	    return;
+	String tab = GameFacts.s("roster." + kind + ".tab");
+	synchronized(ctx.ui) {
+	    for(Widget p = row.parent; p != null; p = p.parent) {
+		if(p.getClass().getSimpleName().equals(tab)) {
+		    ctx.touch();
+		    p.wdgmsg(GameFacts.s("roster.rm"), id);
+		    return;
+		}
+	    }
+	}
+    }
+
+    /* Acting on animals */
+
+    /* The flower menu's option names, or null if no menu came. */
+    static List<String> options(BotContext ctx, long timeout) {
+	if(!ctx.waitfor(() -> {FlowerMenu m = ctx.flowermenu(); return((m != null) && (m.opts != null));}, timeout))
+	    return(null);
+	List<String> ret = new ArrayList<>();
+	synchronized(ctx.ui) {
+	    FlowerMenu m = ctx.flowermenu();
+	    if((m == null) || (m.opts == null))
+		return(null);
+	    for(FlowerMenu.Petal p : m.opts)
+		ret.add(p.name);
+	}
+	return(ret);
+    }
+
+    static void closemenu(BotContext ctx) {
+	synchronized(ctx.ui) {
+	    FlowerMenu m = ctx.flowermenu();
+	    if(m != null)
+		m.wdgmsg("cl", -1);
+	}
+    }
+
+    /*
+     * Right-clicks a moving animal and picks opt, until started() holds. It keeps after
+     * the same animal for up to 2 minutes, then gives up (TIMEOUT).
+     */
+    static int act(BotContext ctx, long id, String opt, BooleanSupplier started, long wait) {
+	long end = System.currentTimeMillis() + CHASE;
+	while(System.currentTimeMillis() < end) {
+	    ctx.check();
+	    Gob g = byid(ctx, id);
+	    if(g == null)
+		return(GONE);
+	    if(!ctx.reach(g))
+		ctx.note("Couldn't walk right up to the animal at %s; right-clicking it anyway", g.rc);
+	    g = byid(ctx, id);
+	    if(g == null)
+		return(GONE);
+	    ctx.rclick(g);
+	    List<String> o = options(ctx, 2500);
+	    if(o == null)
+		continue;
+	    if(!o.contains(opt)) {
+		closemenu(ctx);
+		return(NOOPTION);
+	    }
+	    ctx.choose(opt, 1000);
+	    if(ctx.waitfor(started, wait))
+		return(STARTED);
+	    ctx.note("\"%s\" on the animal at %s didn't start; trying again", opt, g.rc);
+	}
+	return(TIMEOUT);
+    }
+
+    /*
+     * Waits while a timed step runs (shearing, butchering): DONE once done() holds,
+     * FULL when free squares fall to KEEPFREE (the step is stopped with a click at the
+     * feet), IDLE when nothing has happened for 6 s.
+     */
+    static int watch(BotContext ctx, BooleanSupplier done, long max) {
+	long start = System.currentTimeMillis(), last = start;
+	while(System.currentTimeMillis() - start < max) {
+	    ctx.check();
+	    if(done.getAsBoolean())
+		return(DONE);
+	    if(ctx.freeslots(ctx.maininv()) <= KEEPFREE) {
+		ctx.stopaction();
+		ctx.sleep(1000);
+		return(done.getAsBoolean() ? DONE : FULL);
+	    }
+	    if(ctx.busy())
+		last = System.currentTimeMillis();
+	    else if(System.currentTimeMillis() - last > 6000)
+		return(done.getAsBoolean() ? DONE : IDLE);
+	    ctx.sleep(200);
+	}
+	return(IDLE);
+    }
+
+    static void skipped(BotContext ctx, Herd h, String what, Gob g) {
+	h.skipped++;
+	String s = String.format("%s: couldn't get to the animal at %s for 2 minutes; skipped it for this run (%s)",
+				 h.pen.name, (g == null) ? "?" : g.rc, what);
+	ctx.log("%s", s);
+	Notify.info("%s", s);
+    }
+
+    /* Memorizing */
+
+    /* Adds every animal of the kind in the pen that isn't in the roster (it has no roster tag). */
+    public static void memorize(BotContext ctx, Herd h) {
+	try(Timing.Span t = Timing.begin("memorizing animals")) {
+	    Area tiles = ctx.arrive(h.pen);
+	    Set<Long> tried = new HashSet<>();
+	    while(true) {
+		ctx.check();
+		Gob g = ctx.nearest(inpen(ctx, tiles, h.kind).stream()
+				    .filter(x -> !tried.contains(x.id) && (HerdLabel.tagid(x) == null) && !dead(x)).collect(java.util.stream.Collectors.toList()));
+		if(g == null)
+		    break;
+		tried.add(g.id);
+		long id = g.id;
+		int r = act(ctx, id, GameFacts.s("menu.memorize"), () -> {Gob x = byid(ctx, id); return((x != null) && (HerdLabel.tagid(x) != null));}, 8000);
+		if(r == STARTED) {
+		    h.memorized++;
+		    ctx.note("Memorized the animal at %s", g.rc);
+		} else if(r == TIMEOUT) {
+		    skipped(ctx, h, "memorizing", g);
+		} else if(r == NOOPTION) {
+		    ctx.log("%s: the animal at %s offers no Memorize", h.pen.name, g.rc);
+		}
+	    }
+	}
+    }
+
+    /* Shearing */
+
+    /* Shears one animal; stores and comes back when the inventory fills. True if it is shorn. */
+    static boolean shearone(BotContext ctx, Herd h, long id) throws Exception {
+	for(int tries = 0; tries < 6; tries++) {
+	    ctx.check();
+	    if(ctx.freeslots(ctx.maininv()) < 2) {
+		store(ctx, h);
+		ctx.arrive(h.pen);
+		if(ctx.freeslots(ctx.maininv()) < 2)
+		    throw(new IllegalStateException("No room in the inventory for wool, even after storing"));
+	    }
+	    Gob g0 = byid(ctx, id);
+	    if(g0 == null)
+		return(false);
+	    if(!fleece(g0))
+		return(true);
+	    int r = act(ctx, id, GameFacts.s("menu.shear"), () -> {Gob x = byid(ctx, id); return((ctx.gui.prog != null) || (x == null) || !fleece(x));}, 8000);
+	    if(r == TIMEOUT) {
+		skipped(ctx, h, "shearing", g0);
+		return(false);
+	    }
+	    if(r != STARTED)
+		return(false);
+	    int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !fleece(x));}, 180000);
+	    if(w == DONE)
+		return(true);
+	    if(w == FULL)
+		store(ctx, h);
+	}
+	return(false);
+    }
+
+    /* Shears every animal of the kind in the pen that has wool. */
+    public static void shear(BotContext ctx, Herd h) throws Exception {
+	try(Timing.Span t = Timing.begin("shearing")) {
+	    Set<Long> tried = new HashSet<>();
+	    while(true) {
+		ctx.check();
+		Area tiles = ctx.arrive(h.pen);
+		Gob g = ctx.nearest(inpen(ctx, tiles, h.kind).stream()
+				    .filter(x -> !tried.contains(x.id) && fleece(x) && !dead(x)).collect(java.util.stream.Collectors.toList()));
+		if(g == null)
+		    break;
+		tried.add(g.id);
+		if(shearone(ctx, h, g.id))
+		    h.shorn++;
+	    }
+	}
+    }
+
+    /* Milking */
+
+    static class Cis {
+	final Areas.Area area;
+	final long id;
+	boolean full;
+	Cis(Areas.Area area, long id, boolean full) {this.area = area; this.id = id; this.full = full;}
+    }
+
+    /*
+     * The cisterns the kind's milk may go to: Milk sources set to that kind first, then
+     * those taking any kind. Each is read once; one holding another kind is passed over
+     * in a kind area.
+     */
+    static List<Cis> cisterns(BotContext ctx, String milk) {
+	List<Areas.Area> mine = new ArrayList<>(), any = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(Areas.MILK, milk))
+		mine.add(a);
+	    else if(a.has(Areas.MILK, null) && !kinded(a))
+		any.add(a);
+	}
+	List<Cis> ret = new ArrayList<>();
+	for(List<Areas.Area> l : Arrays.asList(mine, any)) {
+	    for(Areas.Area a : l) {
+		Area tiles = ctx.arrive(a);
+		for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Swill.CISTERN)))) {
+		    ctx.check();
+		    Window w = Swill.openwnd(ctx, c, Swill.CISTERNWND);
+		    if(w == null) {
+			ctx.log("Milk: the cistern at %s in %s didn't open; passed over", c.rc, a.name);
+			continue;
+		    }
+		    List<String> tx = ctx.texts(w);
+		    double lt = Swill.readcistern(tx)[0];
+		    ctx.closewindow(w);
+		    ctx.sleep(300);
+		    boolean other = false;
+		    for(String k : GameFacts.list("milk.kinds")) {
+			for(String s : tx) {
+			    if(!k.equals(milk) && s.contains(k))
+				other = true;
+			}
+		    }
+		    if(other && (lt > 0.5) && kinded(a)) {
+			ctx.log("Milk: the cistern at %s in %s holds another kind of milk; passed over", c.rc, a.name);
+			continue;
+		    }
+		    boolean full = lt >= Swill.CISTERNFULL - 0.5;
+		    ctx.note("Milk cistern at %s in %s: %.0f l%s", c.rc, a.name, lt, full ? " (full)" : "");
+		    ret.add(new Cis(a, c.id, full));
+		}
+	    }
+	}
+	return(ret);
+    }
+
+    /* Is a Milk source set to one kind? */
+    static boolean kinded(Areas.Area a) {
+	for(String s : a.specs) {
+	    if(s.toLowerCase().startsWith(Areas.MILK + ":"))
+		return(true);
+	}
+	return(false);
+    }
+
+    static boolean anyroom(List<Cis> cs) {
+	for(Cis c : cs) {
+	    if(!c.full)
+		return(true);
+	}
+	return(false);
+    }
+
+    /* Pours the carried barrel into cisterns with room until it is empty. False when all are full. */
+    static boolean pour(BotContext ctx, Gob barrel, List<Cis> cs) {
+	for(Cis c : cs) {
+	    if(c.full)
+		continue;
+	    ctx.check();
+	    ctx.arrive(c.area);
+	    Gob cg = byid(ctx, c.id);
+	    if(cg == null) {
+		c.full = true;
+		continue;
+	    }
+	    if(!ctx.reach(cg))
+		ctx.note("Couldn't walk next to the cistern at %s; right-clicking it so the game walks there", cg.rc);
+	    ctx.rclick(cg);
+	    if(ctx.waitfor(() -> !Barrels.filled(barrel), 8000))
+		return(true);
+	    /* The barrel still shows milk: that cistern is full. */
+	    c.full = true;
+	    ctx.note("The cistern at %s took no more; it is full", cg.rc);
+	}
+	return(!Barrels.filled(barrel));
+    }
+
+    /*
+     * Milks the kind's animals in milk (the roster's lactate flag), each once, with the
+     * Milking barrel: up to 4 per trip, then pours into the cisterns. Stops when every
+     * cistern is full. The barrel goes back empty to its spot.
+     */
+    public static void milk(BotContext ctx, Herd h) throws Exception {
+	try(Timing.Span t = Timing.begin("milking")) {
+	    milk0(ctx, h);
+	}
+    }
+
+    private static void milk0(BotContext ctx, Herd h) throws Exception {
+	String milk = GameFacts.s("milk." + h.kind);
+	Areas.Area ba = ctx.areas.spec(ctx.lc, Areas.MILKBARREL, null);
+	if(ba == null) {
+	    ctx.log("Milk: no Milking barrel area (Bots > Areas); no milking");
+	    return;
+	}
+	/* Which animals are in milk. */
+	List<Object> want = new ArrayList<>();
+	for(Herds.Animal a : ranked(ctx, h.kind)) {
+	    if(!a.male && !a.young && !a.dead && a.lactate)
+		want.add(a.id);
+	}
+	if(want.isEmpty()) {
+	    ctx.log("Milk: no %s in milk in the roster", h.kind);
+	    return;
+	}
+	List<Cis> cs = cisterns(ctx, milk);
+	if(cs.isEmpty()) {
+	    ctx.log("Milk: no Milk source area with cisterns for %s (one set to %s, or to any kind); no milking", milk, milk);
+	    return;
+	}
+	if(!anyroom(cs)) {
+	    ctx.log("Milk: every cistern for %s is full; no milking", milk);
+	    return;
+	}
+	Area bt = ctx.arrive(ba);
+	Gob barrel = ctx.nearest(Barrels.inarea(ctx, bt));
+	if(barrel == null) {
+	    ctx.log("Milk: no barrel in the Milking barrel area %s; no milking", ba.name);
+	    return;
+	}
+	long bid = barrel.id;
+	Coord2d bpos = barrel.rc;
+	double bang = barrel.a;
+	String bwnd = GameFacts.s("win.barrel");
+	if(Barrels.filled(barrel)) {
+	    ctx.log("Milk: emptying the Milking barrel first (it holds %s)", Barrels.contents(barrel));
+	    if(!Swill.emptywindow(ctx, barrel, bwnd) || !ctx.waitfor(() -> !Barrels.filled(barrel), 10000))
+		throw(new IllegalStateException("Couldn't empty the Milking barrel in " + ba.name));
+	}
+	if(!Swill.lift(ctx, barrel))
+	    throw(new IllegalStateException("Couldn't lift the Milking barrel"));
+	Set<Object> done = new HashSet<>();
+	boolean roomleft = true;
+	try {
+	    while(roomleft && (done.size() < want.size())) {
+		ctx.check();
+		int tried = 0;
+		while((tried < PERTRIP) && (done.size() < want.size())) {
+		    ctx.check();
+		    Area tiles = ctx.arrive(h.pen);
+		    Gob b = byid(ctx, bid);
+		    if((b == null) || !BotContext.carried(b))
+			throw(new IllegalStateException("The Milking barrel is no longer carried"));
+		    /* The nearest animal in milk not milked yet. */
+		    Gob g = null;
+		    Object gid = null;
+		    Coord2d me = ctx.mypos();
+		    for(Object id : want) {
+			if(done.contains(id))
+			    continue;
+			Gob x = byrosterid(ctx, tiles, h.kind, id);
+			if(x == null)
+			    continue;
+			if((g == null) || ((me != null) && (x.rc.dist(me) < g.rc.dist(me)))) {
+			    g = x;
+			    gid = id;
+			}
+		    }
+		    if(g == null) {
+			/* The rest aren't in the pen (or not loaded). */
+			for(Object id : want)
+			    done.add(id);
+			break;
+		    }
+		    done.add(gid);
+		    tried++;
+		    if(milkone(ctx, h, b, g.id))
+			h.milked++;
+		}
+		Gob b = byid(ctx, bid);
+		if((b == null) || !Barrels.filled(b))
+		    continue;	/* nothing to pour */
+		if(!pour(ctx, b, cs)) {
+		    ctx.log("Milk: every cistern for %s is full now; milking stops", milk);
+		    roomleft = false;
+		}
+	    }
+	} finally {
+	    /* Back to its spot, and emptied so nothing mixes into the next run. */
+	    ctx.arrive(ba);
+	    Gob b = byid(ctx, bid);
+	    if((b != null) && BotContext.carried(b)) {
+		if(!Swill.putdown(ctx, b, bpos, bang))
+		    ctx.log("Milk: couldn't put the Milking barrel back where it stood");
+	    }
+	    Gob b2 = byid(ctx, bid);
+	    if((b2 != null) && !BotContext.carried(b2) && Barrels.filled(b2)) {
+		ctx.log("Milk: emptying what is left in the Milking barrel");
+		Swill.emptywindow(ctx, b2, bwnd);
+	    }
+	}
+    }
+
+    /*
+     * One animal milked with the carried barrel: the right-click walks up and milks on
+     * touch. With an empty barrel a dry animal shows as no milk once next to it.
+     */
+    static boolean milkone(BotContext ctx, Herd h, Gob barrel, long id) {
+	boolean had = Barrels.filled(barrel);
+	long end = System.currentTimeMillis() + CHASE;
+	while(System.currentTimeMillis() < end) {
+	    ctx.check();
+	    Gob g = byid(ctx, id);
+	    if(g == null)
+		return(false);
+	    if(!ctx.reach(g))
+		ctx.note("Couldn't walk right up to the animal at %s; right-clicking it anyway", g.rc);
+	    g = byid(ctx, id);
+	    if(g == null)
+		return(false);
+	    ctx.rclick(g);
+	    if(!had && ctx.waitfor(() -> Barrels.filled(barrel), 4000))
+		return(true);
+	    ctx.waitidle(5000);
+	    Gob x = byid(ctx, id);
+	    Coord2d me = ctx.mypos();
+	    if((x == null) || (me == null))
+		return(false);
+	    /* Next to it: it gave what it had (with milk already in the barrel this can't be told). */
+	    if(me.dist(x.rc) <= BotContext.radius(x) + 1.5 * MCache.tilesz.x)
+		return(had);
+	}
+	skipped(ctx, h, "milking", byid(ctx, id));
+	return(false);
+    }
+
+    /* Culling and butchering */
+
+    /* A free spot in the Butcher area to put a carcass down. */
+    static Coord2d butcherspot(BotContext ctx, Area tiles) {
+	List<Gob> there = ctx.gobs(BotContext.inarea(tiles));
+	Coord2d best = null;
+	double bestd = -1;
+	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
+	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
+		Coord2d c = BotContext.tilecenter(Coord.of(x, y));
+		double d = Double.MAX_VALUE;
+		for(Gob g : there)
+		    d = Math.min(d, g.rc.dist(c));
+		if(d > bestd) {
+		    bestd = d;
+		    best = c;
+		}
+	    }
+	}
+	return(best);
+    }
+
+    /*
+     * Butchers a carcass: each step the menu offers, in order. Room is checked first
+     * (Skin a 1x2 space, Collect bones 3 squares, the others 2); at 1 free square a step
+     * is stopped, the products stored, and the same step chosen again, carrying on.
+     * A step is done when the carcass changes. True when it is gone.
+     */
+    static boolean butcher(BotContext ctx, Herd h, long id, Areas.Area at) throws Exception {
+	List<String> order = GameFacts.list("menu.butcher");
+	String skin = order.get(0), bones = order.get(order.size() - 1);
+	int fails = 0;
+	try(Timing.Span t = Timing.begin("butchering")) {
+	    for(int round = 0; round < 40; round++) {
+		ctx.check();
+		ctx.arrive(at);
+		Gob c = byid(ctx, id);
+		if(c == null)
+		    return(true);
+		String before = BotContext.looks(c);
+		if(!ctx.reach(c))
+		    ctx.note("Couldn't walk next to the carcass at %s; right-clicking it anyway", c.rc);
+		ctx.rclick(c);
+		List<String> o = options(ctx, 3000);
+		if(o == null) {
+		    if(++fails >= 3)
+			break;
+		    continue;
+		}
+		String step = null;
+		for(String s : order) {
+		    if(o.contains(s)) {
+			step = s;
+			break;
+		    }
+		}
+		if(step == null) {
+		    closemenu(ctx);
+		    ctx.log("%s: the carcass at %s offers no butchering step (%s)", h.pen.name, c.rc, String.join(", ", o));
+		    return(false);
+		}
+		if(!room(ctx, step, skin, bones)) {
+		    closemenu(ctx);
+		    store(ctx, h);
+		    if(!room(ctx, step, skin, bones))
+			throw(new IllegalStateException("No room in the inventory to butcher, even after storing"));
+		    continue;
+		}
+		ctx.choose(step, 1000);
+		if(step.equals(bones)) {
+		    ctx.waitfor(() -> byid(ctx, id) == null, 8000);
+		    continue;
+		}
+		/* Clean leaves the carcass looking the same: progress is then what came. */
+		int units = total(ctx);
+		ctx.waitfor(() -> (ctx.gui.prog != null), 4000);
+		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, 300000);
+		if(w == FULL) {
+		    store(ctx, h);
+		} else if((w == IDLE) && (total(ctx) > units)) {
+		    fails = 0;
+		} else if(w == IDLE) {
+		    if(++fails >= 2) {
+			ctx.log("%s: \"%s\" on the carcass at %s gave nothing twice; left it", h.pen.name, step, c.rc);
+			Notify.info("%s: a carcass at %s couldn't be butchered (%s gave nothing); it was left", h.pen.name, c.rc, step);
+			return(false);
+		    }
+		} else {
+		    fails = 0;
+		}
+	    }
+	}
+	return(byid(ctx, id) == null);
+    }
+
+    /* Every unit carried, to see whether a step brought anything. */
+    static int total(BotContext ctx) {
+	int n = 0;
+	for(int v : counts(ctx).values())
+	    n += v;
+	return(n);
+    }
+
+    /* Room for a butchering step: Skin a 1x2 space, Collect bones 3 squares, the others 2. */
+    static boolean room(BotContext ctx, String step, String skin, String bones) {
+	Inventory inv = ctx.maininv();
+	if(step.equals(skin))
+	    return(ctx.fitcount(inv, Coord.of(1, 2)) >= 1);
+	return(ctx.freeslots(inv) >= (step.equals(bones) ? 3 : 2));
+    }
+
+    /* Carries a carcass to the nearest Butcher area and puts it down there. Its id stays. */
+    static Areas.Area tobutcher(BotContext ctx, Herd h, long id) {
+	Areas.Area ba = ctx.areas.spec(ctx.lc, Areas.BUTCHER, null);
+	if(ba == null) {
+	    ctx.log("Cull: no Butcher area (Bots > Areas); butchering where it fell");
+	    return(h.pen);
+	}
+	Gob c = byid(ctx, id);
+	if((c == null) || !Swill.lift(ctx, c)) {
+	    ctx.log("Cull: couldn't lift the carcass; butchering where it fell");
+	    return(h.pen);
+	}
+	Area bt = ctx.arrive(ba);
+	Coord2d spot = butcherspot(ctx, bt);
+	Gob c2 = byid(ctx, id);
+	if((spot == null) || (c2 == null) || !Swill.putdown(ctx, c2, spot, 0))
+	    throw(new IllegalStateException("Couldn't put the carcass down in the Butcher area " + ba.name));
+	return(ba);
+    }
+
+    /* Butchers a dead animal (carried to the Butcher area if set) and takes it off the roster. */
+    static void finish(BotContext ctx, Herd h, long gid, Object rid) throws Exception {
+	Areas.Area at = Herds.yes(h.kind, "atbutcher") ? tobutcher(ctx, h, gid) : h.pen;
+	if(butcher(ctx, h, gid, at)) {
+	    h.butchered++;
+	    unroster(ctx, h.kind, rid);
+	}
+    }
+
+    /*
+     * Slaughters every animal the herd ranking marks CULL (shorn first, as skinning loses
+     * the wool), butchers it, and takes it off the roster. Animals already dead in the pen
+     * are butchered too.
+     */
+    public static void cull(BotContext ctx, Herd h) throws Exception {
+	List<Herds.Animal> all = ranked(ctx, h.kind);
+	List<Object> cull = new ArrayList<>(), dead = new ArrayList<>();
+	for(Herds.Animal a : all) {
+	    if(a.dead)
+		dead.add(a.id);
+	    else if(a.verdict == Herds.Verdict.CULL)
+		cull.add(a.id);
+	}
+	for(Object rid : dead) {
+	    ctx.check();
+	    Area tiles = ctx.arrive(h.pen);
+	    Gob g = byrosterid(ctx, tiles, h.kind, rid);
+	    if(g != null)
+		finish(ctx, h, g.id, rid);
+	}
+	if(cull.isEmpty()) {
+	    ctx.log("Cull: no %s to cull", h.kind);
+	    return;
+	}
+	ctx.log("Cull: %d %s to cull", cull.size(), h.kind);
+	for(Object rid : cull) {
+	    ctx.check();
+	    Area tiles = ctx.arrive(h.pen);
+	    Gob g = byrosterid(ctx, tiles, h.kind, rid);
+	    if(g == null) {
+		ctx.log("Cull: an animal to cull isn't in %s; passed over", h.pen.name);
+		continue;
+	    }
+	    long gid = g.id;
+	    if(fleece(g) && shearone(ctx, h, gid))
+		h.shorn++;
+	    int r;
+	    try(Timing.Span t = Timing.begin("slaughtering")) {
+		r = act(ctx, gid, GameFacts.s("menu.slaughter"), () -> {Gob x = byid(ctx, gid); return((ctx.gui.prog != null) || (x == null) || dead(x));}, 8000);
+		if(r == STARTED)
+		    ctx.waitfor(() -> {Gob x = byid(ctx, gid); return((x == null) || dead(x));}, 60000);
+	    }
+	    Gob x = byid(ctx, gid);
+	    if(r == TIMEOUT) {
+		skipped(ctx, h, "culling", g);
+		continue;
+	    }
+	    if((x == null) || !dead(x)) {
+		ctx.log("Cull: the animal at %s didn't die (%s); passed over", g.rc, (r == NOOPTION) ? "no Slaughter in its menu" : "no change");
+		continue;
+	    }
+	    h.culled++;
+	    finish(ctx, h, gid, rid);
+	}
+    }
+}

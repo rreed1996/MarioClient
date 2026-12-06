@@ -144,6 +144,19 @@ public class GameFacts {
 	f("rf.colx", Kind.ROSTER, "x", null, "win.roster", "A column's left edge");
 	f("rf.colw", Kind.ROSTER, "w", null, "win.roster", "A column's width");
 	f("rf.tag", Kind.ROSTER, "CattleId", null, null, "The tag on a tamed animal that links it to its roster row");
+	/* Sheep (herd bots). */
+	f("dir.sheep", Kind.FOLDER, "gfx/kritter/sheep/", "gfx/kritter/sheep/lamb", null, "Sheep and lambs: a name in this folder");
+	f("part.fleece", Kind.OBJECT, "-fleece", null, null, "An animal body part ending in this is its wool (ewe-fleece); gone once shorn");
+	f("pose.dead", Kind.OBJECT, "/knock", null, null, "An animal pose ending in this means it is dead (sheep: knock)");
+	f("act.roster", Kind.ACTION, "croster", null, null, "Opens the Cattle Roster");
+	f("roster.sheep.tab", Kind.ROSTER, "SheepRoster", null, "win.roster", "The sheep tab of the roster");
+	f("roster.rm", Kind.ROSTER, "rm", null, "win.roster", "Message to a roster tab removing an animal by its id");
+	f("menu.memorize", Kind.MENU, "Memorize", null, null, "Right-clicking a tamed animal not in the roster");
+	f("menu.slaughter", Kind.MENU, "Slaughter", null, null, "Right-clicking a tamed animal");
+	f("menu.shear", Kind.MENU, "Shear wool", null, null, "Right-clicking a sheep with wool");
+	f("menu.butcher", Kind.MENU, "Skin,Clean,Butcher,Collect bones", null, null, "Butchering a carcass, in this order; the menu shows the next ones left");
+	f("milk.sheep", Kind.INFO, "Sheepsmilk", null, null, "Sheep milk in a cistern or barrel window");
+	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }
 
     /* Values */
