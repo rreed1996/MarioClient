@@ -5,18 +5,20 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * herd kind=sheep do=all|add|milk|shear|cull pen=AREA
+ * herd kind=sheep|goat do=all|add|milk|shear|cull pen=AREA
  * Looks after a herd in its pen: adds new animals to the roster, milks, shears,
  * culls by the herd ranking and butchers. do=all runs every job in that order,
  * leaving out milking or shearing when the herd settings say so.
  */
 public class HerdBot extends Bot {
     static final List<String> JOBS = Arrays.asList("all", "add", "milk", "shear", "cull");
+    /* Kinds the herd jobs have been taught (game facts seen for them). */
+    static final List<String> KINDS = Arrays.asList("sheep", "goat");
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String kind = arg(args, "kind", "sheep").toLowerCase();
-	if(!kind.equals("sheep"))
-	    throw(new IllegalArgumentException("kind= can only be sheep for now"));
+	if(!KINDS.contains(kind))
+	    throw(new IllegalArgumentException("kind= must be one of " + String.join(", ", KINDS)));
 	String job = arg(args, "do", "all").toLowerCase();
 	if(!JOBS.contains(job))
 	    throw(new IllegalArgumentException("do= must be one of " + String.join(", ", JOBS)));

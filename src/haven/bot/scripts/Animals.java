@@ -657,9 +657,27 @@ public class Animals {
 	}
     }
 
+    /* The area with role spec nearest the pen (one Milking barrel can serve several pens). */
+    static Areas.Area nearpen(BotContext ctx, Herd h, String spec) {
+	Coord2d pc = ctx.lc.resolve(h.pen.center());
+	Areas.Area best = null;
+	double bd = Double.MAX_VALUE;
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(!a.has(spec, null))
+		continue;
+	    Coord2d c = (pc == null) ? null : ctx.lc.resolve(a.center());
+	    double d = (c == null) ? (Double.MAX_VALUE / 2) : c.dist(pc);
+	    if((best == null) || (d < bd)) {
+		best = a;
+		bd = d;
+	    }
+	}
+	return((best == null) ? null : (pc == null) ? ctx.areas.spec(ctx.lc, spec, null) : best);
+    }
+
     private static void milk0(BotContext ctx, Herd h) throws Exception {
 	String milk = GameFacts.s("milk." + h.kind);
-	Areas.Area ba = ctx.areas.spec(ctx.lc, Areas.MILKBARREL, null);
+	Areas.Area ba = nearpen(ctx, h, Areas.MILKBARREL);
 	if(ba == null) {
 	    ctx.log("Milk: no Milking barrel area (Bots > Areas); no milking");
 	    return;

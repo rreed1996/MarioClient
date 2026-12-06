@@ -12,7 +12,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
@@ -38,6 +38,7 @@ public class AreaWindow extends Window {
 	"Sheep pen: the sheep the herd bot looks after (memorizing, milking, shearing, culling); give it Low traffic too so other walks go around",
 	"Milking barrel: one barrel, kept empty, that the herd bot carries to milk the animals",
 	"Butcher area: where carcasses are carried and butchered, when the herd setting says so",
+	"Goat pen: the goats the herd bot looks after (memorizing, milking, shearing, culling); give it Low traffic too so other walks go around",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -431,6 +432,8 @@ public class AreaWindow extends Window {
 	    return("Stone digging");
 	if(s.equals("sheeppen"))
 	    return("Sheep pen");
+	if(s.equals("goatpen"))
+	    return("Goat pen");
 	if(s.equals("milkbarrel"))
 	    return("Milking barrel");
 	if(s.equals("butcher"))

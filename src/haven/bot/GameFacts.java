@@ -159,11 +159,15 @@ public class GameFacts {
 	f("rf.colx", Kind.ROSTER, "x", null, "win.roster", "A column's left edge");
 	f("rf.colw", Kind.ROSTER, "w", null, "win.roster", "A column's width");
 	f("rf.tag", Kind.ROSTER, "CattleId", null, null, "The tag on a tamed animal that links it to its roster row");
-	/* Sheep (herd bots). */
+	/* Sheep and goats (herd bots). */
 	f("dir.footsteps", Kind.FOLDER, "sfx/tiles/", null, null, "Footstep sounds (left out of the action recording)");
 	f("dir.sheep", Kind.FOLDER, "gfx/kritter/sheep/", "gfx/kritter/sheep/lamb", null, "Sheep and lambs: a name in this folder");
+	f("dir.goat", Kind.FOLDER, "gfx/kritter/goat/", "gfx/kritter/goat/kid", null, "Goats and kids: a name in this folder");
+	obj("obj.nanny", "gfx/kritter/goat/nanny", "A nanny goat");
+	obj("obj.billy", "gfx/kritter/goat/billy", "A billy goat");
+	f("roster.goat.tab", Kind.ROSTER, "GoatRoster", null, "win.roster", "The goat tab of the roster");
 	f("part.fleece", Kind.OBJECT, "-fleece", null, null, "An animal body part ending in this is its wool (ewe-fleece); gone once shorn");
-	f("pose.dead", Kind.OBJECT, "/knock", null, null, "An animal pose ending in this means it is dead (sheep: knock)");
+	f("pose.dead", Kind.OBJECT, "/knock", null, null, "An animal pose ending in this means it is dead (sheep and goats: knock)");
 	f("act.roster", Kind.ACTION, "croster", null, null, "Opens the Cattle Roster");
 	f("roster.sheep.tab", Kind.ROSTER, "SheepRoster", null, "win.roster", "The sheep tab of the roster");
 	f("roster.rm", Kind.ROSTER, "rm", null, "win.roster", "Message to a roster tab removing an animal by its id");
@@ -177,8 +181,9 @@ public class GameFacts {
 	f("herd.defnames", Kind.INFO, "Dolly,Heiðrun,Tanngrisnir,Bessie,Babe,Clover,Boxer", null, null, "Names the game gives newborns (sheep, goats, cattle, pigs, horses); never used to find a parent");
 	f("sfx.liquid", Kind.OBJECT, "sfx/fx/water", null, null, "Sound of liquid going in or out: milking into a barrel, pouring a barrel into a cistern; none from a dry animal");
 	f("num.hidesize", Kind.NUMBER, "2", null, null, "Squares each way a hide can take (some are 2x2); skinning needs that much room");
-	f("herd.products", Kind.OBJECT, "gfx/invobjs/sheephide-blood,gfx/invobjs/intestines,gfx/invobjs/entrails,gfx/invobjs/brain-tiny,gfx/invobjs/meat,gfx/invobjs/bone,gfx/invobjs/foetus,gfx/invobjs/suckmaw,gfx/invobjs/wool-sheep", null, null, "Items the herd bot stores as animal products, also from earlier runs; more are learned in herdproducts.txt");
+	f("herd.products", Kind.OBJECT, "gfx/invobjs/sheephide-blood,gfx/invobjs/intestines,gfx/invobjs/entrails,gfx/invobjs/brain-tiny,gfx/invobjs/meat,gfx/invobjs/bone,gfx/invobjs/foetus,gfx/invobjs/suckmaw,gfx/invobjs/wool-sheep,gfx/invobjs/goathide-blood,gfx/invobjs/wool-goat", null, null, "Items the herd bot stores as animal products, also from earlier runs; more are learned in herdproducts.txt");
 	f("milk.sheep", Kind.INFO, "Sheepsmilk", null, null, "Sheep milk in a cistern or barrel window");
+	f("milk.goat", Kind.INFO, "Goatsmilk", null, null, "Goat milk in a cistern or barrel window");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }
 

@@ -44,7 +44,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goat", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -81,7 +81,7 @@ public class BotCatalog {
 		      "bot-feed", "feed", null, false),
 	    new Entry("sheep", "farming", "Tend sheep", "Looks after the sheep in the Sheep pen, in order: adds new sheep and lambs to the roster, milks the ewes in milk with the Milking barrel (up to 4 a trip, poured into Sheepsmilk cisterns first, then any-kind ones, never into a full one), shears every woolly sheep, then culls what the herd ranking marks CULL (shorn first) and butchers it, storing everything where it goes. Herd settings can leave out milking or shearing. Right-click for its settings.",
 		      "bot-sheep", "herd kind=sheep do=all", null, false),
-	    new Entry("sheepadd", "farming", "Add sheep to roster", "Memorizes every sheep and lamb in the Sheep pen that isn't in the roster yet.",
+	    new Entry("sheepadd", "farming", "Add sheep to roster", "Memorizes every sheep and lamb in the Sheep pen that isn't in the roster yet, then gives every sheep its unique name and logs new lambs in the birth log.",
 		      "bot-sheepadd", "herd kind=sheep do=add", null, false),
 	    new Entry("sheepmilk", "farming", "Milk sheep", "Milks the ewes in milk with the Milking barrel, up to 4 a trip, and pours into the milk cisterns (Sheepsmilk first, then any kind). Stops when every cistern is full; the barrel goes back empty.",
 		      "bot-sheepmilk", "herd kind=sheep do=milk", null, false),
@@ -89,6 +89,16 @@ public class BotCatalog {
 		      "bot-sheepshear", "herd kind=sheep do=shear", null, false),
 	    new Entry("sheepcull", "farming", "Cull sheep", "Slaughters the sheep the herd ranking marks CULL (shorn first), butchers them in the pen or at the Butcher area (Herd settings), stores the products and takes them off the roster.",
 		      "bot-sheepcull", "herd kind=sheep do=cull", null, false),
+	    new Entry("goat", "farming", "Tend goats", "Looks after the goats in the Goat pen, in order: adds new goats and kids to the roster, milks the nannies in milk with the Milking barrel nearest the pen (up to 4 a trip, poured into Goatsmilk cisterns first, then any-kind ones, never into a full one), shears every woolly goat, then culls what the herd ranking marks CULL (shorn first) and butchers it, storing everything where it goes. Herd settings can leave out milking or shearing. Right-click for its settings.",
+		      "bot-goat", "herd kind=goat do=all", null, false),
+	    new Entry("goatadd", "farming", "Add goats to roster", "Memorizes every goat and kid in the Goat pen that isn't in the roster yet, then gives every goat its unique name and logs new kids in the birth log.",
+		      "bot-goatadd", "herd kind=goat do=add", null, false),
+	    new Entry("goatmilk", "farming", "Milk goats", "Milks the nannies in milk with the Milking barrel nearest the pen, up to 4 a trip, and pours into the milk cisterns (Goatsmilk first, then any kind). Stops when every cistern is full; the barrel goes back empty.",
+		      "bot-goatmilk", "herd kind=goat do=milk", null, false),
+	    new Entry("goatshear", "farming", "Shear goats", "Shears every goat in the Goat pen that has wool, storing the wool when the inventory fills and at the end.",
+		      "bot-goatshear", "herd kind=goat do=shear", null, false),
+	    new Entry("goatcull", "farming", "Cull goats", "Slaughters the goats the herd ranking marks CULL (shorn first), butchers them in the pen or at the Butcher area (Herd settings), stores the products and takes them off the roster.",
+		      "bot-goatcull", "herd kind=goat do=cull", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
 	    new Entry("goto", "travel", "Go to", "Travels to a saved place or area over the recorded routes.",

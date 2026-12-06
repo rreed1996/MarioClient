@@ -71,7 +71,7 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
    - **Roles**: Crop (with the crop name), Storage, Overflow, Dumping zone, Swill, Water source and so on.
    - **Put**: items brought here. **Take**: items fetched from here. Drop items on the panel or type names.
    - The badge on a Put item switches between containers only and containers plus stockpiles.
-   - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash are grouped by the pile they go into instead: granite and soapstone become **Any stone** (stone kinds come from a game fact and are learned as bots stockpile and dig them). Items with neither have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put add any board`).
+   - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash are grouped by the pile they go into instead: granite and soapstone become **Any stone** (stone kinds come from a game fact and are learned as bots stockpile and dig them). Items with neither have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put `herd kind=sheep|goat do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, or the goats in a Goat pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats) and one for each job. Goats work the same as sheep; below, "sheep" stands for either. any board`).
 
 Areas are shared by all characters and work out of render range. The minimap must be enabled.
 
@@ -185,12 +185,12 @@ Fills feeding troughs and chicken coops in Swill consumers areas from the cister
 
 ### herd
 
-`herd kind=sheep do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep) and one for each job.
+`herd kind=sheep|goat do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, or the goats in a Goat pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats) and one for each job. Goats work the same as sheep; below, "sheep" stands for either.
 
 Areas it uses (Bots > Areas):
-- Sheep pen: the pen. Give it Low traffic too, so other walks go around it.
-- Milking barrel: one barrel, kept empty.
-- Milk source with cisterns: set its Milk button to Sheepsmilk, or Any kind. Sheep milk goes to Sheepsmilk ones first, then Any kind ones.
+- Sheep pen or Goat pen: the pen. Give it Low traffic too, so other walks go around it.
+- Milking barrel: one barrel, kept empty. Several pens can share one: each uses the Milking barrel nearest it.
+- Milk source with cisterns: set its Milk button to Sheepsmilk (Goatsmilk for goats), or Any kind. Milk goes to cisterns of its own kind first, then Any kind ones; kinds never mix.
 - Butcher area (only if Herd settings say to butcher there).
 
 Jobs, in the order `do=all` runs them:
