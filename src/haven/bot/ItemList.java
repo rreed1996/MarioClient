@@ -67,6 +67,21 @@ public class ItemList extends Widget implements DTarget {
 	return(Areas.grouplabel(entry) + " (every item named " + Areas.itempat(entry) + "...; seen: " + seen + ")");
     }
 
+    private static final Text.Foundry anyf = new Text.Foundry(Theme.uifont, 10, Color.BLACK).aa(true);
+    private static Tex anytex = null;
+
+    /* "ANY" in the bottom-right corner of an item group's icon (cell at c, cs wide). */
+    static void anybadge(GOut g, Coord c, int cs) {
+	if(anytex == null)
+	    anytex = anyf.render("ANY", Color.BLACK).tex();
+	Coord sz = anytex.sz().add(UI.scale(4), UI.scale(1));
+	Coord at = c.add(cs - sz.x, cs - sz.y);
+	g.chcolor(205, 215, 225, 240);
+	g.frect(at, sz);
+	g.chcolor();
+	g.image(anytex, at.add(UI.scale(2), 0));
+    }
+
     /* Double-click on the same entry within this many ms. */
     static final long DOUBLE = 400;
     private long lastclick = 0;
@@ -164,6 +179,8 @@ public class ItemList extends Widget implements DTarget {
 		g.chcolor();
 		g.image(t, c.add(UI.scale(2), CS - t.sz().y - UI.scale(1)));
 	    }
+	    if(Areas.isgroup(items.get(i)))
+		anybadge(g, c, CS);
 	    if(i == sel) {
 		g.chcolor(Color.WHITE);
 		g.rect(c, Coord.of(CS, CS));

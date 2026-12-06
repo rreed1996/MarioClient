@@ -851,6 +851,8 @@ public class AreaWindow extends Window {
 		}
 		boolean pile = Areas.STOCKPILE.equals(Areas.storemode(items.get(i)));
 		badge(g, c.add(0, CS - BS), pile, (i == hov) && onbadge(i, mc));
+		if(Areas.isgroup(items.get(i)))
+		    ItemList.anybadge(g, c, CS);
 		int keep = Areas.keep(items.get(i));
 		if(keep > 0) {
 		    Tex kt = text(dimf, Integer.toString(keep), Theme.TEXT);
