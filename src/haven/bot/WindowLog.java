@@ -23,7 +23,8 @@ public class WindowLog {
     /* From BotManager.tick on the UI thread. */
     void tick(BotManager m, double dt) {
 	t += dt;
-	if(!on) {
+	/* Recording actions logs windows too. */
+	if(!on && !ActionLog.on) {
 	    seen.clear();
 	    logged.clear();
 	    return;

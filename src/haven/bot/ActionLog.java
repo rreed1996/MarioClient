@@ -5,7 +5,8 @@ import java.util.*;
 
 /*
  * Logs player actions to the bot log: outgoing widget messages, inventory
- * changes, the cursor item, and items appearing on the ground nearby.
+ * changes, the cursor item, items appearing on the ground nearby, and how
+ * clicked objects look and change.
  */
 public class ActionLog {
     public static boolean on = false;
@@ -14,7 +15,11 @@ public class ActionLog {
     public static void set(BotManager m, boolean v) {
 	mgr = m;
 	on = v;
-	m.log(v ? "Recording your actions (Tools > Record my actions again to stop); paste Copy log when done" : "Stopped recording actions");
+	m.log(v ? "Recording your actions and the windows that open (Tools > Record my actions again to stop); paste Copy log when done"
+	      : "Stopped recording actions");
+	synchronized(watched) {
+	    watched.clear();
+	}
 	last = null;
 	ground = null;
 	hand = null;
@@ -29,7 +34,83 @@ public class ActionLog {
 
     private static String gobdesc(Gob g) {
 	String r = GobView.resname(g);
-	return(Inv.shortname(r) + " (" + r + ", marker " + BotContext.marker(g) + ")");
+	watch(g);
+	return(Inv.shortname(r) + " (" + r + ", " + looks(g) + ")");
+    }
+
+    private static String resname(Indir<Resource> r) {
+	try {
+	    return((r == null) ? "?" : r.get().name);
+	} catch(Loading l) {
+	    return("?");
+	}
+    }
+
+    /* Everything that can show an object's state: its marker, the overlays drawn on it
+     * (a barrel's contents plaque), and for animals the body parts and gear drawn. */
+    static String looks(Gob g) {
+	StringBuilder sb = new StringBuilder("marker " + BotContext.marker(g));
+	List<String> ols = new ArrayList<>();
+	synchronized(g) {
+	    for(Gob.Overlay ol : g.ols) {
+		if((ol.spr != null) && (ol.spr.res != null))
+		    ols.add(ol.spr.res.name);
+	    }
+	}
+	if(!ols.isEmpty())
+	    sb.append(", overlays ").append(ols);
+	Drawable d = g.getattr(Drawable.class);
+	if(d instanceof Composite) {
+	    Composited c = ((Composite)d).comp;
+	    List<String> mods = new ArrayList<>(), equ = new ArrayList<>();
+	    for(Composited.MD md : new ArrayList<>(c.cmod)) {
+		List<String> tex = new ArrayList<>();
+		if(md.tex != null) {
+		    for(ResData t : md.tex)
+			tex.add(resname(t.res));
+		}
+		mods.add(resname(md.mod) + (tex.isEmpty() ? "" : (" " + tex)));
+	    }
+	    for(Composited.ED ed : new ArrayList<>(c.cequ))
+		equ.add((ed.res == null) ? "?" : resname(ed.res.res));
+	    sb.append(", parts ").append(mods);
+	    if(!equ.isEmpty())
+		sb.append(", gear ").append(equ);
+	}
+	return(sb.toString());
+    }
+
+    /* Objects clicked lately, watched for a minute so a change in their look is logged. */
+    private static final int WATCHN = 6;
+    private static final double WATCHT = 60;
+    private static final Map<Long, Object[]> watched = new LinkedHashMap<>();	/* id -> {last look, until} */
+
+    private static void watch(Gob g) {
+	synchronized(watched) {
+	    watched.remove(g.id);
+	    watched.put(g.id, new Object[] {looks(g), t + WATCHT});
+	    while(watched.size() > WATCHN)
+		watched.remove(watched.keySet().iterator().next());
+	}
+    }
+
+    private static void checkwatched(OCache oc) {
+	synchronized(watched) {
+	    for(Iterator<Map.Entry<Long, Object[]>> i = watched.entrySet().iterator(); i.hasNext();) {
+		Map.Entry<Long, Object[]> e = i.next();
+		Gob g = oc.getgob(e.getKey());
+		if((g == null) || ((Double)e.getValue()[1] < t)) {
+		    i.remove();
+		    continue;
+		}
+		String now = looks(g);
+		if(!now.equals(e.getValue()[0])) {
+		    String r = GobView.resname(g);
+		    out("Look changed: " + Inv.shortname(r) + " (" + r + ") was " + e.getValue()[0] + ", now " + now);
+		    e.getValue()[0] = now;
+		}
+	    }
+	}
     }
 
     /* From UI.wdgmsg: a message the client is about to send. */
@@ -203,5 +284,6 @@ public class ActionLog {
 	    }
 	}
 	ground = g;
+	checkwatched(oc);
     }
 }
