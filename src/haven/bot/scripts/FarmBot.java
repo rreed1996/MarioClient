@@ -741,7 +741,7 @@ public class FarmBot extends Bot {
 	    if((Inv.units(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0))
 		break;
 	    ctx.note("Taking excess quality %s from %s", Inv.shortname(item), x.name);
-	    FetchBot.fromcontainers(ctx, ctx.arrive(x), want, () -> need - Inv.units(ctx, si), true);
+	    Taking.fromcontainers(ctx, ctx.arrive(x), want, () -> need - Inv.units(ctx, si), true);
 	}
 	int got = Inv.units(ctx, si) - base;
 	if(got > 0) {
@@ -791,7 +791,7 @@ public class FarmBot extends Bot {
 	    if(n == 0)
 		break;
 	    ctx.note("Putting unused excess quality %s back in %s", Inv.shortname(item), x.name);
-	    StoreBot.deposit(ctx, ctx.arrive(x), it, StoreBot.DEFCONTAINERS, null);
+	    Storing.deposit(ctx, ctx.arrive(x), it, Storing.DEFCONTAINERS, null);
 	    ctx.log("Farm: %d unused excess quality %s back to %s%s", n - Inv.units(ctx, it), Inv.shortname(item), x.name, (Inv.units(ctx, it) > 0) ? " (full)" : "");
 	}
     }

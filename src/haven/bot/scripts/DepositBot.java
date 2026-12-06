@@ -4,6 +4,7 @@ import haven.*;
 import haven.bot.*;
 import java.util.*;
 import java.util.function.*;
+import static haven.bot.scripts.Storing.*;
 
 /*
  * deposit mode=bulk|quality keep=a,b only=a,b dry=yes
@@ -15,10 +16,10 @@ public class DepositBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
 	boolean quality = arg(args, "mode", "bulk").equalsIgnoreCase("quality");
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
-	List<String> keep = new ArrayList<>(Arrays.asList(StoreBot.DEFKEEP));
-	keep.addAll(Arrays.asList(StoreBot.split(arg(args, "keep", ""))));
+	List<String> keep = new ArrayList<>(Arrays.asList(Storing.DEFKEEP));
+	keep.addAll(Arrays.asList(Storing.split(arg(args, "keep", ""))));
 	/* only=a,b: store just these (e.g. what a farming bot harvested), keep the rest. */
-	List<String> only = Arrays.asList(StoreBot.split(arg(args, "only", "")));
+	List<String> only = Arrays.asList(Storing.split(arg(args, "only", "")));
 
 	/* Work out where everything goes, once, from where we stand. */
 	Map<String, Areas.Area> dest = new HashMap<>();	/* item resource name -> area */
@@ -232,13 +233,13 @@ public class DepositBot extends Bot {
 		storein(ctx, a, tiles, all, kind, quality, order);
 	    } else {
 		boolean barrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
-		conts = barrels || !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty();
+		conts = barrels || !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).isEmpty();
 		if(a.has(SeedSort.ROLE, null) && barrels)
 		    SeedSort.put(ctx, tiles, all);	/* Barrels kept apart by quality. */
 		else if(barrels)
 		    Barrels.put(ctx, tiles, all);
 		if(conts)
-		    StoreBot.deposit(ctx, tiles, all, StoreBot.DEFCONTAINERS, order);
+		    Storing.deposit(ctx, tiles, all, Storing.DEFCONTAINERS, order);
 		if(any(ctx, pileok))
 		    new Stockpiles(ctx, tiles, quality).store(pileok);
 	    }
@@ -363,13 +364,13 @@ public class DepositBot extends Bot {
 		    continue;
 		}
 		boolean obarrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
-		if(!obarrels && ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).isEmpty()) {
+		if(!obarrels && ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).isEmpty()) {
 		    ctx.log("Overflow area %s has no containers; trying the next one", a.name);
 		    continue;
 		}
 		if(obarrels)
 		    Barrels.put(ctx, tiles, spare);
-		StoreBot.deposit(ctx, tiles, spare, StoreBot.DEFCONTAINERS, order);
+		Storing.deposit(ctx, tiles, spare, Storing.DEFCONTAINERS, order);
 		ctx.log(any(ctx, spare) ? "Overflow area %s is full; trying the next one" : "Overflow area %s: done", a.name);
 	    }
 	}
@@ -386,88 +387,6 @@ public class DepositBot extends Bot {
 		    nooverflow ? " (an order run: Overflow is not used)" : overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
     }
 
-    /*
-     * Drops the junk items on the ground inside dumping zone z: walk onto
-     * the zone's tile nearest the player, then drop them at the feet.
-     */
-    static void dump(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
-	Area tiles;
-	try {
-	    tiles = ctx.arrive(z);
-	} catch(RuntimeException e) {
-	    if(e instanceof BotContext.Stopped)
-		throw(e);
-	    ctx.log("Can't reach dumping zone %s: %s", z.name, e.getMessage());
-	    return;
-	}
-	Coord2d here = ctx.mypos(), spot = null;
-	double bd = Double.MAX_VALUE;
-	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
-	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
-		Coord2d c = BotContext.tilecenter(Coord.of(x, y));
-		double d = (here == null) ? 0 : here.dist(c);
-		if(d < bd) {
-		    bd = d;
-		    spot = c;
-		}
-	    }
-	}
-	if((spot == null) || !ctx.walk(spot, MCache.tilesz.x * 0.4)) {
-	    ctx.log("Can't get into dumping zone %s", z.name);
-	    return;
-	}
-	Coord2d me = ctx.mypos();
-	if((me == null) || !tiles.contains(BotContext.tileof(me))) {
-	    ctx.log("Not inside dumping zone %s; not dropping anything", z.name);
-	    return;
-	}
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(junk.test(w)) {
-		n += Math.max(1, BotContext.units(w));	/* items, not squares (stacks) */
-		ctx.drop(w);
-		ctx.sleep(120);
-	    }
-	}
-	ctx.waitfor(() -> !any(ctx, junk), 5000);
-	ctx.log("Dropped %d item%s in dumping zone %s", n, (n == 1) ? "" : "s", z.name);
-    }
-
-    /*
-     * Stores matching items in Storage area a using only its storage kind.
-     * Barrels are skipped in quality mode.
-     */
-    static void storein(BotContext ctx, Areas.Area a, Area tiles, Predicate<WItem> what, String kind, boolean quality, Comparator<WItem> order) {
-	int other = 0;
-	if(Areas.KBARRELS.equals(kind)) {
-	    if(quality)
-		ctx.log("%s is a barrel Storage area; quality storing never uses barrels", a.name);
-	    else if(!Barrels.inarea(ctx, tiles).isEmpty())
-		Barrels.put(ctx, tiles, what);
-	    other = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).size() +
-		ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))).size();
-	} else if(Areas.KPILES.equals(kind)) {
-	    new Stockpiles(ctx, tiles, quality).store(what);
-	    other = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))).size() + Barrels.inarea(ctx, tiles).size();
-	} else {
-	    StoreBot.deposit(ctx, tiles, what, StoreBot.DEFCONTAINERS, order);
-	    other = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))).size();
-	}
-	if(other > 0)
-	    kindalert(a, kind, other);
-    }
-
-    private static final Set<Integer> kindwarned = new HashSet<>();
-
-    /* Alerts once per area when a Storage area holds another kind of storage. */
-    static void kindalert(Areas.Area a, String kind, int n) {
-	synchronized(kindwarned) {
-	    if(!kindwarned.add(a.id))
-		return;
-	}
-	Notify.alert("storagekind-" + a.id, "%s is a %s Storage area but has %d other storage object(s) in it; bots only use its %s", a.name, kind, n, kind);
-    }
-
     private static boolean kept(String nm, List<String> keep) {
 	for(String k : keep) {
 	    if(!k.isEmpty() && nm.contains(k))
@@ -481,31 +400,4 @@ public class DepositBot extends Bot {
 	return((nm != null) && names.contains(nm));
     }
 
-    private static boolean any(BotContext ctx, Predicate<WItem> what) {
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(what.test(w))
-		return(true);
-	}
-	return(false);
-    }
-
-    static Areas.Area nearest(BotContext ctx, Set<Integer> ids) {
-	Areas.Area best = null;
-	double bd = Double.MAX_VALUE;
-	Locator.Loc here;
-	try {
-	    here = ctx.lc.here();
-	} catch(Loading l) {
-	    here = null;
-	}
-	for(int id : ids) {
-	    Areas.Area a = ctx.areas.get(id);
-	    double d = (here == null) ? 0 : ctx.lc.dist(here, a.center());
-	    if((best == null) || (d < bd)) {
-		best = a;
-		bd = d;
-	    }
-	}
-	return(best);
-    }
 }

@@ -250,7 +250,7 @@ public class QualityFarmBot extends Bot {
 	List<String> kinds = new ArrayList<>(repl);
 	Comparator<WItem> order = Comparator.comparingInt((WItem w) -> kinds.indexOf(BotContext.itemname(w)));
 	order = order.thenComparingDouble(w -> -BotContext.q(w));
-	int left = StoreBot.deposit(ctx, t, w -> repl.contains(BotContext.itemname(w)), StoreBot.DEFCONTAINERS, order);
+	int left = Storing.deposit(ctx, t, w -> repl.contains(BotContext.itemname(w)), Storing.DEFCONTAINERS, order);
 	if(left > 0)
 	    throw(new IllegalStateException("The quality containers in " + seeds.name + " are full (" + left + " pile(s) left over)"));
     }
@@ -353,7 +353,7 @@ public class QualityFarmBot extends Bot {
 
     /* The seed containers of the area, nearest first. */
     private static List<Gob> containers(BotContext ctx, Area tiles) {
-	List<Gob> ret = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)));
+	List<Gob> ret = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)));
 	Coord2d me = ctx.mypos();
 	if(me != null)
 	    ret.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
@@ -456,7 +456,7 @@ public class QualityFarmBot extends Bot {
 	    return(null);
 	Inventory inv = ctx.opencontainer(c, 5000);
 	if(inv != null)
-	    StoreBot.waitloaded(ctx, inv);
+	    Storing.waitloaded(ctx, inv);
 	return(inv);
     }
 

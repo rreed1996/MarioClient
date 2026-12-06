@@ -33,7 +33,7 @@ public class CalibrateBot extends Bot {
 	int opened = 0;
 	while(!left.isEmpty()) {
 	    ctx.check();
-	    Areas.Area a = DepositBot.nearest(ctx, left);
+	    Areas.Area a = Storing.nearest(ctx, left);
 	    left.remove(a.id);
 	    Area tiles;
 	    try {
@@ -47,7 +47,7 @@ public class CalibrateBot extends Bot {
 		ctx.check();
 		/* Nearest object not opened yet (quick: of a kind and look not opened yet). */
 		List<Gob> todo = new ArrayList<>();
-		for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES).or(BotContext.named(StoreBot.DEFCONTAINERS))))) {
+		for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES).or(BotContext.named(Storing.DEFCONTAINERS))))) {
 		    if((BotContext.resname(g) != null) && !done.contains(key(g, quick)))
 			todo.add(g);
 		}
@@ -115,7 +115,7 @@ public class CalibrateBot extends Bot {
 	    if(a.has(role, null))
 		ids.add(a.id);
 	}
-	return(ids.isEmpty() ? null : DepositBot.nearest(ctx, ids));
+	return(ids.isEmpty() ? null : Storing.nearest(ctx, ids));
     }
 
     private static Gob byid(BotContext ctx, long id) {
@@ -192,7 +192,7 @@ public class CalibrateBot extends Bot {
 	    return;
 	ctx.note("Taking the filling material back to %s", fa.name);
 	Area tiles = ctx.arrive(fa);
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)))) {
 	    if(excess(ctx, start).isEmpty())
 		return;
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
@@ -200,7 +200,7 @@ public class CalibrateBot extends Bot {
 	    Inventory inv = ctx.opencontainer(c, 5000);
 	    if(inv == null)
 		continue;
-	    StoreBot.waitloaded(ctx, inv);
+	    Storing.waitloaded(ctx, inv);
 	    putinto(ctx, inv, start, null);
 	    ctx.closewindow(inv);
 	    ctx.sleep(300);
@@ -235,7 +235,7 @@ public class CalibrateBot extends Bot {
 		    ctx.note("Getting filling material from %s", fa.name);
 		    Area ft = ctx.arrive(fa);
 		    int got = 0;
-		    for(Gob c : ctx.gobs(BotContext.inarea(ft).and(BotContext.named(StoreBot.DEFCONTAINERS)))) {
+		    for(Gob c : ctx.gobs(BotContext.inarea(ft).and(BotContext.named(Storing.DEFCONTAINERS)))) {
 			if(ctx.freeslots(ctx.maininv()) == 0)
 			    break;
 			if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
@@ -243,7 +243,7 @@ public class CalibrateBot extends Bot {
 			Inventory inv = ctx.opencontainer(c, 5000);
 			if(inv == null)
 			    continue;
-			StoreBot.waitloaded(ctx, inv);
+			Storing.waitloaded(ctx, inv);
 			got += takefrom(ctx, inv, null);
 			ctx.closewindow(inv);
 			ctx.sleep(300);
@@ -265,7 +265,7 @@ public class CalibrateBot extends Bot {
 		    ctx.log("Calibrate: the %s didn't open", nm);
 		    break;
 		}
-		StoreBot.waitloaded(ctx, inv);
+		Storing.waitloaded(ctx, inv);
 		putinto(ctx, inv, start, putin);
 		full = (ctx.freeslots(inv) == 0);
 		int free = ctx.freeslots(inv);
@@ -298,7 +298,7 @@ public class CalibrateBot extends Bot {
 		Inventory inv = ctx.opencontainer(t, 5000);
 		if(inv == null)
 		    break;
-		StoreBot.waitloaded(ctx, inv);
+		Storing.waitloaded(ctx, inv);
 		Map<String, Integer> lim = new HashMap<>(putin);
 		int n = takefrom(ctx, inv, lim);
 		if(n == 0)
@@ -412,7 +412,7 @@ public class CalibrateBot extends Bot {
 	Inventory inv = ctx.opencontainer(g, 5000);
 	if(inv == null)
 	    return(-1);
-	StoreBot.waitloaded(ctx, inv);
+	Storing.waitloaded(ctx, inv);
 	int free = ctx.freeslots(inv);
 	boolean none = ctx.items(inv).isEmpty();
 	ctx.closewindow(inv);

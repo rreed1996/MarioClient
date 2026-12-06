@@ -496,4 +496,31 @@ public class Swill {
 	    }
 	}
     }
+
+    /* The first fill bar's level in window w (0-1), or -1. */
+    public static double fill(BotContext ctx, Window w) {
+	synchronized(ctx.ui) {
+	    for(LayerMeter m : w.children(LayerMeter.class))
+		return(m.fill());
+	}
+	return(-1);
+    }
+
+    /* A coop window's bar whose name has name in it ("fodder", "drink"), 0-1; -1 if not there. */
+    public static double bar(BotContext ctx, Window w, String name) {
+	synchronized(ctx.ui) {
+	    for(LayerMeter m : w.children(LayerMeter.class)) {
+		try {
+		    m.info();
+		} catch(RuntimeException e) {
+		    continue;
+		}
+		for(String s : BotContext.fieldtexts(m)) {
+		    if(s.toLowerCase().contains(name))
+			return(m.fill());
+		}
+	    }
+	}
+	return(-1);
+    }
 }

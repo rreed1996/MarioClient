@@ -330,7 +330,7 @@ public class GameCheckBot extends Bot {
 		    break;
 		}
 		case BAR:
-		    if(FeedBot.bar(ctx, w, v) >= 0)
+		    if(Swill.bar(ctx, w, v) >= 0)
 			ok(f.key, "the %s's window has a bar named with \"%s\"", what, v);
 		    else
 			bad(f.key, null, false, "no bar named with \"%s\" in the %s's window; bars: %s", v, what, barnames(ctx, w));
@@ -381,12 +381,12 @@ public class GameCheckBot extends Bot {
 	    break;
 	}
 	case "obj.chickencoop": {
-	    flag("mark.coop.fodder", "fodder", FeedBot.bar(ctx, w, GameFacts.s("bar.fodder")), mark);
-	    flag("mark.coop.water", "water", FeedBot.bar(ctx, w, GameFacts.s("bar.drink")), mark);
+	    flag("mark.coop.fodder", "fodder", Swill.bar(ctx, w, GameFacts.s("bar.fodder")), mark);
+	    flag("mark.coop.water", "water", Swill.bar(ctx, w, GameFacts.s("bar.drink")), mark);
 	    break;
 	}
 	case "obj.compostbin": {
-	    double fl = FeedBot.fill(ctx, w);
+	    double fl = Swill.fill(ctx, w);
 	    long full = GameFacts.i("mark.bin.full");
 	    if(fl < 0)
 		skip("mark.bin.full", "no fill bar in the compost bin's window");

@@ -24,7 +24,7 @@ public class SortQualityBot extends Bot {
 	Set<WItem> worse = new HashSet<>(all.subList(keep, all.size()));
 	if(keep > 0)
 	    ctx.log("Keeping %d %s (q >= %.1f), storing %d", keep, item, BotContext.q(all.get(keep - 1)), worse.size());
-	int left = StoreBot.deposit(ctx, zone, worse::contains, StoreBot.DEFCONTAINERS);
+	int left = Storing.deposit(ctx, zone, worse::contains, Storing.DEFCONTAINERS);
 	if(left > 0)
 	    ctx.log("%d items could not be stored", left);
     }

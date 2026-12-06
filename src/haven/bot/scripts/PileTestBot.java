@@ -15,7 +15,7 @@ public class PileTestBot extends StorageTest {
     Predicate<Gob> objects() {return(BotContext.named(Stockpiles.PILES));}
 
     void take(BotContext ctx, haven.Area tiles, Predicate<String> wantname, Predicate<WItem> want, IntSupplier need) {
-	FetchBot.frompiles(ctx, tiles, wantname, need);
+	Taking.frompiles(ctx, tiles, wantname, need);
     }
 
     int put(BotContext ctx, haven.Area tiles, Predicate<WItem> want) {

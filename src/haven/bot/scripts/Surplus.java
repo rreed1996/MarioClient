@@ -5,41 +5,8 @@ import haven.bot.*;
 import java.util.*;
 import java.util.function.*;
 
-/* Helpers for ManageBot (stock, takeout, send, halve, swillinfo). */
-public class SwillBot extends Bot {
-    public void run(BotContext ctx, Map<String, String> args) throws Exception {
-	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
-	SwillList sl = SwillList.get();
-	if(sl.items.isEmpty())
-	    throw(new IllegalStateException("The Swill list is empty (Options > Custom settings > Swill list)"));
-	Swill.area(ctx);	/* Fails early without a Swill area. */
-	int total = 0;
-
-	/* What bulk areas hold above their keep amounts is
-	 * moved by the inventory bot (manage): to Storage areas first, then
-	 * swill, then the Dumping zone. This bot keeps the quality chests and
-	 * the pouring. */
-
-	/* Quality seed chests, down to half full. */
-	List<String> qnames = new ArrayList<>(Arrays.asList(StoreBot.split(arg(args, "quality", ""))));
-	if(qnames.isEmpty()) {
-	    /* None named = every area with the Quality seeds role. */
-	    for(Areas.Area a : ctx.areas.all())
-		if(a.has(Areas.QSEEDS, null)) qnames.add(a.name);
-	}
-	for(String qn : qnames) {
-	    ctx.check();
-	    Areas.Area a = ctx.areas.byname(qn);
-	    if(a == null) {
-		ctx.log("InvMan: no area called \"%s\" (quality seeds)", qn);
-		continue;
-	    }
-	    total += halve(ctx, a, dry);
-	}
-	ctx.log(dry ? "InvMan: plan only, nothing moved" : "InvMan: done, %d item(s) to swill", total);
-	if(!dry)
-	    swillinfo(ctx, "Swill run: " + total + " item(s) to swill");
-    }
+/* What areas hold beyond what they should: counting it, taking it out lowest quality first, sending it on. Quality chests. */
+public class Surplus {
 
     /* Total swill in the Swill area's cisterns, for the Information channel: read from every cistern. */
     public static void swillinfo(BotContext ctx, String what) {
@@ -65,14 +32,14 @@ public class SwillBot extends Bot {
     /* Amount of the item in the area: containers, barrels and stockpiles. */
     static int stock(BotContext ctx, Area tiles, Predicate<String> isit, String pat, Map<Long, List<double[]>> seen) {
 	int n = 0;
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;
 	    Inventory inv = ctx.opencontainer(c, 5000);
 	    if(inv == null)
 		continue;
-	    StoreBot.waitloaded(ctx, inv);
+	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
@@ -230,7 +197,7 @@ public class SwillBot extends Bot {
 		else
 		    Barrels.take(ctx, tiles, want, more.getAsInt());
 	    if(more.getAsInt() > 0)
-		FetchBot.frompiles(ctx, tiles, isit, more);
+		Taking.frompiles(ctx, tiles, isit, more);
 	    int got = Inv.units(ctx, want) - base;
 	    if(got <= 0) {
 		ctx.log("InvMan: nothing more could be taken out of %s (%d of %d)", a.name, done, need);
@@ -252,14 +219,14 @@ public class SwillBot extends Bot {
     /* What every container in the area holds of the item: per container id, {quality, units} per item. */
     static Map<Long, List<double[]>> survey(BotContext ctx, Area tiles, Predicate<WItem> want) {
 	Map<Long, List<double[]>> seen = new HashMap<>();
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;
 	    Inventory inv = ctx.opencontainer(c, 5000);
 	    if(inv == null)
 		continue;
-	    StoreBot.waitloaded(ctx, inv);
+	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
@@ -306,7 +273,7 @@ public class SwillBot extends Bot {
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
 	    boolean planned = (plan != null) && plan.values().stream().anyMatch(p -> p[0] > 0);
-	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(a).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !done.contains(g.id))
+	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(a).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !done.contains(g.id))
 					 .and(g -> !planned || ((plan.get(g.id) != null) && (plan.get(g.id)[0] > 0)))));
 	    if(c == null)
 		return;
@@ -317,7 +284,7 @@ public class SwillBot extends Bot {
 	    Inventory inv = ctx.opencontainer(c, 5000);
 	    if(inv == null)
 		continue;
-	    StoreBot.waitloaded(ctx, inv);
+	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<WItem> inside = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
@@ -358,7 +325,7 @@ public class SwillBot extends Bot {
 	    if(dumps.isEmpty())
 		ctx.log("Swill: items below their minimum quality stay in the inventory (no Dumping zone)");
 	    else
-		DepositBot.dump(ctx, DepositBot.nearest(ctx, dumps), low);
+		Storing.dump(ctx, Storing.nearest(ctx, dumps), low);
 	}
 	/* Low copies are dropped first so the Shift+Ctrl pour can take
 	 * the rest in one go; that pour takes every item of the kind, so a kind
@@ -395,7 +362,7 @@ public class SwillBot extends Bot {
 		if(Inv.units(ctx, it) == 0)
 		    break;
 		int n = Inv.units(ctx, it);
-		StoreBot.deposit(ctx, ctx.arrive(x), it, StoreBot.DEFCONTAINERS, null);
+		Storing.deposit(ctx, ctx.arrive(x), it, Storing.DEFCONTAINERS, null);
 		ctx.log("InvMan: %d %s to the excess area %s%s", n - Inv.units(ctx, it), Inv.shortname(nm), x.name, (Inv.units(ctx, it) > 0) ? " (full)" : "");
 	    }
 	}
@@ -556,7 +523,7 @@ public class SwillBot extends Bot {
 	};
 	int sent = 0;
 	Area tiles = ctx.arrive(a);
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    for(int round = 0; round < 20; round++) {
 		ctx.check();
 		tiles = ctx.arrive(a);
@@ -565,7 +532,7 @@ public class SwillBot extends Bot {
 		Inventory inv = ctx.opencontainer(c, 5000);
 		if(inv == null)
 		    break;
-		StoreBot.waitloaded(ctx, inv);
+		Storing.waitloaded(ctx, inv);
 		FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 		/* Close piles are merged first, so fewer squares
 		 * are taken and less goes to swill; only what is still over half
@@ -624,7 +591,7 @@ public class SwillBot extends Bot {
 		/* Neither excess room nor swill: back to the quality chests. */
 		if(Inv.units(ctx, these) > 0) {
 		    ctx.log("InvMan: %d item(s) had nowhere to go; back to %s", Inv.units(ctx, these), a.name);
-		    StoreBot.deposit(ctx, ctx.arrive(a), these, StoreBot.DEFCONTAINERS, null);
+		    Storing.deposit(ctx, ctx.arrive(a), these, Storing.DEFCONTAINERS, null);
 		    break;
 		}
 	    }

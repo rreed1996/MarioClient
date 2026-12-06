@@ -313,7 +313,7 @@ public class SawBot extends Bot {
 	}
 	if(ids.isEmpty())
 	    throw(new IllegalStateException("No area has the Logs role (Bots > Areas)"));
-	return(DepositBot.nearest(ctx, ids));
+	return(Storing.nearest(ctx, ids));
     }
 
     public static final String ROLE = "logs";

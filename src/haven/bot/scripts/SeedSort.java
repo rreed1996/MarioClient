@@ -45,11 +45,11 @@ public class SeedSort {
 	ctx.waitfor(() -> !ctx.texts(w).isEmpty() && (ctx.quality(w) >= 0), 2000);
 	ctx.sleep(200);
 	List<String> tx = ctx.texts(w);
-	double amt = SwillBot.barrelamount(tx, SwillBot.itemtitle(item));
+	double amt = Surplus.barrelamount(tx, Surplus.itemtitle(item));
 	if(amt < 0) {
 	    String in = Barrels.contents(b);
-	    if((in != null) && SwillBot.barrelholds(in, item))
-		amt = SwillBot.firstnumber(tx);
+	    if((in != null) && Surplus.barrelholds(in, item))
+		amt = Surplus.firstnumber(tx);
 	}
 	if(amt < 0) {
 	    r.other = true;

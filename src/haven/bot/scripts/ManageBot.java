@@ -4,6 +4,7 @@ import haven.*;
 import haven.bot.*;
 import java.util.*;
 import java.util.function.*;
+import static haven.bot.scripts.PileRoom.*;
 
 /*
  * manage quality=AREA,AREA dry=yes   (alias: swill)
@@ -29,7 +30,7 @@ public class ManageBot extends Bot {
 		Area tiles = ctx.arrive(a);
 		Predicate<String> isit = nm -> Areas.matchpat(pat, nm);
 		Map<Long, List<double[]>> seen = new HashMap<>();
-		int have = SwillBot.stock(ctx, tiles, isit, pat, seen);
+		int have = Surplus.stock(ctx, tiles, isit, pat, seen);
 		int extra = have - keep;
 		ctx.log("InvMan: %s holds %d %s, keeps %d%s", a.name, have, Inv.shortname(pat), keep, (extra > 0) ? (": " + extra + " to move out") : "");
 		if(extra <= 0)
@@ -41,7 +42,7 @@ public class ManageBot extends Bot {
 		    ctx.log("InvMan: would go to %s", to.isEmpty() ? ("no Storage area lists it, so " + rest(pat)) : (String.join(", ", to) + ", then " + rest(pat)));
 		    continue;
 		}
-		moved += SwillBot.takeout(ctx, a, isit, pat, extra, seen, w -> deliver(ctx, w, true));
+		moved += Surplus.takeout(ctx, a, isit, pat, extra, seen, w -> deliver(ctx, w, true));
 	    }
 	}
 
@@ -70,12 +71,12 @@ public class ManageBot extends Bot {
 		    int lim = Areas.limit(e);
 		    Area tiles = ctx.arrive(s);
 		    Map<Long, List<double[]>> seen = new HashMap<>();
-		    int have = SwillBot.stock(ctx, tiles, isit, pat, seen);
+		    int have = Surplus.stock(ctx, tiles, isit, pat, seen);
 		    int over = have - Math.max(lim, keep);
 		    ctx.log("InvMan: %s holds %d %s, limit %d%s%s", s.name, have, Inv.shortname(pat), lim, (keep > lim) ? (", keeps " + keep) : "",
 			    (over > 0) ? (": " + over + " lowest to " + rest(pat)) : "");
 		    if((over > 0) && !dry)
-			trimmed += SwillBot.takeout(ctx, s, isit, pat, over, seen, w -> deliver(ctx, w, false));
+			trimmed += Surplus.takeout(ctx, s, isit, pat, over, seen, w -> deliver(ctx, w, false));
 		}
 	    }
 	}
@@ -85,7 +86,7 @@ public class ManageBot extends Bot {
 	 * means every Quality seeds area.
 	 */
 	int qchest = 0;
-	List<String> qnames = new ArrayList<>(Arrays.asList(StoreBot.split(arg(args, "quality", ""))));
+	List<String> qnames = new ArrayList<>(Arrays.asList(Storing.split(arg(args, "quality", ""))));
 	if(qnames.isEmpty()) {
 	    for(Areas.Area a : ctx.areas.all())
 		if(a.has(Areas.QSEEDS, null)) qnames.add(a.name);
@@ -97,7 +98,7 @@ public class ManageBot extends Bot {
 		ctx.log("InvMan: no area called \"%s\" (quality seeds)", qn);
 		continue;
 	    }
-	    qchest += SwillBot.halve(ctx, a, dry);
+	    qchest += Surplus.halve(ctx, a, dry);
 	}
 	if(dry) {
 	    ctx.log("InvMan: plan only, nothing moved");
@@ -108,7 +109,7 @@ public class ManageBot extends Bot {
 	    for(Areas.Area a : ctx.areas.all())
 		swillarea |= a.has("swill", null);
 	    if(swillarea)
-		SwillBot.swillinfo(ctx, "Manage inventory: " + (moved + trimmed + qchest) + " item(s) moved out");
+		Surplus.swillinfo(ctx, "Manage inventory: " + (moved + trimmed + qchest) + " item(s) moved out");
 	}
     }
 
@@ -149,7 +150,7 @@ public class ManageBot extends Bot {
 			ctx.log("InvMan: can't reach %s: %s", s.name, e.getMessage());
 			continue;
 		    }
-		    DepositBot.storein(ctx, s, tiles, here, Areas.storagekind(s), false, null);
+		    Storing.storein(ctx, s, tiles, here, Areas.storagekind(s), false, null);
 		    int n1 = Inv.units(ctx, here);
 		    ctx.log("InvMan: %d %s into %s%s", n0 - n1, Inv.shortname(nm), s.name, (n1 > 0) ? " (no room for the rest)" : "");
 		}
@@ -159,7 +160,7 @@ public class ManageBot extends Bot {
 	Predicate<WItem> listed = w -> want.test(w) && sl.listed(BotContext.itemname(w));
 	if(Inv.units(ctx, listed) > 0) {
 	    try {
-		SwillBot.send(ctx, want);
+		Surplus.send(ctx, want);
 	    } catch(RuntimeException e) {
 		if(e instanceof BotContext.Stopped)
 		    throw(e);
@@ -183,7 +184,7 @@ public class ManageBot extends Bot {
 	    }
 	    if(dz.isEmpty())
 		throw(new IllegalStateException("No Dumping zone for " + Inv.units(ctx, todump) + " Dump-list item(s); they stay in the inventory"));
-	    DepositBot.dump(ctx, DepositBot.nearest(ctx, dz), todump);
+	    Storing.dump(ctx, Storing.nearest(ctx, dz), todump);
 	}
 	if(Inv.units(ctx, want) > 0) {
 	    Set<Integer> ovl = new LinkedHashSet<>();
@@ -193,7 +194,7 @@ public class ManageBot extends Bot {
 	    }
 	    while(!ovl.isEmpty() && (Inv.units(ctx, want) > 0)) {
 		ctx.check();
-		Areas.Area o = DepositBot.nearest(ctx, ovl);
+		Areas.Area o = Storing.nearest(ctx, ovl);
 		ovl.remove(o.id);
 		Area tiles;
 		try {
@@ -205,7 +206,7 @@ public class ManageBot extends Bot {
 		    continue;
 		}
 		int n0 = Inv.units(ctx, want);
-		StoreBot.deposit(ctx, tiles, want, StoreBot.DEFCONTAINERS, null);
+		Storing.deposit(ctx, tiles, want, Storing.DEFCONTAINERS, null);
 		ctx.log("InvMan: %d item(s) into the Overflow area %s%s", n0 - Inv.units(ctx, want), o.name, (Inv.units(ctx, want) > 0) ? " (full)" : "");
 	    }
 	    if(Inv.units(ctx, want) > 0) {
@@ -266,50 +267,6 @@ public class ManageBot extends Bot {
 	return(n);
     }
 
-    /* A pile as read from its window. */
-    static class Pile {
-	final long id;
-	final Coord2d rc;
-	final int count, cap;
-	Pile(long id, Coord2d rc, int count, int cap) {this.id = id; this.rc = rc; this.count = count; this.cap = cap;}
-	boolean full() {return((cap > 0) && (count >= cap));}
-	public String toString() {return(count + "/" + cap);}
-    }
-
-    /* The area's piles of the item, each opened and read (count/capacity). */
-    static List<Pile> readpiles(BotContext ctx, Area tiles, Predicate<String> isit) {
-	List<Pile> ret = new ArrayList<>();
-	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES)))) {
-	    ctx.check();
-	    if(ctx.holding())
-		ctx.putback();
-	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
-		continue;
-	    ctx.rclick(p);
-	    if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 5000))
-		continue;
-	    ISBox box = ctx.pilewnd();
-	    /* What the pile holds loads a moment after the window opens: a pile read too early was missed. */
-	    ctx.waitfor(() -> {
-		    try {
-			box.itemres().get();
-			return(true);
-		    } catch(Loading l) {
-			return(false);
-		    }
-		}, 2500);
-	    try {
-		if(isit.test(box.itemres().get().name))
-		    ret.add(new Pile(p.id, p.rc, Math.max(0, box.count), box.capacity));
-	    } catch(Loading l) {
-		ctx.log("InvMan: couldn't see what the pile at %s holds; not counted", p.rc);
-	    }
-	    ctx.closewindow(box);
-	    ctx.sleep(300);
-	}
-	return(ret);
-    }
-
     /*
      * Stockpile Storage area: more piles than most: piles that
      * aren't full are emptied first, smallest first, then full ones, until
@@ -347,7 +304,7 @@ public class ManageBot extends Bot {
 		if(ctx.gobs(g -> g.id == p.id).isEmpty())
 		    break;
 		int c0 = Inv.units(ctx, want);
-		FetchBot.frompiles(ctx, ft, isit, () -> Integer.MAX_VALUE / 2, g -> g.id == p.id);
+		Taking.frompiles(ctx, ft, isit, () -> Integer.MAX_VALUE / 2, g -> g.id == p.id);
 		int got = Inv.units(ctx, want) - c0;
 		if(Inv.units(ctx, want) > 0)
 		    deliver(ctx, want, false);

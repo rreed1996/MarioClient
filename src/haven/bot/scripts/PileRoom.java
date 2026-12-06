@@ -3,6 +3,7 @@ package haven.bot.scripts;
 import haven.*;
 import haven.bot.*;
 import java.util.*;
+import java.util.function.*;
 
 /*
  * How many more of an item its stockpile storage takes, for order runs: per
@@ -44,9 +45,9 @@ public class PileRoom {
 		ctx.log("%s: can't reach %s to see how much room is left: %s", what, a.name, ex.getMessage());
 		continue;
 	    }
-	    List<ManageBot.Pile> ps = piles(ctx, tiles, pileres, what);
+	    List<PileRoom.Pile> ps = piles(ctx, tiles, pileres, what);
 	    int held = 0, free = 0, cap = 0;
-	    for(ManageBot.Pile p : ps) {
+	    for(PileRoom.Pile p : ps) {
 		held += p.count;
 		free += Math.max(0, p.cap - p.count);
 		cap = Math.max(cap, p.cap);
@@ -85,30 +86,30 @@ public class PileRoom {
      * capacity); full-looking ones count as full. With no other pile read, one
      * full one is opened for the capacity.
      */
-    static List<ManageBot.Pile> piles(BotContext ctx, Area tiles, String pileres, String what) {
-	List<ManageBot.Pile> ret = new ArrayList<>();
+    static List<PileRoom.Pile> piles(BotContext ctx, Area tiles, String pileres, String what) {
+	List<PileRoom.Pile> ret = new ArrayList<>();
 	List<Gob> full = new ArrayList<>(), open = new ArrayList<>();
 	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(g -> pileres.equals(GobView.resname(g)))))
 	    (FullLooks.looksfull(p) ? full : open).add(p);
 	for(Gob p : open) {
-	    ManageBot.Pile r = readpile(ctx, p, what);
+	    PileRoom.Pile r = readpile(ctx, p, what);
 	    if(r != null)
 		ret.add(r);
 	}
 	int cap = caps.getOrDefault(pileres, 0);
 	if((cap <= 0) && !full.isEmpty()) {
-	    ManageBot.Pile r = readpile(ctx, full.get(0), what);
+	    PileRoom.Pile r = readpile(ctx, full.get(0), what);
 	    if(r != null)
 		cap = r.cap;
 	}
 	for(Gob p : full)
-	    ret.add(new ManageBot.Pile(p.id, p.rc, Math.max(0, cap), Math.max(0, cap)));
+	    ret.add(new PileRoom.Pile(p.id, p.rc, Math.max(0, cap), Math.max(0, cap)));
 	if(!full.isEmpty())
 	    ctx.note("%s: %d pile(s) look full (%d each), not opened", what, full.size(), cap);
 	return(ret);
     }
 
-    static ManageBot.Pile readpile(BotContext ctx, Gob p, String what) {
+    static PileRoom.Pile readpile(BotContext ctx, Gob p, String what) {
 	ctx.check();
 	if(ctx.holding())
 	    ctx.putback();
@@ -122,7 +123,7 @@ public class PileRoom {
 	    return(null);
 	}
 	ISBox box = ctx.pilewnd();
-	ManageBot.Pile r = new ManageBot.Pile(p.id, p.rc, Math.max(0, box.count), box.capacity);
+	PileRoom.Pile r = new PileRoom.Pile(p.id, p.rc, Math.max(0, box.count), box.capacity);
 	caps.put(GobView.resname(p), box.capacity);
 	ctx.note("%s: pile at %s holds %d/%d", what, p.rc, box.count, box.capacity);
 	ctx.closewindow(box);
@@ -131,13 +132,13 @@ public class PileRoom {
     }
 
     /* A pile's footprint (relative to its center): from the last ghost of one of the items, else a standing pile; null if unknown. */
-    static Packing.Box footprint(BotContext ctx, List<String> names, List<ManageBot.Pile> ps) {
+    static Packing.Box footprint(BotContext ctx, List<String> names, List<PileRoom.Pile> ps) {
 	for(String nm : names) {
 	    Packing.Box b = Stockpiles.footprint(nm);
 	    if(b != null)
 		return(b);
 	}
-	for(ManageBot.Pile p : ps) {
+	for(PileRoom.Pile p : ps) {
 	    for(Gob g : ctx.gobs(x -> x.id == p.id)) {
 		try {
 		    Drawable d = g.getattr(Drawable.class);
@@ -174,5 +175,49 @@ public class PileRoom {
 	    n++;
 	}
 	return(n);
+    }
+
+    /* A pile as read from its window. */
+    public static class Pile {
+	final long id;
+	final Coord2d rc;
+	final int count, cap;
+	Pile(long id, Coord2d rc, int count, int cap) {this.id = id; this.rc = rc; this.count = count; this.cap = cap;}
+	boolean full() {return((cap > 0) && (count >= cap));}
+	public String toString() {return(count + "/" + cap);}
+    }
+
+    /* The area's piles of the item, each opened and read (count/capacity). */
+    public static List<Pile> readpiles(BotContext ctx, Area tiles, Predicate<String> isit) {
+	List<Pile> ret = new ArrayList<>();
+	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES)))) {
+	    ctx.check();
+	    if(ctx.holding())
+		ctx.putback();
+	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
+		continue;
+	    ctx.rclick(p);
+	    if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 5000))
+		continue;
+	    ISBox box = ctx.pilewnd();
+	    /* What the pile holds loads a moment after the window opens: a pile read too early was missed. */
+	    ctx.waitfor(() -> {
+		    try {
+			box.itemres().get();
+			return(true);
+		    } catch(Loading l) {
+			return(false);
+		    }
+		}, 2500);
+	    try {
+		if(isit.test(box.itemres().get().name))
+		    ret.add(new Pile(p.id, p.rc, Math.max(0, box.count), box.capacity));
+	    } catch(Loading l) {
+		ctx.log("InvMan: couldn't see what the pile at %s holds; not counted", p.rc);
+	    }
+	    ctx.closewindow(box);
+	    ctx.sleep(300);
+	}
+	return(ret);
     }
 }

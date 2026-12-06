@@ -141,14 +141,14 @@ public class BulkSource {
 	haven.Area tiles = ctx.arrive(a);
 	Predicate<WItem> want = w -> item.equals(BotContext.itemname(w));
 	Reading r = new Reading();
-	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 		continue;
 	    Inventory inv = ctx.opencontainer(c, 5000);
 	    if(inv == null)
 		continue;
-	    StoreBot.waitloaded(ctx, inv);
+	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    Src s = src(ctx, c, "c");
 	    for(WItem w : ctx.items(inv)) {
@@ -220,7 +220,7 @@ public class BulkSource {
      */
     public static int fetch(BotContext ctx, String item, int need) {
 	Predicate<WItem> want = w -> item.equals(BotContext.itemname(w));
-	int start = FetchBot.n(ctx, want);
+	int start = Taking.n(ctx, want);
 	List<Areas.Area> as = areas(ctx, item);
 	if(as.isEmpty()) {
 	    ctx.log("Farm: no bulk storage lists %s under Take (give the area the Normal bulk seeds/produce or Bulk seed sorting role)", Inv.shortname(item));
@@ -286,14 +286,14 @@ public class BulkSource {
 	    byarea.computeIfAbsent(t.area, k -> new ArrayList<>()).add(t);
 	for(Map.Entry<Areas.Area, List<Take>> e : byarea.entrySet()) {
 	    Areas.Area a = e.getKey();
-	    if((FetchBot.n(ctx, want) - start >= need) || (ctx.freeslots(ctx.maininv()) == 0))
+	    if((Taking.n(ctx, want) - start >= need) || (ctx.freeslots(ctx.maininv()) == 0))
 		break;
 	    haven.Area tiles = ctx.arrive(a);
 	    Reading r = rd.get(a);
 	    boolean wrong = false;
 	    for(Take t : e.getValue()) {
 		ctx.check();
-		int still = need - (FetchBot.n(ctx, want) - start);
+		int still = need - (Taking.n(ctx, want) - start);
 		if((still <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
 		    break;
 		Gob g = find(ctx, t.src);
@@ -325,22 +325,22 @@ public class BulkSource {
 	    }
 	}
 	/* Short still: stockpiles (quality unknown), nearest area first. */
-	if((FetchBot.n(ctx, want) - start < need) && (ctx.freeslots(ctx.maininv()) > 0)) {
+	if((Taking.n(ctx, want) - start < need) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    String sh = Inv.shortname(item).toLowerCase();
 	    Predicate<String> wantname = nm -> (nm != null) && nm.toLowerCase().contains(sh);
 	    List<Areas.Area> near = new ArrayList<>(as);
 	    near.sort(Comparator.comparingDouble(dist));
 	    for(Areas.Area a : near) {
-		if((FetchBot.n(ctx, want) - start >= need) || (ctx.freeslots(ctx.maininv()) == 0))
+		if((Taking.n(ctx, want) - start >= need) || (ctx.freeslots(ctx.maininv()) == 0))
 		    break;
 		haven.Area tiles = ctx.arrive(a);
 		if(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))).isEmpty())
 		    continue;
 		ctx.note("Not enough in containers and barrels: taking %s from the stockpiles in %s", Inv.shortname(item), a.name);
-		FetchBot.frompiles(ctx, tiles, wantname, () -> need - (FetchBot.n(ctx, want) - start));
+		Taking.frompiles(ctx, tiles, wantname, () -> need - (Taking.n(ctx, want) - start));
 	    }
 	}
-	int got = FetchBot.n(ctx, want) - start;
+	int got = Taking.n(ctx, want) - start;
 	ctx.log("Farm: took %d %s from bulk storage%s", got, Inv.shortname(item), (got < need) ? (" (wanted " + need + ")") : "");
 	return(got);
     }
@@ -352,15 +352,15 @@ public class BulkSource {
 	Inventory inv = ctx.opencontainer(c, 5000);
 	if(inv == null)
 	    return(false);
-	StoreBot.waitloaded(ctx, inv);
+	Storing.waitloaded(ctx, inv);
 	FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	List<WItem> inside = new ArrayList<>();
 	for(WItem w : ctx.items(inv))
 	    if(want.test(w)) inside.add(w);
 	inside.sort(Comparator.comparingDouble((WItem x) -> BotContext.q(x)).reversed());
-	int base = FetchBot.n(ctx, want);
+	int base = Taking.n(ctx, want);
 	for(WItem w : inside) {
-	    if((FetchBot.n(ctx, want) - base >= units) || (FetchBot.n(ctx, want) - start >= need) || (ctx.freeslots(ctx.maininv()) == 0))
+	    if((Taking.n(ctx, want) - base >= units) || (Taking.n(ctx, want) - start >= need) || (ctx.freeslots(ctx.maininv()) == 0))
 		break;
 	    if(BotContext.q(w) < t.minq)
 		break;
@@ -373,7 +373,7 @@ public class BulkSource {
 	t.src.stacks.clear();
 	for(WItem w : ctx.items(inv))
 	    if(want.test(w)) t.src.stacks.add(new double[] {BotContext.q(w), BotContext.units(w)});
-	boolean got = FetchBot.n(ctx, want) > base;
+	boolean got = Taking.n(ctx, want) > base;
 	ctx.closewindow(inv);
 	ctx.sleep(300);
 	return(got);

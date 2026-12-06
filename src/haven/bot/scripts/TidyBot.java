@@ -93,7 +93,7 @@ public class TidyBot extends Bot {
 	}
 	if(ids.isEmpty())
 	    throw(new IllegalStateException("No area has the Storage role"));
-	return(DepositBot.nearest(ctx, ids));
+	return(Storing.nearest(ctx, ids));
     }
 
     /*
@@ -104,7 +104,7 @@ public class TidyBot extends Bot {
 	String nm = BotContext.itemname(w);
 	if(nm == null)
 	    return(false);
-	for(String k : StoreBot.DEFKEEP) {
+	for(String k : Storing.DEFKEEP) {
 	    if(nm.contains(k))
 		return(false);
 	}
@@ -124,7 +124,7 @@ public class TidyBot extends Bot {
 	Set<Long> done = new HashSet<>();
 	while(true) {
 	    ctx.check();
-	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(StoreBot.DEFCONTAINERS))
+	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))
 					.and(g -> !done.contains(g.id) && !clean.contains(g.id)).and(ctx::usable)
 					.and(g -> !FullLooks.looksempty(g))));
 	    if(c == null)
@@ -142,7 +142,7 @@ public class TidyBot extends Bot {
 		clean.add(c.id);
 		continue;
 	    }
-	    StoreBot.waitloaded(ctx, inv);
+	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());
 	    boolean left = false;
 	    for(WItem w : ctx.items(inv)) {
@@ -216,7 +216,7 @@ public class TidyBot extends Bot {
 	    if(dz.isEmpty()) {
 		ctx.log("Tidy: no Dumping zone for %d item(s) with nowhere to go", n1);
 	    } else {
-		DepositBot.dump(ctx, DepositBot.nearest(ctx, dz), taken);
+		Storing.dump(ctx, Storing.nearest(ctx, dz), taken);
 		dumped = n1 - units(ctx, taken);
 	    }
 	}
@@ -233,7 +233,7 @@ public class TidyBot extends Bot {
 		continue;
 	    boolean ok = false;
 	    for(String e : s.put)
-		ok |= SwillBot.barrelholds(in, Areas.itempat(e));
+		ok |= Surplus.barrelholds(in, Areas.itempat(e));
 	    if(!ok) {
 		String what = "barrel of " + Inv.shortname(in).replaceFirst("^barrel-", "") + " at " + b.rc;
 		wrong.add(what);
@@ -246,7 +246,7 @@ public class TidyBot extends Bot {
     static void wrongpiles(BotContext ctx, Areas.Area s, Area tiles, List<String> wrong) {
 	if(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))).isEmpty())
 	    return;
-	for(ManageBot.Pile p : ManageBot.readpiles(ctx, tiles, nm -> !s.puts(nm))) {
+	for(PileRoom.Pile p : PileRoom.readpiles(ctx, tiles, nm -> !s.puts(nm))) {
 	    String what = "pile at " + p.rc + " (" + p + ")";
 	    wrong.add(what);
 	    ctx.log("Tidy: the %s doesn't belong in %s (stockpiles are only reported)", what, s.name);

@@ -319,7 +319,7 @@ public class StoneBot extends Bot {
 	}
 	if(ids.isEmpty())
 	    throw(new IllegalStateException("No area has the Stone digging role (Bots > Areas)"));
-	return(DepositBot.nearest(ctx, ids));
+	return(Storing.nearest(ctx, ids));
     }
 
     /* "Granite", "any" -> "granite" or "" for any. */

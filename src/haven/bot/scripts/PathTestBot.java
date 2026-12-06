@@ -21,7 +21,7 @@ public class PathTestBot extends Bot {
 	String how = arg(args, "approach", "new");
 	String ord = arg(args, "order", "rows");
 	int rounds = Math.max(1, Math.min(20, Integer.parseInt(arg(args, "rounds", "1"))));
-	String[] conts = args.containsKey("containers") ? args.get("containers").split("\\s*,\\s*") : StoreBot.DEFCONTAINERS;
+	String[] conts = args.containsKey("containers") ? args.get("containers").split("\\s*,\\s*") : Storing.DEFCONTAINERS;
 	List<Areas.Area> zs = new ArrayList<>();
 	if(!an.isEmpty()) {
 	    Areas.Area z = ctx.areas.byname(an);

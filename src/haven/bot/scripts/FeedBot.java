@@ -3,6 +3,7 @@ package haven.bot.scripts;
 import haven.*;
 import haven.bot.*;
 import java.util.*;
+import static haven.bot.Swill.*;
 
 /*
  * feed threshold=LITRES
@@ -328,15 +329,6 @@ public class FeedBot extends Bot {
 	return(ret);
     }
 
-    /* The first fill bar's level in window w (0-1), or -1. */
-    static double fill(BotContext ctx, Window w) {
-	synchronized(ctx.ui) {
-	    for(LayerMeter m : w.children(LayerMeter.class))
-		return(m.fill());
-	}
-	return(-1);
-    }
-
     /* Coop fodder full by marker. The marker is flags: fodder 2, water 1. */
     /* Walks to a clear side of g (not behind a neighbouring trough: troughs side by side). */
     static void clearside(BotContext ctx, Gob g) {
@@ -566,24 +558,6 @@ public class FeedBot extends Bot {
     /* A chicken coop window's Fodder bar (0-1), found by its name; -1 if not there. */
     static double fodder(BotContext ctx, Window w) {
 	return(bar(ctx, w, GameFacts.s("bar.fodder")));
-    }
-
-    /* A coop window's bar whose name has name in it ("fodder", "drink"), 0-1; -1 if not there. */
-    static double bar(BotContext ctx, Window w, String name) {
-	synchronized(ctx.ui) {
-	    for(LayerMeter m : w.children(LayerMeter.class)) {
-		try {
-		    m.info();
-		} catch(RuntimeException e) {
-		    continue;
-		}
-		for(String s : BotContext.fieldtexts(m)) {
-		    if(s.toLowerCase().contains(name))
-			return(m.fill());
-		}
-	    }
-	}
-	return(-1);
     }
 
     /* Litres in all the Swill area's cisterns. */

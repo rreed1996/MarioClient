@@ -1,0 +1,150 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+import java.util.function.*;
+
+/* Taking items out of containers and stockpiles, shared by the bots. */
+public class Taking {
+    public static int n(BotContext ctx, Predicate<WItem> want) {
+	int n = 0;
+	/* Single items: a stack counts what is in it (taken items may stack up). */
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(want.test(w)) n += BotContext.units(w);
+	return(n);
+    }
+
+    /* Opens each container in the area and moves matching items out (Shift-click). */
+    public static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, boolean quality) {
+	Set<Long> done = new HashSet<>();
+	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
+	    ctx.check();
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !done.contains(g.id)).and(ctx::usable)
+					.and(g -> !FullLooks.looksempty(g)));	/* confirmed empty by its look: not opened */
+	    Gob c = ctx.nearest(cands);
+	    if(c == null)
+		return;
+	    done.add(c.id);
+	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
+		continue;
+	    Inventory inv = ctx.opencontainer(c, 5000);
+	    if(inv == null)
+		continue;
+	    Storing.waitloaded(ctx, inv);
+	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
+	    List<WItem> inside = ctx.items(inv);
+	    if(quality)
+		inside.sort(Comparator.comparingDouble((WItem x) -> BotContext.q(x)).reversed());	/* best first */
+	    for(WItem w : inside) {
+		if((need.getAsInt() <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
+		    break;
+		if(want.test(w)) {
+		    ctx.transfer(w);
+		    ctx.sleep(150);
+		}
+	    }
+	    ctx.sleep(400);
+	    ctx.closewindow(inv);
+	    ctx.sleep(300);
+	}
+    }
+
+    /* Takes from the area's stockpiles of the item. */
+    /* Carried items (stack contents counted) whose resource name wantname takes. */
+    public static int carried(BotContext ctx, Predicate<String> wantname) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if((nm != null) && (wantname.test(nm) || wantname.test(nm.toLowerCase())))
+		n += Math.max(1, BotContext.units(w));
+	}
+	return(n);
+    }
+
+    /* Waits until the carried count of the kind stops changing (takes land over a moment). */
+    public static void settle(BotContext ctx, Predicate<String> wantname) {
+	int last = carried(ctx, wantname);
+	long still = System.currentTimeMillis(), end = still + 6000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(120);
+	    int c = carried(ctx, wantname);
+	    if(c != last) {
+		last = c;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 500) {
+		break;
+	    }
+	}
+    }
+
+    public static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need) {
+	frompiles(ctx, a, wantname, need, g -> true);
+    }
+
+    /* frompiles, only from the piles only accepts (the inventory bot: one chosen pile). */
+    public static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only) {
+	Set<Long> done = new HashSet<>();
+	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
+	    ctx.check();
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(Stockpiles.PILES)).and(g -> !done.contains(g.id)).and(ctx::usable).and(only));
+	    Gob p = ctx.nearest(cands);
+	    if(p == null)
+		return;
+	    done.add(p.id);
+	    if(ctx.holding())
+		ctx.putback();
+	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
+		continue;
+	    ctx.rclick(p);
+	    if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 5000))
+		continue;
+	    ISBox box = ctx.pilewnd();
+	    String kind;
+	    try {
+		kind = box.itemres().get().name.toLowerCase();
+	    } catch(Loading l) {
+		ctx.closewindow(box);
+		continue;
+	    }
+	    /* Only piles of the wanted item. */
+	    boolean ok = wantname.test(kind);
+	    if(!ok || (box.count <= 0)) {
+		ctx.closewindow(box);
+		continue;
+	    }
+	    int n = Math.min(box.count, need.getAsInt());
+	    /* Count items, not squares: a taken item may join a carried stack. */
+	    if((n >= box.count) && (n > 5)) {
+		/*
+		 * Whole pile wanted: Shift+right-click it with the window closed. The game
+		 * takes as many as fit.
+		 */
+		ctx.closewindow(box);
+		ctx.sleep(200);
+		int c0 = carried(ctx, wantname);
+		ctx.clickgob(p, 3, UI.MOD_SHIFT);
+		if(ctx.waitfor(() -> carried(ctx, wantname) > c0, 4000))
+		    settle(ctx, wantname);
+		continue;
+	    }
+	    /* Part of a pile (e.g. down to a keep amount): exactly n through
+	     * the window, sent in batches without waiting for each. */
+	    int got = 0;
+	    while((got < n) && (ctx.freeslots(ctx.maininv()) > 0) && (box.parent != null)) {
+		ctx.check();
+		int c0 = carried(ctx, wantname), k = Math.min(20, n - got);
+		for(int i = 0; i < k; i++) {
+		    synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
+		    ctx.sleep(30);
+		}
+		if(!ctx.waitfor(() -> carried(ctx, wantname) > c0, 3000))
+		    break;
+		settle(ctx, wantname);
+		got += carried(ctx, wantname) - c0;
+	    }
+	    ctx.closewindow(box);
+	    ctx.sleep(300);
+	}
+    }
+}

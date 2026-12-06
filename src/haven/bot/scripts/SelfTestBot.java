@@ -200,7 +200,7 @@ public class SelfTestBot extends Bot {
 
     /* The test containers, nearest first. */
     private List<Gob> containers() {
-	java.util.function.Predicate<Gob> kind = BotContext.named(StoreBot.DEFCONTAINERS);
+	java.util.function.Predicate<Gob> kind = BotContext.named(Storing.DEFCONTAINERS);
 	List<Gob> ret;
 	Coord2d me = ctx.mypos();
 	if(zone != null) {

@@ -51,7 +51,7 @@ public abstract class StorageTest extends Bot {
 	}
 	Predicate<String> wantname = nm -> (nm != null) && nm.toLowerCase().contains(q);
 	Predicate<WItem> want = w -> wantname.test(BotContext.itemname(w));
-	int before = FetchBot.n(ctx, want);
+	int before = Taking.n(ctx, want);
 	if(before > 0)
 	    ctx.log("%s: %d %s already carried; they will be put in too", title(), before, q);
 	List<String> ways = how.equals("both") ? Arrays.asList("old", "new") : Collections.singletonList(how);
@@ -106,21 +106,21 @@ public abstract class StorageTest extends Bot {
 	}
 	ctx.log("%s %s: %s", title(), z.name, name);
 	/* Take. */
-	int start = FetchBot.n(ctx, want);
-	IntSupplier need = () -> (count > 0) ? (count - (FetchBot.n(ctx, want) - start)) : Integer.MAX_VALUE;
+	int start = Taking.n(ctx, want);
+	IntSupplier need = () -> (count > 0) ? (count - (Taking.n(ctx, want) - start)) : Integer.MAX_VALUE;
 	ctx.note("%s: taking %s", title(), q);
 	long t0 = System.currentTimeMillis();
 	take(ctx, tiles, wantname, want, need);
 	long t1 = System.currentTimeMillis();
-	int took = FetchBot.n(ctx, want) - start;
+	int took = Taking.n(ctx, want) - start;
 	Meter mt = cur[0];
 	/* Put back. */
 	cur[0] = new Meter();
 	ctx.note("%s: putting %s back", title(), q);
-	int carried = FetchBot.n(ctx, want);
+	int carried = Taking.n(ctx, want);
 	int left = put(ctx, tiles, want);
 	long t2 = System.currentTimeMillis();
-	int putn = carried - FetchBot.n(ctx, want);
+	int putn = carried - Taking.n(ctx, want);
 	Meter mp = cur[0];
 	ctx.approacher = null;
 	ctx.unreachable = null;

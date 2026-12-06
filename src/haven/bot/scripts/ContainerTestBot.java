@@ -12,13 +12,13 @@ public class ContainerTestBot extends StorageTest {
     String role() {return("conttest");}
     String title() {return("Container testing");}
     String noun() {return("container");}
-    Predicate<Gob> objects() {return(BotContext.named(StoreBot.DEFCONTAINERS));}
+    Predicate<Gob> objects() {return(BotContext.named(Storing.DEFCONTAINERS));}
 
     void take(BotContext ctx, haven.Area tiles, Predicate<String> wantname, Predicate<WItem> want, IntSupplier need) {
-	FetchBot.fromcontainers(ctx, tiles, want, need, false);
+	Taking.fromcontainers(ctx, tiles, want, need, false);
     }
 
     int put(BotContext ctx, haven.Area tiles, Predicate<WItem> want) {
-	return(StoreBot.deposit(ctx, tiles, want, StoreBot.DEFCONTAINERS, null));
+	return(Storing.deposit(ctx, tiles, want, Storing.DEFCONTAINERS, null));
     }
 }
