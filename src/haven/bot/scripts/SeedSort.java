@@ -164,7 +164,7 @@ public class SeedSort {
 	    WItem best = todo.get(0);
 	    Bar top = choose(bars, BotContext.q(best));
 	    if(top == null) {
-		ctx.log("Seed sorting: no barrel left with room for %s (%d stack(s) stay)", short_(item), todo.size());
+		ctx.log("Seed sorting: no barrel left with room for %s (%d stack(s) stay)", Inv.shortname(item), todo.size());
 		break;
 	    }
 	    /* Shift+Ctrl pours every copy, so only when all carried copies are to go in. */
@@ -187,7 +187,7 @@ public class SeedSort {
 	    double q = BotContext.q(s);
 	    Bar r = choose(bars, q);
 	    if(r == null) {
-		ctx.log("Seed sorting: no barrel left with room for %s (%d stack(s) stay)", short_(item), todo.size());
+		ctx.log("Seed sorting: no barrel left with room for %s (%d stack(s) stay)", Inv.shortname(item), todo.size());
 		break;
 	    }
 	    pourone(ctx, r, s, item);
@@ -198,7 +198,7 @@ public class SeedSort {
     /* Pours the held stack into r and updates r's amount and quality. */
     private static void pourone(BotContext ctx, Bar r, WItem s, String item) {
 	double q = BotContext.q(s), u = Math.max(1, BotContext.units(s));
-	ctx.note("Pouring %s q%.1f into the barrel at %s (%s)", short_(item), q, r.g.rc, r);
+	ctx.note("Pouring %s q%.1f into the barrel at %s (%s)", Inv.shortname(item), q, r.g.rc, r);
 	if(!ctx.approach(r.g, 1.5 * MCache.tilesz.x)) {
 	    r.full = true;	/* Unreachable: not used this time. */
 	    return;
@@ -225,7 +225,7 @@ public class SeedSort {
     /* Every carried stack of the kind into r with one Shift+Ctrl pour; false if nothing went in. */
     private static boolean pourall(BotContext ctx, Bar r, WItem s, Predicate<WItem> kind, String item, int n0, Map<Double, List<WItem>> byq) {
 	double lo = Collections.min(byq.keySet()), hi = Collections.max(byq.keySet());
-	ctx.note("Pouring all %d stacks of %s (%s) into the barrel at %s (%s) at once", n0, short_(item),
+	ctx.note("Pouring all %d stacks of %s (%s) into the barrel at %s (%s) at once", n0, Inv.shortname(item),
 		 (lo == hi) ? String.format("q%.1f", hi) : String.format("q%.1f-q%.1f", lo, hi), r.g.rc, r);
 	if(!ctx.approach(r.g, 1.5 * MCache.tilesz.x)) {
 	    r.full = true;
@@ -263,7 +263,6 @@ public class SeedSort {
 	return(true);
     }
 
-
     /*
      * Takes count (as many as fit if <= 0) of the item from the area's top
      * barrel (best) or lowest barrel, then the next, into the inventory.
@@ -292,7 +291,4 @@ public class SeedSort {
 	return(ret);
     }
 
-    private static String short_(String nm) {
-	return(nm.substring(nm.lastIndexOf('/') + 1));
-    }
 }

@@ -27,13 +27,9 @@ public class ActionLog {
 	    mgr.note("REC " + s);
     }
 
-    private static String short_(String r) {
-	return((r == null) ? "?" : r.substring(r.lastIndexOf('/') + 1));
-    }
-
     private static String gobdesc(Gob g) {
 	String r = GobView.resname(g);
-	return(short_(r) + " (" + r + ", marker " + BotContext.marker(g) + ")");
+	return(Inv.shortname(r) + " (" + r + ", marker " + BotContext.marker(g) + ")");
     }
 
     /* From UI.wdgmsg: a message the client is about to send. */
@@ -90,9 +86,9 @@ public class ActionLog {
 		boolean all = (args.length > 1) && (args[1] instanceof Integer) && ((Integer)args[1] < 0);
 		String keys = msg.equals("transfer") ? (all ? "Shift+Ctrl+click: every one of this kind" : "Shift+click: one")
 		    : (all ? "Ctrl+Alt+click: every one of this kind" : "Ctrl+click: one");
-		return((msg.equals("transfer") ? "Moved to the other window" : "Dropped on the ground") + " " + short_(nm) + " (" + nm + ") with " + keys);
+		return((msg.equals("transfer") ? "Moved to the other window" : "Dropped on the ground") + " " + Inv.shortname(nm) + " (" + nm + ") with " + keys);
 	    }
-	    return(what + " " + short_(nm) + " (" + nm + ")" + ((args.length > 1) ? mods(args[args.length - 1]) : ""));
+	    return(what + " " + Inv.shortname(nm) + " (" + nm + ")" + ((args.length > 1) ? mods(args[args.length - 1]) : ""));
 	}
 	if(sender instanceof FlowerMenu) {
 	    FlowerMenu m = (FlowerMenu)sender;
@@ -169,7 +165,7 @@ public class ActionLog {
 		int a = last.containsKey(nm) ? last.get(nm)[0] : 0, b = now.containsKey(nm) ? now.get(nm)[0] : 0;
 		if(a != b) {
 		    int[] s = now.containsKey(nm) ? now.get(nm) : last.get(nm);
-		    out(String.format("Inventory %s%d %s (%s, %dx%d), now %d", (b > a) ? "+" : "", b - a, short_(nm), nm, s[1], s[2], b));
+		    out(String.format("Inventory %s%d %s (%s, %dx%d), now %d", (b > a) ? "+" : "", b - a, Inv.shortname(nm), nm, s[1], s[2], b));
 		}
 	    }
 	}
@@ -179,7 +175,7 @@ public class ActionLog {
 	if((gui.vhand != null) && (h == null))
 	    h = hand;	/* Still loading. */
 	if(!Objects.equals(h, hand))
-	    out((h == null) ? "Cursor empty" : ("Holding on cursor: " + short_(h) + " (" + h + ")"));
+	    out((h == null) ? "Cursor empty" : ("Holding on cursor: " + Inv.shortname(h) + " (" + h + ")"));
 	hand = h;
 	/* Items on the ground near the player. */
 	Gob pl = gui.map.player();
@@ -199,11 +195,11 @@ public class ActionLog {
 	if(ground != null) {
 	    for(Map.Entry<Long, String> e : g.entrySet()) {
 		if(!ground.containsKey(e.getKey()))
-		    out("Appeared on the ground near you: " + short_(e.getValue()) + " (" + e.getValue() + ")");
+		    out("Appeared on the ground near you: " + Inv.shortname(e.getValue()) + " (" + e.getValue() + ")");
 	    }
 	    for(Map.Entry<Long, String> e : ground.entrySet()) {
 		if(!g.containsKey(e.getKey()) && (oc.getgob(e.getKey()) == null))
-		    out("Gone from the ground near you (picked up?): " + short_(e.getValue()) + " (" + e.getValue() + ")");
+		    out("Gone from the ground near you (picked up?): " + Inv.shortname(e.getValue()) + " (" + e.getValue() + ")");
 	    }
 	}
 	ground = g;

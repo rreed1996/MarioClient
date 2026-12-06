@@ -137,7 +137,7 @@ public class BulkSource {
 
     /* Reads every container and barrel of the area for item (walking there), and keeps the reading. */
     static Reading survey(BotContext ctx, Areas.Area a, String item) {
-	ctx.note("Reading the %s in %s", short_(item), a.name);
+	ctx.note("Reading the %s in %s", Inv.shortname(item), a.name);
 	haven.Area tiles = ctx.arrive(a);
 	Predicate<WItem> want = w -> item.equals(BotContext.itemname(w));
 	Reading r = new Reading();
@@ -223,7 +223,7 @@ public class BulkSource {
 	int start = FetchBot.n(ctx, want);
 	List<Areas.Area> as = areas(ctx, item);
 	if(as.isEmpty()) {
-	    ctx.log("Farm: no bulk storage lists %s under Take (give the area the Normal bulk seeds/produce or Bulk seed sorting role)", short_(item));
+	    ctx.log("Farm: no bulk storage lists %s under Take (give the area the Normal bulk seeds/produce or Bulk seed sorting role)", Inv.shortname(item));
 	    return(0);
 	}
 	/* Every area's reading: from the last hour, else read now. */
@@ -277,7 +277,7 @@ public class BulkSource {
 	}
 	if(!plan.isEmpty()) {
 	    Take first = plan.values().iterator().next();
-	    ctx.log("Farm: the best %s in bulk storage: q%.1f in %s; taking from %d place(s)", short_(item),
+	    ctx.log("Farm: the best %s in bulk storage: q%.1f in %s; taking from %d place(s)", Inv.shortname(item),
 		    ((double[])all.get(0)[2])[0], first.area.name, plan.size());
 	}
 	/* Areas in the order of their best planned source. */
@@ -326,7 +326,7 @@ public class BulkSource {
 	}
 	/* Short still: stockpiles (quality unknown), nearest area first. */
 	if((FetchBot.n(ctx, want) - start < need) && (ctx.freeslots(ctx.maininv()) > 0)) {
-	    String sh = short_(item).toLowerCase();
+	    String sh = Inv.shortname(item).toLowerCase();
 	    Predicate<String> wantname = nm -> (nm != null) && nm.toLowerCase().contains(sh);
 	    List<Areas.Area> near = new ArrayList<>(as);
 	    near.sort(Comparator.comparingDouble(dist));
@@ -336,12 +336,12 @@ public class BulkSource {
 		haven.Area tiles = ctx.arrive(a);
 		if(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))).isEmpty())
 		    continue;
-		ctx.note("Not enough in containers and barrels: taking %s from the stockpiles in %s", short_(item), a.name);
+		ctx.note("Not enough in containers and barrels: taking %s from the stockpiles in %s", Inv.shortname(item), a.name);
 		FetchBot.frompiles(ctx, tiles, wantname, () -> need - (FetchBot.n(ctx, want) - start));
 	    }
 	}
 	int got = FetchBot.n(ctx, want) - start;
-	ctx.log("Farm: took %d %s from bulk storage%s", got, short_(item), (got < need) ? (" (wanted " + need + ")") : "");
+	ctx.log("Farm: took %d %s from bulk storage%s", got, Inv.shortname(item), (got < need) ? (" (wanted " + need + ")") : "");
 	return(got);
     }
 
@@ -379,7 +379,4 @@ public class BulkSource {
 	return(got);
     }
 
-    private static String short_(String nm) {
-	return(nm.substring(nm.lastIndexOf('/') + 1));
-    }
 }

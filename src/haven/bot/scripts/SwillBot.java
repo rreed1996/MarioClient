@@ -41,7 +41,6 @@ public class SwillBot extends Bot {
 	    swillinfo(ctx, "Swill run: " + total + " item(s) to swill");
     }
 
-
     /* Total swill in the Swill area's cisterns, for the Information channel: read from every cistern. */
     public static void swillinfo(BotContext ctx, String what) {
 	try {
@@ -61,17 +60,6 @@ public class SwillBot extends Bot {
 		throw(e);
 	    Notify.info("%s; cisterns not read (%s)", what, e.getMessage());
 	}
-    }
-
-    private static String short_(String nm) {
-	return(nm.substring(nm.lastIndexOf('/') + 1));
-    }
-
-    private static int count(BotContext ctx, Predicate<WItem> what) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv()))
-	    if(what.test(w)) n += BotContext.units(w);
-	return(n);
     }
 
     /* Amount of the item in the area: containers, barrels and stockpiles. */
@@ -163,7 +151,7 @@ public class SwillBot extends Bot {
 	    } catch(RuntimeException e) {
 	    }
 	}
-	return(short_(pat));
+	return(Inv.shortname(pat));
     }
 
     /*
@@ -205,8 +193,8 @@ public class SwillBot extends Bot {
 
     /* Does a barrel whose contents overlay is res hold the item pat? (By the item's short name.) */
     static boolean barrelholds(String res, String pat) {
-	String s = short_(pat).toLowerCase(), r = res.toLowerCase();
-	return(r.contains(s) || s.contains(short_(r)));
+	String s = Inv.shortname(pat).toLowerCase(), r = res.toLowerCase();
+	return(r.contains(s) || s.contains(Inv.shortname(r)));
     }
 
     /*
@@ -233,8 +221,8 @@ public class SwillBot extends Bot {
 	    Area tiles = ctx.arrive(a);
 	    int left = need - done;
 	    /* Copies already carried (e.g. some the trough refused) aren't the area's. */
-	    int base = count(ctx, want);
-	    IntSupplier more = () -> left - (count(ctx, want) - base);
+	    int base = Inv.units(ctx, want);
+	    IntSupplier more = () -> left - (Inv.units(ctx, want) - base);
 	    fromcontainers(ctx, tiles, want, more, plan, false);
 	    if(more.getAsInt() > 0)
 		if(a.has(SeedSort.ROLE, null))
@@ -243,7 +231,7 @@ public class SwillBot extends Bot {
 		    Barrels.take(ctx, tiles, want, more.getAsInt());
 	    if(more.getAsInt() > 0)
 		FetchBot.frompiles(ctx, tiles, isit, more);
-	    int got = count(ctx, want) - base;
+	    int got = Inv.units(ctx, want) - base;
 	    if(got <= 0) {
 		ctx.log("InvMan: nothing more could be taken out of %s (%d of %d)", a.name, done, need);
 		break;
@@ -361,7 +349,7 @@ public class SwillBot extends Bot {
 	SwillList sl = SwillList.get();
 	Predicate<WItem> low = w -> want.test(w) && sl.toolow(BotContext.itemname(w), BotContext.q(w));
 	Predicate<WItem> ok = w -> want.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
-	if(count(ctx, low) > 0) {
+	if(Inv.units(ctx, low) > 0) {
 	    Set<Integer> dumps = new LinkedHashSet<>();
 	    for(Areas.Area z : ctx.areas.all()) {
 		if(z.has("dump", null))
@@ -382,7 +370,7 @@ public class SwillBot extends Bot {
 		lowleft.add(BotContext.itemname(w));
 	}
 	for(String nm : lowleft)
-	    ctx.log("Swill: low-quality %s still carried, so none of it is poured (the trough would take those too)", short_(nm));
+	    ctx.log("Swill: low-quality %s still carried, so none of it is poured (the trough would take those too)", Inv.shortname(nm));
 	Predicate<WItem> pour = w -> ok.test(w) && !lowleft.contains(BotContext.itemname(w));
 	int left = Swill.pour(ctx, pour);
 	if(left > 0)
@@ -404,11 +392,11 @@ public class SwillBot extends Bot {
 	    Predicate<WItem> it = w -> nm.equals(BotContext.itemname(w));
 	    for(Areas.Area x : ctx.areas.excessfor(ctx.lc, nm)) {
 		ctx.check();
-		if(count(ctx, it) == 0)
+		if(Inv.units(ctx, it) == 0)
 		    break;
-		int n = count(ctx, it);
+		int n = Inv.units(ctx, it);
 		StoreBot.deposit(ctx, ctx.arrive(x), it, StoreBot.DEFCONTAINERS, null);
-		ctx.log("InvMan: %d %s to the excess area %s%s", n - count(ctx, it), short_(nm), x.name, (count(ctx, it) > 0) ? " (full)" : "");
+		ctx.log("InvMan: %d %s to the excess area %s%s", n - Inv.units(ctx, it), Inv.shortname(nm), x.name, (Inv.units(ctx, it) > 0) ? " (full)" : "");
 	    }
 	}
     }
@@ -631,11 +619,11 @@ public class SwillBot extends Bot {
 		sent += moved;
 		toexcess(ctx, these);
 		Predicate<WItem> swillable = w -> these.test(w) && sl.listed(BotContext.itemname(w));
-		if(count(ctx, swillable) > 0)
+		if(Inv.units(ctx, swillable) > 0)
 		    send(ctx, swillable);
 		/* Neither excess room nor swill: back to the quality chests. */
-		if(count(ctx, these) > 0) {
-		    ctx.log("InvMan: %d item(s) had nowhere to go; back to %s", count(ctx, these), a.name);
+		if(Inv.units(ctx, these) > 0) {
+		    ctx.log("InvMan: %d item(s) had nowhere to go; back to %s", Inv.units(ctx, these), a.name);
 		    StoreBot.deposit(ctx, ctx.arrive(a), these, StoreBot.DEFCONTAINERS, null);
 		    break;
 		}

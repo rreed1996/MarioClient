@@ -139,7 +139,7 @@ public class FarmBot extends Bot {
 	    }
 	    Gob p = ctx.nearest(ripe);
 	    ctx.note("Harvesting %s (%d ripe left)", crop.title, ripe.size());
-	    Map<String, Integer> before = counts(ctx);
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
 		skip.add(p.id);
 		continue;
@@ -187,7 +187,7 @@ public class FarmBot extends Bot {
 	    /* What came into the inventory is the harvest; a harvest always
 	     * sets the remembered item of its kind (seeds if "seed" is in the
 	     * name), so a guessed item can't stay wrong. */
-	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
+	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
 		if(e.getValue() <= before.getOrDefault(e.getKey(), 0))
 		    continue;
 		got.add(e.getKey());
@@ -284,7 +284,7 @@ public class FarmBot extends Bot {
 	    keep.add(s.item);
 	Set<String> other = new LinkedHashSet<>(got);
 	other.removeAll(keep);
-	if(!other.isEmpty() && (count(ctx, other) > 0)) {
+	if(!other.isEmpty() && (Inv.units(ctx, other) > 0)) {
 	    ctx.note("Storing the rest of the harvest");
 	    store(ctx, other);
 	}
@@ -292,7 +292,7 @@ public class FarmBot extends Bot {
 	/* Always replant with the best there is, so the fresh harvest
 	 * goes into storage too, and the replanting fetches the best of all of
 	 * it (excess quality seeds first, then fetch mode=best). */
-	if(!keep.isEmpty() && (count(ctx, keep) > 0)) {
+	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0)) {
 	    ctx.note("Storing the harvested %s, to replant with the best in storage", String.join(", ", keep));
 	    store(ctx, keep, reserve(ctx, area, items.get(multi || seedmain), multi ? crop.pertile(true) : crop.pertile));
 	}
@@ -330,21 +330,21 @@ public class FarmBot extends Bot {
 		/* Only seeds above the Dump list cut-off count. */
 		int have = countok(ctx, s.item);
 		if(have < need) {
-		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(s.item), need - have);
+		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, Inv.shortname(s.item), need - have);
 		    /* Not fatal: plant what there is, or try the next item.
 		     * The best of all bulk storage (BulkSource), not the nearest area. */
-		    int c0 = count(ctx, si);
+		    int c0 = Inv.units(ctx, si);
 		    try {
 			BulkSource.fetch(ctx, s.item, need - have);
 		    } catch(BotContext.Stopped e) {
 			throw(e);
 		    } catch(Exception e) {
-			ctx.log("Farm: couldn't fetch %s (%s)", short_(s.item), e.getMessage());
+			ctx.log("Farm: couldn't fetch %s (%s)", Inv.shortname(s.item), e.getMessage());
 		    }
-		    if(count(ctx, si) > c0)
+		    if(Inv.units(ctx, si) > c0)
 			mixed.add(s.item);
 		}
-		if(count(ctx, si) >= s.per) {
+		if(Inv.units(ctx, si) >= s.per) {
 		    use = s;
 		    break;
 		}
@@ -359,13 +359,13 @@ public class FarmBot extends Bot {
 	    Map<Double, Integer> qbefore = qunits(ctx, use.item);
 	    int failed0 = failed.size();
 	    tiles = ctx.arrive(area);
-	    ctx.note("Replanting up to %d of %d tiles with %s (trip %d)", Math.min(count(ctx, it) / use.per, free), free, short_(use.item), trip);
+	    ctx.note("Replanting up to %d of %d tiles with %s (trip %d)", Math.min(Inv.units(ctx, it) / use.per, free), free, Inv.shortname(use.item), trip);
 	    /* Planting passes: each plants the field from one stack (a seed stack
 	     * of 50 does 10 tiles), so go again while it lasts and tiles remain. */
 	    for(int pass = 0; pass < 30; pass++) {
 		ctx.check();
 		int f0 = freetiles(ctx, tiles);
-		if((f0 == 0) || (count(ctx, it) < use.per))
+		if((f0 == 0) || (Inv.units(ctx, it) < use.per))
 		    break;
 		gather(ctx, use.item, use.per);
 		if(!plantpass(ctx, tiles, use.item, pass == 0))
@@ -375,7 +375,7 @@ public class FarmBot extends Bot {
 	    }
 	    /* Tiles left over while we still carry enough: the game's walk got
 	     * stuck (e.g. on an object); plant those one at a time. */
-	    if((count(ctx, it) >= use.per) && (freetiles(ctx, tiles) > 0)) {
+	    if((Inv.units(ctx, it) >= use.per) && (freetiles(ctx, tiles) > 0)) {
 		int extra = plantsingly(ctx, tiles, use.item, use.per);
 		if(extra > 0)
 		    ctx.log("Farm: planted %d more one at a time (the planting walk didn't reach them)", extra);
@@ -393,7 +393,7 @@ public class FarmBot extends Bot {
 	/* Whatever is left goes back: unused excess copies to their excess area, the rest to bulk storage. */
 	for(String nm : keep)
 	    backtoexcess(ctx, nm);
-	if(!keep.isEmpty() && (count(ctx, keep) > 0))
+	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0))
 	    store(ctx, keep);
 
 	/* Seed crops drop an item on the ground (straw, fibres...): picked up
@@ -555,14 +555,14 @@ public class FarmBot extends Bot {
 		return(false);
 	    final WItem target = big;
 	    final int tn = BotContext.units(big);
-	    ctx.note("Merging a stack of %d %s onto the stack of %d (a tile takes %d from one stack)", BotContext.units(small), short_(item), tn, per);
+	    ctx.note("Merging a stack of %d %s onto the stack of %d (a tile takes %d from one stack)", BotContext.units(small), Inv.shortname(item), tn, per);
 	    ctx.take(small);
 	    if(!ctx.waitfor(ctx::holding, 3000))
 		return(false);
 	    ctx.itemact(target);
 	    if(!ctx.waitfor(() -> !ctx.holding() && (BotContext.units(target) > tn), 3000)) {
 		ctx.putback();
-		ctx.log("Farm: couldn't merge the small %s stacks", short_(item));
+		ctx.log("Farm: couldn't merge the small %s stacks", Inv.shortname(item));
 		return(false);
 	    }
 	}
@@ -592,13 +592,13 @@ public class FarmBot extends Bot {
 	ctx.iactshift(one);
 	boolean ok = ctx.selectarea(tiles, UI.MOD_SHIFT, 3000);
 	if(!ok && (one != w.item)) {
-	    ctx.log("Farm: no planting cursor from a single %s; trying the stack itself", short_(item));
+	    ctx.log("Farm: no planting cursor from a single %s; trying the stack itself", Inv.shortname(item));
 	    ctx.iactshift(w.item);
 	    ok = ctx.selectarea(tiles, UI.MOD_SHIFT, 3000);
 	}
 	if(!ok) {
 	    if(first)
-		throw(new IllegalStateException("Planting didn't start: no planting cursor after Shift+right-clicking " + short_(item)));
+		throw(new IllegalStateException("Planting didn't start: no planting cursor after Shift+right-clicking " + Inv.shortname(item)));
 	    return(false);
 	}
 	ctx.sleep(1500);
@@ -638,7 +638,7 @@ public class FarmBot extends Bot {
      * be picked up at the end. Returns how many were dropped.
      */
     static int dropextras(BotContext ctx, Set<String> names) {
-	if(names.isEmpty() || (count(ctx, names) == 0))
+	if(names.isEmpty() || (Inv.units(ctx, names) == 0))
 	    return(0);
 	Set<Long> was = groundnear(ctx);
 	int n = dropall(ctx, names);
@@ -651,7 +651,7 @@ public class FarmBot extends Bot {
 	for(Gob g : ctx.gobs(g -> now.contains(g.id))) {
 	    String r = BotContext.resname(g);
 	    if((r != null) && dropped.add(r))
-		ctx.note("Extras on the ground: %s", short_(r));
+		ctx.note("Extras on the ground: %s", Inv.shortname(r));
 	}
 	return(n);
     }
@@ -660,7 +660,7 @@ public class FarmBot extends Bot {
     static void pickextras(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
 	if(dropped.isEmpty())
 	    return;
-	ctx.note("Picking up the extras dropped during the run (%s)", String.join(", ", shorts(dropped)));
+	ctx.note("Picking up the extras dropped during the run (%s)", String.join(", ", Inv.shortnames(dropped)));
 	collect(ctx, area, crop, false, g -> dropped.contains(BotContext.resname(g)), 2, false);
     }
 
@@ -713,12 +713,12 @@ public class FarmBot extends Bot {
 	    if(items.isEmpty())
 		break;
 	    Gob g = ctx.nearest(items);
-	    ctx.note("Picking up %s from the field with Shift+right-click (%d left)", short_(BotContext.resname(g)), items.size());
+	    ctx.note("Picking up %s from the field with Shift+right-click (%d left)", Inv.shortname(BotContext.resname(g)), items.size());
 	    if(!ctx.approach(g, 1.0 * MCache.tilesz.x)) {
 		skip.add(g.id);
 		continue;
 	    }
-	    Map<String, Integer> before = counts(ctx);
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    Set<Long> was = new HashSet<>();
 	    for(Gob x : items)
 		was.add(x.id);
@@ -777,9 +777,9 @@ public class FarmBot extends Bot {
 	    if(ctx.holding()) {
 		ctx.dropheld();
 		ctx.waitfor(() -> !ctx.holding(), 3000);
-		ctx.note("No room for %s: dropped it again, storing first", short_(BotContext.resname(g)));
+		ctx.note("No room for %s: dropped it again, storing first", Inv.shortname(BotContext.resname(g)));
 		n += got;
-		for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
+		for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
 		    if(e.getValue() > before.getOrDefault(e.getKey(), 0))
 			names.add(e.getKey());
 		}
@@ -795,7 +795,7 @@ public class FarmBot extends Bot {
 		continue;
 	    }
 	    n += got;
-	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
+	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
 		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
 		    names.add(e.getKey());
 		    picked.add(e.getKey());
@@ -808,7 +808,7 @@ public class FarmBot extends Bot {
 	    }
 	}
 	if(n > 0)
-	    ctx.log("Farm: picked up %d item(s) from the field (%s)", n, String.join(", ", shorts(names)));
+	    ctx.log("Farm: picked up %d item(s) from the field (%s)", n, String.join(", ", Inv.shortnames(names)));
 	if(open && (crop.proc != null)) {
 	    Set<String> out = process(ctx, crop, picked, noproc);
 	    names.addAll(out);
@@ -824,7 +824,7 @@ public class FarmBot extends Bot {
 	    if(!(keepseeds && nm.contains("seed")))
 		s.add(nm);
 	}
-	if(!s.isEmpty() && (count(ctx, s) > 0))
+	if(!s.isEmpty() && (Inv.units(ctx, s) > 0))
 	    store(ctx, s);
     }
 
@@ -849,7 +849,7 @@ public class FarmBot extends Bot {
 	    if(w == null)
 		break;
 	    String nm = BotContext.itemname(w);
-	    Map<String, Integer> before = counts(ctx);
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    ctx.iact(w);
 	    if(!ctx.choose(crop.proc, 2500)) {
 		noproc.add(nm);
@@ -862,8 +862,8 @@ public class FarmBot extends Bot {
 		    return(true);
 		}, 6000);
 	    ctx.sleep(400);
-	    ctx.note("%s: %s", crop.proc, short_(nm));
-	    for(Map.Entry<String, Integer> e : counts(ctx).entrySet()) {
+	    ctx.note("%s: %s", crop.proc, Inv.shortname(nm));
+	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
 		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
 		    got.add(e.getKey());
 		    if(e.getKey().contains("seed") && !e.getKey().equals(Crops.item(crop, true))) {
@@ -888,13 +888,6 @@ public class FarmBot extends Bot {
 	if(!crop.ground.isEmpty())
 	    return(r.contains(crop.ground));
 	return(r.startsWith(GameFacts.s("dir.invitems")) || r.contains("/items/"));
-    }
-
-    private static List<String> shorts(Collection<String> rs) {
-	List<String> ret = new ArrayList<>();
-	for(String r : rs)
-	    ret.add(short_(r));
-	return(ret);
     }
 
     /* Plowed tiles in the area with no plant on them, less those the game refused this run. */
@@ -934,7 +927,7 @@ public class FarmBot extends Bot {
 	int n = 0;
 	for(Coord t : free) {
 	    ctx.check();
-	    if(count(ctx, it) < per)
+	    if(Inv.units(ctx, it) < per)
 		break;
 	    gather(ctx, item, per);
 	    ctx.note("Planting the tile at %s that the game's planting walk didn't reach", t);
@@ -967,46 +960,13 @@ public class FarmBot extends Bot {
 		for(Gob g : ctx.gobs(BotContext.inarea(Area.sized(t, Coord.of(1, 1))))) {
 		    String r = BotContext.resname(g);
 		    if(r != null)
-			on.add(short_(r));
+			on.add(Inv.shortname(r));
 		}
 		ctx.log("Farm: the tile at %s wasn't planted%s%s", t,
 			(why != null) ? ("; the game said: \"" + why + "\"") : "; the game gave no message",
 			on.isEmpty() ? "" : ("; on it: " + String.join(", ", on)));
 		failed.add(t);
 	    }
-	}
-	return(n);
-    }
-
-    static String short_(String res) {
-	return(res.substring(res.lastIndexOf('/') + 1));
-    }
-
-    /* How many of each item the main inventory holds (a stack counts what is in it). */
-    static Map<String, Integer> counts(BotContext ctx) {
-	Map<String, Integer> ret = new HashMap<>();
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    String nm = BotContext.itemname(w);
-	    if(nm != null)
-		ret.merge(nm, BotContext.units(w), Integer::sum);
-	}
-	return(ret);
-    }
-
-    static int count(BotContext ctx, Set<String> names) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(names.contains(BotContext.itemname(w)))
-		n += BotContext.units(w);
-	}
-	return(n);
-    }
-
-    static int count(BotContext ctx, Predicate<WItem> what) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(what.test(w))
-		n += BotContext.units(w);
 	}
 	return(n);
     }
@@ -1093,7 +1053,7 @@ public class FarmBot extends Bot {
 	    double[] s = e.getValue();
 	    if(s[0] <= 0)
 		continue;
-	    b.append(String.format("; %s q%.1f (q%.1f-q%.1f, %.0f)", short_(e.getKey()), s[1] / s[0], s[2], s[3], s[0]));
+	    b.append(String.format("; %s q%.1f (q%.1f-q%.1f, %.0f)", Inv.shortname(e.getKey()), s[1] / s[0], s[2], s[3], s[0]));
 	}
 	return(b.toString());
     }
@@ -1112,26 +1072,26 @@ public class FarmBot extends Bot {
 	Set<String> si = Collections.singleton(item);
 	Predicate<WItem> want = w -> item.equals(BotContext.itemname(w));
 	/* Only excess in the inventory: bulk copies carried (the harvest) go back. */
-	if((count(ctx, si) > 0) && !allexcess(ctx, item)) {
+	if((Inv.units(ctx, si) > 0) && !allexcess(ctx, item)) {
 	    backtoexcess(ctx, item);
-	    if(count(ctx, si) > 0) {
-		ctx.note("Storing the carried %s, to plant with excess quality ones first", short_(item));
+	    if(Inv.units(ctx, si) > 0) {
+		ctx.note("Storing the carried %s, to plant with excess quality ones first", Inv.shortname(item));
 		store(ctx, si);
 	    }
 	    /* What storage couldn't take stays carried, among the excess ones. */
-	    if(count(ctx, si) > 0)
+	    if(Inv.units(ctx, si) > 0)
 		mixed.add(item);
 	}
-	int base = count(ctx, si);
+	int base = Inv.units(ctx, si);
 	Map<Double, Integer> q0 = qunits(ctx, item);
 	for(Areas.Area x : xs) {
 	    ctx.check();
-	    if((count(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0))
+	    if((Inv.units(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0))
 		break;
-	    ctx.note("Taking excess quality %s from %s", short_(item), x.name);
-	    FetchBot.fromcontainers(ctx, ctx.arrive(x), want, () -> need - count(ctx, si), true);
+	    ctx.note("Taking excess quality %s from %s", Inv.shortname(item), x.name);
+	    FetchBot.fromcontainers(ctx, ctx.arrive(x), want, () -> need - Inv.units(ctx, si), true);
 	}
-	int got = count(ctx, si) - base;
+	int got = Inv.units(ctx, si) - base;
 	if(got > 0) {
 	    Set<Long> xq = excessq.computeIfAbsent(item, k -> new HashSet<>());
 	    for(Map.Entry<Double, Integer> e : qunits(ctx, item).entrySet()) {
@@ -1139,9 +1099,9 @@ public class FarmBot extends Bot {
 		    xq.add(qkey(e.getKey()));
 	    }
 	}
-	ctx.log("Farm: %d excess quality %s taken%s", got, short_(item), (count(ctx, si) < need) && (ctx.freeslots(ctx.maininv()) > 0) ? " (no more there; the rest comes from bulk storage)" : "");
+	ctx.log("Farm: %d excess quality %s taken%s", got, Inv.shortname(item), (Inv.units(ctx, si) < need) && (ctx.freeslots(ctx.maininv()) > 0) ? " (no more there; the rest comes from bulk storage)" : "");
 	/* Room left and still short: the excess areas are empty. */
-	return((count(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0));
+	return((Inv.units(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0));
     }
 
     /* Qualities of the copies taken from excess areas this run, per item, and items that also got bulk copies. */
@@ -1175,12 +1135,12 @@ public class FarmBot extends Bot {
 	Predicate<WItem> it = w -> isexcess(w, item);
 	for(Areas.Area x : ctx.areas.excessfor(ctx.lc, item)) {
 	    ctx.check();
-	    int n = count(ctx, it);
+	    int n = Inv.units(ctx, it);
 	    if(n == 0)
 		break;
-	    ctx.note("Putting unused excess quality %s back in %s", short_(item), x.name);
+	    ctx.note("Putting unused excess quality %s back in %s", Inv.shortname(item), x.name);
 	    StoreBot.deposit(ctx, ctx.arrive(x), it, StoreBot.DEFCONTAINERS, null);
-	    ctx.log("Farm: %d unused excess quality %s back to %s%s", n - count(ctx, it), short_(item), x.name, (count(ctx, it) > 0) ? " (full)" : "");
+	    ctx.log("Farm: %d unused excess quality %s back to %s%s", n - Inv.units(ctx, it), Inv.shortname(item), x.name, (Inv.units(ctx, it) > 0) ? " (full)" : "");
 	}
     }
 
@@ -1250,7 +1210,7 @@ public class FarmBot extends Bot {
 	int keep = Math.max(0, need - avail);
 	if(keep > 0)
 	    ctx.log("Farm: the field takes %d %s; storage has %d and %d good ones are carried: storing up to %d below the cut-off too, to replant with",
-		    plowed * per, short_(item), avail, countok(ctx, item), keep);
+		    plowed * per, Inv.shortname(item), avail, countok(ctx, item), keep);
 	return(keep);
     }
 }

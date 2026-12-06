@@ -162,13 +162,6 @@ public class Barrels {
 	return(null);
     }
 
-    private static int count(BotContext ctx, Predicate<WItem> what) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv()))
-	    if(what.test(w)) n += BotContext.units(w);
-	return(n);
-    }
-
     /*
      * Takes items matching want from the barrels in area a (where the
      * player already is) into the main inventory: count of them, or as
@@ -182,11 +175,11 @@ public class Barrels {
 
     /* As take(), but trying the barrels in the given order. */
     public static int take(BotContext ctx, Area a, Predicate<WItem> want, int count, List<Gob> order) {
-	int start = count(ctx, want);
+	int start = Inv.units(ctx, want);
 	Set<Long> tried = new HashSet<>();
 	while(true) {
 	    ctx.check();
-	    int got = count(ctx, want) - start;
+	    int got = Inv.units(ctx, want) - start;
 	    if((count > 0) && (got >= count))
 		return(got);
 	    if(ctx.freeslots(ctx.maininv()) == 0)
@@ -222,10 +215,10 @@ public class Barrels {
 		ctx.closewindow(w);
 		continue;
 	    }
-	    int before = count(ctx, want), all = ctx.items(ctx.maininv()).size();
+	    int before = Inv.units(ctx, want), all = ctx.items(ctx.maininv()).size();
 	    synchronized(ctx.ui) {tb.click();}
 	    ctx.waitfor(() -> (ctx.items(ctx.maininv()).size() > all) || ctx.holding(), 3000);
-	    if(ctx.holding() || (count(ctx, want) <= before)) {
+	    if(ctx.holding() || (Inv.units(ctx, want) <= before)) {
 		/* Not what we want: give it back. */
 		if(ctx.holding()) {
 		    ctx.itemactgob(b, 0);
@@ -247,11 +240,11 @@ public class Barrels {
 	    }
 	    /* The right barrel: the rest, one click each, or all at once. */
 	    if(count > 0) {
-		while((count(ctx, want) - start < count) && (ctx.freeslots(ctx.maininv()) > 0) && filled(b)) {
+		while((Inv.units(ctx, want) - start < count) && (ctx.freeslots(ctx.maininv()) > 0) && filled(b)) {
 		    ctx.check();
-		    int n = count(ctx, want);
+		    int n = Inv.units(ctx, want);
 		    synchronized(ctx.ui) {tb.click();}
-		    if(!ctx.waitfor(() -> count(ctx, want) > n, 3000))
+		    if(!ctx.waitfor(() -> Inv.units(ctx, want) > n, 3000))
 			break;
 		}
 		ctx.closewindow(w);

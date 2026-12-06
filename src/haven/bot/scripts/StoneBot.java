@@ -113,7 +113,7 @@ public class StoneBot extends Bot {
 		String nm = BotContext.itemname(w);
 		if(before.contains(w) || !isstone(nm, kind))
 		    continue;
-		bykind.merge(short_(nm), Math.max(1, BotContext.units(w)), Integer::sum);
+		bykind.merge(Inv.shortname(nm), Math.max(1, BotContext.units(w)), Integer::sum);
 		double q = BotContext.q(w);
 		if(q >= 0) {
 		    qlo = Math.min(qlo, q);
@@ -166,7 +166,7 @@ public class StoneBot extends Bot {
 		String nm = BotContext.itemname(w);
 		if((nm != null) && !before.contains(w) && !isstone(nm, "")) {
 		    FullLooks.learnpile(nm, GameFacts.s("obj.stonepile"));
-		    ctx.log("Stone: %s is new; it counts as stone from now on", short_(nm));
+		    ctx.log("Stone: %s is new; it counts as stone from now on", Inv.shortname(nm));
 		}
 	    }
 	    int c = newstones(ctx, before, kind);
@@ -207,7 +207,7 @@ public class StoneBot extends Bot {
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if((nm != null) && !before.contains(w) && isstone(nm, ""))
-		c.merge(short_(nm), Math.max(1, BotContext.units(w)), Integer::sum);
+		c.merge(Inv.shortname(nm), Math.max(1, BotContext.units(w)), Integer::sum);
 	}
 	String best = null;
 	for(Map.Entry<String, Integer> e : c.entrySet())
@@ -333,15 +333,12 @@ public class StoneBot extends Bot {
 	if(nm == null)
 	    return(false);
 	if(!kind.isEmpty())
-	    return(short_(nm).equalsIgnoreCase(kind));
-	return(Areas.matchpat(Areas.PILEGROUP + short_(GameFacts.s("obj.stonepile")), nm));
+	    return(Inv.shortname(nm).equalsIgnoreCase(kind));
+	return(Areas.matchpat(Areas.PILEGROUP + Inv.shortname(GameFacts.s("obj.stonepile")), nm));
     }
 
     static boolean ispickaxe(String res) {
-	return(short_(res).toLowerCase().contains(GameFacts.s("item.pickaxe")));
+	return(Inv.shortname(res).toLowerCase().contains(GameFacts.s("item.pickaxe")));
     }
 
-    private static String short_(String nm) {
-	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
-    }
 }

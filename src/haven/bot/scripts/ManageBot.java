@@ -31,7 +31,7 @@ public class ManageBot extends Bot {
 		Map<Long, List<double[]>> seen = new HashMap<>();
 		int have = SwillBot.stock(ctx, tiles, isit, pat, seen);
 		int extra = have - keep;
-		ctx.log("InvMan: %s holds %d %s, keeps %d%s", a.name, have, short_(pat), keep, (extra > 0) ? (": " + extra + " to move out") : "");
+		ctx.log("InvMan: %s holds %d %s, keeps %d%s", a.name, have, Inv.shortname(pat), keep, (extra > 0) ? (": " + extra + " to move out") : "");
 		if(extra <= 0)
 		    continue;
 		if(dry) {
@@ -72,7 +72,7 @@ public class ManageBot extends Bot {
 		    Map<Long, List<double[]>> seen = new HashMap<>();
 		    int have = SwillBot.stock(ctx, tiles, isit, pat, seen);
 		    int over = have - Math.max(lim, keep);
-		    ctx.log("InvMan: %s holds %d %s, limit %d%s%s", s.name, have, short_(pat), lim, (keep > lim) ? (", keeps " + keep) : "",
+		    ctx.log("InvMan: %s holds %d %s, limit %d%s%s", s.name, have, Inv.shortname(pat), lim, (keep > lim) ? (", keeps " + keep) : "",
 			    (over > 0) ? (": " + over + " lowest to " + rest(pat)) : "");
 		    if((over > 0) && !dry)
 			trimmed += SwillBot.takeout(ctx, s, isit, pat, over, seen, w -> deliver(ctx, w, false));
@@ -112,10 +112,6 @@ public class ManageBot extends Bot {
 	}
     }
 
-    private static String short_(String nm) {
-	return(nm.substring(nm.lastIndexOf('/') + 1));
-    }
-
     /* Destination after Storage: swill, Dumping zone or Overflow. */
     private static String rest(String pat) {
 	if(SwillList.get().listed(pat))
@@ -123,13 +119,6 @@ public class ManageBot extends Bot {
 	if(DumpList.get().dumps(pat))
 	    return("the Dumping zone (on the Dump list)");
 	return("an Overflow area (not on the Swill or Dump list)");
-    }
-
-    private static int count(BotContext ctx, Predicate<WItem> what) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv()))
-	    if(what.test(w)) n += Math.max(1, BotContext.units(w));
-	return(n);
     }
 
     /*
@@ -148,7 +137,7 @@ public class ManageBot extends Bot {
 		for(Areas.Area s : ctx.areas.storageareas(ctx.lc, nm, -1)) {
 		    ctx.check();
 		    Predicate<WItem> here = w -> want.test(w) && nm.equals(BotContext.itemname(w)) && s.putsq(nm, BotContext.q(w));
-		    int n0 = count(ctx, here);
+		    int n0 = Inv.units(ctx, here);
 		    if(n0 == 0)
 			continue;
 		    Area tiles;
@@ -161,14 +150,14 @@ public class ManageBot extends Bot {
 			continue;
 		    }
 		    DepositBot.storein(ctx, s, tiles, here, Areas.storagekind(s), false, null);
-		    int n1 = count(ctx, here);
-		    ctx.log("InvMan: %d %s into %s%s", n0 - n1, short_(nm), s.name, (n1 > 0) ? " (no room for the rest)" : "");
+		    int n1 = Inv.units(ctx, here);
+		    ctx.log("InvMan: %d %s into %s%s", n0 - n1, Inv.shortname(nm), s.name, (n1 > 0) ? " (no room for the rest)" : "");
 		}
 	    }
 	}
 	SwillList sl = SwillList.get();
 	Predicate<WItem> listed = w -> want.test(w) && sl.listed(BotContext.itemname(w));
-	if(count(ctx, listed) > 0) {
+	if(Inv.units(ctx, listed) > 0) {
 	    try {
 		SwillBot.send(ctx, want);
 	    } catch(RuntimeException e) {
@@ -178,31 +167,31 @@ public class ManageBot extends Bot {
 	    }
 	    /* Still carried and on the Swill list: it couldn't be poured. */
 	    Predicate<WItem> stuck = w -> listed.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
-	    if(count(ctx, stuck) > 0)
-		throw(new IllegalStateException(count(ctx, stuck) + " item(s) on the Swill list couldn't be poured (swill full or missing?); stopping rather than dump them"));
+	    if(Inv.units(ctx, stuck) > 0)
+		throw(new IllegalStateException(Inv.units(ctx, stuck) + " item(s) on the Swill list couldn't be poured (swill full or missing?); stopping rather than dump them"));
 	}
 	/* Only what is on the Dump list is dumped (also
 	 * copies below a Dump list cut-off); the rest goes to the Overflow
 	 * areas' containers ("unhoused items"), nearest first. */
 	DumpList dl = DumpList.get();
 	Predicate<WItem> todump = w -> want.test(w) && (dl.dumps(BotContext.itemname(w)) || dl.dumpslow(BotContext.itemname(w), BotContext.q(w)));
-	if(count(ctx, todump) > 0) {
+	if(Inv.units(ctx, todump) > 0) {
 	    Set<Integer> dz = new LinkedHashSet<>();
 	    for(Areas.Area z : ctx.areas.all()) {
 		if(z.has("dump", null))
 		    dz.add(z.id);
 	    }
 	    if(dz.isEmpty())
-		throw(new IllegalStateException("No Dumping zone for " + count(ctx, todump) + " Dump-list item(s); they stay in the inventory"));
+		throw(new IllegalStateException("No Dumping zone for " + Inv.units(ctx, todump) + " Dump-list item(s); they stay in the inventory"));
 	    DepositBot.dump(ctx, DepositBot.nearest(ctx, dz), todump);
 	}
-	if(count(ctx, want) > 0) {
+	if(Inv.units(ctx, want) > 0) {
 	    Set<Integer> ovl = new LinkedHashSet<>();
 	    for(Areas.Area o : ctx.areas.all()) {
 		if(o.has("overflow", null))
 		    ovl.add(o.id);
 	    }
-	    while(!ovl.isEmpty() && (count(ctx, want) > 0)) {
+	    while(!ovl.isEmpty() && (Inv.units(ctx, want) > 0)) {
 		ctx.check();
 		Areas.Area o = DepositBot.nearest(ctx, ovl);
 		ovl.remove(o.id);
@@ -215,17 +204,17 @@ public class ManageBot extends Bot {
 		    ctx.log("InvMan: can't reach the Overflow area %s: %s", o.name, e.getMessage());
 		    continue;
 		}
-		int n0 = count(ctx, want);
+		int n0 = Inv.units(ctx, want);
 		StoreBot.deposit(ctx, tiles, want, StoreBot.DEFCONTAINERS, null);
-		ctx.log("InvMan: %d item(s) into the Overflow area %s%s", n0 - count(ctx, want), o.name, (count(ctx, want) > 0) ? " (full)" : "");
+		ctx.log("InvMan: %d item(s) into the Overflow area %s%s", n0 - Inv.units(ctx, want), o.name, (Inv.units(ctx, want) > 0) ? " (full)" : "");
 	    }
-	    if(count(ctx, want) > 0) {
+	    if(Inv.units(ctx, want) > 0) {
 		Set<String> left = new TreeSet<>();
 		for(WItem w : ctx.items(ctx.maininv())) {
 		    if(want.test(w))
-			left.add(short_(BotContext.itemname(w)));
+			left.add(Inv.shortname(BotContext.itemname(w)));
 		}
-		throw(new IllegalStateException("Nowhere for " + count(ctx, want) + " item(s) (" + String.join(", ", left) + "): no Storage area, not on the Swill or Dump list, and no Overflow area with room; they stay in the inventory"));
+		throw(new IllegalStateException("Nowhere for " + Inv.units(ctx, want) + " item(s) (" + String.join(", ", left) + "): no Storage area, not on the Swill or Dump list, and no Overflow area with room; they stay in the inventory"));
 	    }
 	}
     }
@@ -239,7 +228,7 @@ public class ManageBot extends Bot {
 	    if(!b.other && !b.empty())
 		total += b.amount;
 	}
-	ctx.log("InvMan: %s holds %.0f %s in barrels, limit %d%s", s.name, total, short_(pat), lim, (keep > 0) ? (", keeps " + keep) : "");
+	ctx.log("InvMan: %s holds %.0f %s in barrels, limit %d%s", s.name, total, Inv.shortname(pat), lim, (keep > 0) ? (", keeps " + keep) : "");
 	int n = 0;
 	Set<SeedSort.Bar> done = new HashSet<>();
 	while(total > lim) {
@@ -270,7 +259,7 @@ public class ManageBot extends Bot {
 		ctx.log("InvMan: the barrel at %s still holds %.0f after Empty; stopping here", low.g.rc, low.amount);
 		break;
 	    }
-	    ctx.log("InvMan: emptied the barrel at %s (%.0f %s thrown away)", low.g.rc, was, short_(pat));
+	    ctx.log("InvMan: emptied the barrel at %s (%.0f %s thrown away)", low.g.rc, was, Inv.shortname(pat));
 	    total -= was;
 	    n++;
 	}
@@ -333,7 +322,7 @@ public class ManageBot extends Bot {
 	int total = 0;
 	for(Pile p : ps)
 	    total += p.count;
-	ctx.log("InvMan: %s has %d pile(s) of %s %s, most %d%s", s.name, ps.size(), short_(pat), ps, most, (keep > 0) ? (", keeps " + keep) : "");
+	ctx.log("InvMan: %s has %d pile(s) of %s %s, most %d%s", s.name, ps.size(), Inv.shortname(pat), ps, most, (keep > 0) ? (", keeps " + keep) : "");
 	ps.sort(Comparator.comparing((Pile p) -> p.full()).thenComparingInt(p -> p.count));
 	int n = 0;
 	Predicate<WItem> want = w -> isit.test(BotContext.itemname(w));
@@ -357,10 +346,10 @@ public class ManageBot extends Bot {
 		final Area ft = tiles;
 		if(ctx.gobs(g -> g.id == p.id).isEmpty())
 		    break;
-		int c0 = count(ctx, want);
+		int c0 = Inv.units(ctx, want);
 		FetchBot.frompiles(ctx, ft, isit, () -> Integer.MAX_VALUE / 2, g -> g.id == p.id);
-		int got = count(ctx, want) - c0;
-		if(count(ctx, want) > 0)
+		int got = Inv.units(ctx, want) - c0;
+		if(Inv.units(ctx, want) > 0)
 		    deliver(ctx, want, false);
 		if((got <= 0) && !ctx.gobs(g -> g.id == p.id).isEmpty()) {
 		    ctx.log("InvMan: nothing more came out of the pile at %s; stopping here", p.rc);

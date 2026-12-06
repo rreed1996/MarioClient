@@ -83,13 +83,6 @@ public class Swill {
 	return(ctx.role("swill", null));
     }
 
-    private static int count(BotContext ctx, Predicate<WItem> what) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv()))
-	    if(what.test(w)) n += BotContext.units(w);
-	return(n);
-    }
-
     /*
      * Pours every carried item matching what into the swill area's trough,
      * emptying the trough into the cisterns as often as needed. Kinds the
@@ -97,7 +90,7 @@ public class Swill {
      * Returns how many matching items are left.
      */
     public static int pour(BotContext ctx, Predicate<WItem> what) {
-	if(count(ctx, what) == 0)
+	if(Inv.units(ctx, what) == 0)
 	    return(0);
 	Areas.Area sa = area(ctx);
 	ctx.note("Taking surplus to the swill trough in %s", sa.name);
@@ -130,7 +123,7 @@ public class Swill {
 	    if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
 		throw(new IllegalStateException("Can't get to the trough in " + sa.name));
 	    Predicate<WItem> k = o -> kind.equals(BotContext.itemname(o)) && what.test(o);
-	    int before = count(ctx, k);
+	    int before = Inv.units(ctx, k);
 	    ctx.take(w);
 	    if(!ctx.waitfor(ctx::holding, 3000))
 		continue;
@@ -143,7 +136,7 @@ public class Swill {
 	    }
 	    if(ctx.holding())
 		ctx.putback();
-	    int after = count(ctx, k);
+	    int after = Inv.units(ctx, k);
 	    if(after < before) {
 		poured += before - after;
 		tries.remove(kind);
@@ -164,7 +157,7 @@ public class Swill {
 	    /* Empty the trough into a cistern after every trip. */
 	    empty(ctx, sa, tiles, trough);
 	}
-	return(count(ctx, what));
+	return(Inv.units(ctx, what));
     }
 
     /* Opens each cistern in the area and reads it. */
@@ -490,11 +483,11 @@ public class Swill {
     }
 
     private static void settle(BotContext ctx, Predicate<WItem> what) {
-	int last = count(ctx, what);
+	int last = Inv.units(ctx, what);
 	long still = System.currentTimeMillis(), end = still + 6000;
 	while(System.currentTimeMillis() < end) {
 	    ctx.sleep(100);
-	    int n = count(ctx, what);
+	    int n = Inv.units(ctx, what);
 	    if(n != last) {
 		last = n;
 		still = System.currentTimeMillis();

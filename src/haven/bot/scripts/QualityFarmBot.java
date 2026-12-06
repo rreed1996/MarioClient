@@ -117,7 +117,7 @@ public class QualityFarmBot extends Bot {
 	    }
 	    Gob p = ctx.nearest(ripe);
 	    ctx.note("Harvesting %s for quality (%d ripe)", crop.title, ripe.size());
-	    Map<String, Integer> before = FarmBot.counts(ctx);
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
 		skip.add(p.id);
 		continue;
@@ -132,7 +132,7 @@ public class QualityFarmBot extends Bot {
 	    ctx.sleep(300);
 	    ctx.waitquiet(500, 15000);
 	    harvested++;
-	    for(Map.Entry<String, Integer> e : FarmBot.counts(ctx).entrySet()) {
+	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
 		String k = e.getKey();
 		if(e.getValue() <= before.getOrDefault(k, 0))
 		    continue;
@@ -242,7 +242,7 @@ public class QualityFarmBot extends Bot {
 
     /* Stores carried replantable items; hq, if given, gets {lowest, highest, count}. */
     private static void storerepl(BotContext ctx, Areas.Area seeds, Set<String> repl, double[] hq) {
-	if(repl.isEmpty() || (FarmBot.count(ctx, repl) == 0))
+	if(repl.isEmpty() || (Inv.units(ctx, repl) == 0))
 	    return;
 	if(hq != null) {
 	    waitq(ctx, ctx.maininv(), repl);
@@ -278,7 +278,7 @@ public class QualityFarmBot extends Bot {
     private static void openground(BotContext ctx, Areas.Area field, Areas.Area seeds, Crops.Crop crop, Items items, Set<String> got, boolean keepextras, double[] hq) throws Exception {
 	Set<Long> skip = new HashSet<>();
 	Set<String> picked = new LinkedHashSet<>(), noproc = new HashSet<>();
-	String what = FarmBot.short_(crop.procgob);
+	String what = Inv.shortname(crop.procgob);
 	int n = 0;
 	for(int i = 0; i < 500; i++) {
 	    ctx.check();
@@ -300,7 +300,7 @@ public class QualityFarmBot extends Bot {
 		skip.add(g.id);
 		continue;
 	    }
-	    Map<String, Integer> before = FarmBot.counts(ctx);
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    long id = g.id;
 	    ctx.rclick(g);
 	    ctx.waitfor(() -> ctx.holding() || ctx.gobs(x -> x.id == id).isEmpty(), 8000);
@@ -317,7 +317,7 @@ public class QualityFarmBot extends Bot {
 		continue;
 	    }
 	    n++;
-	    for(Map.Entry<String, Integer> e : FarmBot.counts(ctx).entrySet()) {
+	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
 		if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
 		    picked.add(e.getKey());
 		    got.add(e.getKey());
@@ -392,7 +392,7 @@ public class QualityFarmBot extends Bot {
 	}
 	other.removeAll(seedy);
 	FarmBot.dropextras(ctx, other);
-	if(seedy.isEmpty() || (FarmBot.count(ctx, seedy) == 0))
+	if(seedy.isEmpty() || (Inv.units(ctx, seedy) == 0))
 	    return;
 	if(store) {
 	    ctx.note("Storing the rest of the harvest");
@@ -556,7 +556,7 @@ public class QualityFarmBot extends Bot {
 	}
 	boolean byseed = useseeds((pick == null) ? -1 : mergedq(use), (best == null) ? -1 : best.q);
 	if((pick != null) && (best != null))
-	    ctx.log("Quality farm: seeds %s (q%.1f together) against the best %s q%.1f: planting the %s", use, mergedq(use), FarmBot.short_(items.prod), best.q, byseed ? "seeds" : "produce");
+	    ctx.log("Quality farm: seeds %s (q%.1f together) against the best %s q%.1f: planting the %s", use, mergedq(use), Inv.shortname(items.prod), best.q, byseed ? "seeds" : "produce");
 
 	/* The best left in storage afterwards (for the #information line). */
 	for(int i = 0; i < piles.size(); i++) {
@@ -591,9 +591,9 @@ public class QualityFarmBot extends Bot {
 	    item = items.prod;
 	    per = 1;
 	    takesingle(ctx, conts, best, item);
-	    res.what = "one " + FarmBot.short_(item);
+	    res.what = "one " + Inv.shortname(item);
 	    res.q = best.q;
-	    ctx.log("Quality farm: planting with the best single %s, q%.1f", FarmBot.short_(item), best.q);
+	    ctx.log("Quality farm: planting with the best single %s, q%.1f", Inv.shortname(item), best.q);
 	}
 
 	/* Plant the nearest empty tile with it. */
@@ -669,9 +669,9 @@ public class QualityFarmBot extends Bot {
 		}
 		if(w == null)
 		    throw(new IllegalStateException("The seed pile " + p + " is no longer in the container"));
-		int was = FarmBot.count(ctx, ss);
+		int was = Inv.units(ctx, ss);
 		ctx.transfer(w);
-		if(!ctx.waitfor(() -> FarmBot.count(ctx, ss) > was, 3000))
+		if(!ctx.waitfor(() -> Inv.units(ctx, ss) > was, 3000))
 		    throw(new IllegalStateException("Couldn't take the seed pile " + p + " out"));
 		it.remove();
 	    }
@@ -723,7 +723,7 @@ public class QualityFarmBot extends Bot {
 	}
 	Inventory inv = (c == null) ? null : open(ctx, c);
 	if(inv == null)
-	    throw(new IllegalStateException("The container with the best " + FarmBot.short_(item) + " didn't open again"));
+	    throw(new IllegalStateException("The container with the best " + Inv.shortname(item) + " didn't open again"));
 	waitq(ctx, inv, si);
 	WItem plain = null;
 	GItem inner = null;
@@ -741,13 +741,13 @@ public class QualityFarmBot extends Bot {
 		}
 	    }
 	}
-	int was = FarmBot.count(ctx, si);
+	int was = Inv.units(ctx, si);
 	if(plain != null) {
 	    ctx.transfer(plain);
 	} else if(inner != null) {
 	    ctx.take(inner);
 	    if(!ctx.waitfor(ctx::holding, 3000))
-		throw(new IllegalStateException("Couldn't pick the best " + FarmBot.short_(item) + " out of its stack"));
+		throw(new IllegalStateException("Couldn't pick the best " + Inv.shortname(item) + " out of its stack"));
 	    Coord fs = ctx.freeslot(ctx.maininv());
 	    if(fs == null) {
 		throw(new IllegalStateException("No free inventory square for the item to plant"));
@@ -756,10 +756,10 @@ public class QualityFarmBot extends Bot {
 	    if(!ctx.waitfor(() -> !ctx.holding(), 3000))
 		throw(new IllegalStateException("Couldn't put the item to plant into the inventory; it is on the cursor"));
 	} else {
-	    throw(new IllegalStateException("The best " + FarmBot.short_(item) + " (q" + best.q + ") is no longer in the container"));
+	    throw(new IllegalStateException("The best " + Inv.shortname(item) + " (q" + best.q + ") is no longer in the container"));
 	}
-	if(!ctx.waitfor(() -> FarmBot.count(ctx, si) > was, 3000))
-	    throw(new IllegalStateException("Couldn't take the best " + FarmBot.short_(item) + " out"));
+	if(!ctx.waitfor(() -> Inv.units(ctx, si) > was, 3000))
+	    throw(new IllegalStateException("Couldn't take the best " + Inv.shortname(item) + " out"));
 	ctx.closewindow(inv);
 	ctx.sleep(300);
     }

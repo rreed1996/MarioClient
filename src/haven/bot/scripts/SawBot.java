@@ -105,17 +105,17 @@ public class SawBot extends Bot {
 	    }
 	    Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
 	    before.addAll(ctx.items(ctx.maininv()));
-	    ctx.note("Sawing the %s at %s (up to %d boards)", short_(GobView.resname(log)), log.rc, trip);
+	    ctx.note("Sawing the %s at %s (up to %d boards)", Inv.shortname(GobView.resname(log)), log.rc, trip);
 	    /* Every log has "Make boards": a missing option or no boards is a hiccup
 	     * (menu too slow, sawing interrupted), so the same log is tried again;
 	     * three times in a row and the run stops. */
 	    if(!ctx.interact(log, GameFacts.s("menu.makeboards"))) {
 		ctx.reset();
 		if(++fails >= 3) {
-		    why = "the " + short_(GobView.resname(log)) + " at " + log.rc + " gave no \"" + GameFacts.s("menu.makeboards") + "\" option 3 times";
+		    why = "the " + Inv.shortname(GobView.resname(log)) + " at " + log.rc + " gave no \"" + GameFacts.s("menu.makeboards") + "\" option 3 times";
 		    break;
 		}
-		ctx.log("Boards: no \"%s\" option on the %s yet; trying again", GameFacts.s("menu.makeboards"), short_(GobView.resname(log)));
+		ctx.log("Boards: no \"%s\" option on the %s yet; trying again", GameFacts.s("menu.makeboards"), Inv.shortname(GobView.resname(log)));
 		ctx.sleep(1000);
 		continue;
 	    }
@@ -123,10 +123,10 @@ public class SawBot extends Bot {
 	    logsleft = logcount(ctx, tiles, wood);
 	    if(got <= 0) {
 		if(++fails >= 3) {
-		    why = "nothing came from the " + short_(GobView.resname(log)) + " at " + log.rc + " 3 times";
+		    why = "nothing came from the " + Inv.shortname(GobView.resname(log)) + " at " + log.rc + " 3 times";
 		    break;
 		}
-		ctx.log("Boards: nothing came from the %s; trying again", short_(GobView.resname(log)));
+		ctx.log("Boards: nothing came from the %s; trying again", Inv.shortname(GobView.resname(log)));
 		continue;
 	    }
 	    fails = 0;
@@ -142,7 +142,7 @@ public class SawBot extends Bot {
 		}
 	    }
 	    made += got;
-	    ctx.log("Boards: %d from the %s (%d of %d)", got, short_(GobView.resname(log)), made, want);
+	    ctx.log("Boards: %d from the %s (%d of %d)", got, Inv.shortname(GobView.resname(log)), made, want);
 	    if((made < want) && (ctx.fitcount(ctx.maininv(), BOARD) - 1 <= 0)) {
 		store(ctx);
 		AutoRun.setmade(made);
@@ -236,7 +236,7 @@ public class SawBot extends Bot {
 	int n = 0;
 	String end = GameFacts.s("item.logend");
 	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood)))) {
-	    String sh = short_(GobView.resname(g));
+	    String sh = Inv.shortname(GobView.resname(g));
 	    by.merge(sh.substring(0, sh.length() - end.length()), 1, Integer::sum);
 	    n++;
 	}
@@ -332,7 +332,7 @@ public class SawBot extends Bot {
     static boolean islog(String res, String wood) {
 	if((res == null) || !res.startsWith(GameFacts.s("dir.logs")))
 	    return(false);
-	String sh = short_(res), end = GameFacts.s("item.logend");
+	String sh = Inv.shortname(res), end = GameFacts.s("item.logend");
 	if(!sh.endsWith(end) || (sh.length() <= end.length()))
 	    return(false);
 	return(wood.isEmpty() || sh.substring(0, sh.length() - end.length()).equals(wood));
@@ -345,15 +345,12 @@ public class SawBot extends Bot {
     static String boardwood(String nm) {
 	String b = GameFacts.s("item.board");
 	int i = nm.indexOf(b);
-	return((i < 0) ? short_(nm) : nm.substring(i + b.length()));
+	return((i < 0) ? Inv.shortname(nm) : nm.substring(i + b.length()));
     }
 
     static boolean issaw(String res) {
-	String sh = short_(res).toLowerCase();
+	String sh = Inv.shortname(res).toLowerCase();
 	return(sh.contains(GameFacts.s("item.saw")) && !sh.contains("sawdust"));
     }
 
-    private static String short_(String nm) {
-	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
-    }
 }

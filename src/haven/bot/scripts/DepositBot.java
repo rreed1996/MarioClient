@@ -37,16 +37,16 @@ public class DepositBot extends Bot {
 	    List<Areas.Area> as = ctx.areas.putareas(ctx.lc, nm, BotContext.q(w));
 	    if(as.isEmpty()) {
 		if(!unassigned.contains(nm) && !dest.containsKey(nm))
-		    nowhere.add(short_(nm));
+		    nowhere.add(Inv.shortname(nm));
 		boolean listed = false;
 		for(Areas.Area x : ctx.areas.all())
 		    listed |= x.puts(nm);
 		if(listed)
-		    outside.merge(short_(nm), Math.max(1, BotContext.units(w)), Integer::sum);
+		    outside.merge(Inv.shortname(nm), Math.max(1, BotContext.units(w)), Integer::sum);
 		unassigned.add(nm);
 		continue;
 	    }
-	    nowhere.remove(short_(nm));
+	    nowhere.remove(Inv.shortname(nm));
 	    dest.putIfAbsent(nm, as.get(0));
 	    for(Areas.Area a : as)
 		byarea.computeIfAbsent(a.id, k -> new TreeSet<>()).add(nm);
@@ -81,13 +81,13 @@ public class DepositBot extends Bot {
 	    Areas.Area a = ctx.areas.get(e.getKey());
 	    List<String> what = new ArrayList<>();
 	    for(String nm : e.getValue())
-		what.add(short_(nm) + (Areas.STOCKPILE.equals(a.putmode(nm)) ? " (stockpiles allowed)" : ""));
+		what.add(Inv.shortname(nm) + (Areas.STOCKPILE.equals(a.putmode(nm)) ? " (stockpiles allowed)" : ""));
 	    ctx.log("Deposit to %s: %s", a.name, String.join(", ", what));
 	}
 	/* Items with no area: dump-list ones to a dumping zone, the rest to overflow. */
 	Set<String> todump = new TreeSet<>(), toover = new TreeSet<>();
 	for(String nm : unassigned)
-	    (DumpList.get().dumps(nm) ? todump : toover).add(short_(nm));
+	    (DumpList.get().dumps(nm) ? todump : toover).add(Inv.shortname(nm));
 	if(!todump.isEmpty())
 	    ctx.log("To the nearest Dumping zone (dropped on the ground): %s", String.join(", ", todump));
 	if(!toover.isEmpty()) {
@@ -134,7 +134,7 @@ public class DepositBot extends Bot {
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if((nm != null) && !kept(nm, keep) && (only.isEmpty() || kept(nm, only)) && low.test(w))
-		lows.merge(short_(nm), Math.max(1, BotContext.units(w)), Integer::sum);	/* items, not squares: a straw stack holds 5 */
+		lows.merge(Inv.shortname(nm), Math.max(1, BotContext.units(w)), Integer::sum);	/* items, not squares: a straw stack holds 5 */
 	}
 	if(!lows.isEmpty()) {
 	    List<String> l = new ArrayList<>();
@@ -247,7 +247,7 @@ public class DepositBot extends Bot {
 	    for(WItem w : ctx.items(ctx.maininv())) {
 		if(all.test(w)) {
 		    n++;
-		    String s = short_(BotContext.itemname(w));
+		    String s = Inv.shortname(BotContext.itemname(w));
 		    if(!remain.contains(s)) remain.add(s);
 		}
 	    }
@@ -257,7 +257,7 @@ public class DepositBot extends Bot {
 		/* Say why: no containers or full, and stockpiles not allowed or full. */
 		List<String> nopile = new ArrayList<>();
 		for(String nm : names)
-		    if(!Areas.STOCKPILE.equals(a.putmode(nm)) && remain.contains(short_(nm))) nopile.add(short_(nm));
+		    if(!Areas.STOCKPILE.equals(a.putmode(nm)) && remain.contains(Inv.shortname(nm))) nopile.add(Inv.shortname(nm));
 		String why = (kind != null) ? ("its " + kind + " are full or missing (a " + kind + " Storage area)") : conts ? "the containers are full" : "there are no containers";
 		if(!nopile.isEmpty())
 		    why += ", and " + String.join(", ", nopile) + ((nopile.size() == 1) ? " is" : " are") +
@@ -377,7 +377,7 @@ public class DepositBot extends Bot {
 	Set<String> still = new TreeSet<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(fromplan.test(w))
-		still.add(short_(BotContext.itemname(w)));
+		still.add(Inv.shortname(BotContext.itemname(w)));
 	}
 	if(still.isEmpty())
 	    ctx.log("Inventory deposited.");
@@ -474,10 +474,6 @@ public class DepositBot extends Bot {
 		return(true);
 	}
 	return(false);
-    }
-
-    private static String short_(String nm) {
-	return(nm.substring(nm.lastIndexOf('/') + 1));
     }
 
     private static boolean mine(WItem w, Set<String> names) {

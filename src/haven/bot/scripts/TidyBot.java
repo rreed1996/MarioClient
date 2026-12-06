@@ -150,7 +150,7 @@ public class TidyBot extends Bot {
 		    continue;
 		if(plan != null) {
 		    String nm = BotContext.itemname(w);
-		    plan.merge(short_(nm) + "\t" + where(ctx, nm, BotContext.q(w)), Math.max(1, BotContext.units(w)), Integer::sum);
+		    plan.merge(Inv.shortname(nm) + "\t" + where(ctx, nm, BotContext.q(w)), Math.max(1, BotContext.units(w)), Integer::sum);
 		    continue;
 		}
 		if(ctx.freeslots(ctx.maininv()) == 0) {
@@ -235,7 +235,7 @@ public class TidyBot extends Bot {
 	    for(String e : s.put)
 		ok |= SwillBot.barrelholds(in, Areas.itempat(e));
 	    if(!ok) {
-		String what = "barrel of " + short_(in).replaceFirst("^barrel-", "") + " at " + b.rc;
+		String what = "barrel of " + Inv.shortname(in).replaceFirst("^barrel-", "") + " at " + b.rc;
 		wrong.add(what);
 		ctx.log("Tidy: %s doesn't belong in %s (barrels are only reported)", what, s.name);
 	    }
@@ -263,11 +263,8 @@ public class TidyBot extends Bot {
     private static String shorts(Collection<String> names) {
 	List<String> l = new ArrayList<>();
 	for(String nm : names)
-	    l.add(short_(nm));
+	    l.add(Inv.shortname(nm));
 	return(String.join(", ", l));
     }
 
-    private static String short_(String nm) {
-	return(nm.substring(nm.lastIndexOf('/') + 1));
-    }
 }

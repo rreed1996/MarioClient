@@ -141,7 +141,7 @@ public class StoreBot extends Bot {
 	     * so don't spend seconds trying every item. */
 	    int have = todo.size();
 	    ctx.transfer(first);
-	    if(!ctx.waitfor(() -> count(ctx, what) < have, 2500)) {
+	    if(!ctx.waitfor(() -> Inv.items(ctx, what) < have, 2500)) {
 		/* Not "completely full" (it had free squares), so its look
 		 * isn't recorded as full; just skip it this run. */
 		full.add(c.id);
@@ -181,7 +181,7 @@ public class StoreBot extends Bot {
 			/* Again while it keeps taking some and has free squares:
 			 * one Shift+Ctrl click sometimes stops short. */
 			for(int tries = 0; tries < 3; tries++) {
-			    int b = count(ctx, what);
+			    int b = Inv.items(ctx, what);
 			    WItem one = null;
 			    for(WItem o : ctx.items(ctx.maininv())) {
 				if(nm.equals(BotContext.itemname(o)) && what.test(o)) {
@@ -193,7 +193,7 @@ public class StoreBot extends Bot {
 				break;
 			    ctx.transferall(one);
 			    settle(ctx, what);
-			    if(count(ctx, what) >= b)
+			    if(Inv.items(ctx, what) >= b)
 				break;
 			}
 		    } else {
@@ -221,7 +221,7 @@ public class StoreBot extends Bot {
 		}
 	    }
 	    ctx.sleep(400);
-	    int left = count(ctx, what);
+	    int left = Inv.items(ctx, what);
 	    boolean nofree = (ctx.freeslots(inv) == 0);
 	    /*
 	     * Everything was tried, so what is left doesn't fit: skip this container
@@ -266,11 +266,11 @@ public class StoreBot extends Bot {
 
     /* Waits until items stop leaving the inventory (at most 5 s). */
     private static void settle(BotContext ctx, Predicate<WItem> what) {
-	int last = count(ctx, what);
+	int last = Inv.items(ctx, what);
 	long still = System.currentTimeMillis(), end = still + 5000;
 	while(System.currentTimeMillis() < end) {
 	    ctx.sleep(150);
-	    int n = count(ctx, what);
+	    int n = Inv.items(ctx, what);
 	    if(n != last) {
 		last = n;
 		still = System.currentTimeMillis();
@@ -280,10 +280,4 @@ public class StoreBot extends Bot {
 	}
     }
 
-    private static int count(BotContext ctx, Predicate<WItem> what) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv()))
-	    if(what.test(w)) n++;
-	return(n);
-    }
 }
