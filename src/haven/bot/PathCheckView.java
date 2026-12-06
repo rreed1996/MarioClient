@@ -72,7 +72,7 @@ public class PathCheckView {
 		return;
 	    }
 	}
-	poly(map, g, ClearPath.rect(pl.rc, t.rc), clear ? CLEAR : BLOCKED, 2);
+	poly(map, g, ClearPath.path(pl, t), clear ? CLEAR : BLOCKED, 2);
 	for(Coord2d[] p : inway)
 	    poly(map, g, p, BLOCKED, 1);
 	g.chcolor();

@@ -5,8 +5,8 @@ import java.util.*;
 
 /*
  * Clear path from the character to a target: a rectangle as wide as the character plus 5%,
- * from the character's middle to the target's middle. Blocked when any hitbox other than the
- * character's and the target's overlaps it. Real shapes, the same ones the pathfinder uses.
+ * from the character's middle to the near edge of the target's hitbox. Blocked when any hitbox
+ * but the character's and the target's overlaps it. Real shapes, the same ones the pathfinder uses.
  */
 public class ClearPath {
     /* The character's width as the pathfinder counts a person (Pathfinder.creaturer), plus 5%. */
@@ -18,6 +18,40 @@ public class ClearPath {
 	double len = d.abs();
 	Coord2d n = (len > 0) ? Coord2d.of(-d.y / len, d.x / len).mul(WIDTH / 2) : Coord2d.of(0, WIDTH / 2);
 	return(new Coord2d[] {a.add(n), b.add(n), b.sub(n), a.sub(n)});
+    }
+
+    /* Where the straight way to target first meets its hitbox; its middle when it has none. */
+    public static Coord2d end(Gob pl, Gob target) {
+	Coord2d a = pl.rc, b = target.rc, best = b;
+	double bd = a.dist(b);
+	for(Coord2d[] p : hitboxes(target)) {
+	    for(int i = 0; i < p.length; i++) {
+		Coord2d hit = meet(a, b, p[i], p[(i + 1) % p.length]);
+		if((hit != null) && (a.dist(hit) < bd)) {
+		    best = hit;
+		    bd = a.dist(hit);
+		}
+	    }
+	}
+	return(best);
+    }
+
+    /* Where segment a-b crosses segment c-d, or null. */
+    private static Coord2d meet(Coord2d a, Coord2d b, Coord2d c, Coord2d d) {
+	double rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y;
+	double den = (rx * sy) - (ry * sx);
+	if(den == 0)
+	    return(null);
+	double t = (((c.x - a.x) * sy) - ((c.y - a.y) * sx)) / den;
+	double u = (((c.x - a.x) * ry) - ((c.y - a.y) * rx)) / den;
+	if((t < 0) || (t > 1) || (u < 0) || (u > 1))
+	    return(null);
+	return(Coord2d.of(a.x + (t * rx), a.y + (t * ry)));
+    }
+
+    /* The path rectangle from the character's middle to the near edge of target's hitbox. */
+    public static Coord2d[] path(Gob pl, Gob target) {
+	return(rect(pl.rc, end(pl, target)));
     }
 
     /* g's hitboxes in world coordinates; none for ground items, open gates and carried things. */
@@ -77,7 +111,7 @@ public class ClearPath {
 	List<Gob> ret = new ArrayList<>();
 	if((pl == null) || (target == null))
 	    return(ret);
-	Coord2d[] r = rect(pl.rc, target.rc);
+	Coord2d[] r = path(pl, target);
 	double lox = Double.MAX_VALUE, loy = Double.MAX_VALUE, hix = -Double.MAX_VALUE, hiy = -Double.MAX_VALUE;
 	for(Coord2d c : r) {
 	    lox = Math.min(lox, c.x); loy = Math.min(loy, c.y);
