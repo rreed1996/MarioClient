@@ -612,13 +612,13 @@ public class Animals {
 	    long t = System.currentTimeMillis();
 	    ctx.rclick(g);
 	    /* An animal with milk makes the character walk to it (owner); a dry one, or a full barrel, doesn't. */
-	    boolean moved = ctx.waitfor(() -> ctx.moving() || Sounds.heard(t, sound), 1500);
+	    boolean moved = ctx.waitfor(() -> ctx.moving() || Sounds.heard(t, sound), 4000);
 	    if(Sounds.heard(t, sound))
 		return(true);
 	    if(!moved)
 		return(false);
 	    ctx.waitidle(8000);
-	    if(ctx.waitfor(() -> Sounds.heard(t, sound), 2000))
+	    if(ctx.waitfor(() -> Sounds.heard(t, sound), 3000))
 		return(true);
 	    /* Walked but no milk: it moved off before the touch; again. */
 	    ctx.sleep(500);
