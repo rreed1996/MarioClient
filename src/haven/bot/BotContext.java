@@ -130,15 +130,58 @@ public class BotContext {
      * in between. So with a clear straight line no walk is needed first.
      */
     private long directgob = 0;
+    /* Clearance kept from other objects on a straight walk to an object. */
+    static final double DIRECTCLR = 1.0;
+
+    /*
+     * Where the character stops on a straight walk from me to g: just short of
+     * the first point of g's footprint on the way (its middle if the shape is
+     * unknown, or the edge by its farthest corner).
+     */
+    Coord2d touchpoint(Gob g, Coord2d me) {
+	List<Coord2d[]> polys = new ArrayList<>();
+	try {
+	    Resource res = Pathfinder.gobres(g);
+	    if(res != null) {
+		for(Coord2d[] p : GobBox.shapes(res)) {
+		    if(p.length < 3)
+			continue;
+		    Coord2d[] wp = new Coord2d[p.length];
+		    for(int i = 0; i < p.length; i++)
+			wp[i] = p[i].rot(g.a).add(g.rc);
+		    polys.add(wp);
+		}
+	    }
+	} catch(Loading l) {
+	}
+	double d = me.dist(g.rc);
+	if(polys.isEmpty()) {
+	    double r = radius(g);
+	    return((d > r + 1) ? g.rc.add(me.sub(g.rc).norm().mul(r)) : g.rc);
+	}
+	Coord2d dir = g.rc.sub(me).norm();
+	for(double t = 0; t < d; t += 0.5) {
+	    Coord2d p = me.add(dir.mul(t));
+	    for(Coord2d[] poly : polys) {
+		if(Pathfinder.inside(p, poly))
+		    return(me.add(dir.mul(Math.max(0, t - GobBox.PLAYERHALF))));
+	    }
+	}
+	return(g.rc);
+    }
     private boolean direct(Gob g) {
 	Coord2d me = mypos();
 	if((me == null) || Pathfinder.grounditem(GobView.resname(g)) || (me.dist(g.rc) > DIRECTMAX + radius(g)))
 	    return(false);
-	/* Up to where the character touches it (its edge toward us), not its middle. */
-	double r = radius(g), d = me.dist(g.rc);
-	Coord2d edge = (d > r + 1) ? g.rc.add(me.sub(g.rc).norm().mul(r)) : g.rc;
-	if(!clearline(edge, Collections.singleton(g.id)))
+	/* Up to where the character's body first touches its footprint on the straight way, not its middle. */
+	Coord2d edge = touchpoint(g, me);
+	/* The game's walk squeezes past neighbours closer than our planned paths do. */
+	try {
+	    if(!pf.clearline(me, edge, Collections.singleton(g.id), DIRECTCLR))
+		return(false);
+	} catch(Loading l) {
 	    return(false);
+	}
 	directgob = g.id;
 	lastside = null;
 	return(true);
