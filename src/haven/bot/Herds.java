@@ -204,43 +204,43 @@ public class Herds {
     }
 
     /*
-     * Scores every animal and gives each a verdict, per kind and sex: the best adults up to the
-     * keep count are kept, and the rest scoring at or below the worst kept one are culled.
-     * Young ones above it are left to grow. With fewer adults than the keep count nothing of
-     * that sex is culled.
+     * Scores every animal and gives each a verdict, per kind and sex with keep count N:
+     * adults never go below N, the worst above it are culled; a young one is kept only if
+     * it ranks in the top N of adults and young together, else culled.
      */
     public static void rank(List<Animal> all) {
 	for(Animal a : all)
 	    a.score = score(a);
 	for(String kind : KINDS) {
+	    boolean nocull = yes(kind, "nocull"), spare = yes(kind, "spareyoung");
 	    for(boolean male : new boolean[] {false, true}) {
-		List<Animal> grp = new ArrayList<>();
+		List<Animal> grp = new ArrayList<>(), adults = new ArrayList<>();
 		for(Animal a : all) {
 		    if(a.kind.equals(kind) && (a.male == male)) {
-			if(a.dead)
+			if(a.dead) {
 			    a.verdict = Verdict.DEAD;
-			else
+			} else {
 			    grp.add(a);
+			    if(!a.young)
+				adults.add(a);
+			}
 		    }
 		}
-		grp.sort((x, y) -> Double.compare(y.score, x.score));
+		Comparator<Animal> best = (x, y) -> Double.compare(y.score, x.score);
+		grp.sort(best);
+		adults.sort(best);
 		int want = (int)num(kind, male ? "keepm" : "keepf");
-		List<Animal> kept = new ArrayList<>();
+		/* The herd to end up with: the top N of adults and young together. */
+		Set<Animal> top = new HashSet<>(grp.subList(0, Math.min(want, grp.size())));
+		/* The floor: the best N adults stay whatever the young are like. */
+		Set<Animal> floor = new HashSet<>(adults.subList(0, Math.min(want, adults.size())));
 		for(Animal a : grp) {
-		    if(!a.young && (kept.size() < want))
-			kept.add(a);
-		}
-		boolean cull = !yes(kind, "nocull") && (kept.size() >= want) && !kept.isEmpty();
-		double worst = kept.isEmpty() ? 0 : kept.get(kept.size() - 1).score;
-		for(Animal a : grp) {
-		    if(kept.contains(a))
+		    if(a.young)
+			a.verdict = (nocull || spare || top.contains(a)) ? Verdict.YOUNG : Verdict.CULL;
+		    else if(floor.contains(a))
 			a.verdict = Verdict.KEEP;
-		    else if(!cull)
-			a.verdict = a.young ? Verdict.YOUNG : Verdict.RANK;
-		    else if(a.young && (yes(kind, "spareyoung") || (a.score > worst)))
-			a.verdict = Verdict.YOUNG;
 		    else
-			a.verdict = (a.score <= worst) ? Verdict.CULL : Verdict.YOUNG;
+			a.verdict = nocull ? Verdict.RANK : Verdict.CULL;
 		}
 	    }
 	}
