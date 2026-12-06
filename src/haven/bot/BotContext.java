@@ -109,8 +109,43 @@ public class BotContext {
 	return(stdapproach(g, tol));
     }
 
+    /* Farthest a right-click is left to walk by itself: window waits are a few seconds. */
+    public static final double DIRECTMAX = 3 * MCache.tilesz.x;
+
+    /* Is the straight line from the character to b clear (objects in ignore aside)? */
+    public boolean clearline(Coord2d b, Set<Long> ignore) {
+	Coord2d me = mypos();
+	if(me == null)
+	    return(false);
+	try {
+	    return(pf.clearline(me, b, ignore, pf.clearance));
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
+    /*
+     * The game walks the character to an object it right-clicks and starts
+     * the interaction once it touches it; it only gets stuck when something is
+     * in between. So with a clear straight line no walk is needed first.
+     */
+    private long directgob = 0;
+    private boolean direct(Gob g) {
+	Coord2d me = mypos();
+	if((me == null) || Pathfinder.grounditem(GobView.resname(g)) || (me.dist(g.rc) > DIRECTMAX + radius(g)))
+	    return(false);
+	if(!clearline(g.rc, Collections.singleton(g.id)))
+	    return(false);
+	directgob = g.id;
+	lastside = null;
+	return(true);
+    }
+
     /* The usual approach, whatever approacher says. */
     public boolean stdapproach(Gob g, double tol) {
+	directgob = 0;
+	if(direct(g))
+	    return(true);
 	/* Objects with a footprint: from a side when one is within tol (see reach). */
 	if(!Pathfinder.grounditem(GobView.resname(g)) && (radius(g) > 0) && viaside(g, tol))
 	    return(true);
@@ -191,6 +226,9 @@ public class BotContext {
 
     /* The usual reach, whatever approacher says. */
     public boolean stdreach(Gob g) {
+	directgob = 0;
+	if(direct(g))
+	    return(true);
 	/* From a side, at any distance (approach from a side, not the middle; see viaside). */
 	if(viaside(g, Double.MAX_VALUE))
 	    return(true);
@@ -1152,15 +1190,29 @@ public class BotContext {
 	Set<Inventory> before = new HashSet<>(otherinvs());
 	rclick(g);
 	Inventory[] got = {null};
-	waitfor(() -> {
-		for(Inventory inv : otherinvs()) {
-		    if(!before.contains(inv)) {
-			got[0] = inv;
-			return(true);
-		    }
+	BooleanSupplier opened = () -> {
+	    for(Inventory inv : otherinvs()) {
+		if(!before.contains(inv)) {
+		    got[0] = inv;
+		    return(true);
 		}
-		return(false);
-	    }, timeout);
+	    }
+	    return(false);
+	};
+	/* Still walking there by itself: give it until it stops. */
+	if(!waitfor(opened, timeout) && moving()) {
+	    waitfor(() -> !moving(), 10000);
+	    waitfor(opened, 1500);
+	}
+	if((got[0] == null) && (directgob == g.id)) {
+	    /* The game's own walk got stuck on something: walk around to a side and try again. */
+	    directgob = 0;
+	    note("The way to %s was blocked; walking round to a side", g.rc);
+	    if(viaside(g, Double.MAX_VALUE)) {
+		rclick(g);
+		waitfor(opened, timeout);
+	    }
+	}
 	return(got[0]);
     }
 

@@ -506,6 +506,25 @@ public class Pathfinder {
 	return(true);
     }
 
+    /*
+     * Whether the straight line from a to b is free for the character: no
+     * obstacle (other than those in ignore) within clr of it. The first cell
+     * is skipped, as the character's own spot may touch something.
+     */
+    public boolean clearline(Coord2d a, Coord2d b, Set<Long> ignore, double clr) {
+	Grid gr = build(a, b, clr, ignore);
+	double len = a.dist(b);
+	int n = Math.max(1, (int)Math.ceil(len / (CELL / 2)));
+	for(int i = 1; i <= n; i++) {
+	    Coord2d p = a.add(b.sub(a).mul((double)i / n));
+	    if(p.dist(a) < CELL)
+		continue;
+	    if(gr.bl(gr.cx(p.x), gr.cy(p.y)))
+		return(false);
+	}
+	return(true);
+    }
+
     /* Whether any predicted sweep comes within clearance of the path segments. */
     public boolean pathblocked(Coord2d from, List<Coord2d> rest, List<Sweep> sweeps, Set<Long> ignore, double lookahead) {
 	Coord2d a = from;

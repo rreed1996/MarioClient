@@ -695,10 +695,19 @@ public class Stockpiles {
 	    putback();
 	    return(false);
 	}
-	/* Stand beside the spot with the ghost still up, then place. */
 	Packing.Box at = new Packing.Box(spot.x + fp.x1, spot.y + fp.y1, spot.x + fp.x2, spot.y + fp.y2);
-	ctx.note("New pile goes at %s; walking beside it", spot);
-	boolean beside = standby(at, taken);
+	/* Standing clear of the spot with nothing in between: place from here and the
+	 * game walks there. Otherwise stand beside the spot first, ghost still up. */
+	Coord2d me0 = ctx.mypos();
+	double m0 = GobBox.PLAYERHALF + 2.0;
+	boolean direct = (me0 != null) && (me0.dist(spot) <= 8 * MCache.tilesz.x)
+	    && !overlaps(new Packing.Box(me0.x - m0, me0.y - m0, me0.x + m0, me0.y + m0), at)
+	    && ctx.clearline(spot, Collections.emptySet());
+	if(direct)
+	    ctx.note("New pile goes at %s; placing from here", spot);
+	else
+	    ctx.note("New pile goes at %s; walking beside it", spot);
+	boolean beside = direct || standby(at, taken);
 	if(!beside) {
 	    /* Placing from where it stands, the game walks the character there itself. */
 	    ctx.log("Stockpiles: can't get to a place beside %s; placing from here and letting the game walk there", spot);
@@ -724,7 +733,7 @@ public class Stockpiles {
 	/* Placing with Shift+Ctrl moves every copy in: only when all are to be stored. */
 	boolean bulkplace = !quality && !calib && allwanted(kn);
 	ctx.place(spot, bulkplace ? (UI.MOD_SHIFT | UI.MOD_CTRL) : 0);
-	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(isnew)).isEmpty(), beside ? 6000 : 15000);
+	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(isnew)).isEmpty(), (beside && !direct) ? 6000 : 15000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
 	if(made && calib) {
 	    if(ctx.holding())

@@ -205,6 +205,8 @@ The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
 - Moving animals and players are projected about 1.5 s ahead.
 - Gates are never opened or closed. An open gate is passable.
+- Objects within 3 tiles with a clear straight line to them are right-clicked from where the character stands; the game walks there itself. Otherwise the bot walks to a clear side first. A container whose window doesn't open that way is tried again from a side.
+- New stockpiles are placed from where the character stands when it is clear of the spot with a clear line to it (up to 8 tiles); otherwise it stands beside the spot first.
 
 ## Files
 
