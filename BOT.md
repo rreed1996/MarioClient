@@ -162,6 +162,7 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 - Puts on a saw from the belt or inventory if none is worn.
 - Each trip saws as many boards as fit in the inventory (1x4 each), one less as a margin for lag, then stores them like `deposit`.
 - Boards of different woods share a pile: when every board carried is to be stored, one Shift click puts them all in.
+- A log is sawn until it is gone; only then does it move to the nearest next log.
 - Stops at `count`, or when the logs run out; a summary goes to #information.
 
 ### feed

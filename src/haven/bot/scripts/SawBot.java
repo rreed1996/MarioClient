@@ -46,7 +46,17 @@ public class SawBot extends Bot {
 	    }
 	    int trip = Math.min(want - made, room);
 	    Area tiles = ctx.arrive(la);
-	    Gob log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood)).and(g -> !skip.contains(g.id))));
+	    /* The log being sawn is finished first: another one only once it is gone. */
+	    final long cur = current;
+	    Gob log = null;
+	    if(cur != 0) {
+		List<Gob> same = ctx.gobs(g -> (g.id == cur) && !skip.contains(g.id));
+		if(!same.isEmpty())
+		    log = same.get(0);
+	    }
+	    if(log == null)
+		log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood)).and(g -> !skip.contains(g.id))));
+	    current = (log == null) ? 0 : log.id;
 	    if(log == null) {
 		why = "no more " + (wood.isEmpty() ? "" : (wood + " ")) + "logs in " + la.name;
 		break;
@@ -94,6 +104,9 @@ public class SawBot extends Bot {
     }
 
     static final Coord BOARD = Coord.of(1, 4);
+
+    /* The log being sawn (gob id), 0 for none yet. */
+    private long current = 0;
 
     /*
      * Waits while the character saws log; stops it once trip boards have come.
