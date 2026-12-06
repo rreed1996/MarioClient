@@ -248,7 +248,12 @@ public class BotContext {
 		    return(true);
 		}
 	    }
-	    sides.sort(Comparator.comparingDouble(s -> s.dist(me)));
+	    /* By the length of the walk there, not the straight distance: the nearest spot as the crow flies
+	     * can be round the far side, passing another side on the way. */
+	    Map<Coord2d, Double> walk = new IdentityHashMap<>();
+	    for(Coord2d s : sides)
+		walk.put(s, walklen(me, s, g.id));
+	    sides.sort(Comparator.comparingDouble(walk::get));
 	}
 	for(Coord2d s : sides) {
 	    check();
@@ -261,6 +266,24 @@ public class BotContext {
 	    }
 	}
 	return(false);
+    }
+
+    /* Length of the planned walk from a to b (g not an obstacle); a long way when there is none. */
+    private double walklen(Coord2d a, Coord2d b, long g) {
+	try {
+	    Pathfinder.Result r = pf.find(a, b, SIDETOL, Collections.singleton(g));
+	    if((r == null) || r.partial || r.path.isEmpty())
+		return(1e9 + a.dist(b));
+	    double len = 0;
+	    Coord2d p = a;
+	    for(Coord2d c : r.path) {
+		len += p.dist(c);
+		p = c;
+	    }
+	    return(len);
+	} catch(Loading l) {
+	    return(1e8 + a.dist(b));
+	}
     }
 
     /* How far g's footprint reaches from its centre (its farthest corner), or 0 if unknown. */
