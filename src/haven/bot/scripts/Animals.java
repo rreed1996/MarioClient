@@ -15,7 +15,7 @@ public class Animals {
     static final long CHASE = 120000;
     /* Shearing and butchering stop at this many free squares to store. */
     static final int KEEPFREE = 1;
-    /* Ewes tried per barrel trip: a sheep holds at most 25 l, a barrel 100 l. */
+    /* Milkings per barrel trip: a sheep holds at most 25 l, a barrel 100 l. */
     static final int PERTRIP = 4;
 
     /* Results of act(). */
@@ -534,8 +534,8 @@ public class Animals {
 	try {
 	    while(roomleft && (done.size() < want.size())) {
 		ctx.check();
-		int tried = 0;
-		while((tried < PERTRIP) && (done.size() < want.size())) {
+		int milkings = 0;
+		while((milkings < PERTRIP) && (done.size() < want.size())) {
 		    ctx.check();
 		    Area tiles = ctx.arrive(h.pen);
 		    Gob b = byid(ctx, bid);
@@ -563,9 +563,10 @@ public class Animals {
 			break;
 		    }
 		    done.add(gid);
-		    tried++;
-		    if(milkone(ctx, h, b, g.id))
+		    if(milkone(ctx, h, b, g.id)) {
 			h.milked++;
+			milkings++;
+		    }
 		}
 		Gob b = byid(ctx, bid);
 		if((b == null) || !Barrels.filled(b))
@@ -593,10 +594,10 @@ public class Animals {
 
     /*
      * One animal milked with the carried barrel: the right-click walks up and milks on
-     * touch. With an empty barrel a dry animal shows as no milk once next to it.
+     * touch, and the liquid sound plays. Reached without the sound: the animal is dry.
      */
     static boolean milkone(BotContext ctx, Herd h, Gob barrel, long id) {
-	boolean had = Barrels.filled(barrel);
+	String sound = GameFacts.s("sfx.liquid");
 	long end = System.currentTimeMillis() + CHASE;
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
@@ -608,19 +609,22 @@ public class Animals {
 	    g = byid(ctx, id);
 	    if(g == null)
 		return(false);
+	    long t = System.currentTimeMillis();
 	    ctx.rclick(g);
-	    if(!had && ctx.waitfor(() -> Barrels.filled(barrel), 4000))
+	    if(ctx.waitfor(() -> Sounds.heard(t, sound), 4000))
 		return(true);
 	    /* Let the walk to it start and end before judging. */
 	    ctx.waitfor(ctx::busy, 1000);
 	    ctx.waitidle(8000);
+	    if(ctx.waitfor(() -> Sounds.heard(t, sound), 1500))
+		return(true);
 	    Gob x = byid(ctx, id);
 	    Coord2d me = ctx.mypos();
 	    if((x == null) || (me == null))
 		return(false);
-	    /* Next to it: it gave what it had (with milk already in the barrel this can't be told). */
+	    /* Next to it and no sound: dry. */
 	    if(me.dist(x.rc) <= BotContext.radius(x) + 2.5 * MCache.tilesz.x)
-		return(had);
+		return(false);
 	    ctx.sleep(1000);
 	}
 	skipped(ctx, h, "milking", byid(ctx, id));
