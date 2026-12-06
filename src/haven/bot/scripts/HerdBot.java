@@ -28,6 +28,8 @@ public class HerdBot extends Bot {
 	Animals.Herd h = new Animals.Herd(ctx, kind, pen);
 	ctx.log("Herd: %s in %s, %s", kind, pen.name, job.equals("all") ? "every job" : job);
 	boolean all = job.equals("all");
+	/* The roster first: it takes a while to come, and stays open and up to date for the jobs. */
+	Animals.roster(ctx);
 	try {
 	    if(all || job.equals("add"))
 		Animals.memorize(ctx, h);
