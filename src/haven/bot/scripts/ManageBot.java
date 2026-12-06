@@ -300,10 +300,20 @@ public class ManageBot extends Bot {
 	    if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 5000))
 		continue;
 	    ISBox box = ctx.pilewnd();
+	    /* What the pile holds loads a moment after the window opens: a pile read too early was missed. */
+	    ctx.waitfor(() -> {
+		    try {
+			box.itemres().get();
+			return(true);
+		    } catch(Loading l) {
+			return(false);
+		    }
+		}, 2500);
 	    try {
 		if(isit.test(box.itemres().get().name))
 		    ret.add(new Pile(p.id, p.rc, Math.max(0, box.count), box.capacity));
 	    } catch(Loading l) {
+		ctx.log("InvMan: couldn't see what the pile at %s holds; not counted", p.rc);
 	    }
 	    ctx.closewindow(box);
 	    ctx.sleep(300);

@@ -205,16 +205,24 @@ public class SawBot extends Bot {
 		free += Math.max(0, p.cap - p.count);
 		cap = Math.max(cap, p.cap);
 	    }
+	    /* New piles: up to the most, and only as many as fit on the free ground (piles fill whole). */
+	    int newpiles = (most > 0) ? Math.max(0, most - ps.size()) : Integer.MAX_VALUE;
+	    Packing.Box fp = pilefootprint(ctx, names, ps);
+	    int fits = -1;
+	    if(fp != null) {
+		fits = fitpiles(ctx, tiles, fp, Math.min(newpiles, 100));
+		newpiles = Math.min(newpiles, fits);
+	    }
 	    long r = Long.MAX_VALUE;
-	    if(most > 0) {
-		int newpiles = Math.max(0, most - ps.size());
+	    if((most > 0) || (fits >= 0)) {
 		/* No pile seen yet: its size is unknown, so room for one inventory load until one is made. */
 		r = free + ((cap > 0) ? ((long)newpiles * cap) : ((newpiles > 0) ? ctx.fitcount(ctx.maininv(), BOARD) : 0));
 	    }
 	    if(lim > 0)
 		r = Math.min(r, Math.max(0, lim - held));
-	    ctx.log("Boards: %s has %d board(s) in %d pile(s)%s%s: room for %d more", a.name, held, ps.size(),
-		    (most > 0) ? (", most " + most + " piles") : "", (lim > 0) ? (", limit " + lim) : "", r);
+	    ctx.log("Boards: %s has %d board(s) in %d pile(s)%s%s%s: room for %d more", a.name, held, ps.size(),
+		    (most > 0) ? (", most " + most + " piles") : "", (fits >= 0) ? (", ground for " + fits + " more") : "",
+		    (lim > 0) ? (", limit " + lim) : "", r);
 	    total += r;
 	}
 	if(!any)
@@ -253,6 +261,52 @@ public class SawBot extends Bot {
 	/* A board still on its way when the sawing stopped. */
 	ctx.sleep(1500);
 	return(newboards(ctx, before));
+    }
+
+    /* A board pile's footprint (relative to its center): from the last ghost, else a standing pile; null if unknown. */
+    static Packing.Box pilefootprint(BotContext ctx, List<String> names, List<ManageBot.Pile> ps) {
+	for(String nm : names) {
+	    Packing.Box b = Stockpiles.footprint(nm);
+	    if(b != null)
+		return(b);
+	}
+	for(ManageBot.Pile p : ps) {
+	    for(Gob g : ctx.gobs(x -> x.id == p.id)) {
+		try {
+		    Drawable d = g.getattr(Drawable.class);
+		    Resource res = (d == null) ? null : d.getres();
+		    if(res == null)
+			continue;
+		    List<Coord2d[]> sh = GobBox.shapes(res);
+		    if(sh.isEmpty())
+			continue;
+		    Packing.Box b = null;
+		    for(Coord2d[] s : sh) {
+			Packing.Box pb = Packing.Box.of(s);
+			b = (b == null) ? pb : new Packing.Box(Math.min(b.x1, pb.x1), Math.min(b.y1, pb.y1), Math.max(b.x2, pb.x2), Math.max(b.y2, pb.y2));
+		    }
+		    return(b);
+		} catch(Loading l) {
+		}
+	    }
+	}
+	return(null);
+    }
+
+    /* How many more piles of footprint fp fit in the area's free ground (not plowed), up to max. */
+    static int fitpiles(BotContext ctx, Area tiles, Packing.Box fp, int max) {
+	Packing.Box ab = new Packing.Box(tiles.ul.x * MCache.tilesz.x, tiles.ul.y * MCache.tilesz.y,
+					 tiles.br.x * MCache.tilesz.x, tiles.br.y * MCache.tilesz.y);
+	List<Packing.Box> taken = new ArrayList<>(ctx.footprints(tiles, 30));
+	int n = 0;
+	while(n < max) {
+	    Coord2d c = Packing.find(ab, fp, taken, ctx::plowed);
+	    if(c == null)
+		break;
+	    taken.add(new Packing.Box(c.x + fp.x1, c.y + fp.y1, c.x + fp.x2, c.y + fp.y2));
+	    n++;
+	}
+	return(n);
     }
 
     /* Boards in the main inventory. */

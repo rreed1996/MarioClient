@@ -27,6 +27,11 @@ public class Stockpiles {
     /* The last ghost footprint seen per item, to check for room before making a ghost. */
     private static final Map<String, Packing.Box> lastfp = new HashMap<>();
 
+    /* The footprint last seen on a placement ghost for this item, or null. */
+    public static Packing.Box footprint(String item) {
+	synchronized(lastfp) {return(lastfp.get(item));}
+    }
+
     public Stockpiles(BotContext ctx, Area a, boolean quality) {
 	this.ctx = ctx;
 	this.a = a;
