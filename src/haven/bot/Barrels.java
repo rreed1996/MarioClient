@@ -68,6 +68,12 @@ public class Barrels {
      * full) is skipped for that kind. Returns how many items are left.
      */
     public static int put(BotContext ctx, Area a, Predicate<WItem> what) {
+    	try(Timing.Span t = Timing.begin("barrels")) {
+    	    return(put0(ctx, a, what));
+    	}
+    }
+
+    private static int put0(BotContext ctx, Area a, Predicate<WItem> what) {
 	Set<String> refused = new HashSet<>();	/* barrel id + kind */
 	Set<String> nowhere = new HashSet<>();	/* kinds no barrel here takes */
 	while(true) {
@@ -175,6 +181,12 @@ public class Barrels {
 
     /* As take(), but trying the barrels in the given order. */
     public static int take(BotContext ctx, Area a, Predicate<WItem> want, int count, List<Gob> order) {
+    	try(Timing.Span t = Timing.begin("barrels")) {
+    	    return(take0(ctx, a, want, count, order));
+    	}
+    }
+
+    private static int take0(BotContext ctx, Area a, Predicate<WItem> want, int count, List<Gob> order) {
 	int start = Inv.units(ctx, want);
 	Set<Long> tried = new HashSet<>();
 	while(true) {

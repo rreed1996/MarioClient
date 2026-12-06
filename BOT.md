@@ -216,6 +216,7 @@ A running bot pauses to drink when stamina or energy is low. It drinks milk firs
 - Custom settings > Show internal names adds resource names to tooltips.
 - `:bot near [TILES]` lists nearby objects with resource names and stages.
 - "Now:" in the bot menu shows the current step. "Copy log" copies the recent bot log, which is also in `~/.haven-bot/botlog.txt`.
+- When a job ends, the log gets a line saying where its time went, longest first: "Time: 14m02s in all; harvesting 4m20s (360x); walking up to objects 3m10s (212x); ...". Time inside a nested step counts for the inner step only.
 
 ## Scheduler
 
@@ -273,6 +274,21 @@ Under `~/.haven-bot/`:
 1. Extend `haven.bot.Bot` and implement `run()` with `BotContext`.
 2. Register it in `BotManager.registry`.
 3. Declare its settings in `BotParams` and add an entry to `BotCatalog`.
+4. Use the shared actions instead of writing a step again:
+
+| Class | For |
+|---|---|
+| `BotContext` | Walking up to objects, clicks, menus, opening containers, item moves |
+| `Inv` | Counting what is carried |
+| `Storing` | Putting items in containers, Storage areas and Dumping zones |
+| `Taking` | Taking items from containers and stockpiles |
+| `Stockpiles`, `Barrels` | Piles and barrels |
+| `Farming` | Harvesting, picking up from the ground, extras, free plowed tiles |
+| `Surplus` | What an area holds beyond its keep amount or limit. Quality chests |
+| `Swill` | Troughs, cisterns, lifting and putting down |
+| `Navigator`, `Needs` | Travel between places. Drinking |
+
+5. A shared action that takes time opens a `Timing` span, so it shows in the job's time line.
 
 ## Shared setup
 

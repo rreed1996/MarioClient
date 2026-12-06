@@ -197,6 +197,12 @@ public class Needs {
      * was filled.
      */
     public static boolean refill(BotContext ctx) {
+    	try(Timing.Span t = Timing.begin("refilling drinks")) {
+    	    return(refill0(ctx));
+    	}
+    }
+
+    private static boolean refill0(BotContext ctx) {
 	Areas.Area src = milksource(ctx);
 	if(src == null)
 	    return(false);
@@ -316,6 +322,12 @@ public class Needs {
      * energy is back up.
      */
     public static boolean drink(BotContext ctx, boolean forstam, boolean foren) {
+    	try(Timing.Span t = Timing.begin("drinking")) {
+    	    return(drink0(ctx, forstam, foren));
+    	}
+    }
+
+    private static boolean drink0(BotContext ctx, boolean forstam, boolean foren) {
 	BooleanSupplier done = () -> (!forstam || stamok(ctx)) && (!foren || enok(ctx));
 	double s0 = ctx.stamina(), e0 = ctx.energy();
 	String start = levels(ctx);

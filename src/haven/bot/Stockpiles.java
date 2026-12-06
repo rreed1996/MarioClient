@@ -178,6 +178,12 @@ public class Stockpiles {
      * (where the player already is). Returns how many are left over.
      */
     public int store(Predicate<WItem> what) {
+    	try(Timing.Span t = Timing.begin("stockpiling")) {
+    	    return(store0(what));
+    	}
+    }
+
+    private int store0(Predicate<WItem> what) {
 	this.what = what;
 	int fails = 0;
 	while(true) {
@@ -697,6 +703,12 @@ public class Stockpiles {
      * walks there and places it.
      */
     private boolean newpile(WItem w) {
+    	try(Timing.Span t = Timing.begin("placing new piles")) {
+    	    return(newpile0(w));
+    	}
+    }
+
+    private boolean newpile0(WItem w) {
 	if(ctx.holding())
 	    putback();
 	ctx.note("Starting a new pile");

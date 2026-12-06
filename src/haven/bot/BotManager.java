@@ -336,6 +336,8 @@ public class BotManager {
 	long prevstart = stepstart;
 	curctx = ctx;
 	stepstart = System.currentTimeMillis();
+	if(prev == null)
+	    Timing.start();
 	log("Started " + st.bot);
 	try {
 	    bot.run(ctx, st.args);
@@ -352,6 +354,10 @@ public class BotManager {
 	} finally {
 	    curctx = prev;
 	    stepstart = (prev != null) ? System.currentTimeMillis() : prevstart;
+	    /* Where the job's time went, once the outermost step ends. */
+	    String tr = (prev == null) ? Timing.report() : null;
+	    if(tr != null)
+		note(tr);
 	}
     }
 

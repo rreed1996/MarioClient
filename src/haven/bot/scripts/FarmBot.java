@@ -529,6 +529,12 @@ public class FarmBot extends Bot {
     }
 
     private static boolean plantpass(BotContext ctx, Area tiles, String item, boolean first) {
+    	try(Timing.Span t = Timing.begin("planting")) {
+    	    return(plantpass0(ctx, tiles, item, first));
+    	}
+    }
+
+    private static boolean plantpass0(BotContext ctx, Area tiles, String item, boolean first) {
 	/* The best stack first (seeds below the cut-off, kept to fill a
 	 * gap, go in only after the better ones), then the bigger one. */
 	WItem w = null, big = null;
@@ -570,6 +576,12 @@ public class FarmBot extends Bot {
      * how many.
      */
     private static int plantsingly(BotContext ctx, Area tiles, String item, int per) {
+    	try(Timing.Span t = Timing.begin("planting")) {
+    	    return(plantsingly0(ctx, tiles, item, per));
+    	}
+    }
+
+    private static int plantsingly0(BotContext ctx, Area tiles, String item, int per) {
 	Set<String> it = Collections.singleton(item);
 	List<Coord> free = freelist(ctx, tiles);
 	free.removeAll(failed);

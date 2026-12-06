@@ -461,6 +461,12 @@ public class QualityFarmBot extends Bot {
     }
 
     private Planted plant(BotContext ctx, Areas.Area field, Areas.Area seeds, Crops.Crop crop, Items items) throws Exception {
+    	try(Timing.Span t = Timing.begin("planting")) {
+    	    return(plant0(ctx, field, seeds, crop, items));
+    	}
+    }
+
+    private Planted plant0(BotContext ctx, Areas.Area field, Areas.Area seeds, Crops.Crop crop, Items items) throws Exception {
 	Planted res = new Planted();
 	boolean seedgroup = crop.group.equals(Crops.SEEDS), prodgroup = crop.group.equals(Crops.PRODUCE);
 	Area ft = ctx.arrive(field);

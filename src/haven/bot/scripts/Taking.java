@@ -17,6 +17,12 @@ public class Taking {
 
     /* Opens each container in the area and moves matching items out (Shift-click). */
     public static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, boolean quality) {
+    	try(Timing.Span t = Timing.begin("taking from containers")) {
+    	    fromcontainers0(ctx, a, want, need, quality);
+    	}
+    }
+
+    private static void fromcontainers0(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, boolean quality) {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
@@ -84,6 +90,12 @@ public class Taking {
 
     /* frompiles, only from the piles only accepts (the inventory bot: one chosen pile). */
     public static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only) {
+    	try(Timing.Span t = Timing.begin("taking from stockpiles")) {
+    	    frompiles0(ctx, a, wantname, need, only);
+    	}
+    }
+
+    private static void frompiles0(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only) {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();

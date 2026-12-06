@@ -43,6 +43,12 @@ public class Navigator {
     }
 
     public boolean go(Loc target, double tol) {
+    	try(Timing.Span t = Timing.begin("travelling")) {
+    	    return(go0(target, tol));
+    	}
+    }
+
+    private boolean go0(Loc target, double tol) {
 	ctx.note("Travelling to %s over the route graph", target);
 	Set<NavGraph.Edge> bad = new HashSet<>();
 	for(int attempt = 0; attempt <= MAXREPLANS; attempt++) {

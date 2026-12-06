@@ -47,6 +47,12 @@ public class Storing {
      * lowest quality first). Returns how many are left.
      */
     public static int deposit(BotContext ctx, Area a, Predicate<WItem> what, String[] conts, Comparator<WItem> order) {
+    	try(Timing.Span t = Timing.begin("storing in containers")) {
+    	    return(deposit0(ctx, a, what, conts, order));
+    	}
+    }
+
+    private static int deposit0(BotContext ctx, Area a, Predicate<WItem> what, String[] conts, Comparator<WItem> order) {
 	Set<Long> full = new HashSet<>();
 	while(true) {
 	    ctx.check();
@@ -273,6 +279,12 @@ public class Storing {
      * the zone's tile nearest the player, then drop them at the feet.
      */
     public static void dump(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
+    	try(Timing.Span t = Timing.begin("dumping")) {
+    	    dump0(ctx, z, junk);
+    	}
+    }
+
+    private static void dump0(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
 	Area tiles;
 	try {
 	    tiles = ctx.arrive(z);

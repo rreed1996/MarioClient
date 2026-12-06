@@ -60,6 +60,12 @@ public class BotContext {
      * can't be reached.
      */
     public Area arrive(Areas.Area z) {
+    	try(Timing.Span t = Timing.begin("travelling")) {
+    	    return(arrive0(z));
+    	}
+    }
+
+    private Area arrive0(Areas.Area z) {
 	Area a = z.tiles(lc);
 	Coord2d me = mypos();
 	/* Objects farther than about a screen away aren't loaded, so an area
@@ -104,6 +110,12 @@ public class BotContext {
 
     /* Walks next to a gob with the pathfinder (the gob itself is not an obstacle). */
     public boolean approach(Gob g, double tol) {
+    	try(Timing.Span t = Timing.begin("walking up to objects")) {
+    	    return(approach0(g, tol));
+    	}
+    }
+
+    private boolean approach0(Gob g, double tol) {
 	if(approacher != null)
 	    return(approacher.test(g, tol));
 	return(stdapproach(g, tol));
@@ -312,6 +324,12 @@ public class BotContext {
 
     /* Walks next to g, just outside its footprint. */
     public boolean reach(Gob g) {
+    	try(Timing.Span t = Timing.begin("walking up to objects")) {
+    	    return(reach0(g));
+    	}
+    }
+
+    private boolean reach0(Gob g) {
 	if(approacher != null)
 	    return(approacher.test(g, Double.MAX_VALUE));
 	return(stdreach(g));
@@ -1287,6 +1305,12 @@ public class BotContext {
      * ignoring inventories that were already open (belt, purse). Null on timeout.
      */
     public Inventory opencontainer(Gob g, int timeout) {
+    	try(Timing.Span t = Timing.begin("opening containers")) {
+    	    return(opencontainer0(g, timeout));
+    	}
+    }
+
+    private Inventory opencontainer0(Gob g, int timeout) {
 	Set<Inventory> before = new HashSet<>(otherinvs());
 	rclick(g);
 	Inventory[] got = {null};

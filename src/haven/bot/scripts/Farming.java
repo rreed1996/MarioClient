@@ -27,6 +27,12 @@ public class Farming {
      * idle for 2 s with the plant still there) ends the wait early.
      */
     public static Harvested harvest(BotContext ctx, Gob p, BooleanSupplier stop) {
+    	try(Timing.Span t = Timing.begin("harvesting")) {
+    	    return(harvest0(ctx, p, stop));
+    	}
+    }
+
+    private static Harvested harvest0(BotContext ctx, Gob p, BooleanSupplier stop) {
 	Harvested ret = new Harvested();
 	Map<String, Integer> before = Inv.unitsbyname(ctx);
 	if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
@@ -169,6 +175,12 @@ public class Farming {
      * besides seeds is dropped at once. keepseeds: seeds stay for replanting.
      */
     public static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds, Predicate<Gob> what, int margin, boolean open) throws Exception {
+    	try(Timing.Span t = Timing.begin("picking up from the ground")) {
+    	    collect0(ctx, area, crop, keepseeds, what, margin, open);
+    	}
+    }
+
+    private static void collect0(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds, Predicate<Gob> what, int margin, boolean open) throws Exception {
 	Set<String> names = new LinkedHashSet<>(), picked = new LinkedHashSet<>(), noproc = new HashSet<>();
 	Set<Long> skip = new HashSet<>();
 	int n = 0;
@@ -303,6 +315,12 @@ public class Farming {
      * opening gave; seeds among it are learned as the crop's seeds.
      */
     public static Set<String> process(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc) {
+    	try(Timing.Span t = Timing.begin("opening picked-up items")) {
+    	    return(process0(ctx, crop, picked, noproc));
+    	}
+    }
+
+    private static Set<String> process0(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc) {
 	Set<String> got = new LinkedHashSet<>();
 	for(int i = 0; i < 100; i++) {
 	    ctx.check();

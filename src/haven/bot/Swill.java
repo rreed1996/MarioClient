@@ -90,6 +90,12 @@ public class Swill {
      * Returns how many matching items are left.
      */
     public static int pour(BotContext ctx, Predicate<WItem> what) {
+    	try(Timing.Span t = Timing.begin("pouring swill")) {
+    	    return(pour0(ctx, what));
+    	}
+    }
+
+    private static int pour0(BotContext ctx, Predicate<WItem> what) {
 	if(Inv.units(ctx, what) == 0)
 	    return(0);
 	Areas.Area sa = area(ctx);
@@ -326,6 +332,12 @@ public class Swill {
 
     /* Lifts the trough: the carry action, then a click on it. */
     public static boolean lift(BotContext ctx, Gob trough) {
+    	try(Timing.Span t = Timing.begin("lifting and putting down")) {
+    	    return(lift0(ctx, trough));
+    	}
+    }
+
+    private static boolean lift0(BotContext ctx, Gob trough) {
 	if(ctx.holding())
 	    ctx.putback();
 	if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
@@ -338,6 +350,12 @@ public class Swill {
 
     /* Puts the carried trough back at pos facing a. */
     public static boolean putdown(BotContext ctx, Gob trough, Coord2d pos, double a) {
+    	try(Timing.Span t = Timing.begin("lifting and putting down")) {
+    	    return(putdown0(ctx, trough, pos, a));
+    	}
+    }
+
+    private static boolean putdown0(BotContext ctx, Gob trough, Coord2d pos, double a) {
 	/*
 	 * Stand clear of the spot; the game refuses to place an object where the
 	 * character stands. On refusal cancel the ghost and try the next side.
@@ -397,6 +415,12 @@ public class Swill {
 
     /* The same; lowq: the lowest-quality cistern with room first. */
     public static Gob empty(BotContext ctx, Areas.Area sa, Area tiles, Gob trough, boolean lowq) {
+    	try(Timing.Span t = Timing.begin("emptying the trough")) {
+    	    return(empty0(ctx, sa, tiles, trough, lowq));
+    	}
+    }
+
+    private static Gob empty0(BotContext ctx, Areas.Area sa, Area tiles, Gob trough, boolean lowq) {
 	List<Cistern> cs = survey(ctx, tiles);
 	if(cs.isEmpty())
 	    throw(new IllegalStateException("No cistern in swill area " + sa.name + " to empty the trough into"));
