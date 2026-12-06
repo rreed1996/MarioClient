@@ -392,10 +392,40 @@ public class Animals {
     }
 
     /*
-     * Right-clicks an animal and picks opt, until started() holds: first near(), then the click.
-     * The character standing still for 0.5 s (counted from 1 s after the choice, as the game
-     * starts a step up to about a second later) without the step starting means another spot.
-     * Up to 2 minutes for one animal (TIMEOUT).
+     * After a click or menu choice: true once started() holds. False when the character has stood
+     * still for 0.5 s, counted from 1 s after the click (the game starts a step up to about a
+     * second later), or after wait ms: then the caller tries another spot.
+     */
+    static boolean began(BotContext ctx, BooleanSupplier started, long wait) {
+	long at = System.currentTimeMillis(), still = -1;
+	while(System.currentTimeMillis() < at + wait) {
+	    ctx.check();
+	    if(started.getAsBoolean())
+		return(true);
+	    long now = System.currentTimeMillis();
+	    if(ctx.moving() || (now - at < 1000))
+		still = -1;
+	    else if(still < 0)
+		still = now;
+	    else if(now - still >= 500)
+		break;
+	    ctx.sleep(100);
+	}
+	return(started.getAsBoolean());
+    }
+
+    /* Distance from p to the edge of g's footprint (0 inside it). */
+    static double edgedist(Gob g, Coord2d p) {
+	double[] h = half(g);
+	Coord2d d = p.sub(g.rc);
+	double c = Math.cos(-g.a), s = Math.sin(-g.a);
+	double lx = (d.x * c) - (d.y * s), ly = (d.x * s) + (d.y * c);
+	return(Math.hypot(Math.max(Math.abs(lx) - h[0], 0), Math.max(Math.abs(ly) - h[1], 0)));
+    }
+
+    /*
+     * Right-clicks an animal and picks opt, until started() holds: first near(), then the click;
+     * not started (began), another spot. Up to 2 minutes for one animal (TIMEOUT).
      */
     static int act(BotContext ctx, Herd h, long id, String opt, BooleanSupplier started, long wait) {
 	long end = System.currentTimeMillis() + CHASE;
@@ -424,21 +454,7 @@ public class Animals {
 		return(NOOPTION);
 	    }
 	    ctx.choose(opt, 1000);
-	    long chose = System.currentTimeMillis(), still = -1;
-	    while(System.currentTimeMillis() < Math.min(end, chose + wait)) {
-		ctx.check();
-		if(started.getAsBoolean())
-		    return(STARTED);
-		long now = System.currentTimeMillis();
-		if(ctx.moving() || (now - chose < 1000))
-		    still = -1;
-		else if(still < 0)
-		    still = now;
-		else if(now - still >= 500)
-		    break;
-		ctx.sleep(100);
-	    }
-	    if(started.getAsBoolean())
+	    if(began(ctx, started, Math.min(wait, end - System.currentTimeMillis())))
 		return(STARTED);
 	    ctx.note("\"%s\" on the animal at %s didn't start; another spot", opt, g.rc);
 	}
@@ -772,20 +788,38 @@ public class Animals {
 		c.full = true;
 		continue;
 	    }
-	    /* As for animals: a free spot near it with a clear path, as animals crowd round a cistern in a pen. */
-	    if(!near(ctx, c.id, System.currentTimeMillis() + CHASE, new ArrayList<>(), null))
-		ctx.note("Couldn't get a clear path to the cistern at %s; right-clicking it so the game walks there", cg.rc);
-	    cg = byid(ctx, c.id);
-	    if(cg == null) {
-		c.full = true;
-		continue;
+	    /*
+	     * As for animals, which crowd round a cistern in a pen: a clear path, the click, and another
+	     * spot if nothing happened. Full only when nothing happened with the character at it.
+	     */
+	    String sound = GameFacts.s("sfx.liquid");
+	    long end = System.currentTimeMillis() + CHASE;
+	    List<Coord2d> tried = new ArrayList<>();
+	    boolean reached = false;
+	    while(System.currentTimeMillis() < end) {
+		if(!near(ctx, c.id, end, tried, null))
+		    break;
+		cg = byid(ctx, c.id);
+		if(cg == null)
+		    break;
+		long t = System.currentTimeMillis();
+		ctx.rclick(cg);
+		if(began(ctx, () -> !Barrels.filled(barrel) || Sounds.heard(t, sound), 8000)) {
+		    if(ctx.waitfor(() -> !Barrels.filled(barrel), 8000))
+			return(true);
+		}
+		Coord2d me = ctx.mypos();
+		if((me != null) && (edgedist(cg, me) <= MCache.tilesz.x / 2)) {
+		    reached = true;
+		    break;
+		}
+		ctx.note("Pouring into the cistern at %s didn't start; another spot", cg.rc);
 	    }
-	    ctx.rclick(cg);
-	    if(ctx.waitfor(() -> !Barrels.filled(barrel), 8000))
-		return(true);
-	    /* The barrel still shows milk: that cistern is full. */
 	    c.full = true;
-	    ctx.note("The cistern at %s took no more; it is full", cg.rc);
+	    if(reached)
+		ctx.note("The cistern at %s took no more; it is full", cg.rc);
+	    else
+		ctx.log("Milk: couldn't get to the cistern at %s for 2 minutes; passed over for now", cg.rc);
 	}
 	return(!Barrels.filled(barrel));
     }
@@ -993,16 +1027,28 @@ public class Animals {
 	List<String> order = GameFacts.list("menu.butcher");
 	String bones = order.get(order.size() - 1);
 	int fails = 0;
+	/* Reaching the carcass, as for animals: up to 2 minutes in all, then it is left for the next run. */
+	long reachend = System.currentTimeMillis() + CHASE;
+	List<Coord2d> tried = new ArrayList<>();
 	try(Timing.Span t = Timing.begin("butchering")) {
 	    for(int round = 0; round < 40; round++) {
 		ctx.check();
-		ctx.arrive(at);
+		Area tiles = ctx.arrive(at);
+		if(byid(ctx, id) == null)
+		    return(true);
+		/* Spots stay inside a pen; a Butcher area may be drawn small round its spot. */
+		if(!near(ctx, id, reachend, tried, at.has(Areas.BUTCHER, null) ? null : tiles)) {
+		    if(byid(ctx, id) == null)
+			return(true);
+		    Gob c = byid(ctx, id);
+		    ctx.log("%s: couldn't get to the carcass at %s for 2 minutes; left for the next run", at.name, c.rc);
+		    Notify.info("%s: couldn't get to a carcass at %s for 2 minutes; left for the next run", at.name, c.rc);
+		    return(false);
+		}
 		Gob c = byid(ctx, id);
 		if(c == null)
 		    return(true);
 		String before = BotContext.looks(c);
-		if(!ctx.reach(c))
-		    ctx.note("Couldn't walk next to the carcass at %s; right-clicking it anyway", c.rc);
 		ctx.rclick(c);
 		List<String> o = options(ctx, 3000);
 		if(o == null) {
@@ -1036,7 +1082,11 @@ public class Animals {
 		}
 		/* Clean leaves the carcass looking the same: progress is then what came. */
 		int units = total(ctx);
-		ctx.waitfor(() -> (ctx.gui.prog != null), 4000);
+		if(!began(ctx, () -> (ctx.gui.prog != null) || (total(ctx) > units), 8000)) {
+		    /* Not started, as with an animal: something stands in the way; another spot. */
+		    ctx.note("\"%s\" on the carcass at %s didn't start; another spot", step, c.rc);
+		    continue;
+		}
 		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, () -> !room(ctx), 300000, 1500);
 		if(w == FULL) {
 		    store(ctx, h);
