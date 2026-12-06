@@ -2203,6 +2203,8 @@ public class MapView extends PView implements DTarget, Console.Directory {
 			Gob g = null;
 			if((inf != null) && (inf.ci instanceof Gob.GobClick))
 			    g = ((Gob.GobClick)inf.ci).gob;
+			else if((inf != null) && (inf.ci instanceof Composited.CompositeClick))
+			    g = ((Composited.CompositeClick)inf.ci).gi.gob;	/* animals and people */
 			devtip = (g == null) ? null : devtext(g);
 		    }
 		    protected void nohit(Coord pc) {devtip = null;}
