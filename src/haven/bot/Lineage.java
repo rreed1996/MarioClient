@@ -264,6 +264,9 @@ public class Lineage {
 	Rec y = recs().get(a.kind + " " + a.id);
 	if(y == null)
 	    return("not in the stats yet; left for the next run");
+	String yn = nameof(a.kind, a.id);
+	if(yn != null)
+	    y.name = yn;
 	Found f = parent(y, father, true), m = parent(y, mother, false);
 	List<String> row = new ArrayList<>();
 	row.add(new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));

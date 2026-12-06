@@ -482,13 +482,6 @@ public class Animals {
 		}
 		Window w = newwnd(ctx, before);
 		ctx.sleep(500);
-		if(a.young && !Lineage.logged(h.kind, a.id)) {
-		    String[] p = bornto(ctx, w);
-		    String s = Lineage.birth(a, (p == null) ? null : p[0], (p == null) ? null : p[1]);
-		    if(Lineage.logged(h.kind, a.id))
-			h.logged++;
-		    ctx.note("Birth log: %s %s, %s", h.kind, a.name, s);
-		}
 		if(rename(h, a, uses)) {
 		    String want = Lineage.assign(h.kind, a.id);
 		    synchronized(ctx.ui) {
@@ -504,6 +497,13 @@ public class Animals {
 			h.named++;
 		    else
 			ctx.note("Named the animal at %s \"%s\"; the roster doesn't show it yet", g.rc, want);
+		}
+		if(a.young && !Lineage.logged(h.kind, a.id)) {
+		    String[] p = bornto(ctx, w);
+		    String s = Lineage.birth(a, (p == null) ? null : p[0], (p == null) ? null : p[1]);
+		    if(Lineage.logged(h.kind, a.id))
+			h.logged++;
+		    ctx.note("Birth log: %s %s, %s", h.kind, Lineage.nameof(h.kind, a.id), s);
 		}
 		ctx.closewindow(w);
 	    }
