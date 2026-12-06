@@ -195,6 +195,8 @@ public class Areas {
 
     /* Storage role; its detail is the storage kind ("storage:barrels"). */
     public static final String STORAGE = "storage";
+    /* Walks keep out of these areas unless they start or end in one (Pathfinder). */
+    public static final String LOWTRAFFIC = "lowtraffic";
     public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";
     public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES);
 

@@ -18,6 +18,7 @@ public class Pathfinder {
     public static final int MAXSPAN = 480;      /* cells per side: ~120 tiles */
     public static final int MAXEXPAND = 400000;
     public static final double PREDICT = 1.5;   /* seconds to project moving gobs ahead */
+    public static final double AVOIDCOST = 1000; /* cost factor inside a Low traffic area */
 
     /* Tilesets (by resource name substring) that can't be walked on. */
     public static final List<String> blocktiles = new ArrayList<>(GameFacts.list("tile.blocked"));
@@ -130,6 +131,8 @@ public class Pathfinder {
 	/* The obstacles themselves, without the clearance around them: the start
 	 * escape may cross clearance, never this (or the path goes through the object). */
 	final boolean[] core;
+	/* Low traffic area cells: walkable, at AVOIDCOST times the cost. */
+	final boolean[] avoid;
 	final double clr;
 
 	Grid(Coord2d a, Coord2d b, double margin, double clr) {
@@ -145,6 +148,7 @@ public class Pathfinder {
 	    this.h = h;
 	    this.blocked = new boolean[w * h];
 	    this.core = new boolean[w * h];
+	    this.avoid = new boolean[w * h];
 	}
 
 	Coord2d center(int x, int y) {
@@ -381,7 +385,38 @@ public class Pathfinder {
 	    for(Circle c : tempblocks)
 		gr.circle(c.c, c.r);
 	}
+
+	lowtraffic(gr, start, goal);
 	return(gr);
+    }
+
+    /* Low traffic areas the walk neither starts nor ends in, by tile rectangle. */
+    private void lowtraffic(Grid gr, Coord2d start, Coord2d goal) {
+	BotManager mgr = BotManager.get(gui);
+	List<haven.Area> rects = new ArrayList<>();
+	for(Areas.Area a : mgr.areas.all()) {
+	    if(!a.has(Areas.LOWTRAFFIC, null))
+		continue;
+	    haven.Area t = a.tiles(mgr.lc);
+	    if(t != null)
+		rects.add(t);
+	}
+	markavoid(gr, rects, start, goal);
+    }
+
+    static void markavoid(Grid gr, List<haven.Area> rects, Coord2d start, Coord2d goal) {
+	Coord st = start.floor(MCache.tilesz), gt = goal.floor(MCache.tilesz);
+	for(haven.Area t : rects) {
+	    if(t.contains(st) || t.contains(gt))
+		continue;
+	    Coord2d lo = Coord2d.of(t.ul).mul(MCache.tilesz), hi = Coord2d.of(t.br).mul(MCache.tilesz);
+	    for(int y = Math.max(gr.cy(lo.y), 0); y <= Math.min(gr.cy(hi.y), gr.h - 1); y++) {
+		for(int x = Math.max(gr.cx(lo.x), 0); x <= Math.min(gr.cx(hi.x), gr.w - 1); x++) {
+		    if(t.contains(gr.center(x, y).floor(MCache.tilesz)))
+			gr.avoid[x + y * gr.w] = true;
+		}
+	    }
+	}
     }
 
     /* Search */
@@ -446,7 +481,8 @@ public class Pathfinder {
 		    continue;
 		if((d >= 4) && !nearstart && (gr.bl(x + DX[d], y) || gr.bl(x, y + DY[d])))
 		    continue; /* no corner cutting */
-		double ng = g[cur] + ((d >= 4) ? Math.sqrt(2) : 1) * CELL * (!gr.blocked[ni] ? 1 : gr.core[ni] ? 25 : 4);
+		double ng = g[cur] + ((d >= 4) ? Math.sqrt(2) : 1) * CELL * (!gr.blocked[ni] ? 1 : gr.core[ni] ? 25 : 4)
+		    * (gr.avoid[ni] ? AVOIDCOST : 1);
 		if(ng < g[ni]) {
 		    g[ni] = ng;
 		    from[ni] = cur;
@@ -493,12 +529,21 @@ public class Pathfinder {
 	return(ret);
     }
 
+    private boolean avoidat(Grid gr, Coord2d p) {
+	int x = gr.cx(p.x), y = gr.cy(p.y);
+	return(gr.in(x, y) && gr.avoid[x + y * gr.w]);
+    }
+
     private boolean los(Grid gr, Coord2d a, Coord2d b) {
 	double d = a.dist(b);
 	int steps = (int)Math.ceil(d / (CELL / 2));
+	/* A shortcut may not cut into a Low traffic area the path went around. */
+	boolean inside = avoidat(gr, a) || avoidat(gr, b);
 	for(int i = 1; i <= steps; i++) {
 	    Coord2d p = a.add(b.sub(a).mul((double)i / steps));
 	    int x = gr.cx(p.x), y = gr.cy(p.y);
+	    if(!inside && gr.in(x, y) && gr.avoid[x + y * gr.w])
+		return(false);
 	    /* Near a waypoint the clearance may be crossed, never the object itself. */
 	    if(gr.bl(x, y) && ((gr.in(x, y) && gr.core[x + y * gr.w]) || (p.dist(a) > clearance + CELL)))
 		return(false);

@@ -271,6 +271,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
 - Moving animals and players are projected about 1.5 s ahead.
 - Gates are never opened or closed. An open gate is passable.
+- Areas with the Low traffic role (pens, busy yards) are walked around unless the walk starts or ends inside one. Any way around is taken, however long; with no way around, the walk goes through.
 - Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.
 - Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Waypoints within 4 tiles of each other count as joined, so legs recorded separately (crossing to crossing) link up when each starts where another passed.
 - Objects within 3 tiles with a clear straight line to them are right-clicked from where the character stands; the game walks there itself. Otherwise the bot walks to a clear side first. A container whose window doesn't open that way is tried again from a side.
