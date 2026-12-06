@@ -374,8 +374,12 @@ public class Animals {
 		long left = Math.min(15000, Math.max(1000, end - System.currentTimeMillis()));
 		ctx.walker.walk(s, SPOTTOL, self, left, () -> {Gob x = byid(ctx, id); return((x != null) && ctx.clearpath(x));});
 		Gob x = byid(ctx, id);
-		if((x != null) && ctx.clearpath(x))
+		if((x != null) && ctx.clearpath(x)) {
+		    /* A left-click at the feet ends the walk first; blocked after all, the caller tries again. */
+		    if(ctx.moving())
+			ctx.stopaction();
 		    return(true);
+		}
 		ctx.waitfor(() -> !ctx.moving(), 3000);
 	    }
 	    return(false);
