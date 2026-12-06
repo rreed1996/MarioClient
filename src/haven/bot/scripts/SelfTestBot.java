@@ -729,13 +729,13 @@ public class SelfTestBot extends Bot {
 	Set<String> seen = new HashSet<>();
 	int named = 0;
 	for(Herds.Animal a : all) {
-	    String n = Lineage.uname(a.id);
-	    if(!seen.add(n))
-		throw(new Fail("two sheep would both be named " + n));
-	    if(n.equals(a.name))
-		named++;
+	    if(a.dead || !Lineage.known("sheep", a.name))
+		continue;
+	    named++;
+	    if(!seen.add(a.name))
+		throw(new Fail("two living sheep are both named " + a.name));
 	}
-	return(String.format("%d sheep, every name different, %d already named", all.size(), named));
+	return(String.format("%d sheep, %d with a name from the name database, no name used twice", all.size(), named));
     }
 
     private String overlays() {

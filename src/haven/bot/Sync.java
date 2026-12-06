@@ -26,7 +26,7 @@ public class Sync {
 	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.startsWith("schedule")
 	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES) || file.equals(GameFacts.FILE)
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS)
-	       || file.startsWith("hist-") || file.equals(Herds.FILE));
+	       || file.startsWith("hist-") || file.equals(Herds.FILE) || file.equals(Lineage.NAMES));
     }
 
     /* Options never synced: logins and machine-specific things. */
@@ -71,7 +71,8 @@ public class Sync {
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
 	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
-	   || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS) || file.startsWith("hist-")) {
+	   || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS) || file.startsWith("hist-")
+	   || file.equals(Lineage.NAMES)) {
 	    int i = ln.indexOf('\t');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}

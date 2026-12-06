@@ -4,14 +4,17 @@ import java.text.SimpleDateFormat;
 import java.util.*;
 
 /*
- * Herd lineage: each animal's last roster stats, unique animal names, and a log of every newborn
+ * Herd lineage: each animal's last roster stats, the name database, and a log of every newborn
  * with its parents' stats.
+ * herdnames.txt (shared), one name per line, tab separated: name, kind, roster id, date given.
  * herdstats.txt, one animal per line, tab separated: kind, id, name, first seen, last seen,
  *   last birth (when its pregnant flag went off, 0 if never), then the values in COLS order.
  * herdbirths.txt, comma separated with a header line: date, kind, the young, its father, its mother.
  */
 public class Lineage {
-    public static final String STATS = "herdstats.txt", BIRTHS = "herdbirths.txt";
+    public static final String STATS = "herdstats.txt", BIRTHS = "herdbirths.txt", NAMES = "herdnames.txt";
+    /* Name letters, in Herds.KINDS order. */
+    static final String[] LETTERS = {"S", "G", "C", "P", "H"};
     /* A mother found by her pregnant flag went off at most this long before her young was first seen. */
     static final long BIRTHWIN = 2L * 24 * 3600 * 1000;
     /* A male seen in the roster this recently counts as still in the herd. */
@@ -118,22 +121,64 @@ public class Lineage {
 	return(s.replaceAll("[\t\r\n,]", " "));
     }
 
-    /* The unique name for animal id: the end of its id, longer when another known animal's id ends the same. */
-    public static synchronized String uname(Object id) {
-	String s = id.toString();
-	for(int n = Math.min(6, s.length()); n < s.length(); n++) {
-	    String c = s.substring(s.length() - n);
-	    boolean shared = false;
-	    for(Rec r : recs().values()) {
-		if(!r.id.equals(s) && r.id.endsWith(c)) {
-		    shared = true;
-		    break;
+    /* Names */
+
+    /* The name database: name -> "kind<TAB>id", every name the herd bot has given. */
+    private static Map<String, String[]> names() {
+	Map<String, String[]> ret = new LinkedHashMap<>();
+	for(String l : Store.read(NAMES)) {
+	    String[] p = l.split("\t", -1);
+	    if(p.length >= 3)
+		ret.put(p[0], new String[] {p[1], p[2]});
+	}
+	return(ret);
+    }
+
+    /* The letter in front of a kind's names (S0, G0). */
+    static String letter(String kind) {
+	int i = Arrays.asList(Herds.KINDS).indexOf(kind);
+	return((i < 0) ? "X" : LETTERS[i]);
+    }
+
+    /* Is name one the herd bot gave to an animal of kind? */
+    public static synchronized boolean known(String kind, String name) {
+	String[] e = names().get(name);
+	return((e != null) && e[0].equals(kind));
+    }
+
+    /* The name database's name for animal id, or null. */
+    public static synchronized String nameof(String kind, Object id) {
+	for(Map.Entry<String, String[]> e : names().entrySet()) {
+	    if(e.getValue()[0].equals(kind) && e.getValue()[1].equals(id.toString()))
+		return(e.getKey());
+	}
+	return(null);
+    }
+
+    /*
+     * A new name for animal id: the kind's letter and the next number (one past the highest given),
+     * saved at once so it is never handed out twice. An id already named gets its name back.
+     */
+    public static synchronized String assign(String kind, Object id) {
+	String old = nameof(kind, id);
+	if(old != null)
+	    return(old);
+	String pre = letter(kind);
+	int next = 0;
+	Map<String, String[]> all = names();
+	for(String n : all.keySet()) {
+	    if(n.startsWith(pre)) {
+		try {
+		    next = Math.max(next, Integer.parseInt(n.substring(pre.length())) + 1);
+		} catch(NumberFormatException e) {
 		}
 	    }
-	    if(!shared)
-		return(c);
 	}
-	return(s);
+	String name = pre + next;
+	List<String> lines = Store.read(NAMES);
+	lines.add(String.join("\t", name, kind, id.toString(), new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date())));
+	Store.write(NAMES, lines);
+	return(name);
     }
 
     /* Is the newborn id already in the birth log? */
@@ -154,9 +199,10 @@ public class Lineage {
     }
 
     /*
-     * The parent named name: the one known animal with that name, or whose id ends in it.
-     * Failing that, the father is the only grown male seen lately, the mother the only female
-     * whose pregnant flag went off shortly before the young was first seen.
+     * The parent named name: the animal of the kind that has that name from the name database
+     * (the latest seen, if its roster id changed). Failing that, the father is the only grown male
+     * seen lately, the mother the only female whose pregnant flag went off shortly before the
+     * young was first seen.
      */
     static Found parent(Rec young, String name, boolean male) {
 	List<Rec> cands = new ArrayList<>();
@@ -164,18 +210,14 @@ public class Lineage {
 	    if(r.kind.equals(young.kind) && !r.id.equals(young.id) && (r.flag("male") == male))
 		cands.add(r);
 	}
-	if((name != null) && !name.isEmpty() && !GameFacts.list("herd.defnames").contains(name)) {
-	    List<Rec> byname = new ArrayList<>(), byid = new ArrayList<>();
+	if((name != null) && known(young.kind, name)) {
+	    Rec best = null;
 	    for(Rec r : cands) {
-		if(r.name.equals(name))
-		    byname.add(r);
-		if((name.length() >= 6) && r.id.endsWith(name))
-		    byid.add(r);
+		if(r.name.equals(name) && ((best == null) || (r.last > best.last)))
+		    best = r;
 	    }
-	    if(byid.size() == 1)
-		return(new Found(byid.get(0), "id"));
-	    if(byname.size() == 1)
-		return(new Found(byname.get(0), "name"));
+	    if(best != null)
+		return(new Found(best, "name"));
 	}
 	List<Rec> back = new ArrayList<>();
 	for(Rec r : cands) {

@@ -178,7 +178,6 @@ public class GameFacts {
 	f("menu.inspect", Kind.MENU, "Inspect", null, null, "Right-clicking a tamed animal: its window with a name box and its stats");
 	f("insp.born", Kind.INFO, "Born to ", null, null, "An animal's Inspect window: the line naming its parents, father first");
 	f("insp.and", Kind.INFO, " and ", null, null, "Between the father's and the mother's name in the Born to line");
-	f("herd.defnames", Kind.INFO, "Dolly,Heiðrun,Tanngrisnir,Bessie,Babe,Clover,Boxer", null, null, "Names the game gives newborns (sheep, goats, cattle, pigs, horses); never used to find a parent");
 	f("sfx.liquid", Kind.OBJECT, "sfx/fx/water", null, null, "Sound of liquid going in or out: milking into a barrel, pouring a barrel into a cistern; none from a dry animal");
 	f("num.hidesize", Kind.NUMBER, "2", null, null, "Squares each way a hide can take (some are 2x2); skinning needs that much room");
 	f("herd.products", Kind.OBJECT, "gfx/invobjs/sheephide-blood,gfx/invobjs/intestines,gfx/invobjs/entrails,gfx/invobjs/brain-tiny,gfx/invobjs/meat,gfx/invobjs/bone,gfx/invobjs/foetus,gfx/invobjs/suckmaw,gfx/invobjs/wool-sheep,gfx/invobjs/goathide-blood,gfx/invobjs/wool-goat", null, null, "Items the herd bot stores as animal products, also from earlier runs; more are learned in herdproducts.txt");

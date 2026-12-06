@@ -433,9 +433,17 @@ public class Animals {
     }
 
     /*
-     * Gives every animal of the kind in the pen its unique name (Lineage.uname) and logs each
+     * Gives every animal of the kind in the pen whose name isn't in the name database a new one
+     * (Lineage.assign), and also one of two animals sharing a name. Logs each
      * young one not in the birth log yet. Both come from the animal's Inspect window.
      */
+    /* Does the animal need a new name: its name isn't in the name database, or another living animal has it too? */
+    static boolean rename(Herd h, Herds.Animal a, Map<String, Integer> uses) {
+	if(!Lineage.known(h.kind, a.name))
+	    return(true);
+	return((uses.getOrDefault(a.name, 0) > 1) && !a.name.equals(Lineage.nameof(h.kind, a.id)));
+    }
+
     public static void names(BotContext ctx, Herd h) {
 	try(Timing.Span t = Timing.begin("naming animals")) {
 	    Area tiles = ctx.arrive(h.pen);
@@ -443,13 +451,18 @@ public class Animals {
 	    while(true) {
 		ctx.check();
 		Map<Object, Herds.Animal> ros = animals(ctx, h.kind);
+		Map<String, Integer> uses = new HashMap<>();
+		for(Herds.Animal x : ros.values()) {
+		    if(!x.dead)
+			uses.merge(x.name, 1, Integer::sum);
+		}
 		List<Gob> todo = new ArrayList<>();
 		for(Gob g : inpen(ctx, tiles, h.kind)) {
 		    Object tid = HerdLabel.tagid(g);
 		    Herds.Animal a = (tid == null) ? null : ros.get(tid);
 		    if((a == null) || tried.contains(g.id) || a.dead || dead(g))
 			continue;
-		    if(!Lineage.uname(a.id).equals(a.name) || (a.young && !Lineage.logged(h.kind, a.id)))
+		    if(rename(h, a, uses) || (a.young && !Lineage.logged(h.kind, a.id)))
 			todo.add(g);
 		}
 		Gob g = ctx.nearest(todo);
@@ -476,8 +489,8 @@ public class Animals {
 			h.logged++;
 		    ctx.note("Birth log: %s %s, %s", h.kind, a.name, s);
 		}
-		String want = Lineage.uname(a.id);
-		if(!want.equals(a.name)) {
+		if(rename(h, a, uses)) {
+		    String want = Lineage.assign(h.kind, a.id);
 		    synchronized(ctx.ui) {
 			List<TextEntry> te = new ArrayList<>(w.children(TextEntry.class));
 			if(!te.isEmpty()) {

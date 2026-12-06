@@ -194,7 +194,7 @@ Areas it uses (Bots > Areas):
 - Butcher area (only if Herd settings say to butcher there).
 
 Jobs, in the order `do=all` runs them:
-- add: memorizes every sheep and lamb in the pen that isn't in the roster yet. Then every sheep in the pen gets a unique name, the end of its roster id (e.g. `cf40eb`), typed into its Inspect window. Each lamb not logged yet is written to the birth log with its parents (see below).
+- add: memorizes every sheep and lamb in the pen that isn't in the roster yet. Then every sheep in the pen whose name isn't in the name database gets the next name, typed into its Inspect window: a letter for the kind (S sheep, G goats) and a number counting up from 0 (S0, S1, G0). Names already in the database are left alone; if two living animals ever share one, the newer gets a new name. Each lamb not logged yet is written to the birth log with its parents (see below).
 - milk: the ewes in milk (the roster's flag), each once. The Milking barrel is emptied and lifted, up to 4 ewes are milked, then it is poured into a cistern with room. Every cistern is read first; a full one is never poured into. When all are full, milking stops. The barrel goes back to its spot, emptied.
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
 - cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before and during each step it keeps a free 2x2 space: with none left it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
@@ -256,12 +256,12 @@ For working out how stats pass from parents to young.
 - Every time the herd bot reads the roster, each animal's stats are saved in `herdstats.txt`, so a parent culled later is still known.
 - The add job logs each young animal once in `herdbirths.txt`: its stats, its father's and its mother's, one line per young animal, with column names on the first line (opens in a spreadsheet).
 - Parents come from the "Born to" line of the young's Inspect window, father first. The "found by" column says how each was found:
-  - id: the parent has its unique name.
-  - name: a hand-given name only one known animal has.
-  - only male: the name was a default one (Dolly, Bessie...); the only grown male seen in the roster lately.
-  - pregnant flag: the name was a default one; the only female whose pregnant flag went off within 2 days before the young was first seen.
+  - name: the parent has a name from the name database.
+  - only male: the name is not in the database (a default one such as Dolly); the only grown male seen in the roster lately.
+  - pregnant flag: the name is not in the database; the only female whose pregnant flag went off within 2 days before the young was first seen.
   - unknown: none of these; the name from the Born to line is kept.
-- Young born after their parents got unique names are always found by id. The files stay on the computer that ran the bot.
+- Young born after their parents got their names are always found by name.
+- The name database, `herdnames.txt`, is shared by Shared setup, so every computer counts on from the same number. Run the add job on one computer at a time. The stats and the birth log stay on the computer that ran the bot.
 
 ## Troubleshooting
 
@@ -322,6 +322,7 @@ Under `~/.haven-bot/`:
 - `gamefacts.txt`: overrides for game names and numbers
 - `herds.txt`: herd score settings
 - `herdproducts.txt`: items the herd bot has learned to store as animal products
+- `herdnames.txt`: every name the herd bot has given (shared by Shared setup)
 - `herdstats.txt`, `herdbirths.txt`: every herd animal's last roster stats, and the birth log
 - `botlog.txt`: bot log
 
