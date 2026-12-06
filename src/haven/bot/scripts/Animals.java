@@ -13,7 +13,7 @@ import java.util.function.*;
 public class Animals {
     /* An animal is chased this long before it is skipped for the run. */
     static final long CHASE = 120000;
-    /* Shearing and butchering stop at this many free squares to store. */
+    /* Shearing stops at this many free squares to store; butchering when no 2x2 space is left. */
     static final int KEEPFREE = 1;
     /* Milkings per barrel trip: a sheep holds at most 25 l, a barrel 100 l. */
     static final int PERTRIP = 4;
@@ -291,17 +291,17 @@ public class Animals {
     }
 
     /*
-     * Waits while a timed step runs (shearing, butchering): DONE once done() holds,
-     * FULL when free squares fall to KEEPFREE (the step is stopped with a click at the
+     * FULL once full() holds (the step is stopped with a click at the feet),
+     * IDLE when nothing has happened for quiet ms (the step ended on its own).
      * feet), IDLE when nothing has happened for quiet ms (the step ended on its own).
      */
-    static int watch(BotContext ctx, BooleanSupplier done, long max, long quiet) {
+    static int watch(BotContext ctx, BooleanSupplier done, BooleanSupplier full, long max, long quiet) {
 	long start = System.currentTimeMillis(), last = start;
 	while(System.currentTimeMillis() - start < max) {
 	    ctx.check();
 	    if(done.getAsBoolean())
 		return(DONE);
-	    if(ctx.freeslots(ctx.maininv()) <= KEEPFREE) {
+	    if(full.getAsBoolean()) {
 		ctx.stopaction();
 		ctx.sleep(1000);
 		return(done.getAsBoolean() ? DONE : FULL);
@@ -375,7 +375,7 @@ public class Animals {
 	    }
 	    if(r != STARTED)
 		return(false);
-	    int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !fleece(x));}, 180000, 6000);
+	    int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !fleece(x));}, () -> ctx.freeslots(ctx.maininv()) <= KEEPFREE, 180000, 6000);
 	    if(w == DONE)
 		return(true);
 	    if(w == FULL)
@@ -728,7 +728,7 @@ public class Animals {
 		/* Clean leaves the carcass looking the same: progress is then what came. */
 		int units = total(ctx);
 		ctx.waitfor(() -> (ctx.gui.prog != null), 4000);
-		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, 300000, 1500);
+		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, () -> !room(ctx), 300000, 1500);
 		if(w == FULL) {
 		    store(ctx, h);
 		} else if((w == IDLE) && (total(ctx) > units)) {
