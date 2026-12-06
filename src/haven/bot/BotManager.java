@@ -174,7 +174,6 @@ public class BotManager {
 
     public void log(String msg) {
 	note(msg);
-	Debug.log.println("[bot] " + msg);
 	try {
 	    synchronized(gui.ui) {
 		gui.ui.msg("[bot] " + msg);
