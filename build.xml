@@ -199,7 +199,23 @@
     <chmod file="bin/hafen.jar" perm="a+x" />
   </target>
 
-  <target name="deftgt" depends="jars, opt/panama, bin" />
+  <target name="community" depends="hafen-client">
+    <jar destfile="build/mariodiscord.jar">
+      <fileset dir="build/classes">
+	<include name="haven/community/**" />
+	<include name="haven/sched/Discord.class" />
+	<include name="haven/sched/Discord$*.class" />
+	<include name="haven/sched/Json.class" />
+      </fileset>
+      <manifest>
+	<attribute name="Main-Class" value="haven.community.MarioDiscord" />
+      </manifest>
+    </jar>
+    <mkdir dir="bin" />
+    <copy todir="bin" file="build/mariodiscord.jar" />
+  </target>
+
+  <target name="deftgt" depends="jars, opt/panama, bin, community" />
 
   <target name="run" depends="bin">
     <condition property="jogl-exports">

@@ -1,2 +1,4 @@
 *.bat text eol=crlf
 *.sh text eol=lf
+etc/mariodiscord/mariodiscord-token text eol=lf
+etc/mariodiscord/*.service text eol=lf

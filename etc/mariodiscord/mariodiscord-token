@@ -1,0 +1,24 @@
+#!/bin/sh
+# Asks for the bot token (not shown while typing), saves it readable only by the bot, restarts it.
+set -e
+f=/opt/mariodiscord/mariodiscord.properties
+printf 'Paste the bot token and press Enter: '
+stty -echo
+read -r token
+stty echo
+echo
+if [ -z "$token" ]; then
+    echo "Nothing entered; nothing changed."
+    exit 1
+fi
+touch "$f"
+chown root:mariodiscord "$f"
+chmod 640 "$f"
+grep -v '^token=' "$f" > "$f.new" || true
+echo "token=$token" >> "$f.new"
+cat "$f.new" > "$f"
+rm -f "$f.new"
+token=
+systemctl restart mariodiscord
+sleep 8
+journalctl -u mariodiscord -n 5 --no-pager -o cat

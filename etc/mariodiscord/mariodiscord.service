@@ -1,0 +1,20 @@
+[Unit]
+Description=MarioDiscord community bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=mariodiscord
+Group=mariodiscord
+WorkingDirectory=/opt/mariodiscord
+ExecStart=/usr/bin/java -Xmx256m -Djava.awt.headless=true -jar /opt/mariodiscord/mariodiscord.jar /opt/mariodiscord/mariodiscord.properties
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/mariodiscord/data
+
+[Install]
+WantedBy=multi-user.target

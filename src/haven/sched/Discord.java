@@ -14,6 +14,8 @@ public class Discord {
     private static final String GATEWAY = "wss://gateway.discord.gg/?v=10&encoding=json";
     /* GUILDS, GUILD_MESSAGES, MESSAGE_CONTENT (privileged: switched on in the developer portal). */
     private static final int INTENTS = (1 << 0) | (1 << 9) | (1 << 15);
+    /* GUILDS only: enough for a bot that works through slash commands, forms and buttons. */
+    public static final int GUILDSONLY = (1 << 0);
 
     public static class Msg {
 	public final String channel, author, authorname, content, time;
@@ -24,6 +26,7 @@ public class Discord {
     }
 
     private final String token;
+    private final int intents;
     private final Consumer<Msg> onmsg;
     /* A server the bot is in (GUILD_CREATE: its id, name, owner and channels). */
     public volatile Consumer<Map<String, Object>> onguild = null;
@@ -39,7 +42,12 @@ public class Discord {
     private Thread thread = null;
 
     public Discord(String token, Consumer<Msg> onmsg) {
+	this(token, INTENTS, onmsg);
+    }
+
+    public Discord(String token, int intents, Consumer<Msg> onmsg) {
 	this.token = token.trim();
+	this.intents = intents;
 	this.onmsg = onmsg;
     }
 
@@ -145,7 +153,7 @@ public class Discord {
 	    h.setDaemon(true);
 	    h.start();
 	    w.sendText(Json.write(Json.map("op", 2, "d", Json.map(
-					      "token", token, "intents", INTENTS,
+					      "token", token, "intents", intents,
 					      "properties", Json.map("os", "windows", "browser", "MarioClient", "device", "MarioClient")))), true);
 	    break;
 	}
