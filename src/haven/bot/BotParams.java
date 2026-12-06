@@ -121,9 +121,9 @@ public class BotParams {
 	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"),
 	    yesno("water", "Water the chicken coops", "yes", "Fill coops short of water from the well in the Water source area, carrying its barrel"));
 	bot("herd", "Look after a herd", "Adds new animals to the roster, milks, shears, culls by the herd ranking and butchers, in the pen.",
-	    choice("kind", "Animals", "sheep", "Which herd", "sheep", "goat", "cattle", "pig"),
+	    choice("kind", "Animals", "sheep", "Which herd", "sheep", "goat", "cattle", "pig", "horse"),
 	    choice("do", "Job", "all", "all: every job in order (Herd settings can leave out milking or shearing); or one job", "all", "add", "milk", "shear", "cull"),
-	    area("pen", "Pen", "sheeppen", false, "The pen. Empty: the nearest area with the pen role of the kind (Sheep pen, Goat pen, Cattle pen, Pig pen)"));
+	    area("pen", "Pen", "sheeppen", false, "The pen. Empty: the nearest area with the pen role of the kind (Sheep pen, Goat pen, Cattle pen, Pig pen, Horse pen)"));
 	bot("plants", "Scan plants", "Lists every plant around you and what the crop data is missing for each kind.");
 	bot("goto", "Go to", "Travels to a saved place or area.",
 	    text("to", "Place or area", "", true, "Name of a saved place or area"));

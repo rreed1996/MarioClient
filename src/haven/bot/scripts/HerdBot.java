@@ -5,7 +5,7 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * herd kind=sheep|goat|cattle|pig do=all|add|milk|shear|cull pen=AREA
+ * herd kind=sheep|goat|cattle|pig|horse do=all|add|milk|shear|cull pen=AREA
  * Looks after a herd in its pen: adds new animals to the roster, milks, shears,
  * culls by the herd ranking and butchers. do=all runs every job in that order,
  * leaving out milking or shearing when the herd settings say so.
@@ -13,7 +13,7 @@ import java.util.*;
 public class HerdBot extends Bot {
     static final List<String> JOBS = Arrays.asList("all", "add", "milk", "shear", "cull");
     /* Kinds the herd jobs have been taught (game facts seen for them). */
-    static final List<String> KINDS = Arrays.asList("sheep", "goat", "cattle", "pig");
+    static final List<String> KINDS = Arrays.asList("sheep", "goat", "cattle", "pig", "horse");
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String kind = arg(args, "kind", "sheep").toLowerCase();

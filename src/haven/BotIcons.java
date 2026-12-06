@@ -14,6 +14,7 @@ public class BotIcons {
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
 	"bot-pig", "bot-pigadd", "bot-pigcull",
+	"bot-horse", "bot-horseadd", "bot-horsecull",
 	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
@@ -60,6 +61,9 @@ public class BotIcons {
 	case "bot-pig":       pig(g); return(true);
 	case "bot-pigadd":    pig(g); line(g, GREEN, 2.4f, 26, 3, 26, 11); line(g, GREEN, 2.4f, 22, 7, 30, 7); return(true);
 	case "bot-pigcull":   pig(g); line(g, RED, 2.6f, 22, 2, 30, 10); line(g, RED, 2.6f, 30, 2, 22, 10); return(true);
+	case "bot-horse":     horse(g); return(true);
+	case "bot-horseadd":  horse(g); line(g, GREEN, 2.4f, 26, 3, 26, 11); line(g, GREEN, 2.4f, 22, 7, 30, 7); return(true);
+	case "bot-horsecull": horse(g); line(g, RED, 2.6f, 22, 2, 30, 10); line(g, RED, 2.6f, 30, 2, 22, 10); return(true);
 	case "bot-goto":      flag(g); return(true);
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
@@ -277,6 +281,18 @@ public class BotIcons {
 	g.setColor(pinkdk);
 	g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 	g.draw(new Arc2D.Double(26, 11, 5, 5, 200, 300, Arc2D.OPEN));
+    }
+
+    /* A horse side on: a brown body on long legs, an arched neck, a dark mane and tail. */
+    private static void horse(Graphics2D g) {
+	Color coat = new Color(150, 96, 56), dark = new Color(60, 40, 28);
+	line(g, coat, 2.2f, 11, 19, 11, 30);
+	line(g, coat, 2.2f, 24, 19, 24, 30);
+	shape(g, new Ellipse2D.Double(8, 12, 20, 9), coat);
+	shape(g, poly(9, 15, 14, 13, 8, 4, 4, 6), coat);
+	shape(g, new RoundRectangle2D.Double(0, 3, 9, 5, 3, 3), coat);
+	line(g, dark, 2.0f, 8, 4, 13, 12);
+	line(g, dark, 2.2f, 28, 14, 30, 22);
     }
 
     /* A wooden trough with swill in it, and a seed falling in. */
