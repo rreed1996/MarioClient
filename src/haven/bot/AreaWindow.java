@@ -12,7 +12,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
@@ -32,6 +32,7 @@ public class AreaWindow extends Window {
 	"Stockpile testing: piles the pile test bot (piletest) takes an item from and puts it back into, timed",
 	"Container testing: containers the container test bot (conttest) takes an item from and puts it back into, timed",
 	"Self test: the test character's fenced area; the self test bot uses the containers here (anything in it may be lost)",
+	"Logs: logs lying here are sawn into boards by the board sawing bot",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -675,11 +676,15 @@ public class AreaWindow extends Window {
 	String name;
 	Tex icon;
 
+	final boolean group;
+
 	ItemView(String entry) {
 	    this.entry = entry;
 	    String p = Areas.itempat(entry);
-	    this.res = p.contains("/") ? Resource.remote().load(p) : null;
-	    this.name = p.substring(p.lastIndexOf('/') + 1);
+	    String ir = Areas.iconres(entry);
+	    this.group = Areas.isgroup(entry);
+	    this.res = ((ir != null) && ir.contains("/")) ? Resource.remote().load(ir) : null;
+	    this.name = group ? Areas.grouplabel(entry) : p.substring(p.lastIndexOf('/') + 1);
 	}
 
 	/* Loads the icon and proper name when the resource is ready. */
@@ -692,7 +697,7 @@ public class AreaWindow extends Window {
 		if(img != null)
 		    icon = img.tex();
 		Resource.Tooltip tt = r.layer(Resource.tooltip);
-		if(tt != null)
+		if((tt != null) && !group)
 		    name = tt.t;
 	    } catch(Loading l) {
 	    } catch(RuntimeException e) {
@@ -727,7 +732,37 @@ public class AreaWindow extends Window {
 	}
 
 	private ItemView view(String e) {
-	    return(views.computeIfAbsent(Areas.itempat(e), ItemView::new));
+	    return(views.computeIfAbsent(ItemList.viewkey(e), k -> new ItemView(e)));
+	}
+
+	private long lastclick = 0;
+	private int lastidx = -1;
+
+	/* Double-click: item entry i becomes its group, or a group its item again (options kept). */
+	private boolean dbl(int i) {
+	    long now = System.currentTimeMillis();
+	    boolean ret = (i == lastidx) && (now - lastclick < ItemList.DOUBLE);
+	    lastclick = ret ? 0 : now;
+	    lastidx = i;
+	    return(ret);
+	}
+
+	private void togglegroup(int i) {
+	    String e = items.get(i), t = Areas.togglegroup(e);
+	    if(t == null) {
+		ui.error(Areas.isgroup(e) ? "This group wasn't made from an item, so there's nothing to turn it back into." : "This item has no group (no dash in its name).");
+		return;
+	    }
+	    if((keepw != null) && (keepw.parent != null))
+		keepw.reqdestroy();
+	    items.set(i, t);
+	    /* A barrels or stockpiles Storage area keeps Take the same as Put. */
+	    String kind = Areas.storagekind(a);
+	    if((items == a.put) && (Areas.KBARRELS.equals(kind) || Areas.KPILES.equals(kind))) {
+		a.take.clear();
+		a.take.add(Areas.itempat(t));
+	    }
+	    areas.save();
 	}
 
 	private int cols() {
@@ -862,6 +897,10 @@ public class AreaWindow extends Window {
 	    if((i >= 0) && ((ev.b == 3) || ((ev.b == 1) && (ev.c.x >= cellc(i).x + CS - UI.scale(12)) && (ev.c.y <= cellc(i).y + UI.scale(12))))) {
 		items.remove(i);
 		areas.save();
+		return(true);
+	    }
+	    if((i >= 0) && (ev.b == 1) && dbl(i)) {
+		togglegroup(i);
 		return(true);
 	    }
 	    if((i >= 0) && (ev.b == 1) && (items == a.put)) {
@@ -1020,9 +1059,10 @@ public class AreaWindow extends Window {
 		if(onbadge(i, c))
 		    return(pile ? "Containers first, then stockpiles - click to allow containers only" : "Containers only - click to also allow stockpiles when the containers are full or missing");
 		int keep = Areas.keep(items.get(i));
-		return(view(items.get(i)).name + (pile ? " (containers, then stockpiles)" : " (containers only)") +
+		String e0 = items.get(i);
+		return((Areas.isgroup(e0) ? ItemList.grouptip(e0) : view(e0).name) + (pile ? " (containers, then stockpiles)" : " (containers only)") +
 		       ((items == a.put) ? ((keep > 0) ? (", keeps " + keep) : "") + (Areas.rangetext(items.get(i)).isEmpty() ? "" : (", " + Areas.rangetext(items.get(i)))) + (Areas.limittext(items.get(i)).isEmpty() ? "" : (", " + Areas.limittext(items.get(i)))) + " - click to set how many to keep, which qualities and the priority" : "") +
-		       " - right-click or click the x to remove");
+		       " - double-click to switch between the item and its group (e.g. Any board); right-click or click the x to remove");
 	    }
 	    if(c.y < TOP)
 		return(tip + ". Bots fill the containers here first; the corner badge says whether an item may also go in stockpiles (heap) or only in containers (box).");

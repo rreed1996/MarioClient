@@ -105,6 +105,10 @@ public class BotParams {
 	bot("tidy", "Tidy storage", "Takes what doesn't belong in a Storage area's containers to where it belongs (its area, swill, Overflow, else the Dumping zone); wrong barrels and stockpiles are reported.",
 	    area("area", "Storage area", Areas.STORAGE, false, "The Storage area to tidy. Empty: the nearest one"),
 	    yesno("dry", "Only show the plan", "no", "Open the containers and say what would move where, without moving anything"));
+	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
+	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
+	    text("wood", "Wood", "any", false, "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
+	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),

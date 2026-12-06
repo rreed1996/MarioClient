@@ -71,6 +71,7 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
    - **Roles**: Crop (with the crop name), Storage, Overflow, Dumping zone, Swill, Water source and so on.
    - **Put**: items brought here. **Take**: items fetched from here. Drop items on the panel or type names.
    - The badge on a Put item switches between containers only and containers plus stockpiles.
+   - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put add any board`).
 
 Areas are shared by all characters and work out of render range. The minimap must be enabled.
 
@@ -93,6 +94,7 @@ Add `continue` to a step to go on if it fails.
 | `farmq` | `field=AREA seeds=AREA crop=NAME extras=store/leave stage=N` |
 | `manage` | `quality=AREA,AREA dry=yes` |
 | `tidy` | `area=NAME dry=yes` |
+| `boards` | `count=N wood=any/NAME logs=AREA` |
 | `feed` | `threshold=LITRES water=yes/no` |
 | `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
 | `gamecheck` | `open=yes/no range=40 fix=no/yes` |
@@ -151,6 +153,16 @@ Clears out what doesn't belong in a Storage area: the nearest one, or `area=`.
 - Whatever is still left goes to the nearest Dumping zone, even if it is not on the dump list.
 - Barrels and stockpiles holding the wrong item are only reported (log and alert).
 - Water skins and the like are never moved. `dry=yes` lists what would move where.
+
+### boards
+
+Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) and stores them.
+
+- `wood=any` saws every log; `wood=larch` only larch logs (logs are named `WOODlog`, boards `board-WOOD`).
+- Puts on a saw from the belt or inventory if none is worn.
+- Each trip saws as many boards as fit in the inventory (1x4 each), one less as a margin for lag, then stores them like `deposit`.
+- Boards of different woods share a pile: when every board carried is to be stored, one Shift click puts them all in.
+- Stops at `count`, or when the logs run out; a summary goes to #information.
 
 ### feed
 

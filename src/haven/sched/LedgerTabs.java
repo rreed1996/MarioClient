@@ -47,6 +47,8 @@ public class LedgerTabs {
     }
 
     static String itemname(String res) {
+	if(Areas.isgroup(res))
+	    return(Areas.grouplabel(res));
 	Map<String, Object> e = cat().get(res);
 	if((e != null) && (e.get("name") != null))
 	    return(Json.str(e.get("name")));
@@ -210,7 +212,7 @@ public class LedgerTabs {
 				     {"dump", "Dumping zone"}, {"swill", "Swill (trough and cisterns)"}, {"consumer", "Swill consumers"}, {"compost", "Compost"},
 				     {"water", "Water source"}, {"milk", "Milk source"}, {"excess", "Excess quality seeds"}, {"seedsort", "Bulk seed sorting"},
 				     {"bulkseed", "Normal bulk seeds/produce"}, {"qseeds", "Quality seeds"},
-				     {"filler", "Filling material"}, {"pathtest", "Pathing testing"}, {"piletest", "Stockpile testing"}, {"conttest", "Container testing"}, {"selftest", "Self test"}, {"pilecal", "Stockpile calibration zone"}, {"trough", "Trough"}};
+				     {"filler", "Filling material"}, {"pathtest", "Pathing testing"}, {"piletest", "Stockpile testing"}, {"conttest", "Container testing"}, {"selftest", "Self test"}, {"logs", "Logs"}, {"pilecal", "Stockpile calibration zone"}, {"trough", "Trough"}};
 
     public static JComponent areas(Component owner) {
 	DefaultListModel<Object> lm = new DefaultListModel<>();
@@ -405,12 +407,28 @@ public class LedgerTabs {
 	l.setCellRenderer(new DefaultListCellRenderer() {
 		public Component getListCellRendererComponent(JList<?> ls, Object v, int i, boolean sel, boolean foc) {
 		    super.getListCellRendererComponent(ls, entrytext((String)v), i, sel, foc);
-		    String res = Areas.itempat((String)v);
-		    setIcon(res.contains("/") ? icon(res, 22) : null);
+		    String res = Areas.iconres((String)v);
+		    setIcon(((res != null) && res.contains("/")) ? icon(res, 22) : null);
 		    return(this);
 		}
 	    });
 	l.setVisibleRowCount(8);
+	l.setToolTipText("Double-click an item to switch it to its group (e.g. Any board) and back");
+	/* Double-click: the item becomes its group, or the group its item again. */
+	l.addMouseListener(new java.awt.event.MouseAdapter() {
+		public void mouseClicked(java.awt.event.MouseEvent ev) {
+		    if(ev.getClickCount() != 2)
+			return;
+		    int i = l.locationToIndex(ev.getPoint());
+		    if(i < 0)
+			return;
+		    String t = Areas.togglegroup(m.get(i));
+		    if(t == null)
+			JOptionPane.showMessageDialog(owner, Areas.isgroup(m.get(i)) ? "This group wasn't made from an item." : "This item has no group (no dash in its name).");
+		    else
+			m.set(i, t);
+		}
+	    });
 	JButton add = new JButton("Add..."), opt = new JButton("Options..."), rm = new JButton("Remove");
 	add.addActionListener(e -> {
 		String pick = pickitem(owner);

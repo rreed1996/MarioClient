@@ -392,12 +392,23 @@ public class Stockpiles {
 	String kn = BotContext.itemname(todo.get(0));
 	if(kn == null)
 	    return(false);
-	int before = countkind(kn);
+	/*
+	 * Kinds of one item group (boards of every wood) share a pile: when every
+	 * carried copy of the group is to go in, plain Shift moves them all at
+	 * once. Otherwise Shift+Ctrl moves only the held kind.
+	 */
+	String grp = Areas.groupof(kn);
+	if((grp != null) && !groupwanted(grp))
+	    grp = null;
+	final String fg = grp;
+	IntSupplier count = (fg != null) ? () -> countgroup(fg) : () -> countkind(kn);
+	int before = count.getAsInt();
 	/* Only when every copy of that kind is to go in (the shortcut takes
 	 * them all, e.g. also copies below a dump cut-off). */
 	int want = 0;
 	for(WItem w : todo) {
-	    if(kn.equals(BotContext.itemname(w)))
+	    String nm = BotContext.itemname(w);
+	    if((fg != null) ? ((nm != null) && nm.contains(fg)) : kn.equals(nm))
 		want++;
 	}
 	if(want < before)
@@ -405,16 +416,16 @@ public class Stockpiles {
 	ctx.take(todo.get(0));
 	if(!ctx.waitfor(ctx::holding, 2000))
 	    return(false);
-	ctx.itemactgob(p, UI.MOD_SHIFT | UI.MOD_CTRL);
+	ctx.itemactgob(p, (fg != null) ? UI.MOD_SHIFT : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	/* Wait for items to start going, then until they stop. */
 	/* We stand next to it already, so items start moving quickly; a pile
 	 * that takes nothing (full, other kind) cost 4 s with a 3 s wait. */
-	ctx.waitfor(() -> countkind(kn) < before, 1500);
-	int last = countkind(kn);
+	ctx.waitfor(() -> count.getAsInt() < before, 1500);
+	int last = count.getAsInt();
 	long still = System.currentTimeMillis(), end = still + 8000;
 	while(System.currentTimeMillis() < end) {
 	    ctx.sleep(100);
-	    int n = countkind(kn);
+	    int n = count.getAsInt();
 	    if(n != last) {
 		last = n;
 		still = System.currentTimeMillis();
@@ -424,12 +435,13 @@ public class Stockpiles {
 	}
 	if(ctx.holding())
 	    putback();
-	int after = countkind(kn);
+	int after = count.getAsInt();
 	if(after >= before)
 	    return(false);
 	FullLooks.learnpart(prn, pmk);
 	FullLooks.learnpile(kn, prn);
-	ctx.log("Stockpiles: put %d %s in the pile at %s (Shift+Ctrl)", before - after, shortname(kn), p.rc);
+	ctx.log("Stockpiles: put %d %s in the pile at %s (%s)", before - after, (fg != null) ? Areas.grouplabel(fg) : shortname(kn), p.rc,
+		(fg != null) ? "Shift, every kind" : "Shift+Ctrl");
 	if(FullLooks.calibrated(prn)) {
 	    if(after > 0) {
 		/* Some of that exact kind stayed behind: the pile is full now.
@@ -524,6 +536,31 @@ public class Stockpiles {
 		n++;
 	}
 	return(n);
+    }
+
+    /* Items of item group g (names containing it) in the main inventory and on the cursor. */
+    private int countgroup(String g) {
+	int n = ctx.holding() ? 1 : 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if((nm != null) && nm.contains(g))
+		n++;
+	}
+	return(n);
+    }
+
+    /* Several kinds of group g carried, and every carried one to be stored. */
+    private boolean groupwanted(String g) {
+	Set<String> kinds = new HashSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if((nm == null) || !nm.contains(g))
+		continue;
+	    if(!what.test(w))
+		return(false);
+	    kinds.add(nm);
+	}
+	return(kinds.size() > 1);
     }
 
     /* Is this pile window still open? */

@@ -40,16 +40,25 @@ public class DumpList {
 	int i = entry.indexOf("|q");
 	if(i < 0)
 	    return(0);
+	int e = entry.indexOf('|', i + 2);
 	try {
-	    return(Math.max(0, Integer.parseInt(entry.substring(i + 2).trim())));
-	} catch(NumberFormatException e) {
+	    return(Math.max(0, Integer.parseInt(entry.substring(i + 2, (e < 0) ? entry.length() : e).trim())));
+	} catch(NumberFormatException ex) {
 	    return(0);
 	}
     }
 
-    /* The entry with cut-off q (0 removes it). */
+    /* The entry with cut-off q (0 removes it); other options (an item group's "from") are kept. */
     public static String withcutoff(String entry, int q) {
-	return(Areas.itempat(entry) + ((q > 0) ? ("|q" + q) : ""));
+	StringBuilder sb = new StringBuilder(Areas.itempat(entry));
+	if(q > 0)
+	    sb.append("|q").append(q);
+	String[] p = entry.split("[|]");
+	for(int i = 1; i < p.length; i++) {
+	    if(!p[i].trim().isEmpty() && !p[i].trim().matches("q[0-9]*"))
+		sb.append('|').append(p[i].trim());
+	}
+	return(sb.toString());
     }
 
     private static boolean matches(String entry, String resname) {

@@ -12,7 +12,7 @@ import java.util.*;
  * Bots find areas by role or item, not by name. Stored as grid ID + offset.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and
@@ -241,6 +241,115 @@ public class Areas {
 	    return("a " + kind + " Storage area holds one item; its Take list has " + ti.size());
 	if(!items.isEmpty() && !ti.isEmpty() && !items.equals(ti))
 	    return("a " + kind + " Storage area has the same item in Put and Take");
+	return(null);
+    }
+
+    /*
+     * Item groups: "gfx/invobjs/board-" takes every board, as entries match by
+     * "name contains". The group of an item is its name up to the last dash of
+     * its last part. "|fromwhitebeam" remembers the item it was made from.
+     */
+
+    /* The group pattern of an item pattern, or null if it has none (or is one). */
+    public static String groupof(String pat) {
+	if(pat.endsWith("-"))
+	    return(null);
+	String sh = pat.substring(pat.lastIndexOf('/') + 1);
+	int d = sh.lastIndexOf('-');
+	if(d <= 0)
+	    return(null);
+	return(pat.substring(0, pat.length() - sh.length() + d + 1));
+    }
+
+    public static boolean isgroup(String entry) {
+	return(itempat(entry).endsWith("-"));
+    }
+
+    /* "Any board" for a group entry, else null. */
+    public static String grouplabel(String entry) {
+	String p = itempat(entry);
+	if(!p.endsWith("-"))
+	    return(null);
+	String sh = p.substring(p.lastIndexOf('/') + 1);
+	return("Any " + sh.substring(0, sh.length() - 1));
+    }
+
+    /* The item a group entry was made from (its pattern), or null. */
+    public static String groupfrom(String entry) {
+	if(!isgroup(entry))
+	    return(null);
+	for(String o : opts(entry)) {
+	    if(o.startsWith("from") && (o.length() > 4))
+		return(itempat(entry) + o.substring(4));
+	}
+	return(null);
+    }
+
+    /* An item entry turned into its group, or a group back into its item (options kept); null if neither can be done. */
+    public static String togglegroup(String entry) {
+	List<String> o = opts(entry);
+	if(isgroup(entry)) {
+	    String from = groupfrom(entry);
+	    if(from == null)
+		return(null);
+	    o.removeIf(s -> s.startsWith("from"));
+	    return(join(from, o));
+	}
+	String p = itempat(entry), g = groupof(p);
+	if(g == null)
+	    return(null);
+	o.removeIf(s -> s.startsWith("from"));
+	o.add("from" + p.substring(g.length()));
+	return(join(g, o));
+    }
+
+    /* Item names (resource paths) seen so far that a pattern takes, from the item catalog. */
+    private static final Map<String, List<String>> memcache = new HashMap<>();
+    private static long memtime = 0;
+
+    public static List<String> members(String pat) {
+	synchronized(memcache) {
+	    if(System.currentTimeMillis() - memtime > 10000) {
+		memcache.clear();
+		memtime = System.currentTimeMillis();
+	    }
+	    List<String> c = memcache.get(pat);
+	    if(c == null)
+		memcache.put(pat, c = members0(pat));
+	    return(c);
+	}
+    }
+
+    private static List<String> members0(String pat) {
+	List<String> ret = new ArrayList<>();
+	String pl = pat.toLowerCase();
+	try {
+	    for(Map.Entry<String, Map<String, Object>> e : Ledger.items().entrySet()) {
+		if(e.getKey().toLowerCase().contains(pl)) {
+		    Object n = e.getValue().get("name");
+		    ret.add((n instanceof String) ? (String)n : e.getKey().substring(e.getKey().lastIndexOf('/') + 1));
+		}
+	    }
+	} catch(RuntimeException e) {
+	}
+	return(ret);
+    }
+
+    /* A resource to show for an entry: the item itself, or for a group the item it came from or one seen in it. */
+    public static String iconres(String entry) {
+	if(!isgroup(entry))
+	    return(itempat(entry));
+	String from = groupfrom(entry);
+	if(from != null)
+	    return(from);
+	String pl = itempat(entry).toLowerCase();
+	try {
+	    for(String k : Ledger.items().keySet()) {
+		if(k.toLowerCase().contains(pl))
+		    return(k);
+	    }
+	} catch(RuntimeException e) {
+	}
 	return(null);
     }
 

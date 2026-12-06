@@ -28,10 +28,14 @@ public class ItemList extends Widget implements DTarget {
 	String name;
 	Tex icon;
 
+	final boolean group;
+
 	View(String entry) {
 	    String p = Areas.itempat(entry);
-	    this.res = p.contains("/") ? Resource.remote().load(p) : null;
-	    this.name = p.substring(p.lastIndexOf('/') + 1);
+	    String ir = Areas.iconres(entry);
+	    this.group = Areas.isgroup(entry);
+	    this.res = ((ir != null) && ir.contains("/")) ? Resource.remote().load(ir) : null;
+	    this.name = group ? Areas.grouplabel(entry) : p.substring(p.lastIndexOf('/') + 1);
 	}
 
 	void update() {
@@ -43,12 +47,38 @@ public class ItemList extends Widget implements DTarget {
 		if(img != null)
 		    icon = img.tex();
 		Resource.Tooltip tt = r.layer(Resource.tooltip);
-		if(tt != null)
+		if((tt != null) && !group)
 		    name = tt.t;
 	    } catch(Loading l) {
 	    } catch(RuntimeException e) {
 	    }
 	}
+    }
+
+    /* Group entries keep their view per pattern and "from", so the icon follows the item. */
+    static String viewkey(String e) {
+	return(Areas.isgroup(e) ? (Areas.itempat(e) + "\0" + Areas.groupfrom(e)) : Areas.itempat(e));
+    }
+
+    /* Tooltip for an item group: what it takes so far. */
+    static String grouptip(String entry) {
+	List<String> m = Areas.members(Areas.itempat(entry));
+	String seen = m.isEmpty() ? "none seen yet" : ((m.size() > 8) ? (String.join(", ", m.subList(0, 8)) + " and " + (m.size() - 8) + " more") : String.join(", ", m));
+	return(Areas.grouplabel(entry) + " (every item named " + Areas.itempat(entry) + "...; seen: " + seen + ")");
+    }
+
+    /* Double-click on the same entry within this many ms. */
+    static final long DOUBLE = 400;
+    private long lastclick = 0;
+    private int lastidx = -1;
+
+    /* Is this click the second of a double-click on entry i? */
+    boolean dbl(int i) {
+	long now = System.currentTimeMillis();
+	boolean ret = (i == lastidx) && (now - lastclick < DOUBLE);
+	lastclick = ret ? 0 : now;
+	lastidx = i;
+	return(ret);
     }
 
     public ItemList(List<String> items, String title, Coord sz, Runnable onchange) {
@@ -67,7 +97,7 @@ public class ItemList extends Widget implements DTarget {
     }
 
     private View view(String e) {
-	return(views.computeIfAbsent(Areas.itempat(e), View::new));
+	return(views.computeIfAbsent(viewkey(e), k -> new View(e)));
     }
 
     private Tex text(Text.Foundry f, String s, Color c) {
@@ -178,6 +208,16 @@ public class ItemList extends Widget implements DTarget {
 	    selected(-1);
 	    onchange.run();
 	} else if((i >= 0) && (ev.b == 1)) {
+	    if(dbl(i)) {
+		/* Double-click: the item becomes its group, or the group its item again. */
+		String t = Areas.togglegroup(items.get(i));
+		if(t == null) {
+		    ui.error(Areas.isgroup(items.get(i)) ? "This group wasn't made from an item, so there's nothing to turn it back into." : "This item has no group (no dash in its name).");
+		} else {
+		    items.set(i, t);
+		    onchange.run();
+		}
+	    }
 	    sel = i;
 	    selected(i);
 	}
@@ -208,8 +248,10 @@ public class ItemList extends Widget implements DTarget {
 
     public Object tooltip(Coord c, Widget prev) {
 	int i = cellat(c);
-	if(i >= 0)
-	    return(view(items.get(i)).name + " - right-click or click the x to remove");
+	if(i >= 0) {
+	    String e = items.get(i);
+	    return((Areas.isgroup(e) ? grouptip(e) : view(e).name) + " - double-click to switch between the item and its group; right-click or click the x to remove");
+	}
 	return(super.tooltip(c, prev));
     }
 }

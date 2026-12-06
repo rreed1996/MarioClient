@@ -1,0 +1,215 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+import java.util.function.*;
+
+/*
+ * boards count=N wood=any|NAME logs=AREA
+ * Saws N boards from the logs in a Logs area and stores them where boards
+ * go. Each trip saws at most what fits in the inventory (boards are 1x4),
+ * one less as a margin for lag, then stores them.
+ */
+public class SawBot extends Bot {
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	int want;
+	try {
+	    want = Integer.parseInt(arg(args, "count", "0").trim());
+	} catch(NumberFormatException e) {
+	    throw(new IllegalArgumentException("count= must be a number of boards"));
+	}
+	if(want <= 0)
+	    throw(new IllegalArgumentException("count= must be 1 or more"));
+	String wood = woodname(arg(args, "wood", "any"));
+	Areas.Area la = logsarea(ctx, arg(args, "logs", ""));
+	String err = EquipSets.wear(ctx, SawBot::issaw, "saw");
+	if(err != null)
+	    throw(new IllegalStateException("Can't saw boards: " + err));
+	ctx.log("Boards: sawing %d from %s logs in %s", want, wood.isEmpty() ? "any" : wood, la.name);
+
+	Map<String, Integer> bywood = new TreeMap<>();
+	double qlo = Double.MAX_VALUE, qhi = -Double.MAX_VALUE;
+	int made = 0;
+	Set<Long> skip = new HashSet<>();
+	String why = null;
+	while(made < want) {
+	    ctx.check();
+	    int room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
+	    if(room <= 0) {
+		store(ctx);
+		room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
+		if(room <= 0) {
+		    why = "no room in the inventory for boards, even after storing";
+		    break;
+		}
+	    }
+	    int trip = Math.min(want - made, room);
+	    Area tiles = ctx.arrive(la);
+	    Gob log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood)).and(g -> !skip.contains(g.id))));
+	    if(log == null) {
+		why = "no more " + (wood.isEmpty() ? "" : (wood + " ")) + "logs in " + la.name;
+		break;
+	    }
+	    Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
+	    before.addAll(ctx.items(ctx.maininv()));
+	    ctx.note("Sawing the %s at %s (up to %d boards)", short_(GobView.resname(log)), log.rc, trip);
+	    if(!ctx.interact(log, GameFacts.s("menu.makeboards"))) {
+		ctx.log("Boards: the %s at %s has no \"%s\" option; skipped", short_(GobView.resname(log)), log.rc, GameFacts.s("menu.makeboards"));
+		skip.add(log.id);
+		continue;
+	    }
+	    int got = sawn(ctx, log, before, trip);
+	    if(got <= 0) {
+		ctx.log("Boards: nothing came from the %s at %s; skipped", short_(GobView.resname(log)), log.rc);
+		skip.add(log.id);
+		continue;
+	    }
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		String nm = BotContext.itemname(w);
+		if(before.contains(w) || !isboard(nm))
+		    continue;
+		bywood.merge(boardwood(nm), 1, Integer::sum);
+		double q = BotContext.q(w);
+		if(q >= 0) {
+		    qlo = Math.min(qlo, q);
+		    qhi = Math.max(qhi, q);
+		}
+	    }
+	    made += got;
+	    ctx.log("Boards: %d from the %s (%d of %d)", got, short_(GobView.resname(log)), made, want);
+	    if((made < want) && (ctx.fitcount(ctx.maininv(), BOARD) - 1 <= 0))
+		store(ctx);
+	}
+	store(ctx);
+	List<String> l = new ArrayList<>();
+	for(Map.Entry<String, Integer> e : bywood.entrySet())
+	    l.add(e.getValue() + " " + e.getKey());
+	String qs = (qlo <= qhi) ? String.format(", q%.1f-q%.1f", qlo, qhi) : "";
+	String line = String.format("Boards: sawed and stored %d of %d (%s%s)", made, want, l.isEmpty() ? "none" : String.join(", ", l), qs);
+	ctx.log("%s%s", line, (why == null) ? "" : ("; stopped: " + why));
+	Notify.info("%s%s", line, (why == null) ? "" : ("; stopped: " + why));
+	if((made < want) && (why != null))
+	    throw(new IllegalStateException("Sawed " + made + " of " + want + " boards: " + why));
+    }
+
+    static final Coord BOARD = Coord.of(1, 4);
+
+    /*
+     * Waits while the character saws log; stops it once trip boards have come.
+     * Returns how many boards arrived.
+     */
+    static int sawn(BotContext ctx, Gob log, Set<WItem> before, int trip) {
+	long start = System.currentTimeMillis(), last = start;
+	int n = 0;
+	while(System.currentTimeMillis() - start < 15 * 60000L) {
+	    ctx.check();
+	    int c = newboards(ctx, before);
+	    if(c != n) {
+		n = c;
+		last = System.currentTimeMillis();
+	    }
+	    if(n >= trip) {
+		ctx.stopaction();
+		break;
+	    }
+	    if(ctx.gobs(g -> g.id == log.id).isEmpty())
+		break;	/* Sawn up. */
+	    /* Nothing for a while and not walking or working: done or refused. */
+	    if((System.currentTimeMillis() - last > 5000) && !ctx.busy())
+		break;
+	    ctx.sleep(200);
+	}
+	/* A board still on its way when the sawing stopped. */
+	ctx.sleep(1500);
+	return(newboards(ctx, before));
+    }
+
+    static int newboards(BotContext ctx, Set<WItem> before) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(!before.contains(w) && isboard(BotContext.itemname(w)))
+		n++;
+	}
+	return(n);
+    }
+
+    /* Stores every carried board where boards go. */
+    static void store(BotContext ctx) throws Exception {
+	Set<String> names = new TreeSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(isboard(nm))
+		names.add(nm);
+	}
+	if(names.isEmpty())
+	    return;
+	ctx.note("Storing the boards");
+	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
+	    ctx.mgr().runstep(st);
+	int left = 0;
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(isboard(BotContext.itemname(w))) left++;
+	if(left > 0)
+	    throw(new IllegalStateException(left + " board(s) couldn't be stored: give an area boards in its Put list (double-click a board there for Any board)"));
+    }
+
+    /* The named Logs area, else the nearest one. */
+    static Areas.Area logsarea(BotContext ctx, String name) {
+	if(!name.isEmpty()) {
+	    Areas.Area a = ctx.areas.byname(name);
+	    if(a == null)
+		throw(new IllegalArgumentException("No area called \"" + name + "\""));
+	    return(a);
+	}
+	Set<Integer> ids = new LinkedHashSet<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(ROLE, null))
+		ids.add(a.id);
+	}
+	if(ids.isEmpty())
+	    throw(new IllegalStateException("No area has the Logs role (Bots > Areas)"));
+	return(DepositBot.nearest(ctx, ids));
+    }
+
+    public static final String ROLE = "logs";
+
+    /* "Larch log", "larch", "any" -> "larch" or "" for any. */
+    static String woodname(String s) {
+	String w = s.trim().toLowerCase().replace(" ", "");
+	if(w.equals("any") || w.isEmpty())
+	    return("");
+	String end = GameFacts.s("item.logend");
+	if(w.endsWith(end) && (w.length() > end.length()))
+	    w = w.substring(0, w.length() - end.length());
+	return(w);
+    }
+
+    static boolean islog(String res, String wood) {
+	if((res == null) || !res.startsWith(GameFacts.s("dir.logs")))
+	    return(false);
+	String sh = short_(res), end = GameFacts.s("item.logend");
+	if(!sh.endsWith(end) || (sh.length() <= end.length()))
+	    return(false);
+	return(wood.isEmpty() || sh.substring(0, sh.length() - end.length()).equals(wood));
+    }
+
+    static boolean isboard(String nm) {
+	return((nm != null) && nm.contains(GameFacts.s("item.board")));
+    }
+
+    static String boardwood(String nm) {
+	String b = GameFacts.s("item.board");
+	int i = nm.indexOf(b);
+	return((i < 0) ? short_(nm) : nm.substring(i + b.length()));
+    }
+
+    static boolean issaw(String res) {
+	String sh = short_(res).toLowerCase();
+	return(sh.contains(GameFacts.s("item.saw")) && !sh.contains("sawdust"));
+    }
+
+    private static String short_(String nm) {
+	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
+    }
+}

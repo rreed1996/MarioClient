@@ -124,6 +124,70 @@ public class EquipSets {
 	BotManager.get(gui).quick("Equip", ctx -> run(ctx, set));
     }
 
+    /* The worn item whose resource name isit takes, or null. */
+    public static WItem worn(BotContext ctx, java.util.function.Predicate<String> isit) {
+	Equipory equ = own(ctx.gui);
+	if(equ == null)
+	    return(null);
+	synchronized(ctx.ui) {
+	    for(WItem w : equ.children(WItem.class)) {
+		String r = resname(w);
+		if((r != null) && isit.test(r))
+		    return(w);
+	    }
+	}
+	return(null);
+    }
+
+    /*
+     * Puts on an item isit takes, from the belt or the main inventory, unless
+     * one is worn already. What it replaces goes into the square it came from.
+     * Returns null when worn, else why not.
+     */
+    public static String wear(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
+	if(worn(ctx, isit) != null)
+	    return(null);
+	Equipory equ = own(ctx.gui);
+	if(equ == null)
+	    return("the equipment is not loaded yet");
+	if(ctx.holding())
+	    ctx.putback();
+	WItem src = null;
+	Inventory from = null;
+	for(Inventory inv : carried(ctx)) {
+	    for(WItem w : ctx.items(inv)) {
+		String r = resname(w);
+		if((r != null) && isit.test(r)) {
+		    src = w;
+		    from = inv;
+		    break;
+		}
+	    }
+	    if(src != null)
+		break;
+	}
+	if(src == null)
+	    return("no " + title + " worn, on the belt or in the inventory");
+	Coord sq = src.c.sub(1, 1).div(Inventory.sqsz);
+	ctx.note("Putting on the %s", title);
+	ctx.take(src);
+	if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
+	    return("couldn't pick up the " + title);
+	GItem h = held(ctx);
+	synchronized(ctx.ui) {equ.wdgmsg("drop", -1);}
+	if(!ctx.waitfor(() -> settled(ctx) && (held(ctx) != h), 3000)) {
+	    ctx.putheld(from, sq);
+	    ctx.waitfor(() -> !ctx.holding(), 3000);
+	    return("the game wouldn't put the " + title + " on");
+	}
+	if(ctx.holding()) {
+	    ctx.putheld(from, sq);
+	    if(!ctx.waitfor(() -> !ctx.holding(), 3000))
+		ctx.putback();
+	}
+	return((worn(ctx, isit) != null) ? null : ("the " + title + " didn't stay on"));
+    }
+
     public static void run(BotContext ctx, Set set) {
 	GameUI gui = ctx.gui;
 	if(ctx.holding()) {

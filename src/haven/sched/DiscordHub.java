@@ -1516,6 +1516,16 @@ public class DiscordHub {
     /* Catalog item for the typed text; null if ambiguous. */
     private static String finditem(String spec) {
 	String s = spec.trim().toLowerCase();
+	/* "any board": the item group of that name (see Areas.groupof). */
+	if(s.startsWith("any ") && (s.length() > 4)) {
+	    String kind = s.substring(4).trim();
+	    for(String k : Ledger.items().keySet()) {
+		String g = Areas.groupof(k);
+		if((g != null) && Areas.grouplabel(g).equalsIgnoreCase("any " + kind))
+		    return(g);
+	    }
+	    return("/" + kind + "-");
+	}
 	List<String> hits = new ArrayList<>();
 	for(Map.Entry<String, Map<String, Object>> e : Ledger.items().entrySet()) {
 	    String nm = (e.getValue().get("name") != null) ? Json.str(e.getValue().get("name")).toLowerCase() : "";

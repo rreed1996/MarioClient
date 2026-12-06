@@ -153,6 +153,8 @@ public class SwillBot extends Bot {
 
     /* Display name of the item from its resource, else the pattern's last part. */
     static String itemtitle(String pat) {
+	if(Areas.isgroup(pat))
+	    return(Areas.grouplabel(pat));
 	if(pat.contains("/")) {
 	    try {
 		Resource.Tooltip tt = Resource.remote().loadwait(pat).layer(Resource.tooltip);

@@ -55,6 +55,12 @@ public class GameFacts {
 	obj("obj.lettucehead", "gfx/terobjs/items/lettucehead", "A head of lettuce on the ground (picked up and Split for seeds)");
 	obj("obj.watermelon", "gfx/terobjs/items/watermelon", "A watermelon on the ground (picked up and Sliced for seeds)");
 	obj("obj.pumpkin", "gfx/terobjs/items/pumpkin", "A pumpkin on the ground (picked up and Sliced for seeds)");
+	obj("obj.larchlog", "gfx/terobjs/trees/larchlog", "A larch log (logs are gfx/terobjs/trees/WOODlog; sawn into boards)");
+	f("dir.logs", Kind.FOLDER, "gfx/terobjs/trees/", null, null, "Logs lying on the ground: a name in this folder ending in the next fact");
+	f("item.logend", Kind.OBJECT, "log", null, null, "How a log's name ends (larchlog, cherrylog)");
+	f("item.board", Kind.OBJECT, "/board-", null, null, "Part of every board's name; the wood comes after the dash (board-larch)");
+	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");
+	f("menu.makeboards", Kind.MENU, "Make boards", null, null, "Right-clicking a log");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
 	/* Folders: every object of a kind starts with these. */
 	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");
