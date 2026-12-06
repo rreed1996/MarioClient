@@ -583,7 +583,9 @@ public class Stockpiles {
 	    /* Get right to the stand point (a loose finish could end up short,
 	     * toward the spot), then check the character is clear of the spot
 	     * with a margin: its real body is bigger than our player box. */
-	    boolean arrived = ctx.walk(c, 1.0, spotpoly);
+	    /* Within 2.5: the character tends to stop about 2 short of the point and the
+	     * last bit has no path; the spot check below still keeps it clear. */
+	    boolean arrived = ctx.walk(c, 2.5, spotpoly);
 	    /* A failed walk that still ended within a few units of the stand point
 	     * (the last bit had no path) is close enough, if clear of the spot. */
 	    ctx.waitfor(() -> !ctx.moving(), 3000);
@@ -696,13 +698,14 @@ public class Stockpiles {
 	/* Stand beside the spot with the ghost still up, then place. */
 	Packing.Box at = new Packing.Box(spot.x + fp.x1, spot.y + fp.y1, spot.x + fp.x2, spot.y + fp.y2);
 	ctx.note("New pile goes at %s; walking beside it", spot);
-	if(!standby(at, taken)) {
-	    ctx.log("Stockpiles: can't get to a place beside %s to put the pile down; trying another spot", spot);
-	    badspots.add(at);
-	    ctx.cancelplace();
-	    ctx.sleep(300);
-	    putback();
-	    return(false);
+	boolean beside = standby(at, taken);
+	if(!beside) {
+	    /* Placing from where it stands, the game walks the character there itself. */
+	    ctx.log("Stockpiles: can't get to a place beside %s; placing from here and letting the game walk there", spot);
+	    if(!ctx.placing()) {
+		putback();
+		return(false);
+	    }
 	}
 	String kn = BotContext.itemname(w);
 	int before = (kn == null) ? 0 : countkind(kn);
@@ -721,7 +724,7 @@ public class Stockpiles {
 	/* Placing with Shift+Ctrl moves every copy in: only when all are to be stored. */
 	boolean bulkplace = !quality && !calib && allwanted(kn);
 	ctx.place(spot, bulkplace ? (UI.MOD_SHIFT | UI.MOD_CTRL) : 0);
-	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(isnew)).isEmpty(), 6000);
+	boolean made = ctx.waitfor(() -> !ctx.gobs(BotContext.named(PILES).and(isnew)).isEmpty(), beside ? 6000 : 15000);
 	ctx.waitfor(() -> !ctx.holding(), 3000);
 	if(made && calib) {
 	    if(ctx.holding())
