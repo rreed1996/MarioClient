@@ -121,9 +121,6 @@ public class BotParams {
 	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"),
 	    yesno("water", "Water the chicken coops", "yes", "Fill coops short of water from the well in the Water source area, carrying its barrel"));
 	bot("plants", "Scan plants", "Lists every plant around you and what the crop data is missing for each kind.");
-	bot("harvest", "Harvest (old)", "The old harvest bot.",
-	    area("field", "Field", "crop", true, "The field"),
-	    area("storage", "Storage", null, true, "Where the harvest goes"));
 	bot("goto", "Go to", "Travels to a saved place or area.",
 	    text("to", "Place or area", "", true, "Name of a saved place or area"));
 	bot("selftest", "Self test", "Tests the client's own features on a test character (settings, HUD, sorting, quick slots, equip sets, drop protection, overlays) and says PASS, FAIL or SKIP for each; for recorded runs.",

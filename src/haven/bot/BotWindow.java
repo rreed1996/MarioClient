@@ -9,7 +9,6 @@ public class BotWindow extends Window {
     public static final Map<String, String> templates = new LinkedHashMap<>();
     static {
 	templates.put("goto", "goto to=home");
-	templates.put("harvest", "harvest field=field storage=storage");
 	templates.put("store", "store storage=storage");
 	templates.put("sortq", "sortq item=seed- keep=1 storage=storage");
 	templates.put("deposit", "deposit mode=bulk");
@@ -120,7 +119,7 @@ public class BotWindow extends Window {
 
 	add(new Label("Schedule (every MIN job | daily HH:MM job):"), 0, y);
 	y += UI.scale(16);
-	sched = add(new TextEntry(W - bw - pad, "every 60 harvest field=field storage=storage"), 0, y);
+	sched = add(new TextEntry(W - bw - pad, "every 60 farm area=field"), 0, y);
 	add(new Button(bw, "Add", () -> {
 		    try {
 			mgr.scheduler.add(sched.text());

@@ -17,7 +17,6 @@ public class BotManager {
     public static final Map<String, Supplier<Bot>> registry = new LinkedHashMap<>();
     static {
 	registry.put("goto", GotoBot::new);
-	registry.put("harvest", HarvestBot::new);
 	registry.put("store", StoreBot::new);
 	registry.put("sortq", SortQualityBot::new);
 	registry.put("deposit", DepositBot::new);
@@ -250,7 +249,7 @@ public class BotManager {
 	return((v.isEmpty() || v.matches(".*[\\s;].*")) ? ("\"" + v.replace("\"", "") + "\"") : v);
     }
 
-    /* Parses "harvest field=f1 storage=s1 ; sortq" into steps. Throws on an unknown bot. */
+    /* Parses "farm area=f1 ; deposit" into steps. Throws on an unknown bot. */
     public List<Step> parsejob(String job) {
 	List<Step> steps = new ArrayList<>();
 	for(String part : splitjob(job)) {
@@ -517,7 +516,7 @@ public class BotManager {
     /* Console */
 
     /* :bot                     open the menu
-     * :bot run JOB             e.g. :bot run harvest field=f1 ; store
+     * :bot run JOB             e.g. :bot run farm area=f1 ; deposit
      * :bot stop
      * :bot area NAME          draw a new area
      * :bot areas              open the areas window

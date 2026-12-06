@@ -81,8 +81,6 @@ public class BotCatalog {
 		      "bot-feed", "feed", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
-	    new Entry("harvest", "farming", "Harvest (old)", "The old harvest bot; being replaced by per-crop farming bots.",
-		      "bot-harvest", "harvest field=AREA storage=AREA", null, false),
 	    new Entry("goto", "travel", "Go to", "Travels to a saved place or area over the recorded routes.",
 		      "bot-goto", "goto to=PLACE", null, false),
 	    new Entry("walktest", "travel", "Walk test", "Walks about 10 tiles away and back to where it started: a short run to test scheduled runs and their recordings.",
