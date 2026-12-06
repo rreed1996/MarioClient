@@ -111,7 +111,16 @@ public class Milk {
 	if(AutoRun.order.isEmpty() || (min <= 0))
 	    return(null);
 	ctx.note("Checking the milk before the order");
-	List<Src> s = read(ctx);
+	List<Src> s;
+	try {
+	    s = read(ctx);
+	} catch(RuntimeException e) {
+	    if(e instanceof BotContext.Stopped)
+		throw(e);
+	    Areas.Area src = Needs.milksource(ctx);
+	    return("couldn't get to the Milk source " + ((src == null) ? "" : src.name) + " to check the milk (" + e.getMessage()
+		   + "); record a route there with Record routes in the bot menu");
+	}
 	if(s == null)
 	    return("no area has the Milk source role, so the milk can't be checked (orders need " + min + " l)");
 	double t = total(s);
