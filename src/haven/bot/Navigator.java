@@ -204,6 +204,7 @@ public class Navigator {
 	}
 	if(bestgoal < 0) {
 	    ctx.log("Recorded routes don't connect here to the destination (missing a door/stairs crossing?).");
+	    gap(done, goalcost.keySet(), adj);
 	    return(null);
 	}
 	LinkedList<NavGraph.Edge> route = new LinkedList<>();
@@ -213,6 +214,63 @@ public class Navigator {
 		break;
 	}
 	return(route);
+    }
+
+    /*
+     * Says where the routes break: the closest pair of waypoints between the
+     * part reached from here and the part around the destination, so a leg
+     * recorded between them joins the two.
+     */
+    private void gap(Set<Integer> reached, Set<Integer> goals, Map<Integer, List<NavGraph.Edge>> adj) {
+	Set<Integer> far = new HashSet<>();
+	Deque<Integer> todo = new ArrayDeque<>(goals);
+	while(!todo.isEmpty()) {
+	    int id = todo.poll();
+	    if(!far.add(id))
+		continue;
+	    for(NavGraph.Edge e : adj.getOrDefault(id, Collections.emptyList()))
+		todo.add(e.b);
+	}
+	NavGraph.Node ba = null, bb = null;
+	double bd = Double.MAX_VALUE;
+	for(int a : reached) {
+	    NavGraph.Node na = graph.node(a);
+	    if(na == null)
+		continue;
+	    for(int b : far) {
+		NavGraph.Node nb = graph.node(b);
+		if(nb == null)
+		    continue;
+		double d;
+		try {
+		    d = lc.dist(na.loc, nb.loc);
+		} catch(RuntimeException e) {
+		    continue;
+		}
+		if(d < bd) {
+		    bd = d;
+		    ba = na;
+		    bb = nb;
+		}
+	    }
+	}
+	if(ba == null) {
+	    ctx.log("Routes: the waypoints near here (%d) and near the destination (%d) can't be measured against each other (another place, or the map isn't loaded there)", reached.size(), far.size());
+	    return;
+	}
+	ctx.log("Routes: the part reached from here (%d waypoints) and the part around the destination (%d) come closest at %s and %s, %.0f tiles apart: record a leg between those two spots",
+		reached.size(), far.size(), where(ba.loc), where(bb.loc), bd / MCache.tilesz.x);
+    }
+
+    /* A waypoint's place for the log: world coordinates if loaded, else its saved location. */
+    private String where(Loc l) {
+	try {
+	    Coord2d c = lc.resolve(l);
+	    if(c != null)
+		return(String.format("(%.0f, %.0f)", c.x, c.y));
+	} catch(RuntimeException e) {
+	}
+	return(l.encode());
     }
 
     /* Follows a route; returns the edge that failed, or null on success. */
