@@ -13,6 +13,8 @@ public class Navigator {
     public static final double NEAR = 30 * MCache.tilesz.x;
     /* Waypoints this close count as joined. */
     public static final double JOIN = 4 * MCache.tilesz.x;
+    /* How many of the nearest waypoints are tried as the way onto the routes. */
+    public static final int STARTS = 8;
     public static final double PORTALCOST = 100;
     public static final int MAXREPLANS = 3;
 
@@ -87,12 +89,45 @@ public class Navigator {
 	Map<Integer, Double> dist = new HashMap<>();
 	Map<Integer, NavGraph.Edge> via = new HashMap<>();
 	PriorityQueue<Object[]> q = new PriorityQueue<>(Comparator.comparingDouble(o -> (Double)o[0]));
+	/*
+	 * Where to join the routes: the nearest loaded waypoints (up to STARTS)
+	 * the pathfinder can really walk to, by that walk's length; one behind a
+	 * fence or wall is passed over. With none loaded, the straight distance.
+	 */
+	List<NavGraph.Node> near = new ArrayList<>();
+	Map<Integer, Double> sd = new HashMap<>();
 	for(NavGraph.Node n : nodes) {
 	    double d = lc.dist(here, n.loc);
 	    if(d <= NEAR) {
-		dist.put(n.id, d);
+		near.add(n);
+		sd.put(n.id, d);
+	    }
+	}
+	near.sort(Comparator.comparingDouble(n -> sd.get(n.id)));
+	Coord2d me = ctx.mypos();
+	int checked = 0;
+	for(NavGraph.Node n : near) {
+	    Coord2d rc = (me == null) ? null : lc.resolve(n.loc);
+	    if(rc == null)
+		continue;
+	    if(checked++ >= STARTS)
+		break;
+	    double d = ctx.pathlen(me, rc);
+	    if(Double.isInfinite(d))
+		continue;
+	    dist.put(n.id, d);
+	    via.put(n.id, new NavGraph.Edge(-1, n.id));
+	    q.add(new Object[] {d, n.id});
+	}
+	if(q.isEmpty() && (checked > 0)) {
+	    ctx.log("No recorded waypoint can be walked to from here (fences or walls in the way)");
+	    return(null);
+	}
+	if(checked == 0) {
+	    for(NavGraph.Node n : near) {
+		dist.put(n.id, sd.get(n.id));
 		via.put(n.id, new NavGraph.Edge(-1, n.id));
-		q.add(new Object[] {d, n.id});
+		q.add(new Object[] {sd.get(n.id), n.id});
 	    }
 	}
 	if(q.isEmpty()) {

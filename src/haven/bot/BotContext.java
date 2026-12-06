@@ -268,6 +268,24 @@ public class BotContext {
 	return(false);
     }
 
+    /* Length of a walk the pathfinder finds from a to b, or infinity when it finds none. */
+    public double pathlen(Coord2d a, Coord2d b) {
+	try {
+	    Pathfinder.Result r = pf.find(a, b, SIDETOL, Collections.emptySet());
+	    if((r == null) || r.partial)
+		return(Double.POSITIVE_INFINITY);
+	    double len = 0;
+	    Coord2d p = a;
+	    for(Coord2d c : r.path) {
+		len += p.dist(c);
+		p = c;
+	    }
+	    return(len);
+	} catch(Loading l) {
+	    return(Double.POSITIVE_INFINITY);
+	}
+    }
+
     /* Length of the planned walk from a to b (g not an obstacle); a long way when there is none. */
     private double walklen(Coord2d a, Coord2d b, long g) {
 	try {
