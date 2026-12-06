@@ -271,26 +271,52 @@ public class SawBot extends Bot {
     static List<ManageBot.Pile> boardpiles(BotContext ctx, Area tiles) {
 	List<ManageBot.Pile> ret = new ArrayList<>();
 	String pr = GameFacts.s("obj.boardpile");
-	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(g -> pr.equals(GobView.resname(g))))) {
-	    ctx.check();
-	    if(ctx.holding())
-		ctx.putback();
-	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
-		ctx.log("Boards: can't get to the pile at %s; not counted", p.rc);
-		continue;
-	    }
-	    ctx.rclick(p);
-	    if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 6000)) {
-		ctx.log("Boards: the pile at %s didn't open; not counted", p.rc);
-		continue;
-	    }
-	    ISBox box = ctx.pilewnd();
-	    ret.add(new ManageBot.Pile(p.id, p.rc, Math.max(0, box.count), box.capacity));
-	    ctx.note("Boards: pile at %s holds %d/%d", p.rc, box.count, box.capacity);
-	    ctx.closewindow(box);
-	    ctx.sleep(300);
+	List<Gob> full = new ArrayList<>(), open = new ArrayList<>();
+	/* Piles that look full are not opened: only the others are read. */
+	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(g -> pr.equals(GobView.resname(g)))))
+	    (FullLooks.looksfull(p) ? full : open).add(p);
+	for(Gob p : open) {
+	    ManageBot.Pile r = readpile(ctx, p);
+	    if(r != null)
+		ret.add(r);
 	}
+	/* A full pile holds as many as the window says a pile can; with no other pile read, one full one is opened for it. */
+	int cap = pilecap;
+	if((cap <= 0) && !full.isEmpty()) {
+	    ManageBot.Pile r = readpile(ctx, full.get(0));
+	    if(r != null)
+		cap = r.cap;
+	}
+	for(Gob p : full)
+	    ret.add(new ManageBot.Pile(p.id, p.rc, Math.max(0, cap), Math.max(0, cap)));
+	if(!full.isEmpty())
+	    ctx.note("Boards: %d pile(s) look full (%d each), not opened", full.size(), cap);
 	return(ret);
+    }
+
+    /* How many a board pile holds, from the last pile window read. */
+    static int pilecap = 0;
+
+    static ManageBot.Pile readpile(BotContext ctx, Gob p) {
+	ctx.check();
+	if(ctx.holding())
+	    ctx.putback();
+	if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
+	    ctx.log("Boards: can't get to the pile at %s; not counted", p.rc);
+	    return(null);
+	}
+	ctx.rclick(p);
+	if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 6000)) {
+	    ctx.log("Boards: the pile at %s didn't open; not counted", p.rc);
+	    return(null);
+	}
+	ISBox box = ctx.pilewnd();
+	ManageBot.Pile r = new ManageBot.Pile(p.id, p.rc, Math.max(0, box.count), box.capacity);
+	pilecap = box.capacity;
+	ctx.note("Boards: pile at %s holds %d/%d", p.rc, box.count, box.capacity);
+	ctx.closewindow(box);
+	ctx.sleep(300);
+	return(r);
     }
 
     /* A board pile's footprint (relative to its center): from the last ghost, else a standing pile; null if unknown. */
