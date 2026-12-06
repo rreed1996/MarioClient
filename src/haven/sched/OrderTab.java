@@ -205,14 +205,20 @@ public class OrderTab extends JPanel {
 	    shown.setText(pick[1].isEmpty() ? "(none)" : pick[1]);
 	};
 	JButton b = button("Choose...", () -> {
-		String r = LedgerTabs.pickitem(this);
+		String r = LedgerTabs.pickitem(this, true);
 		if(r != null) {
 		    pick[0] = r;
-		    any.setSelected(false);
+		    any.setSelected(Areas.isgroup(r));
 		    upd.run();
 		}
 	    });
+	any.setToolTipText("Every item of its kind, e.g. a whitebeam board becomes Any board (choose the item first, or pick \"Any ...\" from the list)");
 	any.addActionListener(e -> {
+		if(pick[0].isEmpty()) {
+		    any.setSelected(false);
+		    JOptionPane.showMessageDialog(this, "Choose an item first (the list also has \"Any board\" and the other groups at the top).");
+		    return;
+		}
 		if(!any.isSelected() && Areas.isgroup(pick[0])) {
 		    any.setSelected(true);
 		    JOptionPane.showMessageDialog(this, "Choose an item to switch back to a single item.");

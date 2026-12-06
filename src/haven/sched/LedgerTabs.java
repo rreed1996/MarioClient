@@ -431,7 +431,7 @@ public class LedgerTabs {
 	    });
 	JButton add = new JButton("Add..."), opt = new JButton("Options..."), rm = new JButton("Remove");
 	add.addActionListener(e -> {
-		String pick = pickitem(owner);
+		String pick = pickitem(owner, true);
 		if((pick != null) && !Collections.list(m.elements()).stream().anyMatch(x -> Areas.itempat(x).equals(pick)))
 		    m.addElement(pick);
 	    });
@@ -511,16 +511,29 @@ public class LedgerTabs {
     }
 
     /* Picks an item from the catalog (with a search), or a typed name part; null if cancelled. */
-    static String pickitem(Component owner) {
+    static String pickitem(Component owner) {return(pickitem(owner, false));}
+
+    /* With groups: item groups ("Any board") are listed too, first. */
+    static String pickitem(Component owner, boolean groups) {
 	List<String> res = new ArrayList<>(Ledger.items().keySet());
 	res.sort(Comparator.comparing(r -> itemname(r).toLowerCase()));
+	if(groups) {
+	    Set<String> gs = new TreeSet<>(Comparator.comparing((String g) -> itemname(g).toLowerCase()).thenComparing(g -> g));
+	    for(String r : res) {
+		String g = Areas.groupof(r);
+		if(g != null)
+		    gs.add(g);
+	    }
+	    res.addAll(0, gs);
+	}
 	DefaultListModel<String> m = new DefaultListModel<>();
 	res.forEach(m::addElement);
 	JList<String> l = new JList<>(m);
 	l.setCellRenderer(new DefaultListCellRenderer() {
 		public Component getListCellRendererComponent(JList<?> ls, Object v, int i, boolean sel, boolean foc) {
 		    super.getListCellRendererComponent(ls, itemname((String)v), i, sel, foc);
-		    setIcon(icon((String)v, 22));
+		    String ir = Areas.iconres((String)v);
+		    setIcon((ir == null) ? null : icon(ir, 22));
 		    return(this);
 		}
 	    });
