@@ -517,7 +517,8 @@ public class Pathfinder {
 	int n = Math.max(1, (int)Math.ceil(len / (CELL / 2)));
 	for(int i = 1; i <= n; i++) {
 	    Coord2d p = a.add(b.sub(a).mul((double)i / n));
-	    if(p.dist(a) < CELL)
+	    /* Whatever the character already stands against doesn't stop it walking away. */
+	    if(p.dist(a) < GobBox.PLAYERHALF + clr)
 		continue;
 	    if(gr.bl(gr.cx(p.x), gr.cy(p.y)))
 		return(false);

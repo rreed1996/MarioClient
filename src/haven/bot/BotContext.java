@@ -134,7 +134,10 @@ public class BotContext {
 	Coord2d me = mypos();
 	if((me == null) || Pathfinder.grounditem(GobView.resname(g)) || (me.dist(g.rc) > DIRECTMAX + radius(g)))
 	    return(false);
-	if(!clearline(g.rc, Collections.singleton(g.id)))
+	/* Up to where the character touches it (its edge toward us), not its middle. */
+	double r = radius(g), d = me.dist(g.rc);
+	Coord2d edge = (d > r + 1) ? g.rc.add(me.sub(g.rc).norm().mul(r)) : g.rc;
+	if(!clearline(edge, Collections.singleton(g.id)))
 	    return(false);
 	directgob = g.id;
 	lastside = null;
@@ -149,7 +152,23 @@ public class BotContext {
 	/* Objects with a footprint: from a side when one is within tol (see reach). */
 	if(!Pathfinder.grounditem(GobView.resname(g)) && (radius(g) > 0) && viaside(g, tol))
 	    return(true);
-	return(walker.walk(g.rc, tol, Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED);
+	if(walker.walk(g.rc, tol, Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED)
+	    return(true);
+	return(letgame(g));
+    }
+
+    /*
+     * Our walk found no way, but the game's own walk on a right-click often
+     * does: close by, it is left to try (a container that then doesn't open is
+     * tried from a side again by opencontainer).
+     */
+    private boolean letgame(Gob g) {
+	Coord2d me = mypos();
+	if((me == null) || Pathfinder.grounditem(GobView.resname(g)) || (me.dist(g.rc) > DIRECTMAX + radius(g)))
+	    return(false);
+	note("No way found to %s; right-clicking it and letting the game walk there", g.rc);
+	lastside = null;
+	return(true);
     }
 
     /*
@@ -190,6 +209,9 @@ public class BotContext {
 	}
 	for(Coord2d s : sides) {
 	    check();
+	    /* After a side that failed, the straight way may be open from here. */
+	    if(direct(g))
+		return(true);
 	    if(walker.walk(s, SIDETOL, Collections.singleton(g.id), 60000) == Walker.Outcome.ARRIVED) {
 		lastside = s;
 		return(true);
@@ -232,7 +254,9 @@ public class BotContext {
 	/* From a side, at any distance (approach from a side, not the middle; see viaside). */
 	if(viaside(g, Double.MAX_VALUE))
 	    return(true);
-	return(walker.walk(g.rc, Math.max(1.5 * MCache.tilesz.x, radius(g) + MCache.tilesz.x), Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED);
+	if(walker.walk(g.rc, Math.max(1.5 * MCache.tilesz.x, radius(g) + MCache.tilesz.x), Collections.singleton(g.id), 120000) == Walker.Outcome.ARRIVED)
+	    return(true);
+	return(letgame(g));
     }
 
     /* Walks to a position with the pathfinder. */
@@ -1240,8 +1264,20 @@ public class BotContext {
 	if((s == null) || (me == null))
 	    return;
 	double d = me.dist(s);
-	if((d > SIDETOL) && (d < 3 * MCache.tilesz.x))
+	/* Something may have been put down there meanwhile (a new pile, a trough): then stay. */
+	if((d > SIDETOL) && (d < 3 * MCache.tilesz.x) && spotclear(s))
 	    walker.walk(s, SIDETOL, Collections.emptySet(), 15000);
+    }
+
+    /* Is there room for the character at s: no object's footprint within its reach? */
+    public boolean spotclear(Coord2d s) {
+	Coord tc = tileof(s);
+	double m = GobBox.PLAYERHALF + 1.0;
+	for(Packing.Box b : footprints(Area.sized(tc.sub(2, 2), Coord.of(5, 5)), 0)) {
+	    if((s.x > b.x1 - m) && (s.x < b.x2 + m) && (s.y > b.y1 - m) && (s.y < b.y2 + m))
+		return(false);
+	}
+	return(true);
     }
 
     /* Character state */
