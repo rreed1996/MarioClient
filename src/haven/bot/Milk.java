@@ -29,8 +29,10 @@ public class Milk {
 	public final Gob g;
 	public final boolean cistern;
 	public final double l;
-	Src(Gob g, boolean cistern, double l) {this.g = g; this.cistern = cistern; this.l = l;}
-	public String toString() {return(String.format("%s %.0f l", cistern ? "cistern" : "barrel", l));}
+	/* Which milk (Milk, Cowsmilk, Sheepsmilk, Goatsmilk...), from the window text; "" if not shown. */
+	public final String kind;
+	Src(Gob g, boolean cistern, double l, String kind) {this.g = g; this.cistern = cistern; this.l = l; this.kind = kind;}
+	public String toString() {return(String.format("%s %.0f l%s", cistern ? "cistern" : "barrel", l, kind.isEmpty() ? "" : (" " + kind)));}
     }
 
     /* Walks to the nearest Milk source and reads every barrel and cistern of milk there; null if there is none. */
@@ -49,8 +51,9 @@ public class Milk {
 		ctx.log("Milk: the barrel at %s didn't open; not counted", b.rc);
 		continue;
 	    }
-	    double l = Swill.readcistern(ctx.texts(w))[0];
-	    ret.add(new Src(b, false, l));
+	    List<String> btx = ctx.texts(w);
+	    double l = Swill.readcistern(btx)[0];
+	    ret.add(new Src(b, false, l, kind(btx)));
 	    ctx.closewindow(w);
 	    ctx.sleep(300);
 	}
@@ -66,7 +69,7 @@ public class Milk {
 	    for(String t : tx)
 		milk |= Needs.ismilk(t);
 	    if(milk)
-		ret.add(new Src(c, true, Swill.readcistern(tx)[0]));
+		ret.add(new Src(c, true, Swill.readcistern(tx)[0], kind(tx)));
 	    ctx.closewindow(w);
 	    ctx.sleep(300);
 	}
@@ -81,6 +84,16 @@ public class Milk {
 	if(low && !was)
 	    Notify.alert("milklow", "Milk source %s holds %.0f l, below the %d l orders need: orders wait until it is topped up", src.name, total, min);
 	return(ret);
+    }
+
+    /* The kind of milk a window names ("300 l of Cowsmilk" -> Cowsmilk), "" if none. */
+    static String kind(List<String> tx) {
+	for(String t : tx) {
+	    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\bof\\s+(\\S*milk\\S*)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+	    if(m.find())
+		return(m.group(1));
+	}
+	return("");
     }
 
     public static double total(List<Src> s) {
