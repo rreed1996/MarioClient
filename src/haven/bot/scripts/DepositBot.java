@@ -204,6 +204,8 @@ public class DepositBot extends Bot {
 		ctx.note("Going to %s", a.name);
 		tiles = ctx.arrive(a);
 	    } catch(RuntimeException e) {
+		if(e instanceof BotContext.Stopped)
+		    throw(e);
 		ctx.log("Can't reach %s: %s", a.name, e.getMessage());
 		notstored++;
 		continue;
@@ -353,6 +355,8 @@ public class DepositBot extends Bot {
 		    ctx.note("Going to overflow area %s", a.name);
 		    tiles = ctx.arrive(a);
 		} catch(RuntimeException e) {
+		    if(e instanceof BotContext.Stopped)
+			throw(e);
 		    ctx.log("Can't reach overflow area %s: %s", a.name, e.getMessage());
 		    continue;
 		}
@@ -389,6 +393,8 @@ public class DepositBot extends Bot {
 	try {
 	    tiles = ctx.arrive(z);
 	} catch(RuntimeException e) {
+	    if(e instanceof BotContext.Stopped)
+		throw(e);
 	    ctx.log("Can't reach dumping zone %s: %s", z.name, e.getMessage());
 	    return;
 	}
