@@ -34,11 +34,21 @@ public class SawBot extends Bot {
 	Set<Long> skip = new HashSet<>();
 	int fails = 0;
 	String why = null;
+	boolean windowend = false;
+	/* How long filling the inventory and storing took last time, to stop before an order window ends. */
+	long cyclestart = System.currentTimeMillis(), cycle = 5 * 60000L;
 	while(made < want) {
 	    ctx.check();
+	    if((AutoRun.until > 0) && (AutoRun.until - System.currentTimeMillis() < cycle + 60000L)) {
+		windowend = true;
+		break;
+	    }
 	    int room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
 	    if(room <= 0) {
 		store(ctx);
+		AutoRun.made = made;
+		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
+		cyclestart = System.currentTimeMillis();
 		room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
 		if(room <= 0) {
 		    why = "no room in the inventory for boards, even after storing";
@@ -101,17 +111,25 @@ public class SawBot extends Bot {
 	    }
 	    made += got;
 	    ctx.log("Boards: %d from the %s (%d of %d)", got, short_(GobView.resname(log)), made, want);
-	    if((made < want) && (ctx.fitcount(ctx.maininv(), BOARD) - 1 <= 0))
+	    if((made < want) && (ctx.fitcount(ctx.maininv(), BOARD) - 1 <= 0)) {
 		store(ctx);
+		AutoRun.made = made;
+		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
+		cyclestart = System.currentTimeMillis();
+	    }
 	}
 	store(ctx);
+	AutoRun.made = made;
+	if(windowend)
+	    ctx.log("Boards: stopping for the end of the order window (a trip and storing take about %d min)", cycle / 60000);
 	List<String> l = new ArrayList<>();
 	for(Map.Entry<String, Integer> e : bywood.entrySet())
 	    l.add(e.getValue() + " " + e.getKey());
 	String qs = (qlo <= qhi) ? String.format(", q%.1f-q%.1f", qlo, qhi) : "";
 	String line = String.format("Boards: sawed and stored %d of %d (%s%s)", made, want, l.isEmpty() ? "none" : String.join(", ", l), qs);
-	ctx.log("%s%s", line, (why == null) ? "" : ("; stopped: " + why));
-	Notify.info("%s%s", line, (why == null) ? "" : ("; stopped: " + why));
+	String tail = (why != null) ? ("; stopped: " + why) : windowend ? "; stopped for the end of the order window" : "";
+	ctx.log("%s%s", line, tail);
+	Notify.info("%s%s", line, tail);
 	if((made < want) && (why != null))
 	    throw(new IllegalStateException("Sawed " + made + " of " + want + " boards: " + why));
     }

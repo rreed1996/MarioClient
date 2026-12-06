@@ -14,6 +14,7 @@ import haven.bot.*;
  *   mario.result=PATH      result file: "OK" or "FAILED: why", then the bot log
  *   mario.maxmin=N         time limit in minutes (default 120)
  *   mario.record=0         keep only the result line of successful runs
+ *   mario.until=MS         end of the order window (epoch ms): bots stop in time to empty the inventory
  */
 public class AutoRun {
     public static final boolean on = Utils.getprop("mario.autorun", null) != null;
@@ -25,6 +26,10 @@ public class AutoRun {
 	: Utils.getprop("mario.job", null);
     private static final String result = Utils.getprop("mario.result", null);
     private static final int maxmin = Integer.parseInt(Utils.getprop("mario.maxmin", "120"));
+    /* End of the order window (epoch ms), 0 for none. */
+    public static final long until = Long.parseLong(Utils.getprop("mario.until", "0"));
+    /* How many items the run gathered and stored, for an order; -1 if the bot doesn't say. */
+    public static volatile int made = -1;
     private static volatile boolean ingame = false, picked = false, done = false;
     private static volatile GameUI gui = null;
 
@@ -462,6 +467,8 @@ public class AutoRun {
 	    if(result != null) {
 		StringBuilder sb = new StringBuilder();
 		sb.append(ok ? "OK: " : "FAILED: ").append(why).append('\n');
+		if(made >= 0)
+		    sb.append("MADE: ").append(made).append('\n');
 		if((gui != null) && (!ok || record)) {
 		    try {
 			sb.append(BotManager.get(gui).recentlog());

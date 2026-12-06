@@ -110,6 +110,8 @@ public class SchedulerApp extends JFrame {
 	tabs.add("Scenarios", new ScenarioTab());
 	/* Charts and reports for #information, scheduled here. */
 	tabs.add("Reports", reporttab = new ReportTab(this, data, hub));
+	/* Orders: an item and an amount, gathered by order scripts in each character's order window. */
+	tabs.add("Orders", ordertab = new OrderTab(this, data));
 	tabs.add("Accounts", accttab());
 	tabs.add("History", histtab());
 	tabs.add("Characters", LedgerTabs.characters());
@@ -184,12 +186,16 @@ public class SchedulerApp extends JFrame {
 		reportsdue();
 		if(hub.updating())
 		    continue;
+		ordersdue();
 		long now = System.currentTimeMillis();
 		List<SchedData.Schedule> due = new ArrayList<>();
 		Map<SchedData.Schedule, Long> at = new HashMap<>();
 		synchronized(data) {
 		    for(SchedData.Schedule s : data.schedules) {
 			long n = nextof(s);
+			/* A character's order window is kept for orders: its other schedules wait until it ends. */
+			if(!s.tag.startsWith("order:") && (data.windowof(s.account, s.chr, now) != null))
+			    continue;
 			if(s.on && (n <= now) && !runs.containsKey(s.id)) {
 			    due.add(s);
 			    at.put(s, n);
@@ -283,6 +289,149 @@ public class SchedulerApp extends JFrame {
 	    SwingUtilities.invokeLater(this::refresh);
     }
 
+    /*
+     * Orders: in each character's order window, the oldest open order it has an
+     * order script for runs for what is still needed, until the window ends. An
+     * order that came up short waits for the next window.
+     */
+    private void ordersdue() {
+	long now = System.currentTimeMillis();
+	List<SchedData.Schedule> start = new ArrayList<>();
+	synchronized(data) {
+	    for(SchedData.OrderWindow w : data.windows) {
+		long[] span = SchedData.windowat(w, now);
+		if((span == null) || (runningon(w.account) != null))
+		    continue;
+		/* Not worth starting a game in the last 10 minutes. */
+		if(span[1] - now < 10 * 60000L)
+		    continue;
+		String key = w.account + "/" + w.chr + "@" + span[0];
+		SchedData.Order o = null;
+		SchedData.Maker m = null;
+		for(SchedData.Order x : data.orders) {
+		    if(!x.status.equals("open") || (x.left() <= 0) || key.equals(x.shortwin))
+			continue;
+		    SchedData.Maker xm = data.makerfor(x.item);
+		    if((xm == null) || !xm.account.equals(w.account) || !xm.chr.equalsIgnoreCase(w.chr))
+			continue;
+		    if((o == null) || (x.placed < o.placed)) {
+			o = x;
+			m = xm;
+		    }
+		}
+		if(o == null)
+		    continue;
+		SchedData.Schedule s = orderrun(o, m, span[1]);
+		s.tag = "order:" + o.id + ":" + key;
+		start.add(s);
+	    }
+	    if(!start.isEmpty())
+		data.save();
+	}
+	for(SchedData.Schedule s : start) {
+	    String why = start(s);
+	    if(why != null) {
+		synchronized(data) {
+		    data.schedules.remove(s);
+		    data.save();
+		}
+	    } else {
+		startnote(s);
+	    }
+	}
+	if(!start.isEmpty())
+	    SwingUtilities.invokeLater(this::refresh);
+    }
+
+    /* A one-time run of order o by its script m, ending by until (0: the usual limit). Added to the schedules. */
+    SchedData.Schedule orderrun(SchedData.Order o, SchedData.Maker m, long until) {
+	long now = System.currentTimeMillis();
+	SchedData.Schedule s = new SchedData.Schedule();
+	s.id = data.newid();
+	s.account = m.account;
+	s.chr = m.chr;
+	s.job = SchedData.withcount(m.job, o.left());
+	s.record = m.record;
+	s.waitbusy = true;
+	s.temp = true;
+	s.tag = "order:" + o.id + ":now";
+	s.until = until;
+	s.limit = (until > 0) ? (int)Math.max(5, (until - now) / 60000) : 120;
+	s.when = "once " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date(now));
+	s.last = now;
+	data.schedules.add(s);
+	return(s);
+    }
+
+    /* Runs order id now, outside its window (Run now, !order run). Null, or why not. */
+    String runorder(int id) {
+	SchedData.Schedule s;
+	synchronized(data) {
+	    SchedData.Order o = data.order(id);
+	    if((o == null) || !o.status.equals("open"))
+		return("no open order #" + id);
+	    SchedData.Maker m = data.makerfor(o.item);
+	    if(m == null)
+		return("no order script makes " + o.label);
+	    s = orderrun(o, m, 0);
+	    data.save();
+	}
+	String why = start(s);
+	if(why != null) {
+	    synchronized(data) {
+		data.schedules.remove(s);
+		data.save();
+	    }
+	} else {
+	    startnote(s);
+	}
+	SwingUtilities.invokeLater(this::refresh);
+	return(why);
+    }
+
+    private void startnote(SchedData.Schedule s) {
+	try {
+	    SchedData.Order o = data.order(Integer.parseInt(s.tag.split(":")[1]));
+	    if(o != null)
+		hub.ordernote(String.format("Order #%d: %s / %s starts on %d %s (%d of %d gathered)%s.", o.id, s.account, s.chr, o.left(), o.label, o.got, o.amount,
+					    (s.until > 0) ? (", until " + new java.text.SimpleDateFormat("HH:mm").format(new Date(s.until))) : ""));
+	} catch(RuntimeException e) {
+	}
+    }
+
+    /* After an order run: what it gathered goes on the order. */
+    private void orderended(SchedData.Schedule s, Launcher.Result r) {
+	String[] t = s.tag.split(":", 3);
+	int id;
+	try {
+	    id = Integer.parseInt(t[1]);
+	} catch(RuntimeException e) {
+	    return;
+	}
+	String note;
+	synchronized(data) {
+	    SchedData.Order o = data.order(id);
+	    if(o == null)
+		return;
+	    int asked = o.left();
+	    int made = Math.max(0, r.made);
+	    o.got += made;
+	    if(o.left() <= 0) {
+		o.status = "done";
+		note = String.format("Order #%d done: %d %s gathered.", o.id, o.got, o.label);
+	    } else {
+		/* Came up short (materials ran out, or it failed): not again in this window. */
+		if((made < asked) && (t.length > 2) && !t[2].equals("now"))
+		    o.shortwin = t[2];
+		note = String.format("Order #%d: %d %s this run (%s); %d of %d gathered, %d still to go%s.", o.id, made, o.label,
+				     r.ok ? "OK" : ("failed: " + r.msg), o.got, o.amount, o.left(),
+				     (r.made < 0) ? " (the bot didn't say how many it made)" : "");
+	    }
+	    data.save();
+	}
+	hub.ordernote(note);
+    }
+
     /* Reports need no game, so they don't wait for a slot or account. */
     private String snapday = "";
 
@@ -333,6 +482,8 @@ public class SchedulerApp extends JFrame {
 	    long end = System.currentTimeMillis();
 	    SchedData.history(start, end, s, r.ok, r.msg, r.file);
 	    hub.runended(s, start, end, r);
+	    if(s.tag.startsWith("order:"))
+		orderended(s, r);
 	    SwingUtilities.invokeLater(() -> {
 		    if(trayicon != null)
 			trayicon.displayMessage("MarioClient Scheduler", (r.ok ? "Done: " : "Failed: ") + s.job + "\n" + r.msg,
@@ -371,11 +522,14 @@ public class SchedulerApp extends JFrame {
     }
 
     private ReportTab reporttab = null;
+    private OrderTab ordertab = null;
 
     private void refresh() {
 	stable.fire();
 	if(reporttab != null)
 	    reporttab.fire();
+	if(ordertab != null)
+	    ordertab.fire();
 	amodel.clear();
 	for(SchedData.Account a : data.accounts)
 	    amodel.addElement(a);
@@ -518,7 +672,22 @@ public class SchedulerApp extends JFrame {
 		data.save();
 	    }
 	    refresh();
+	    String w = windowclash(s != null ? s : d.result);
+	    if(w != null)
+		JOptionPane.showMessageDialog(this, w);
 	}
+    }
+
+    /* A warning when schedule s is next due inside its character's order window, else null. */
+    String windowclash(SchedData.Schedule s) {
+	long n = nextof(s);
+	if(n == Long.MAX_VALUE)
+	    return(null);
+	SchedData.OrderWindow w = data.windowof(s.account, s.chr, Math.max(n, System.currentTimeMillis()));
+	if(w == null)
+	    return(null);
+	return(String.format("#%d is due at %s, inside %s's order window (%s %s-%s): it will wait until the window ends.",
+			     s.id, DF.format(new Date(Math.max(n, System.currentTimeMillis()))), s.chr, w.days, w.from, w.to));
     }
 
     /* Accounts */

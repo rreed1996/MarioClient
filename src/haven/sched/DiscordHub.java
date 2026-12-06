@@ -144,6 +144,38 @@ public class DiscordHub {
 	post("notify", String.format("🔁 Re-check of %s scheduled (#%d, %s, %s / %s); it deletes itself after running.", field, s.id, s.when, s.account, s.chr));
     }
 
+    private String orderlist() {
+	StringBuilder b = new StringBuilder("**Orders**\n");
+	int done = 0;
+	synchronized(data) {
+	    for(SchedData.Order o : data.orders) {
+		if(!o.status.equals("open"))
+		    continue;
+		SchedData.Maker m = data.makerfor(o.item);
+		b.append(String.format("#%d %d %s: %d gathered, %d to go%s\n", o.id, o.amount, o.label, o.got, o.left(),
+				       (m == null) ? " (no order script)" : !o.shortwin.isEmpty() ? " (short; next window)" : (" (" + m.chr + ")")));
+	    }
+	    List<SchedData.Order> fin = new ArrayList<>();
+	    for(SchedData.Order o : data.orders)
+		if(!o.status.equals("open")) fin.add(o);
+	    for(int i = Math.max(0, fin.size() - 5); i < fin.size(); i++) {
+		SchedData.Order o = fin.get(i);
+		if(done++ == 0)
+		    b.append("**Finished**\n");
+		b.append(String.format("#%d %d %s: %s, %d gathered\n", o.id, o.amount, o.label, o.status, o.got));
+	    }
+	    for(SchedData.OrderWindow w : data.windows)
+		b.append(String.format("Window: %s / %s, %s %s-%s%s\n", w.account, w.chr, w.days, w.from, w.to,
+				       (SchedData.windowat(w, System.currentTimeMillis()) != null) ? " (open now)" : ""));
+	}
+	return(b.toString().equals("**Orders**\n") ? "No orders. `!order 50 any board` places one." : b.toString());
+    }
+
+    /* Orders: said in the notifications. */
+    public void ordernote(String text) {
+	post("notify", "📦 " + text);
+    }
+
     /* An !update is waiting for the runs to end: the Scheduler starts nothing new meanwhile. */
     public boolean updating() {return(updateafter);}
 
@@ -829,6 +861,8 @@ public class DiscordHub {
 	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char, busy (wait or skip: when its account is already running something, wait for that run to end or skip until the next time). Example: !edit 3 when=every 4 | limit=90 | busy=skip. A report schedule: when, report (KIND WHAT DAYS), what, days, channel, e.g. !edit 7 days=90 | channel=information"},
 	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), swill (cisterns and swill used), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
+	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
+	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
 	{"pause", "!pause N", "Turns schedule N off."},
 	{"resume", "!resume N", "Turns schedule N on again."},
@@ -866,6 +900,51 @@ public class DiscordHub {
 	    }
 	}
 	switch(cmd) {
+	case "orders":
+	    return(orderlist());
+	case "order": {
+	    String[] w = rest.trim().split("\\s+", 2);
+	    if((w.length == 2) && w[0].equalsIgnoreCase("cancel")) {
+		synchronized(data) {
+		    SchedData.Order o = data.order(Integer.parseInt(w[1].replaceFirst("^#", "").trim()));
+		    if((o == null) || !o.status.equals("open"))
+			throw(new IllegalArgumentException("No open order " + w[1]));
+		    o.status = "cancelled";
+		    data.save();
+		    app.changed();
+		    return("Cancelled order #" + o.id + " (" + o.got + " of " + o.amount + " " + o.label + " gathered).");
+		}
+	    }
+	    if((w.length == 2) && w[0].equalsIgnoreCase("run")) {
+		String why = app.runorder(Integer.parseInt(w[1].replaceFirst("^#", "").trim()));
+		return((why == null) ? "Started." : ("Not started: " + why));
+	    }
+	    int amt;
+	    try {
+		amt = Integer.parseInt(w[0]);
+	    } catch(NumberFormatException e) {
+		throw(new IllegalArgumentException("Use: !order AMOUNT ITEM, e.g. !order 50 any board (`!help order`)"));
+	    }
+	    if((w.length < 2) || (amt <= 0))
+		throw(new IllegalArgumentException("Use: !order AMOUNT ITEM, e.g. !order 50 any board"));
+	    String res = finditem(w[1]);
+	    if(res == null)
+		return("Several items match \"" + w[1] + "\": be more precise (`!item " + w[1] + "` lists them).");
+	    SchedData.Order o = new SchedData.Order();
+	    synchronized(data) {
+		o.id = data.neworderid();
+		o.item = res;
+		o.label = LedgerTabs.itemname(res);
+		o.amount = amt;
+		o.placed = System.currentTimeMillis();
+		data.orders.add(o);
+		data.save();
+	    }
+	    app.changed();
+	    SchedData.Maker m = data.makerfor(res);
+	    return(String.format("Order #%d placed: %d %s. %s", o.id, amt, o.label,
+				 (m == null) ? "No order script makes it yet (Scheduler, Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window.")));
+	}
 	case "report":
 	case "reports": {
 	    if(rest.isEmpty()) {

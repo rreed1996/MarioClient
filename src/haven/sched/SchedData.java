@@ -45,7 +45,38 @@ public class SchedData {
 	/* One-time re-check, deleted once run. tag is e.g. "recheck:AREAID". */
 	public boolean temp = false;
 	public String tag = "";
+	/* Order runs: the end of the order window (epoch ms), passed to the client; 0 for none. */
+	public long until = 0;
     }
+
+    /* An order: an item (or item group pattern) and how many to gather. */
+    public static class Order {
+	public int id;
+	public String item = "", label = "";
+	public int amount, got;
+	public long placed;
+	/* open, done or cancelled. */
+	public String status = "open";
+	/* The window (its key) in which a run came up short: not tried again in it. */
+	public String shortwin = "";
+	public int left() {return(Math.max(0, amount - got));}
+    }
+
+    /* An order script: the bot job that gathers an item, and who runs it. */
+    public static class Maker {
+	public int id;
+	public String item = "", label = "", account = "", chr = "", job = "";
+	public boolean record = false;
+    }
+
+    /* When a character works on orders: days and a time span. Other schedules for it wait meanwhile. */
+    public static class OrderWindow {
+	public String account = "", chr = "", days = "daily", from = "18:00", to = "22:00";
+    }
+
+    public final List<Order> orders = new ArrayList<>();
+    public final List<Maker> makers = new ArrayList<>();
+    public final List<OrderWindow> windows = new ArrayList<>();
 
     /* A scheduled report. Shares the id series with run schedules. */
     public static class Report {
@@ -114,6 +145,8 @@ public class SchedData {
 		    s.tag = p[10];
 		if(p.length > 11)
 		    s.temp = p[11].equals("1");
+		if(p.length > 12)
+		    s.until = Long.parseLong(p[12]);
 		schedules.add(s);
 	    } catch(RuntimeException e) {
 	    }
@@ -135,6 +168,46 @@ public class SchedData {
 	    } catch(RuntimeException e) {
 	    }
 	}
+	orders.clear();
+	for(String ln : read("orders.txt")) {
+	    String[] p = ln.split("\t", -1);
+	    if(p.length < 8)
+		continue;
+	    try {
+		Order o = new Order();
+		o.id = Integer.parseInt(p[0]);
+		o.item = p[1]; o.label = p[2];
+		o.amount = Integer.parseInt(p[3]);
+		o.got = Integer.parseInt(p[4]);
+		o.placed = Long.parseLong(p[5]);
+		o.status = p[6]; o.shortwin = p[7];
+		orders.add(o);
+	    } catch(RuntimeException e) {
+	    }
+	}
+	makers.clear();
+	for(String ln : read("makers.txt")) {
+	    String[] p = ln.split("\t", -1);
+	    if(p.length < 7)
+		continue;
+	    try {
+		Maker m = new Maker();
+		m.id = Integer.parseInt(p[0]);
+		m.item = p[1]; m.label = p[2]; m.account = p[3]; m.chr = p[4]; m.job = p[5];
+		m.record = p[6].equals("1");
+		makers.add(m);
+	    } catch(RuntimeException e) {
+	    }
+	}
+	windows.clear();
+	for(String ln : read("orderwin.txt")) {
+	    String[] p = ln.split("\t", -1);
+	    if(p.length < 5)
+		continue;
+	    OrderWindow w = new OrderWindow();
+	    w.account = p[0]; w.chr = p[1]; w.days = p[2]; w.from = p[3]; w.to = p[4];
+	    windows.add(w);
+	}
 	settings.clear();
 	try(Reader r = Files.newBufferedReader(dir().resolve("settings.txt"))) {
 	    settings.load(r);
@@ -150,8 +223,22 @@ public class SchedData {
 	out = new ArrayList<>();
 	for(Schedule s : schedules)
 	    out.add(String.join("\t", Integer.toString(s.id), s.on ? "1" : "0", clean(s.account), clean(s.chr), clean(s.when), clean(s.job),
-				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0", s.waitbusy ? "wait" : "skip", clean(s.tag), s.temp ? "1" : "0"));
+				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0", s.waitbusy ? "wait" : "skip", clean(s.tag), s.temp ? "1" : "0",
+				Long.toString(s.until)));
 	write("schedules.txt", out);
+	out = new ArrayList<>();
+	for(Order o : orders)
+	    out.add(String.join("\t", Integer.toString(o.id), clean(o.item), clean(o.label), Integer.toString(o.amount), Integer.toString(o.got),
+				Long.toString(o.placed), clean(o.status), clean(o.shortwin)));
+	write("orders.txt", out);
+	out = new ArrayList<>();
+	for(Maker m : makers)
+	    out.add(String.join("\t", Integer.toString(m.id), clean(m.item), clean(m.label), clean(m.account), clean(m.chr), clean(m.job), m.record ? "1" : "0"));
+	write("makers.txt", out);
+	out = new ArrayList<>();
+	for(OrderWindow w : windows)
+	    out.add(String.join("\t", clean(w.account), clean(w.chr), clean(w.days), clean(w.from), clean(w.to)));
+	write("orderwin.txt", out);
 	out = new ArrayList<>();
 	for(Report r : reports)
 	    out.add(String.join("\t", Integer.toString(r.id), r.on ? "1" : "0", clean(r.when), clean(r.kind), clean(r.what), Integer.toString(r.days),
@@ -187,6 +274,109 @@ public class SchedData {
 	for(Report r : reports)
 	    id = Math.max(id, r.id + 1);
 	return(id);
+    }
+
+    public int neworderid() {
+	int id = 1;
+	for(Order o : orders)
+	    id = Math.max(id, o.id + 1);
+	return(id);
+    }
+
+    public int newmakerid() {
+	int id = 1;
+	for(Maker m : makers)
+	    id = Math.max(id, m.id + 1);
+	return(id);
+    }
+
+    public Order order(int id) {
+	for(Order o : orders)
+	    if(o.id == id) return(o);
+	return(null);
+    }
+
+    /* The order script for an item: the same pattern, or a group that takes it. */
+    public Maker makerfor(String item) {
+	for(Maker m : makers)
+	    if(m.item.equalsIgnoreCase(item)) return(m);
+	for(Maker m : makers)
+	    if(!m.item.isEmpty() && item.toLowerCase().contains(m.item.toLowerCase())) return(m);
+	/* A group typed without its folder ("/board-", from Discord). */
+	for(Maker m : makers)
+	    if(item.startsWith("/") && m.item.toLowerCase().endsWith(item.toLowerCase())) return(m);
+	return(null);
+    }
+
+    /* The job with count=N set (added if missing). */
+    public static String withcount(String job, int n) {
+	if(job.matches("(?s).*\\bcount=\\S*.*"))
+	    return(job.replaceFirst("\\bcount=\\S*", "count=" + n));
+	return(job.trim() + " count=" + n);
+    }
+
+    /*
+     * Order windows. A window "from" later than "to" runs past midnight. Its key
+     * is the date it started on, so a short order waits for the next one.
+     */
+    private static Set<DayOfWeek> days(String spec) {
+	Set<DayOfWeek> ds = new HashSet<>();
+	String s = spec.trim().toLowerCase();
+	if(s.isEmpty() || s.equals("daily")) {
+	    ds.addAll(Arrays.asList(DayOfWeek.values()));
+	    return(ds);
+	}
+	for(String d : s.split("[, ]+")) {
+	    int i = Arrays.asList(DAYS).indexOf(d.length() >= 3 ? d.substring(0, 3) : d);
+	    if(i < 0)
+		throw(new IllegalArgumentException("unknown day: " + d + " (use daily, or Mon,Tue,Wed,Thu,Fri,Sat,Sun)"));
+	    ds.add(DayOfWeek.of(i + 1));
+	}
+	return(ds);
+    }
+
+    /* Checks a window; null if fine, else what is wrong. */
+    public static String checkwindow(OrderWindow w) {
+	try {
+	    days(w.days);
+	    time(w.from);
+	    time(w.to);
+	    if(time(w.from).equals(time(w.to)))
+		return("the window starts and ends at the same time");
+	    return(null);
+	} catch(RuntimeException e) {
+	    return(e.getMessage());
+	}
+    }
+
+    /* {start, end} in epoch ms of w's window going on at time t, or null if none is. */
+    public static long[] windowat(OrderWindow w, long t) {
+	try {
+	    ZoneId z = ZoneId.systemDefault();
+	    Set<DayOfWeek> ds = days(w.days);
+	    LocalTime f = time(w.from), to = time(w.to);
+	    LocalDateTime at = LocalDateTime.ofInstant(Instant.ofEpochMilli(t), z);
+	    /* Started today, or (past midnight) yesterday. */
+	    for(int back = 0; back <= 1; back++) {
+		LocalDate d = at.toLocalDate().minusDays(back);
+		if(!ds.contains(d.getDayOfWeek()))
+		    continue;
+		LocalDateTime s = d.atTime(f), e = to.isAfter(f) ? d.atTime(to) : d.plusDays(1).atTime(to);
+		if(!at.isBefore(s) && at.isBefore(e))
+		    return(new long[] {s.atZone(z).toInstant().toEpochMilli(), e.atZone(z).toInstant().toEpochMilli()});
+	    }
+	} catch(RuntimeException e) {
+	}
+	return(null);
+    }
+
+    /* The order window of this character going on at time t, or null. */
+    public OrderWindow windowof(String account, String chr, long t) {
+	for(OrderWindow w : windows) {
+	    if(w.account.equals(account) && w.chr.equalsIgnoreCase(chr) && (windowat(w, t) != null))
+		return(w);
+	}
+	return(null);
     }
 
     public static void history(long start, long end, Schedule s, boolean ok, String msg, String file) {

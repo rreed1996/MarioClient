@@ -215,6 +215,16 @@ Runs of different accounts can go on at the same time (Settings, default 2). The
 
 The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
 
+### Orders
+
+An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders tab has three lists:
+
+- **Orders**: placed with "New order...", or `!order 50 any board` in Discord. Each shows how many are gathered and still to go.
+- **Order scripts**: which bot gathers an item, with its settings, account and character. The amount still needed goes in as `count=`, so the bot needs a count setting (Saw boards has one).
+- **Order windows**: when a character works on orders, e.g. daily 18:00-22:00 (a window may run past midnight). Its other schedules wait until the window ends; adding one inside it gives a warning.
+
+In a window, the character takes the oldest open order it has a script for. The bot stops in time to store what it carries before the window ends. An order that comes up short (materials ran out) keeps the rest open and waits for the next window; the next order starts if there is time. "Run now" (`!order run N`) runs one outside its window. Order news goes to #scheduler-notifications. Files: `orders.txt`, `makers.txt`, `orderwin.txt`.
+
 ## Pathfinding
 
 - A* over the loaded map with hitboxes from the `obst` resource layer.

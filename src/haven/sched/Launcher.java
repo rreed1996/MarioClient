@@ -14,6 +14,8 @@ public class Launcher {
 	public final boolean ok;
 	public final String msg, log;
 	public String file = "";
+	/* How many the run gathered for an order ("MADE: N" in the result), -1 if not said. */
+	public int made = -1;
 	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
     }
 
@@ -109,6 +111,8 @@ public class Launcher {
 							     "-Dmario.job64=" + Base64.getUrlEncoder().encodeToString(s.job.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
 							     "-Dmario.result=" + result,
 							     "-Dmario.maxmin=" + s.limit,
+							     /* Order runs: the bot stops in time to store everything before the window ends. */
+							     "-Dmario.until=" + s.until,
 							     "-Dmario.record=" + (s.record ? "1" : "0"),
 							     /* Recorded runs: the client records its window with ffmpeg (AutoRun.startrec). */
 							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),
@@ -128,6 +132,9 @@ public class Launcher {
 	    String first = log.split("\n", 2)[0];
 	    Result r = new Result(first.startsWith("OK"), first.replaceFirst("^(OK|FAILED): ?", ""), log);
 	    r.file = result.getFileName().toString();
+	    java.util.regex.Matcher mm = java.util.regex.Pattern.compile("(?m)^MADE: (\\d+)\\s*$").matcher(log);
+	    if(mm.find())
+		r.made = Integer.parseInt(mm.group(1));
 	    return(r);
 	} catch(IOException e) {
 	    return(new Result(false, "couldn't start the client: " + e.getMessage(), ""));
