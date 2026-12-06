@@ -94,7 +94,8 @@ public class Navigator {
 	    }
 	}
 	if(q.isEmpty()) {
-	    ctx.log("No recorded waypoints near you. Record a route starting from here.");
+	    /* Not an error: go() walks straight there when it can (a quiet note, no chat line). */
+	    ctx.note("No recorded waypoints near here; walking straight there");
 	    return(null);
 	}
 	Map<Integer, Double> goalcost = new HashMap<>();
