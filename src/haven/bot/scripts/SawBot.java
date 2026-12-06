@@ -148,10 +148,23 @@ public class SawBot extends Bot {
 	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
 	    ctx.mgr().runstep(st);
 	int left = 0;
-	for(WItem w : ctx.items(ctx.maininv()))
-	    if(isboard(BotContext.itemname(w))) left++;
-	if(left > 0)
-	    throw(new IllegalStateException(left + " board(s) couldn't be stored: give an area boards in its Put list (double-click a board there for Any board)"));
+	Set<String> listed = new TreeSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(!isboard(nm))
+		continue;
+	    left++;
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.puts(nm))
+		    listed.add(a.name + (Areas.STOCKPILE.equals(a.putmode(nm)) ? "" : " (containers only)"));
+	    }
+	}
+	if(left > 0) {
+	    if(listed.isEmpty())
+		throw(new IllegalStateException(left + " board(s) couldn't be stored: no area has boards in its Put list (drop a board there; double-click it for Any board)"));
+	    throw(new IllegalStateException(left + " board(s) couldn't be stored in " + String.join(", ", listed) +
+					    ": the line above says why (to use stockpiles, click the box badge on the board in that area's Put list)"));
+	}
     }
 
     /* The named Logs area, else the nearest one. */
