@@ -60,7 +60,7 @@ public class Walker {
 	    }
 	    if(res == null) {
 		ctx.note("Walking: no path from %s to %s (%d of %d), stepping aside", me, goal, stuck + 1, MAXSTUCK);
-		if(++stuck > MAXSTUCK)
+		if(++stuck >= MAXSTUCK)
 		    return(fail("no path"));
 		side = -side;
 		sidestep(me, goal, side);
@@ -71,7 +71,7 @@ public class Walker {
 		break;
 	    case STUCK:
 		ctx.note("Walking: stuck (%d of %d), stepping aside and re-planning", stuck + 1, MAXSTUCK);
-		if(++stuck > MAXSTUCK)
+		if(++stuck >= MAXSTUCK)
 		    return(fail("stuck too many times"));
 		side = -side;
 		Coord2d at = ctx.mypos();
@@ -197,6 +197,10 @@ public class Walker {
 	    return;
 	Coord2d step = me.add(dir.norm().perp().mul(side * MCache.tilesz.x)).add(dir.norm().mul(-3));
 	ctx.clickmap(step);
-	ctx.waitfor(() -> !ctx.moving(), 1500);
+	/* The move starts a moment after the click: wait for it to start, then to end,
+	 * so the next plan starts from where the character came to rest. */
+	ctx.waitfor(ctx::moving, 800);
+	ctx.waitfor(() -> !ctx.moving(), 3000);
+	ctx.sleep(150);
     }
 }

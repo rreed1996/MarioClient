@@ -583,9 +583,13 @@ public class Stockpiles {
 	    /* Get right to the stand point (a loose finish could end up short,
 	     * toward the spot), then check the character is clear of the spot
 	     * with a margin: its real body is bigger than our player box. */
-	    if(!ctx.walk(c, 1.0, spotpoly))
-		continue;
+	    boolean arrived = ctx.walk(c, 1.0, spotpoly);
+	    /* A failed walk that still ended within a few units of the stand point
+	     * (the last bit had no path) is close enough, if clear of the spot. */
+	    ctx.waitfor(() -> !ctx.moving(), 3000);
 	    Coord2d now = ctx.mypos();
+	    if(!arrived && ((now == null) || (now.dist(c) > 4.0)))
+		continue;
 	    double m = GobBox.PLAYERHALF + 2.0;
 	    if((now != null) && !overlaps(new Packing.Box(now.x - m, now.y - m, now.x + m, now.y + m), at))
 		return(true);
@@ -672,6 +676,8 @@ public class Stockpiles {
 	    putback();
 	    return(false);
 	}
+	/* The ghost's model loads a moment after it is up: wait for its real footprint. */
+	ctx.waitfor(() -> ctx.placingfootprint() != null, 2000);
 	Packing.Box fp = ctx.placingfootprint();
 	if(fp == null)
 	    fp = DEFPILE;
