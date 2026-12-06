@@ -12,6 +12,7 @@ public class BotIcons {
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone",
 	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
+	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
 	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
@@ -51,6 +52,10 @@ public class BotIcons {
 	case "bot-goatmilk":  goat(g); shape(g, poly(26, 2, 30, 9, 22, 9), BLUE); shape(g, new Ellipse2D.Double(22, 6, 8, 7), BLUE); return(true);
 	case "bot-goatshear": goat(g); shears(g); return(true);
 	case "bot-goatcull":  goat(g); line(g, RED, 2.6f, 22, 2, 30, 10); line(g, RED, 2.6f, 30, 2, 22, 10); return(true);
+	case "bot-cattle":    cow(g); return(true);
+	case "bot-cattleadd": cow(g); line(g, GREEN, 2.4f, 26, 3, 26, 11); line(g, GREEN, 2.4f, 22, 7, 30, 7); return(true);
+	case "bot-cattlemilk": cow(g); shape(g, poly(26, 2, 30, 9, 22, 9), BLUE); shape(g, new Ellipse2D.Double(22, 6, 8, 7), BLUE); return(true);
+	case "bot-cattlecull": cow(g); line(g, RED, 2.6f, 22, 2, 30, 10); line(g, RED, 2.6f, 30, 2, 22, 10); return(true);
 	case "bot-goto":      flag(g); return(true);
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
@@ -238,6 +243,22 @@ public class BotIcons {
 	g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
 	g.draw(new java.awt.geom.QuadCurve2D.Double(6, 7, 8, 1, 13, 4));
 	line(g, coatdk, 1.6f, 2, 11, 2, 15);
+    }
+
+    /* A cow side on: a white body with dark patches, short horns and an udder. */
+    private static void cow(Graphics2D g) {
+	Color white = new Color(236, 232, 224), patch = new Color(52, 46, 44), horn = new Color(214, 206, 186);
+	line(g, patch, 2.4f, 10, 21, 10, 29);
+	line(g, patch, 2.4f, 23, 21, 23, 29);
+	shape(g, new RoundRectangle2D.Double(6, 11, 22, 12, 6, 6), white);
+	shape(g, new Ellipse2D.Double(13, 12, 7, 6), patch);
+	shape(g, new Ellipse2D.Double(21, 15, 5, 5), patch);
+	shape(g, new Ellipse2D.Double(16, 21, 5, 3.5), new Color(232, 168, 168));
+	line(g, white, 1.8f, 27, 13, 30, 19);
+	shape(g, new RoundRectangle2D.Double(1, 8, 8, 9, 4, 4), white);
+	shape(g, new Ellipse2D.Double(1, 13, 5, 4), new Color(222, 180, 170));
+	line(g, horn, 1.6f, 3, 8, 2, 5);
+	line(g, horn, 1.6f, 7, 8, 8, 5);
     }
 
     /* A wooden trough with swill in it, and a seed falling in. */

@@ -13,8 +13,13 @@ import java.util.function.*;
 public class Animals {
     /* An animal is chased this long before it is skipped for the run. */
     static final long CHASE = 120000;
-    /* An animal is acted on from within this distance (2 tiles), with a clear line to it. */
-    static final double NEAR = 2 * MCache.tilesz.x;
+    /* An animal is acted on from within this distance of its middle (2 tiles; 3 for the big kinds), with a clear line. */
+    static final double NEAR = 2 * MCache.tilesz.x, NEARBIG = 3 * MCache.tilesz.x;
+    static final Set<String> BIG = new HashSet<>(Arrays.asList("cattle"));
+
+    static double reachof(String kind) {
+	return(BIG.contains(kind) ? NEARBIG : NEAR);
+    }
     /* How close the walk to a spot near an animal has to come. */
     static final double SPOTTOL = MCache.tilesz.x * 0.4;
     /* Shearing stops at this many free squares to store; butchering when no 2x2 space is left. */
@@ -288,14 +293,14 @@ public class Animals {
     static final double SPOTSAME = MCache.tilesz.x / 2;
 
     /*
-     * A free spot within 2 tiles of the animal (NEAR) that the character fits on, not tried yet
+     * A free spot within reach of the animal (reachof) that the character fits on, not tried yet
      * this approach; the nearest to the character first. Null if none.
      */
-    static Coord2d spot(BotContext ctx, Gob g, List<Coord2d> tried) {
+    static Coord2d spot(BotContext ctx, Gob g, List<Coord2d> tried, double reach) {
 	Coord2d me = ctx.mypos();
 	Coord2d best = null;
 	double bd = Double.MAX_VALUE;
-	for(double r : new double[] {NEAR / 2, NEAR * 3 / 4, NEAR}) {
+	for(double r : new double[] {reach / 2, reach * 3 / 4, reach}) {
 	    for(int i = 0; i < 16; i++) {
 		double a = i * Math.PI / 8;
 		Coord2d s = g.rc.add(Math.cos(a) * r, Math.sin(a) * r);
@@ -319,11 +324,11 @@ public class Animals {
     }
 
     /*
-     * Gets the character standing within 2 tiles of the animal with nothing between them:
+     * Gets the character standing within reach of the animal with nothing between them:
      * walks to a free spot near it, and once stopped checks the line; blocked, another spot.
      * False if the animal is gone or the time (end) is up.
      */
-    static boolean near(BotContext ctx, long id, long end, List<Coord2d> tried) {
+    static boolean near(BotContext ctx, long id, long end, List<Coord2d> tried, double reach) {
 	try(Timing.Span t = Timing.begin("walking up to objects")) {
 	    Set<Long> self = Collections.singleton(id);
 	    while(System.currentTimeMillis() < end) {
@@ -332,9 +337,9 @@ public class Animals {
 		if(g == null)
 		    return(false);
 		Coord2d me = ctx.mypos();
-		if((me != null) && !ctx.moving() && (me.dist(g.rc) <= NEAR) && ctx.clearline(g.rc, self))
+		if((me != null) && !ctx.moving() && (me.dist(g.rc) <= reach) && ctx.clearline(g.rc, self))
 		    return(true);
-		Coord2d s = spot(ctx, g, tried);
+		Coord2d s = spot(ctx, g, tried, reach);
 		if(s == null) {
 		    /* Every spot tried: the animals have moved since, so all may be worth a new try. */
 		    tried.clear();
@@ -355,13 +360,13 @@ public class Animals {
      * starts a step up to about a second later) without the step starting means another spot.
      * Up to 2 minutes for one animal (TIMEOUT).
      */
-    static int act(BotContext ctx, long id, String opt, BooleanSupplier started, long wait) {
+    static int act(BotContext ctx, Herd h, long id, String opt, BooleanSupplier started, long wait) {
 	long end = System.currentTimeMillis() + CHASE;
 	int missing = 0;
 	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
-	    if(!near(ctx, id, end, tried))
+	    if(!near(ctx, id, end, tried, reachof(h.kind)))
 		return((byid(ctx, id) == null) ? GONE : TIMEOUT);
 	    Gob g = byid(ctx, id);
 	    if(g == null)
@@ -451,7 +456,7 @@ public class Animals {
 		    break;
 		tried.add(g.id);
 		long id = g.id;
-		int r = act(ctx, id, GameFacts.s("menu.memorize"), () -> {Gob x = byid(ctx, id); return((x != null) && (HerdLabel.tagid(x) != null));}, 8000);
+		int r = act(ctx, h, id, GameFacts.s("menu.memorize"), () -> {Gob x = byid(ctx, id); return((x != null) && (HerdLabel.tagid(x) != null));}, 8000);
 		if(r == STARTED) {
 		    h.memorized++;
 		    ctx.note("Memorized the animal at %s", g.rc);
@@ -556,7 +561,7 @@ public class Animals {
 		for(Window w : namewnds(ctx))
 		    ctx.closewindow(w);
 		Set<Window> before = namewnds(ctx);
-		int r = act(ctx, g.id, GameFacts.s("menu.inspect"), () -> newwnd(ctx, before) != null, 5000);
+		int r = act(ctx, h, g.id, GameFacts.s("menu.inspect"), () -> newwnd(ctx, before) != null, 5000);
 		if(r == TIMEOUT) {
 		    skipped(ctx, h, "naming", g);
 		    continue;
@@ -610,7 +615,7 @@ public class Animals {
 		return(false);
 	    if(!fleece(g0))
 		return(true);
-	    int r = act(ctx, id, GameFacts.s("menu.shear"), () -> {Gob x = byid(ctx, id); return((ctx.gui.prog != null) || (x == null) || !fleece(x));}, 8000);
+	    int r = act(ctx, h, id, GameFacts.s("menu.shear"), () -> {Gob x = byid(ctx, id); return((ctx.gui.prog != null) || (x == null) || !fleece(x));}, 8000);
 	    if(r == TIMEOUT) {
 		skipped(ctx, h, "shearing", g0);
 		return(false);
@@ -887,7 +892,7 @@ public class Animals {
 	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
-	    if(!near(ctx, id, end, tried)) {
+	    if(!near(ctx, id, end, tried, reachof(h.kind))) {
 		if(byid(ctx, id) == null)
 		    return(false);
 		break;
@@ -1090,7 +1095,7 @@ public class Animals {
 		h.shorn++;
 	    int r;
 	    try(Timing.Span t = Timing.begin("slaughtering")) {
-		r = act(ctx, gid, GameFacts.s("menu.slaughter"), () -> {Gob x = byid(ctx, gid); return((ctx.gui.prog != null) || (x == null) || dead(x));}, 8000);
+		r = act(ctx, h, gid, GameFacts.s("menu.slaughter"), () -> {Gob x = byid(ctx, gid); return((ctx.gui.prog != null) || (x == null) || dead(x));}, 8000);
 		if(r == STARTED)
 		    ctx.waitfor(() -> {Gob x = byid(ctx, gid); return((x == null) || dead(x));}, 60000);
 	    }

@@ -44,7 +44,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goat", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goat", "bot-cattle", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -99,6 +99,14 @@ public class BotCatalog {
 		      "bot-goatshear", "herd kind=goat do=shear", null, false),
 	    new Entry("goatcull", "farming", "Cull goats", "Slaughters the goats the herd ranking marks CULL (shorn first), butchers them in the pen or at the Butcher area (Herd settings), stores the products and takes them off the roster.",
 		      "bot-goatcull", "herd kind=goat do=cull", null, false),
+	    new Entry("cattle", "farming", "Tend cattle", "Looks after the cattle in the Cattle pen, in order: adds new cattle and calves to the roster and names them, milks the cows in milk with the Milking barrel nearest the pen (up to 4 a trip, poured into Cowsmilk cisterns first, then any-kind ones, never into a full one), then culls what the herd ranking marks CULL and butchers it, storing everything where it goes. Herd settings can leave out milking. Right-click for its settings.",
+		      "bot-cattle", "herd kind=cattle do=all", null, false),
+	    new Entry("cattleadd", "farming", "Add cattle to roster", "Memorizes every cow and calf in the Cattle pen that isn't in the roster yet, then gives every animal its name and logs new calves in the birth log.",
+		      "bot-cattleadd", "herd kind=cattle do=add", null, false),
+	    new Entry("cattlemilk", "farming", "Milk cattle", "Milks the cows in milk with the Milking barrel nearest the pen, up to 4 a trip, and pours into the milk cisterns (Cowsmilk first, then any kind). Stops when every cistern is full; the barrel goes back empty.",
+		      "bot-cattlemilk", "herd kind=cattle do=milk", null, false),
+	    new Entry("cattlecull", "farming", "Cull cattle", "Slaughters the cattle the herd ranking marks CULL, butchers them in the pen or at the Butcher area (Herd settings), stores the products and takes them off the roster.",
+		      "bot-cattlecull", "herd kind=cattle do=cull", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
 	    new Entry("goto", "travel", "Go to", "Travels to a saved place or area over the recorded routes.",
