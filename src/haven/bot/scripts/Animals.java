@@ -256,6 +256,7 @@ public class Animals {
      */
     static int act(BotContext ctx, long id, String opt, BooleanSupplier started, long wait) {
 	long end = System.currentTimeMillis() + CHASE;
+	int missing = 0;
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
 	    Gob g = byid(ctx, id);
@@ -272,6 +273,13 @@ public class Animals {
 		continue;
 	    if(!o.contains(opt)) {
 		closemenu(ctx);
+		/* Once more before giving up: the menu may have come up before the game was ready. */
+		if(++missing < 2) {
+		    ctx.note("The animal's menu had no \"%s\" (%s); trying again", opt, String.join(", ", o));
+		    ctx.sleep(1500);
+		    continue;
+		}
+		ctx.log("The animal at %s offers no \"%s\" (its menu: %s)", g.rc, opt, String.join(", ", o));
 		return(NOOPTION);
 	    }
 	    ctx.choose(opt, 1000);
@@ -285,9 +293,9 @@ public class Animals {
     /*
      * Waits while a timed step runs (shearing, butchering): DONE once done() holds,
      * FULL when free squares fall to KEEPFREE (the step is stopped with a click at the
-     * feet), IDLE when nothing has happened for 6 s.
+     * feet), IDLE when nothing has happened for quiet ms (the step ended on its own).
      */
-    static int watch(BotContext ctx, BooleanSupplier done, long max) {
+    static int watch(BotContext ctx, BooleanSupplier done, long max, long quiet) {
 	long start = System.currentTimeMillis(), last = start;
 	while(System.currentTimeMillis() - start < max) {
 	    ctx.check();
@@ -300,7 +308,7 @@ public class Animals {
 	    }
 	    if(ctx.busy())
 		last = System.currentTimeMillis();
-	    else if(System.currentTimeMillis() - last > 6000)
+	    else if(System.currentTimeMillis() - last > quiet)
 		return(done.getAsBoolean() ? DONE : IDLE);
 	    ctx.sleep(200);
 	}
@@ -367,7 +375,7 @@ public class Animals {
 	    }
 	    if(r != STARTED)
 		return(false);
-	    int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !fleece(x));}, 180000);
+	    int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !fleece(x));}, 180000, 6000);
 	    if(w == DONE)
 		return(true);
 	    if(w == FULL)
@@ -720,7 +728,7 @@ public class Animals {
 		/* Clean leaves the carcass looking the same: progress is then what came. */
 		int units = total(ctx);
 		ctx.waitfor(() -> (ctx.gui.prog != null), 4000);
-		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, 300000);
+		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, 300000, 1500);
 		if(w == FULL) {
 		    store(ctx, h);
 		} else if((w == IDLE) && (total(ctx) > units)) {
