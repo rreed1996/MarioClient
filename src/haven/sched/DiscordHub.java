@@ -154,6 +154,8 @@ public class DiscordHub {
 		SchedData.Maker m = data.makerfor(o.item);
 		b.append(String.format("#%d %d %s: %s gathered, %d to go%s\n", o.id, o.amount, o.label, o.gotext(), o.togo(),
 				       (m == null) ? " (no order script)" : !o.shortwin.isEmpty() ? " (short; next window)" : (" (" + m.chr + ")")));
+		if(o.spent > 0)
+		    b.append("    so far: ").append(o.costtext()).append("\n");
 	    }
 	    List<SchedData.Order> fin = new ArrayList<>();
 	    for(SchedData.Order o : data.orders)
@@ -169,6 +171,11 @@ public class DiscordHub {
 				       (SchedData.windowat(w, System.currentTimeMillis()) != null) ? " (open now)" : ""));
 	}
 	return(b.toString().equals("**Orders**\n") ? "No orders. `!order 50 any board` places one." : b.toString());
+    }
+
+    /* A finished order's cost, in #information. */
+    public void orderinfo(String text) {
+	post("info", "📦 " + text);
     }
 
     /* Orders: said in the notifications. */

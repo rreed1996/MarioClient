@@ -390,6 +390,13 @@ public class Needs {
 	    /* Milk can be drunk on and on: always end the drinking here. */
 	    ctx.stopaction();
 	    ctx.sleep(400);
+	    /* Milk drunk, for an order's cost: what the vessel held before less what it holds now. */
+	    if(milk && (l != null)) {
+		String l2 = liquid(it);
+		double b0 = Swill.number(l), b1 = (l2 == null) ? 0 : Math.max(0, Swill.number(l2));
+		if(b0 > 0)
+		    AutoRun.use("milk", b0 - b1);
+	    }
 	    if((ctx.stamina() <= sb + 0.005) && (ctx.energy() <= eb + 0.005))
 		spent.add(it);	/* Gave nothing: don't keep trying it. */
 	    else if(liquid(it) == null)

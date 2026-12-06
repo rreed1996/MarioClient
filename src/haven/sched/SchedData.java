@@ -60,6 +60,41 @@ public class SchedData {
 	/* The window (its key) in which a run came up short: not tried again in it. */
 	public String shortwin = "";
 	public int left() {return(Math.max(0, amount - got));}
+	/* Cost so far, over all its runs: time in runs (ms) and what they used up (milk litres, logs...). */
+	public long spent = 0;
+	public final Map<String, Double> used = new TreeMap<>();
+
+	/* Adds "logs=9 milk=12.40" (spaces or semicolons between) to into. */
+	public static void parseused(String s, Map<String, Double> into) {
+	    for(String kv : s.trim().split("[ ;]+")) {
+		int i = kv.indexOf('=');
+		if(i <= 0)
+		    continue;
+		try {
+		    into.merge(kv.substring(0, i).trim(), Double.parseDouble(kv.substring(i + 1).trim()), Double::sum);
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+
+	public String usedtext() {
+	    StringBuilder b = new StringBuilder();
+	    for(Map.Entry<String, Double> e : used.entrySet())
+		b.append((b.length() > 0) ? ";" : "").append(e.getKey()).append('=').append(String.format(Locale.ROOT, "%.2f", e.getValue()));
+	    return(b.toString());
+	}
+
+	/* "Total time spent collecting was 74 minutes | Total milk consumed was 12.4 liters | Total logs consumed was 9". */
+	public String costtext() {
+	    StringBuilder b = new StringBuilder();
+	    b.append("Total time spent collecting was ").append(Math.round(spent / 60000.0)).append(" minutes");
+	    b.append(" | Total milk consumed was ").append(String.format(Locale.ROOT, "%.1f", used.getOrDefault("milk", 0.0))).append(" liters");
+	    for(Map.Entry<String, Double> e : used.entrySet()) {
+		if(!e.getKey().equals("milk"))
+		    b.append(" | Total ").append(e.getKey()).append(" consumed was ").append(Math.round(e.getValue()));
+	    }
+	    return(b.toString());
+	}
 	/* Stored so far by the run going on now (from its progress file), -1 when none; not saved. */
 	public volatile int running = -1;
 	/* "35 (+14 this run)" or "35". */
@@ -187,6 +222,10 @@ public class SchedData {
 		o.got = Integer.parseInt(p[4]);
 		o.placed = Long.parseLong(p[5]);
 		o.status = p[6]; o.shortwin = p[7];
+		if(p.length > 8)
+		    o.spent = Long.parseLong(p[8]);
+		if(p.length > 9)
+		    Order.parseused(p[9], o.used);
 		orders.add(o);
 	    } catch(RuntimeException e) {
 	    }
@@ -235,7 +274,7 @@ public class SchedData {
 	out = new ArrayList<>();
 	for(Order o : orders)
 	    out.add(String.join("\t", Integer.toString(o.id), clean(o.item), clean(o.label), Integer.toString(o.amount), Integer.toString(o.got),
-				Long.toString(o.placed), clean(o.status), clean(o.shortwin)));
+				Long.toString(o.placed), clean(o.status), clean(o.shortwin), Long.toString(o.spent), clean(o.usedtext())));
 	write("orders.txt", out);
 	out = new ArrayList<>();
 	for(Maker m : makers)

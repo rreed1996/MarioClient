@@ -16,6 +16,8 @@ public class Launcher {
 	public String file = "";
 	/* How many the run gathered for an order ("MADE: N" in the result), -1 if not said. */
 	public int made = -1;
+	/* What the run used up ("USED: logs=9 milk=12.40"), for an order's cost. */
+	public final Map<String, Double> used = new TreeMap<>();
 	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
     }
 
@@ -139,6 +141,9 @@ public class Launcher {
 	    java.util.regex.Matcher mm = java.util.regex.Pattern.compile("(?m)^MADE: (\\d+)\\s*$").matcher(log);
 	    if(mm.find())
 		r.made = Integer.parseInt(mm.group(1));
+	    java.util.regex.Matcher um = java.util.regex.Pattern.compile("(?m)^USED: (.*)$").matcher(log);
+	    if(um.find())
+		SchedData.Order.parseused(um.group(1), r.used);
 	    return(r);
 	} catch(IOException e) {
 	    return(new Result(false, "couldn't start the client: " + e.getMessage(), ""));

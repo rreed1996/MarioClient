@@ -44,10 +44,26 @@ public class AutoRun {
 	    return;
 	try {
 	    Path f = Store.dir().resolve(PROGRESS + order + ".txt"), tmp = Store.dir().resolve(PROGRESS + order + ".tmp");
-	    Files.write(tmp, (order + "\t" + n + "\n").getBytes("UTF-8"));
+	    Files.write(tmp, (order + "\t" + n + "\t" + usedtext() + "\n").getBytes("UTF-8"));
 	    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
 	} catch(IOException e) {
 	}
+    }
+
+    /* What the run used up (milk drunk in litres, logs sawn up...), for an order's cost. */
+    public static final Map<String, Double> used = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void use(String what, double n) {
+	if(n > 0)
+	    used.merge(what, n, Double::sum);
+    }
+
+    /* "logs=9 milk=12.40", or "" when nothing was used. */
+    public static String usedtext() {
+	StringBuilder b = new StringBuilder();
+	for(Map.Entry<String, Double> e : new TreeMap<>(used).entrySet())
+	    b.append((b.length() > 0) ? " " : "").append(e.getKey()).append('=').append(String.format(Locale.ROOT, "%.2f", e.getValue()));
+	return(b.toString());
     }
     private static volatile boolean ingame = false, picked = false, done = false;
     private static volatile GameUI gui = null;
@@ -488,6 +504,8 @@ public class AutoRun {
 		sb.append(ok ? "OK: " : "FAILED: ").append(why).append('\n');
 		if(made >= 0)
 		    sb.append("MADE: ").append(made).append('\n');
+		if(!used.isEmpty())
+		    sb.append("USED: ").append(usedtext()).append('\n');
 		if((gui != null) && (!ok || record)) {
 		    try {
 			sb.append(BotManager.get(gui).recentlog());

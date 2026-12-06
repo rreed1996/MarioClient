@@ -436,7 +436,7 @@ public class SchedulerApp extends JFrame {
     }
 
     /* After an order run: what it gathered goes on the order. */
-    private void orderended(SchedData.Schedule s, Launcher.Result r) {
+    private void orderended(SchedData.Schedule s, Launcher.Result r, long took) {
 	String[] t = s.tag.split(":", 3);
 	int id;
 	try {
@@ -452,17 +452,27 @@ public class SchedulerApp extends JFrame {
 	    o.running = -1;
 	    try {
 		/* No count in the result (the game was ended or crashed): what its last storing said. */
-		if((r.made < 0) && java.nio.file.Files.exists(progressfile(id)))
-		    r.made = Integer.parseInt(new String(java.nio.file.Files.readAllBytes(progressfile(id)), "UTF-8").trim().split("\t")[1].trim());
+		if(((r.made < 0) || r.used.isEmpty()) && java.nio.file.Files.exists(progressfile(id))) {
+		    String[] pf = new String(java.nio.file.Files.readAllBytes(progressfile(id)), "UTF-8").trim().split("\t");
+		    if(r.made < 0)
+			r.made = Integer.parseInt(pf[1].trim());
+		    if(r.used.isEmpty() && (pf.length > 2))
+			SchedData.Order.parseused(pf[2], r.used);
+		}
 		java.nio.file.Files.deleteIfExists(progressfile(id));
 	    } catch(Exception e) {
 	    }
 	    int asked = o.left();
 	    int made = Math.max(0, r.made);
 	    o.got += made;
+	    /* The cost over all its runs. */
+	    o.spent += Math.max(0, took);
+	    for(Map.Entry<String, Double> e : r.used.entrySet())
+		o.used.merge(e.getKey(), e.getValue(), Double::sum);
 	    if(o.left() <= 0) {
 		o.status = "done";
 		note = String.format("Order #%d done: %d %s gathered.", o.id, o.got, o.label);
+		hub.orderinfo(String.format("Order #%d done: %d %s. %s", o.id, o.got, o.label, o.costtext()));
 	    } else {
 		/* Came up short (materials ran out, or it failed): not again in this window. */
 		if((made < asked) && (t.length > 2) && !t[2].equals("now"))
@@ -527,7 +537,7 @@ public class SchedulerApp extends JFrame {
 	    SchedData.history(start, end, s, r.ok, r.msg, r.file);
 	    hub.runended(s, start, end, r);
 	    if(s.tag.startsWith("order:"))
-		orderended(s, r);
+		orderended(s, r, end - start);
 	    SwingUtilities.invokeLater(() -> {
 		    if(trayicon != null)
 			trayicon.displayMessage("MarioClient Scheduler", (r.ok ? "Done: " : "Failed: ") + s.job + "\n" + r.msg,

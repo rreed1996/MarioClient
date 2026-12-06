@@ -92,6 +92,8 @@ public class SawBot extends Bot {
 		List<Gob> same = ctx.gobs(g -> (g.id == cur) && !skip.contains(g.id));
 		if(!same.isEmpty())
 		    log = same.get(0);
+		else
+		    sawnup(cur);	/* Gone since the last trip: sawn up. */
 	    }
 	    if(log == null)
 		log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood)).and(g -> !skip.contains(g.id))));
@@ -185,6 +187,14 @@ public class SawBot extends Bot {
 	return(PileRoom.room(ctx, "Boards", boardnames(wood), GameFacts.s("obj.boardpile"), ctx.fitcount(ctx.maininv(), BOARD)));
     }
 
+    /* Logs sawn up this run, each counted once for the order's cost. */
+    static final Set<Long> usedlogs = new HashSet<>();
+
+    static void sawnup(long id) {
+	if(usedlogs.add(id))
+	    AutoRun.use("logs", 1);
+    }
+
     /* The log being sawn (gob id), 0 for none yet. */
     private long current = 0;
 
@@ -206,8 +216,10 @@ public class SawBot extends Bot {
 		ctx.stopaction();
 		break;
 	    }
-	    if(ctx.gobs(g -> g.id == log.id).isEmpty())
-		break;	/* Sawn up. */
+	    if(ctx.gobs(g -> g.id == log.id).isEmpty()) {
+		sawnup(log.id);
+		break;
+	    }
 	    /* Nothing for a while and not walking or working: done or refused. */
 	    if((System.currentTimeMillis() - last > 5000) && !ctx.busy())
 		break;
