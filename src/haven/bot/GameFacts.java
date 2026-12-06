@@ -180,7 +180,7 @@ public class GameFacts {
 	f("insp.and", Kind.INFO, " and ", null, null, "Between the father's and the mother's name in the Born to line");
 	f("sfx.liquid", Kind.OBJECT, "sfx/fx/water", null, null, "Sound of liquid going in or out: milking into a barrel, pouring a barrel into a cistern; none from a dry animal");
 	f("num.hidesize", Kind.NUMBER, "2", null, null, "Squares each way a hide can take (some are 2x2); skinning needs that much room");
-	f("herd.products", Kind.OBJECT, "gfx/invobjs/sheephide-blood,gfx/invobjs/intestines,gfx/invobjs/entrails,gfx/invobjs/brain-tiny,gfx/invobjs/meat,gfx/invobjs/bone,gfx/invobjs/foetus,gfx/invobjs/suckmaw,gfx/invobjs/wool-sheep,gfx/invobjs/goathide-blood,gfx/invobjs/wool-goat", null, null, "Items the herd bot stores as animal products, also from earlier runs; more are learned in herdproducts.txt");
+	f("herd.products", Kind.OBJECT, "gfx/invobjs/sheephide-blood,gfx/invobjs/intestines,gfx/invobjs/entrails,gfx/invobjs/brain-tiny,gfx/invobjs/meat,gfx/invobjs/bone,gfx/invobjs/foetus,gfx/invobjs/suckmaw,gfx/invobjs/wool-sheep,gfx/invobjs/goathide-blood,gfx/invobjs/wool-goat,gfx/invobjs/billygoathorn", null, null, "Items the herd bot stores as animal products, also from earlier runs; more are learned in herdproducts.txt");
 	f("milk.sheep", Kind.INFO, "Sheepsmilk", null, null, "Sheep milk in a cistern or barrel window");
 	f("milk.goat", Kind.INFO, "Goatsmilk", null, null, "Goat milk in a cistern or barrel window");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
