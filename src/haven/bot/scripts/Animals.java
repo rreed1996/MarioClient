@@ -136,6 +136,23 @@ public class Animals {
 	String cap = GameFacts.s("win.roster");
 	Window w = ctx.window(cap);
 	if(w == null) {
+	    /* Closing the roster only hides it, and asking for it again doesn't bring it back: show it. */
+	    synchronized(ctx.ui) {
+		for(Window x : ctx.gui.children(Window.class)) {
+		    if(cap.equals(x.cap) && (x.parent != null) && !x.visible()) {
+			x.show();
+			x.raise();
+			w = x;
+			break;
+		    }
+		}
+	    }
+	    if(w != null) {
+		ctx.sleep(500);
+		return(w);
+	    }
+	}
+	if(w == null) {
 	    /* The game sends the whole roster first, which can take several seconds. */
 	    ctx.act(GameFacts.s("act.roster"));
 	    if(!ctx.waitfor(() -> ctx.window(cap) != null, 8000)) {
