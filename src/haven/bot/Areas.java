@@ -420,6 +420,8 @@ public class Areas {
 	}
 
 	public boolean puts(String item) {return(matches(put, item));}
+	/* The Put entry that takes item, or null. */
+	public String putentry(String item) {return(entryfor(put, item));}
 	public boolean takes(String item) {return(matches(take, item));}
 
 	/* Is a copy of item at quality q stored here (listed under Put, its range takes q)? */

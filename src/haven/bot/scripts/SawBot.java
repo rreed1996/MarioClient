@@ -37,25 +37,40 @@ public class SawBot extends Bot {
 	boolean windowend = false;
 	/* How long filling the inventory and storing took last time, to stop before an order window ends. */
 	long cyclestart = System.currentTimeMillis(), cycle = 5 * 60000L;
+	/* Order runs plan by the room left in the board storage, read at the start and after each storing. */
+	boolean order = !AutoRun.order.isEmpty();
+	long sroom = Long.MIN_VALUE;
 	while(made < want) {
 	    ctx.check();
 	    if((AutoRun.until > 0) && (AutoRun.until - System.currentTimeMillis() < cycle + 60000L)) {
 		windowend = true;
 		break;
 	    }
+	    /* Order runs: never saw more than the board storage takes (one less, for lag). */
+	    if(order && (sroom == Long.MIN_VALUE))
+		sroom = room(ctx, wood);
+	    long sleft = order ? (sroom - 1 - carried(ctx)) : Long.MAX_VALUE;
 	    int room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
-	    if(room <= 0) {
+	    if((room <= 0) || ((sleft <= 0) && (carried(ctx) > 0))) {
 		store(ctx);
 		AutoRun.made = made;
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
 		cyclestart = System.currentTimeMillis();
+		if(order) {
+		    sroom = room(ctx, wood);
+		    sleft = sroom - 1 - carried(ctx);
+		}
 		room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
 		if(room <= 0) {
 		    why = "no room in the inventory for boards, even after storing";
 		    break;
 		}
 	    }
-	    int trip = Math.min(want - made, room);
+	    if(sleft <= 0) {
+		why = "the board storage is full (its most stockpiles or limit)";
+		break;
+	    }
+	    int trip = (int)Math.min(Math.min(want - made, room), sleft);
 	    Area tiles = ctx.arrive(la);
 	    /* The log being sawn is finished first: another one only once it is gone. */
 	    final long cur = current;
@@ -116,6 +131,7 @@ public class SawBot extends Bot {
 		AutoRun.made = made;
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
 		cyclestart = System.currentTimeMillis();
+		sroom = Long.MIN_VALUE;	/* read again: the piles just took them */
 	    }
 	}
 	store(ctx);
@@ -135,6 +151,76 @@ public class SawBot extends Bot {
     }
 
     static final Coord BOARD = Coord.of(1, 4);
+
+    /* Board names to test the areas' Put lists with: the ones seen, of the wood asked for. */
+    static List<String> boardnames(String wood) {
+	List<String> ret = new ArrayList<>();
+	for(String k : Ledger.items().keySet()) {
+	    if(isboard(k) && (wood.isEmpty() || boardwood(k).equals(wood)))
+		ret.add(k);
+	}
+	if(ret.isEmpty())
+	    ret.add("gfx/invobjs" + GameFacts.s("item.board") + (wood.isEmpty() ? "wood" : wood));
+	return(ret);
+    }
+
+    /*
+     * Order runs: how many more boards the storage takes. Per Storage area that
+     * lists boards: free space in its board piles plus new piles up to its most
+     * stockpiles, and no more than its Limit, whichever is less. MAX_VALUE when
+     * nothing caps it (an area listing boards without either setting, or not a
+     * Storage area). Reads the piles' windows, so it walks there.
+     */
+    static int room(BotContext ctx, String wood) {
+	List<String> names = boardnames(wood);
+	long total = 0;
+	boolean any = false;
+	for(Areas.Area a : ctx.areas.all()) {
+	    String e = null;
+	    for(String nm : names) {
+		if((e = a.putentry(nm)) != null)
+		    break;
+	    }
+	    if(e == null)
+		continue;
+	    any = true;
+	    int most = Areas.maxpiles(e), lim = Areas.limit(e);
+	    if((Areas.storagekind(a) == null) || ((most <= 0) && (lim <= 0))) {
+		ctx.note("Boards: %s takes boards without a most-stockpiles or limit setting; no cap", a.name);
+		return(Integer.MAX_VALUE);
+	    }
+	    Area tiles;
+	    try {
+		tiles = ctx.arrive(a);
+	    } catch(RuntimeException ex) {
+		if(ex instanceof BotContext.Stopped)
+		    throw(ex);
+		ctx.log("Boards: can't reach %s to see how much room is left: %s", a.name, ex.getMessage());
+		continue;
+	    }
+	    List<ManageBot.Pile> ps = ManageBot.readpiles(ctx, tiles, SawBot::isboard);
+	    int held = 0, free = 0, cap = 0;
+	    for(ManageBot.Pile p : ps) {
+		held += p.count;
+		free += Math.max(0, p.cap - p.count);
+		cap = Math.max(cap, p.cap);
+	    }
+	    long r = Long.MAX_VALUE;
+	    if(most > 0) {
+		int newpiles = Math.max(0, most - ps.size());
+		/* No pile seen yet: its size is unknown, so room for one inventory load until one is made. */
+		r = free + ((cap > 0) ? ((long)newpiles * cap) : ((newpiles > 0) ? ctx.fitcount(ctx.maininv(), BOARD) : 0));
+	    }
+	    if(lim > 0)
+		r = Math.min(r, Math.max(0, lim - held));
+	    ctx.log("Boards: %s has %d board(s) in %d pile(s)%s%s: room for %d more", a.name, held, ps.size(),
+		    (most > 0) ? (", most " + most + " piles") : "", (lim > 0) ? (", limit " + lim) : "", r);
+	    total += r;
+	}
+	if(!any)
+	    return(Integer.MAX_VALUE);
+	return((int)Math.min(Integer.MAX_VALUE, total));
+    }
 
     /* The log being sawn (gob id), 0 for none yet. */
     private long current = 0;
@@ -167,6 +253,14 @@ public class SawBot extends Bot {
 	/* A board still on its way when the sawing stopped. */
 	ctx.sleep(1500);
 	return(newboards(ctx, before));
+    }
+
+    /* Boards in the main inventory. */
+    static int carried(BotContext ctx) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(isboard(BotContext.itemname(w))) n++;
+	return(n);
     }
 
     static int newboards(BotContext ctx, Set<WItem> before) {
