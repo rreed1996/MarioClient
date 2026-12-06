@@ -21,6 +21,7 @@ public class ActionLog {
 	    watched.clear();
 	}
 	last = null;
+	hgfrom = -1;
 	ground = null;
 	hand = null;
     }
@@ -80,6 +81,26 @@ public class ActionLog {
 	return(sb.toString());
     }
 
+    /* The hourglass: when it shows after the last action sent, each time it starts over, and how long it ran. */
+    private static double sentat = 0, hgfrom = -1, hglast = 0;
+    private static int hgrounds = 0;
+
+    private static void hourglass(GameUI gui) {
+	GameUI.Progress p = gui.prog;
+	if((p != null) && (hgfrom < 0)) {
+	    hgfrom = t;
+	    hgrounds = 1;
+	    out(String.format("Hourglass shown, %.1f s after the last action", t - sentat));
+	} else if((p != null) && (p.prog < hglast - 0.2)) {
+	    hgrounds++;
+	    out(String.format("Hourglass started over (round %d) after %.1f s", hgrounds, t - hgfrom));
+	} else if((p == null) && (hgfrom >= 0)) {
+	    out(String.format("Hourglass gone after %.1f s, %d round%s", t - hgfrom, hgrounds, (hgrounds == 1) ? "" : "s"));
+	    hgfrom = -1;
+	}
+	hglast = (p != null) ? p.prog : 0;
+    }
+
     /* Objects clicked lately, watched for a minute so a change in their look is logged. */
     private static final int WATCHN = 6;
     private static final double WATCHT = 60;
@@ -117,6 +138,7 @@ public class ActionLog {
     public static void sent(UI ui, Widget sender, String msg, Object... args) {
 	if(!on || (mgr == null))
 	    return;
+	sentat = t;
 	try {
 	    out(describe(ui, sender, msg, args));
 	} catch(RuntimeException e) {
@@ -251,6 +273,7 @@ public class ActionLog {
 	    }
 	}
 	last = now;
+	hourglass(gui);
 	/* Cursor. */
 	String h = (gui.vhand != null) ? BotContext.itemname(gui.vhand) : null;
 	if((gui.vhand != null) && (h == null))
