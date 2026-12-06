@@ -28,7 +28,7 @@ public class Animals {
 	public final Areas.Area pen;
 	/* Units of each item carried at the start; more of a name than this is gained. */
 	final Map<String, Integer> start = new HashMap<>();
-	public int memorized, milked, shorn, culled, butchered, skipped;
+	public int memorized, named, logged, milked, shorn, culled, butchered, skipped;
 	public double poured;
 	public Herd(BotContext ctx, String kind, Areas.Area pen) {
 	    this.kind = kind;
@@ -208,15 +208,19 @@ public class Animals {
     static Map<Object, Widget> rows(BotContext ctx, String kind) {
 	Window w = roster(ctx);
 	Map<Object, Widget> ret = new LinkedHashMap<>();
+	List<Herds.Animal> read = new ArrayList<>();
 	synchronized(ctx.ui) {
 	    for(Widget c : w.children(Widget.class)) {
 		if(kind.equals(Herds.kindof(c))) {
 		    Herds.Animal a = Herds.read(c);
-		    if(a != null)
+		    if(a != null) {
 			ret.put(a.id, c);
+			read.add(a);
+		    }
 		}
 	    }
 	}
+	Lineage.seen(read);
 	return(ret);
     }
 
@@ -373,6 +377,122 @@ public class Animals {
 		} else if(r == NOOPTION) {
 		    ctx.log("%s: the animal at %s offers no Memorize", h.pen.name, g.rc);
 		}
+	    }
+	}
+    }
+
+    /* Naming and the birth log */
+
+    /* The kind's animals as the roster has them, by id. */
+    static Map<Object, Herds.Animal> animals(BotContext ctx, String kind) {
+	Map<Object, Herds.Animal> ret = new HashMap<>();
+	Collection<Widget> rs = rows(ctx, kind).values();
+	synchronized(ctx.ui) {
+	    for(Widget c : rs) {
+		Herds.Animal a = Herds.read(c);
+		if(a != null)
+		    ret.put(a.id, a);
+	    }
+	}
+	return(ret);
+    }
+
+    /* Visible windows with a name box (Inspect windows). */
+    static Set<Window> namewnds(BotContext ctx) {
+	Set<Window> ret = new HashSet<>();
+	synchronized(ctx.ui) {
+	    for(Window w : ctx.gui.children(Window.class)) {
+		if(w.visible() && !w.children(TextEntry.class).isEmpty())
+		    ret.add(w);
+	    }
+	}
+	return(ret);
+    }
+
+    static Window newwnd(BotContext ctx, Set<Window> before) {
+	for(Window w : namewnds(ctx)) {
+	    if(!before.contains(w))
+		return(w);
+	}
+	return(null);
+    }
+
+    /* The father's and mother's names from an Inspect window's "Born to" line, or null if it has none. */
+    static String[] bornto(BotContext ctx, Window w) {
+	String pre = GameFacts.s("insp.born"), and = GameFacts.s("insp.and");
+	for(String t : ctx.texts(w)) {
+	    if(t.startsWith(pre)) {
+		String r = t.substring(pre.length());
+		int i = r.indexOf(and);
+		if(i < 0)
+		    return(null);
+		return(new String[] {r.substring(0, i), r.substring(i + and.length())});
+	    }
+	}
+	return(null);
+    }
+
+    /*
+     * Gives every animal of the kind in the pen its unique name (Lineage.uname) and logs each
+     * young one not in the birth log yet. Both come from the animal's Inspect window.
+     */
+    public static void names(BotContext ctx, Herd h) {
+	try(Timing.Span t = Timing.begin("naming animals")) {
+	    Area tiles = ctx.arrive(h.pen);
+	    Set<Long> tried = new HashSet<>();
+	    while(true) {
+		ctx.check();
+		Map<Object, Herds.Animal> ros = animals(ctx, h.kind);
+		List<Gob> todo = new ArrayList<>();
+		for(Gob g : inpen(ctx, tiles, h.kind)) {
+		    Object tid = HerdLabel.tagid(g);
+		    Herds.Animal a = (tid == null) ? null : ros.get(tid);
+		    if((a == null) || tried.contains(g.id) || a.dead || dead(g))
+			continue;
+		    if(!Lineage.uname(a.id).equals(a.name) || (a.young && !Lineage.logged(h.kind, a.id)))
+			todo.add(g);
+		}
+		Gob g = ctx.nearest(todo);
+		if(g == null)
+		    break;
+		tried.add(g.id);
+		Herds.Animal a = ros.get(HerdLabel.tagid(g));
+		for(Window w : namewnds(ctx))
+		    ctx.closewindow(w);
+		Set<Window> before = namewnds(ctx);
+		int r = act(ctx, g.id, GameFacts.s("menu.inspect"), () -> newwnd(ctx, before) != null, 5000);
+		if(r == TIMEOUT) {
+		    skipped(ctx, h, "naming", g);
+		    continue;
+		} else if(r != STARTED) {
+		    continue;
+		}
+		Window w = newwnd(ctx, before);
+		ctx.sleep(500);
+		if(a.young && !Lineage.logged(h.kind, a.id)) {
+		    String[] p = bornto(ctx, w);
+		    String s = Lineage.birth(a, (p == null) ? null : p[0], (p == null) ? null : p[1]);
+		    if(Lineage.logged(h.kind, a.id))
+			h.logged++;
+		    ctx.note("Birth log: %s %s, %s", h.kind, a.name, s);
+		}
+		String want = Lineage.uname(a.id);
+		if(!want.equals(a.name)) {
+		    synchronized(ctx.ui) {
+			List<TextEntry> te = new ArrayList<>(w.children(TextEntry.class));
+			if(!te.isEmpty()) {
+			    ctx.touch();
+			    te.get(0).settext(want);
+			    te.get(0).activate(want);
+			}
+		    }
+		    Object id = a.id;
+		    if(ctx.waitfor(() -> {Herds.Animal x = animals(ctx, h.kind).get(id); return((x != null) && want.equals(x.name));}, 4000))
+			h.named++;
+		    else
+			ctx.note("Named the animal at %s \"%s\"; the roster doesn't show it yet", g.rc, want);
+		}
+		ctx.closewindow(w);
 	    }
 	}
     }

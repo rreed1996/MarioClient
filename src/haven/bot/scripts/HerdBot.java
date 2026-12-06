@@ -31,8 +31,13 @@ public class HerdBot extends Bot {
 	/* The roster first: it takes a while to come, and stays open and up to date for the jobs. */
 	Animals.roster(ctx);
 	try {
-	    if(all || job.equals("add"))
+	    if(all || job.equals("add")) {
 		Animals.memorize(ctx, h);
+		/* New rows reach the roster a moment after Memorize. */
+		if(h.memorized > 0)
+		    ctx.sleep(2000);
+		Animals.names(ctx, h);
+	    }
 	    if(job.equals("milk") || (all && !Herds.yes(kind, "skipmilk")))
 		Animals.milk(ctx, h);
 	    if(job.equals("shear") || (all && !Herds.yes(kind, "skipshear")))
@@ -42,8 +47,8 @@ public class HerdBot extends Bot {
 	} finally {
 	    Animals.store(ctx, h);
 	}
-	String line = String.format("Herd (%s, %s): %d added to the roster, %d milked, %d shorn, %d culled, %d butchered%s",
-				    kind, pen.name, h.memorized, h.milked, h.shorn, h.culled, h.butchered,
+	String line = String.format("Herd (%s, %s): %d added to the roster, %d named, %d births logged, %d milked, %d shorn, %d culled, %d butchered%s",
+				    kind, pen.name, h.memorized, h.named, h.logged, h.milked, h.shorn, h.culled, h.butchered,
 				    (h.skipped > 0) ? String.format("; %d skipped (couldn't be reached)", h.skipped) : "");
 	ctx.log("%s", line);
 	Notify.info("%s", line);

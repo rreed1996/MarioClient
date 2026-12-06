@@ -66,6 +66,7 @@ public class SelfTestBot extends Bot {
 	test("Item drop protection", this::dropguard);
 	test("World overlays", this::overlays);
 	test("Herd roster read and ranked", this::herd);
+	test("Herd unique names", this::herdnames);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -719,6 +720,22 @@ public class SelfTestBot extends Bot {
 	for(Herds.Animal a : all)
 	    n.merge(a.verdict, 1, Integer::sum);
 	return(String.format("%d sheep read: %s", all.size(), n));
+    }
+
+    private String herdnames() {
+	List<Herds.Animal> all = Animals.ranked(ctx, "sheep");
+	if(all.isEmpty())
+	    throw(new Skip("no sheep in the roster"));
+	Set<String> seen = new HashSet<>();
+	int named = 0;
+	for(Herds.Animal a : all) {
+	    String n = Lineage.uname(a.id);
+	    if(!seen.add(n))
+		throw(new Fail("two sheep would both be named " + n));
+	    if(n.equals(a.name))
+		named++;
+	}
+	return(String.format("%d sheep, every name different, %d already named", all.size(), named));
     }
 
     private String overlays() {

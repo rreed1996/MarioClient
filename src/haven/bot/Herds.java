@@ -152,7 +152,8 @@ public class Herds {
 	public int meat, milk, wool, meatq, milkq, woolq, hideq, seedq;
 	/* Pigs: truffle finding. Horses: stamina, endurance, metabolism. */
 	public int prc, stam, end, mb;
-	public boolean male, young, dead, lactate;
+	public boolean male, young, dead, lactate, pregnant;
+	public String name = "";
 	public Verdict verdict = Verdict.RANK;
 	Animal(Object id, String kind) {this.id = id; this.kind = kind;}
     }
@@ -208,6 +209,9 @@ public class Herds {
 	    a.young = flag(row, "rf." + kind + ".young");
 	    a.dead = flag(row, "rf.dead");
 	    a.lactate = flag(row, "rf.lactate");
+	    a.pregnant = flag(row, "rf.pregnant");
+	    Object n = field(row, "rf.name");
+	    a.name = (n == null) ? "" : n.toString();
 	    return(a);
 	} catch(ReflectiveOperationException | ClassCastException | NullPointerException e) {
 	    return(null);
