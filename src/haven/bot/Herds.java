@@ -10,15 +10,35 @@ import java.util.*;
  */
 public class Herds {
     public static final String FILE = "herds.txt";
-    public static final String[] KINDS = {"sheep", "goat"};
-    public static final String[] KINDNAMES = {"Sheep", "Goats"};
+    public static final String[] KINDS = {"sheep", "goat", "cattle", "pig", "horse"};
+    public static final String[] KINDNAMES = {"Sheep", "Goats", "Cattle", "Pigs", "Horses"};
+
+    /* Which stats each kind has beyond meat and hide: settings tagged with another are left out. */
+    private static final Map<String, Set<String>> USES = new HashMap<>();
+    static {
+	USES.put("sheep", new HashSet<>(Arrays.asList("milk", "wool")));
+	USES.put("goat", new HashSet<>(Arrays.asList("milk", "wool")));
+	USES.put("cattle", new HashSet<>(Arrays.asList("milk")));
+	USES.put("pig", new HashSet<>(Arrays.asList("truf")));
+	USES.put("horse", new HashSet<>(Arrays.asList("stam", "end", "meta")));
+    }
+
+    public static boolean uses(String kind, String stat) {
+	return((stat == null) || USES.getOrDefault(kind, Collections.emptySet()).contains(stat));
+    }
 
     public static class Setting {
 	public final String key, label, def, tip;
 	public final boolean yesno;
+	/* The stat it belongs to (milk, wool, truf, stam, end, meta), or null for every kind. */
+	public final String stat;
 	Setting(String key, String label, String def, boolean yesno, String tip) {
-	    this.key = key; this.label = label; this.def = def; this.yesno = yesno; this.tip = tip;
+	    this(key, label, def, yesno, tip, null);
 	}
+	Setting(String key, String label, String def, boolean yesno, String tip, String stat) {
+	    this.key = key; this.label = label; this.def = def; this.yesno = yesno; this.tip = tip; this.stat = stat;
+	}
+	public boolean applies(String kind) {return(uses(kind, stat));}
     }
 
     public static final List<Setting> SETTINGS = Arrays.asList(
@@ -28,24 +48,32 @@ public class Herds {
 	new Setting("blend", "Pull up from breeding", "0", false,
 		    "When quality is below breeding quality minus the gap: how far (0-1) toward it the breeding value goes"),
 	new Setting("wmeat", "Meat quality weight", "0", false, "Points per meat quality %"),
-	new Setting("wmilk", "Milk quality weight", "1.5", false, "Points per milk quality %"),
-	new Setting("wwool", "Wool quality weight", "0.33", false, "Points per wool quality %"),
+	new Setting("wmilk", "Milk quality weight", "1.5", false, "Points per milk quality %", "milk"),
+	new Setting("wwool", "Wool quality weight", "0.33", false, "Points per wool quality %", "wool"),
 	new Setting("whide", "Hide quality weight", "0", false, "Points per hide quality %"),
 	new Setting("meat1", "Meat amount weight", "0", false, "Points per unit of meat quantity"),
 	new Setting("meat2", "Meat amount weight above", "0", false, "Points per unit of meat quantity above the next number"),
 	new Setting("meatat", "Meat amount threshold", "0", false, "Meat quantity where the second weight starts"),
-	new Setting("milk1", "Milk amount weight", "0", false, "Points per unit of milk quantity"),
-	new Setting("milk2", "Milk amount weight above", "0", false, "Points per unit of milk quantity above the next number"),
-	new Setting("milkat", "Milk amount threshold", "0", false, "Milk quantity where the second weight starts"),
-	new Setting("wool1", "Wool amount weight", "0", false, "Points per unit of wool quantity"),
-	new Setting("wool2", "Wool amount weight above", "0", false, "Points per unit of wool quantity above the next number"),
-	new Setting("woolat", "Wool amount threshold", "0", false, "Wool quantity where the second weight starts"),
+	new Setting("milk1", "Milk amount weight", "0", false, "Points per unit of milk quantity", "milk"),
+	new Setting("milk2", "Milk amount weight above", "0", false, "Points per unit of milk quantity above the next number", "milk"),
+	new Setting("milkat", "Milk amount threshold", "0", false, "Milk quantity where the second weight starts", "milk"),
+	new Setting("wool1", "Wool amount weight", "0", false, "Points per unit of wool quantity", "wool"),
+	new Setting("wool2", "Wool amount weight above", "0", false, "Points per unit of wool quantity above the next number", "wool"),
+	new Setting("woolat", "Wool amount threshold", "0", false, "Wool quantity where the second weight starts", "wool"),
+	new Setting("truf1", "Truffle finding weight", "0", false, "Points per point of truffle finding", "truf"),
+	new Setting("truf2", "Truffle finding weight above", "0", false, "Points per point of truffle finding above the next number", "truf"),
+	new Setting("trufat", "Truffle finding threshold", "0", false, "Truffle finding where the second weight starts", "truf"),
+	new Setting("stam1", "Stamina weight", "1.5", false, "Points per point of stamina", "stam"),
+	new Setting("stam2", "Stamina weight above", "0", false, "Points per point of stamina above the next number", "stam"),
+	new Setting("stamat", "Stamina threshold", "32", false, "Stamina where the second weight starts", "stam"),
+	new Setting("wend", "Endurance weight", "0", false, "Points per point of endurance", "end"),
+	new Setting("wmeta", "Metabolism weight", "0", false, "Points per point of metabolism", "meta"),
 	new Setting("maleonly", "Breeding counts for males only", "no", true, "Females are valued on their own quality"),
 	new Setting("rawpct", "Weights use the % alone", "no", true, "Quality weights ignore the animal's quality"),
 	new Setting("spareyoung", "Never cull young animals", "no", true, "Young ones are left until they are adults"),
 	new Setting("nocull", "Rank only, never cull", "no", true, "Scores are shown, nothing is marked to cull"),
-	new Setting("skipmilk", "Skip milking", "no", true, "The herd bot leaves milking out"),
-	new Setting("skipshear", "Skip shearing", "no", true, "The herd bot leaves shearing out (animals to cull are still shorn first)"),
+	new Setting("skipmilk", "Skip milking", "no", true, "The herd bot leaves milking out", "milk"),
+	new Setting("skipshear", "Skip shearing", "no", true, "The herd bot leaves shearing out (animals to cull are still shorn first)", "wool"),
 	new Setting("atbutcher", "Butcher at the Butcher area", "no", true, "Carry each carcass to the nearest Butcher area; else butcher it where it fell"));
 
     private static Map<String, String> vals = null;
@@ -122,6 +150,8 @@ public class Herds {
 	public final String kind;
 	public double q, score;
 	public int meat, milk, wool, meatq, milkq, woolq, hideq, seedq;
+	/* Pigs: truffle finding. Horses: stamina, endurance, metabolism. */
+	public int prc, stam, end, mb;
 	public boolean male, young, dead, lactate;
 	public Verdict verdict = Verdict.RANK;
 	Animal(Object id, String kind) {this.id = id; this.kind = kind;}
@@ -159,10 +189,19 @@ public class Herds {
 	    a.q = ((Number)field(row, "rf.q")).doubleValue();
 	    a.meat = inum(row, "rf.meat");
 	    a.milk = inum(row, "rf.milk");
-	    a.wool = inum(row, "rf.wool");
+	    if(uses(kind, "wool")) {
+		a.wool = inum(row, "rf.wool");
+		a.woolq = inum(row, "rf.woolq");
+	    }
+	    if(uses(kind, "truf"))
+		a.prc = inum(row, "rf.prc");
+	    if(uses(kind, "stam")) {
+		a.stam = inum(row, "rf.stam");
+		a.end = inum(row, "rf.end");
+		a.mb = inum(row, "rf.mb");
+	    }
 	    a.meatq = inum(row, "rf.meatq");
 	    a.milkq = inum(row, "rf.milkq");
-	    a.woolq = inum(row, "rf.woolq");
 	    a.hideq = inum(row, "rf.hideq");
 	    a.seedq = inum(row, "rf.seedq");
 	    a.male = flag(row, "rf." + kind + ".male");
@@ -188,8 +227,8 @@ public class Herds {
     }
 
     /*
-     * The breeding value: quality blended with breeding quality less the gap (their
-     * average when quality is above it, else pulled up by "blend"); the products add to it.
+     * The breeding value: quality blended with breeding quality less the gap (their average
+     * when quality is above it, else pulled up by "blend"); the kind's products and stats add to it.
      */
     public static double score(Animal a) {
 	String k = a.kind;
@@ -198,8 +237,15 @@ public class Herds {
 	    double sq = a.seedq - num(k, "gap");
 	    base = (a.q > sq) ? ((a.q + sq) / 2) : (a.q + ((sq - a.q) * num(k, "blend")));
 	}
-	double sum = qual(k, base, a.meatq, "wmeat") + qual(k, base, a.milkq, "wmilk") + qual(k, base, a.woolq, "wwool")
-	    + qual(k, base, a.hideq, "whide") + amount(k, a.meat, "meat") + amount(k, a.milk, "milk") + amount(k, a.wool, "wool");
+	double sum = qual(k, base, a.meatq, "wmeat") + qual(k, base, a.hideq, "whide") + amount(k, a.meat, "meat");
+	if(uses(k, "milk"))
+	    sum += qual(k, base, a.milkq, "wmilk") + amount(k, a.milk, "milk");
+	if(uses(k, "wool"))
+	    sum += qual(k, base, a.woolq, "wwool") + amount(k, a.wool, "wool");
+	if(uses(k, "truf"))
+	    sum += amount(k, a.prc, "truf");
+	if(uses(k, "stam"))
+	    sum += amount(k, a.stam, "stam") + (num(k, "wend") * a.end) + (num(k, "wmeta") * a.mb);
 	return((sum == 0) ? base : (Math.round(sum * 10) / 10.0));
     }
 

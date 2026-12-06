@@ -233,18 +233,19 @@ A running bot pauses to drink when stamina or energy is low. It drinks milk firs
 
 ## Herd scores
 
-With the Cattle Roster open, every sheep and goat gets a score worked out from its roster stats. Each roster row shows the score and a tag at the right of the name column, and the same text is written under the animal's name in the world.
+With the Cattle Roster open, every sheep, goat, cow, pig and horse gets a score worked out from its roster stats. Each roster row shows the score and a tag at the right of the name column, and the same text is written under the animal's name in the world.
 
 - KEEP (green row): one of the best adults of its sex, up to the number to keep. These are never culled, so the herd never drops below that number of adults.
 - CULL (red row): an adult beyond the number to keep (the worst first), or a young animal that wouldn't make the best of the herd.
 - YOUNG: a young animal that ranks among the best of the herd (adults and young together, up to the number to keep). It will replace an adult once grown; the worst adult is culled then.
 - DEAD: already dead.
 
-Custom settings > Bots > Herd settings sets, for sheep and goats separately:
+Custom settings > Bots > Herd settings sets, for each kind separately (each page shows only the stats that kind has):
 - How many adult females and males to keep.
 - The breeding gap and pull: the starting value is the animal's quality blended with its breeding quality less the gap.
 - A weight for each product quality (meat, milk, wool, hide). It adds weight x quality % x starting value / 100.
-- A weight for each amount (meat, milk, wool), with a second weight above a threshold.
+- A weight for each amount (meat, milk, wool; pigs: truffle finding; horses: stamina), with a second weight above a threshold.
+- Horses: a weight each for endurance and metabolism.
 - Breeding counted for males only, weights on the % alone, never cull young, or rank only.
 - For the herd bot: skip milking, skip shearing, and butcher at the Butcher area.
 - With every weight at 0 the score is the starting value alone. Saved in `herds.txt`, shared by Shared setup.
