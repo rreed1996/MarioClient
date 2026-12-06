@@ -25,8 +25,9 @@ Game facts about crops and how the farming bots use them. Some stage data comes 
 **Seeds.** Seed piles hold up to 50. One tile gives 10-18. A seed pile's quality is the average of what went into it, so merging piles averages their quality. Shift+clicking a seed pile into a container never merges it with others: it goes into a free square. Holding a pile and left-clicking another swaps them; only a right-click with a held pile merges.
 
 ## Raising quality
+nThe developers do not publish how most mechanics work. What is written here about the quality roll comes from players' experience and data, not from a known rule.
 
-- **The roll:** a planted tile gets a quality roll of about -2 to +5 on the quality of what was planted.
+- **The roll:** by experience, a planted tile comes out about -2 to +5 from the quality of what was planted.
 - **Fresh rolls take time:** nobody knows for sure how the roll works. Players' experience is that planting the same crop again too soon gives the same roll. The general consensus is that 2 hours between plantings is enough. Some find 1.5 hours enough, and some find 2 hours too short. It seems to be per crop, over a large region: two different crops planted side by side each get their own roll.
 - **Layout:** quality fields are 1x1 plowed tiles separated by paved tiles, so a Harvest takes just one tile. Give each crop 2 or more.
 - **Keep quality seeds in containers, never in barrels:** a barrel averages the quality of everything poured into it.
