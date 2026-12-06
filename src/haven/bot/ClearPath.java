@@ -9,7 +9,8 @@ import java.util.*;
  * character's and the target's overlaps it. Real shapes, the same ones the pathfinder uses.
  */
 public class ClearPath {
-    public static final double WIDTH = 2 * GobBox.PLAYERHALF * 1.05;
+    /* The character's width as the pathfinder counts a person (Pathfinder.creaturer), plus 5%. */
+    public static final double WIDTH = 2 * 3.0 * 1.05;
 
     /* The rectangle's corners, from a to b. */
     public static Coord2d[] rect(Coord2d a, Coord2d b) {
