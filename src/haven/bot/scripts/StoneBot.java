@@ -31,6 +31,12 @@ public class StoneBot extends Bot {
 	String err = EquipSets.inbelt(ctx, StoneBot::ispickaxe, "pickaxe");
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig: " + err));
+	/* Order runs: enough milk in the Milk source first, or the order waits. */
+	String mc = Milk.ordercheck(ctx);
+	if(mc != null) {
+	    AutoRun.setmade(0);
+	    throw(new IllegalStateException(mc));
+	}
 	ctx.log("Stone: digging %d %s in %s", want, kind.isEmpty() ? "stone of any kind" : kind, da.name);
 
 	Map<String, Integer> bykind = new TreeMap<>();
@@ -45,6 +51,11 @@ public class StoneBot extends Bot {
 	Coord cur = null;
 	while(made < want) {
 	    ctx.check();
+	    /* A refill on the way found the milk under the orders' setpoint. */
+	    if(!AutoRun.order.isEmpty() && Milk.low) {
+		why = "milk is low (under " + Milk.min + " l) after a refill";
+		break;
+	    }
 	    if((AutoRun.until > 0) && (AutoRun.until - System.currentTimeMillis() < cycle + 60000L)) {
 		windowend = true;
 		break;

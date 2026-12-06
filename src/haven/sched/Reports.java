@@ -21,6 +21,7 @@ public class Reports {
 	{"quality", "Quality farming", "Per crop: the best quality left in the quality seed storage after each quality farm run, each harvest's low to high, and the quality planted."},
 	{"bulk", "Bulk farming", "Per crop: each bulk farm run's average harvest quality with its low to high, and the average quality replanted."},
 	{"swill", "Swill", "The swill in all the cisterns after each feed or swill run, and the swill each feeding used."},
+	{"milk", "Milk", "The milk in the Milk source area (barrels and cisterns) at each reading: every order run starts with one, and every refill makes one; the line across is what orders need."},
 	{"items", "Items owned", "How many of each item you own, day by day (what containers held when last opened, plus what characters carry). `all`: the 12 you have most of."},
 	{"runs", "Scheduled runs", "Runs per day, OK and failed, and per schedule how many ran, failed and how long they took."},
     };
@@ -32,6 +33,7 @@ public class Reports {
 	case "quality": case "farmq": case "qualityfarm": return("quality");
 	case "bulk": case "farm": case "bulkfarm": return("bulk");
 	case "swill": case "cistern": case "cisterns": case "feed": return("swill");
+	case "milk": return("milk");
 	case "items": case "item": case "owned": return("items");
 	case "runs": case "run": case "schedules": return("runs");
 	}
@@ -230,6 +232,27 @@ public class Reports {
 	if(!Double.isNaN(p.dot))
 	    f.append(String.format(Locale.ROOT, " at q%.1f", p.dot));
 	s.foot = f.toString();
+    }
+
+    /* Milk: litres in the Milk source at each reading; the line is the orders' setpoint. */
+    static Series milk(SchedData data) {
+	Series s = new Series();
+	s.name = "Milk"; s.pre = ""; s.suf = " l"; s.dec = 0; s.per = "since the last reading";
+	s.ptitle = "Milk in the Milk source";
+	s.keys.add(new Key(LINE, BLUE, "Litres in its barrels and cisterns"));
+	double min = num(data.settings.getProperty("milkmin", "0"));
+	if(!Double.isNaN(min) && (min > 0)) {
+	    s.ref = min;
+	    s.keys.add(new Key(REF, SteelLaf.TEXTDIM, "What orders need"));
+	}
+	for(String[] r : History.read(haven.bot.Milk.HIST)) {
+	    /* time, litres, containers, area, details */
+	    Pt p = new Pt(Long.parseLong(r[0]));
+	    p.v = History.d(r, 1);
+	    if(!Double.isNaN(p.v))
+		s.pts.add(p);
+	}
+	return(s);
     }
 
     /* Swill: the cisterns' litres after each reading, and what each feeding used. */
@@ -507,6 +530,13 @@ public class Reports {
 	    if(s[0].pts.isEmpty())
 		throw(new IllegalArgumentException("Swill: nothing recorded yet; feed and swill runs record the cisterns"));
 	    img = bigcard("Swill", "", Arrays.asList(s), from, to, span, null, null);
+	    break;
+	}
+	case "milk": {
+	    Series s = milk(data);
+	    if(s.pts.isEmpty())
+		throw(new IllegalArgumentException("Milk: nothing recorded yet; order runs and milk refills read the Milk source"));
+	    img = bigcard("Milk", "", Collections.singletonList(s), from, to, span, null, null);
 	    break;
 	}
 	case "items": {

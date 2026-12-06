@@ -204,7 +204,7 @@ Runs checks of client features on a test character and reports PASS, FAIL or SKI
 
 ## Drinking
 
-A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. With no milk left it refills at an area with the Milk source role. Levels are under Custom settings > Bots.
+A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. With no milk left it refills at an area with the Milk source role, from a barrel or a cistern of milk there (each refill also reads how much milk is left). Levels are under Custom settings > Bots.
 
 - It first stops what it is doing with a short step aside, then drinks, then the bot carries on.
 - Low stamina: it drinks until stamina is back to its level, even if energy is not full.
@@ -235,6 +235,8 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 - **Orders**: placed with "New order...", or `!order 50 any board` in Discord. Each shows how many are gathered and still to go.
 - **Order scripts**: which bot gathers an item, with its settings, account and character. The amount still needed goes in as `count=`, so the bot needs a count setting (Saw boards has one).
 - **Order windows**: when a character works on orders, e.g. daily 18:00-22:00 (a window may run past midnight). Its other schedules wait until the window ends; adding one inside it gives a warning.
+
+Milk: at the start of every order run the character reads the milk in the Milk source (barrels and cisterns). Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
 
 Order runs never put anything in Overflow: what its own area can't take stays carried and the run stops, leaving the rest of the order open (also `deposit overflow=no`).
 

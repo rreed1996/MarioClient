@@ -213,23 +213,38 @@ public class Needs {
 	ctx.log("Out of milk: getting more from %s", src.name);
 	int filled = 0;
 	try {
-	    Area tiles = ctx.arrive(src);
-	    List<Gob> barrels = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Barrels.BARRELS)).and(g -> ismilk(Barrels.contents(g))));
-	    Gob b = ctx.nearest(barrels);
-	    if(b == null) {
-		ctx.log("No barrel with milk in %s", src.name);
-	    } else if(!ctx.approach(b, 1.5 * MCache.tilesz.x)) {
-		ctx.log("Can't get to the milk barrel in %s", src.name);
-	    } else {
-		for(GItem v : vessels(ctx)) {
-		    ctx.check();
-		    if(fill(ctx, v, b))
-			filled++;
-		    if(!ismilk(Barrels.contents(b)))
-			break;	/* The barrel ran dry. */
-		}
-		ctx.log("Filled %d container(s) with milk", filled);
+	    /* Every barrel and cistern of milk there, read (also recorded for !milk and the setpoint). */
+	    List<Milk.Src> srcs = Milk.read(ctx);
+	    List<Gob> full = new ArrayList<>();
+	    if(srcs != null) {
+		for(Milk.Src s : srcs)
+		    if(s.l > 0.5) full.add(s.g);
 	    }
+	    for(GItem v : vessels(ctx)) {
+		ctx.check();
+		Gob b = ctx.nearest(full);
+		if(b == null)
+		    break;
+		if(!ctx.approach(b, 1.5 * MCache.tilesz.x)) {
+		    ctx.log("Can't get to the milk at %s", b.rc);
+		    full.remove(b);
+		    continue;
+		}
+		if(fill(ctx, v, b)) {
+		    filled++;
+		} else {
+		    full.remove(b);	/* Ran dry, or won't fill from it: the next one. */
+		    if(!full.isEmpty() && fill(ctx, v, ctx.nearest(full)))
+			filled++;
+		}
+	    }
+	    if((srcs != null) && srcs.isEmpty())
+		ctx.log("No barrel or cistern with milk in %s", src.name);
+	    else
+		ctx.log("Filled %d container(s) with milk", filled);
+	    /* What is left, for the order setpoint. */
+	    if(filled > 0)
+		Milk.read(ctx);
 	} catch(RuntimeException e) {
 	    if(e instanceof BotContext.Stopped)
 		throw(e);
@@ -242,7 +257,7 @@ public class Needs {
 	return(filled > 0);
     }
 
-    /* Fills container v from barrel b (player next to it) and puts it back where it was. */
+    /* Fills container v from barrel or cistern b (player next to it) and puts it back where it was. */
     private static boolean fill(BotContext ctx, GItem v, Gob b) {
 	Widget home = v.parent;
 	Coord slot = null;

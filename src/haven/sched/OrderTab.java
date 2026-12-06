@@ -144,6 +144,25 @@ public class OrderTab extends JPanel {
 	    });
 
 	JPanel top = section("Orders", ot, ob);
+	/* The milk the Milk source must hold for an order run to start (and go on after a refill). */
+	JPanel milk = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+	JTextField mf = new JTextField(data.settings.getProperty("milkmin", "0"), 6);
+	milk.add(new JLabel("Orders need at least"));
+	milk.add(mf);
+	milk.add(new JLabel("l of milk in the Milk source (0: no check)"));
+	milk.add(button("Save", () -> {
+		    try {
+			int v = Math.max(0, Integer.parseInt(mf.getText().trim()));
+			synchronized(data) {
+			    data.settings.setProperty("milkmin", Integer.toString(v));
+			    data.save();
+			}
+			mf.setText(Integer.toString(v));
+		    } catch(NumberFormatException ex) {
+			JOptionPane.showMessageDialog(this, "A whole number of litres, please.");
+		    }
+		}));
+	add(milk, BorderLayout.NORTH);
 	JPanel low = new JPanel(new GridLayout(1, 2, 8, 0));
 	low.add(section("Order scripts", mt, mb));
 	low.add(section("Order windows (other schedules for the character wait meanwhile)", wt, wb));
