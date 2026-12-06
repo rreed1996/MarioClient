@@ -13,18 +13,35 @@ import java.util.function.*;
 public class Animals {
     /* An animal is chased this long before it is skipped for the run. */
     static final long CHASE = 120000;
-    /* An animal is acted on from within this distance of its middle (2 tiles; more for the bigger kinds), with a clear line. */
-    static final double NEAR = 2 * MCache.tilesz.x;
-    /* Tiles of reach for the kinds bigger than a sheep. */
-    static final Map<String, Double> REACH = new HashMap<>();
-    static {
-	REACH.put("cattle", 3.0);
-	REACH.put("pig", 2.5);
+    /* Spots to act on an animal (or a cistern) from are up to this far from the edge of its footprint. */
+    static final double EDGE = MCache.tilesz.x;
+
+    /* Half the length and width of the footprint along its facing (box, shape, or half a tile). */
+    static double[] half(Gob g) {
+	double hx = 0, hy = 0;
+	Coord2d[] box = GobBox.creature(GobView.resname(g));
+	if(box != null) {
+	    for(Coord2d p : box) {
+		hx = Math.max(hx, Math.abs(p.x));
+		hy = Math.max(hy, Math.abs(p.y));
+	    }
+	} else {
+	    hx = hy = BotContext.radius(g);
+	}
+	double min = MCache.tilesz.x / 2;
+	return(new double[] {(hx > 0) ? hx : min, (hy > 0) ? hy : min});
     }
 
-    static double reachof(String kind) {
-	Double t = REACH.get(kind);
-	return((t == null) ? NEAR : t * MCache.tilesz.x);
+    /* The point dist beyond the edge of g's footprint, in direction ang from its middle (along its facing). */
+    static Coord2d offedge(Gob g, double ang, double dist) {
+	double[] h = half(g);
+	double cx = Math.cos(ang), cy = Math.sin(ang);
+	double tx = (cx == 0) ? Double.MAX_VALUE : h[0] / Math.abs(cx);
+	double ty = (cy == 0) ? Double.MAX_VALUE : h[1] / Math.abs(cy);
+	double t = Math.min(tx, ty);
+	double lx = cx * (t + dist), ly = cy * (t + dist);
+	double c = Math.cos(g.a), s = Math.sin(g.a);
+	return(g.rc.add(lx * c - ly * s, lx * s + ly * c));
     }
     /* How close the walk to a spot near an animal has to come. */
     static final double SPOTTOL = MCache.tilesz.x * 0.4;
@@ -299,17 +316,16 @@ public class Animals {
     static final double SPOTSAME = MCache.tilesz.x / 2;
 
     /*
-     * A free spot within reach of the animal (reachof) that the character fits on, not tried yet
-     * this approach; the nearest to the character first. Null if none.
+     * A free spot within EDGE of the footprint's edge that the character fits on, inside the pen
+     * (inside, if given), not tried yet this approach; the nearest to the character first. Null if none.
      */
-    static Coord2d spot(BotContext ctx, Gob g, List<Coord2d> tried, double reach) {
+    static Coord2d spot(BotContext ctx, Gob g, List<Coord2d> tried, Area inside) {
 	Coord2d me = ctx.mypos();
 	Coord2d best = null;
 	double bd = Double.MAX_VALUE;
-	for(double r : new double[] {reach / 2, reach * 3 / 4, reach}) {
+	for(double r : new double[] {EDGE * 0.4, EDGE * 0.7, EDGE}) {
 	    for(int i = 0; i < 16; i++) {
-		double a = i * Math.PI / 8;
-		Coord2d s = g.rc.add(Math.cos(a) * r, Math.sin(a) * r);
+		Coord2d s = offedge(g, i * Math.PI / 8, r);
 		boolean seen = false;
 		for(Coord2d t : tried) {
 		    if(t.dist(s) < SPOTSAME) {
@@ -317,7 +333,7 @@ public class Animals {
 			break;
 		    }
 		}
-		if(seen || !ctx.spotclear(s))
+		if(seen || ((inside != null) && !inside.contains(s.floor(MCache.tilesz))) || !ctx.spotclear(s))
 		    continue;
 		double d = (me == null) ? 0 : me.dist(s);
 		if(d < bd) {
@@ -330,11 +346,11 @@ public class Animals {
     }
 
     /*
-     * Gets the character standing within reach of the animal with nothing between them:
-     * walks to a free spot near it, and once stopped checks the line; blocked, another spot.
-     * False if the animal is gone or the time (end) is up.
+     * Gets the character standing still with nothing between it and the animal, at any distance.
+     * Otherwise it walks to a free spot within EDGE of its edge (inside the pen, if given) and, once
+     * stopped, checks the line again; blocked, another spot. False if gone or the time is up.
      */
-    static boolean near(BotContext ctx, long id, long end, List<Coord2d> tried, double reach) {
+    static boolean near(BotContext ctx, long id, long end, List<Coord2d> tried, Area inside) {
 	try(Timing.Span t = Timing.begin("walking up to objects")) {
 	    Set<Long> self = Collections.singleton(id);
 	    while(System.currentTimeMillis() < end) {
@@ -343,9 +359,10 @@ public class Animals {
 		if(g == null)
 		    return(false);
 		Coord2d me = ctx.mypos();
-		if((me != null) && !ctx.moving() && (me.dist(g.rc) <= reach) && ctx.clearline(g.rc, self))
+		/* Stopped, wherever the walk ended: a clear line to it is enough, the game walks the rest. */
+		if((me != null) && !ctx.moving() && ctx.clearline(g.rc, self))
 		    return(true);
-		Coord2d s = spot(ctx, g, tried, reach);
+		Coord2d s = spot(ctx, g, tried, inside);
 		if(s == null) {
 		    /* Every spot tried: the animals have moved since, so all may be worth a new try. */
 		    tried.clear();
@@ -372,7 +389,7 @@ public class Animals {
 	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
-	    if(!near(ctx, id, end, tried, reachof(h.kind)))
+	    if(!near(ctx, id, end, tried, h.pen.tiles(ctx.lc)))
 		return((byid(ctx, id) == null) ? GONE : TIMEOUT);
 	    Gob g = byid(ctx, id);
 	    if(g == null)
@@ -531,7 +548,7 @@ public class Animals {
      * (Lineage.assign), and also one of two animals sharing a name. Logs each
      * young one not in the birth log yet. Both come from the animal's Inspect window.
      */
-    /* Does the animal need a new name: its name isn't in the name database, or another living animal has it too? */
+    /* Does the animal need a new name: not in the name database, or another living animal has it too? */
     static boolean rename(Herd h, Herds.Animal a, Map<String, Integer> uses) {
 	if(!Lineage.known(h.kind, a.name))
 	    return(true);
@@ -742,7 +759,7 @@ public class Animals {
 		continue;
 	    }
 	    /* As for animals: a free spot near it with a clear line, as animals crowd round a cistern in a pen. */
-	    if(!near(ctx, c.id, System.currentTimeMillis() + CHASE, new ArrayList<>(), BotContext.radius(cg) + NEAR))
+	    if(!near(ctx, c.id, System.currentTimeMillis() + CHASE, new ArrayList<>(), null))
 		ctx.note("Couldn't get a clear line to the cistern at %s; right-clicking it so the game walks there", cg.rc);
 	    cg = byid(ctx, c.id);
 	    if(cg == null) {
@@ -904,7 +921,7 @@ public class Animals {
 	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
-	    if(!near(ctx, id, end, tried, reachof(h.kind))) {
+	    if(!near(ctx, id, end, tried, h.pen.tiles(ctx.lc))) {
 		if(byid(ctx, id) == null)
 		    return(false);
 		break;
