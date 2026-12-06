@@ -20,6 +20,8 @@ public class BotWindow extends Window {
 
     private final BotManager mgr;
     private final Label status, activity, zonelbl, placelbl, routelbl;
+    private Button clearrt;
+    private long clearask = 0;
     private final TextEntry job, name, sched;
     private final Button rec;
     private Widget schedrows;
@@ -94,6 +96,23 @@ public class BotWindow extends Window {
 	    }), 0, y);
 	routelbl = add(new Label(""), UI.scale(170), y + UI.scale(4));
 	y += UI.scale(30);
+	/* Two clicks within a few seconds: every recorded route and place is gone for all characters. */
+	clearrt = add(new Button(UI.scale(160), "Clear routes", () -> {
+		    long now = System.currentTimeMillis();
+		    if(now - clearask > 5000) {
+			clearask = now;
+			clearrt.change("Click again to clear");
+			return;
+		    }
+		    clearask = 0;
+		    if(mgr.recorder.running())
+			mgr.recorder.stop();
+		    int n = mgr.graph.nodes().size();
+		    mgr.graph.clearall();
+		    mgr.log(String.format("Routes cleared (%d waypoints and the saved places); record them again with Record routes", n));
+		    clearrt.change("Clear routes");
+	    }), 0, y);
+	y += UI.scale(30);
 
 	add(new Label("Schedule (every MIN job | daily HH:MM job):"), 0, y);
 	y += UI.scale(16);
@@ -160,6 +179,10 @@ public class BotWindow extends Window {
 	List<String> pl = mgr.graph.names();
 	placelbl.settext(trunc("Places: " + (pl.isEmpty() ? "none" : String.join(", ", pl)), 55));
 	rec.change(mgr.recorder.running() ? "Record routes: ON" : "Record routes: off");
+	if((clearask > 0) && (System.currentTimeMillis() - clearask > 5000)) {
+	    clearask = 0;
+	    clearrt.change("Clear routes");
+	}
 	routelbl.settext(String.format("%d waypoints, %d links", mgr.graph.nodes().size(), mgr.graph.edges().size()));
 	StringBuilder sig = new StringBuilder();
 	for(Scheduler.Entry e : mgr.scheduler.entries())

@@ -253,6 +253,22 @@ public class NavGraph {
 	save();
     }
 
+    /*
+     * Clears every route and place, for all characters: the shared file is
+     * emptied and the old per-character files are set aside (renamed .old) so
+     * they aren't merged in again at the next start.
+     */
+    public synchronized void clearall() {
+	try(java.nio.file.DirectoryStream<java.nio.file.Path> ds = java.nio.file.Files.newDirectoryStream(Store.dir(), "nav-*.txt")) {
+	    for(java.nio.file.Path p : ds) {
+		if(!p.getFileName().toString().equals(SHARED))
+		    java.nio.file.Files.move(p, p.resolveSibling(p.getFileName() + ".old"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+	    }
+	} catch(java.io.IOException e) {
+	}
+	clear();
+    }
+
     public synchronized void clear() {
 	nodes.clear();
 	edges.clear();
