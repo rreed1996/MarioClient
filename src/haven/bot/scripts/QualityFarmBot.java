@@ -3,6 +3,7 @@ package haven.bot.scripts;
 import haven.*;
 import haven.bot.*;
 import java.util.*;
+import static haven.bot.scripts.Farming.*;
 
 /*
  * farmq field=AREA seeds=AREA crop=NAME extras=store|leave stage=N
@@ -50,7 +51,7 @@ public class QualityFarmBot extends Bot {
     }
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
-	FarmBot.dropped.clear();
+	Farming.dropped.clear();
 	Areas.Area field = area(ctx, arg(args, "field", arg(args, "area", "")), "field");
 	String seedname = arg(args, "seeds", "");
 	Crops.Crop crop = Crops.find(arg(args, "crop", ""));
@@ -170,8 +171,8 @@ public class QualityFarmBot extends Bot {
 	    /* 6: what the harvest dropped on the ground, and the extras dropped during the run. */
 	    if(keepextras) {
 		if((crop.ground != null) && (crop.proc == null) && (harvested > 0))
-		    FarmBot.collect(ctx, field, crop);
-		FarmBot.pickextras(ctx, field, crop);
+		    Farming.collect(ctx, field, crop);
+		Farming.pickextras(ctx, field, crop);
 	    } else if(harvested > 0) {
 		ctx.log("Quality farm: leaving the rest of the harvest on the ground (extras=leave)");
 	    }
@@ -182,11 +183,6 @@ public class QualityFarmBot extends Bot {
 	    History.add(History.QUALITY, crop.title, field.name, History.num(pl.bestleft), (hq[2] > 0) ? History.num(hq[0]) : "",
 			(hq[2] > 0) ? History.num(hq[1]) : "", Integer.toString(harvested), History.num(pl.q), (pl.what == null) ? "" : pl.what);
 	}
-    }
-
-    /* Fully grown, or for multi-stage crops exactly at the set stage. */
-    static boolean ripe(Crops.Crop c, int pref, int stage) {
-	return((stage >= c.stage) || ((pref >= 0) && (stage == pref)));
     }
 
     static String summary(String crop, String field, int harvested, double[] hq, Planted pl) {
@@ -311,7 +307,7 @@ public class QualityFarmBot extends Bot {
 		    got.add(e.getKey());
 		}
 	    }
-	    got.addAll(FarmBot.process(ctx, crop, picked, noproc));
+	    got.addAll(Farming.process(ctx, crop, picked, noproc));
 	    String s = Crops.item(crop, true);
 	    if(s != null)
 		items.seed = s;
@@ -379,14 +375,14 @@ public class QualityFarmBot extends Bot {
 		seedy.add(nm);
 	}
 	other.removeAll(seedy);
-	FarmBot.dropextras(ctx, other);
+	Farming.dropextras(ctx, other);
 	if(seedy.isEmpty() || (Inv.units(ctx, seedy) == 0))
 	    return;
 	if(store) {
 	    ctx.note("Storing the rest of the harvest");
-	    FarmBot.store(ctx, seedy);
+	    Farming.store(ctx, seedy);
 	} else {
-	    FarmBot.dropall(ctx, seedy);
+	    Farming.dropall(ctx, seedy);
 	}
     }
 
@@ -470,7 +466,7 @@ public class QualityFarmBot extends Bot {
 	Area ft = ctx.arrive(field);
 	/* The storage is read every run, planting or
 	 * not, so the quality report gets a point from every run. */
-	boolean nofree = FarmBot.freelist(ctx, ft).isEmpty();
+	boolean nofree = Farming.freelist(ctx, ft).isEmpty();
 	if(nofree)
 	    ctx.log("Quality farm: no empty plowed tile in %s; nothing planted this run; reading %s for the quality report", field.name, seeds.name);
 	/* Look at every seed pile and every single produce item in the quality containers. */
@@ -586,7 +582,7 @@ public class QualityFarmBot extends Bot {
 
 	/* Plant the nearest empty tile with it. */
 	ft = ctx.arrive(field);
-	List<Coord> free = FarmBot.freelist(ctx, ft);
+	List<Coord> free = Farming.freelist(ctx, ft);
 	Coord2d me = ctx.mypos();
 	if(me != null)
 	    free.sort(Comparator.comparingDouble(t -> BotContext.tilecenter(t).dist(me)));
@@ -607,7 +603,7 @@ public class QualityFarmBot extends Bot {
 	    if(!ctx.selectarea(Area.sized(t, Coord.of(1, 1)), UI.MOD_SHIFT, 3000))
 		continue;
 	    final Area fa = ft;
-	    if(ctx.waitfor(() -> !FarmBot.freelist(ctx, fa).contains(t), 15000)) {
+	    if(ctx.waitfor(() -> !Farming.freelist(ctx, fa).contains(t), 15000)) {
 		ctx.waitquiet(500, 10000);
 		ctx.log("Quality farm: planted the tile at %s", t);
 		done = true;
