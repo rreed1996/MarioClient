@@ -198,6 +198,7 @@ Jobs, in the order `do=all` runs them:
 - milk: the ewes in milk (the roster's flag), each once. The Milking barrel is emptied and lifted, up to 4 ewes are milked, then it is poured into a cistern with room. Every cistern is read first; a full one is never poured into. When all are full, milking stops. The barrel goes back to its spot, emptied.
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
 - cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before and during each step it keeps a free 2x2 space: with none left it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
+- Reaching an animal: the bot walks to a free spot within 2 tiles of it. Once stopped, it checks that nothing stands between them (another spot if something does), then right-clicks and picks the option. Standing still for half a second without the step starting means another spot.
 - A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
 - Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay.
 

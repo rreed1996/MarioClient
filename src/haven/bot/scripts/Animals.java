@@ -13,6 +13,10 @@ import java.util.function.*;
 public class Animals {
     /* An animal is chased this long before it is skipped for the run. */
     static final long CHASE = 120000;
+    /* An animal is acted on from within this distance (2 tiles), with a clear line to it. */
+    static final double NEAR = 2 * MCache.tilesz.x;
+    /* How close the walk to a spot near an animal has to come. */
+    static final double SPOTTOL = MCache.tilesz.x * 0.4;
     /* Shearing stops at this many free squares to store; butchering when no 2x2 space is left. */
     static final int KEEPFREE = 1;
     /* Milkings per barrel trip: a sheep holds at most 25 l, a barrel 100 l. */
@@ -280,21 +284,86 @@ public class Animals {
 	}
     }
 
+    /* Spots tried this approach are this close to a new one at most before it counts as the same. */
+    static final double SPOTSAME = MCache.tilesz.x / 2;
+
     /*
-     * Right-clicks a moving animal and picks opt, until started() holds. It keeps after
-     * the same animal for up to 2 minutes, then gives up (TIMEOUT).
+     * A free spot within 2 tiles of the animal (NEAR) that the character fits on, not tried yet
+     * this approach; the nearest to the character first. Null if none.
+     */
+    static Coord2d spot(BotContext ctx, Gob g, List<Coord2d> tried) {
+	Coord2d me = ctx.mypos();
+	Coord2d best = null;
+	double bd = Double.MAX_VALUE;
+	for(double r : new double[] {NEAR / 2, NEAR * 3 / 4, NEAR}) {
+	    for(int i = 0; i < 16; i++) {
+		double a = i * Math.PI / 8;
+		Coord2d s = g.rc.add(Math.cos(a) * r, Math.sin(a) * r);
+		boolean seen = false;
+		for(Coord2d t : tried) {
+		    if(t.dist(s) < SPOTSAME) {
+			seen = true;
+			break;
+		    }
+		}
+		if(seen || !ctx.spotclear(s))
+		    continue;
+		double d = (me == null) ? 0 : me.dist(s);
+		if(d < bd) {
+		    best = s;
+		    bd = d;
+		}
+	    }
+	}
+	return(best);
+    }
+
+    /*
+     * Gets the character standing within 2 tiles of the animal with nothing between them:
+     * walks to a free spot near it, and once stopped checks the line; blocked, another spot.
+     * False if the animal is gone or the time (end) is up.
+     */
+    static boolean near(BotContext ctx, long id, long end, List<Coord2d> tried) {
+	try(Timing.Span t = Timing.begin("walking up to objects")) {
+	    Set<Long> self = Collections.singleton(id);
+	    while(System.currentTimeMillis() < end) {
+		ctx.check();
+		Gob g = byid(ctx, id);
+		if(g == null)
+		    return(false);
+		Coord2d me = ctx.mypos();
+		if((me != null) && !ctx.moving() && (me.dist(g.rc) <= NEAR) && ctx.clearline(g.rc, self))
+		    return(true);
+		Coord2d s = spot(ctx, g, tried);
+		if(s == null) {
+		    /* Every spot tried: the animals have moved since, so all may be worth a new try. */
+		    tried.clear();
+		    ctx.sleep(500);
+		    continue;
+		}
+		tried.add(s);
+		ctx.walker.walk(s, SPOTTOL, self, Math.min(15000, Math.max(1000, end - System.currentTimeMillis())));
+		ctx.waitfor(() -> !ctx.moving(), 3000);
+	    }
+	    return(false);
+	}
+    }
+
+    /*
+     * Right-clicks an animal and picks opt, until started() holds: first near(), then the click.
+     * The character standing still for 0.5 s (counted from 1 s after the choice, as the game
+     * starts a step up to about a second later) without the step starting means another spot.
+     * Up to 2 minutes for one animal (TIMEOUT).
      */
     static int act(BotContext ctx, long id, String opt, BooleanSupplier started, long wait) {
 	long end = System.currentTimeMillis() + CHASE;
 	int missing = 0;
+	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
+	    if(!near(ctx, id, end, tried))
+		return((byid(ctx, id) == null) ? GONE : TIMEOUT);
 	    Gob g = byid(ctx, id);
-	    if(g == null)
-		return(GONE);
-	    if(!ctx.reach(g))
-		ctx.note("Couldn't walk right up to the animal at %s; right-clicking it anyway", g.rc);
-	    g = byid(ctx, id);
 	    if(g == null)
 		return(GONE);
 	    ctx.rclick(g);
@@ -313,9 +382,23 @@ public class Animals {
 		return(NOOPTION);
 	    }
 	    ctx.choose(opt, 1000);
-	    if(ctx.waitfor(started, wait))
+	    long chose = System.currentTimeMillis(), still = -1;
+	    while(System.currentTimeMillis() < Math.min(end, chose + wait)) {
+		ctx.check();
+		if(started.getAsBoolean())
+		    return(STARTED);
+		long now = System.currentTimeMillis();
+		if(ctx.moving() || (now - chose < 1000))
+		    still = -1;
+		else if(still < 0)
+		    still = now;
+		else if(now - still >= 500)
+		    break;
+		ctx.sleep(100);
+	    }
+	    if(started.getAsBoolean())
 		return(STARTED);
-	    ctx.note("\"%s\" on the animal at %s didn't start; trying again", opt, g.rc);
+	    ctx.note("\"%s\" on the animal at %s didn't start; another spot", opt, g.rc);
 	}
 	return(TIMEOUT);
     }
@@ -801,14 +884,15 @@ public class Animals {
     static boolean milkone(BotContext ctx, Herd h, Gob barrel, long id) {
 	String sound = GameFacts.s("sfx.liquid");
 	long end = System.currentTimeMillis() + CHASE;
+	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
+	    if(!near(ctx, id, end, tried)) {
+		if(byid(ctx, id) == null)
+		    return(false);
+		break;
+	    }
 	    Gob g = byid(ctx, id);
-	    if(g == null)
-		return(false);
-	    if(!ctx.reach(g))
-		ctx.note("Couldn't walk right up to the animal at %s; right-clicking it anyway", g.rc);
-	    g = byid(ctx, id);
 	    if(g == null)
 		return(false);
 	    long t = System.currentTimeMillis();
