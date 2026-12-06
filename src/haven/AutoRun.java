@@ -33,6 +33,22 @@ public class AutoRun {
     public static volatile int made = -1;
     /* The order an order run works on (mario.order), "" otherwise. */
     public static final String order = Utils.getprop("mario.order", "");
+
+    /* Files the Scheduler reads order runs' progress from: order-progress-ORDER.txt, "ORDER<TAB>stored so far". */
+    public static final String PROGRESS = "order-progress-";
+
+    /* What the run has gathered and stored so far; order runs also tell the Scheduler at once. */
+    public static void setmade(int n) {
+	made = n;
+	if(order.isEmpty())
+	    return;
+	try {
+	    Path f = Store.dir().resolve(PROGRESS + order + ".txt"), tmp = Store.dir().resolve(PROGRESS + order + ".tmp");
+	    Files.write(tmp, (order + "\t" + n + "\n").getBytes("UTF-8"));
+	    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+	} catch(IOException e) {
+	}
+    }
     private static volatile boolean ingame = false, picked = false, done = false;
     private static volatile GameUI gui = null;
 

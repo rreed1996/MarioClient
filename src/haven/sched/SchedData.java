@@ -60,6 +60,12 @@ public class SchedData {
 	/* The window (its key) in which a run came up short: not tried again in it. */
 	public String shortwin = "";
 	public int left() {return(Math.max(0, amount - got));}
+	/* Stored so far by the run going on now (from its progress file), -1 when none; not saved. */
+	public volatile int running = -1;
+	/* "35 (+14 this run)" or "35". */
+	public String gotext() {return(got + ((running > 0) ? (" (+" + running + " this run)") : ""));}
+	/* Still to go, counting what the run going on has stored. */
+	public int togo() {return(Math.max(0, left() - Math.max(0, running)));}
     }
 
     /* An order script: the bot job that gathers an item, and who runs it. */

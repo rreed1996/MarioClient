@@ -34,8 +34,8 @@ public class OrderTab extends JPanel {
 		case 0: return(Integer.toString(o.id));
 		case 1: return(o.label);
 		case 2: return(Integer.toString(o.amount));
-		case 3: return(Integer.toString(o.got));
-		case 4: return(Integer.toString(o.left()));
+		case 3: return(o.gotext());
+		case 4: return(Integer.toString(o.togo()));
 		case 5: return(o.status.equals("open") ? ((data.makerfor(o.item) == null) ? "open: no order script for it" :
 							   o.shortwin.isEmpty() ? "open" : "open: short, waits for the next window") : o.status);
 		default: return(DF.format(new Date(o.placed)));

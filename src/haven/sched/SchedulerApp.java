@@ -187,6 +187,7 @@ public class SchedulerApp extends JFrame {
 		if(hub.updating())
 		    continue;
 		ordersdue();
+		orderprogress();
 		long now = System.currentTimeMillis();
 		List<SchedData.Schedule> due = new ArrayList<>();
 		Map<SchedData.Schedule, Long> at = new HashMap<>();
@@ -346,6 +347,11 @@ public class SchedulerApp extends JFrame {
     /* A one-time run of order o by its script m, ending by until (0: the usual limit). Added to the schedules. */
     SchedData.Schedule orderrun(SchedData.Order o, SchedData.Maker m, long until) {
 	long now = System.currentTimeMillis();
+	/* A progress file left from an earlier run would show as this one's. */
+	try {
+	    java.nio.file.Files.deleteIfExists(progressfile(o.id));
+	} catch(java.io.IOException e) {
+	}
 	SchedData.Schedule s = new SchedData.Schedule();
 	s.id = data.newid();
 	s.account = m.account;
@@ -399,6 +405,36 @@ public class SchedulerApp extends JFrame {
 	}
     }
 
+    private static java.nio.file.Path progressfile(int order) {
+	return(haven.bot.Store.dir().resolve(haven.AutoRun.PROGRESS + order + ".txt"));
+    }
+
+    /* Order runs going on: what each has stored so far, from the file the client writes after each storing. */
+    private void orderprogress() {
+	boolean changed = false;
+	synchronized(data) {
+	    for(SchedData.Order o : data.orders) {
+		int now = -1;
+		for(SchedData.Schedule r : runs.values()) {
+		    if(r.tag.startsWith("order:" + o.id + ":")) {
+			try {
+			    String ln = new String(java.nio.file.Files.readAllBytes(progressfile(o.id)), "UTF-8").trim();
+			    now = Integer.parseInt(ln.split("\t")[1].trim());
+			} catch(Exception e) {
+			    now = 0;
+			}
+		    }
+		}
+		if(now != o.running) {
+		    o.running = now;
+		    changed = true;
+		}
+	    }
+	}
+	if(changed)
+	    SwingUtilities.invokeLater(this::refresh);
+    }
+
     /* After an order run: what it gathered goes on the order. */
     private void orderended(SchedData.Schedule s, Launcher.Result r) {
 	String[] t = s.tag.split(":", 3);
@@ -413,6 +449,14 @@ public class SchedulerApp extends JFrame {
 	    SchedData.Order o = data.order(id);
 	    if(o == null)
 		return;
+	    o.running = -1;
+	    try {
+		/* No count in the result (the game was ended or crashed): what its last storing said. */
+		if((r.made < 0) && java.nio.file.Files.exists(progressfile(id)))
+		    r.made = Integer.parseInt(new String(java.nio.file.Files.readAllBytes(progressfile(id)), "UTF-8").trim().split("\t")[1].trim());
+		java.nio.file.Files.deleteIfExists(progressfile(id));
+	    } catch(Exception e) {
+	    }
 	    int asked = o.left();
 	    int made = Math.max(0, r.made);
 	    o.got += made;

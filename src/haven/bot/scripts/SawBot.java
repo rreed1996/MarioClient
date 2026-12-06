@@ -40,6 +40,8 @@ public class SawBot extends Bot {
 	/* Order runs plan by the room left in the board storage, read at the start and after each storing. */
 	boolean order = !AutoRun.order.isEmpty();
 	long sroom = Long.MIN_VALUE;
+	/* The logs left in the Logs area as last seen there, for the end-of-run line. */
+	String logsleft = null;
 	while(made < want) {
 	    ctx.check();
 	    if((AutoRun.until > 0) && (AutoRun.until - System.currentTimeMillis() < cycle + 60000L)) {
@@ -53,7 +55,7 @@ public class SawBot extends Bot {
 	    int room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
 	    if((room <= 0) || ((sleft <= 0) && (carried(ctx) > 0))) {
 		store(ctx);
-		AutoRun.made = made;
+		AutoRun.setmade(made);
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
 		cyclestart = System.currentTimeMillis();
 		if(order) {
@@ -83,6 +85,7 @@ public class SawBot extends Bot {
 	    if(log == null)
 		log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood)).and(g -> !skip.contains(g.id))));
 	    current = (log == null) ? 0 : log.id;
+	    logsleft = logcount(ctx, tiles, wood);
 	    if(log == null) {
 		why = "no more " + (wood.isEmpty() ? "" : (wood + " ")) + "logs in " + la.name;
 		break;
@@ -104,6 +107,7 @@ public class SawBot extends Bot {
 		continue;
 	    }
 	    int got = sawn(ctx, log, before, trip);
+	    logsleft = logcount(ctx, tiles, wood);
 	    if(got <= 0) {
 		if(++fails >= 3) {
 		    why = "nothing came from the " + short_(GobView.resname(log)) + " at " + log.rc + " 3 times";
@@ -128,14 +132,14 @@ public class SawBot extends Bot {
 	    ctx.log("Boards: %d from the %s (%d of %d)", got, short_(GobView.resname(log)), made, want);
 	    if((made < want) && (ctx.fitcount(ctx.maininv(), BOARD) - 1 <= 0)) {
 		store(ctx);
-		AutoRun.made = made;
+		AutoRun.setmade(made);
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
 		cyclestart = System.currentTimeMillis();
 		sroom = Long.MIN_VALUE;	/* read again: the piles just took them */
 	    }
 	}
 	store(ctx);
-	AutoRun.made = made;
+	AutoRun.setmade(made);
 	if(windowend)
 	    ctx.log("Boards: stopping for the end of the order window (a trip and storing take about %d min)", cycle / 60000);
 	List<String> l = new ArrayList<>();
@@ -143,9 +147,10 @@ public class SawBot extends Bot {
 	    l.add(e.getValue() + " " + e.getKey());
 	String qs = (qlo <= qhi) ? String.format(", q%.1f-q%.1f", qlo, qhi) : "";
 	String line = String.format("Boards: sawed and stored %d of %d (%s%s)", made, want, l.isEmpty() ? "none" : String.join(", ", l), qs);
+	String logs = (logsleft == null) ? "" : ("; logs left in " + la.name + ": " + logsleft);
 	String tail = (why != null) ? ("; stopped: " + why) : windowend ? "; stopped for the end of the order window" : "";
-	ctx.log("%s%s", line, tail);
-	Notify.info("%s%s", line, tail);
+	ctx.log("%s%s", line, tail + logs);
+	Notify.info("%s%s", line, tail + logs);
 	if((made < want) && (why != null))
 	    throw(new IllegalStateException("Sawed " + made + " of " + want + " boards: " + why));
     }
@@ -363,6 +368,24 @@ public class SawBot extends Bot {
 	    n++;
 	}
 	return(n);
+    }
+
+    /* "6 (4 pine, 2 larch)": the logs of the wood asked for lying in the area, by wood. */
+    static String logcount(BotContext ctx, Area tiles, String wood) {
+	Map<String, Integer> by = new TreeMap<>();
+	int n = 0;
+	String end = GameFacts.s("item.logend");
+	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood)))) {
+	    String sh = short_(GobView.resname(g));
+	    by.merge(sh.substring(0, sh.length() - end.length()), 1, Integer::sum);
+	    n++;
+	}
+	if(n == 0)
+	    return("0");
+	List<String> l = new ArrayList<>();
+	for(Map.Entry<String, Integer> e : by.entrySet())
+	    l.add(e.getValue() + " " + e.getKey());
+	return(n + " (" + String.join(", ", l) + ")");
     }
 
     /* Boards in the main inventory. */

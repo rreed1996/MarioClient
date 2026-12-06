@@ -164,7 +164,8 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 - Boards of different woods share a pile: when every board carried is to be stored, one Shift click puts them all in.
 - A log is sawn until it is gone; only then does it move to the nearest next log.
 - In an order run it never saws more than the board storage takes: per Storage area listing boards, the free space in its piles plus new piles up to its most stockpiles and only as many as fit on its free ground, and no more than its Limit (whichever is less), one less for lag. The piles are read at the start and after each storing; when full it stops ("the board storage is full") and the order waits for the next window. Areas without either setting don't cap it.
-- Stops at `count`, or when the logs run out; a summary goes to #information.
+- Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("logs left in LogArea: 6 (4 pine, 2 larch)").
+- Order runs report what they have stored after each storing trip: the Orders tab and `!orders` show "35 (+14 this run)" while it runs.
 
 ### feed
 

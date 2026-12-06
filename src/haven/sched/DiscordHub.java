@@ -152,7 +152,7 @@ public class DiscordHub {
 		if(!o.status.equals("open"))
 		    continue;
 		SchedData.Maker m = data.makerfor(o.item);
-		b.append(String.format("#%d %d %s: %d gathered, %d to go%s\n", o.id, o.amount, o.label, o.got, o.left(),
+		b.append(String.format("#%d %d %s: %s gathered, %d to go%s\n", o.id, o.amount, o.label, o.gotext(), o.togo(),
 				       (m == null) ? " (no order script)" : !o.shortwin.isEmpty() ? " (short; next window)" : (" (" + m.chr + ")")));
 	    }
 	    List<SchedData.Order> fin = new ArrayList<>();
