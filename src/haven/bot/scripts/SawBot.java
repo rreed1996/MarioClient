@@ -32,6 +32,7 @@ public class SawBot extends Bot {
 	double qlo = Double.MAX_VALUE, qhi = -Double.MAX_VALUE;
 	int made = 0;
 	Set<Long> skip = new HashSet<>();
+	int fails = 0;
 	String why = null;
 	while(made < want) {
 	    ctx.check();
@@ -64,17 +65,29 @@ public class SawBot extends Bot {
 	    Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
 	    before.addAll(ctx.items(ctx.maininv()));
 	    ctx.note("Sawing the %s at %s (up to %d boards)", short_(GobView.resname(log)), log.rc, trip);
+	    /* Every log has "Make boards": a missing option or no boards is a hiccup
+	     * (menu too slow, sawing interrupted), so the same log is tried again;
+	     * three times in a row and the run stops. */
 	    if(!ctx.interact(log, GameFacts.s("menu.makeboards"))) {
-		ctx.log("Boards: the %s at %s has no \"%s\" option; skipped", short_(GobView.resname(log)), log.rc, GameFacts.s("menu.makeboards"));
-		skip.add(log.id);
+		ctx.reset();
+		if(++fails >= 3) {
+		    why = "the " + short_(GobView.resname(log)) + " at " + log.rc + " gave no \"" + GameFacts.s("menu.makeboards") + "\" option 3 times";
+		    break;
+		}
+		ctx.log("Boards: no \"%s\" option on the %s yet; trying again", GameFacts.s("menu.makeboards"), short_(GobView.resname(log)));
+		ctx.sleep(1000);
 		continue;
 	    }
 	    int got = sawn(ctx, log, before, trip);
 	    if(got <= 0) {
-		ctx.log("Boards: nothing came from the %s at %s; skipped", short_(GobView.resname(log)), log.rc);
-		skip.add(log.id);
+		if(++fails >= 3) {
+		    why = "nothing came from the " + short_(GobView.resname(log)) + " at " + log.rc + " 3 times";
+		    break;
+		}
+		ctx.log("Boards: nothing came from the %s; trying again", short_(GobView.resname(log)));
 		continue;
 	    }
+	    fails = 0;
 	    for(WItem w : ctx.items(ctx.maininv())) {
 		String nm = BotContext.itemname(w);
 		if(before.contains(w) || !isboard(nm))
