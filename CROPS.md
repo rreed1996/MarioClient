@@ -38,6 +38,8 @@ The developers do not publish how most mechanics work. What is written here abou
 
 The quality farm bot (`farmq field= seeds= crop= extras=store|leave stage=`) is meant to run from the Scheduler, at the interval set there (see above for how long to wait between plantings):
 1. Go to the quality field and harvest every ripe plant (multi-stage crops: also plants at exactly `stage=`; a fully grown plant is always harvested, so the cycle can't stall).
+   - Before each harvest the character walks to the center of the nearest tile beside the plant's tile, in its row or column (never a diagonal one), and waits to stand still there.
+   - It gets 5 tries to stop within a quarter tile of that center. A side tile with no way to it: the next nearest. If none works, the plant is harvested from wherever the character is.
 2. Lettuce, watermelon, pumpkin: pick up each head / melon / pumpkin and Split or Slice it for its seeds.
 3. Store everything replantable in the quality seed area's containers, one pile per square, never merged.
 4. Plant **one** empty tile with the best there is: the best seed pile of at least 5 (a best pile under 5 is merged onto the next-best one with room, 50 at most), or the best single produce item, looked for inside stacks too. For carrots, turnips and leeks, whichever of the two is better, seeds on a tie. The rest goes back.

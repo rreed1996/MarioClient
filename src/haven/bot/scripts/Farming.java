@@ -27,14 +27,21 @@ public class Farming {
      * idle for 2 s with the plant still there) ends the wait early.
      */
     public static Harvested harvest(BotContext ctx, Gob p, BooleanSupplier stop) {
+	return(harvest(ctx, p, stop, false));
+    }
+
+    /* side: first stand on a tile beside the plant's tile, in its row or column (sidetile). */
+    public static Harvested harvest(BotContext ctx, Gob p, BooleanSupplier stop, boolean side) {
     	try(Timing.Span t = Timing.begin("harvesting")) {
-    	    return(harvest0(ctx, p, stop));
+    	    return(harvest0(ctx, p, stop, side));
     	}
     }
 
-    private static Harvested harvest0(BotContext ctx, Gob p, BooleanSupplier stop) {
+    private static Harvested harvest0(BotContext ctx, Gob p, BooleanSupplier stop, boolean side) {
 	Harvested ret = new Harvested();
 	Map<String, Integer> before = Inv.unitsbyname(ctx);
+	if(side)
+	    sidetile(ctx, p);
 	if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
 	    return(ret);
 	ctx.rclick(p);
@@ -78,6 +85,59 @@ public class Farming {
 		ret.gained.add(e.getKey());
 	}
 	return(ret);
+    }
+
+    /* Tries per side tile, and how close to its center counts as there. */
+    public static final int SIDETRIES = 5;
+    public static final double SIDENEAR = MCache.tilesz.x / 4;
+
+    /*
+     * Walks to the center of the nearest of the 4 tiles beside p's tile (not the diagonal ones).
+     * A tile with no path: the next nearest. False if none worked; the caller then approaches as usual.
+     */
+    public static boolean sidetile(BotContext ctx, Gob p) {
+    	try(Timing.Span t = Timing.begin("walking to a side tile")) {
+	    Coord pt = BotContext.tileof(p.rc);
+	    List<Coord2d> sides = new ArrayList<>();
+	    for(Coord d : Coord.uecw)
+		sides.add(BotContext.tilecenter(pt.add(d)));
+	    Coord2d me0 = ctx.mypos();
+	    if(me0 == null)
+		return(false);
+	    sides.sort(Comparator.comparingDouble(me0::dist));
+	    tiles: for(Coord2d c : sides) {
+		if(!haspath(ctx, c))
+		    continue;
+		for(int i = 0; i < SIDETRIES; i++) {
+		    ctx.check();
+		    boolean ok = ctx.walk(c, SIDENEAR);
+		    /* Judge the spot only once the character has come to rest. */
+		    ctx.waitfor(() -> !ctx.moving(), 5000);
+		    ctx.sleep(150);
+		    Coord2d me = ctx.mypos();
+		    if((me != null) && (me.dist(c) <= SIDENEAR))
+			return(true);
+		    if(!ok && !haspath(ctx, c))
+			continue tiles;
+		}
+		ctx.note("Side tile at %s not reached in %d tries; approaching the plant as usual", c, SIDETRIES);
+		return(false);
+	    }
+	    ctx.note("No side tile of the plant at %s can be reached; approaching it as usual", p.rc);
+	    return(false);
+	}
+    }
+
+    private static boolean haspath(BotContext ctx, Coord2d c) {
+	Coord2d me = ctx.mypos();
+	if(me == null)
+	    return(false);
+	try {
+	    Pathfinder.Result r = ctx.pf.find(me, c, SIDENEAR, Collections.emptySet(), ctx.pf.clearance);
+	    return((r != null) && !r.partial);
+	} catch(Loading l) {
+	    return(false);
+	}
     }
 
     /*

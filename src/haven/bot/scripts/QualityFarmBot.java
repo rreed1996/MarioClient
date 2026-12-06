@@ -118,7 +118,7 @@ public class QualityFarmBot extends Bot {
 	    }
 	    Gob p = ctx.nearest(ripe);
 	    ctx.note("Harvesting %s for quality (%d ripe)", crop.title, ripe.size());
-	    Farming.Harvested hv = Farming.harvest(ctx, p, null);
+	    Farming.Harvested hv = Farming.harvest(ctx, p, null, true);
 	    if(!hv.started) {
 		skip.add(p.id);
 		continue;
