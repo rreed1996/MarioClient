@@ -611,14 +611,17 @@ public class Animals {
 	    ctx.rclick(g);
 	    if(!had && ctx.waitfor(() -> Barrels.filled(barrel), 4000))
 		return(true);
-	    ctx.waitidle(5000);
+	    /* Let the walk to it start and end before judging. */
+	    ctx.waitfor(ctx::busy, 1000);
+	    ctx.waitidle(8000);
 	    Gob x = byid(ctx, id);
 	    Coord2d me = ctx.mypos();
 	    if((x == null) || (me == null))
 		return(false);
 	    /* Next to it: it gave what it had (with milk already in the barrel this can't be told). */
-	    if(me.dist(x.rc) <= BotContext.radius(x) + 1.5 * MCache.tilesz.x)
+	    if(me.dist(x.rc) <= BotContext.radius(x) + 2.5 * MCache.tilesz.x)
 		return(had);
+	    ctx.sleep(1000);
 	}
 	skipped(ctx, h, "milking", byid(ctx, id));
 	return(false);

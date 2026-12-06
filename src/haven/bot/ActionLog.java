@@ -23,6 +23,7 @@ public class ActionLog {
 	last = null;
 	hgfrom = -1;
 	msgat = (m.gui != null) ? m.gui.lastmsgat : 0;
+	soundat = System.currentTimeMillis();
 	ground = null;
 	hand = null;
     }
@@ -42,7 +43,7 @@ public class ActionLog {
 
     /* The hourglass: when it shows after the last action sent, each time it starts over, and how long it ran. */
     private static double sentat = 0, hgfrom = -1, hglast = 0;
-    private static long msgat = 0;
+    private static long msgat = 0, soundat = Long.MAX_VALUE;
     private static int hgrounds = 0;
 
     private static void hourglass(GameUI gui) {
@@ -234,6 +235,14 @@ public class ActionLog {
 	}
 	last = now;
 	hourglass(gui);
+	/* Sounds played on objects since the last look (milking, pouring...). */
+	long snow = System.currentTimeMillis();
+	for(Sounds.Heard s : Sounds.since(soundat)) {
+	    Gob g = (s.gob < 0) ? null : gui.ui.sess.glob.oc.getgob(s.gob);
+	    String on = (g == null) ? "" : (" on " + Inv.shortname(GobView.resname(g)) + " (" + GobView.resname(g) + ")");
+	    out("Sound: " + s.res + on);
+	}
+	soundat = snow;
 	/* The game's own messages (refusals, "you have no..."). */
 	long ma = gui.lastmsgat;
 	if((ma != msgat) && (gui.lastmsgtext != null)) {

@@ -68,6 +68,7 @@ public class AudioSprite {
 
 	public ClipSprite(Owner owner, Resource res, Audio.Clip clip) {
 	    super(owner, res);
+	    haven.bot.Sounds.played(res, owner);	/* MarioClient: sounds for bots and the recorder */
 	    this.clip = new ActAudio.PosClip(new Audio.Monitor(clip.stream()) {
 		    protected void eof() {
 			super.eof();
