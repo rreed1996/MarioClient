@@ -408,6 +408,9 @@ public class Stockpiles {
 	final String fg = grp;
 	IntSupplier count = (fg != null) ? () -> countgroup(fg) : () -> countkind(kn);
 	int before = count.getAsInt();
+	/* For the log: stones, seeds... in stacks count one by one. */
+	java.util.function.Predicate<WItem> umatch = w2 -> { String nm2 = BotContext.itemname(w2); return((fg != null) ? Areas.matchpat(fg, nm2) : kn.equals(nm2)); };
+	int ubefore = unitsof(umatch);
 	/* Only when every copy of that kind is to go in (the shortcut takes
 	 * them all, e.g. also copies below a dump cut-off). */
 	int want = 0;
@@ -445,7 +448,7 @@ public class Stockpiles {
 	    return(false);
 	FullLooks.learnpart(prn, pmk);
 	FullLooks.learnpile(kn, prn);
-	ctx.log("Stockpiles: put %d %s in the pile at %s (%s)", before - after, (fg != null) ? Areas.grouplabel(fg) : shortname(kn), p.rc,
+	ctx.log("Stockpiles: put %d %s in the pile at %s (%s)", ubefore - unitsof(umatch), (fg != null) ? Areas.grouplabel(fg) : shortname(kn), p.rc,
 		(fg != null) ? "Shift, every kind" : "Shift+Ctrl");
 	if(FullLooks.calibrated(prn)) {
 	    if(after > 0) {
@@ -540,6 +543,14 @@ public class Stockpiles {
 	    if(kn.equals(BotContext.itemname(w)))
 		n++;
 	}
+	return(n);
+    }
+
+    /* Units (stack contents counted) of matching items in the main inventory, for the log. */
+    private int unitsof(java.util.function.Predicate<WItem> what) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(what.test(w)) n += Math.max(1, BotContext.units(w));
 	return(n);
     }
 
@@ -760,6 +771,8 @@ public class Stockpiles {
 	}
 	String kn = BotContext.itemname(w);
 	int before = (kn == null) ? 0 : countkind(kn);
+	/* The held stack goes in too: count it with the rest. */
+	int ubefore = ((kn == null) ? 0 : unitsof(w2 -> kn.equals(BotContext.itemname(w2)))) + ((ctx.gui.vhand != null) ? Math.max(1, BotContext.units(ctx.gui.vhand)) : 0);
 	/*
 	 * An uncalibrated pile kind is placed with just the held item and opened
 	 * to record that look; the next fill records the full look at x/x.
@@ -798,7 +811,7 @@ public class Stockpiles {
 	     * already full), and taught the bot a wrong "has room" look. */
 	    settlekind(kn);
 	    int left = countkind(kn);
-	    ctx.log("Stockpiles: the new pile at %s took %d %s", spot, before - left, shortname(kn));
+	    ctx.log("Stockpiles: the new pile at %s took %d %s", spot, ubefore - unitsof(w2 -> kn.equals(BotContext.itemname(w2))), shortname(kn));
 	    if(!quality && (left > 0)) {
 		/* Some of that kind stayed behind: it filled up. Don't walk back
 		 * to check it this run (its look is only recorded as full when
