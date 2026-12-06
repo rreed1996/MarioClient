@@ -117,25 +117,13 @@ public class QualityFarmBot extends Bot {
 	    }
 	    Gob p = ctx.nearest(ripe);
 	    ctx.note("Harvesting %s for quality (%d ripe)", crop.title, ripe.size());
-	    Map<String, Integer> before = Inv.unitsbyname(ctx);
-	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
+	    Farming.Harvested hv = Farming.harvest(ctx, p, null);
+	    if(!hv.started) {
 		skip.add(p.id);
 		continue;
 	    }
-	    ctx.rclick(p);
-	    if(!ctx.choose(GameFacts.s("menu.harvest"), 2500)) {
-		skip.add(p.id);
-		continue;
-	    }
-	    long id = p.id;
-	    ctx.waitfor(() -> ctx.gobs(g -> g.id == id).isEmpty(), 15000);
-	    ctx.sleep(300);
-	    ctx.waitquiet(500, 15000);
 	    harvested++;
-	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
-		String k = e.getKey();
-		if(e.getValue() <= before.getOrDefault(k, 0))
-		    continue;
+	    for(String k : hv.gained) {
 		got.add(k);
 		/* Every onion can give a "crying" one; never planted or kept with the quality ones. */
 		if(k.contains(crying))

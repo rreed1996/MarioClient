@@ -139,79 +139,37 @@ public class FarmBot extends Bot {
 	    }
 	    Gob p = ctx.nearest(ripe);
 	    ctx.note("Harvesting %s (%d ripe left)", crop.title, ripe.size());
-	    Map<String, Integer> before = Inv.unitsbyname(ctx);
-	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
+	    Farming.Harvested hv = Farming.harvest(ctx, p, () -> full(ctx, got));
+	    if(!hv.started) {
 		skip.add(p.id);
 		continue;
-	    }
-	    ctx.rclick(p);
-	    if(!ctx.choose(GameFacts.s("menu.harvest"), 2500)) {
-		skip.add(p.id);
-		continue;
-	    }
-	    long id = p.id;
-	    /*
-	     * Wait for the plant to go. If the character has stood idle for 2 s with
-	     * the plant still there, the Harvest was ignored: try again next round.
-	     */
-	    {
-		long t0 = System.currentTimeMillis(), idle = t0;
-		while(System.currentTimeMillis() - t0 < 15000) {
-		    if(ctx.gobs(g -> g.id == id).isEmpty())
-			break;
-		    ctx.sleep(150);
-		    long now = System.currentTimeMillis();
-		    if(ctx.busy())
-			idle = now;
-		    else if((now - idle >= 2000) && (now - t0 >= 2000))
-			break;
-		}
-	    }
-	    /*
-	     * The game continues to neighbouring ripe plants by itself. Let it, but
-	     * stop when room runs short.
-	     */
-	    long since = System.currentTimeMillis(), end = since + (10 * 60 * 1000);
-	    while(System.currentTimeMillis() < end) {
-		ctx.sleep(200);
-		if(full(ctx, got)) {
-		    if(ctx.busy())
-			ctx.stopaction();
-		    break;
-		}
-		if(ctx.busy())
-		    since = System.currentTimeMillis();
-		else if(System.currentTimeMillis() - since >= 500)	/* 1.5 s was far too long a wait */
-		    break;
 	    }
 	    /* What came into the inventory is the harvest; a harvest always
 	     * sets the remembered item of its kind (seeds if "seed" is in the
 	     * name), so a guessed item can't stay wrong. */
-	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
-		if(e.getValue() <= before.getOrDefault(e.getKey(), 0))
-		    continue;
-		got.add(e.getKey());
+	    for(String k : hv.gained) {
+		got.add(k);
 		/* Any onion can come out "crying"; never learned as the
 		 * crop's item (it could be the first one a harvest gives), never
 		 * replanted. */
-		if(e.getKey().contains(crying))
+		if(k.contains(crying))
 		    continue;
-		boolean seed = multi ? e.getKey().contains("seed") : seedmain;
+		boolean seed = multi ? k.contains("seed") : seedmain;
 		/* Seed crops: only the seeds are what is replanted. A radish
 		 * harvest also gives radishes; those are stored, or
 		 * dropped with extras=leave. */
-		if(seedmain && !e.getKey().contains("seed"))
+		if(seedmain && !k.contains("seed"))
 		    continue;
 		if(!confirmed.contains(seed)) {
 		    confirmed.add(seed);
 		    String was = items.get(seed);
-		    if(!e.getKey().equals(was)) {
+		    if(!k.equals(was)) {
 			if(was == null)
-			    ctx.log("Farm: %s gives %s (remembered)", crop.title, e.getKey());
+			    ctx.log("Farm: %s gives %s (remembered)", crop.title, k);
 			else
-			    ctx.log("Farm: %s gives %s, not %s as remembered; remembering %s now", crop.title, e.getKey(), was, e.getKey());
-			items.put(seed, e.getKey());
-			Crops.learnitem(crop, seed, e.getKey());
+			    ctx.log("Farm: %s gives %s, not %s as remembered; remembering %s now", crop.title, k, was, k);
+			items.put(seed, k);
+			Crops.learnitem(crop, seed, k);
 		    }
 		}
 	    }
