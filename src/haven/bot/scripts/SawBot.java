@@ -198,7 +198,7 @@ public class SawBot extends Bot {
 		ctx.log("Boards: can't reach %s to see how much room is left: %s", a.name, ex.getMessage());
 		continue;
 	    }
-	    List<ManageBot.Pile> ps = ManageBot.readpiles(ctx, tiles, SawBot::isboard);
+	    List<ManageBot.Pile> ps = boardpiles(ctx, tiles);
 	    int held = 0, free = 0, cap = 0;
 	    for(ManageBot.Pile p : ps) {
 		held += p.count;
@@ -261,6 +261,36 @@ public class SawBot extends Bot {
 	/* A board still on its way when the sawing stopped. */
 	ctx.sleep(1500);
 	return(newboards(ctx, before));
+    }
+
+    /*
+     * The area's board piles, known by the pile object (every wood shares it),
+     * each opened and read: count and capacity. A mixed pile's window shows
+     * one of its items, so the window is not used to tell what it holds.
+     */
+    static List<ManageBot.Pile> boardpiles(BotContext ctx, Area tiles) {
+	List<ManageBot.Pile> ret = new ArrayList<>();
+	String pr = GameFacts.s("obj.boardpile");
+	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(g -> pr.equals(GobView.resname(g))))) {
+	    ctx.check();
+	    if(ctx.holding())
+		ctx.putback();
+	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
+		ctx.log("Boards: can't get to the pile at %s; not counted", p.rc);
+		continue;
+	    }
+	    ctx.rclick(p);
+	    if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 6000)) {
+		ctx.log("Boards: the pile at %s didn't open; not counted", p.rc);
+		continue;
+	    }
+	    ISBox box = ctx.pilewnd();
+	    ret.add(new ManageBot.Pile(p.id, p.rc, Math.max(0, box.count), box.capacity));
+	    ctx.note("Boards: pile at %s holds %d/%d", p.rc, box.count, box.capacity);
+	    ctx.closewindow(box);
+	    ctx.sleep(300);
+	}
+	return(ret);
     }
 
     /* A board pile's footprint (relative to its center): from the last ghost, else a standing pile; null if unknown. */

@@ -59,6 +59,7 @@ public class GameFacts {
 	f("dir.logs", Kind.FOLDER, "gfx/terobjs/trees/", null, null, "Logs lying on the ground: a name in this folder ending in the next fact");
 	f("item.logend", Kind.OBJECT, "log", null, null, "How a log's name ends (larchlog, cherrylog)");
 	f("item.board", Kind.OBJECT, "/board-", null, null, "Part of every board's name; the wood comes after the dash (board-larch)");
+	obj("obj.boardpile", "gfx/terobjs/stockpile-board", "A pile of boards (every wood shares it)");
 	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");
 	f("menu.makeboards", Kind.MENU, "Make boards", null, null, "Right-clicking a log");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
