@@ -133,6 +133,9 @@ public class BotParams {
 	    area("area", "Test area", "selftest", false, "Empty: the area with the Self test role, else the containers within 15 tiles"));
 	bot("walktest", "Walk test", "Walks about that many tiles away and back to where it started (to test scheduled runs and recordings).",
 	    number("tiles", "Tiles", "10", false, "How far to walk before coming back (1-50)"));
+	bot("approach", "Approach test", "Reaches an animal the way the herd bots do and picks an option on it (Shift+right-click with the Approach test on in the bot menu).",
+	    text("id", "Animal", "", true, "The animal's object number (set by Shift+right-click)"),
+	    text("opt", "Option", "Inspect", false, "The menu option to pick"));
 	bot("pathtest", "Pathing test", "Opens every container in the Pathing testing areas one after another and times each (walking there, opening), to tune how bots approach objects in rows.",
 	    area("area", "Area", "pathtest", false, "Empty: every area with the Pathing testing role"),
 	    choice("approach", "Approach", "new", "New: rows, the side that worked for the row, row order, real footprints. Old: what the other bots use now. Both: old (nearest first) then new, from the same start, to compare",

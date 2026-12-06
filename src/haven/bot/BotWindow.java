@@ -19,7 +19,7 @@ public class BotWindow extends Window {
 
     private final BotManager mgr;
     private final Label status, activity, zonelbl, placelbl, routelbl;
-    private Button clearrt, showrt;
+    private Button clearrt, showrt, apptest;
     private long clearask = 0;
     private final TextEntry job, name, sched;
     private final Button rec;
@@ -115,6 +115,12 @@ public class BotWindow extends Window {
 		    RouteView.seton(!RouteView.on);
 		    showrt.change(RouteView.on ? "Show routes: ON" : "Show routes: off");
 	    }), UI.scale(170), y);
+	y += UI.scale(30);
+	apptest = add(new Button(UI.scale(160), ApproachTest.on ? "Approach test: ON" : "Approach test: off", () -> {
+		    ApproachTest.seton(!ApproachTest.on);
+		    apptest.change(ApproachTest.on ? "Approach test: ON" : "Approach test: off");
+	    }), 0, y);
+	apptest.settip("While on, Shift+right-click an animal: the character reaches it the way the herd bots do and Inspects it");
 	y += UI.scale(30);
 
 	add(new Label("Schedule (every MIN job | daily HH:MM job):"), 0, y);

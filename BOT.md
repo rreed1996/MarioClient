@@ -220,6 +220,7 @@ Runs checks of client features on a test character and reports PASS, FAIL or SKI
 
 ### Others
 
+- `approach`: a test for how the herd bots reach an animal. Turn on "Approach test" in the bot menu, then Shift+right-click an animal: the character reaches it the way the herd bots do (staying inside the pen it stands in) and Inspects it. The log says how it went and how long it took. Shift+right-click on other things is unchanged.
 - `plants`: lists the plant kinds loaded nearby with their stages. Report in `plantscan.txt`.
 - `plow`: hand-plows an area repeatedly.
 - `scenario`: runs a saved scenario (bot menu > Scenarios). Steps may use `$NAME` variables, filled from the job: `scenario name=Pumpkins AREA="Pumpkin field"`.

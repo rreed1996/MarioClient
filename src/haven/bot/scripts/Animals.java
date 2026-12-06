@@ -13,6 +13,11 @@ import java.util.function.*;
 public class Animals {
     /* An animal is chased this long before it is skipped for the run. */
     static final long CHASE = 120000;
+    /* The pen's tiles, to keep approach spots inside it; null for no pen. */
+    static Area pentiles(BotContext ctx, Herd h) {
+	return((h.pen == null) ? null : h.pen.tiles(ctx.lc));
+    }
+
     /* Spots to act on an animal (or a cistern) from are up to this far from the edge of its footprint. */
     static final double EDGE = MCache.tilesz.x;
 
@@ -398,7 +403,7 @@ public class Animals {
 	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
-	    if(!near(ctx, id, end, tried, h.pen.tiles(ctx.lc)))
+	    if(!near(ctx, id, end, tried, pentiles(ctx, h)))
 		return((byid(ctx, id) == null) ? GONE : TIMEOUT);
 	    Gob g = byid(ctx, id);
 	    if(g == null)
@@ -930,7 +935,7 @@ public class Animals {
 	List<Coord2d> tried = new ArrayList<>();
 	while(System.currentTimeMillis() < end) {
 	    ctx.check();
-	    if(!near(ctx, id, end, tried, h.pen.tiles(ctx.lc))) {
+	    if(!near(ctx, id, end, tried, pentiles(ctx, h))) {
 		if(byid(ctx, id) == null)
 		    return(false);
 		break;
