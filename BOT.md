@@ -71,7 +71,7 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
    - **Roles**: Crop (with the crop name), Storage, Overflow, Dumping zone, Swill, Water source and so on.
    - **Put**: items brought here. **Take**: items fetched from here. Drop items on the panel or type names.
    - The badge on a Put item switches between containers only and containers plus stockpiles.
-   - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash are grouped by the pile they go into instead: granite and soapstone become **Any stone** (stone kinds come from a game fact and are learned as bots stockpile and dig them). Items with neither have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put `herd kind=sheep|goat|cattle do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, the goats in a Goat pen area or the cattle in a Cattle pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats, Tend cattle) and one for each job. Goats and cattle work the same as sheep, but cattle have no wool, so they are never shorn; below, "sheep" stands for any of them. any board`).
+   - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash are grouped by the pile they go into instead: granite and soapstone become **Any stone** (stone kinds come from a game fact and are learned as bots stockpile and dig them). Items with neither have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put `herd kind=sheep|goat|cattle|pig do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, the goats in a Goat pen area, the cattle in a Cattle pen area or the pigs in a Pig pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats, Tend cattle, Tend pigs) and one for each job. They all work the same as sheep, except that cattle and pigs have no wool, so they are never shorn, and pigs are not milked; below, "sheep" stands for any of them. any board`).
 
 Areas are shared by all characters and work out of render range. The minimap must be enabled.
 
@@ -185,10 +185,10 @@ Fills feeding troughs and chicken coops in Swill consumers areas from the cister
 
 ### herd
 
-`herd kind=sheep|goat|cattle do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, the goats in a Goat pen area or the cattle in a Cattle pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats, Tend cattle) and one for each job. Goats and cattle work the same as sheep, but cattle have no wool, so they are never shorn; below, "sheep" stands for any of them.
+`herd kind=sheep|goat|cattle|pig do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, the goats in a Goat pen area, the cattle in a Cattle pen area or the pigs in a Pig pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats, Tend cattle, Tend pigs) and one for each job. They all work the same as sheep, except that cattle and pigs have no wool, so they are never shorn, and pigs are not milked; below, "sheep" stands for any of them.
 
 Areas it uses (Bots > Areas):
-- Sheep pen, Goat pen or Cattle pen: the pen. Give it Low traffic too, so other walks go around it.
+- Sheep pen, Goat pen, Cattle pen or Pig pen: the pen. Give it Low traffic too, so other walks go around it.
 - Milking barrel: one barrel, kept empty. Several pens can share one: each uses the Milking barrel nearest it.
 - Milk source with cisterns: set its Milk button to Sheepsmilk (Goatsmilk for goats, Cowsmilk for cattle), or Any kind. Milk goes to cisterns of its own kind first, then Any kind ones; kinds never mix.
 - Butcher area (only if Herd settings say to butcher there).
@@ -198,7 +198,7 @@ Jobs, in the order `do=all` runs them:
 - milk: the ewes in milk (the roster's flag), each once. The Milking barrel is emptied and lifted, up to 4 ewes are milked, then it is poured into a cistern with room. Every cistern is read first; a full one is never poured into. When all are full, milking stops. The barrel goes back to its spot, emptied.
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
 - cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before and during each step it keeps a free 2x2 space: with none left it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
-- Reaching an animal: the bot walks to a free spot within 2 tiles of it (3 for cattle). Once stopped, it checks that nothing stands between them (another spot if something does), then right-clicks and picks the option. Standing still for half a second without the step starting means another spot.
+- Reaching an animal: the bot walks to a free spot within 2 tiles of it (2.5 for pigs, 3 for cattle). Once stopped, it checks that nothing stands between them (another spot if something does), then right-clicks and picks the option. Standing still for half a second without the step starting means another spot.
 - A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
 - Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay.
 

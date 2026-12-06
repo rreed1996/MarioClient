@@ -44,7 +44,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goat", "bot-cattle", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goat", "bot-cattle", "bot-pig", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -107,6 +107,12 @@ public class BotCatalog {
 		      "bot-cattlemilk", "herd kind=cattle do=milk", null, false),
 	    new Entry("cattlecull", "farming", "Cull cattle", "Slaughters the cattle the herd ranking marks CULL, butchers them in the pen or at the Butcher area (Herd settings), stores the products and takes them off the roster.",
 		      "bot-cattlecull", "herd kind=cattle do=cull", null, false),
+	    new Entry("pig", "farming", "Tend pigs", "Looks after the pigs in the Pig pen: adds new pigs and piglets to the roster and names them, then culls what the herd ranking marks CULL and butchers it, storing everything where it goes. Pigs are not milked or shorn. Right-click for its settings.",
+		      "bot-pig", "herd kind=pig do=all", null, false),
+	    new Entry("pigadd", "farming", "Add pigs to roster", "Memorizes every pig and piglet in the Pig pen that isn't in the roster yet, then gives every animal its name and logs new piglets in the birth log.",
+		      "bot-pigadd", "herd kind=pig do=add", null, false),
+	    new Entry("pigcull", "farming", "Cull pigs", "Slaughters the pigs the herd ranking marks CULL, butchers them in the pen or at the Butcher area (Herd settings), stores the products and takes them off the roster.",
+		      "bot-pigcull", "herd kind=pig do=cull", null, false),
 	    new Entry("plow", "farming", "Hand plow", "Hand-plows an area over and over until stopped (times=0), e.g. to test drinking.",
 		      "bot-plow", "plow area=AREA times=0", null, false),
 	    new Entry("goto", "travel", "Go to", "Travels to a saved place or area over the recorded routes.",

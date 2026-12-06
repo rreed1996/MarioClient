@@ -13,6 +13,7 @@ public class BotIcons {
 	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
+	"bot-pig", "bot-pigadd", "bot-pigcull",
 	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
@@ -56,6 +57,9 @@ public class BotIcons {
 	case "bot-cattleadd": cow(g); line(g, GREEN, 2.4f, 26, 3, 26, 11); line(g, GREEN, 2.4f, 22, 7, 30, 7); return(true);
 	case "bot-cattlemilk": cow(g); shape(g, poly(26, 2, 30, 9, 22, 9), BLUE); shape(g, new Ellipse2D.Double(22, 6, 8, 7), BLUE); return(true);
 	case "bot-cattlecull": cow(g); line(g, RED, 2.6f, 22, 2, 30, 10); line(g, RED, 2.6f, 30, 2, 22, 10); return(true);
+	case "bot-pig":       pig(g); return(true);
+	case "bot-pigadd":    pig(g); line(g, GREEN, 2.4f, 26, 3, 26, 11); line(g, GREEN, 2.4f, 22, 7, 30, 7); return(true);
+	case "bot-pigcull":   pig(g); line(g, RED, 2.6f, 22, 2, 30, 10); line(g, RED, 2.6f, 30, 2, 22, 10); return(true);
 	case "bot-goto":      flag(g); return(true);
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
@@ -259,6 +263,20 @@ public class BotIcons {
 	shape(g, new Ellipse2D.Double(1, 13, 5, 4), new Color(222, 180, 170));
 	line(g, horn, 1.6f, 3, 8, 2, 5);
 	line(g, horn, 1.6f, 7, 8, 8, 5);
+    }
+
+    /* A pig side on: a round pink body, a snout, an ear and a curly tail. */
+    private static void pig(Graphics2D g) {
+	Color pink = new Color(236, 170, 170), pinkdk = new Color(196, 120, 124);
+	line(g, pinkdk, 2.4f, 11, 21, 11, 28);
+	line(g, pinkdk, 2.4f, 22, 21, 22, 28);
+	shape(g, new Ellipse2D.Double(6, 11, 22, 13), pink);
+	shape(g, new Ellipse2D.Double(1, 12, 9, 9), pink);
+	shape(g, new Ellipse2D.Double(0, 15, 4, 4), pinkdk);
+	shape(g, poly(5, 12, 8, 8, 9, 13), pinkdk);
+	g.setColor(pinkdk);
+	g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	g.draw(new Arc2D.Double(26, 11, 5, 5, 200, 300, Arc2D.OPEN));
     }
 
     /* A wooden trough with swill in it, and a seed falling in. */

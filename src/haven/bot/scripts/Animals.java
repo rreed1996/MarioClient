@@ -13,18 +13,24 @@ import java.util.function.*;
 public class Animals {
     /* An animal is chased this long before it is skipped for the run. */
     static final long CHASE = 120000;
-    /* An animal is acted on from within this distance of its middle (2 tiles; 3 for the big kinds), with a clear line. */
-    static final double NEAR = 2 * MCache.tilesz.x, NEARBIG = 3 * MCache.tilesz.x;
-    static final Set<String> BIG = new HashSet<>(Arrays.asList("cattle"));
+    /* An animal is acted on from within this distance of its middle (2 tiles; more for the bigger kinds), with a clear line. */
+    static final double NEAR = 2 * MCache.tilesz.x;
+    /* Tiles of reach for the kinds bigger than a sheep. */
+    static final Map<String, Double> REACH = new HashMap<>();
+    static {
+	REACH.put("cattle", 3.0);
+	REACH.put("pig", 2.5);
+    }
 
     static double reachof(String kind) {
-	return(BIG.contains(kind) ? NEARBIG : NEAR);
+	Double t = REACH.get(kind);
+	return((t == null) ? NEAR : t * MCache.tilesz.x);
     }
     /* How close the walk to a spot near an animal has to come. */
     static final double SPOTTOL = MCache.tilesz.x * 0.4;
     /* Shearing stops at this many free squares to store; butchering when no 2x2 space is left. */
     static final int KEEPFREE = 1;
-    /* Milkings per barrel trip: a sheep holds at most 25 l, a barrel 100 l. */
+    /* Milkings per barrel trip: an animal holds at most 25 l, a barrel 100 l. */
     static final int PERTRIP = 4;
 
     /* Results of act(). */

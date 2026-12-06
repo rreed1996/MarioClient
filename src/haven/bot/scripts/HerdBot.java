@@ -5,7 +5,7 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * herd kind=sheep|goat|cattle do=all|add|milk|shear|cull pen=AREA
+ * herd kind=sheep|goat|cattle|pig do=all|add|milk|shear|cull pen=AREA
  * Looks after a herd in its pen: adds new animals to the roster, milks, shears,
  * culls by the herd ranking and butchers. do=all runs every job in that order,
  * leaving out milking or shearing when the herd settings say so.
@@ -13,7 +13,7 @@ import java.util.*;
 public class HerdBot extends Bot {
     static final List<String> JOBS = Arrays.asList("all", "add", "milk", "shear", "cull");
     /* Kinds the herd jobs have been taught (game facts seen for them). */
-    static final List<String> KINDS = Arrays.asList("sheep", "goat", "cattle");
+    static final List<String> KINDS = Arrays.asList("sheep", "goat", "cattle", "pig");
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String kind = arg(args, "kind", "sheep").toLowerCase();
@@ -25,6 +25,9 @@ public class HerdBot extends Bot {
 	boolean wool = Herds.uses(kind, "wool");
 	if(job.equals("shear") && !wool)
 	    throw(new IllegalArgumentException(kind + " have no wool to shear"));
+	boolean milks = Herds.uses(kind, "milk");
+	if(job.equals("milk") && !milks)
+	    throw(new IllegalArgumentException(kind + " are not milked"));
 	String role = kind + "pen";
 	String pn = arg(args, "pen", "");
 	Areas.Area pen = pn.isEmpty() ? ctx.role(role, null) : ctx.areas.byname(pn);
@@ -43,7 +46,7 @@ public class HerdBot extends Bot {
 		    ctx.sleep(2000);
 		Animals.names(ctx, h);
 	    }
-	    if(job.equals("milk") || (all && !Herds.yes(kind, "skipmilk")))
+	    if(job.equals("milk") || (all && milks && !Herds.yes(kind, "skipmilk")))
 		Animals.milk(ctx, h);
 	    if(job.equals("shear") || (all && wool && !Herds.yes(kind, "skipshear")))
 		Animals.shear(ctx, h);
