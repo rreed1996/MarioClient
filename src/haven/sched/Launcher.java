@@ -113,6 +113,8 @@ public class Launcher {
 							     "-Dmario.maxmin=" + s.limit,
 							     /* Order runs: the bot stops in time to store everything before the window ends. */
 							     "-Dmario.until=" + s.until,
+							     /* Order runs: the order number (their items never go to Overflow). */
+							     "-Dmario.order=" + (s.tag.startsWith("order:") ? s.tag.split(":")[1] : ""),
 							     "-Dmario.record=" + (s.record ? "1" : "0"),
 							     /* Recorded runs: the client records its window with ffmpeg (AutoRun.startrec). */
 							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),

@@ -59,8 +59,10 @@ public class DepositBot extends Bot {
 	}
 	/* Overflow areas take items that have no area of their own. */
 	Set<Integer> overflow = new LinkedHashSet<>();
+	/* Order runs (and overflow=no) never use Overflow: what its own area can't take stays carried. */
+	boolean nooverflow = !AutoRun.order.isEmpty() || arg(args, "overflow", "yes").toLowerCase().startsWith("n");
 	for(Areas.Area a : ctx.areas.all()) {
-	    if(a.has("overflow", null))
+	    if(a.has("overflow", null) && !nooverflow)
 		overflow.add(a.id);
 	}
 	boolean anydump = false;
@@ -90,8 +92,8 @@ public class DepositBot extends Bot {
 	    ctx.log("To the nearest Dumping zone (dropped on the ground): %s", String.join(", ", todump));
 	if(!toover.isEmpty()) {
 	    if(overflow.isEmpty()) {
-		ctx.log("No area for (staying in the inventory): %s. Give an area the Overflow role to take such items.",
-			String.join(", ", toover));
+		ctx.log("No area for (staying in the inventory): %s. %s",
+			String.join(", ", toover), nooverflow ? "An order run doesn't use Overflow." : "Give an area the Overflow role to take such items.");
 	    } else {
 		ctx.log("To overflow (nearest first, next if full): %s, and anything that does not fit its own area", String.join(", ", toover));
 	    }
@@ -381,7 +383,7 @@ public class DepositBot extends Bot {
 	    ctx.log("Inventory deposited.");
 	else
 	    ctx.log("Deposit finished; still in the inventory: %s%s", String.join(", ", still),
-		    overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
+		    nooverflow ? " (an order run: Overflow is not used)" : overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
     }
 
     /*

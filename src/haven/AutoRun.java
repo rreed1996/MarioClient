@@ -15,6 +15,7 @@ import haven.bot.*;
  *   mario.maxmin=N         time limit in minutes (default 120)
  *   mario.record=0         keep only the result line of successful runs
  *   mario.until=MS         end of the order window (epoch ms): bots stop in time to empty the inventory
+ *   mario.order=N          the order an order run works on: its items never go to Overflow
  */
 public class AutoRun {
     public static final boolean on = Utils.getprop("mario.autorun", null) != null;
@@ -30,6 +31,8 @@ public class AutoRun {
     public static final long until = Long.parseLong(Utils.getprop("mario.until", "0"));
     /* How many items the run gathered and stored, for an order; -1 if the bot doesn't say. */
     public static volatile int made = -1;
+    /* The order an order run works on (mario.order), "" otherwise. */
+    public static final String order = Utils.getprop("mario.order", "");
     private static volatile boolean ingame = false, picked = false, done = false;
     private static volatile GameUI gui = null;
 

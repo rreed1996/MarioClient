@@ -223,6 +223,8 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 - **Order scripts**: which bot gathers an item, with its settings, account and character. The amount still needed goes in as `count=`, so the bot needs a count setting (Saw boards has one).
 - **Order windows**: when a character works on orders, e.g. daily 18:00-22:00 (a window may run past midnight). Its other schedules wait until the window ends; adding one inside it gives a warning.
 
+Order runs never put anything in Overflow: what its own area can't take stays carried and the run stops, leaving the rest of the order open (also `deposit overflow=no`).
+
 In a window, the character takes the oldest open order it has a script for. The bot stops in time to store what it carries before the window ends. An order that comes up short (materials ran out) keeps the rest open and waits for the next window; the next order starts if there is time. "Run now" (`!order run N`) runs one outside its window. Order news goes to #scheduler-notifications. Files: `orders.txt`, `makers.txt`, `orderwin.txt`.
 
 ## Pathfinding
