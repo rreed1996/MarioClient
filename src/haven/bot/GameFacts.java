@@ -12,7 +12,8 @@ public class GameFacts {
 
     public enum Kind {
 	OBJECT("Object"), FOLDER("Object folder"), TILE("Ground"), ACTION("Action"), WINDOW("Window title"),
-	BUTTON("Button"), MENU("Menu option"), BAR("Window bar"), MARKER("State number"), NUMBER("Amount"), INFO("Item info");
+	BUTTON("Button"), MENU("Menu option"), BAR("Window bar"), MARKER("State number"), NUMBER("Amount"), INFO("Item info"),
+	ROSTER("Roster field");
 	public final String title;
 	Kind(String title) {this.title = title;}
     }
@@ -117,6 +118,32 @@ public class GameFacts {
 	f("info.curio.time", Kind.INFO, "time", null, null, "The field of that info holding the study time in game seconds");
 	f("num.timeratio", Kind.NUMBER, "3.29", null, null, "Game seconds per real second (study time in real hours)");
 	f("tile.water", Kind.TILE, "gfx/tiles/water,gfx/tiles/deep,gfx/tiles/owater,gfx/tiles/odeep,gfx/tiles/odeeper", "gfx/tiles/water", null, "Water tiles (item drop protection)");
+	/* Animal roster (Cattle Roster window). Row and field names are the game's own classes. */
+	f("dir.kritter", Kind.FOLDER, "gfx/kritter/", "gfx/kritter/sheep/sheep", null, "Animals (herd scores are drawn over tamed ones)");
+	obj("obj.sheep", "gfx/kritter/sheep/sheep", "An adult sheep (ram or ewe)");
+	obj("obj.lamb", "gfx/kritter/sheep/lamb", "A lamb");
+	f("roster.sheep", Kind.ROSTER, "Sheep", "gfx/hud/rosters/sheep", "win.roster", "A sheep row in the roster");
+	f("roster.goat", Kind.ROSTER, "Goat", "gfx/hud/rosters/goat", "win.roster", "A goat row in the roster");
+	f("rf.sheep.male", Kind.ROSTER, "ram", null, "win.roster", "Sheep row: male flag");
+	f("rf.sheep.young", Kind.ROSTER, "lamb", null, "win.roster", "Sheep row: young flag");
+	f("rf.goat.male", Kind.ROSTER, "billy", null, "win.roster", "Goat row: male flag");
+	f("rf.goat.young", Kind.ROSTER, "kid", null, "win.roster", "Goat row: young flag");
+	f("rf.id", Kind.ROSTER, "id", null, "win.roster", "Row and animal tag: the animal's id");
+	f("rf.q", Kind.ROSTER, "q", null, "win.roster", "Row: quality");
+	f("rf.dead", Kind.ROSTER, "dead", null, "win.roster", "Row: dead flag");
+	f("rf.lactate", Kind.ROSTER, "lactate", null, "win.roster", "Row: lactating flag");
+	f("rf.meat", Kind.ROSTER, "meat", null, "win.roster", "Row: meat quantity");
+	f("rf.milk", Kind.ROSTER, "milk", null, "win.roster", "Row: milk quantity");
+	f("rf.wool", Kind.ROSTER, "wool", null, "win.roster", "Row: wool quantity");
+	f("rf.meatq", Kind.ROSTER, "meatq", null, "win.roster", "Row: meat quality %");
+	f("rf.milkq", Kind.ROSTER, "milkq", null, "win.roster", "Row: milk quality %");
+	f("rf.woolq", Kind.ROSTER, "woolq", null, "win.roster", "Row: wool quality %");
+	f("rf.hideq", Kind.ROSTER, "hideq", null, "win.roster", "Row: hide quality %");
+	f("rf.seedq", Kind.ROSTER, "seedq", null, "win.roster", "Row: breeding quality");
+	f("rf.cols", Kind.ROSTER, "cols", null, "win.roster", "A roster tab's list of columns (its first is the name)");
+	f("rf.colx", Kind.ROSTER, "x", null, "win.roster", "A column's left edge");
+	f("rf.colw", Kind.ROSTER, "w", null, "win.roster", "A column's width");
+	f("rf.tag", Kind.ROSTER, "CattleId", null, null, "The tag on a tamed animal that links it to its roster row");
     }
 
     /* Values */

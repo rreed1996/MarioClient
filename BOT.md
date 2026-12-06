@@ -211,6 +211,24 @@ A running bot pauses to drink when stamina or energy is low. It drinks milk firs
 - Low stamina: it drinks until stamina is back to its level, even if energy is not full.
 - Low energy: it drinks milk until energy is back to its level.
 
+## Herd scores
+
+With the Cattle Roster open, every sheep and goat gets a score worked out from its roster stats. Each roster row shows the score and a tag at the right of the name column, and the same text is written under the animal's name in the world.
+
+- KEEP (green row): among the best adults of its sex, up to the number to keep.
+- CULL (red row): scores at or below the worst kept adult of its sex.
+- YOUNG: a young animal that is spared, because it scores above the worst kept adult or young are never culled.
+- DEAD: already dead.
+- With fewer adults of a sex than the number to keep, nothing of that sex is marked to cull.
+
+Custom settings > Bots > Herd settings sets, for sheep and goats separately:
+- How many adult females and males to keep.
+- The breeding gap and pull: the starting value is the animal's quality blended with its breeding quality less the gap.
+- A weight for each product quality (meat, milk, wool, hide). It adds weight x quality % x starting value / 100.
+- A weight for each amount (meat, milk, wool), with a second weight above a threshold.
+- Breeding counted for males only, weights on the % alone, never cull young, or rank only.
+- With every weight at 0 the score is the starting value alone. Saved in `herds.txt`, shared by Shared setup.
+
 ## Troubleshooting
 
 - Custom settings > Show internal names adds resource names to tooltips. On objects it also lists plaques (a barrel's contents), and for animals their body parts and poses.
@@ -267,6 +285,7 @@ Under `~/.haven-bot/`:
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete
 - `gamefacts.txt`: overrides for game names and numbers
+- `herds.txt`: herd score settings
 - `botlog.txt`: bot log
 
 ## Writing a bot

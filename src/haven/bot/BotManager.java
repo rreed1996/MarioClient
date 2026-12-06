@@ -439,6 +439,7 @@ public class BotManager {
 	    overlays.tick(dt);
 	    winlog.tick(this, dt);
 	    ActionLog.tick(this, dt);
+	    RosterMarks.tick(gui, dt);
 	    Notify.tick(this, dt);
 	    Ledger.tick(this, dt);
 	    LookWatch.tick(this, dt);

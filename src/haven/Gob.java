@@ -653,6 +653,7 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
     private Overlay viewbox = null;
     private Overlay viewcrop = null;
     private Overlay viewbarrel = null;
+    private Overlay viewherd = null;
     private Overlay viewradius = null;
 
     /** Applies GobView's hiding and boxes to this object (called periodically). */
@@ -690,6 +691,9 @@ public class Gob implements RenderTree.Node, Sprite.Owner, Skeleton.ModOwner, Eq
 	    viewbarrel.remove();
 	    viewbarrel = null;
 	}
+	/* Herd score under tamed animals while the roster is open (HerdLabel). */
+	if((viewherd == null) && HerdLabel.animal(GobView.resname(this)))
+	    addol(viewherd = new Overlay(this, new HerdLabel(this)));
 	/* Bee hive / mound bed reach (GobView.beeradius, moundradius). */
 	double rr = RadiusMark.radius(GobView.resname(this));
 	boolean wantrad = (rr > 0) && ((rr == RadiusMark.HIVER) ? GobView.beeradius : GobView.moundradius);

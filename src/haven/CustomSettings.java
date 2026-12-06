@@ -289,6 +289,11 @@ public class CustomSettings extends Widget {
 		if(gui != null)
 		    haven.bot.SwillWindow.open(gui);
 	    }, ind);
+	p.button("Herd settings (animal scores, how many to keep)...", () -> {
+		GameUI gui = gui();
+		if(gui != null)
+		    haven.bot.HerdWindow.open(gui);
+	    }, ind);
 	p.button("Scenarios (bot steps run in order)...", () -> {
 		GameUI gui = gui();
 		if(gui != null)

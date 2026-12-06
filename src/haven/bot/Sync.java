@@ -26,7 +26,7 @@ public class Sync {
 	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.startsWith("schedule")
 	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES) || file.equals(GameFacts.FILE)
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS)
-	       || file.startsWith("hist-"));
+	       || file.startsWith("hist-") || file.equals(Herds.FILE));
     }
 
     /* Options never synced: logins and machine-specific things. */
@@ -83,6 +83,10 @@ public class Sync {
 	    /* State, kind and look; the times seen (a fourth field) is the record's value. */
 	    String[] f = ln.split("\t");
 	    return((f.length < 3) ? ln : (f[0] + "\t" + f[1] + "\t" + f[2]));
+	}
+	if(file.equals(Herds.FILE)) {
+	    int i = ln.indexOf('=');
+	    return((i < 0) ? ln : ln.substring(0, i).trim());
 	}
 	if(file.equals(GameFacts.FILE))
 	    return(GameFacts.synckey(ln));
@@ -588,6 +592,7 @@ public class Sync {
 	    merge(fetch());
 	    flush();
 	    Cookbook.reload();
+	    Herds.reload();
 	    return("Synced. Areas, routes and lists from other computers show after restarting the client; recipes at once.");
 	} catch(Exception e) {
 	    return("Couldn't sync: " + e.getMessage());
