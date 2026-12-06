@@ -192,14 +192,17 @@ public class OrderTab extends JPanel {
 	JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
 	JLabel shown = new JLabel(pick[1].isEmpty() ? "(none)" : pick[1]);
 	JCheckBox any = new JCheckBox("Any (its group)", Areas.isgroup(pick[0]));
+	/* The item chosen; with Any ticked, the order or script is for its group. */
+	String[] base = {pick[0]};
 	Runnable upd = () -> {
-	    String base = Areas.isgroup(pick[0]) ? pick[0] : pick[0];
-	    if(any.isSelected() && !Areas.isgroup(base)) {
-		String g = Areas.groupof(base);
-		if(g != null)
-		    pick[0] = g;
-		else
-		    any.setSelected(false);
+	    String b = base[0];
+	    if(any.isSelected() && !b.isEmpty() && !Areas.isgroup(b)) {
+		String g = Areas.groupof(b);
+		pick[0] = (g != null) ? g : b;
+		if(g == null)
+		    shown.setToolTipText("This item has no group (no dash in its name)");
+	    } else {
+		pick[0] = b;
 	    }
 	    pick[1] = pick[0].isEmpty() ? "" : LedgerTabs.itemname(pick[0]);
 	    shown.setText(pick[1].isEmpty() ? "(none)" : pick[1]);
@@ -207,21 +210,17 @@ public class OrderTab extends JPanel {
 	JButton b = button("Choose...", () -> {
 		String r = LedgerTabs.pickitem(this, true);
 		if(r != null) {
-		    pick[0] = r;
-		    any.setSelected(Areas.isgroup(r));
+		    base[0] = r;
+		    if(Areas.isgroup(r))
+			any.setSelected(true);
 		    upd.run();
 		}
 	    });
-	any.setToolTipText("Every item of its kind, e.g. a whitebeam board becomes Any board (choose the item first, or pick \"Any ...\" from the list)");
+	any.setToolTipText("Every item of its kind, e.g. a whitebeam board becomes Any board (tick it before or after choosing; the list also has \"Any ...\" at the top)");
 	any.addActionListener(e -> {
-		if(pick[0].isEmpty()) {
-		    any.setSelected(false);
-		    JOptionPane.showMessageDialog(this, "Choose an item first (the list also has \"Any board\" and the other groups at the top).");
-		    return;
-		}
-		if(!any.isSelected() && Areas.isgroup(pick[0])) {
+		if(!any.isSelected() && Areas.isgroup(base[0])) {
 		    any.setSelected(true);
-		    JOptionPane.showMessageDialog(this, "Choose an item to switch back to a single item.");
+		    JOptionPane.showMessageDialog(this, "This is a group from the list: choose a single item to switch back.");
 		    return;
 		}
 		upd.run();
