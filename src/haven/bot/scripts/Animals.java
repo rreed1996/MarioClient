@@ -682,7 +682,7 @@ public class Animals {
      */
     static boolean butcher(BotContext ctx, Herd h, long id, Areas.Area at) throws Exception {
 	List<String> order = GameFacts.list("menu.butcher");
-	String skin = order.get(0), bones = order.get(order.size() - 1);
+	String bones = order.get(order.size() - 1);
 	int fails = 0;
 	try(Timing.Span t = Timing.begin("butchering")) {
 	    for(int round = 0; round < 40; round++) {
@@ -713,10 +713,10 @@ public class Animals {
 		    ctx.log("%s: the carcass at %s offers no butchering step (%s)", h.pen.name, c.rc, String.join(", ", o));
 		    return(false);
 		}
-		if(!room(ctx, step, skin, bones)) {
+		if(!room(ctx)) {
 		    closemenu(ctx);
 		    store(ctx, h);
-		    if(!room(ctx, step, skin, bones))
+		    if(!room(ctx))
 			throw(new IllegalStateException("No room in the inventory to butcher, even after storing"));
 		    continue;
 		}
@@ -755,13 +755,10 @@ public class Animals {
 	return(n);
     }
 
-    /* Room for a butchering step: Skin a free 2x2 space (the biggest hides),
-     * Collect bones 3 squares, the others 2. */
-    static boolean room(BotContext ctx, String step, String skin, String bones) {
-	Inventory inv = ctx.maininv();
-	if(step.equals(skin))
-	    return(ctx.fitcount(inv, Coord.of((int)GameFacts.i("num.hidesize"), (int)GameFacts.i("num.hidesize"))) >= 1);
-	return(ctx.freeslots(inv) >= (step.equals(bones) ? 3 : 2));
+    /* Room for any butchering step: a free 2x2 space (the biggest hides). */
+    static boolean room(BotContext ctx) {
+	int n = (int)GameFacts.i("num.hidesize");
+	return(ctx.fitcount(ctx.maininv(), Coord.of(n, n)) >= 1);
     }
 
     /* Carries a carcass to the nearest Butcher area and puts it down there. Its id stays. */
