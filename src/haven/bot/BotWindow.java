@@ -20,7 +20,7 @@ public class BotWindow extends Window {
 
     private final BotManager mgr;
     private final Label status, activity, zonelbl, placelbl, routelbl;
-    private Button clearrt;
+    private Button clearrt, showrt;
     private long clearask = 0;
     private final TextEntry job, name, sched;
     private final Button rec;
@@ -112,6 +112,10 @@ public class BotWindow extends Window {
 		    mgr.log(String.format("Routes cleared (%d waypoints and the saved places); record them again with Record routes", n));
 		    clearrt.change("Clear routes");
 	    }), 0, y);
+	showrt = add(new Button(UI.scale(160), RouteView.on ? "Show routes: ON" : "Show routes: off", () -> {
+		    RouteView.seton(!RouteView.on);
+		    showrt.change(RouteView.on ? "Show routes: ON" : "Show routes: off");
+	    }), UI.scale(170), y);
 	y += UI.scale(30);
 
 	add(new Label("Schedule (every MIN job | daily HH:MM job):"), 0, y);
