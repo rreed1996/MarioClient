@@ -66,7 +66,7 @@ public class Animals {
 	/* Units of each item carried at the start; more of a name than this is gained. */
 	final Map<String, Integer> start = new HashMap<>();
 	public int memorized, named, logged, milked, shorn, culled, butchered, skipped;
-	/* Storage was full while butchering: products are dropped at the feet for the rest of this run. */
+	/* Storage was full: animal products are dropped at the feet for the rest of this run. */
 	public boolean dropping;
 	public double poured;
 	public Herd(BotContext ctx, String kind, Areas.Area pen) {
@@ -140,21 +140,47 @@ public class Animals {
     }
 
     /*
-     * Room again while butchering: storing first. When storing leaves no room (the Overflow is
-     * full), what has nowhere to go is dropped at the feet instead, for the rest of the run, so
-     * the herd is still culled. The next run stores again.
+     * Room again during a herd job (shearing, butchering), roomy() saying when there is enough:
+     * storing first. When storing leaves no room (the Overflow is full), what has nowhere to go is
+     * dropped at the feet instead, for the rest of the run, so the herd is still looked after.
+     * The next run stores again.
      */
-    static void makeroom(BotContext ctx, Herd h) throws Exception {
+    static void makeroom(BotContext ctx, Herd h, BooleanSupplier roomy) throws Exception {
 	if(!h.dropping) {
 	    store(ctx, h);
-	    if(room(ctx))
+	    if(roomy.getAsBoolean())
 		return;
-	    h.dropping = true;
-	    String s = String.format("%s: storage is full, so the butchered products are dropped on the ground for the rest of"
-				     + " this run; the herd is still being culled", h.pen.name);
-	    ctx.log("%s", s);
-	    Notify.info("%s", s);
+	    startdropping(ctx, h);
 	}
+	dropproducts(ctx, h);
+	ctx.waitfor(roomy, 5000);
+	if(!roomy.getAsBoolean())
+	    throw(new IllegalStateException("No room in the inventory, even after dropping the animal products"));
+    }
+
+    /* The end of a run: storing, and what storing couldn't place is dropped too. */
+    public static void endrun(BotContext ctx, Herd h) throws Exception {
+	if(!h.dropping)
+	    store(ctx, h);
+	Set<String> left = tostore(ctx, h);
+	left.retainAll(counts(ctx).keySet());
+	if(left.isEmpty())
+	    return;
+	if(!h.dropping)
+	    startdropping(ctx, h);
+	dropproducts(ctx, h);
+    }
+
+    private static void startdropping(BotContext ctx, Herd h) {
+	h.dropping = true;
+	String s = String.format("%s: storage is full, so the animal products are dropped on the ground for the rest of"
+				 + " this run; the herd is still being looked after", h.pen.name);
+	ctx.log("%s", s);
+	Notify.info("%s", s);
+    }
+
+    /* Drops at the feet what storing would take. */
+    private static void dropproducts(BotContext ctx, Herd h) {
 	Set<String> drop = tostore(ctx, h);
 	try(Timing.Span t = Timing.begin("dropping")) {
 	    for(WItem w : ctx.items(ctx.maininv())) {
@@ -163,10 +189,8 @@ public class Animals {
 		    ctx.sleep(80);
 		}
 	    }
-	    ctx.waitfor(() -> room(ctx), 5000);
+	    ctx.sleep(500);
 	}
-	if(!room(ctx))
-	    throw(new IllegalStateException("No room in the inventory to butcher, even after dropping the products"));
     }
 
     /* Objects */
@@ -696,10 +720,8 @@ public class Animals {
 	for(int tries = 0; tries < 6; tries++) {
 	    ctx.check();
 	    if(ctx.freeslots(ctx.maininv()) < 2) {
-		store(ctx, h);
+		makeroom(ctx, h, () -> ctx.freeslots(ctx.maininv()) >= 2);
 		ctx.arrive(h.pen);
-		if(ctx.freeslots(ctx.maininv()) < 2)
-		    throw(new IllegalStateException("No room in the inventory for wool, even after storing"));
 	    }
 	    Gob g0 = byid(ctx, id);
 	    if(g0 == null)
@@ -717,7 +739,7 @@ public class Animals {
 	    if(w == DONE)
 		return(true);
 	    if(w == FULL)
-		store(ctx, h);
+		makeroom(ctx, h, () -> ctx.freeslots(ctx.maininv()) >= 2);
 	}
 	return(false);
     }
@@ -1108,7 +1130,7 @@ public class Animals {
 		}
 		if(!room(ctx)) {
 		    closemenu(ctx);
-		    makeroom(ctx, h);
+		    makeroom(ctx, h, () -> room(ctx));
 		    continue;
 		}
 		ctx.choose(step, 1000);
@@ -1125,7 +1147,7 @@ public class Animals {
 		}
 		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, () -> !room(ctx), 300000, 1500);
 		if(w == FULL) {
-		    makeroom(ctx, h);
+		    makeroom(ctx, h, () -> room(ctx));
 		} else if((w == IDLE) && (total(ctx) > units)) {
 		    fails = 0;
 		} else if(w == IDLE) {

@@ -53,7 +53,7 @@ public class HerdBot extends Bot {
 	    if(all || job.equals("cull"))
 		Animals.cull(ctx, h);
 	} finally {
-	    Animals.store(ctx, h);
+	    Animals.endrun(ctx, h);
 	}
 	String line = String.format("Herd (%s, %s): %d added to the roster, %d named, %d births logged, %d milked, %d shorn, %d culled, %d butchered%s",
 				    kind, pen.name, h.memorized, h.named, h.logged, h.milked, h.shorn, h.culled, h.butchered,
