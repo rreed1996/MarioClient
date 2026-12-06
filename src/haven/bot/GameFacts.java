@@ -157,6 +157,7 @@ public class GameFacts {
 	f("menu.shear", Kind.MENU, "Shear wool", null, null, "Right-clicking a sheep with wool");
 	f("menu.butcher", Kind.MENU, "Skin,Clean,Butcher,Collect bones", null, null, "Butchering a carcass, in this order; the menu shows the next ones left");
 	f("sfx.liquid", Kind.OBJECT, "sfx/fx/water", null, null, "Sound of liquid going in or out: milking into a barrel, pouring a barrel into a cistern; none from a dry animal");
+	f("num.hidesize", Kind.NUMBER, "2", null, null, "Squares each way a hide can take (some are 2x2); skinning needs that much room");
 	f("milk.sheep", Kind.INFO, "Sheepsmilk", null, null, "Sheep milk in a cistern or barrel window");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }
