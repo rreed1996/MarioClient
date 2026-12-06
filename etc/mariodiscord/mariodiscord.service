@@ -7,6 +7,7 @@ Wants=network-online.target
 User=mariodiscord
 Group=mariodiscord
 WorkingDirectory=/opt/mariodiscord
+Environment=XDG_CACHE_HOME=/opt/mariodiscord/data/.cache
 ExecStart=/usr/bin/java -Xmx256m -Djava.awt.headless=true -jar /opt/mariodiscord/mariodiscord.jar /opt/mariodiscord/mariodiscord.properties
 Restart=always
 RestartSec=10
