@@ -27,14 +27,14 @@ Game facts about crops and how the farming bots use them. Some stage data comes 
 ## Raising quality
 
 - **The roll:** a planted tile gets a quality roll of about -2 to +5 on the quality of what was planted.
-- **Fresh rolls take time:** planting the same crop again within about 3 hours gives the same roll. The 3 hours are per crop, over a large region: two different crops planted side by side each get their own roll.
+- **Fresh rolls take time:** nobody knows for sure how the roll works. Players' experience is that planting the same crop again too soon gives the same roll. The general consensus is that 2 hours between plantings is enough. Some find 1.5 hours enough, and some find 2 hours too short. It seems to be per crop, over a large region: two different crops planted side by side each get their own roll.
 - **Layout:** quality fields are 1x1 plowed tiles separated by paved tiles, so a Harvest takes just one tile. Give each crop 2 or more.
 - **Keep quality seeds in containers, never in barrels:** a barrel averages the quality of everything poured into it.
 - When putting items back, put produce before seeds, or "Carrot" may stack into "Carrot Seeds".
 
 ### Quality run
 
-The quality farm bot (`farmq field= seeds= crop= extras=store|leave stage=`) is meant to run from the Scheduler every 3 hours or so:
+The quality farm bot (`farmq field= seeds= crop= extras=store|leave stage=`) is meant to run from the Scheduler, at the interval set there (see above for how long to wait between plantings):
 1. Go to the quality field and harvest every ripe plant (multi-stage crops: also plants at exactly `stage=`; a fully grown plant is always harvested, so the cycle can't stall).
 2. Lettuce, watermelon, pumpkin: pick up each head / melon / pumpkin and Split or Slice it for its seeds.
 3. Store everything replantable in the quality seed area's containers, one pile per square, never merged.
