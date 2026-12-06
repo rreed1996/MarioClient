@@ -22,6 +22,7 @@ public class ActionLog {
 	}
 	last = null;
 	hgfrom = -1;
+	msgat = (m.gui != null) ? m.gui.lastmsgat : 0;
 	ground = null;
 	hand = null;
     }
@@ -41,6 +42,7 @@ public class ActionLog {
 
     /* The hourglass: when it shows after the last action sent, each time it starts over, and how long it ran. */
     private static double sentat = 0, hgfrom = -1, hglast = 0;
+    private static long msgat = 0;
     private static int hgrounds = 0;
 
     private static void hourglass(GameUI gui) {
@@ -232,6 +234,13 @@ public class ActionLog {
 	}
 	last = now;
 	hourglass(gui);
+	/* The game's own messages (refusals, "you have no..."). */
+	long ma = gui.lastmsgat;
+	if((ma != msgat) && (gui.lastmsgtext != null)) {
+	    if(ma != 0)
+		out("Game message: " + gui.lastmsgtext);
+	    msgat = ma;
+	}
 	/* Cursor. */
 	String h = (gui.vhand != null) ? BotContext.itemname(gui.vhand) : null;
 	if((gui.vhand != null) && (h == null))
