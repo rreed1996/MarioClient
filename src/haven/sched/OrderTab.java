@@ -267,6 +267,20 @@ public class OrderTab extends JPanel {
 	return(c);
     }
 
+    /*
+     * A form taller than the screen made Swing shrink every field to its
+     * minimum (slivers, words wrapped one per line): it scrolls instead.
+     */
+    private static JComponent fitscreen(JPanel p) {
+	JScrollPane sp = new JScrollPane(p, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+	sp.setBorder(BorderFactory.createEmptyBorder());
+	sp.getVerticalScrollBar().setUnitIncrement(16);
+	Dimension d = p.getPreferredSize();
+	Rectangle scr = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+	sp.setPreferredSize(new Dimension(Math.min(d.width + 30, scr.width - 80), Math.min(d.height + 10, scr.height - 200)));
+	return(sp);
+    }
+
     private void neworder() {
 	String[] pick = {"", ""};
 	JSpinner amt = new JSpinner(new SpinnerNumberModel(50, 1, 1000000, 1));
@@ -339,7 +353,7 @@ public class OrderTab extends JPanel {
 	p.add(record, c);
 	c.gridwidth = 1;
 	while(true) {
-	    if(JOptionPane.showConfirmDialog(this, p, (m == null) ? "Add order script" : "Edit order script", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != 0)
+	    if(JOptionPane.showConfirmDialog(this, fitscreen(p), (m == null) ? "Add order script" : "Edit order script", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != 0)
 		return;
 	    String ch = (chr.getEditor().getItem() == null) ? "" : chr.getEditor().getItem().toString().trim();
 	    String err = pick[0].isEmpty() ? "No item chosen." : (acct.getSelectedItem() == null) ? "No account (add one on the Accounts tab)." :
