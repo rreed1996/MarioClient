@@ -197,7 +197,7 @@ Jobs, in the order `do=all` runs them:
 - add: memorizes every sheep and lamb in the pen that isn't in the roster yet.
 - milk: the ewes in milk (the roster's flag), each once. The Milking barrel is emptied and lifted, up to 4 ewes are milked, then it is poured into a cistern with room. Every cistern is read first; a full one is never poured into. When all are full, milking stops. The barrel goes back to its spot, emptied.
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
-- cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before each step it checks for room (Skin a 1x2 space, Collect bones 3 squares, the others 2); at 1 free square it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
+- cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before each step it checks for room (Skin a free 2x2 space, Collect bones 3 squares, the others 2); at 1 free square it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
 - A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
 - Everything gained is stored where it goes at the end.
 
