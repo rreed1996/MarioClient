@@ -256,7 +256,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 
 Under `~/.haven-bot/`:
 
-- `nav-CHR.txt`: routes and places
+- `nav-shared.txt`: routes and places, shared by every character (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
 - `areas.txt`: areas
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete

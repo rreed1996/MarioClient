@@ -5,7 +5,7 @@ import haven.bot.Locator.Loc;
 import java.util.*;
 
 /*
- * Route graph, in nav-CHR.txt. WALK edges go both ways, PORTAL edges
+ * Route graph, shared by every character in nav-shared.txt. WALK edges go both ways, PORTAL edges
  * (doors, stairs, mine holes) one way.
  *   N <id> <loc> [name]
  *   W <a> <b>
@@ -43,14 +43,28 @@ public class NavGraph {
 	public int hashCode() {return(Objects.hash(a, b, portal));}
     }
 
+    /* One route graph for every character: they share the world. */
+    public static final String SHARED = "nav-shared.txt";
     private final String file;
     private final Map<Integer, Node> nodes = new LinkedHashMap<>();
     private final List<Edge> edges = new ArrayList<>();
     private int nextid = 1;
+    /* Taken out this session: not brought back from the file when saving. */
+    private final Set<Edge> goneedges = new HashSet<>();
+    private boolean cleared = false;
 
     public NavGraph(String chrid) {
-	this.file = "nav-" + Store.safe(chrid) + ".txt";
-	for(String ln : Store.read(file)) {
+	this.file = SHARED;
+	List<String> lines = Store.read(file);
+	if(lines.isEmpty())
+	    lines = migrate();
+	nextid = parse(lines, nodes, edges) + 1;
+    }
+
+    /* Reads route lines into nodes and edges; returns the highest node id. */
+    static int parse(List<String> lines, Map<Integer, Node> nodes, List<Edge> edges) {
+	int max = 0;
+	for(String ln : lines) {
 	    String[] p = ln.split(" ", -1);
 	    try {
 		switch(p[0]) {
@@ -58,7 +72,7 @@ public class NavGraph {
 		    int id = Integer.parseInt(p[1]);
 		    String name = (p.length > 3) ? String.join(" ", Arrays.copyOfRange(p, 3, p.length)) : null;
 		    nodes.put(id, new Node(id, Loc.decode(p[2]), name));
-		    nextid = Math.max(nextid, id + 1);
+		    max = Math.max(max, id);
 		    break;
 		}
 		case "W":
@@ -83,11 +97,12 @@ public class NavGraph {
 		/* Skip malformed line. */
 	    }
 	}
+	return(max);
     }
 
-    public synchronized void save() {
+    static List<String> lines(Collection<Node> nodes, List<Edge> edges) {
 	List<String> out = new ArrayList<>();
-	for(Node n : nodes.values())
+	for(Node n : nodes)
 	    out.add("N " + n.id + " " + n.loc.encode() + ((n.name != null) ? (" " + n.name) : ""));
 	for(Edge e : edges) {
 	    if(e.portal && (e.clickoff != null))
@@ -98,7 +113,72 @@ public class NavGraph {
 	    else
 		out.add("W " + e.a + " " + e.b);
 	}
-	Store.write(file, out);
+	return(out);
+    }
+
+    /*
+     * The first time: every character's own route file (nav-NAME.txt, kept as
+     * it is) merged into the shared one, each with its node numbers moved
+     * past the others so none clash.
+     */
+    private static List<String> migrate() {
+	Map<Integer, Node> all = new LinkedHashMap<>();
+	List<Edge> alle = new ArrayList<>();
+	Set<String> names = new HashSet<>();
+	List<String> files = new ArrayList<>();
+	try(java.nio.file.DirectoryStream<java.nio.file.Path> ds = java.nio.file.Files.newDirectoryStream(Store.dir(), "nav-*.txt")) {
+	    for(java.nio.file.Path p : ds) {
+		String f = p.getFileName().toString();
+		if(!f.equals(SHARED))
+		    files.add(f);
+	    }
+	} catch(java.io.IOException e) {
+	}
+	Collections.sort(files);
+	int base = 0;
+	for(String f : files) {
+	    Map<Integer, Node> n = new LinkedHashMap<>();
+	    List<Edge> e = new ArrayList<>();
+	    int max = parse(Store.read(f), n, e);
+	    int off = base;
+	    for(Node x : n.values()) {
+		/* A place name already taken by another character's file: the first keeps it. */
+		String nm = ((x.name != null) && names.add(x.name)) ? x.name : null;
+		all.put(x.id + off, new Node(x.id + off, x.loc, nm));
+	    }
+	    for(Edge x : e) {
+		Edge y = new Edge(x.a + off, x.b + off, x.portal, x.gobres, x.gobloc, x.opt);
+		y.ovflag = x.ovflag; y.olid = x.olid; y.mesh = x.mesh; y.clickoff = x.clickoff;
+		alle.add(y);
+	    }
+	    base = off + max + 1000;
+	}
+	List<String> out = lines(all.values(), alle);
+	if(!out.isEmpty())
+	    Store.write(SHARED, out);
+	return(out);
+    }
+
+    /*
+     * Writes the graph. Another game (another character) may have added to the
+     * shared file meanwhile: what it holds that this one doesn't, and didn't
+     * take out, is kept.
+     */
+    public synchronized void save() {
+	if(!cleared) {
+	    Map<Integer, Node> dn = new LinkedHashMap<>();
+	    List<Edge> de = new ArrayList<>();
+	    parse(Store.read(file), dn, de);
+	    for(Node n : dn.values())
+		nodes.putIfAbsent(n.id, n);
+	    for(Edge e : de) {
+		if(!edges.contains(e) && !goneedges.contains(e) && nodes.containsKey(e.a) && nodes.containsKey(e.b))
+		    edges.add(e);
+	    }
+	    for(Node n : nodes.values())
+		nextid = Math.max(nextid, n.id + 1);
+	}
+	Store.write(file, lines(nodes.values(), edges));
     }
 
     public synchronized Collection<Node> nodes() {return(new ArrayList<>(nodes.values()));}
@@ -169,6 +249,7 @@ public class NavGraph {
 
     public synchronized void removeedge(Edge e) {
 	edges.remove(e);
+	goneedges.add(e);
 	save();
     }
 
@@ -176,6 +257,7 @@ public class NavGraph {
 	nodes.clear();
 	edges.clear();
 	nextid = 1;
+	cleared = true;
 	save();
     }
 }
