@@ -1689,6 +1689,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    poldraw(g);
 	    partydraw(g);
 	    haven.bot.RouteView.draw(this, g);
+	    haven.bot.PathCheckView.draw(this, g);
 	    glob.map.reqarea(cc.floor(tilesz).sub(MCache.cutsz.mul(view + 1)),
 			     cc.floor(tilesz).add(MCache.cutsz.mul(view + 1)));
 	} catch(Loading e) {
@@ -2190,6 +2191,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    if(selection.tt != null)
 		return(selection.tt);
 	}
+	haven.bot.PathCheckView.hover(this, c);	/* MarioClient: path check overlay (Shift) */
 	/* MarioClient "Show internal names": the object under the mouse, by
 	 * its resource name and stage/marker, from a hit-test run a few times
 	 * a second as the mouse moves (to name things for the bots). */

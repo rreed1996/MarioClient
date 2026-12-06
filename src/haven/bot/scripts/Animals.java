@@ -346,9 +346,9 @@ public class Animals {
     }
 
     /*
-     * Gets the character standing still with nothing between it and the animal, at any distance.
+     * Gets the character standing still with a clear path to the animal (ClearPath), at any distance.
      * Otherwise it walks to a free spot within EDGE of its edge (inside the pen, if given) and, once
-     * stopped, checks the line again; blocked, another spot. False if gone or the time is up.
+     * stopped, checks the path again; blocked, another spot. False if gone or the time is up.
      */
     static boolean near(BotContext ctx, long id, long end, List<Coord2d> tried, Area inside) {
 	try(Timing.Span t = Timing.begin("walking up to objects")) {
@@ -359,8 +359,8 @@ public class Animals {
 		if(g == null)
 		    return(false);
 		Coord2d me = ctx.mypos();
-		/* Stopped, wherever the walk ended: a clear line to it is enough, the game walks the rest. */
-		if((me != null) && !ctx.moving() && ctx.clearline(g.rc, self))
+		/* Stopped, wherever the walk ended: a clear path to it is enough, the game walks the rest. */
+		if((me != null) && !ctx.moving() && ctx.clearpath(g))
 		    return(true);
 		Coord2d s = spot(ctx, g, tried, inside);
 		if(s == null) {
@@ -758,9 +758,9 @@ public class Animals {
 		c.full = true;
 		continue;
 	    }
-	    /* As for animals: a free spot near it with a clear line, as animals crowd round a cistern in a pen. */
+	    /* As for animals: a free spot near it with a clear path, as animals crowd round a cistern in a pen. */
 	    if(!near(ctx, c.id, System.currentTimeMillis() + CHASE, new ArrayList<>(), null))
-		ctx.note("Couldn't get a clear line to the cistern at %s; right-clicking it so the game walks there", cg.rc);
+		ctx.note("Couldn't get a clear path to the cistern at %s; right-clicking it so the game walks there", cg.rc);
 	    cg = byid(ctx, c.id);
 	    if(cg == null) {
 		c.full = true;

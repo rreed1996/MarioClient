@@ -198,7 +198,7 @@ Jobs, in the order `do=all` runs them:
 - milk: the ewes in milk (the roster's flag), each once. The Milking barrel is emptied and lifted, up to 4 ewes are milked, then it is poured into a cistern with room. Every cistern is read first; a full one is never poured into. When all are full, milking stops. The barrel goes back to its spot, emptied.
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
 - cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before and during each step it keeps a free 2x2 space: with none left it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
-- Reaching an animal: whenever the character stands still with nothing between it and the animal, the bot right-clicks and picks the option (the game walks the rest). Otherwise it walks to a free spot inside the pen, up to 1 tile from the animal's edge, and checks again once stopped; something in the way means another spot. Standing still for half a second without the step starting means another spot too.
+- Reaching an animal: whenever the character stands still with a clear path to the animal (a rectangle as wide as the character from its middle to the animal's, with no other hitbox in it), the bot right-clicks and picks the option (the game walks the rest). Otherwise it walks to a free spot inside the pen, up to 1 tile from the animal's edge, and checks again once stopped; something in the way means another spot. Standing still for half a second without the step starting means another spot too.
 - A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
 - Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay.
 
@@ -267,6 +267,7 @@ For working out how stats pass from parents to young.
 ## Troubleshooting
 
 - Custom settings > Show internal names adds resource names to tooltips. On objects it also lists plaques (a barrel's contents), and for animals their body parts and poses.
+- Custom settings > Show the bots' path check: while it is on, hold Shift over an object to see the rectangle the bots check before acting on it, from the character's middle to the object's, as wide as the character plus 5%. Green: nothing else's hitbox is in it. Red: something is, and those hitboxes are outlined in red.
 - `:bot near [TILES]` lists nearby objects with resource names and stages.
 - "Now:" in the bot menu shows the current step. "Copy log" copies the recent bot log, which is also in `~/.haven-bot/botlog.txt`.
 - When a job ends, the log gets a line saying where its time went, longest first: "Time: 14m02s in all; harvesting 4m20s (360x); walking up to objects 3m10s (212x); ...". Time inside a nested step counts for the inner step only.

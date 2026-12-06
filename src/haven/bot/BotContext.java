@@ -124,6 +124,16 @@ public class BotContext {
     /* Farthest a right-click is left to walk by itself: window waits are a few seconds. */
     public static final double DIRECTMAX = 3 * MCache.tilesz.x;
 
+    /* Is the character's path to target clear: no hitbox but theirs in the path rectangle (ClearPath)? */
+    public boolean clearpath(Gob target) {
+	Gob pl = player();
+	try {
+	    return((pl != null) && ClearPath.blockers(gui.ui.sess.glob.oc, pl, target).isEmpty());
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
     /* Is the straight line from the character to b clear (objects in ignore aside)? */
     public boolean clearline(Coord2d b, Set<Long> ignore) {
 	Coord2d me = mypos();

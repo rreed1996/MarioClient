@@ -222,6 +222,8 @@ public class CustomSettings extends Widget {
 	p.note("Tiles whose center is within 220 units.", ind);
 	p.check("Show internal names", GobView.devnames, GobView::setdevnames, 0);
 	p.note("In item and object tooltips; to tell the bots what things are.", ind);
+	p.check("Show the bots' path check (hold Shift)", haven.bot.PathCheckView.on, haven.bot.PathCheckView::seton, 0);
+	p.note("Hold Shift over an object: the path from the character, green when clear, red when blocked.", ind);
     }
 
     /* How the world itself is drawn. */
