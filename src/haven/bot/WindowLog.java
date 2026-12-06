@@ -51,6 +51,7 @@ public class WindowLog {
 	StringBuilder sb = new StringBuilder();
 	sb.append("Window \"").append(w.cap).append("\"");
 	List<String> parts = new ArrayList<>(), buttons = new ArrayList<>();
+	boolean roster = GameFacts.s("win.roster").equals(w.cap);
 	for(Widget c : w.children(Widget.class)) {
 	    if(c instanceof Button) {
 		Button b = (Button)c;
@@ -85,11 +86,33 @@ public class WindowLog {
 		if(x >= 0)
 		    q = x;
 	    }
-	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)) + ((q >= 0) ? String.format(" (quality %.1f)", q) : ""));
+	    String vals = roster ? fieldvals(c) : "";
+	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)) + ((q >= 0) ? String.format(" (quality %.1f)", q) : "") + vals);
 	}
 	sb.append(": parts ").append(parts);
 	if(!buttons.isEmpty())
 	    sb.append("; buttons ").append(buttons);
 	return(sb.toString());
+    }
+
+    /* A roster row's numbers and flags: the public fields of its own classes (the ones the
+     * game sends), stopping at the client's base classes. Empty if it has none. */
+    private static String fieldvals(Widget c) {
+	List<String> vals = new ArrayList<>();
+	for(Class<?> cl = c.getClass(); (cl != null) && !cl.getPackageName().equals("haven"); cl = cl.getSuperclass()) {
+	    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
+		int mod = f.getModifiers();
+		Class<?> t = f.getType();
+		if(!java.lang.reflect.Modifier.isPublic(mod) || java.lang.reflect.Modifier.isStatic(mod))
+		    continue;
+		if(!t.isPrimitive() && (t != String.class))
+		    continue;
+		try {
+		    vals.add(f.getName() + "=" + f.get(c));
+		} catch(IllegalAccessException e) {
+		}
+	    }
+	}
+	return(vals.isEmpty() ? "" : (" " + vals));
     }
 }

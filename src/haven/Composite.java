@@ -44,6 +44,8 @@ public class Composite extends Drawable implements EquipTarget {
     public List<MD> nmod;
     public List<ED> nequ;
     private Collection<ResData> nposes = null, tposes = null;
+    /* MarioClient: the last poses set, for the recorder and hover names. */
+    public Collection<ResData> seenposes = Collections.emptyList();
     private boolean nposesold, retainequ = false;
     private float tptime;
     private WrapMode tpmode;
@@ -149,6 +151,7 @@ public class Composite extends Drawable implements EquipTarget {
 	if(tposes != null)
 	    tposes = null;
 	nposes = poses;
+	seenposes = poses;
 	nposesold = !interp;
     }
     

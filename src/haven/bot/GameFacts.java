@@ -84,6 +84,7 @@ public class GameFacts {
 	/* Windows (checked by opening the object named in obj). */
 	f("win.barrel", Kind.WINDOW, "Barrel", null, "obj.barrel", "A barrel's window");
 	f("win.cistern", Kind.WINDOW, "Cistern", null, "obj.cistern", "A cistern's window");
+	f("win.roster", Kind.WINDOW, "Cattle Roster", null, null, "The animal roster (menu action croster), one tab per kind of animal");
 	f("win.trough", Kind.WINDOW, "Food trough", null, "obj.trough", "A trough's window");
 	f("win.compostbin", Kind.WINDOW, "Compost Bin", null, "obj.compostbin", "A compost bin's window");
 	f("win.chickencoop", Kind.WINDOW, "Chicken Coop", null, "obj.chickencoop", "A chicken coop's window");

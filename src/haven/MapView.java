@@ -2228,7 +2228,13 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    MessageBuf b = d.sdt();
 	    m = b.eom() ? -1 : b.uint8();
 	}
-	return(Text.render(res + ((m >= 0) ? ("   stage/marker " + m) : ""), new java.awt.Color(170, 200, 255)).tex());
+	/* Plaques, body parts and poses on further lines (animals show no marker). */
+	StringBuilder sb = new StringBuilder(res + ((m >= 0) ? ("   stage/marker " + m) : ""));
+	for(String l : haven.bot.BotContext.looklines(g)) {
+	    if(!l.startsWith("marker "))
+		sb.append("\n").append(l);
+	}
+	return(RichText.render(RichText.Parser.quote(sb.toString()), UI.scale(400), java.awt.font.TextAttribute.FOREGROUND, new java.awt.Color(170, 200, 255)).tex());
     }
 
     public class GrabXL implements Grabber {

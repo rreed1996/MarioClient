@@ -213,7 +213,7 @@ A running bot pauses to drink when stamina or energy is low. It drinks milk firs
 
 ## Troubleshooting
 
-- Custom settings > Show internal names adds resource names to tooltips.
+- Custom settings > Show internal names adds resource names to tooltips. On objects it also lists plaques (a barrel's contents), and for animals their body parts and poses.
 - `:bot near [TILES]` lists nearby objects with resource names and stages.
 - "Now:" in the bot menu shows the current step. "Copy log" copies the recent bot log, which is also in `~/.haven-bot/botlog.txt`.
 - When a job ends, the log gets a line saying where its time went, longest first: "Time: 14m02s in all; harvesting 4m20s (360x); walking up to objects 3m10s (212x); ...". Time inside a nested step counts for the inner step only.

@@ -615,6 +615,57 @@ public class BotContext {
 	}
     }
 
+    private static String resname(Indir<Resource> r) {
+	try {
+	    return((r == null) ? "?" : r.get().name);
+	} catch(Loading l) {
+	    return("?");
+	}
+    }
+
+    /* Everything that can show an object's state, one line each: marker, overlays (a barrel's
+     * contents plaque), and for animals and people the body parts, gear and poses drawn. */
+    public static List<String> looklines(Gob g) {
+	List<String> ret = new ArrayList<>();
+	ret.add("marker " + marker(g));
+	List<String> ols = new ArrayList<>();
+	synchronized(g) {
+	    for(Gob.Overlay ol : g.ols) {
+		if((ol.spr != null) && (ol.spr.res != null))
+		    ols.add(ol.spr.res.name);
+	    }
+	}
+	if(!ols.isEmpty())
+	    ret.add("overlays " + ols);
+	Drawable d = g.getattr(Drawable.class);
+	if(d instanceof Composite) {
+	    Composite cp = (Composite)d;
+	    List<String> mods = new ArrayList<>(), equ = new ArrayList<>(), poses = new ArrayList<>();
+	    for(Composited.MD md : new ArrayList<>(cp.comp.cmod)) {
+		List<String> tex = new ArrayList<>();
+		if(md.tex != null) {
+		    for(ResData t : md.tex)
+			tex.add(resname(t.res));
+		}
+		mods.add(resname(md.mod) + (tex.isEmpty() ? "" : (" " + tex)));
+	    }
+	    for(Composited.ED ed : new ArrayList<>(cp.comp.cequ))
+		equ.add((ed.res == null) ? "?" : resname(ed.res.res));
+	    for(ResData p : new ArrayList<>(cp.seenposes))
+		poses.add(resname(p.res));
+	    ret.add("parts " + mods);
+	    if(!equ.isEmpty())
+		ret.add("gear " + equ);
+	    if(!poses.isEmpty())
+		ret.add("poses " + poses);
+	}
+	return(ret);
+    }
+
+    public static String looks(Gob g) {
+	return(String.join(", ", looklines(g)));
+    }
+
     /* Does this stockpile look full (marker 31), so it needn't be visited? */
     public static boolean pilefull(Gob g) {
 	return(marker(g) == GameFacts.i("mark.pile.full"));

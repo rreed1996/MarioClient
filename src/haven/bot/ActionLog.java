@@ -36,49 +36,7 @@ public class ActionLog {
     private static String gobdesc(Gob g) {
 	String r = GobView.resname(g);
 	watch(g);
-	return(Inv.shortname(r) + " (" + r + ", " + looks(g) + ")");
-    }
-
-    private static String resname(Indir<Resource> r) {
-	try {
-	    return((r == null) ? "?" : r.get().name);
-	} catch(Loading l) {
-	    return("?");
-	}
-    }
-
-    /* Everything that can show an object's state: its marker, the overlays drawn on it
-     * (a barrel's contents plaque), and for animals the body parts and gear drawn. */
-    static String looks(Gob g) {
-	StringBuilder sb = new StringBuilder("marker " + BotContext.marker(g));
-	List<String> ols = new ArrayList<>();
-	synchronized(g) {
-	    for(Gob.Overlay ol : g.ols) {
-		if((ol.spr != null) && (ol.spr.res != null))
-		    ols.add(ol.spr.res.name);
-	    }
-	}
-	if(!ols.isEmpty())
-	    sb.append(", overlays ").append(ols);
-	Drawable d = g.getattr(Drawable.class);
-	if(d instanceof Composite) {
-	    Composited c = ((Composite)d).comp;
-	    List<String> mods = new ArrayList<>(), equ = new ArrayList<>();
-	    for(Composited.MD md : new ArrayList<>(c.cmod)) {
-		List<String> tex = new ArrayList<>();
-		if(md.tex != null) {
-		    for(ResData t : md.tex)
-			tex.add(resname(t.res));
-		}
-		mods.add(resname(md.mod) + (tex.isEmpty() ? "" : (" " + tex)));
-	    }
-	    for(Composited.ED ed : new ArrayList<>(c.cequ))
-		equ.add((ed.res == null) ? "?" : resname(ed.res.res));
-	    sb.append(", parts ").append(mods);
-	    if(!equ.isEmpty())
-		sb.append(", gear ").append(equ);
-	}
-	return(sb.toString());
+	return(Inv.shortname(r) + " (" + r + ", " + BotContext.looks(g) + ")");
     }
 
     /* The hourglass: when it shows after the last action sent, each time it starts over, and how long it ran. */
@@ -109,7 +67,7 @@ public class ActionLog {
     private static void watch(Gob g) {
 	synchronized(watched) {
 	    watched.remove(g.id);
-	    watched.put(g.id, new Object[] {looks(g), t + WATCHT});
+	    watched.put(g.id, new Object[] {BotContext.looks(g), t + WATCHT});
 	    while(watched.size() > WATCHN)
 		watched.remove(watched.keySet().iterator().next());
 	}
@@ -124,7 +82,7 @@ public class ActionLog {
 		    i.remove();
 		    continue;
 		}
-		String now = looks(g);
+		String now = BotContext.looks(g);
 		if(!now.equals(e.getValue()[0])) {
 		    String r = GobView.resname(g);
 		    out("Look changed: " + Inv.shortname(r) + " (" + r + ") was " + e.getValue()[0] + ", now " + now);
