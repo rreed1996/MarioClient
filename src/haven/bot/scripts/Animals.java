@@ -291,9 +291,9 @@ public class Animals {
     }
 
     /*
-     * FULL once full() holds (the step is stopped with a click at the feet),
-     * IDLE when nothing has happened for quiet ms (the step ended on its own).
-     * feet), IDLE when nothing has happened for quiet ms (the step ended on its own).
+     * Waits while a timed step runs (shearing, butchering): DONE once done() holds, FULL
+     * once full() holds (the step is stopped with a click at the feet), IDLE when nothing
+     * has happened for quiet ms (the step ended on its own).
      */
     static int watch(BotContext ctx, BooleanSupplier done, BooleanSupplier full, long max, long quiet) {
 	long start = System.currentTimeMillis(), last = start;
