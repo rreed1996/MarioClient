@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy",
 	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
@@ -31,6 +31,7 @@ public class BotIcons {
 	case "bot-store":     chest(g); return(true);
 	case "bot-sortq":     sortq(g); return(true);
 	case "bot-manage":    crate(g, 0); line(g, RED, 2.2f, 22, 26, 30, 18); line(g, RED, 2.2f, 30, 18, 30, 24); line(g, RED, 2.2f, 30, 18, 24, 18); return(true);
+	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);

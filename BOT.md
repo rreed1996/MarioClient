@@ -92,6 +92,7 @@ Add `continue` to a step to go on if it fails.
 | `farm` | `area=NAME crop=NAME stage=N replant=seeds/produce/any extras=store/leave whole=yes/no recheck=60` |
 | `farmq` | `field=AREA seeds=AREA crop=NAME extras=store/leave stage=N` |
 | `manage` | `quality=AREA,AREA dry=yes` |
+| `tidy` | `area=NAME dry=yes` |
 | `feed` | `threshold=LITRES water=yes/no` |
 | `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
 | `gamecheck` | `open=yes/no range=40 fix=no/yes` |
@@ -140,6 +141,16 @@ Storage upkeep. `swill` is an alias.
 3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full and packed.
 
 `dry=yes` reports without moving anything.
+
+### tidy
+
+Clears out what doesn't belong in a Storage area: the nearest one, or `area=`.
+
+- Out of place: not on the area's Put list, or outside its quality range. In an Overflow area, only items another area now takes.
+- Taken out of the containers in inventory loads and stored the way `deposit` stores them: their own area, swill, Dumping zone (dump list), Overflow.
+- Whatever is still left goes to the nearest Dumping zone, even if it is not on the dump list.
+- Barrels and stockpiles holding the wrong item are only reported (log and alert).
+- Water skins and the like are never moved. `dry=yes` lists what would move where.
 
 ### feed
 
