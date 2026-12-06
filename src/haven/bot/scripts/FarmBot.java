@@ -297,6 +297,8 @@ public class FarmBot extends Bot {
 	}
 	int planted = 0;
 	failed.clear();
+	excessq.clear();
+	mixed.clear();
 	/* Quality of what was planted: {seeds, quality x seeds, lowest, highest} (posted at the end). */
 	double[] pq = {0, 0, Double.MAX_VALUE, -1};
 	/* Excess quality seeds/produce: used up before the bulk ones.
@@ -330,6 +332,7 @@ public class FarmBot extends Bot {
 		    ctx.log("Farm: %d tiles to replant (trip %d), %d %s carried; fetching up to %d more", free, trip, have, short_(s.item), need - have);
 		    /* Not fatal: plant what there is, or try the next item.
 		     * The best of all bulk storage (BulkSource), not the nearest area. */
+		    int c0 = count(ctx, si);
 		    try {
 			BulkSource.fetch(ctx, s.item, need - have);
 		    } catch(BotContext.Stopped e) {
@@ -337,6 +340,8 @@ public class FarmBot extends Bot {
 		    } catch(Exception e) {
 			ctx.log("Farm: couldn't fetch %s (%s)", short_(s.item), e.getMessage());
 		    }
+		    if(count(ctx, si) > c0)
+			mixed.add(s.item);
 		}
 		if(count(ctx, si) >= s.per) {
 		    use = s;
@@ -384,7 +389,9 @@ public class FarmBot extends Bot {
 	    }
 	}
 
-	/* Whatever is left goes back. */
+	/* Whatever is left goes back: unused excess copies to their excess area, the rest to bulk storage. */
+	for(String nm : keep)
+	    backtoexcess(ctx, nm);
 	if(!keep.isEmpty() && (count(ctx, keep) > 0))
 	    store(ctx, keep);
 
@@ -946,6 +953,15 @@ public class FarmBot extends Bot {
 	return(n);
     }
 
+    static int count(BotContext ctx, Predicate<WItem> what) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(what.test(w))
+		n += BotContext.units(w);
+	}
+	return(n);
+    }
+
     /* Adds carried items in names to the tally: {units, quality x units, min, max}. */
     static void tally(BotContext ctx, Set<String> names, Map<String, double[]> hq) {
 	for(WItem w : ctx.items(ctx.maininv())) {
@@ -1047,11 +1063,18 @@ public class FarmBot extends Bot {
 	Set<String> si = Collections.singleton(item);
 	Predicate<WItem> want = w -> item.equals(BotContext.itemname(w));
 	/* Only excess in the inventory: bulk copies carried (the harvest) go back. */
-	if(count(ctx, si) > 0) {
-	    ctx.note("Storing the carried %s, to plant with excess quality ones first", short_(item));
-	    store(ctx, si);
+	if((count(ctx, si) > 0) && !allexcess(ctx, item)) {
+	    backtoexcess(ctx, item);
+	    if(count(ctx, si) > 0) {
+		ctx.note("Storing the carried %s, to plant with excess quality ones first", short_(item));
+		store(ctx, si);
+	    }
+	    /* What storage couldn't take stays carried, among the excess ones. */
+	    if(count(ctx, si) > 0)
+		mixed.add(item);
 	}
 	int base = count(ctx, si);
+	Map<Double, Integer> q0 = qunits(ctx, item);
 	for(Areas.Area x : xs) {
 	    ctx.check();
 	    if((count(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0))
@@ -1060,9 +1083,56 @@ public class FarmBot extends Bot {
 	    FetchBot.fromcontainers(ctx, ctx.arrive(x), want, () -> need - count(ctx, si), true);
 	}
 	int got = count(ctx, si) - base;
+	if(got > 0) {
+	    Set<Long> xq = excessq.computeIfAbsent(item, k -> new HashSet<>());
+	    for(Map.Entry<Double, Integer> e : qunits(ctx, item).entrySet()) {
+		if(e.getValue() > q0.getOrDefault(e.getKey(), 0))
+		    xq.add(qkey(e.getKey()));
+	    }
+	}
 	ctx.log("Farm: %d excess quality %s taken%s", got, short_(item), (count(ctx, si) < need) && (ctx.freeslots(ctx.maininv()) > 0) ? " (no more there; the rest comes from bulk storage)" : "");
 	/* Room left and still short: the excess areas are empty. */
 	return((count(ctx, si) >= need) || (ctx.freeslots(ctx.maininv()) == 0));
+    }
+
+    /* Qualities of the copies taken from excess areas this run, per item, and items that also got bulk copies. */
+    private static final Map<String, Set<Long>> excessq = new HashMap<>();
+    private static final Set<String> mixed = new HashSet<>();
+
+    private static long qkey(double q) {
+	return(Math.round(q * 10));
+    }
+
+    /* Is this carried copy one that came from an excess area? Told by quality once bulk copies are carried too. */
+    private static boolean isexcess(WItem w, String item) {
+	Set<Long> xq = excessq.get(item);
+	if((xq == null) || !item.equals(BotContext.itemname(w)))
+	    return(false);
+	return(!mixed.contains(item) || xq.contains(qkey(BotContext.q(w))));
+    }
+
+    private static boolean allexcess(BotContext ctx, String item) {
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(item.equals(BotContext.itemname(w)) && !isexcess(w, item))
+		return(false);
+	}
+	return(true);
+    }
+
+    /* Unused copies taken from excess areas go back into them, nearest first. */
+    static void backtoexcess(BotContext ctx, String item) throws Exception {
+	if(!excessq.containsKey(item))
+	    return;
+	Predicate<WItem> it = w -> isexcess(w, item);
+	for(Areas.Area x : ctx.areas.excessfor(ctx.lc, item)) {
+	    ctx.check();
+	    int n = count(ctx, it);
+	    if(n == 0)
+		break;
+	    ctx.note("Putting unused excess quality %s back in %s", short_(item), x.name);
+	    StoreBot.deposit(ctx, ctx.arrive(x), it, StoreBot.DEFCONTAINERS, null);
+	    ctx.log("Farm: %d unused excess quality %s back to %s%s", n - count(ctx, it), short_(item), x.name, (count(ctx, it) > 0) ? " (full)" : "");
+	}
     }
 
     /* Stores just these items in their areas (deposit only=...). */

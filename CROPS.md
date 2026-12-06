@@ -82,6 +82,8 @@ A freshly plowed empty field is planted from storage straight away. The item to 
 1. Areas with the **Excess quality seeds** role that list the item under Take: all of it, best first.
 2. Still short: every area with the **Normal bulk seeds/produce** or **Bulk seed sorting** role that lists it under Take: the highest quality first, wherever it is. Stockpiles (quality unknown) only when containers and barrels don't have enough. Readings of containers and barrels are reused for an hour.
 
+After replanting, unused seeds or produce that came from an Excess area go back into it. The rest goes to bulk storage.
+
 **Quality seeds** areas are never used by bulk bots, whatever their lists say.
 
 ## Per-crop data
