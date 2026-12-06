@@ -11,6 +11,8 @@ import java.util.*;
  */
 public class Navigator {
     public static final double NEAR = 30 * MCache.tilesz.x;
+    /* Waypoints this close count as joined. */
+    public static final double JOIN = 4 * MCache.tilesz.x;
     public static final double PORTALCOST = 100;
     public static final int MAXREPLANS = 3;
 
@@ -107,6 +109,27 @@ public class Navigator {
 	if(goalcost.isEmpty()) {
 	    ctx.log("No recorded waypoints near the destination. Record a route that ends there.");
 	    return(null);
+	}
+	/*
+	 * Waypoints close together are joined even with no recorded link (routes
+	 * recorded in separate goes, or by different characters, end a step apart);
+	 * the walker finds the way between them.
+	 */
+	List<NavGraph.Node> all = new ArrayList<>(nodes);
+	for(int i = 0; i < all.size(); i++) {
+	    for(int j = i + 1; j < all.size(); j++) {
+		NavGraph.Node a = all.get(i), b = all.get(j);
+		double d;
+		try {
+		    d = lc.dist(a.loc, b.loc);
+		} catch(RuntimeException ex) {
+		    continue;
+		}
+		if(d <= JOIN) {
+		    adj.computeIfAbsent(a.id, k -> new ArrayList<>()).add(new NavGraph.Edge(a.id, b.id));
+		    adj.computeIfAbsent(b.id, k -> new ArrayList<>()).add(new NavGraph.Edge(b.id, a.id));
+		}
+	    }
 	}
 	int bestgoal = -1;
 	double bestcost = Double.MAX_VALUE;
