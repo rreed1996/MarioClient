@@ -50,7 +50,8 @@ public class GobView {
     public static final List<Category> categories = Arrays.asList(
 	new Category("houses", "Houses and buildings", true, n -> n.startsWith("gfx/terobjs/arch/") && !wallish(n)),
 	new Category("walls", "Walls and fences", true, n -> n.startsWith("gfx/terobjs/arch/") && wallish(n)),
-	new Category("trees", "Trees", false, n -> n.startsWith("gfx/terobjs/trees/")),
+	/* Stumps and logs stay visible: they are low, and Destroy, Carry and sawing need them clicked. */
+	new Category("trees", "Trees", false, n -> n.startsWith("gfx/terobjs/trees/") && !n.endsWith("stump") && !n.endsWith("log")),
 	new Category("bushes", "Bushes", false, n -> n.startsWith("gfx/terobjs/bushes/")),
 	new Category("rocks", "Boulders", false, n -> n.startsWith("gfx/terobjs/bumlings/"))
     );
