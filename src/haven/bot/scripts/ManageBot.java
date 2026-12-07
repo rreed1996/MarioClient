@@ -14,6 +14,17 @@ import static haven.bot.scripts.PileRoom.*;
  */
 public class ManageBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	/* A summary of what went to swill and the dump, also when the run stops early. */
+	Tally.start();
+	try {
+	    run0(ctx, args);
+	} finally {
+	    for(String ln : Tally.stop())
+		ctx.log("%s", ln);
+	}
+    }
+
+    private void run0(BotContext ctx, Map<String, String> args) throws Exception {
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
 	int moved = 0, trimmed = 0, barrels = 0, piles = 0;
 

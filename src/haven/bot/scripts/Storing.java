@@ -319,6 +319,7 @@ public class Storing {
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(junk.test(w)) {
 		n += Math.max(1, BotContext.units(w));	/* items, not squares (stacks) */
+		Tally.add(Tally.DUMP, w);
 		ctx.drop(w);
 		ctx.sleep(120);
 	    }

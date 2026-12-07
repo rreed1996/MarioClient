@@ -130,6 +130,12 @@ public class Swill {
 		throw(new IllegalStateException("Can't get to the trough in " + sa.name));
 	    Predicate<WItem> k = o -> kind.equals(BotContext.itemname(o)) && what.test(o);
 	    int before = Inv.units(ctx, k);
+	    List<WItem> had = new ArrayList<>();
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(k.test(o))
+		    had.add(o);
+	    }
+	    Map<WItem, List<Tally.Rec>> snap = Tally.snap(had);
 	    ctx.take(w);
 	    if(!ctx.waitfor(ctx::holding, 3000))
 		continue;
@@ -145,6 +151,7 @@ public class Swill {
 	    int after = Inv.units(ctx, k);
 	    if(after < before) {
 		poured += before - after;
+		Tally.gone(Tally.SWILL, snap, ctx.items(ctx.maininv()));
 		tries.remove(kind);
 		continue;
 	    }
