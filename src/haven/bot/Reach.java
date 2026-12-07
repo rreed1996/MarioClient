@@ -157,11 +157,15 @@ public class Reach {
 	}
     }
 
-    /* After a right-click: until the character has stood still for 0.5 s, from 1 s after the click. */
-    public static void settle(BotContext ctx) {
+    /* After a right-click: until a new window is open with the character standing, else until it has
+     * stood still for 0.5 s, from 1 s after the click. */
+    public static void settle(BotContext ctx, java.util.function.BooleanSupplier opened) {
 	long at = System.currentTimeMillis(), still = -1, cap = at + 20000;
 	while(System.currentTimeMillis() < cap) {
 	    ctx.check();
+	    /* The window is already open and the character stands: no need to wait longer. */
+	    if(!ctx.moving() && opened.getAsBoolean())
+		return;
 	    long now = System.currentTimeMillis();
 	    if(ctx.moving() || (now - at < 1000))
 		still = -1;
@@ -171,6 +175,33 @@ public class Reach {
 		return;
 	    ctx.sleep(100);
 	}
+    }
+
+    /* A pile window with its size known that wasn't open before, or null. */
+    private static ISBox newbox(BotContext ctx, Set<ISBox> before) {
+	for(ISBox x : pileboxes(ctx)) {
+	    if(!before.contains(x) && (x.capacity > 0))
+		return(x);
+	}
+	return(null);
+    }
+
+    /* A container window that wasn't open before, or null. */
+    private static Inventory newinv(BotContext ctx, Set<Inventory> before) {
+	for(Inventory x : ctx.otherinvs()) {
+	    if(!before.contains(x))
+		return(x);
+	}
+	return(null);
+    }
+
+    /* A window titled cap that wasn't open before, or null. */
+    private static Window newwnd(BotContext ctx, String cap, Set<Window> before) {
+	for(Window x : windows(ctx, cap)) {
+	    if(!before.contains(x))
+		return(x);
+	}
+	return(null);
     }
 
     /* Pile windows open now. */
@@ -262,7 +293,7 @@ public class Reach {
 		return(null);
 	    Set<ISBox> before = pileboxes(ctx);
 	    ctx.rclick(p);
-	    settle(ctx);
+	    settle(ctx, () -> newbox(ctx, before) != null);
 	    ISBox b = check(ctx, p, before, what);
 	    if(b != null)
 		return(b);
@@ -358,7 +389,7 @@ public class Reach {
 		return(null);
 	    Set<Inventory> before = new HashSet<>(ctx.otherinvs());
 	    ctx.rclick(g);
-	    settle(ctx);
+	    settle(ctx, () -> newinv(ctx, before) != null);
 	    Inventory inv = checkinv(ctx, g, before, Math.min(timeout, 1500));
 	    if(inv != null)
 		return(inv);
@@ -394,7 +425,7 @@ public class Reach {
 		return(null);
 	    Set<Window> before = windows(ctx, cap);
 	    ctx.rclick(g);
-	    settle(ctx);
+	    settle(ctx, () -> newwnd(ctx, cap, before) != null);
 	    Window[] got = {null};
 	    ctx.waitfor(() -> {
 		    for(Window x : windows(ctx, cap)) {
