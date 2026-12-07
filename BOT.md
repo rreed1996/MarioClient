@@ -146,7 +146,7 @@ Storage upkeep. `swill` is an alias.
 
 `dry=yes` reports without moving anything.
 
-At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality.
+At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information.
 
 ### tidy
 

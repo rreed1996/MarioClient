@@ -41,6 +41,14 @@ public class Notify {
 	append(INFO, (args.length == 0) ? fmt : String.format(fmt, args));
     }
 
+    /* Line break kept inside one info.txt line, turned back into a break when posted. */
+    public static final String NL = "\\n";
+
+    /* Several lines posted as one Information message. */
+    public static void infoblock(List<String> lines) {
+	append(INFO, String.join(NL, lines));
+    }
+
     private static final Map<String, Long> lastalert = new HashMap<>();
 
     /* Alert for the notifications channel. The same key at most once per 30 minutes. */

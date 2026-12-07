@@ -19,8 +19,15 @@ public class ManageBot extends Bot {
 	try {
 	    run0(ctx, args);
 	} finally {
-	    for(String ln : Tally.stop())
+	    List<String> sum = Tally.stop();
+	    List<String> post = new ArrayList<>();
+	    post.add("Manage inventory:");
+	    for(String ln : sum) {
 		ctx.log("%s", ln);
+		post.add(ln.startsWith("  ") ? ("- " + ln.trim()) : ("**" + ln + "**"));
+	    }
+	    if(!sum.isEmpty())
+		Notify.infoblock(post);
 	}
     }
 

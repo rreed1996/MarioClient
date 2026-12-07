@@ -716,7 +716,7 @@ public class DiscordHub {
 		for(String l : newlines(Notify.ALERTS))
 		    post("notify", "⚠ " + l);
 		for(String l : newlines(Notify.INFO))
-		    post("info", l);
+		    post("info", l.replace(Notify.NL, "\n"));
 		String at = set("daily");
 		if(at.matches("\\d{1,2}:\\d{2}")) {
 		    LocalTime t = LocalTime.parse((at.length() == 4) ? "0" + at : at);
