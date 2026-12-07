@@ -801,17 +801,30 @@ public class Reports {
 	try {
 	    Path dir = SchedData.dir().resolve("reports");
 	    Files.createDirectories(dir);
-	    /* Pictures older than a day are not needed any more (they are in Discord). */
-	    try(DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.png")) {
-		for(Path p : ds)
-		    if(Files.getLastModifiedTime(p).toMillis() < to - 86400000L) Files.deleteIfExists(p);
-	    }
+	    cleanold(dir, to);
 	    Path png = dir.resolve(k + "-" + to + ".png");
 	    ImageIO.write(img, "png", png.toFile());
 	    String cap = "📈 **" + t + "**" + (((what != null) && !what.trim().isEmpty() && !what.trim().equalsIgnoreCase("all")) ? (": " + what.trim()) : "") + ", " + span;
 	    return(new Made(png, cap));
 	} catch(java.io.IOException e) {
-	    throw(new IllegalArgumentException("Couldn't save the picture: " + e.getMessage()));
+	    throw(new IllegalArgumentException("Couldn't save the picture (" + e.getClass().getSimpleName() + "): " + e.getMessage()));
+	}
+    }
+
+    /*
+     * Deletes pictures older than a day (they are in Discord). Reports made at the
+     * same time take turns, and a picture that can't be read or deleted is left for next time.
+     */
+    static synchronized void cleanold(Path dir, long now) {
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.png")) {
+	    for(Path p : ds) {
+		try {
+		    if(Files.getLastModifiedTime(p).toMillis() < now - 86400000L)
+			Files.deleteIfExists(p);
+		} catch(java.io.IOException e) {
+		}
+	    }
+	} catch(java.io.IOException e) {
 	}
     }
 
