@@ -279,13 +279,18 @@ public class ActionLog {
 	    FlowerMenu m = (FlowerMenu)sender;
 	    if(msg.equals("cl") && (args.length > 0) && (args[0] instanceof Integer)) {
 		int n = (Integer)args[0];
+		/* Every option the menu offered, so a recording shows what is left on an object. */
+		List<String> all = new ArrayList<>();
+		String chose = null;
 		if(m.opts != null) {
 		    for(FlowerMenu.Petal p : m.opts) {
+			all.add(p.name);
 			if(p.num == n)
-			    return("Chose \"" + p.name + "\" from the menu");
+			    chose = p.name;
 		    }
 		}
-		return("Closed the menu");
+		String offered = all.isEmpty() ? "" : (" (offered: " + String.join(", ", all) + ")");
+		return(((chose != null) ? ("Chose \"" + chose + "\" from the menu") : "Closed the menu") + offered);
 	    }
 	}
 	if(sender instanceof Button) {
