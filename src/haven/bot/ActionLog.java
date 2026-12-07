@@ -26,6 +26,89 @@ public class ActionLog {
 	soundat = System.currentTimeMillis();
 	ground = null;
 	hand = null;
+	looks.clear();
+	primed = false;
+    }
+
+    /* Every item on screen (inventories, open containers, cursor) -> its look when last seen. */
+    private static final Map<GItem, String> looks = new WeakHashMap<>();
+    private static boolean primed = false;
+
+    /* An item's name, its state bytes and the names in its tooltip (pots, flasks: what is inside). */
+    static String itemlook(GItem it) {
+	String r;
+	try {
+	    r = it.resource().name;
+	} catch(Loading l) {
+	    return(null);
+	}
+	StringBuilder sb = new StringBuilder(Inv.shortname(r)).append(" (").append(r);
+	byte[] b = (it.sdt == null) ? new byte[0] : it.sdt.clone().bytes();
+	if(b.length > 0) {
+	    sb.append(", state");
+	    for(byte x : b)
+		sb.append(String.format(" %02x", x & 0xff));
+	}
+	sb.append(")");
+	try {
+	    List<String> tx = new ArrayList<>();
+	    tiptexts(it.info(), tx);
+	    if(!tx.isEmpty())
+		sb.append(" ").append(tx);
+	} catch(Loading l) {
+	    return(null);
+	} catch(RuntimeException e) {
+	}
+	if(it.meter > 0)
+	    sb.append(" meter ").append(it.meter).append("%");
+	return(sb.toString());
+    }
+
+    private static void tiptexts(List<ItemInfo> info, List<String> out) {
+	for(ItemInfo inf : info) {
+	    if(inf instanceof ItemInfo.Name)
+		out.add(((ItemInfo.Name)inf).str.text);
+	    else if(inf instanceof ItemInfo.Contents) {
+		List<String> sub = new ArrayList<>();
+		tiptexts(((ItemInfo.Contents)inf).sub, sub);
+		out.add("contents " + sub);
+	    }
+	}
+    }
+
+    /* Logs an item whose look changed, and items first seen in a container window or on the cursor. */
+    private static void itemlooks(GameUI gui) {
+	Map<String, Map<String, Integer>> fresh = new LinkedHashMap<>();
+	for(WItem wi : gui.children(WItem.class)) {
+	    String lk = itemlook(wi.item);
+	    if(lk == null)
+		continue;
+	    String was = looks.put(wi.item, lk);
+	    if(!primed)
+		continue;
+	    if(was == null) {
+		String where;
+		if(wi == gui.vhand)
+		    where = "on the cursor";
+		else if(wi.parent == gui.maininv) {
+		    /* The inventory lines already name plain items. */
+		    if(!lk.contains(", state") && !lk.contains("contents"))
+			continue;
+		    where = "in the inventory";
+		} else {
+		    Window w = wi.getparent(Window.class);
+		    where = "in window \"" + ((w == null) ? "?" : w.cap) + "\"";
+		}
+		fresh.computeIfAbsent(where, k -> new TreeMap<>()).merge(lk, 1, Integer::sum);
+	    } else if(!was.equals(lk)) {
+		out("Item changed: " + was + " -> " + lk);
+	    }
+	}
+	primed = true;
+	for(Map.Entry<String, Map<String, Integer>> e : fresh.entrySet()) {
+	    for(Map.Entry<String, Integer> c : e.getValue().entrySet())
+		out("Item seen " + e.getKey() + ": " + c.getValue() + " x " + c.getKey());
+	}
     }
 
     public static void toggle(BotManager m) {set(m, !on);}
@@ -234,6 +317,7 @@ public class ActionLog {
 	    }
 	}
 	last = now;
+	itemlooks(gui);
 	hourglass(gui);
 	/* Sounds played on objects since the last look (milking, pouring...). */
 	long snow = System.currentTimeMillis();
