@@ -294,7 +294,7 @@ For working out how stats pass from parents to young.
 
 Runs of different accounts can go on at the same time (Settings, default 2). The game must not be logged in on the account when a run starts. Data is in `~/.haven-bot/scheduler/`.
 
-Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, swill, milk, items, runs, herd. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
+Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, rolls, growth, swill, milk, items, runs, herd. Rolls and growth come from the quality tile records (CROPS.md, "Tile records"): `!report rolls flax 14`. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
 
 The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
 

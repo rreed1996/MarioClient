@@ -69,6 +69,7 @@ public class SelfTestBot extends Bot {
 	test("Herd unique names", this::herdnames);
 	test("Stockpile path strip and count word", this::pilereach);
 	test("Fixed objects for the new approach", this::fixedkinds);
+	test("Tile addresses for the quality records", this::tileaddr);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -739,6 +740,25 @@ public class SelfTestBot extends Bot {
     }
 
     /* Containers count as fixed objects for Reach; the character and crops don't. */
+    /* The tile underfoot and one beside it: address and back again, and the season's name. */
+    private String tileaddr() {
+	Coord2d me = ctx.mypos();
+	if(me == null)
+	    throw(new Skip("no player position"));
+	StringBuilder b = new StringBuilder();
+	for(Coord tc : new Coord[] {BotContext.tileof(me), BotContext.tileof(me).add(3, -2)}) {
+	    String[] ad = TileLog.address(ctx, tc);
+	    Coord back = TileLog.tileat(ctx, ad[0], ad[1]);
+	    if(!tc.equals(back))
+		throw(new Fail("tile " + tc + " -> grid " + ad[0] + " tile " + ad[1] + " -> " + back));
+	    b.append(tc).append(" = grid ").append(ad[0]).append(" tile ").append(ad[1]).append("; ");
+	}
+	String s = TileLog.season(ctx);
+	if(s.isEmpty() || s.matches("\\d+"))
+	    throw(new Fail("season not named: \"" + s + "\""));
+	return(b + "season " + s);
+    }
+
     private String fixedkinds() {
 	Gob c = ctx.nearest(ctx.gobs(BotContext.named(Storing.DEFCONTAINERS)));
 	if(c == null)

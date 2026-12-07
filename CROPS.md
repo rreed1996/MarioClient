@@ -46,6 +46,20 @@ The quality farm bot (`farmq field= seeds= crop= extras=store|leave stage=`) is 
 5. The rest of the harvest is dropped as it comes (leaves, crying onions, slices, radishes) or already lies on the ground (straw, fibres). At the end it is picked up and stored, or with `extras=leave` left to decay.
 6. One line goes to #information: what was harvested, what was planted and the best left in storage.
 
+### Tile records
+
+Each tile the quality farm bot plants gets a record in `~/.haven-bot/hist-tiles.txt`, one line per tile:
+- When planted: the tile's place, crop, field, character, time, seed quality, the schedule's interval in minutes (empty for a run started by hand), the season, and the distance in tiles to the nearest bee hive and mound bed in view.
+- On each run: the stage of every recorded tile, with the time it was first seen.
+- When harvested: the time and the harvest's quality. The result is `higher`, `lower` or `same` (less than 0.1 apart).
+- A recorded tile found empty or holding another crop before the bot harvests it is closed as `lost`.
+- Plants that were not planted by the bot have no record, and their harvest is not counted.
+- Lettuce, watermelon and pumpkin give their quality when the head is opened. It goes to the recorded tile the head lies on or next to.
+
+Two reports come from these records (`!report rolls`, `!report growth`):
+- Rolls: per crop and interval, how many harvested tiles came out different from their seed, higher, and lower.
+- Growth: per crop and field, hours from planting until each stage was first seen. A run only sees a stage when it looks, so a stage was reached up to one interval earlier.
+
 ## Crop groups
 
 The farm bot (`farm`) works by group: one way of farming per group.

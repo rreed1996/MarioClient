@@ -119,6 +119,8 @@ public class Launcher {
 							     "-Dmario.order=" + (s.tag.startsWith("order:") ? s.tag.split(":")[1] : ""),
 							     /* Order runs: the milk the Milk source must hold (Orders tab), 0 for no check. */
 							     "-Dmario.milkmin=" + (s.tag.startsWith("order:") ? d.settings.getProperty("milkmin", "0").trim() : "0"),
+							     /* The schedule's interval in minutes, kept with each quality tile record (TileLog). */
+							     "-Dmario.every=" + ((s.temp || (SchedData.everymin(s.when) <= 0)) ? "" : Long.toString(SchedData.everymin(s.when))),
 							     "-Dmario.record=" + (s.record ? "1" : "0"),
 							     /* Recorded runs: the client records its window with ffmpeg (AutoRun.startrec). */
 							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),

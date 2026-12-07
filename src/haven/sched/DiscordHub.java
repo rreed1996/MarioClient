@@ -312,10 +312,10 @@ public class DiscordHub {
     static Object[] reportspec(String s) {
 	List<String> w = new ArrayList<>(Arrays.asList(s.trim().split("\\s+")));
 	if(w.get(0).isEmpty())
-	    throw(new IllegalArgumentException("Which report? quality, bulk, swill, items or runs (`!report` lists them)"));
+	    throw(new IllegalArgumentException("Which report? quality, bulk, rolls, growth, swill, milk, items, runs or herd (`!report` lists them)"));
 	String k = Reports.kind(w.remove(0));
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + s.trim().split("\\s+")[0] + "\" (quality, bulk, swill, items or runs)"));
+	    throw(new IllegalArgumentException("No report called \"" + s.trim().split("\\s+")[0] + "\" (quality, bulk, rolls, growth, swill, milk, items, runs or herd)"));
 	int days = 30;
 	if(!w.isEmpty() && w.get(w.size() - 1).toLowerCase().matches("\\d+d?")) {
 	    days = Integer.parseInt(w.remove(w.size() - 1).replaceAll("[^0-9]", ""));

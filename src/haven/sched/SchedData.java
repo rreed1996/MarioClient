@@ -466,6 +466,17 @@ public class SchedData {
 	}
     }
 
+    /* Minutes between a schedule's next two runs, 0 if it runs once. */
+    public static long everymin(String when) {
+	try {
+	    long now = System.currentTimeMillis();
+	    long a = next(when, now, now), b = (a == Long.MAX_VALUE) ? a : next(when, a, a);
+	    return((b == Long.MAX_VALUE) ? 0 : Math.round((b - a) / 60000.0));
+	} catch(RuntimeException e) {
+	    return(0);
+	}
+    }
+
     /*
      * When a schedule is next due, in epoch ms, given its last run; Long.MAX_VALUE
      * if never again (a past "once" that already ran).
