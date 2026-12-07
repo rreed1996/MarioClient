@@ -61,7 +61,45 @@ public class ActionLog {
 	}
 	if(it.meter > 0)
 	    sb.append(" meter ").append(it.meter).append("%");
+	String raw = rawinfo(it);
+	if(raw != null)
+	    sb.append(" raw ").append(raw);
 	return(sb.toString());
+    }
+
+    /* The info the game sent for the item, texts and numbers only (a pot's "Sprouted ..."), cut at 300 characters. */
+    private static String rawinfo(GItem it) {
+	try {
+	    java.lang.reflect.Field f = GItem.class.getDeclaredField("rawinfo");
+	    f.setAccessible(true);
+	    ItemInfo.Raw r = (ItemInfo.Raw)f.get(it);
+	    if((r == null) || (r.data.length == 0))
+		return(null);
+	    StringBuilder sb = new StringBuilder();
+	    rawtext(r.data, sb);
+	    return((sb.length() > 300) ? (sb.substring(0, 300) + "...") : sb.toString());
+	} catch(Exception e) {
+	    return(null);
+	}
+    }
+
+    private static void rawtext(Object o, StringBuilder sb) {
+	if(o instanceof Object[]) {
+	    sb.append("[");
+	    Object[] a = (Object[])o;
+	    for(int i = 0; i < a.length; i++) {
+		if(i > 0)
+		    sb.append(" ");
+		rawtext(a[i], sb);
+	    }
+	    sb.append("]");
+	} else if(o instanceof String) {
+	    sb.append('"').append(o).append('"');
+	} else if(o instanceof Number) {
+	    sb.append(o);
+	} else {
+	    sb.append((o == null) ? "-" : "#");
+	}
     }
 
     private static void tiptexts(List<ItemInfo> info, List<String> out) {
