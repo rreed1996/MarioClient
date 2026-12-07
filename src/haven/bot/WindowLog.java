@@ -27,14 +27,21 @@ public class WindowLog {
 	if(!on && !ActionLog.on) {
 	    seen.clear();
 	    logged.clear();
+	    pending.clear();
 	    return;
 	}
 	if(t - last < 0.25)
 	    return;
 	last = t;
+	Set<Window> open = Collections.newSetFromMap(new IdentityHashMap<>());
 	for(Window w : m.gui.children(Window.class)) {
 	    if(!w.visible() || (w.parent == null))
 		continue;
+	    open.add(w);
+	    if(logged.contains(w))
+		continue;
+	    /* The latest look of a window not logged yet, in case it closes before 0.8 s. */
+	    pending.put(w, describe(w));
 	    Double first = seen.get(w);
 	    if(first == null) {
 		seen.put(w, t);
@@ -42,9 +49,20 @@ public class WindowLog {
 	    }
 	    /* Give its contents time to arrive. */
 	    if((t - first >= 0.8) && logged.add(w))
-		m.note(describe(w));
+		m.note(pending.remove(w));
+	}
+	/* Bots close windows within a second: those are logged as last seen. */
+	for(Iterator<Map.Entry<Window, String>> i = pending.entrySet().iterator(); i.hasNext();) {
+	    Map.Entry<Window, String> e = i.next();
+	    if(!open.contains(e.getKey())) {
+		logged.add(e.getKey());
+		m.note(e.getValue() + " (closed within 0.8 s)");
+		i.remove();
+	    }
 	}
     }
+
+    private final Map<Window, String> pending = new WeakHashMap<>();
 
     /* One line: the window's title, its parts with their text, its buttons. */
     public static String describe(Window w) {
