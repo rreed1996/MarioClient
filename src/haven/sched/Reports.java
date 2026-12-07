@@ -24,7 +24,7 @@ public class Reports {
 	{"milk", "Milk", "The milk in the Milk source area (barrels and cisterns) at each reading: every order run starts with one, and every refill makes one; the line across is what orders need."},
 	{"items", "Items owned", "How many of each item you own, day by day (what containers held when last opened, plus what characters carry). `all`: the 12 you have most of."},
 	{"runs", "Scheduled runs", "Runs per day, OK and failed, and per schedule how many ran, failed and how long they took."},
-	{"herd", "Herds", "Per kind of animal: the average herd score (the KEEP / CULL number) of the living animals after each herd run, for the whole herd, adults, males and females (young in both), and how each stat changed over the span. `all`: every kind."},
+	{"herd", "Herds", "Per kind of animal: the average herd score (the KEEP / CULL number) of the living animals after each herd run, for the whole herd, adults, males and females (young in both), and how each stat changed over the span. `all`: every kind. A stat after the kind charts that stat for the same four groups: `sheep quality`, `all milk#` (quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism)."},
     };
 
     /* The kind meant by a word, or null. */
@@ -63,6 +63,8 @@ public class Reports {
 	/* More lines (Series.excol), and stats by name for their change over the span. */
 	double[] ex = null;
 	Map<String, Double> st = null;
+	/* Herds: each stat for all, adults, males, females. */
+	Map<String, double[]> sg = null;
 	Pt(long t) {this.t = t;}
     }
 
@@ -88,6 +90,8 @@ public class Reports {
 	List<Key> keys = new ArrayList<>();
 	Color[] excol = new Color[0];
 	List<String> stnames = new ArrayList<>();
+	/* The stat this chart shows, marked in the stat changes. */
+	String hl = null;
 
 	String fmt(double v) {return(pre + String.format(Locale.ROOT, "%." + dec + "f", v) + suf);}
 
@@ -265,7 +269,17 @@ public class Reports {
 		    if(e <= 0)
 			continue;
 		    String sn = kv.substring(0, e);
-		    p.st.put(sn, History.d(new String[] {kv.substring(e + 1)}, 0));
+		    /* One value (whole herd), or all,adults,males,females. */
+		    String[] vs = kv.substring(e + 1).split(",", -1);
+		    double[] g4 = new double[4];
+		    for(int i = 0; i < 4; i++)
+			g4[i] = (i < vs.length) ? History.d(vs, i) : Double.NaN;
+		    p.st.put(sn, g4[0]);
+		    if(vs.length >= 4) {
+			if(p.sg == null)
+			    p.sg = new LinkedHashMap<>();
+			p.sg.put(sn, g4);
+		    }
 		    if(!s.stnames.contains(sn))
 			s.stnames.add(sn);
 		}
@@ -310,20 +324,90 @@ public class Reports {
 	    String t = String.format(Locale.ROOT, "%+.1f", d);
 	    if(t.endsWith(".0"))
 		t = t.substring(0, t.length() - 2);
-	    ret.add(new Object[] {sn + ": " + t, d > 0});
+	    ret.add(new Object[] {sn + ": " + t, d > 0, sn});
 	}
 	return(ret);
     }
 
-    /* The stat changes in rows of cols, from (x, y); returns the height used. */
-    static int statblock(Graphics2D g, List<Object[]> ch, int x, int y, int w, int cols) {
+    /* The stat changes in rows of cols, from (x, y); the stat named hl gets a box. Returns the height used. */
+    static int statblock(Graphics2D g, List<Object[]> ch, int x, int y, int w, int cols, String hl) {
 	g.setFont(MED);
 	int cw = w / cols, rows = (ch.size() + cols - 1) / cols;
 	for(int i = 0; i < ch.size(); i++) {
-	    g.setColor(((Boolean)ch.get(i)[1]) ? UP : DOWN);
-	    g.drawString(CharCard.fit(g, (String)ch.get(i)[0], cw - 8), x + (i % cols) * cw, y + 12 + (i / cols) * 16);
+	    Color c = ((Boolean)ch.get(i)[1]) ? UP : DOWN;
+	    String t = CharCard.fit(g, (String)ch.get(i)[0], cw - 8);
+	    int tx = x + (i % cols) * cw, ty = y + 12 + (i / cols) * 16;
+	    if(ch.get(i)[2].equals(hl)) {
+		int tw = g.getFontMetrics().stringWidth(t);
+		g.setColor(new Color(c.getRed(), c.getGreen(), c.getBlue(), 45));
+		g.fillRect(tx - 4, ty - 12, tw + 8, 16);
+		g.setColor(c);
+		g.drawRect(tx - 4, ty - 12, tw + 8, 16);
+	    }
+	    g.setColor(c);
+	    g.drawString(t, tx, ty);
 	}
 	return(rows * 16);
+    }
+
+    /* Stat names for herd reports: short name, then the roster name. */
+    public static final String[][] HERDSTATS = {
+	{"quality", "Quality"}, {"breeding", "Breeding quality"},
+	{"meatq", "Meat quality"}, {"meat#", "Meat quantity"},
+	{"milkq", "Milk quality"}, {"milk#", "Milk quantity"},
+	{"woolq", "Wool quality"}, {"wool#", "Wool quantity"},
+	{"hide", "Hide quality"}, {"truffle", "Truffle snout"},
+	{"endurance", "Endurance"}, {"stamina", "Stamina"}, {"metabolism", "Metabolism"}};
+
+    /* Splits a herd report's what into {kinds, stat's roster name or null}; the stat comes last. */
+    public static String[] herdsplit(String what) {
+	String w = (what == null) ? "" : what.trim();
+	String lw = w.toLowerCase();
+	String best = null;
+	int cut = -1;
+	for(String[] s : HERDSTATS) {
+	    for(String n : s) {
+		String ln = n.toLowerCase();
+		if((lw.equals(ln) || lw.endsWith(" " + ln)) && ((cut < 0) || (lw.length() - ln.length() < cut))) {
+		    best = s[1];
+		    cut = lw.length() - ln.length();
+		}
+	    }
+	}
+	if(best == null)
+	    return(new String[] {w.isEmpty() ? "all" : w, null});
+	String k = w.substring(0, cut).trim();
+	return(new String[] {k.isEmpty() ? "all" : k, best});
+    }
+
+    /* A herd series charting one stat for the four groups instead of the score. */
+    static Series herdstat(Series s, String stat) {
+	Series r = new Series();
+	r.name = s.name; r.sub = s.sub; r.pre = ""; r.dec = 1; r.per = s.per;
+	r.ptitle = "Average " + stat.toLowerCase() + " of the living animals";
+	r.excol = s.excol; r.keys = s.keys; r.stnames = s.stnames; r.hl = stat;
+	for(Pt p : s.pts) {
+	    Pt n = new Pt(p.t);
+	    n.st = p.st;
+	    double[] g4 = (p.sg == null) ? null : p.sg.get(stat);
+	    if(g4 != null) {
+		n.v = g4[0];
+		n.ex = new double[] {g4[1], g4[2], g4[3]};
+	    } else {
+		/* Runs that kept only the whole herd's value. */
+		Double v = (p.st == null) ? null : p.st.get(stat);
+		n.v = (v == null) ? Double.NaN : v;
+	    }
+	    r.pts.add(n);
+	}
+	List<Pt> k = known(r.pts);
+	if(!k.isEmpty()) {
+	    Pt l = k.get(k.size() - 1);
+	    r.foot = (l.ex == null) ? String.format(Locale.ROOT, "Average %s %s", stat.toLowerCase(), fmt1(l.v)) :
+		String.format(Locale.ROOT, "Average %s %s (adults %s, males %s, females %s)", stat.toLowerCase(),
+			      fmt1(l.v), fmt1(l.ex[0]), fmt1(l.ex[1]), fmt1(l.ex[2]));
+	}
+	return(r);
     }
 
     /* Milk: litres in the Milk source at each reading; the line is the orders' setpoint. */
@@ -621,11 +705,29 @@ public class Reports {
 	    Map<String, Series> by = herds();
 	    if(by.isEmpty())
 		throw(new IllegalArgumentException(t + ": nothing recorded yet; every herd run records a point"));
-	    List<Series> ss = pick(by, what, t, 10);
+	    /* A stat named last charts that stat instead of the score. */
+	    String[] hs = herdsplit(what);
+	    String stat = hs[1];
+	    List<Series> ss = pick(by, hs[0], t, 10);
+	    List<String> lack = new ArrayList<>();
+	    if(stat != null) {
+		List<Series> st = new ArrayList<>();
+		for(Series s : ss) {
+		    if(s.stnames.contains(stat))
+			st.add(herdstat(s, stat));
+		    else
+			lack.add(s.name);
+		}
+		if(st.isEmpty())
+		    throw(new IllegalArgumentException(t + ": " + String.join(", ", lack) + " have no " + stat.toLowerCase()));
+		ss = st;
+	    }
 	    if(ss.size() == 1) {
 		Series s = ss.get(0);
-		img = bigcard(s.name, s.sub, Collections.singletonList(s), from, to, span, null, null);
+		img = bigcard((stat == null) ? s.name : (s.name + ", " + stat.toLowerCase()), s.sub, Collections.singletonList(s), from, to, span, null, null);
 	    } else {
+		if(stat != null)
+		    t = t + ", " + stat.toLowerCase();
 		List<String> none = new ArrayList<>();
 		for(Iterator<Series> i = ss.iterator(); i.hasNext();) {
 		    Series s = i.next();
@@ -637,7 +739,8 @@ public class Reports {
 		if(ss.isEmpty())
 		    throw(new IllegalArgumentException(t + ": no herd runs in the " + span));
 		img = gridcard(t + ", " + ss.size() + " kind" + ((ss.size() == 1) ? "" : "s") + " of animal",
-			       span + (none.isEmpty() ? "" : ("  ·  no runs: " + String.join(", ", none))), ss, from, to);
+			       span + (none.isEmpty() ? "" : ("  ·  no runs: " + String.join(", ", none)))
+			       + (lack.isEmpty() ? "" : ("  ·  no " + stat.toLowerCase() + ": " + String.join(", ", lack))), ss, from, to);
 	    }
 	    break;
 	}
@@ -813,7 +916,7 @@ public class Reports {
 	y += 80;
 	if(sh > 0) {
 	    int sy = CharCard.panel(g, "Change in the " + days + " days", x, y, w, sh - 10);
-	    statblock(g, sc, x + 14, sy + 2, w - 28, 3);
+	    statblock(g, sc, x + 14, sy + 2, w - 28, 3, main.hl);
 	    y += sh;
 	}
 	for(Series s : panels) {
@@ -893,7 +996,7 @@ public class Reports {
 	    g.setColor(SteelLaf.TEXT);
 	    g.drawString(val, rx - g.getFontMetrics().stringWidth(val), py + 18);
 	    if(sh > 0)
-		statblock(g, statchanges(s, in), px + 12, cy, cw - 24, 2);
+		statblock(g, statchanges(s, in), px + 12, cy, cw - 24, 2, s.hl);
 	    plot(g, s, px + 2, cy + 2 + sh, cw - 4, ch - (cy - py) - 8 - sh, from, to, true);
 	}
 	g.dispose();

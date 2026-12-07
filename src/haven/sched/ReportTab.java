@@ -128,7 +128,16 @@ public class ReportTab extends JPanel {
 	for(int i = 0; i < kinds.length; i++)
 	    kinds[i] = Reports.KINDS[i][1];
 	JComboBox<String> kind = new JComboBox<>(kinds);
-	JTextField what = new JTextField((s == null) ? "all" : s.what, 24);
+	/* Herds: the stat is kept at the end of what, shown in its own box. */
+	String[] hs = (s == null) ? new String[] {"all", null} : Reports.kind(s.kind).equals("herd") ? Reports.herdsplit(s.what) : new String[] {s.what, null};
+	JTextField what = new JTextField(hs[0], 24);
+	String[] stats = new String[Reports.HERDSTATS.length + 1];
+	stats[0] = "Herd score";
+	for(int i = 0; i < Reports.HERDSTATS.length; i++)
+	    stats[i + 1] = Reports.HERDSTATS[i][1];
+	JComboBox<String> stat = new JComboBox<>(stats);
+	if(hs[1] != null)
+	    stat.setSelectedItem(hs[1]);
 	JSpinner days = new JSpinner(new SpinnerNumberModel((s == null) ? 30 : s.days, 1, 3650, 1));
 	String[] chans = new String[DiscordHub.REPORTCHANS.length];
 	for(int i = 0; i < chans.length; i++)
@@ -143,14 +152,17 @@ public class ReportTab extends JPanel {
 	}
 	JLabel about = new JLabel();
 	about.setForeground(SteelLaf.TEXTDIM);
-	Runnable upd = () -> about.setText("<html><div style='width:330px'>" + Reports.KINDS[kind.getSelectedIndex()][2].replace("`", "") + "</div></html>");
+	Runnable upd = () -> {
+	    about.setText("<html><div style='width:330px'>" + Reports.KINDS[kind.getSelectedIndex()][2].replace("`", "") + "</div></html>");
+	    stat.setEnabled(Reports.KINDS[kind.getSelectedIndex()][0].equals("herd"));
+	};
 	kind.addActionListener(e -> upd.run());
 	upd.run();
 	JPanel p = new JPanel(new GridBagLayout());
 	GridBagConstraints c = new GridBagConstraints();
 	c.anchor = GridBagConstraints.WEST;
 	c.insets = new Insets(3, 4, 3, 4);
-	Object[][] rows = {{"Report:", kind}, {"", about}, {"What (crops or items, commas; or all):", what}, {"Days back:", days},
+	Object[][] rows = {{"Report:", kind}, {"", about}, {"What (crops, items or animals, commas; or all):", what}, {"Stat (Herds only):", stat}, {"Days back:", days},
 			   {"Channel:", chan}, {"When (daily 20:00 / days Mon,Fri 08:00 / every 12 / once 2026-12-24 08:00):", when}};
 	for(int i = 0; i < rows.length; i++) {
 	    c.gridx = 0; c.gridy = i; c.fill = GridBagConstraints.NONE;
@@ -169,6 +181,8 @@ public class ReportTab extends JPanel {
 	    SchedData.Report r = new SchedData.Report();
 	    r.kind = Reports.KINDS[kind.getSelectedIndex()][0];
 	    r.what = what.getText().trim().isEmpty() ? "all" : what.getText().trim();
+	    if(r.kind.equals("herd") && (stat.getSelectedIndex() > 0))
+		r.what = r.what + " " + Reports.HERDSTATS[stat.getSelectedIndex() - 1][0];
 	    r.days = (Integer)days.getValue();
 	    r.channel = DiscordHub.REPORTCHANS[chan.getSelectedIndex()][0];
 	    r.when = when.getText().trim();

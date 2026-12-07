@@ -185,12 +185,19 @@ public class Animals {
 	String[] avg = new String[4];
 	for(int i = 0; i < 4; i++)
 	    avg[i] = (n[i] == 0) ? "" : History.num(sum[i] / n[i]);
+	/* Each stat as name=all,adults,males,females. */
 	List<String> st = new ArrayList<>();
 	for(Herds.Stat s : Herds.stats(h.kind)) {
-	    double t = 0;
-	    for(Herds.Animal a : all)
-		t += s.f.applyAsDouble(a);
-	    st.add(s.name + "=" + History.num(t / all.size()));
+	    double[] t = new double[4];
+	    for(Herds.Animal a : all) {
+		boolean[] in = {true, !a.young, a.male, !a.male};
+		for(int i = 0; i < 4; i++)
+		    if(in[i]) t[i] += s.f.applyAsDouble(a);
+	    }
+	    String[] v = new String[4];
+	    for(int i = 0; i < 4; i++)
+		v[i] = (n[i] == 0) ? "" : History.num(t[i] / n[i]);
+	    st.add(s.name + "=" + String.join(",", v));
 	}
 	History.add(History.HERD, h.kind, h.pen.name, Integer.toString(all.size()), avg[0], avg[1], avg[2], avg[3], String.join(";", st));
 	return(String.format("; %d living, average score %s (adults %s, males %s, females %s)", all.size(),
