@@ -237,6 +237,15 @@ public class Swill {
     public static Window openwnd(BotContext ctx, Gob g, String cap) {
 	if(ctx.holding())
 	    ctx.putback();
+	/* Fixed objects: spots, a new window within reach, other spots (Reach). */
+	if((ctx.approacher == null) && Reach.fixed(g)) {
+	    Window w = Reach.openwnd(ctx, g, cap);
+	    if(w != null) {
+		ctx.waitfor(() -> !ctx.texts(w).isEmpty(), 1500);
+		ctx.sleep(200);
+	    }
+	    return(w);
+	}
 	/* If our walk can't get there, a right-click still makes the
 	 * character walk up to it by the game's own route. */
 	boolean near = ctx.reach(g);

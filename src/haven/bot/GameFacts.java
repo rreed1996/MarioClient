@@ -299,9 +299,12 @@ public class GameFacts {
      * new readers at once in this program, and in the game at its next
      * start.
      */
+    /* Window titles learned per object kind by bots (Reach): win.of.SHORTNAME, e.g. win.of.chest. */
+    public static final String LEARNEDWIN = "win\\.of\\.[a-z0-9_-]+";
+
     public static synchronized void set(String key, String value) {
 	Fact f = facts.get(key);
-	if((f == null) && !key.matches("crop\\.[a-z]+\\.(stage|seedstage)"))
+	if((f == null) && !key.matches("crop\\.[a-z]+\\.(stage|seedstage)") && !key.matches(LEARNEDWIN))
 	    throw(new IllegalArgumentException("No game fact called " + key + " (`!facts` lists them)"));
 	/* From the file as it is now (another program, e.g. the Scheduler's
 	 * !fact or a game's check, may have changed it), and a fresh map, so

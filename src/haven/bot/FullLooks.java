@@ -12,6 +12,7 @@ import java.util.*;
  *   full|part|empty|room<TAB>resource<TAB>marker<TAB>times seen
  *   pile<TAB>item resource<TAB>pile resource
  *   cap<TAB>pile resource<TAB>most items it holds
+ *   grid<TAB>container resource<TAB>window grid WxH
  * Lines without a count are read as confirmed.
  */
 public class FullLooks {
@@ -27,6 +28,8 @@ public class FullLooks {
     private static final Map<String, String> piles = new HashMap<>();
     /* Pile resource -> how many items a full one holds. */
     private static final Map<String, Integer> caps = new HashMap<>();
+    /* Container resource -> its window's grid size, "WxH". */
+    private static final Map<String, String> grids = new HashMap<>();
     private static boolean loaded = false;
 
     private static synchronized void load() {
@@ -41,6 +44,10 @@ public class FullLooks {
 		continue;
 	    if(p[0].equals("pile")) {
 		piles.put(p[1], p[2]);
+		continue;
+	    }
+	    if(p[0].equals("grid")) {
+		grids.put(p[1], p[2].trim());
 		continue;
 	    }
 	    if(p[0].equals("cap")) {
@@ -93,6 +100,8 @@ public class FullLooks {
 	    out.add("pile\t" + e.getKey() + "\t" + e.getValue());
 	for(Map.Entry<String, Integer> e : new TreeMap<>(caps).entrySet())
 	    out.add("cap\t" + e.getKey() + "\t" + e.getValue());
+	for(Map.Entry<String, String> e : new TreeMap<>(grids).entrySet())
+	    out.add("grid\t" + e.getKey() + "\t" + e.getValue());
 	Store.write(FILE, out);
     }
 
@@ -302,6 +311,20 @@ public class FullLooks {
 	return(caps.getOrDefault(res, 0));
     }
 
+    /* A container kind's window grid, "WxH", as last seen; null if not known. */
+    public static synchronized String grid(String res) {
+	load();
+	return(grids.get(res));
+    }
+
+    public static synchronized void learngrid(String res, String wh) {
+	if((res == null) || (wh == null))
+	    return;
+	load();
+	if(!wh.equals(grids.put(res, wh)))
+	    save();
+    }
+
     public static synchronized void learncap(String res, int n) {
 	if((res == null) || (n <= 0))
 	    return;
@@ -329,6 +352,7 @@ public class FullLooks {
 	seenfull.clear();
 	piles.clear();
 	caps.clear();
+	grids.clear();
 	save();
     }
 

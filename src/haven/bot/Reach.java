@@ -4,8 +4,9 @@ import haven.*;
 import java.util.*;
 
 /*
- * Reaching fixed objects (stockpiles so far): stand on a free spot near the target with a clear
- * path to it, right-click and let the game walk the rest, sliding along packed neighbours.
+ * Reaching fixed objects (not crops, ground items or animals): stand on a free spot near the
+ * target with a clear path to it, right-click and let the game walk the rest, sliding along
+ * packed neighbours.
  * The path strip is half the target's smallest side wide.
  */
 public class Reach {
@@ -270,12 +271,151 @@ public class Reach {
 	return(null);
     }
 
-    /* Approach for a pile when nothing is opened (Shift+Ctrl fill): near() with the pile's strip. */
-    public static boolean nearpile(BotContext ctx, Gob p) {
-	return(near(ctx, p, width(p), System.currentTimeMillis() + TIMEOUT, new ArrayList<>()));
+
+    /* Approach when nothing is opened by it (Shift+Ctrl fill, pouring, filling at a well): near() with g's strip. */
+    public static boolean nearobj(BotContext ctx, Gob g) {
+	return(near(ctx, g, width(g), System.currentTimeMillis() + TIMEOUT, new ArrayList<>()));
     }
 
     public static boolean ispile(Gob g) {
 	return(BotContext.named(Stockpiles.PILES).test(g));
+    }
+
+    /* A fixed object this approach is for: not a ground item, creature, carried thing or crop in a field. */
+    public static boolean fixed(Gob g) {
+	String nm = GobView.resname(g);
+	if((nm == null) || Pathfinder.grounditem(nm) || Pathfinder.creature(nm) || nm.startsWith(GameFacts.s("dir.plants")))
+	    return(false);
+	return(g.getattr(Following.class) == null);
+    }
+
+    /* Game fact key for the window title learned for g's kind: win.of.chest. */
+    private static String titlekey(String res) {
+	String sh = res.substring(res.lastIndexOf('/') + 1).toLowerCase().replaceAll("[^a-z0-9_-]", "");
+	return("win.of." + sh);
+    }
+
+    private static String cap(Widget w) {
+	Window wnd = (w instanceof Window) ? (Window)w : w.getparent(Window.class);
+	return(((wnd == null) || (wnd.cap == null)) ? "" : wnd.cap);
+    }
+
+    /*
+     * The container window that opened for g, or null: new since the click, the title and grid
+     * learned for g's kind (learned the first time), and the character within OPENREACH.
+     */
+    private static Inventory checkinv(BotContext ctx, Gob g, Set<Inventory> before, long wait) {
+	Inventory[] got = {null};
+	ctx.waitfor(() -> {
+		for(Inventory inv : ctx.otherinvs()) {
+		    if(!before.contains(inv)) {
+			got[0] = inv;
+			return(true);
+		    }
+		}
+		return(false);
+	    }, wait);
+	Inventory inv = got[0];
+	if(inv == null)
+	    return(null);
+	String res = GobView.resname(g), tl = cap(inv), wh = inv.isz.x + "x" + inv.isz.y;
+	String key = (res == null) ? null : titlekey(res);
+	String known = (key == null) ? "" : GameFacts.s(key, ""), kgrid = (res == null) ? null : FullLooks.grid(res);
+	String why = null;
+	if(edgedist(ctx, g) > OPENREACH)
+	    why = String.format("opened %.0f units from it", edgedist(ctx, g));
+	else if(!known.isEmpty() && !known.equals(tl))
+	    why = "its title is \"" + tl + "\", not \"" + known + "\"";
+	else if((kgrid != null) && !kgrid.equals(wh))
+	    why = "its grid is " + wh + ", not " + kgrid;
+	if(why != null) {
+	    ctx.log("A window opened at the %s at %s but isn't its own (%s)", Inv.shortname(res), g.rc, why);
+	    ctx.closewindow(inv);
+	    ctx.sleep(300);
+	    return(null);
+	}
+	if((key != null) && known.isEmpty() && !tl.isEmpty()) {
+	    GameFacts.set(key, tl);
+	    ctx.log("Learned the %s window title \"%s\"", Inv.shortname(res), tl);
+	}
+	FullLooks.learngrid(res, wh);
+	return(inv);
+    }
+
+    /*
+     * Opens container g: near(), right-click, wait until the character stands still, check the
+     * window. No window, or the wrong one: the next spot. Null once every spot is tried or
+     * TIMEOUT has passed.
+     */
+    public static Inventory opencontainer(BotContext ctx, Gob g, int timeout) {
+	ctx.setside(null);
+	long end = System.currentTimeMillis() + TIMEOUT;
+	double w = width(g);
+	List<Coord2d> tried = new ArrayList<>();
+	while(System.currentTimeMillis() < end) {
+	    ctx.check();
+	    if(!near(ctx, g, w, end, tried))
+		return(null);
+	    Set<Inventory> before = new HashSet<>(ctx.otherinvs());
+	    ctx.rclick(g);
+	    settle(ctx);
+	    Inventory inv = checkinv(ctx, g, before, Math.min(timeout, 1500));
+	    if(inv != null)
+		return(inv);
+	    ctx.note("The %s at %s didn't open from here; trying another spot", Inv.shortname(GobView.resname(g)), g.rc);
+	}
+	return(null);
+    }
+
+    private static Set<Window> windows(BotContext ctx, String cap) {
+	Set<Window> ret = Collections.newSetFromMap(new IdentityHashMap<>());
+	synchronized(ctx.ui) {
+	    for(Window w : ctx.gui.children(Window.class)) {
+		if(cap.equals(w.cap) && w.visible())
+		    ret.add(w);
+	    }
+	}
+	return(ret);
+    }
+
+    /*
+     * Opens g's window titled cap (barrel, cistern, trough, coop): near(), right-click, wait until
+     * the character stands still; the window must be new and the character within OPENREACH.
+     * Otherwise the next spot. Null once every spot is tried or TIMEOUT has passed.
+     */
+    public static Window openwnd(BotContext ctx, Gob g, String cap) {
+	ctx.setside(null);
+	long end = System.currentTimeMillis() + TIMEOUT;
+	double w = width(g);
+	List<Coord2d> tried = new ArrayList<>();
+	while(System.currentTimeMillis() < end) {
+	    ctx.check();
+	    if(!near(ctx, g, w, end, tried))
+		return(null);
+	    Set<Window> before = windows(ctx, cap);
+	    ctx.rclick(g);
+	    settle(ctx);
+	    Window[] got = {null};
+	    ctx.waitfor(() -> {
+		    for(Window x : windows(ctx, cap)) {
+			if(!before.contains(x)) {
+			    got[0] = x;
+			    return(true);
+			}
+		    }
+		    return(false);
+		}, 1500);
+	    Window wnd = got[0];
+	    if((wnd != null) && (edgedist(ctx, g) > OPENREACH)) {
+		ctx.log("A \"%s\" window opened %.0f units from the object at %s; not its own", cap, edgedist(ctx, g), g.rc);
+		ctx.closewindow(wnd);
+		ctx.sleep(300);
+		wnd = null;
+	    }
+	    if(wnd != null)
+		return(wnd);
+	    ctx.note("The \"%s\" window didn't open from here (object at %s); trying another spot", cap, g.rc);
+	}
+	return(null);
     }
 }

@@ -68,6 +68,7 @@ public class SelfTestBot extends Bot {
 	test("Herd roster read and ranked", this::herd);
 	test("Herd unique names", this::herdnames);
 	test("Stockpile path strip and count word", this::pilereach);
+	test("Fixed objects for the new approach", this::fixedkinds);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -735,6 +736,23 @@ public class SelfTestBot extends Bot {
 	    throw(new Fail(String.format("strip %.1f for the pile at %s, outside 1-%.1f", w, p.rc, ClearPath.WIDTH)));
 	return(String.format("pile at %s: strip %.0f units, half sizes %s, clear path now %s", p.rc, w,
 			     Arrays.toString(Reach.half(p)), ctx.clearpath(p, w) ? "yes" : "no"));
+    }
+
+    /* Containers count as fixed objects for Reach; the character and crops don't. */
+    private String fixedkinds() {
+	Gob c = ctx.nearest(ctx.gobs(BotContext.named(Storing.DEFCONTAINERS)));
+	if(c == null)
+	    throw(new Skip("no container in view"));
+	if(!Reach.fixed(c))
+	    throw(new Fail("the " + GobView.resname(c) + " at " + c.rc + " isn't taken as a fixed object"));
+	if(Reach.fixed(ctx.player()))
+	    throw(new Fail("the character is taken as a fixed object"));
+	Gob crop = ctx.nearest(ctx.gobs(g -> {String n = GobView.resname(g); return((n != null) && n.startsWith(GameFacts.s("dir.plants")));}));
+	if((crop != null) && Reach.fixed(crop))
+	    throw(new Fail("the crop at " + crop.rc + " is taken as a fixed object"));
+	return(String.format("%s fixed (strip %.0f, title learned: \"%s\", grid %s)%s", GobView.resname(c), Reach.width(c),
+			     GameFacts.s("win.of." + GobView.resname(c).substring(GobView.resname(c).lastIndexOf('/') + 1), ""),
+			     FullLooks.grid(GobView.resname(c)), (crop == null) ? "; no crop in view" : "; crop not fixed"));
     }
 
     private String herdnames() {

@@ -217,10 +217,10 @@ public class BotContext {
     /* The usual approach, whatever approacher says. */
     public boolean stdapproach(Gob g, double tol) {
 	directgob = 0;
-	/* Stockpiles: a spot with a clear path, the game walks the rest (Reach). */
-	if(Reach.ispile(g)) {
+	/* Fixed objects (not crops): a spot with a clear path, the game walks the rest (Reach). */
+	if(Reach.fixed(g)) {
 	    lastside = null;
-	    return(Reach.nearpile(this, g));
+	    return(Reach.nearobj(this, g));
 	}
 	if(direct(g))
 	    return(true);
@@ -358,6 +358,10 @@ public class BotContext {
     /* The usual reach, whatever approacher says. */
     public boolean stdreach(Gob g) {
 	directgob = 0;
+	if(Reach.fixed(g)) {
+	    lastside = null;
+	    return(Reach.nearobj(this, g));
+	}
 	if(direct(g))
 	    return(true);
 	/* From a side, at any distance (approach from a side, not the middle; see viaside). */
@@ -1382,6 +1386,9 @@ public class BotContext {
     }
 
     private Inventory opencontainer0(Gob g, int timeout) {
+	/* Fixed containers go through Reach; the test benches' approacher keeps the old way. */
+	if((approacher == null) && Reach.fixed(g))
+	    return(Reach.opencontainer(this, g, timeout));
 	Set<Inventory> before = new HashSet<>(otherinvs());
 	rclick(g);
 	Inventory[] got = {null};
