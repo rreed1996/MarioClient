@@ -798,17 +798,37 @@ public class Reports {
 			  new String[] {"Schedule", "Job", "Runs", "Failed", "Average", "Last"});
 	}
 	}
+	String cap = "📈 **" + t + "**" + (((what != null) && !what.trim().isEmpty() && !what.trim().equalsIgnoreCase("all")) ? (": " + what.trim()) : "") + ", " + span;
+	return(save(k, img, to, cap));
+    }
+
+    static Made save(String k, BufferedImage img, long to, String cap) {
 	try {
 	    Path dir = SchedData.dir().resolve("reports");
 	    Files.createDirectories(dir);
 	    cleanold(dir, to);
 	    Path png = dir.resolve(k + "-" + to + ".png");
 	    ImageIO.write(img, "png", png.toFile());
-	    String cap = "📈 **" + t + "**" + (((what != null) && !what.trim().isEmpty() && !what.trim().equalsIgnoreCase("all")) ? (": " + what.trim()) : "") + ", " + span;
 	    return(new Made(png, cap));
 	} catch(java.io.IOException e) {
 	    throw(new IllegalArgumentException("Couldn't save the picture (" + e.getClass().getSimpleName() + "): " + e.getMessage()));
 	}
+    }
+
+    /*
+     * After a quality harvest: the crop's quality chart, and its rolls chart once
+     * it has harvested tile records. Last 30 days, titled with the crop and field.
+     */
+    public static List<Made> harvestcharts(String crop, String field) {
+	long to = System.currentTimeMillis(), from = to - 30 * 86400000L;
+	String span = "last 30 days";
+	List<Made> ret = new ArrayList<>();
+	Series s = quality().get(crop);
+	if(s != null)
+	    ret.add(save("quality", bigcard(s.name + " quality", field, Collections.singletonList(s), from, to, span, null, null), to, ""));
+	if(!TileReports.rolldata(c -> c.equalsIgnoreCase(crop), from, to).isEmpty())
+	    ret.add(save("rolls", TileReports.rolls(c -> c.equalsIgnoreCase(crop), from, to, span, crop + " rolls", field), to, ""));
+	return(ret);
     }
 
     /*

@@ -5,6 +5,7 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.*;
 import java.util.List;
+import java.util.function.Predicate;
 
 /* The rolls and growth reports, from the quality tile records (TileLog). */
 public class TileReports {
@@ -45,14 +46,14 @@ public class TileReports {
     /* Rolls */
 
     /* Per crop, per interval: {tiles, higher, lower}. */
-    static Map<String, TreeMap<Integer, int[]>> rolldata(String what, long from, long to) {
+    static Map<String, TreeMap<Integer, int[]>> rolldata(Predicate<String> crops, long from, long to) {
 	Map<String, TreeMap<Integer, int[]>> by = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 	for(TileLog.Rec r : TileLog.read()) {
 	    String res = r.get("result");
 	    if(!res.equals("higher") && !res.equals("lower") && !res.equals("same"))
 		continue;
 	    long t = r.time("harvested");
-	    if((t < from) || (t > to) || !wanted(r.get("crop"), what))
+	    if((t < from) || (t > to) || !crops.test(r.get("crop")))
 		continue;
 	    /* By hand sorts last. */
 	    int iv = interval(r);
@@ -65,7 +66,12 @@ public class TileReports {
     }
 
     static BufferedImage rolls(String what, long from, long to, String span) {
-	Map<String, TreeMap<Integer, int[]>> by = rolldata(what, from, to);
+	return(rolls(c -> wanted(c, what), from, to, span, "Quality rolls", null));
+    }
+
+    /* sub: shown before the span under the title (the field after a harvest). */
+    static BufferedImage rolls(Predicate<String> pick, long from, long to, String span, String title, String sub) {
+	Map<String, TreeMap<Integer, int[]>> by = rolldata(pick, from, to);
 	if(by.isEmpty())
 	    throw(new IllegalArgumentException("Quality rolls: no recorded tile was harvested in the " + span
 					       + "; records start when the quality farm bot plants a tile"));
@@ -80,7 +86,7 @@ public class TileReports {
 	int all = 0;
 	for(String c : crops)
 	    for(int[] v : by.get(c).values()) all += v[0];
-	Reports.header(g, "Quality rolls", span + "  ·  " + all + " harvested tile(s) against the seed that planted them", null, null, x, y, w);
+	Reports.header(g, title, ((sub == null) ? "" : (sub + "  ·  ")) + span + "  ·  " + all + " harvested tile(s) against the seed that planted them", null, null, x, y, w);
 	y += 80;
 	Color[] cols = {Reports.BLUE, Reports.GOOD, Reports.BAD};
 	Reports.legend(g, Arrays.asList(new Reports.Key(Reports.BAR, cols[0], "Different"), new Reports.Key(Reports.BAR, cols[1], "Higher"),

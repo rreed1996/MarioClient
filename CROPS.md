@@ -44,7 +44,7 @@ The quality farm bot (`farmq field= seeds= crop= extras=store|leave stage=`) is 
 3. Store everything replantable in the quality seed area's containers, one pile per square, never merged.
 4. Plant **one** empty tile with the best there is: the best seed pile of at least 5 (a best pile under 5 is merged onto the next-best one with room, 50 at most), or the best single produce item, looked for inside stacks too. For carrots, turnips and leeks, whichever of the two is better, seeds on a tie. The rest goes back.
 5. The rest of the harvest is dropped as it comes (leaves, crying onions, slices, radishes) or already lies on the ground (straw, fibres). At the end it is picked up and stored, or with `extras=leave` left to decay.
-6. One line goes to #information: what was harvested, what was planted and the best left in storage.
+6. If anything was harvested, two pictures go to #information for that crop, last 30 days: its quality chart and its rolls chart (the rolls chart once it has harvested tile records, see below). The title names the crop and the field. A run that harvested nothing posts nothing there. The summary line stays in the run log.
 
 ### Tile records
 

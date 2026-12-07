@@ -267,6 +267,18 @@ public class DiscordHub {
 
     /* Reports */
 
+    /* A quality harvest's charts (crop|field) to #information, pictures only. */
+    private void harvestcharts(String spec) {
+	String[] p = spec.split("\\|", 2);
+	String crop = p[0].trim(), field = (p.length > 1) ? p[1].trim() : "";
+	try {
+	    for(Reports.Made m : Reports.harvestcharts(crop, field))
+		postfile("info", "", m.png);
+	} catch(RuntimeException e) {
+	    post("notify", String.format("⚠ Quality charts for %s (%s) not posted: %s", crop, field, e.getMessage()));
+	}
+    }
+
     /* Channels a report can go to: setting key and name shown. */
     public static final String[][] REPORTCHANS = {{"info", "#information"}, {"commands", "#commands"}, {"notify", "#scheduler-notifications"}};
 
@@ -740,8 +752,12 @@ public class DiscordHub {
 		}
 		for(String l : newlines(Notify.ALERTS))
 		    post("notify", "⚠ " + l);
-		for(String l : newlines(Notify.INFO))
-		    post("info", l.replace(Notify.NL, "\n"));
+		for(String l : newlines(Notify.INFO)) {
+		    if(l.startsWith(Notify.CHARTS))
+			harvestcharts(l.substring(Notify.CHARTS.length()));
+		    else
+			post("info", l.replace(Notify.NL, "\n"));
+		}
 		String at = set("daily");
 		if(at.matches("\\d{1,2}:\\d{2}")) {
 		    LocalTime t = LocalTime.parse((at.length() == 4) ? "0" + at : at);

@@ -49,6 +49,13 @@ public class Notify {
 	append(INFO, String.join(NL, lines));
     }
 
+    /* An info.txt line asking the Scheduler to post a crop's quality and rolls charts: prefix crop|field. */
+    public static final String CHARTS = "@harvestcharts ";
+
+    public static void harvestcharts(String crop, String field) {
+	append(INFO, CHARTS + crop.replace('|', ' ') + "|" + field.replace('|', ' '));
+    }
+
     private static final Map<String, Long> lastalert = new HashMap<>();
 
     /* Alert for the notifications channel. The same key at most once per 30 minutes. */

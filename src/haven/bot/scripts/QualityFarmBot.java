@@ -185,11 +185,12 @@ public class QualityFarmBot extends Bot {
 		ctx.log("Quality farm: leaving the rest of the harvest on the ground (extras=leave)");
 	    }
 	} finally {
-	    /* 7: the #information line. */
-	    Notify.info("%s", summary(crop.title, field.name, harvested, hq, pl));
-	    /* For the quality report (Scheduler). */
+	    /* 7: the run's point for the quality report, then its charts to #information if anything was harvested. */
+	    ctx.log("%s", summary(crop.title, field.name, harvested, hq, pl));
 	    History.add(History.QUALITY, crop.title, field.name, History.num(pl.bestleft), (hq[2] > 0) ? History.num(hq[0]) : "",
 			(hq[2] > 0) ? History.num(hq[1]) : "", Integer.toString(harvested), History.num(pl.q), (pl.what == null) ? "" : pl.what);
+	    if(harvested > 0)
+		Notify.harvestcharts(crop.title, field.name);
 	}
     }
 
