@@ -202,9 +202,34 @@ public class DiscordHub {
     public void afterrun() {
 	if(updateafter) {
 	    updateafter = false;
+	    Path beta = betaafter;
+	    betaafter = null;
 	    reply("The run ended; updating now...");
-	    doupdate();
+	    if(beta != null)
+		dobeta(beta);
+	    else
+		doupdate();
 	}
+    }
+
+    /* !betaupdate waiting for the runs to end: the beta folder. */
+    private volatile Path betaafter = null;
+
+    private synchronized void dobeta(Path dir) {
+	Updater.Result r = Updater.betaupdate(dir);
+	if(!r.ok) {
+	    reply("❌ Beta update failed; nothing changed, this Scheduler keeps running.\n```\n" + r.msg.replace("```", "'''") + "\n```");
+	    return;
+	}
+	reply("✅ " + r.msg + "\nClosing every Scheduler and starting the beta one from " + dir + "...");
+	String ver;
+	try {
+	    ver = new ProcessBuilder("git", "log", "-1", "--format=%h %s").directory(dir.toFile()).start().inputReader().readLine();
+	} catch(Exception e) {
+	    ver = "?";
+	}
+	if(!Updater.switchto(dir, "Beta Scheduler started after `!betaupdate`, from " + dir + ". Build: " + ver))
+	    reply("❌ Couldn't start the Scheduler in " + dir + "; this one keeps running.");
     }
 
     private synchronized void doupdate() {
@@ -880,6 +905,7 @@ public class DiscordHub {
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for the runs going on to end, starting no new ones meanwhile. A failed build changes nothing and says why."},
+	{"betaupdate", "!betaupdate [FOLDER]", "Closes every Scheduler on the PC, pulls and builds the beta folder (a git checkout on the beta branch), and starts the Scheduler from it; the next runs use the beta build. Give the folder the first time (`!betaupdate C:\\MarioClient`); it is remembered. Waits for the runs going on to end, like `!update`. A failed build changes nothing."},
 	{"version", "!version", "Which build is in use (its last change)."},
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
 	{"shot", "!shot N", "A picture of run N's game as it is now (`!shot` alone when only one is going on)."},
@@ -1314,11 +1340,33 @@ public class DiscordHub {
 	case "update": {
 	    List<SchedData.Schedule> rs = app.runs();
 	    if(!rs.isEmpty()) {
+		betaafter = null;
 		updateafter = true;
 		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll update when they have ended (or `!stop` them first).");
 	    }
 	    new Thread(this::doupdate, "Update").start();
 	    return("Updating: pulling the latest code and building (a minute or two)...");
+	}
+	case "betaupdate": {
+	    String f = rest.trim();
+	    if(!f.isEmpty()) {
+		data.settings.setProperty("betaclient", f);
+		data.save();
+	    }
+	    String bc = data.settings.getProperty("betaclient", "");
+	    if(bc.isEmpty())
+		return("Which folder is the beta one? `!betaupdate FOLDER` (a git checkout on the beta branch); it is remembered.");
+	    Path dir = Paths.get(bc);
+	    if(!Files.exists(dir.resolve("Scheduler.bat")))
+		return(dir + " has no Scheduler.bat; is it the client folder?");
+	    List<SchedData.Schedule> rs = app.runs();
+	    if(!rs.isEmpty()) {
+		betaafter = dir;
+		updateafter = true;
+		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll switch to beta when they have ended (or `!stop` them first).");
+	    }
+	    new Thread(() -> dobeta(dir), "Beta update").start();
+	    return("Updating the beta folder " + dir + ": pulling and building (a minute or two)...");
 	}
 	case "version":
 	    return("Build: " + Updater.version(data));

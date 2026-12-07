@@ -82,6 +82,24 @@ public class Updater {
 		return(viainstaller(dir));
 	    return(new Result(false, false, dir + " isn't a git checkout and has no MarioClient.exe beside it; update it with Update.bat instead"));
 	}
+	return(gitupdate(dir));
+    }
+
+    /* The beta checkout (setting "betaclient"): it must be a git checkout on the beta branch. */
+    public static Result betaupdate(Path dir) {
+	if(!Files.isDirectory(dir.resolve(".git")) || !Files.exists(dir.resolve("Scheduler.bat")))
+	    return(new Result(false, false, dir + " isn't a git checkout of the client"));
+	try {
+	    String br = run(dir, null, 1, "git", "rev-parse", "--abbrev-ref", "HEAD");
+	    if(!br.equals("beta"))
+		return(new Result(false, false, dir + " is on the branch " + br + ", not beta"));
+	} catch(Exception e) {
+	    return(new Result(false, false, e.getMessage()));
+	}
+	return(gitupdate(dir));
+    }
+
+    private static Result gitupdate(Path dir) {
 	try {
 	    String before = run(dir, null, 1, "git", "rev-parse", "--short", "HEAD");
 	    run(dir, null, 5, "git", "pull", "--ff-only");
@@ -170,6 +188,32 @@ public class Updater {
 	    return;
 	}
 	System.exit(0);
+    }
+
+    /*
+     * Ends every other Scheduler on this PC, whichever folder it runs from, starts the one in
+     * dir a few seconds later, and ends this one. False if the new one couldn't be started.
+     */
+    public static boolean switchto(Path dir, String note) {
+	long me = ProcessHandle.current().pid();
+	/* Encoded, so no quoting reaches the command line. */
+	String ps = "Get-CimInstance Win32_Process -Filter \"Name like 'java%'\" | Where-Object { $_.CommandLine -like '*haven.sched.SchedulerApp*' -and $_.ProcessId -ne " + me + " }"
+	    + " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
+	try {
+	    run(dir, null, 2, "powershell", "-NoProfile", "-EncodedCommand",
+		Base64.getEncoder().encodeToString(ps.getBytes(StandardCharsets.UTF_16LE)));
+	} catch(Exception e) {
+	}
+	try {
+	    Files.write(SchedData.dir().resolve("restarted.txt"), note.getBytes(StandardCharsets.UTF_8));
+	    new ProcessBuilder("cmd", "/c", "start", "\"\"", "/min", "cmd", "/c",
+			       "ping -n 6 127.0.0.1 >nul & call Scheduler.bat --minimized")
+		.directory(dir.toFile()).start();
+	} catch(IOException e) {
+	    return(false);
+	}
+	System.exit(0);
+	return(true);
     }
 
     /* The build's commit, e.g. "4f732b8 Discord bot makes its own channels", or "?". */
