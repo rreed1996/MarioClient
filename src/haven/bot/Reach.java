@@ -1,0 +1,281 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+
+/*
+ * Reaching fixed objects (stockpiles so far): stand on a free spot near the target with a clear
+ * path to it, right-click and let the game walk the rest, sliding along packed neighbours.
+ * The path strip is half the target's smallest side wide.
+ */
+public class Reach {
+    /* Spots are up to this far from the target's edge, at three distances in 16 directions. */
+    public static final double EDGE = MCache.tilesz.x;
+    /* Two spots this close count as the same one. */
+    public static final double SPOTSAME = MCache.tilesz.x / 2;
+    /* How close the walk to a spot has to come. */
+    public static final double SPOTTOL = MCache.tilesz.x * 0.4;
+    /* Time for one target, every spot included. */
+    public static final long TIMEOUT = 60000;
+    /* The character must stand this close to the target's edge when its window opens. */
+    public static final double OPENREACH = 1.5 * MCache.tilesz.x;
+
+    /* The point dist beyond the edge of a footprint with half sizes h, in direction ang from its middle. */
+    public static Coord2d offedge(Gob g, double[] h, double ang, double dist) {
+	double cx = Math.cos(ang), cy = Math.sin(ang);
+	double tx = (cx == 0) ? Double.MAX_VALUE : h[0] / Math.abs(cx);
+	double ty = (cy == 0) ? Double.MAX_VALUE : h[1] / Math.abs(cy);
+	double t = Math.min(tx, ty);
+	double lx = cx * (t + dist), ly = cy * (t + dist);
+	double c = Math.cos(g.a), s = Math.sin(g.a);
+	return(g.rc.add(lx * c - ly * s, lx * s + ly * c));
+    }
+
+    /*
+     * A free spot within EDGE of the footprint's edge (half sizes h) that the character fits on,
+     * inside the area if given, not near one tried yet; the nearest to the character first.
+     */
+    public static Coord2d spot(BotContext ctx, Gob g, double[] h, List<Coord2d> tried, Area inside) {
+	Coord2d me = ctx.mypos();
+	Coord2d best = null;
+	double bd = Double.MAX_VALUE;
+	for(double r : new double[] {EDGE * 0.4, EDGE * 0.7, EDGE}) {
+	    for(int i = 0; i < 16; i++) {
+		Coord2d s = offedge(g, h, i * Math.PI / 8, r);
+		if(near(s, tried) || ((inside != null) && !inside.contains(s.floor(MCache.tilesz))) || !ctx.spotclear(s))
+		    continue;
+		double d = (me == null) ? 0 : me.dist(s);
+		if(d < bd) {
+		    best = s;
+		    bd = d;
+		}
+	    }
+	}
+	return(best);
+    }
+
+    private static boolean near(Coord2d s, List<Coord2d> tried) {
+	for(Coord2d t : tried) {
+	    if(t.dist(s) < SPOTSAME)
+		return(true);
+	}
+	return(false);
+    }
+
+    /* The footprint's box in its own frame {x1, y1, x2, y2}, or null when unknown. */
+    private static double[] box(Gob g) {
+	List<Coord2d[]> sh;
+	try {
+	    Resource res = Pathfinder.gobres(g);
+	    if(res == null)
+		return(null);
+	    sh = GobBox.shapes(res);
+	    if(sh.isEmpty()) {
+		Coord2d[] fb = GobBox.fallback(res.name);
+		if(fb == null)
+		    return(null);
+		sh = Collections.singletonList(fb);
+	    }
+	} catch(Loading l) {
+	    return(null);
+	}
+	double[] b = {Double.MAX_VALUE, Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE};
+	for(Coord2d[] p : sh) {
+	    for(Coord2d c : p) {
+		b[0] = Math.min(b[0], c.x); b[1] = Math.min(b[1], c.y);
+		b[2] = Math.max(b[2], c.x); b[3] = Math.max(b[3], c.y);
+	    }
+	}
+	return((b[2] > b[0]) && (b[3] > b[1]) ? b : null);
+    }
+
+    /* Half the footprint's length and width along its facing; half a tile when unknown. */
+    public static double[] half(Gob g) {
+	double[] b = box(g);
+	if(b == null)
+	    return(new double[] {MCache.tilesz.x / 2, MCache.tilesz.x / 2});
+	return(new double[] {Math.max(Math.abs(b[0]), Math.abs(b[2])), Math.max(Math.abs(b[1]), Math.abs(b[3]))});
+    }
+
+    /*
+     * Width of the clear-path strip to g: half its smallest side, rounded up to a whole unit,
+     * at least 1, at most the character's strip (ClearPath.WIDTH, also when the size is unknown).
+     */
+    public static double width(Gob g) {
+	double[] b = box(g);
+	if(b == null)
+	    return(ClearPath.WIDTH);
+	double small = Math.min(b[2] - b[0], b[3] - b[1]);
+	return(Math.min(ClearPath.WIDTH, Math.max(1, Math.ceil(small / 2))));
+    }
+
+    /* Distance from the character to where the straight way first meets g's footprint. */
+    public static double edgedist(BotContext ctx, Gob g) {
+	Gob pl = ctx.player();
+	if(pl == null)
+	    return(Double.MAX_VALUE);
+	return(pl.rc.dist(ClearPath.end(pl, g)));
+    }
+
+    /*
+     * Gets the character standing still with a clear path (strip w) to g. Spots near one in
+     * tried are passed over, the spot it stands on included. The spot used goes into tried.
+     * False when every free spot is tried, g is gone, or the time is up.
+     */
+    public static boolean near(BotContext ctx, Gob g, double w, long end, List<Coord2d> tried) {
+	try(Timing.Span t = Timing.begin("walking up to objects")) {
+	    Set<Long> self = Collections.singleton(g.id);
+	    double[] h = half(g);
+	    while(System.currentTimeMillis() < end) {
+		ctx.check();
+		if(ctx.gobs(x -> x.id == g.id).isEmpty())
+		    return(false);
+		Coord2d me = ctx.mypos();
+		if((me != null) && !ctx.moving() && !near(me, tried) && ctx.clearpath(g, w)) {
+		    tried.add(me);
+		    return(true);
+		}
+		Coord2d s = spot(ctx, g, h, tried, null);
+		if(s == null)
+		    return(false);
+		tried.add(s);
+		long left = Math.min(15000, Math.max(1000, end - System.currentTimeMillis()));
+		ctx.walker.walk(s, SPOTTOL, self, left, () -> ctx.clearpath(g, w));
+		if(ctx.clearpath(g, w)) {
+		    if(ctx.moving())
+			ctx.stopaction();
+		    ctx.waitfor(() -> !ctx.moving(), 3000);
+		    Coord2d at = ctx.mypos();
+		    if(at != null)
+			tried.add(at);
+		    return(true);
+		}
+		ctx.waitfor(() -> !ctx.moving(), 3000);
+	    }
+	    return(false);
+	}
+    }
+
+    /* After a right-click: until the character has stood still for 0.5 s, from 1 s after the click. */
+    public static void settle(BotContext ctx) {
+	long at = System.currentTimeMillis(), still = -1, cap = at + 20000;
+	while(System.currentTimeMillis() < cap) {
+	    ctx.check();
+	    long now = System.currentTimeMillis();
+	    if(ctx.moving() || (now - at < 1000))
+		still = -1;
+	    else if(still < 0)
+		still = now;
+	    else if(now - still >= 500)
+		return;
+	    ctx.sleep(100);
+	}
+    }
+
+    /* Pile windows open now. */
+    private static Set<ISBox> pileboxes(BotContext ctx) {
+	Set<ISBox> ret = Collections.newSetFromMap(new IdentityHashMap<>());
+	synchronized(ctx.ui) {
+	    for(ISBox b : ctx.gui.children(ISBox.class)) {
+		if(b.visible())
+		    ret.add(b);
+	    }
+	}
+	return(ret);
+    }
+
+    private static String title(ISBox b) {
+	Window w = b.getparent(Window.class);
+	return(((w == null) || (w.cap == null)) ? "" : w.cap);
+    }
+
+    private static String itemres(ISBox b) {
+	try {
+	    return(b.itemres().get().name);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    /*
+     * The pile window that opened for p, or null: new since the click, the stockpile window
+     * title, an item that goes in this pile kind, and the character within OPENREACH. The
+     * title and the item's pile kind are learned the first time they are seen.
+     */
+    private static ISBox check(BotContext ctx, Gob p, Set<ISBox> before, String what) {
+	ISBox[] got = {null};
+	ctx.waitfor(() -> {
+		for(ISBox b : pileboxes(ctx)) {
+		    if(!before.contains(b) && (b.capacity > 0)) {
+			got[0] = b;
+			return(true);
+		    }
+		}
+		return(false);
+	    }, 1500);
+	ISBox b = got[0];
+	if(b == null)
+	    return(null);
+	ctx.waitfor(() -> itemres(b) != null, 2500);
+	String why = null, item = itemres(b), pres = GobView.resname(p), tl = title(b), known = GameFacts.s("win.stockpile");
+	if(edgedist(ctx, p) > OPENREACH)
+	    why = String.format("opened %.0f units from the pile", edgedist(ctx, p));
+	else if(!known.isEmpty() && !known.equals(tl))
+	    why = "its title is \"" + tl + "\", not \"" + known + "\"";
+	else if(item == null)
+	    why = "what it holds didn't load";
+	else if((FullLooks.pileres(item) != null) && (pres != null) && !FullLooks.pileres(item).equals(pres))
+	    why = "it holds " + item + ", which goes in " + FullLooks.pileres(item) + ", not " + pres;
+	if(why != null) {
+	    ctx.log("%s: a window opened at the pile at %s but isn't its own (%s)", what, p.rc, why);
+	    ctx.closewindow(b);
+	    ctx.sleep(300);
+	    return(null);
+	}
+	if(known.isEmpty() && !tl.isEmpty()) {
+	    GameFacts.set("win.stockpile", tl);
+	    ctx.log("%s: learned the stockpile window title \"%s\"", what, tl);
+	}
+	if(pres != null) {
+	    FullLooks.learnpile(item, pres);
+	    FullLooks.learncap(pres, b.capacity);
+	}
+	return(b);
+    }
+
+    /*
+     * Opens pile p: near(), right-click, wait until the character stands still, check the
+     * window. No window, or the wrong one: the next spot. Null once every spot is tried or
+     * TIMEOUT has passed; the caller logs it as not reached.
+     */
+    public static ISBox openpile(BotContext ctx, Gob p, String what) {
+	ctx.setside(null);
+	long end = System.currentTimeMillis() + TIMEOUT;
+	double w = width(p);
+	List<Coord2d> tried = new ArrayList<>();
+	while(System.currentTimeMillis() < end) {
+	    ctx.check();
+	    if(ctx.holding())
+		ctx.putback();
+	    if(!near(ctx, p, w, end, tried))
+		return(null);
+	    Set<ISBox> before = pileboxes(ctx);
+	    ctx.rclick(p);
+	    settle(ctx);
+	    ISBox b = check(ctx, p, before, what);
+	    if(b != null)
+		return(b);
+	    ctx.note("%s: the pile at %s didn't open from here; trying another spot", what, p.rc);
+	}
+	return(null);
+    }
+
+    /* Approach for a pile when nothing is opened (Shift+Ctrl fill): near() with the pile's strip. */
+    public static boolean nearpile(BotContext ctx, Gob p) {
+	return(near(ctx, p, width(p), System.currentTimeMillis() + TIMEOUT, new ArrayList<>()));
+    }
+
+    public static boolean ispile(Gob g) {
+	return(BotContext.named(Stockpiles.PILES).test(g));
+    }
+}

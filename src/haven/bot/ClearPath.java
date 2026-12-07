@@ -14,9 +14,14 @@ public class ClearPath {
 
     /* The rectangle's corners, from a to b. */
     public static Coord2d[] rect(Coord2d a, Coord2d b) {
+	return(rect(a, b, WIDTH));
+    }
+
+    /* The same with another width (a narrower strip for fixed objects, see Reach). */
+    public static Coord2d[] rect(Coord2d a, Coord2d b, double width) {
 	Coord2d d = b.sub(a);
 	double len = d.abs();
-	Coord2d n = (len > 0) ? Coord2d.of(-d.y / len, d.x / len).mul(WIDTH / 2) : Coord2d.of(0, WIDTH / 2);
+	Coord2d n = (len > 0) ? Coord2d.of(-d.y / len, d.x / len).mul(width / 2) : Coord2d.of(0, width / 2);
 	return(new Coord2d[] {a.add(n), b.add(n), b.sub(n), a.sub(n)});
     }
 
@@ -51,7 +56,11 @@ public class ClearPath {
 
     /* The path rectangle from the character's middle to the near edge of target's hitbox. */
     public static Coord2d[] path(Gob pl, Gob target) {
-	return(rect(pl.rc, end(pl, target)));
+	return(path(pl, target, WIDTH));
+    }
+
+    public static Coord2d[] path(Gob pl, Gob target, double width) {
+	return(rect(pl.rc, end(pl, target), width));
     }
 
     /* g's hitboxes in world coordinates; none for ground items, open gates and carried things. */
@@ -108,10 +117,14 @@ public class ClearPath {
 
     /* Objects whose hitbox overlaps the path from pl to target (pl and target left out). */
     public static List<Gob> blockers(OCache oc, Gob pl, Gob target) {
+	return(blockers(oc, pl, target, WIDTH));
+    }
+
+    public static List<Gob> blockers(OCache oc, Gob pl, Gob target, double width) {
 	List<Gob> ret = new ArrayList<>();
 	if((pl == null) || (target == null))
 	    return(ret);
-	Coord2d[] r = path(pl, target);
+	Coord2d[] r = path(pl, target, width);
 	double lox = Double.MAX_VALUE, loy = Double.MAX_VALUE, hix = -Double.MAX_VALUE, hiy = -Double.MAX_VALUE;
 	for(Coord2d c : r) {
 	    lox = Math.min(lox, c.x); loy = Math.min(loy, c.y);

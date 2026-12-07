@@ -111,18 +111,11 @@ public class PileRoom {
 
     static PileRoom.Pile readpile(BotContext ctx, Gob p, String what) {
 	ctx.check();
-	if(ctx.holding())
-	    ctx.putback();
-	if(!ctx.approach(p, 1.5 * MCache.tilesz.x)) {
-	    ctx.log("%s: can't get to the pile at %s; not counted", what, p.rc);
+	ISBox box = Reach.openpile(ctx, p, what);
+	if(box == null) {
+	    ctx.log("%s: the pile at %s not reached; not counted", what, p.rc);
 	    return(null);
 	}
-	ctx.rclick(p);
-	if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 6000)) {
-	    ctx.log("%s: the pile at %s didn't open; not counted", what, p.rc);
-	    return(null);
-	}
-	ISBox box = ctx.pilewnd();
 	PileRoom.Pile r = new PileRoom.Pile(p.id, p.rc, Math.max(0, box.count), box.capacity);
 	caps.put(GobView.resname(p), box.capacity);
 	ctx.note("%s: pile at %s holds %d/%d", what, p.rc, box.count, box.capacity);
@@ -177,38 +170,166 @@ public class PileRoom {
 	return(n);
     }
 
-    /* A pile as read from its window. */
+    /* A pile as read from its window, or judged by its look (count the least it may hold, most the most). */
     public static class Pile {
 	final long id;
 	final Coord2d rc;
-	final int count, cap;
-	Pile(long id, Coord2d rc, int count, int cap) {this.id = id; this.rc = rc; this.count = count; this.cap = cap;}
+	final int count, cap, most;
+	final boolean opened;
+	Pile(long id, Coord2d rc, int count, int cap) {this(id, rc, count, cap, count, true);}
+	Pile(long id, Coord2d rc, int count, int cap, int most, boolean opened) {
+	    this.id = id; this.rc = rc; this.count = count; this.cap = cap; this.most = most; this.opened = opened;
+	}
 	boolean full() {return((cap > 0) && (count >= cap));}
-	public String toString() {return(count + "/" + cap);}
+	public String toString() {return((count == most) ? (count + "/" + cap) : (count + "-" + most + "/" + cap));}
+    }
+
+    /* The plain word for what an area's piles hold: "boards" for Any board, else the item's name. */
+    public static String word(String pat) {
+	String g = Areas.grouplabel(pat);
+	if(g != null) {
+	    String w = g.replaceFirst("^Any ", "").toLowerCase();
+	    return(w.endsWith("s") ? w : (w + "s"));
+	}
+	return(Surplus.itemtitle(pat).toLowerCase());
+    }
+
+    /* A stockpile area counted by look (see count). least and most are -1 when only the piles are known. */
+    public static class Count {
+	public final List<Pile> piles = new ArrayList<>();
+	public int full, empty, other, opened, missed, cap;
+	public long least = -1, most = -1;
+
+	/* "120-140 boards in 12 piles (8 full, 1 empty, 3 other)", or the number of piles alone. */
+	public String text(String word) {
+	    String ps = piles.size() + " pile(s) (" + full + " full, " + empty + " empty, " + other + " other)";
+	    if(least < 0)
+		return(ps + "; how much they hold is unknown (pile looks or size not learned yet)");
+	    return(((least == most) ? Long.toString(least) : (least + "-" + most)) + " " + word + " in " + ps);
+	}
+    }
+
+    /*
+     * An area's piles of the item pat names, counted without opening every one. Piles whose
+     * kind is calibrated are judged by look (full, empty, other); only edge piles that don't
+     * look full or empty are opened, and one full one when the pile size isn't known yet.
+     * Not calibrated: every edge pile is opened, to learn the looks. Inner piles are never
+     * opened. Full x size + empty + other piles give the least (others 1) and the most
+     * (others size - 1).
+     */
+    public static Count count(BotContext ctx, Area tiles, String pat, String what) {
+	Predicate<String> isit = nm -> Areas.matchpat(pat, nm);
+	Set<String> kinds = FullLooks.pilesof(isit);
+	Count c = new Count();
+	List<Gob> all = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))
+				 .and(g -> kinds.isEmpty() || kinds.contains(GobView.resname(g))));
+	if(all.isEmpty()) {
+	    c.least = c.most = 0;
+	    return(c);
+	}
+	Map<String, Integer> byres = new HashMap<>();
+	for(Gob g : all)
+	    byres.merge(GobView.resname(g), 1, Integer::sum);
+	String pres = Collections.max(byres.entrySet(), Map.Entry.comparingByValue()).getKey();
+	boolean looks = FullLooks.calibrated(pres);
+	int cap = FullLooks.cap(pres);
+	List<Gob> edge = new ArrayList<>();
+	for(Gob g : all) {
+	    if(!RowApproach.buried(ctx, g))
+		edge.add(g);
+	}
+	Map<Long, Pile> read = new HashMap<>();
+	Set<Long> missed = new HashSet<>(), wrong = new HashSet<>();
+	boolean wantfull = (cap <= 0);
+	for(Gob g : edge) {
+	    ctx.check();
+	    boolean lfull = looks && FullLooks.looksfull(g), lempty = looks && FullLooks.looksempty(g);
+	    if(lempty || (lfull && !wantfull))
+		continue;
+	    ISBox box = Reach.openpile(ctx, g, what);
+	    if(box == null) {
+		missed.add(g.id);
+		continue;
+	    }
+	    int n = Math.max(0, box.count), bc = box.capacity;
+	    String item = null;
+	    try {
+		item = box.itemres().get().name;
+	    } catch(Loading l) {
+	    }
+	    ctx.closewindow(box);
+	    ctx.sleep(300);
+	    if(bc > 0)
+		cap = bc;
+	    if(n >= bc) {
+		wantfull = false;
+		FullLooks.learnfull(pres, BotContext.marker(g));
+		FullLooks.sawfull(g);
+	    } else if(n > 1) {
+		FullLooks.learnpart(pres, BotContext.marker(g));
+		FullLooks.sawroom(g);
+	    }
+	    if((item != null) && !isit.test(item))
+		wrong.add(g.id);
+	    else
+		read.put(g.id, new Pile(g.id, g.rc, n, bc));
+	}
+	looks = FullLooks.calibrated(pres);
+	c.cap = cap;
+	c.opened = read.size();
+	c.missed = missed.size();
+	long least = 0, most = 0;
+	boolean known = true;
+	for(Gob g : all) {
+	    if(wrong.contains(g.id))
+		continue;
+	    Pile r = read.get(g.id);
+	    if(r != null) {
+		c.piles.add(r);
+		if(r.full()) c.full++; else if(r.count <= 1) c.empty++; else c.other++;
+		least += r.count;
+		most += r.count;
+		continue;
+	    }
+	    if(looks && FullLooks.looksfull(g)) {
+		c.full++;
+		c.piles.add(new Pile(g.id, g.rc, cap, cap, cap, false));
+		least += cap;
+		most += cap;
+		known &= (cap > 0);
+	    } else if(looks && FullLooks.looksempty(g)) {
+		c.empty++;
+		c.piles.add(new Pile(g.id, g.rc, 1, cap, 1, false));
+		least += 1;
+		most += 1;
+	    } else {
+		c.other++;
+		c.piles.add(new Pile(g.id, g.rc, 1, cap, Math.max(1, cap - 1), false));
+		least += 1;
+		most += Math.max(1, cap - 1);
+		known &= looks && (cap > 0);
+	    }
+	}
+	if(known) {
+	    c.least = least;
+	    c.most = most;
+	}
+	if(c.missed > 0)
+	    ctx.log("%s: %d pile(s) not reached; judged by look", what, c.missed);
+	return(c);
     }
 
     /* The area's piles of the item, each opened and read (count/capacity). */
     public static List<Pile> readpiles(BotContext ctx, Area tiles, Predicate<String> isit) {
 	List<Pile> ret = new ArrayList<>();
+	int missed = 0;
 	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES)))) {
 	    ctx.check();
-	    if(ctx.holding())
-		ctx.putback();
-	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
+	    ISBox box = Reach.openpile(ctx, p, "InvMan");
+	    if(box == null) {
+		missed++;
 		continue;
-	    ctx.rclick(p);
-	    if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 5000))
-		continue;
-	    ISBox box = ctx.pilewnd();
-	    /* What the pile holds loads a moment after the window opens: a pile read too early was missed. */
-	    ctx.waitfor(() -> {
-		    try {
-			box.itemres().get();
-			return(true);
-		    } catch(Loading l) {
-			return(false);
-		    }
-		}, 2500);
+	    }
 	    try {
 		if(isit.test(box.itemres().get().name))
 		    ret.add(new Pile(p.id, p.rc, Math.max(0, box.count), box.capacity));
@@ -218,6 +339,8 @@ public class PileRoom {
 	    ctx.closewindow(box);
 	    ctx.sleep(300);
 	}
+	if(missed > 0)
+	    ctx.log("InvMan: %d pile(s) not reached; not counted", missed);
 	return(ret);
     }
 }

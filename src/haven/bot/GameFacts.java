@@ -84,6 +84,7 @@ public class GameFacts {
 	f("act.carry", Kind.ACTION, "carry", null, null, "The Lift action's command");
 	/* Windows (checked by opening the object named in obj). */
 	f("win.barrel", Kind.WINDOW, "Barrel", null, "obj.barrel", "A barrel's window");
+	f("win.stockpile", Kind.WINDOW, "", null, null, "A stockpile's window. Empty until a bot opens a pile and learns it");
 	f("win.cistern", Kind.WINDOW, "Cistern", null, "obj.cistern", "A cistern's window");
 	f("win.roster", Kind.WINDOW, "Cattle Roster", null, null, "The animal roster (menu action croster), one tab per kind of animal");
 	f("win.trough", Kind.WINDOW, "Food trough", null, "obj.trough", "A trough's window");

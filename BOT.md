@@ -146,6 +146,13 @@ Storage upkeep. `swill` is an alias.
 
 `dry=yes` reports without moving anything.
 
+Stockpile areas are counted without opening every pile, so packed areas work too:
+
+- Once the pile's looks are learned (by storing, or the calibrate bot), piles are judged as full, empty (one item) or partly full by how they look. Only partly full piles on the edge are opened, plus one full one the first time, to learn how much a pile holds.
+- The log and #information show the range the area holds, for example "Boards holds 120-140 boards in 12 pile(s)". While the looks or the pile size are still unknown, only the number of piles is given.
+- Piles it can't reach are listed as not reached, never counted as empty.
+- With a keep amount, nothing is cleared while only the number of piles is known.
+
 At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information.
 
 ### tidy

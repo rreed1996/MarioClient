@@ -221,10 +221,7 @@ public class Stockpiles {
 
     /* Waits for the pile window to open and know its contents; null if it doesn't. */
     private ISBox openwnd(Gob p) {
-	ctx.rclick(p);
-	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 5000))
-	    return(null);
-	return(ctx.pilewnd());
+	return(Reach.openpile(ctx, p, "Stockpiles"));
     }
 
     private static String shortname(String res) {

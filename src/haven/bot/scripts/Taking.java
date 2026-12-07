@@ -104,14 +104,11 @@ public class Taking {
 	    if(p == null)
 		return;
 	    done.add(p.id);
-	    if(ctx.holding())
-		ctx.putback();
-	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
+	    ISBox box = Reach.openpile(ctx, p, "Taking");
+	    if(box == null) {
+		ctx.log("Taking: the pile at %s not reached", p.rc);
 		continue;
-	    ctx.rclick(p);
-	    if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b.capacity > 0));}, 5000))
-		continue;
-	    ISBox box = ctx.pilewnd();
+	    }
 	    String kind;
 	    try {
 		kind = box.itemres().get().name.toLowerCase();

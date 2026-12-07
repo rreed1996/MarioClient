@@ -293,28 +293,36 @@ public class ManageBot extends Bot {
      */
     static int piles(BotContext ctx, Areas.Area s, String pat, Predicate<String> isit, int most, int keep, boolean dry) {
 	Area tiles = ctx.arrive(s);
-	List<Pile> ps = readpiles(ctx, tiles, isit);
-	int total = 0;
-	for(Pile p : ps)
-	    total += p.count;
-	ctx.log("InvMan: %s has %d pile(s) of %s %s, most %d%s", s.name, ps.size(), Inv.shortname(pat), ps, most, (keep > 0) ? (", keeps " + keep) : "");
-	ps.sort(Comparator.comparing((Pile p) -> p.full()).thenComparingInt(p -> p.count));
+	PileRoom.Count cnt = PileRoom.count(ctx, tiles, pat, "InvMan");
+	String tx = cnt.text(PileRoom.word(pat));
+	ctx.log("InvMan: %s has %s, most %d piles%s", s.name, tx, most, (keep > 0) ? (", keeps " + keep) : "");
+	Notify.info("Manage inventory: %s holds %s", s.name, tx);
+	List<Pile> ps = new ArrayList<>(cnt.piles);
+	/* Never below keep, going by the least the area may hold. */
+	long total = cnt.least;
+	/* Not full first, piles read from their window (reachable) before ones judged by look, smallest first. */
+	ps.sort(Comparator.comparing((Pile p) -> p.full()).thenComparing(p -> !p.opened).thenComparingInt(p -> p.count));
 	int n = 0;
 	Predicate<WItem> want = w -> isit.test(BotContext.itemname(w));
 	while(ps.size() > most) {
 	    ctx.check();
 	    Pile p = ps.remove(0);
-	    if(total - p.count < keep) {
-		ctx.log("InvMan: clearing the pile at %s (%s) would leave %d, under the keep amount %d; left as it is", p.rc, p, total - p.count, keep);
+	    if((keep > 0) && (total < 0)) {
+		ctx.log("InvMan: how much %s holds is unknown, so a pile can't be cleared without risking the keep amount %d; left as it is", s.name, keep);
+		break;
+	    }
+	    if((keep > 0) && (total - p.most < keep)) {
+		ctx.log("InvMan: clearing the pile at %s (%s) could leave %d, under the keep amount %d; left as it is", p.rc, p, total - p.most, keep);
 		break;
 	    }
 	    if(dry) {
 		ctx.log("InvMan: would clear the %s pile at %s (%s) to %s", p.full() ? "full" : "partly full", p.rc, p, rest(pat));
-		total -= p.count;
+		total -= p.most;
 		n++;
 		continue;
 	    }
 	    ctx.note("Clearing the pile at %s (%s)", p.rc, p);
+	    int out = 0;
 	    for(int trip = 0; trip < 50; trip++) {
 		ctx.check();
 		tiles = ctx.arrive(s);
@@ -324,14 +332,18 @@ public class ManageBot extends Bot {
 		int c0 = Inv.units(ctx, want);
 		Taking.frompiles(ctx, ft, isit, () -> Integer.MAX_VALUE / 2, g -> g.id == p.id);
 		int got = Inv.units(ctx, want) - c0;
+		out += Math.max(0, got);
 		if(Inv.units(ctx, want) > 0)
 		    deliver(ctx, want, false);
-		if((got <= 0) && !ctx.gobs(g -> g.id == p.id).isEmpty()) {
-		    ctx.log("InvMan: nothing more came out of the pile at %s; stopping here", p.rc);
-		    return(n);
-		}
+		if((got <= 0) && !ctx.gobs(g -> g.id == p.id).isEmpty())
+		    break;
 	    }
-	    total -= p.count;
+	    if(!ctx.gobs(g -> g.id == p.id).isEmpty()) {
+		ctx.log("InvMan: nothing more came out of the pile at %s (not reached, or the rest has nowhere to go); on to the next", p.rc);
+		total -= out;
+		continue;
+	    }
+	    total -= p.most;
 	    n++;
 	    ctx.log("InvMan: cleared the pile at %s (%s)", p.rc, p);
 	}

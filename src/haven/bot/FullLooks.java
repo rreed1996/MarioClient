@@ -11,6 +11,7 @@ import java.util.*;
  * File fulllooks.txt:
  *   full|part|empty|room<TAB>resource<TAB>marker<TAB>times seen
  *   pile<TAB>item resource<TAB>pile resource
+ *   cap<TAB>pile resource<TAB>most items it holds
  * Lines without a count are read as confirmed.
  */
 public class FullLooks {
@@ -24,6 +25,8 @@ public class FullLooks {
     public static void setneed(int n) {need = Utils.clip(n, 1, 10); Utils.setprefi("mc-looks-need", need);}
     /* Item resource -> the pile object it makes. */
     private static final Map<String, String> piles = new HashMap<>();
+    /* Pile resource -> how many items a full one holds. */
+    private static final Map<String, Integer> caps = new HashMap<>();
     private static boolean loaded = false;
 
     private static synchronized void load() {
@@ -38,6 +41,13 @@ public class FullLooks {
 		continue;
 	    if(p[0].equals("pile")) {
 		piles.put(p[1], p[2]);
+		continue;
+	    }
+	    if(p[0].equals("cap")) {
+		try {
+		    caps.merge(p[1], Integer.parseInt(p[2].trim()), Math::max);
+		} catch(NumberFormatException e) {
+		}
 		continue;
 	    }
 	    String k = p[1] + "\t" + p[2];
@@ -81,6 +91,8 @@ public class FullLooks {
 	lines(out, "room", room);
 	for(Map.Entry<String, String> e : new TreeMap<>(piles).entrySet())
 	    out.add("pile\t" + e.getKey() + "\t" + e.getValue());
+	for(Map.Entry<String, Integer> e : new TreeMap<>(caps).entrySet())
+	    out.add("cap\t" + e.getKey() + "\t" + e.getValue());
 	Store.write(FILE, out);
     }
 
@@ -273,6 +285,32 @@ public class FullLooks {
 	return(piles.get(item));
     }
 
+    /* The pile objects of the items item matches, as learned. */
+    public static synchronized Set<String> pilesof(java.util.function.Predicate<String> item) {
+	load();
+	Set<String> ret = new TreeSet<>();
+	for(Map.Entry<String, String> e : piles.entrySet()) {
+	    if(item.test(e.getKey()))
+		ret.add(e.getValue());
+	}
+	return(ret);
+    }
+
+    /* How many items a full pile of this kind holds, as last read; 0 if not known. */
+    public static synchronized int cap(String res) {
+	load();
+	return(caps.getOrDefault(res, 0));
+    }
+
+    public static synchronized void learncap(String res, int n) {
+	if((res == null) || (n <= 0))
+	    return;
+	load();
+	Integer o = caps.put(res, n);
+	if((o == null) || (o != n))
+	    save();
+    }
+
     public static synchronized void learnpile(String item, String res) {
 	if((item == null) || (res == null))
 	    return;
@@ -290,6 +328,7 @@ public class FullLooks {
 	empty.clear();
 	seenfull.clear();
 	piles.clear();
+	caps.clear();
 	save();
     }
 

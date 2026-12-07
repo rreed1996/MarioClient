@@ -39,14 +39,7 @@ public class Animals {
 
     /* The point dist beyond the edge of g's footprint, in direction ang from its middle (along its facing). */
     static Coord2d offedge(Gob g, double ang, double dist) {
-	double[] h = half(g);
-	double cx = Math.cos(ang), cy = Math.sin(ang);
-	double tx = (cx == 0) ? Double.MAX_VALUE : h[0] / Math.abs(cx);
-	double ty = (cy == 0) ? Double.MAX_VALUE : h[1] / Math.abs(cy);
-	double t = Math.min(tx, ty);
-	double lx = cx * (t + dist), ly = cy * (t + dist);
-	double c = Math.cos(g.a), s = Math.sin(g.a);
-	return(g.rc.add(lx * c - ly * s, lx * s + ly * c));
+	return(Reach.offedge(g, half(g), ang, dist));
     }
     /* How close the walk to a spot near an animal has to come. */
     static final double SPOTTOL = MCache.tilesz.x * 0.4;
@@ -433,29 +426,7 @@ public class Animals {
      * (inside, if given), not tried yet this approach; the nearest to the character first. Null if none.
      */
     static Coord2d spot(BotContext ctx, Gob g, List<Coord2d> tried, Area inside) {
-	Coord2d me = ctx.mypos();
-	Coord2d best = null;
-	double bd = Double.MAX_VALUE;
-	for(double r : new double[] {EDGE * 0.4, EDGE * 0.7, EDGE}) {
-	    for(int i = 0; i < 16; i++) {
-		Coord2d s = offedge(g, i * Math.PI / 8, r);
-		boolean seen = false;
-		for(Coord2d t : tried) {
-		    if(t.dist(s) < SPOTSAME) {
-			seen = true;
-			break;
-		    }
-		}
-		if(seen || ((inside != null) && !inside.contains(s.floor(MCache.tilesz))) || !ctx.spotclear(s))
-		    continue;
-		double d = (me == null) ? 0 : me.dist(s);
-		if(d < bd) {
-		    best = s;
-		    bd = d;
-		}
-	    }
-	}
-	return(best);
+	return(Reach.spot(ctx, g, half(g), tried, inside));
     }
 
     /*

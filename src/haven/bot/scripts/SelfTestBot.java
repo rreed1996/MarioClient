@@ -67,6 +67,7 @@ public class SelfTestBot extends Bot {
 	test("World overlays", this::overlays);
 	test("Herd roster read and ranked", this::herd);
 	test("Herd unique names", this::herdnames);
+	test("Stockpile path strip and count word", this::pilereach);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -720,6 +721,20 @@ public class SelfTestBot extends Bot {
 	for(Herds.Animal a : all)
 	    n.merge(a.verdict, 1, Integer::sum);
 	return(String.format("%d sheep read: %s", all.size(), n));
+    }
+
+    /* The nearest pile's clear-path strip is 1 unit to the character's strip; group words read plainly. */
+    private String pilereach() {
+	if(!PileRoom.word("gfx/invobjs/board-").equals("boards"))
+	    throw(new Fail("Any board reads as \"" + PileRoom.word("gfx/invobjs/board-") + "\", not \"boards\""));
+	Gob p = ctx.nearest(ctx.gobs(BotContext.named(Stockpiles.PILES)));
+	if(p == null)
+	    throw(new Skip("no stockpile in view"));
+	double w = Reach.width(p);
+	if((w < 1) || (w > ClearPath.WIDTH))
+	    throw(new Fail(String.format("strip %.1f for the pile at %s, outside 1-%.1f", w, p.rc, ClearPath.WIDTH)));
+	return(String.format("pile at %s: strip %.0f units, half sizes %s, clear path now %s", p.rc, w,
+			     Arrays.toString(Reach.half(p)), ctx.clearpath(p, w) ? "yes" : "no"));
     }
 
     private String herdnames() {

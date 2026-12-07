@@ -85,16 +85,14 @@ public class Surplus {
 	    ctx.closewindow(w);
 	    ctx.sleep(300);
 	}
+	int missed = 0;
 	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES)))) {
 	    ctx.check();
-	    if(ctx.holding())
-		ctx.putback();
-	    if(!ctx.approach(p, 1.5 * MCache.tilesz.x))
+	    ISBox box = Reach.openpile(ctx, p, "InvMan");
+	    if(box == null) {
+		missed++;
 		continue;
-	    ctx.rclick(p);
-	    if(!ctx.waitfor(() -> {ISBox x = ctx.pilewnd(); return((x != null) && (x.capacity > 0));}, 5000))
-		continue;
-	    ISBox box = ctx.pilewnd();
+	    }
 	    try {
 		if(isit.test(box.itemres().get().name))
 		    n += Math.max(0, box.count);
@@ -103,6 +101,8 @@ public class Surplus {
 	    ctx.closewindow(box);
 	    ctx.sleep(300);
 	}
+	if(missed > 0)
+	    ctx.log("InvMan: %d pile(s) not reached; not counted", missed);
 	return(n);
     }
 

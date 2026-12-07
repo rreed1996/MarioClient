@@ -126,9 +126,14 @@ public class BotContext {
 
     /* Is the character's path to target clear: no hitbox but theirs in the path rectangle (ClearPath)? */
     public boolean clearpath(Gob target) {
+	return(clearpath(target, ClearPath.WIDTH));
+    }
+
+    /* The same with a strip of another width. */
+    public boolean clearpath(Gob target, double width) {
 	Gob pl = player();
 	try {
-	    return((pl != null) && ClearPath.blockers(gui.ui.sess.glob.oc, pl, target).isEmpty());
+	    return((pl != null) && ClearPath.blockers(gui.ui.sess.glob.oc, pl, target, width).isEmpty());
 	} catch(Loading l) {
 	    return(false);
 	}
@@ -212,6 +217,11 @@ public class BotContext {
     /* The usual approach, whatever approacher says. */
     public boolean stdapproach(Gob g, double tol) {
 	directgob = 0;
+	/* Stockpiles: a spot with a clear path, the game walks the rest (Reach). */
+	if(Reach.ispile(g)) {
+	    lastside = null;
+	    return(Reach.nearpile(this, g));
+	}
 	if(direct(g))
 	    return(true);
 	/* Objects with a footprint: from a side when one is within tol (see reach). */
