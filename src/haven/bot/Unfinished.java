@@ -12,7 +12,7 @@ public class Unfinished {
     /* Whole bots, by job name. */
     static final Set<String> BOTS = new HashSet<>(Arrays.asList("tidy"));
     /* Herd kinds, and their bot menu entries (kind, kindadd, kindmilk...). */
-    static final Set<String> KINDS = new HashSet<>(Arrays.asList("cattle", "pig", "horse"));
+    static final Set<String> KINDS = new HashSet<>();
 
     private static Boolean on = null;
 
