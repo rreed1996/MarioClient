@@ -10,7 +10,7 @@ import java.util.*;
 /*
  * The community server's bot. Runs on its own (java -jar mariodiscord.jar [settings file]),
  * apart from the Scheduler, and works only through slash commands, forms and buttons.
- * Settings: mariodiscord.properties (token, download, repo). State: data/state.json.
+ * Settings: mariodiscord.properties (token, download, repo, branch). State: data/state.json.
  */
 public class MarioDiscord {
     public static final int STEEL = 0x8c949c;
@@ -21,6 +21,7 @@ public class MarioDiscord {
     public final Setup setup = new Setup(this);
     public final Reports reports = new Reports(this);
     public final Complaints complaints = new Complaints(this);
+    public final Releases releases = new Releases(this);
 
     public MarioDiscord(Path conffile) throws IOException {
 	try(Reader r = Files.newBufferedReader(conffile, StandardCharsets.UTF_8)) {
@@ -90,6 +91,7 @@ public class MarioDiscord {
 	cmds.add(cmd("suggest", "Suggest a new feature or change"));
 	cmds.add(cmd("complaint", "Send a private complaint to the server owner"));
 	cmds.add(cmd("top-suggestions", "The most wanted open suggestions"));
+	cmds.add(cmd("release", "Staff: draft an update announcement"));
 	dc.api("PUT", "/applications/" + dc.appid + "/guilds/" + gid + "/commands", cmds);
     }
 
@@ -109,6 +111,7 @@ public class MarioDiscord {
 		else if("suggest".equals(name)) reports.suggestform(it);
 		else if("complaint".equals(name)) complaints.form(it);
 		else if("top-suggestions".equals(name)) reports.top(it);
+		else if("release".equals(name)) releases.command(it);
 	    } else if((type == 3) || (type == 5)) {
 		String id = Json.str(data.get("custom_id"));
 		String[] p = id.split(":");
@@ -116,6 +119,8 @@ public class MarioDiscord {
 		    setup.button(it, p);
 		else if(Reports.handles(p[0]))
 		    reports.handle(it, type, p);
+		else if(Releases.handles(p[0]))
+		    releases.handle(it, type, p);
 		else if(p[0].startsWith("cmp"))
 		    complaints.handle(it, type, p);
 	    }
