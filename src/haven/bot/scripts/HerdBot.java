@@ -55,9 +55,11 @@ public class HerdBot extends Bot {
 	} finally {
 	    Animals.endrun(ctx, h);
 	}
-	String line = String.format("Herd (%s, %s): %d added to the roster, %d named, %d births logged, %d milked, %d shorn, %d culled, %d butchered%s",
+	/* The living herd's averages, for the Herds report. */
+	String herd = Animals.record(ctx, h);
+	String line = String.format("Herd (%s, %s): %d added to the roster, %d named, %d births logged, %d milked, %d shorn, %d culled, %d butchered%s%s",
 				    kind, pen.name, h.memorized, h.named, h.logged, h.milked, h.shorn, h.culled, h.butchered,
-				    (h.skipped > 0) ? String.format("; %d skipped (couldn't be reached)", h.skipped) : "");
+				    (h.skipped > 0) ? String.format("; %d skipped (couldn't be reached)", h.skipped) : "", herd);
 	ctx.log("%s", line);
 	Notify.info("%s", line);
     }

@@ -158,6 +158,45 @@ public class Animals {
 	    throw(new IllegalStateException("No room in the inventory, even after dropping the animal products"));
     }
 
+    /*
+     * The herd's numbers after a run, for the Herds report (History.HERD): the living animals'
+     * average score, whole herd, adults, males and females (young in both), and the herd's
+     * average of each stat as "name=value" pairs. Returns a line for the run summary.
+     */
+    public static String record(BotContext ctx, Herd h) {
+	List<Herds.Animal> all = new ArrayList<>();
+	for(Herds.Animal a : ranked(ctx, h.kind)) {
+	    if(!a.dead)
+		all.add(a);
+	}
+	if(all.isEmpty())
+	    return("");
+	double[] sum = new double[4];
+	int[] n = new int[4];
+	for(Herds.Animal a : all) {
+	    boolean[] in = {true, !a.young, a.male, !a.male};
+	    for(int i = 0; i < 4; i++) {
+		if(in[i]) {
+		    sum[i] += a.score;
+		    n[i]++;
+		}
+	    }
+	}
+	String[] avg = new String[4];
+	for(int i = 0; i < 4; i++)
+	    avg[i] = (n[i] == 0) ? "" : History.num(sum[i] / n[i]);
+	List<String> st = new ArrayList<>();
+	for(Herds.Stat s : Herds.stats(h.kind)) {
+	    double t = 0;
+	    for(Herds.Animal a : all)
+		t += s.f.applyAsDouble(a);
+	    st.add(s.name + "=" + History.num(t / all.size()));
+	}
+	History.add(History.HERD, h.kind, h.pen.name, Integer.toString(all.size()), avg[0], avg[1], avg[2], avg[3], String.join(";", st));
+	return(String.format("; %d living, average score %s (adults %s, males %s, females %s)", all.size(),
+			     avg[0], avg[1].isEmpty() ? "-" : avg[1], avg[2].isEmpty() ? "-" : avg[2], avg[3].isEmpty() ? "-" : avg[3]));
+    }
+
     /* The end of a run: storing, and what storing couldn't place is dropped too. */
     public static void endrun(BotContext ctx, Herd h) throws Exception {
 	if(!h.dropping)

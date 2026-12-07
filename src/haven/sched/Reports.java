@@ -24,6 +24,7 @@ public class Reports {
 	{"milk", "Milk", "The milk in the Milk source area (barrels and cisterns) at each reading: every order run starts with one, and every refill makes one; the line across is what orders need."},
 	{"items", "Items owned", "How many of each item you own, day by day (what containers held when last opened, plus what characters carry). `all`: the 12 you have most of."},
 	{"runs", "Scheduled runs", "Runs per day, OK and failed, and per schedule how many ran, failed and how long they took."},
+	{"herd", "Herds", "Per kind of animal: the average herd score (the KEEP / CULL number) of the living animals after each herd run, for the whole herd, adults, males and females (young in both), and how each stat changed over the span. `all`: every kind."},
     };
 
     /* The kind meant by a word, or null. */
@@ -36,6 +37,7 @@ public class Reports {
 	case "milk": return("milk");
 	case "items": case "item": case "owned": return("items");
 	case "runs": case "run": case "schedules": return("runs");
+	case "herd": case "herds": case "animals": case "animal": return("herd");
 	}
 	return(null);
     }
@@ -58,6 +60,9 @@ public class Reports {
     static class Pt {
 	long t;
 	double v = Double.NaN, lo = Double.NaN, hi = Double.NaN, dot = Double.NaN, v2 = Double.NaN;
+	/* More lines (Series.excol), and stats by name for their change over the span. */
+	double[] ex = null;
+	Map<String, Double> st = null;
 	Pt(long t) {this.t = t;}
     }
 
@@ -81,6 +86,8 @@ public class Reports {
 	String foot = null;
 	String per = "since last run";
 	List<Key> keys = new ArrayList<>();
+	Color[] excol = new Color[0];
+	List<String> stnames = new ArrayList<>();
 
 	String fmt(double v) {return(pre + String.format(Locale.ROOT, "%." + dec + "f", v) + suf);}
 
@@ -232,6 +239,91 @@ public class Reports {
 	if(!Double.isNaN(p.dot))
 	    f.append(String.format(Locale.ROOT, " at q%.1f", p.dot));
 	s.foot = f.toString();
+    }
+
+    static final Color TEAL = new Color(110, 200, 210), PINK = new Color(225, 140, 185);
+    static final String[] KINDNAMES = {"sheep", "Sheep", "goat", "Goats", "cattle", "Cattle", "pig", "Pigs", "horse", "Horses"};
+
+    /* Herds, per kind: the average score of the living animals after each run, four lines, and the stats. */
+    static Map<String, Series> herds() {
+	Map<String, Series> by = new LinkedHashMap<>();
+	for(String[] r : History.read(History.HERD)) {
+	    /* time, kind, pen, living, all, adults, males, females, stats (name=value;...) */
+	    if(r.length < 8)
+		continue;
+	    String name = r[1];
+	    for(int i = 0; i < KINDNAMES.length; i += 2)
+		if(KINDNAMES[i].equals(r[1])) name = KINDNAMES[i + 1];
+	    Series s = by.computeIfAbsent(name, k -> {Series n = new Series(); n.name = k; return(n);});
+	    Pt p = new Pt(Long.parseLong(r[0]));
+	    p.v = History.d(r, 4);
+	    p.ex = new double[] {History.d(r, 5), History.d(r, 6), History.d(r, 7)};
+	    p.st = new LinkedHashMap<>();
+	    if(r.length > 8) {
+		for(String kv : r[8].split(";")) {
+		    int e = kv.indexOf('=');
+		    if(e <= 0)
+			continue;
+		    String sn = kv.substring(0, e);
+		    p.st.put(sn, History.d(new String[] {kv.substring(e + 1)}, 0));
+		    if(!s.stnames.contains(sn))
+			s.stnames.add(sn);
+		}
+	    }
+	    s.pts.add(p);
+	    s.sub = r[2];
+	    s.foot = String.format(Locale.ROOT, "%s living; average score %s (adults %s, males %s, females %s)", r[3],
+				   fmt1(p.v), fmt1(p.ex[0]), fmt1(p.ex[1]), fmt1(p.ex[2]));
+	}
+	for(Series s : by.values()) {
+	    s.pre = ""; s.dec = 1; s.per = "since last run";
+	    s.ptitle = "Average herd score of the living animals";
+	    s.excol = new Color[] {AMBER, TEAL, PINK};
+	    s.keys.add(new Key(LINE, BLUE, "Whole herd"));
+	    s.keys.add(new Key(LINE, AMBER, "Adults"));
+	    s.keys.add(new Key(LINE, TEAL, "Males"));
+	    s.keys.add(new Key(LINE, PINK, "Females"));
+	}
+	return(by);
+    }
+
+    private static String fmt1(double v) {
+	return(Double.isNaN(v) ? "-" : String.format(Locale.ROOT, "%.1f", v));
+    }
+
+    /* Each stat's change over the span, last reading minus first: {"Quality: +5", positive}. */
+    static List<Object[]> statchanges(Series s, List<Pt> in) {
+	List<Object[]> ret = new ArrayList<>();
+	for(String sn : s.stnames) {
+	    double first = Double.NaN, last = Double.NaN;
+	    for(Pt p : in) {
+		Double v = (p.st == null) ? null : p.st.get(sn);
+		if((v == null) || v.isNaN())
+		    continue;
+		if(Double.isNaN(first))
+		    first = v;
+		last = v;
+	    }
+	    if(Double.isNaN(first))
+		continue;
+	    double d = last - first;
+	    String t = String.format(Locale.ROOT, "%+.1f", d);
+	    if(t.endsWith(".0"))
+		t = t.substring(0, t.length() - 2);
+	    ret.add(new Object[] {sn + ": " + t, d > 0});
+	}
+	return(ret);
+    }
+
+    /* The stat changes in rows of cols, from (x, y); returns the height used. */
+    static int statblock(Graphics2D g, List<Object[]> ch, int x, int y, int w, int cols) {
+	g.setFont(MED);
+	int cw = w / cols, rows = (ch.size() + cols - 1) / cols;
+	for(int i = 0; i < ch.size(); i++) {
+	    g.setColor(((Boolean)ch.get(i)[1]) ? UP : DOWN);
+	    g.drawString(CharCard.fit(g, (String)ch.get(i)[0], cw - 8), x + (i % cols) * cw, y + 12 + (i / cols) * 16);
+	}
+	return(rows * 16);
     }
 
     /* Milk: litres in the Milk source at each reading; the line is the orders' setpoint. */
@@ -492,7 +584,7 @@ public class Reports {
     public static Made make(String kind, String what, int days, SchedData data) {
 	String k = kind(kind);
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, swill, items or runs)"));
+	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, swill, milk, items, runs or herd)"));
 	days = Math.max(1, Math.min(3650, days));
 	long to = System.currentTimeMillis(), from = to - days * 86400000L;
 	String span = "last " + days + " day" + ((days == 1) ? "" : "s");
@@ -521,6 +613,30 @@ public class Reports {
 		if(ss.isEmpty())
 		    throw(new IllegalArgumentException(t + ": no runs in the " + span));
 		img = gridcard(t + ", " + ss.size() + " crop" + ((ss.size() == 1) ? "" : "s"),
+			       span + (none.isEmpty() ? "" : ("  ·  no runs: " + String.join(", ", none))), ss, from, to);
+	    }
+	    break;
+	}
+	case "herd": {
+	    Map<String, Series> by = herds();
+	    if(by.isEmpty())
+		throw(new IllegalArgumentException(t + ": nothing recorded yet; every herd run records a point"));
+	    List<Series> ss = pick(by, what, t, 10);
+	    if(ss.size() == 1) {
+		Series s = ss.get(0);
+		img = bigcard(s.name, s.sub, Collections.singletonList(s), from, to, span, null, null);
+	    } else {
+		List<String> none = new ArrayList<>();
+		for(Iterator<Series> i = ss.iterator(); i.hasNext();) {
+		    Series s = i.next();
+		    if(s.in(from, to).isEmpty()) {
+			none.add(s.name);
+			i.remove();
+		    }
+		}
+		if(ss.isEmpty())
+		    throw(new IllegalArgumentException(t + ": no herd runs in the " + span));
+		img = gridcard(t + ", " + ss.size() + " kind" + ((ss.size() == 1) ? "" : "s") + " of animal",
 			       span + (none.isEmpty() ? "" : ("  ·  no runs: " + String.join(", ", none))), ss, from, to);
 	    }
 	    break;
@@ -677,7 +793,10 @@ public class Reports {
 	int ph = (panels.size() > 1) ? 250 : 320;
 	int tabh = (table == null) ? 0 : (40 + 22 * (Math.min(table.size(), 15) + 1));
 	int foot = (main.foot != null) ? 66 : 0;
-	int H = 16 + 80 + panels.size() * (ph + 10) + foot + ((tabh > 0) ? tabh + 10 : 0) + 8;
+	/* Each stat's change over the span, above the chart (Herds). */
+	List<Object[]> sc = statchanges(main, in);
+	int sh = sc.isEmpty() ? 0 : (40 + ((sc.size() + 2) / 3) * 16 + 10);
+	int H = 16 + 80 + sh + panels.size() * (ph + 10) + foot + ((tabh > 0) ? tabh + 10 : 0) + 8;
 	BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
 	Graphics2D g = start(img);
 	int x = 18, w = W - 36, y = 16;
@@ -692,6 +811,11 @@ public class Reports {
 	}
 	header(g, title, subline, big, main.bars ? null : change(main, in, days), x, y, w);
 	y += 80;
+	if(sh > 0) {
+	    int sy = CharCard.panel(g, "Change in the " + days + " days", x, y, w, sh - 10);
+	    statblock(g, sc, x + 14, sy + 2, w - 28, 3);
+	    y += sh;
+	}
 	for(Series s : panels) {
 	    int cy = CharCard.panel(g, s.ptitle, x, y, w, ph);
 	    plot(g, s, x + 4, cy + 4, w - 8, ph - (cy - y) - 40, from, to, false);
@@ -732,6 +856,12 @@ public class Reports {
     static BufferedImage gridcard(String title, String span, List<Series> ss, long from, long to) {
 	int days = (int)Math.round((to - from) / 86400000.0);
 	int cols = 2, gap = 10, cw = (W - 36 - gap) / cols, ch = 200;
+	/* Room for the most stat changes any chart has, two to a row, above its chart (Herds). */
+	int srows = 0;
+	for(Series s : ss)
+	    srows = Math.max(srows, (statchanges(s, s.in(from, to)).size() + 1) / 2);
+	int sh = (srows == 0) ? 0 : (srows * 16 + 6);
+	ch += sh;
 	int rows = (ss.size() + cols - 1) / cols;
 	int H = 16 + 80 + 30 + rows * (ch + gap) + 8;
 	BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
@@ -762,7 +892,9 @@ public class Reports {
 	    }
 	    g.setColor(SteelLaf.TEXT);
 	    g.drawString(val, rx - g.getFontMetrics().stringWidth(val), py + 18);
-	    plot(g, s, px + 2, cy + 2, cw - 4, ch - (cy - py) - 8, from, to, true);
+	    if(sh > 0)
+		statblock(g, statchanges(s, in), px + 12, cy, cw - 24, 2);
+	    plot(g, s, px + 2, cy + 2 + sh, cw - 4, ch - (cy - py) - 8 - sh, from, to, true);
 	}
 	g.dispose();
 	return(img);
@@ -783,6 +915,10 @@ public class Reports {
 	for(Pt p : in) {
 	    for(double v : new double[] {p.v, p.lo, p.hi, p.dot, s.bars ? (p.v + (Double.isNaN(p.v2) ? 0 : p.v2)) : Double.NaN}) {
 		if(!Double.isNaN(v)) {lo = Math.min(lo, v); hi = Math.max(hi, v);}
+	    }
+	    if(p.ex != null) {
+		for(double v : p.ex)
+		    if(!Double.isNaN(v)) {lo = Math.min(lo, v); hi = Math.max(hi, v);}
 	    }
 	}
 	if(!Double.isNaN(s.ref) && (lo != Double.MAX_VALUE)) {
@@ -896,6 +1032,21 @@ public class Reports {
 	}
 	Stroke o = g.getStroke();
 	g.setStroke(new BasicStroke(2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	/* More lines in their own colours, under the main one. */
+	for(int e = 0; e < s.excol.length; e++) {
+	    Path2D.Double el = new Path2D.Double();
+	    boolean es = false;
+	    for(Pt p : in) {
+		if((p.ex == null) || (e >= p.ex.length) || Double.isNaN(p.ex[e]))
+		    continue;
+		double xx = X.applyAsDouble(p.t), yy = Y.applyAsDouble(p.ex[e]);
+		if(!es) {el.moveTo(xx, yy); es = true;} else el.lineTo(xx, yy);
+		g.setColor(s.excol[e]);
+		g.fill(new Ellipse2D.Double(xx - 2.5, yy - 2.5, 5, 5));
+	    }
+	    g.setColor(s.excol[e]);
+	    g.draw(el);
+	}
 	g.setColor(BLUE);
 	g.draw(line);
 	g.setStroke(o);

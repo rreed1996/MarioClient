@@ -158,6 +158,37 @@ public class Herds {
 	Animal(Object id, String kind) {this.id = id; this.kind = kind;}
     }
 
+    /* A stat as the Inspect window names it, and its value on an animal. */
+    public static class Stat {
+	public final String name;
+	public final java.util.function.ToDoubleFunction<Animal> f;
+	Stat(String name, java.util.function.ToDoubleFunction<Animal> f) {this.name = name; this.f = f;}
+    }
+
+    /* The stats a kind's roster rows hold, for the Herds report. */
+    public static List<Stat> stats(String kind) {
+	List<Stat> r = new ArrayList<>();
+	r.add(new Stat("Quality", a -> a.q));
+	r.add(new Stat("Breeding quality", a -> a.seedq));
+	r.add(new Stat("Meat quantity", a -> a.meat));
+	r.add(new Stat("Milk quantity", a -> a.milk));
+	if(uses(kind, "wool"))
+	    r.add(new Stat("Wool quantity", a -> a.wool));
+	r.add(new Stat("Meat quality", a -> a.meatq));
+	r.add(new Stat("Milk quality", a -> a.milkq));
+	if(uses(kind, "wool"))
+	    r.add(new Stat("Wool quality", a -> a.woolq));
+	r.add(new Stat("Hide quality", a -> a.hideq));
+	if(uses(kind, "truf"))
+	    r.add(new Stat("Truffle snout", a -> a.prc));
+	if(uses(kind, "stam")) {
+	    r.add(new Stat("Endurance", a -> a.end));
+	    r.add(new Stat("Stamina", a -> a.stam));
+	    r.add(new Stat("Metabolism", a -> a.mb));
+	}
+	return(r);
+    }
+
     /* The kind ("sheep") of a roster row, by its class name, or null. */
     public static String kindof(Object row) {
 	String cn = row.getClass().getSimpleName();

@@ -7,10 +7,12 @@ import java.util.*;
  *   hist-quality.txt   farmq
  *   hist-bulkfarm.txt  farm
  *   hist-cistern.txt   feed and swill
+ *   hist-herd.txt      herd: per kind, after each run, the living animals' averages
  * Each line: id TAB time (epoch ms) TAB fields.
  */
 public class History {
     public static final String QUALITY = "hist-quality.txt", BULK = "hist-bulkfarm.txt", CISTERN = "hist-cistern.txt";
+    public static final String HERD = "hist-herd.txt";
     private static final Random rnd = new Random();
 
     /* A number as written (empty: unknown, i.e. negative or NaN). */
