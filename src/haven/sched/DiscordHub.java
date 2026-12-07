@@ -1931,6 +1931,8 @@ public class DiscordHub {
 	if(!BotManager.registry.containsKey(id))
 	    throw(new IllegalArgumentException("No bot called \"" + id + "\" (`!bots` lists them)"));
 	Map<String, String> vals = BotParams.values(job);
+	if(Unfinished.hidden(id, vals))
+	    throw(new IllegalArgumentException("No bot called \"" + id + "\" (`!bots` lists them)"));
 	List<String> miss = BotParams.missing(id, (vals == null) ? new HashMap<>() : vals);
 	if(!miss.isEmpty())
 	    throw(new IllegalArgumentException(id + " needs: " + String.join(", ", miss) + " (`!bots " + id + "`)"));

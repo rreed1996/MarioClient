@@ -148,6 +148,8 @@ Storage upkeep. `swill` is an alias.
 
 ### tidy
 
+Still being built: it is not in the client yet.
+
 Clears out what doesn't belong in a Storage area: the nearest one, or `area=`.
 
 - Out of place: not on the area's Put list, or outside its quality range. In an Overflow area, only items another area now takes.
@@ -186,6 +188,8 @@ Fills feeding troughs and chicken coops in Swill consumers areas from the cister
 ### herd
 
 `herd kind=sheep|goat|cattle|pig|horse do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, the goats in a Goat pen area, the cattle in a Cattle pen area, the pigs in a Pig pen area or the horses in a Horse pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats, Tend cattle, Tend pigs, Tend horses) and one for each job. They all work the same as sheep, except that cattle, pigs and horses have no wool, so they are never shorn, and pigs and horses are not milked; below, "sheep" stands for any of them.
+
+Cattle, pigs and horses are still being built: only sheep and goats show in the client for now.
 
 Areas it uses (Bots > Areas):
 - Sheep pen, Goat pen, Cattle pen, Pig pen or Horse pen: the pen. Give it Low traffic too, so other walks go around it.

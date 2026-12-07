@@ -163,8 +163,10 @@ public class BotCatalog {
 	cats = new ArrayList<>();
 	order = new ArrayList<>();
 	Map<String, Entry> bi = new LinkedHashMap<>();
-	for(Entry e : builtins())
-	    bi.put(e.id, e);
+	for(Entry e : builtins()) {
+	    if(!Unfinished.hiddenentry(e.id))
+		bi.put(e.id, e);
+	}
 	List<String> lines = Store.read(FILE);
 	for(String ln : lines) {
 	    String[] p = ln.split("\t", -1);

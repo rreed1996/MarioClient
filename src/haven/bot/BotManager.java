@@ -42,6 +42,8 @@ public class BotManager {
 	registry.put("gamecheck", GameCheckBot::new);
 	registry.put("selftest", SelfTestBot::new);
 	registry.put("scenario", ScenarioBot::new);
+	if(!Unfinished.on())
+	    registry.keySet().removeAll(Unfinished.BOTS);
     }
 
     /* Hard time limit per job step, and how long a step may go without doing anything. */
@@ -268,6 +270,8 @@ public class BotManager {
 		else
 		    args.put(w.get(i), "");
 	    }
+	    if(Unfinished.hidden(w.get(0), args))
+		throw(new IllegalArgumentException("No such bot: " + part.trim()));
 	    steps.add(new Step(w.get(0), args));
 	}
 	if(steps.isEmpty())
