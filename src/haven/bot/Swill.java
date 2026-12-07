@@ -318,7 +318,9 @@ public class Swill {
 	    return(false);
 	}
 	synchronized(ctx.ui) {b.click();}
-	ctx.sleep(800);
+	/* Emptying is a timed action (the hourglass): closing the window or clicking the object
+	 * before it ends stops it. Wait for it to start here and to end below. */
+	ctx.waitfor(() -> ctx.gui.prog != null, 1500);
 	/* Should it ask to confirm, say yes. */
 	for(String y : new String[] {"Yes", "OK", GameFacts.s("btn.empty")}) {
 	    Window cw = null;
@@ -331,10 +333,13 @@ public class Swill {
 	    if(cw != null) {
 		Button cb = ctx.button(cw, y);
 		synchronized(ctx.ui) {cb.click();}
-		ctx.sleep(500);
+		ctx.waitfor(() -> ctx.gui.prog != null, 1500);
 		break;
 	    }
 	}
+	if(!ctx.waitfor(() -> ctx.gui.prog == null, 60000))
+	    ctx.log("Emptying the %s at %s still going after 60 s", cap, g.rc);
+	ctx.sleep(300);
 	ctx.closewindow(w);
 	ctx.sleep(300);
 	Window again = openwnd(ctx, g, cap);
