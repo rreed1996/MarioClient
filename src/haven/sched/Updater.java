@@ -177,13 +177,22 @@ public class Updater {
      * new one starts a few seconds after this one has let go of its jar
      * (Scheduler.bat copies the build over it).
      */
+    /*
+     * Runs dir's Scheduler.bat a few seconds from now, by its full path, from a cmd that outlives
+     * this process. A "start" chain does not run the script when started from Java.
+     */
+    private static void startlater(Path dir) throws IOException {
+	String bat = dir.toAbsolutePath().resolve("Scheduler.bat").toString();
+	new ProcessBuilder("cmd", "/c", "ping -n 6 127.0.0.1 >nul & call \"" + bat + "\" --minimized")
+	    .directory(dir.toFile()).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+	    .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+    }
+
     public static void restart(SchedData d, String note) {
 	Path dir = Launcher.clientdir(d);
 	try {
 	    Files.write(SchedData.dir().resolve("restarted.txt"), note.getBytes(StandardCharsets.UTF_8));
-	    new ProcessBuilder("cmd", "/c", "start", "\"\"", "/min", "cmd", "/c",
-			       "ping -n 6 127.0.0.1 >nul & call Scheduler.bat --minimized")
-		.directory(dir.toFile()).start();
+	    startlater(dir);
 	} catch(IOException e) {
 	    return;
 	}
@@ -206,9 +215,7 @@ public class Updater {
 	}
 	try {
 	    Files.write(SchedData.dir().resolve("restarted.txt"), note.getBytes(StandardCharsets.UTF_8));
-	    new ProcessBuilder("cmd", "/c", "start", "\"\"", "/min", "cmd", "/c",
-			       "ping -n 6 127.0.0.1 >nul & call Scheduler.bat --minimized")
-		.directory(dir.toFile()).start();
+	    startlater(dir);
 	} catch(IOException e) {
 	    return(false);
 	}
