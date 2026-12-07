@@ -206,6 +206,9 @@ public class AutoRun {
 		    }
 		    runzoom(g);
 		    m.log("Auto-run: " + job);
+		    /* Beta builds record every action and window into the run's log, for reviewing test runs. */
+		    if(beta)
+			ActionLog.set(m, true);
 		    startrec(g);
 		    frames(g);
 		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : "the job failed or was stopped"));
@@ -216,6 +219,19 @@ public class AutoRun {
 	    }, "Auto-run");
 	t.setDaemon(true);
 	t.start();
+    }
+
+    /* Running from a git checkout on the beta branch: the folder above the jar's bin\ has .git\HEAD on beta. */
+    public static final boolean beta = betabuild();
+
+    private static boolean betabuild() {
+	try {
+	    Path jar = Paths.get(AutoRun.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+	    Path head = jar.getParent().getParent().resolve(".git").resolve("HEAD");
+	    return(Files.exists(head) && new String(Files.readAllBytes(head)).trim().endsWith("refs/heads/beta"));
+	} catch(Exception e) {
+	    return(false);
+	}
     }
 
     /* The last UI seen (character list or game), for the failure screenshot. */
@@ -506,7 +522,7 @@ public class AutoRun {
 		    sb.append("MADE: ").append(made).append('\n');
 		if(!used.isEmpty())
 		    sb.append("USED: ").append(usedtext()).append('\n');
-		if((gui != null) && (!ok || record)) {
+		if((gui != null) && (!ok || record || beta)) {
 		    try {
 			sb.append(BotManager.get(gui).recentlog());
 		    } catch(RuntimeException e) {
