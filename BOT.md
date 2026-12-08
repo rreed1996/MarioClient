@@ -173,7 +173,7 @@ Clears out what doesn't belong in a Storage area: the nearest one, or `area=`.
 
 Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) and stores them.
 
-- `wood=any` saws every log; `wood=larch` only larch logs (logs are named `WOODlog`, boards `board-WOOD`).
+- `wood=any` saws every log; `wood=larch` only larch logs (logs are named `WOODlog`, boards `board-WOOD`). In the Run box and the Scheduler's form, Wood is a list of the kinds the client has seen in the game.
 - Puts on a saw from the belt or inventory if none is worn.
 - Each trip saws as many boards as fit in the inventory (1x4 each), one less as a margin for lag, then stores them like `deposit`.
 - Boards of different woods share a pile: when every board carried is to be stored, one Shift click puts them all in.
@@ -186,7 +186,8 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 
 Tree farming in areas with the Tree farm role.
 
-- Give an area the Tree farm role. In the Areas window, set its tree kind (for example `plane`), two gaps, and the side trees are felled from (the N/E/S/W button; north if not set).
+- Give an area the Tree farm role. In the Areas window, pick its tree kind from the Tree menu, set two gaps, and the side trees are felled from (the N/E/S/W button; north if not set).
+- The Tree menu, and the Wood menu of Logs and Log recovery areas, list the kinds of tree and bush the client has seen in the game. A kind not in the list yet: walk near one and it is added. The Wood menu also has "Any wood".
 - A gap is the number of empty tiles between two trees: one for east-west, one for north-south. The gap across the felling side is at least 1, so the tile the character chops from stays free.
 - The edge tiles of the area always stay empty. An area one tile wide is planted along its length, without its two end tiles.
 - `trees do=plan` reports the grid: how many spots, and which are empty, growing, fully grown or hold a stump.

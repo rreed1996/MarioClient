@@ -289,6 +289,7 @@ public class AreaWindow extends Window {
 	    int kw = RW - fx - UI.scale(34) - (UI.scale(30) * 3);
 	    TextEntry[] te = new TextEntry[3];
 	    String[] side = {f.from};
+	    String[] kind = {f.kind};
 	    Runnable save = () -> {
 		int ew = 1, ns = 1;
 		try {
@@ -299,16 +300,15 @@ public class AreaWindow extends Window {
 		    ns = Integer.parseInt(te[2].text().trim());
 		} catch(NumberFormatException e) {
 		}
-		Trees.Farm nf = new Trees.Farm(te[0].text().trim().replace(',', ' ').replace(':', ' '), ew, ns, side[0]);
+		Trees.Farm nf = new Trees.Farm(kind[0], ew, ns, side[0]);
 		List<String> nsp = Trees.withdetail(a.specs, Trees.FARM, nf.detail());
 		a.specs.clear();
 		a.specs.addAll(nsp);
 		touch();
 	    };
-	    te[0] = p.add(new TextEntry(kw, f.kind) {
-		    protected void changed() {super.changed(); save.run();}
-		}, fx + UI.scale(32), y);
-	    te[0].settip("The kind of tree or bush grown here, e.g. plane");
+	    Button kb = p.add(new Button(kw, f.kind.isEmpty() ? "(choose)" : f.kind, (Runnable)null), fx + UI.scale(32), y - UI.scale(2));
+	    kb.action(() -> kindmenu(kb, false, k -> {kind[0] = k; kb.change(k); save.run();}));
+	    kb.settip("The kind of tree or bush grown here. The list holds the kinds the client has seen in the game");
 	    te[1] = p.add(new TextEntry(UI.scale(26), Integer.toString(f.ew)) {
 		    protected void changed() {super.changed(); save.run();}
 		}, fx + UI.scale(34) + kw, y);
@@ -342,15 +342,16 @@ public class AreaWindow extends Window {
 	    /* Log recovery and Logs areas: one wood, or any. */
 	    String role = woodrole(a);
 	    p.add(new Label("Wood:"), fx, y + UI.scale(3));
-	    p.add(new TextEntry(RW - fx - UI.scale(52), Trees.wood(a, role)) {
-		    protected void changed() {
-			super.changed();
-			List<String> nsp = Trees.withdetail(a.specs, role, text().trim().replace(',', ' ').replace(':', ' '));
+	    String cur = Trees.wood(a, role);
+	    Button wb = p.add(new Button(RW - fx - UI.scale(52), cur.isEmpty() ? ANYWOOD : cur, (Runnable)null), fx + UI.scale(50), y - UI.scale(2));
+	    wb.action(() -> kindmenu(wb, true, k -> {
+			List<String> nsp = Trees.withdetail(a.specs, role, k.equals(ANYWOOD) ? "" : k);
 			a.specs.clear();
 			a.specs.addAll(nsp);
+			wb.change(k);
 			touch();
-		    }
-		}, fx + UI.scale(50), y).settip("Which wood's logs this area is for, e.g. plane. Empty: any");
+		    }));
+	    wb.settip("Which wood's logs this area is for, or any. The list holds the kinds the client has seen in the game");
 	} else {
 	    p.add(new Label("Crop:"), fx, y + UI.scale(3));
 	    p.add(new TextEntry(RW - fx - UI.scale(52), croptype(a)) {
@@ -570,6 +571,21 @@ public class AreaWindow extends Window {
     }
 
     /* A small menu of choices at c (window coordinates). */
+    private static final String ANYWOOD = "Any wood";
+
+    /* The kinds of tree and bush seen in the game, under button b; any: "Any wood" first. */
+    private void kindmenu(Button b, boolean any, java.util.function.Consumer<String> pick) {
+	List<String> opts = new ArrayList<>();
+	if(any)
+	    opts.add(ANYWOOD);
+	opts.addAll(Trees.kindnames());
+	if(opts.isEmpty()) {
+	    ui.msg("No tree or bush seen yet: walk near one and it is added to this list.");
+	    return;
+	}
+	menu(b.c.add(UI.scale(40), UI.scale(24)), Math.max(b.sz.x, UI.scale(130)), opts, null, pick);
+    }
+
     private void menu(Coord c, int w, List<String> opts, List<String> tips, java.util.function.Consumer<String> pick) {
 	closepopup();
 	int bh = UI.scale(24);

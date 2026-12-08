@@ -5,12 +5,16 @@ import java.util.*;
 
 /*
  * Learns from the pots on screen, in bot runs and the player's own play: which item makes a pot
- * read "Planted X", and which tree stands where a pot reading "Sprouted X" was planted.
+ * read "Planted X", which tree stands where a pot reading "Sprouted X" was planted, and the kinds of
+ * tree and bush in view.
  */
 public class TreeWatch {
     private static final Map<GItem, String> lines = new WeakHashMap<>();
     private static String held = null;
     private static double heldat = -100, t = 0, last = 0;
+    /* Tree and bush names already noted this session, and when the world was last looked over. */
+    private static final Set<String> noted = new HashSet<>();
+    private static double scanned = 0;
 
     /* From BotManager.tick on the UI thread. */
     static void tick(BotManager m, double dt) {
@@ -27,6 +31,10 @@ public class TreeWatch {
 	if(t - last < 0.25)
 	    return;
 	last = t;
+	if(t - scanned >= 5) {
+	    scanned = t;
+	    notekinds(gui);
+	}
 	for(WItem wi : gui.children(WItem.class)) {
 	    String res = BotContext.itemname(wi);
 	    if(!Pots.ispot(res))
@@ -46,6 +54,23 @@ public class TreeWatch {
 		if((tree != null) && Trees.learntree(Pots.tree(was), tree))
 		    m.log(String.format("Learned: a pot reading %s grows the tree %s", Pots.tree(was), tree));
 	    }
+	}
+    }
+
+    /* Notes every kind of tree, bush and log in view, for the kind menus of the Areas window. */
+    private static void notekinds(GameUI gui) {
+	List<String> fresh = new ArrayList<>();
+	OCache oc = gui.ui.sess.glob.oc;
+	synchronized(oc) {
+	    for(Gob g : oc) {
+		String nm = GobView.resname(g);
+		if((nm != null) && !noted.contains(nm) && (Trees.istree(nm) || Trees.islog(nm)))
+		    fresh.add(nm);
+	    }
+	}
+	for(String nm : fresh) {
+	    noted.add(nm);
+	    Trees.seen(nm);
 	}
     }
 

@@ -95,8 +95,9 @@ public class BotRunWnd extends Window {
 	    return(bt);
 	}
 	case AREA:
-	case SCENARIO: {
-	    Button bt = new Button(Math.min(w, UI.scale(220)), v.isEmpty() ? "(choose)" : v, false);
+	case SCENARIO:
+	case WOOD: {
+	    Button bt = new Button(Math.min(w, UI.scale(220)), v.isEmpty() ? ((p.kind == BotParams.Kind.WOOD) ? p.def : "(choose)") : v, false);
 	    bt.action(() -> pick(bt, p));
 	    bt.settip(p.desc);
 	    return(bt);
@@ -121,6 +122,9 @@ public class BotRunWnd extends Window {
 	if(p.kind == BotParams.Kind.SCENARIO) {
 	    for(Scenarios.Scenario s : Scenarios.get().all())
 		names.add(s.name);
+	} else if(p.kind == BotParams.Kind.WOOD) {
+	    names.add(p.def);
+	    names.addAll(haven.bot.Trees.kindnames());
 	} else {
 	    List<String> withrole = new ArrayList<>(), rest = new ArrayList<>();
 	    for(Areas.Area a : mgr.areas.all())

@@ -14,6 +14,7 @@ public class BotParams {
 	NUMBER,	/* a whole number */
 	TEXT,	/* free text, e.g. an item name */
 	SCENARIO, /* a saved scenario's name */
+	WOOD,	/* "any" or a kind of tree seen in the game (Trees.kindnames) */
     }
 
     public static class P {
@@ -53,6 +54,9 @@ public class BotParams {
     }
     private static P number(String name, String label, String def, boolean req, String desc) {
 	return(new P(name, Kind.NUMBER, label, def, req, null, desc));
+    }
+    private static P wood(String name, String label, String def, String desc) {
+	return(new P(name, Kind.WOOD, label, def, false, null, desc));
     }
     private static P text(String name, String label, String def, boolean req, String desc) {
 	return(new P(name, Kind.TEXT, label, def, req, null, desc));
@@ -107,7 +111,7 @@ public class BotParams {
 	    yesno("dry", "Only show the plan", "no", "Open the containers and say what would move where, without moving anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
-	    text("wood", "Wood", "any", false, "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
+	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
 	bot("trees", "Tree farm", "Tree farming in the Tree farm areas: gathers from fully grown trees and fells them, removes stumps, stores blocks, stacks logs; plants sprouted pots on the empty spots; fills new pots, puts them in the herbalist tables and sets a planting run for when they sprout.",
 	    area("area", "Tree farm area", Trees.FARM, false, "The Tree farm area. Empty: every area with the Tree farm role"),

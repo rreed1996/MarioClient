@@ -198,7 +198,8 @@ public class Trees {
 
     /*
      * What the client has learned from pots, in treekinds.txt: "seed:POT NAME:ITEM" for an item
-     * that made a pot read "Planted POT NAME", "tree:POT NAME" + tab + the tree's own name.
+     * that made a pot read "Planted POT NAME", "tree:POT NAME" + tab + the tree's own name, "kind:NAME" for
+     * a tree or bush seen in the game.
      */
     public static final String FILE = "treekinds.txt";
     private static final Map<String, Set<String>> seeds = new TreeMap<>();
@@ -224,6 +225,45 @@ public class Trees {
 	    seeds.computeIfAbsent(k[1], x -> new TreeSet<>()).add(f[1]);
 	else if(k[0].equals("tree") && (k.length >= 2) && (f.length > 1))
 	    potof.put(f[1], k[1]);
+	else if(k[0].equals("kind") && (k.length == 2))
+	    kinds.add(k[1]);
+    }
+
+    /* Tree and bush names seen in the game ("planetree", "juniper"), for the kind menus. */
+    private static final Set<String> kinds = new TreeSet<>();
+
+    /* A tree, bush or log was seen: its kind is noted. Not stumps: a wild "oldstump" is no kind. */
+    public static synchronized void seen(String res) {
+	if(!istree(res) && !islog(res))
+	    return;
+	ensure();
+	String t = treeof(res);
+	if(!t.isEmpty() && kinds.add(t))
+	    save();
+    }
+
+    /* A kind as shown in the menus: the tree's name without "tree" on the end ("planetree" -> "plane"). */
+    public static String kindname(String t) {
+	return((t.endsWith("tree") && (t.length() > 4)) ? t.substring(0, t.length() - 4) : t);
+    }
+
+    /* Reads treekinds.txt again: the Scheduler, a separate program, sees what the client added since. */
+    public static synchronized void reload() {
+	seeds.clear();
+	potof.clear();
+	kinds.clear();
+	loaded = false;
+    }
+
+    /* Every kind seen or learned from pots, as menu names, sorted. */
+    public static synchronized List<String> kindnames() {
+	ensure();
+	Set<String> ret = new TreeSet<>();
+	for(String t : kinds)
+	    ret.add(kindname(t));
+	for(String t : potof.keySet())
+	    ret.add(kindname(t));
+	return(new ArrayList<>(ret));
     }
 
     private static void save() {
@@ -234,6 +274,8 @@ public class Trees {
 	}
 	for(Map.Entry<String, String> e : potof.entrySet())
 	    out.add("tree:" + e.getValue() + "\t" + e.getKey());
+	for(String t : kinds)
+	    out.add("kind:" + t + "\t1");
 	Store.write(FILE, out);
     }
 
