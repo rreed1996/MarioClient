@@ -254,7 +254,7 @@ Runs checks of client features on a test character and reports PASS, FAIL or SKI
 
 Measures the footprint of an object that shows no box, such as a log.
 
-- Mark a clear area of about 10x10 tiles and give it the Hitbox measuring role. Put the object in its middle, with nothing else in the area.
+- Mark a clear area of about 10x10 tiles and give it the Hitbox measuring role. Put the object in its middle, with nothing else in the area. Crops and items lying on the ground may stay.
 - Start `footprint`, then Shift+left-click the object. The character walks into it from every side and notes where it is stopped.
 - The first time, click an object that already has a box, such as a chest. That measures the character itself, which the other measurements need.
 - The result is saved in `footprints.txt`. The box is drawn from then on, and the bots walk around the object by it.
