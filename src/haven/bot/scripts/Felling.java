@@ -366,7 +366,21 @@ public class Felling {
 	return(false);
     }
 
-    /* Stores what a gathering gave: seeds into the Quality seeds areas that list them, the rest like deposit. */
+    /* Drops every carried item named name where the character stands. Returns how many units went. */
+    public static int dropall(BotContext ctx, String name) {
+	Predicate<WItem> is = w -> name.equals(BotContext.itemname(w));
+	int before = Inv.units(ctx, is);
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(is.test(w)) {
+		ctx.drop(w);
+		ctx.sleep(80);
+	    }
+	}
+	ctx.waitfor(() -> Inv.units(ctx, is) == 0, 3000);
+	return(before - Inv.units(ctx, is));
+    }
+
+    /* Stores what a gathering gave: seeds into the Quality seeds areas that list them, the rest like deposit. Returns the names left over. */
     public static List<String> store(BotContext ctx, Set<String> names, Set<String> plants) throws Exception {
 	List<String> left = new ArrayList<>();
 	Set<String> seeds = new TreeSet<>(), rest = new TreeSet<>();
@@ -390,7 +404,7 @@ public class Felling {
 	}
 	for(String n : names) {
 	    if(Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) > 0)
-		left.add(Inv.shortname(n));
+		left.add(n);
 	}
 	return(left);
     }

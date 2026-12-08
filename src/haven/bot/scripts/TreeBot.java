@@ -427,8 +427,21 @@ public class TreeBot extends Bot {
 	if(names.isEmpty())
 	    return(true);
 	List<String> left = Felling.store(ctx, names, plants);
-	if(!left.isEmpty()) {
-	    notes.add("couldn't store " + String.join(", ", left) + " (give an area these in its Put list, or Overflow)");
+	/* Seeds are never dropped. What else nothing takes, Overflow included, is dropped where the character stands. */
+	List<String> seeds = new ArrayList<>(), dropped = new ArrayList<>();
+	for(String n : left) {
+	    if(plants.contains(n)) {
+		seeds.add(Inv.shortname(n));
+		continue;
+	    }
+	    int k = Felling.dropall(ctx, n);
+	    if(k > 0)
+		dropped.add(k + " " + Inv.shortname(n));
+	}
+	if(!dropped.isEmpty())
+	    notes.add("dropped " + String.join(", ", dropped) + ": no area or Overflow had room");
+	if(!seeds.isEmpty()) {
+	    notes.add("couldn't store the seeds " + String.join(", ", seeds) + " (give a Quality seeds area them in its Put list)");
 	    return(false);
 	}
 	return(true);
