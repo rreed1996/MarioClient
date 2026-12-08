@@ -613,12 +613,18 @@ public class Surplus {
 	return(n);
     }
 
-    /* One container stack or barrel of bulk storage: its quality, units and area. */
+    /* One container stack or barrel of bulk storage: its quality, units and area. chest: never dumped. */
     private static class Low {
 	final double q;
 	final int n;
 	final Areas.Area a;
+	boolean chest;
 	Low(double q, int n, Areas.Area a) {this.q = q; this.n = n; this.a = a;}
+    }
+
+    /* Chests of a seed sorting area with a keep amount hold the best seeds: never dumped from. */
+    private static boolean keptchests(Areas.Area a, String item) {
+	return(a.has(SeedSort.ROLE, null) && (SeedSort.keep(a, item) > 0));
     }
 
     /* Every container stack and barrel of item in the bulk storage areas, read now, lowest first. */
@@ -628,9 +634,13 @@ public class Surplus {
 	    BulkSource.Reading r = BulkSource.survey(ctx, a, item);
 	    if(r == null)
 		continue;
+	    boolean kc = keptchests(a, item);
 	    for(BulkSource.Src s : r.srcs) {
-		for(double[] st : s.stacks)
-		    ret.add(new Low(st[0], (int)st[1], a));
+		for(double[] st : s.stacks) {
+		    Low l = new Low(st[0], (int)st[1], a);
+		    l.chest = kc && "c".equals(s.kind);
+		    ret.add(l);
+		}
 	    }
 	}
 	ret.sort(Comparator.comparingDouble((Low l) -> l.q));
@@ -696,7 +706,7 @@ public class Surplus {
 	    for(WItem w : carried)
 		cq.add(new double[] {BotContext.q(w), Math.max(1, BotContext.units(w))});
 	    for(Low l : st) {
-		if(dl.dumpslow(item, l.q))
+		if(!l.chest && dl.dumpslow(item, l.q))
 		    sq.add(new double[] {l.q, l.n});
 	    }
 	    int[] pick = lowest(cq, sq, c);
@@ -764,6 +774,8 @@ public class Surplus {
 	Map<Areas.Area, Integer> per = new LinkedHashMap<>();
 	int left = n;
 	for(Low l : st) {
+	    if(l.chest)
+		continue;
 	    if((left <= 0) || !dl.dumpslow(item, l.q))
 		break;
 	    int k = Math.min(left, l.n);
@@ -796,6 +808,20 @@ public class Surplus {
 	for(Map.Entry<Areas.Area, Integer> e : per.entrySet()) {
 	    ctx.check();
 	    Areas.Area a = e.getKey();
+	    if(keptchests(a, item)) {
+		/* Barrels only, the lowest first, in inventory loads. */
+		int left2 = e.getValue();
+		Predicate<WItem> want = w -> item.equals(BotContext.itemname(w)) && !before.contains(w);
+		for(int load = 0; (load < 100) && (left2 > 0); load++) {
+		    ctx.check();
+		    int got = SeedSort.take(ctx, ctx.arrive(a), want, item, left2, false);
+		    if(got <= 0)
+			break;
+		    deliver.accept(want);
+		    left2 -= got;
+		}
+		continue;
+	    }
 	    Map<Long, List<double[]>> seen = survey(ctx, ctx.arrive(a), w -> item.equals(BotContext.itemname(w)));
 	    takeout(ctx, a, isit, item, e.getValue(), seen, deliver);
 	}

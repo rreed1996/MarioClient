@@ -147,7 +147,7 @@ Trellis crops (grapes `wine`, hops, peppercorn `pepper`, peas, cucumber, wild go
 
 ### Quality-sorted seed barrels
 
-An area with the **Bulk seed sorting** role holds one crop's seeds in several barrels kept apart by quality. Each stack goes into the best barrel that is not better than it (raising that barrel, never lowering a better one); better than every barrel: an empty barrel, else the top one; worse than every barrel: the lowest. Stacks of one quality, or all bound for the same barrel, go in with one Shift+Ctrl pour. Replanting takes from the top barrel, swill from the lowest.
+An area with the **Bulk seed sorting** role holds one crop's seeds in several barrels kept apart by quality. If the area also has chests and its Put entry has a keep amount, the chests hold the best seeds up to that amount, each stack at its own quality, and only the rest goes to the barrels. A better harvest swaps the lowest chest stacks out to the barrels. Bulk farming dumps from the barrels only, never from those chests. Each stack goes into the best barrel that is not better than it (raising that barrel, never lowering a better one); better than every barrel: an empty barrel, else the top one; worse than every barrel: the lowest. Stacks of one quality, or all bound for the same barrel, go in with one Shift+Ctrl pour. Replanting takes from the top barrel, swill from the lowest.
 
 ## Swill
 

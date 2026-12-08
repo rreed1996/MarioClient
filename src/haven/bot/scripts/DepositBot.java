@@ -238,6 +238,9 @@ public class DepositBot extends Bot {
 	    } else {
 		boolean barrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
 		conts = barrels || !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).isEmpty();
+		boolean chests = !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).isEmpty();
+		if(a.has(SeedSort.ROLE, null) && barrels && chests)
+		    SeedSort.putchests(ctx, a, tiles, all);	/* The best in chests, up to the keep amount. */
 		if(a.has(SeedSort.ROLE, null) && barrels)
 		    SeedSort.put(ctx, tiles, all);	/* Barrels kept apart by quality. */
 		else if(barrels)
