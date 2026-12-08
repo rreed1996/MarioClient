@@ -96,7 +96,8 @@ public class FieldLinks {
 
     /*
      * Units of item the fields linked to seed area a take to replant: plowed
-     * tiles x per tile, summed. 0 when no linked field replants it or none was counted.
+     * tiles x per tile, summed. A field with no crop named counts the item by
+     * its kind (seeds or produce). 0 when no linked field was counted.
      */
     public static int need(Areas areas, Areas.Area a, String item) {
 	int n = 0;
@@ -104,8 +105,10 @@ public class FieldLinks {
 	    if((source(areas, f) != a) || (plowed(f) <= 0))
 		continue;
 	    Crops.Crop c = Crops.find(crop(f));
-	    if(c == null)
+	    if(c == null) {
+		n += plowed(f) * Crops.pertileof(item.contains("seed"));
 		continue;
+	    }
 	    for(boolean seed : new boolean[] {true, false}) {
 		String it = Crops.item(c, seed);
 		if((it != null) && Areas.matchpat(item, it)) {
