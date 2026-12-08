@@ -28,6 +28,8 @@ public class ActionLog {
 	hand = null;
 	looks.clear();
 	primed = false;
+	plast = null;
+	pmoving = false;
     }
 
     /* Every item on screen (inventories, open containers, cursor) -> its look when last seen. */
@@ -158,8 +160,31 @@ public class ActionLog {
 
     private static String gobdesc(Gob g) {
 	String r = GobView.resname(g);
+	/* The player: named only. Its poses change with every step. */
+	Gob pl = ((mgr != null) && (mgr.gui != null) && (mgr.gui.map != null)) ? mgr.gui.map.player() : null;
+	if(g == pl)
+	    return("yourself");
 	watch(g);
-	return(Inv.shortname(r) + " (" + r + ", " + BotContext.looks(g) + ")");
+	return(Inv.shortname(r) + " (" + r + ", " + BotContext.looks(g) + ", " + where(g) + ")");
+    }
+
+    /* An object's exact place and facing, in world units (a tile is 11) and degrees. */
+    private static String where(Gob g) {
+	return(String.format(Locale.ROOT, "at %.2f, %.2f facing %.0f", g.rc.x, g.rc.y, Math.toDegrees(g.a)));
+    }
+
+    /* The player's place each time it comes to a stop, for measuring where objects block. */
+    private static Coord2d plast = null;
+    private static boolean pmoving = false;
+
+    private static void stops(Gob pl) {
+	if((plast != null) && (pl.rc.dist(plast) > 0.01)) {
+	    pmoving = true;
+	} else if(pmoving) {
+	    pmoving = false;
+	    out(String.format(Locale.ROOT, "Stopped at %.2f, %.2f", pl.rc.x, pl.rc.y));
+	}
+	plast = pl.rc;
     }
 
     /* The hourglass: when it shows after the last action sent, each time it starts over, and how long it ran. */
@@ -391,6 +416,7 @@ public class ActionLog {
 	Gob pl = gui.map.player();
 	if(pl == null)
 	    return;
+	stops(pl);
 	Map<Long, String> g = new HashMap<>();
 	OCache oc = gui.ui.sess.glob.oc;
 	synchronized(oc) {
