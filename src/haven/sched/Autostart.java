@@ -26,6 +26,11 @@ public class Autostart {
 
     /* Writes or removes the starter file to match the setting. Null when done, else why not. */
     public static String apply(SchedData d) {
+	return(pointto(d, Launcher.clientdir(d)));
+    }
+
+    /* As apply, for the Scheduler in the client folder client. */
+    public static String pointto(SchedData d, Path client) {
 	Path dir = startup();
 	if((dir == null) || !Files.isDirectory(dir))
 	    return("no Windows Startup folder found");
@@ -35,7 +40,7 @@ public class Autostart {
 		Files.deleteIfExists(f);
 		return(null);
 	    }
-	    Path bat = Launcher.clientdir(d).toAbsolutePath().resolve("Scheduler.bat");
+	    Path bat = client.toAbsolutePath().resolve("Scheduler.bat");
 	    if(!Files.exists(bat))
 		return(bat + " not found");
 	    String text = "@echo off\r\ncall \"" + bat + "\" --minimized\r\n";

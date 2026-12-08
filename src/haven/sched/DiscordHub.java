@@ -202,33 +202,34 @@ public class DiscordHub {
     public void afterrun() {
 	if(updateafter) {
 	    updateafter = false;
-	    Path beta = betaafter;
-	    betaafter = null;
+	    Path to = switchafter;
+	    switchafter = null;
 	    reply("The run ended; updating now...");
-	    if(beta != null)
-		dobeta(beta);
+	    if(to != null)
+		doswitch(to, switchbeta);
 	    else
 		doupdate();
 	}
     }
 
-    /* !betaupdate waiting for the runs to end: the beta folder. */
-    private volatile Path betaafter = null;
+    /* !betaupdate or !stableupdate waiting for the runs to end: the folder, and which of the two. */
+    private volatile Path switchafter = null;
+    private volatile boolean switchbeta;
 
-    private synchronized void dobeta(Path dir) {
-	Updater.Result r = Updater.betaupdate(dir);
+    private synchronized void doswitch(Path dir, boolean beta) {
+	String name = beta ? "beta" : "stable";
+	Updater.Result r = beta ? Updater.betaupdate(dir) : Updater.stableupdate(dir);
 	if(!r.ok) {
-	    reply("❌ Beta update failed; nothing changed, this Scheduler keeps running.\n```\n" + r.msg.replace("```", "'''") + "\n```");
+	    reply("❌ Update of the " + name + " folder failed; nothing changed, this Scheduler keeps running.\n```\n" + r.msg.replace("```", "'''") + "\n```");
 	    return;
 	}
-	reply("✅ " + r.msg + "\nClosing every Scheduler and starting the beta one from " + dir + "...");
-	String ver;
-	try {
-	    ver = new ProcessBuilder("git", "log", "-1", "--format=%h %s").directory(dir.toFile()).start().inputReader().readLine();
-	} catch(Exception e) {
-	    ver = "?";
-	}
-	if(!Updater.switchto(dir, "Beta Scheduler started after `!betaupdate`, from " + dir + ". Build: " + ver))
+	reply("✅ " + r.msg + "\nClosing every Scheduler and starting the " + name + " one from " + dir + "...");
+	/* Moved here as well, so sign-in follows the switch even to a build without Autostart. */
+	String err = Autostart.pointto(data, dir);
+	if(err != null)
+	    reply("Starting at Windows sign-in couldn't be moved to " + dir + ": " + err);
+	String note = (beta ? "Beta" : "Stable") + " Scheduler started after `!" + name + "update`, from " + dir + ". Build: " + Updater.version(dir);
+	if(!Updater.switchto(dir, note))
 	    reply("❌ Couldn't start the Scheduler in " + dir + "; this one keeps running.");
     }
 
@@ -921,6 +922,7 @@ public class DiscordHub {
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for the runs going on to end, starting no new ones meanwhile. A failed build changes nothing and says why."},
+	{"stableupdate", "!stableupdate [FOLDER]", "The way back from `!betaupdate`: closes every Scheduler on the PC, updates and builds the stable folder (the client folder made by MarioClient.exe, or a git checkout on the bot branch), and starts the Scheduler from it. Give the folder the first time (`!stableupdate C:\\Games\\Haven\\client`); it is remembered. Waits for the runs going on to end. A failed build changes nothing."},
 	{"betaupdate", "!betaupdate [FOLDER]", "Closes every Scheduler on the PC, pulls and builds the beta folder (a git checkout on the beta branch), and starts the Scheduler from it; the next runs use the beta build. Give the folder the first time (`!betaupdate C:\\MarioClient`); it is remembered. Waits for the runs going on to end, like `!update`. A failed build changes nothing."},
 	{"version", "!version", "Which build is in use (its last change)."},
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
@@ -1356,33 +1358,39 @@ public class DiscordHub {
 	case "update": {
 	    List<SchedData.Schedule> rs = app.runs();
 	    if(!rs.isEmpty()) {
-		betaafter = null;
+		switchafter = null;
 		updateafter = true;
 		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll update when they have ended (or `!stop` them first).");
 	    }
 	    new Thread(this::doupdate, "Update").start();
 	    return("Updating: pulling the latest code and building (a minute or two)...");
 	}
-	case "betaupdate": {
+	case "betaupdate":
+	case "stableupdate": {
+	    boolean beta = cmd.equals("betaupdate");
+	    String name = beta ? "beta" : "stable";
+	    String key = name + "client";
 	    String f = rest.trim();
 	    if(!f.isEmpty()) {
-		data.settings.setProperty("betaclient", f);
+		data.settings.setProperty(key, f);
 		data.save();
 	    }
-	    String bc = data.settings.getProperty("betaclient", "");
+	    String bc = data.settings.getProperty(key, "");
 	    if(bc.isEmpty())
-		return("Which folder is the beta one? `!betaupdate FOLDER` (a git checkout on the beta branch); it is remembered.");
+		return(beta ? "Which folder is the beta one? `!betaupdate FOLDER` (a git checkout on the beta branch); it is remembered."
+		       : "Which folder is the stable one? `!stableupdate FOLDER` (the client folder made by MarioClient.exe); it is remembered.");
 	    Path dir = Paths.get(bc);
 	    if(!Files.exists(dir.resolve("Scheduler.bat")))
 		return(dir + " has no Scheduler.bat; is it the client folder?");
 	    List<SchedData.Schedule> rs = app.runs();
 	    if(!rs.isEmpty()) {
-		betaafter = dir;
+		switchafter = dir;
+		switchbeta = beta;
 		updateafter = true;
-		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll switch to beta when they have ended (or `!stop` them first).");
+		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll switch to " + name + " when they have ended (or `!stop` them first).");
 	    }
-	    new Thread(() -> dobeta(dir), "Beta update").start();
-	    return("Updating the beta folder " + dir + ": pulling and building (a minute or two)...");
+	    new Thread(() -> doswitch(dir, beta), beta ? "Beta update" : "Stable update").start();
+	    return("Updating the " + name + " folder " + dir + ": building its latest version (a minute or two)...");
 	}
 	case "version":
 	    return("Build: " + Updater.version(data));
