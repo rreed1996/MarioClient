@@ -111,6 +111,27 @@ public class EquipSets {
 	return(ctx.holding() == (held(ctx) != null));
     }
 
+    private static java.util.Set<GItem> wornitems(BotContext ctx, Equipory equ) {
+	java.util.Set<GItem> ret = new HashSet<>();
+	synchronized(ctx.ui) {
+	    for(WItem w : equ.children(WItem.class))
+		ret.add(w.item);
+	}
+	return(ret);
+    }
+
+    /*
+     * After putting h on: if a worn item came off, it reaches the cursor in a later message than the
+     * one that takes h off it. Waits for it, so it isn't left on the cursor.
+     */
+    private static void awaitswapped(BotContext ctx, Equipory equ, java.util.Set<GItem> before, GItem h) {
+	/* The new item shows in the equipment first, then it is known what left. */
+	ctx.waitfor(() -> !before.containsAll(wornitems(ctx, equ)), 3000);
+	if(wornitems(ctx, equ).containsAll(before))
+	    return;
+	ctx.waitfor(() -> ctx.holding() && (held(ctx) != null) && (held(ctx) != h), 3000);
+    }
+
     /* Starts putting set number i on. */
     public static void equip(GameUI gui, int i) {
 	Set[] sets = load(gui.chrid);
@@ -174,12 +195,14 @@ public class EquipSets {
 	if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
 	    return("couldn't pick up the " + title);
 	GItem h = held(ctx);
+	java.util.Set<GItem> before = wornitems(ctx, equ);
 	synchronized(ctx.ui) {equ.wdgmsg("drop", -1);}
 	if(!ctx.waitfor(() -> settled(ctx) && (held(ctx) != h), 3000)) {
 	    ctx.putheld(from, sq);
 	    ctx.waitfor(() -> !ctx.holding(), 3000);
 	    return("the game wouldn't put the " + title + " on");
 	}
+	awaitswapped(ctx, equ, before, h);
 	if(ctx.holding()) {
 	    ctx.putheld(from, sq);
 	    if(!ctx.waitfor(() -> !ctx.holding(), 3000))
@@ -295,6 +318,7 @@ public class EquipSets {
 		return;
 	    }
 	    GItem h = held(ctx);
+	    java.util.Set<GItem> before = wornitems(ctx, equ);
 	    synchronized(ctx.ui) {equ.wdgmsg("drop", -1);}
 	    if(!ctx.waitfor(() -> settled(ctx) && (held(ctx) != h), 3000)) {
 		/* The game would not put it on: back where it was. */
@@ -304,6 +328,7 @@ public class EquipSets {
 		return;
 	    }
 	    put++;
+	    awaitswapped(ctx, equ, before, h);
 	    if(ctx.holding()) {
 		/* What it replaced is on the cursor: into the square just emptied, else any free one. */
 		ctx.putheld(from, sq);
