@@ -510,6 +510,8 @@ public class TreeBot extends Bot {
 	    if(rec.grown == 0)
 		rec.grown = System.currentTimeMillis();
 	    rec.seeds += g.seeds;
+	    /* Saved now: the seeds taken count on a later run even if this one stops before felling. */
+	    TreeLog.put(rec);
 	    if(rec.seeds == 0) {
 		if(TreeLog.noseed(rec, wint))
 		    Notify.alert("treenoseed-" + rec.grid + "-" + rec.tile, "Tree farm %s: the %s at tile %s has been fully grown for two weeks outside winter and has given no seed",
