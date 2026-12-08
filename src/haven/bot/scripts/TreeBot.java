@@ -482,7 +482,7 @@ public class TreeBot extends Bot {
 		    break;
 		tiles = ctx.arrive(z);
 	    }
-	    Gob tree = ctx.ui.sess.glob.oc.getgob(s.tree.id);
+	    Gob tree = back(ctx, z, s.tree.id);
 	    if(tree == null)
 		continue;
 	    if(!ctx.approach(tree, 1.5 * MCache.tilesz.x)) {
@@ -494,7 +494,7 @@ public class TreeBot extends Bot {
 	    if(g.full) {
 		if(!storecarried(ctx, carriednames, plants, notes))
 		    break;
-		tree = ctx.ui.sess.glob.oc.getgob(s.tree.id);
+		tree = back(ctx, z, s.tree.id);
 		if(tree != null) {
 		    ctx.approach(tree, 1.5 * MCache.tilesz.x);
 		    Felling.Gathered g2 = Felling.gather(ctx, tree, plants);
@@ -555,9 +555,11 @@ public class TreeBot extends Bot {
 	    /* Fell it from the tile on the farm's chopping side, so it falls the other way. */
 	    if(!storecarried(ctx, carriednames, plants, notes))
 		break;
-	    tree = ctx.ui.sess.glob.oc.getgob(s.tree.id);
-	    if(tree == null)
+	    tree = back(ctx, z, s.tree.id);
+	    if(tree == null) {
+		notes.add("the tree at " + s.tile + " was gone when the bot came back to fell it");
 		continue;
+	    }
 	    Coord2d from = BotContext.tilecenter(s.tile.add(f.fromstep()));
 	    ctx.note("Felling the %s at %s", Inv.shortname(treeres), s.tile);
 	    if(!Felling.chop(ctx, tree, from)) {
@@ -586,6 +588,13 @@ public class TreeBot extends Bot {
 	ret[3] += stacklogs(ctx, z, f.kind, logzs, farmmid, notes);
 	storecarried(ctx, carriednames, plants, notes);
 	return(ret);
+    }
+
+    /* Back at the farm (storing or counting log room may have taken the character away), and the object id once it has loaded again. */
+    private static Gob back(BotContext ctx, Areas.Area z, long id) {
+	ctx.arrive(z);
+	ctx.waitfor(() -> ctx.ui.sess.glob.oc.getgob(id) != null, 5000);
+	return(ctx.ui.sess.glob.oc.getgob(id));
     }
 
     /* Picks up the blocks of the kind in the farm and its Log recovery areas, and stores them. */
