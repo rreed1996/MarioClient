@@ -121,6 +121,24 @@ public class Felling {
      * an axe from the belt itself. Low stamina stops it; it is started again after drinking.
      * True once the tree is gone.
      */
+    /*
+     * Waits until the character has stayed idle for 1.5 s or object id is gone. The walk up and the
+     * action's hourglass can leave a short gap. Drinking is left to Needs, which steps aside on its own.
+     */
+    private static void idle(BotContext ctx, long id) {
+	long end = System.currentTimeMillis() + 5 * 60000, quiet = 0;
+	while((System.currentTimeMillis() < end) && (ctx.ui.sess.glob.oc.getgob(id) != null)) {
+	    long now = System.currentTimeMillis();
+	    if(ctx.busy())
+		quiet = 0;
+	    else if(quiet == 0)
+		quiet = now;
+	    else if(now - quiet >= 1500)
+		return;
+	    ctx.sleep(100);
+	}
+    }
+
     public static boolean chop(BotContext ctx, Gob g, Coord2d from) {
 	long id = g.id;
 	if(from != null) {
@@ -143,12 +161,9 @@ public class Felling {
 	    if(!ctx.interact(t, chop))
 		return(false);
 	    ctx.waitfor(ctx::busy, 4000);
-	    ctx.waitfor(() -> !ctx.busy() || (ctx.ui.sess.glob.oc.getgob(id) == null), 5 * 60000);
-	    ctx.sleep(800);
+	    idle(ctx, id);
 	    if(ctx.ui.sess.glob.oc.getgob(id) == null)
 		return(true);
-	    /* Stopped with the tree standing: tired. Drink, then go on. */
-	    ctx.drinkif(1.0);
 	}
 	return(ctx.ui.sess.glob.oc.getgob(id) == null);
     }
@@ -170,13 +185,11 @@ public class Felling {
 	    ctx.sleep(300);
 	    ctx.clickgob(t, 1, 0);
 	    ctx.waitfor(ctx::busy, 4000);
-	    ctx.waitfor(() -> !ctx.busy() || (ctx.ui.sess.glob.oc.getgob(id) == null), 5 * 60000);
-	    ctx.sleep(800);
+	    idle(ctx, id);
 	    if(ctx.ui.sess.glob.oc.getgob(id) == null) {
 		ctx.rclickmap(ctx.mypos());
 		return(true);
 	    }
-	    ctx.drinkif(1.0);
 	}
 	ctx.rclickmap(ctx.mypos());
 	return(ctx.ui.sess.glob.oc.getgob(id) == null);
