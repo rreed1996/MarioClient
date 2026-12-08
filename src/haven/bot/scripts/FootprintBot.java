@@ -30,10 +30,11 @@ public class FootprintBot extends Bot {
 	    throw(new IllegalStateException("That object isn't loaded yet, try again"));
 	if(!tiles.contains(BotContext.tileof(g.rc)))
 	    throw(new IllegalStateException("That object isn't in the Hitbox measuring area " + z.name));
-	String ground = GameFacts.s("dir.grounditems");
+	/* Items on the ground and crops are walked over, so they may stay. */
+	String ground = GameFacts.s("dir.grounditems"), plants = GameFacts.s("dir.plants");
 	for(Gob o : ctx.gobs(BotContext.inarea(tiles))) {
 	    String on = BotContext.resname(o);
-	    if((o == g) || (o == ctx.player()) || (on == null) || on.startsWith(ground))
+	    if((o == g) || (o == ctx.player()) || (on == null) || on.startsWith(ground) || on.startsWith(plants))
 		continue;
 	    throw(new IllegalStateException("Clear the area first: it also holds " + Inv.shortname(on)));
 	}
