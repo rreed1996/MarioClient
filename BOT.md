@@ -226,6 +226,7 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 - Dig: the Dig action, a click on a tile, a right-click once it has started (drops the Dig cursor, the digging goes on). At 5 free squares a click at the feet stops it and the stone is stored like `deposit`.
 - Which stone each tile gives is learned (`digtiles.txt`). `stone=granite` digs only tiles known to give granite (and tries new ones); `stone=any` digs any. A tile that gives nothing is left for the rest of the run.
 - A stone kind not known yet joins Any stone the first time it is dug.
+- Snow that digging gives is not stone: it is dropped where it was dug, and the bot digs on at the same tile.
 - Order runs: the same as boards (room left in the stone storage, no Overflow, progress after each storing, window end).
 
 ### feed

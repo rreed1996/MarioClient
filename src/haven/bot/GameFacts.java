@@ -65,6 +65,7 @@ public class GameFacts {
 	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
 	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (in the belt or hands to dig)");
+	f("item.dig.drop", Kind.INFO, "snow", null, null, "What digging gives that isn't stone (short item names): dropped where it was dug");
 	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");
 	f("menu.makeboards", Kind.MENU, "Make boards", null, null, "Right-clicking a log");
 	f("dir.trees", Kind.FOLDER, "gfx/terobjs/trees/", "gfx/terobjs/trees/planetree", null, "Trees, their stumps and logs");
