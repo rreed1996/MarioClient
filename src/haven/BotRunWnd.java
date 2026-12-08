@@ -40,8 +40,19 @@ public class BotRunWnd extends Window {
 	int y = 0;
 	BotParams.Bot b = BotParams.get(botid);
 	if(b != null) {
+	    /* The label column is as wide as the longest label. Tick boxes carry their own text. */
+	    for(BotParams.P p : b.params) {
+		if(p.kind != BotParams.Kind.YESNO)
+		    LX = Math.max(LX, Text.render(p.label + (p.required ? " *" : "")).sz().x + UI.scale(10));
+	    }
+	    W = Math.max(W, LX + UI.scale(230));
 	    for(BotParams.P p : b.params) {
 		vals.putIfAbsent(p.name, p.def);
+		if(p.kind == BotParams.Kind.YESNO) {
+		    Widget cb = add(control(p, W), 0, y);
+		    y += cb.sz.y + UI.scale(6);
+		    continue;
+		}
 		Label l = add(new Label(p.label + (p.required ? " *" : "")), 0, y + UI.scale(3));
 		l.settip(p.desc);
 		Widget ctl = control(p, W - LX);
@@ -79,10 +90,12 @@ public class BotRunWnd extends Window {
 	String v = vals.getOrDefault(p.name, "");
 	switch(p.kind) {
 	case YESNO:
-	    return(new CheckBox("") {
+	    CheckBox cb = new CheckBox(p.label) {
 		    {a = v.toLowerCase().startsWith("y");}
 		    public void set(boolean on) {a = on; BotRunWnd.this.set(p.name, on ? "yes" : "no");}
-		});
+		};
+	    cb.settip(p.desc);
+	    return(cb);
 	case CHOICE: {
 	    /* A drop-down list, like the areas. */
 	    /* An empty choice is shown as "(not set)": the bot works it out (e.g. the crop from the area). */
