@@ -311,21 +311,16 @@ public class Trees {
     }
 
     /*
-     * Is item res, taken from a tree or bush, a seed or fruit (never dropped)? Everything is, except what
-     * the fact tree.notseeds names (branches, bark, leaves, blocks) and is not learned to plant a tree.
-     * plants: the kind's own planting items.
+     * Is item res a seed of a tree or bush: one learned to plant a tree (plants: the kind's own), any
+     * tree's winter fruit ("-yester"), or named like a seed ("seed-"). Seeds are never dropped.
      */
     public static boolean isseed(String res, Set<String> plants) {
 	if(res == null)
 	    return(false);
 	if(((plants != null) && plants.contains(res)) || allplants().contains(res))
 	    return(true);
-	String sh = res.substring(res.lastIndexOf('/') + 1).toLowerCase();
-	for(String n : GameFacts.list("tree.notseeds")) {
-	    if(!n.trim().isEmpty() && sh.contains(n.trim().toLowerCase()))
-		return(false);
-	}
-	return(true);
+	String sh = res.substring(res.lastIndexOf('/') + 1);
+	return(sh.contains(GameFacts.s("item.yester")) || sh.startsWith(GameFacts.s("item.seed")));
     }
 
     private static synchronized Set<String> allplants() {
