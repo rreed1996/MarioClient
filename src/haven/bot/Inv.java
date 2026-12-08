@@ -52,4 +52,56 @@ public class Inv {
 	}
 	return(ret);
     }
+
+    /*
+     * The texts in the info the game sent for an item, outermost first (a pot's
+     * "Soil: 2/4, Water: 0.00/1 l"). Empty if it has none or isn't loaded.
+     */
+    public static List<String> texts(GItem it) {
+	List<String> ret = new ArrayList<>();
+	try {
+	    java.lang.reflect.Field f = GItem.class.getDeclaredField("rawinfo");
+	    f.setAccessible(true);
+	    ItemInfo.Raw r = (ItemInfo.Raw)f.get(it);
+	    if(r != null)
+		strings(r.data, ret);
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
+    private static void strings(Object o, List<String> out) {
+	if(o instanceof Object[]) {
+	    for(Object x : (Object[])o)
+		strings(x, out);
+	} else if(o instanceof String) {
+	    out.add((String)o);
+	}
+    }
+
+    /* The numbers in that info that follow text, in order (the quality of the sapling inside "Sprouted Plane"). */
+    public static List<Double> numbersafter(GItem it, String text) {
+	List<Double> ret = new ArrayList<>();
+	try {
+	    java.lang.reflect.Field f = GItem.class.getDeclaredField("rawinfo");
+	    f.setAccessible(true);
+	    ItemInfo.Raw r = (ItemInfo.Raw)f.get(it);
+	    if(r != null)
+		after(r.data, text, new boolean[1], ret);
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
+    private static void after(Object o, String text, boolean[] seen, List<Double> out) {
+	if(o instanceof Object[]) {
+	    for(Object x : (Object[])o)
+		after(x, text, seen, out);
+	} else if(o instanceof String) {
+	    if(((String)o).startsWith(text))
+		seen[0] = true;
+	} else if(seen[0] && ((o instanceof Float) || (o instanceof Double))) {
+	    out.add(((Number)o).doubleValue());
+	}
+    }
 }

@@ -1,0 +1,70 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+
+/*
+ * Learns from the pots on screen, in bot runs and the player's own play: which item makes a pot
+ * read "Planted X", and which tree stands where a pot reading "Sprouted X" was planted.
+ */
+public class TreeWatch {
+    private static final Map<GItem, String> lines = new WeakHashMap<>();
+    private static String held = null;
+    private static double heldat = -100, t = 0, last = 0;
+
+    /* From BotManager.tick on the UI thread. */
+    static void tick(BotManager m, double dt) {
+	t += dt;
+	GameUI gui = m.gui;
+	/* The item on the cursor, kept a few seconds after it leaves (it is used up going into a pot). */
+	if(gui.vhand != null) {
+	    String h = BotContext.itemname(gui.vhand);
+	    if((h != null) && !Pots.ispot(h)) {
+		held = h;
+		heldat = t;
+	    }
+	}
+	if(t - last < 0.25)
+	    return;
+	last = t;
+	for(WItem wi : gui.children(WItem.class)) {
+	    String res = BotContext.itemname(wi);
+	    if(!Pots.ispot(res))
+		continue;
+	    String now = Pots.line(wi.item);
+	    if(now.isEmpty())
+		continue;
+	    String was = lines.put(wi.item, now);
+	    if((was == null) || was.equals(now))
+		continue;
+	    Pots.State a = Pots.state(was), b = Pots.state(now);
+	    if((b == Pots.State.PLANTED) && (a == Pots.State.FILLING) && (held != null) && (t - heldat < 5)) {
+		if(Trees.learnseed(Pots.tree(now), held))
+		    m.log(String.format("Learned: %s plants %s", Inv.shortname(held), Pots.tree(now)));
+	    } else if((a == Pots.State.SPROUTED) && (b == Pots.State.EMPTY)) {
+		String tree = planted(gui);
+		if((tree != null) && Trees.learntree(Pots.tree(was), tree))
+		    m.log(String.format("Learned: a pot reading %s grows the tree %s", Pots.tree(was), tree));
+	    }
+	}
+    }
+
+    /* The young tree standing on the player's own tile, where a pot was just planted; null if none. */
+    private static String planted(GameUI gui) {
+	Gob pl = gui.map.player();
+	if(pl == null)
+	    return(null);
+	Gob best = null;
+	OCache oc = gui.ui.sess.glob.oc;
+	synchronized(oc) {
+	    for(Gob g : oc) {
+		String nm = GobView.resname(g);
+		if(!Trees.istree(nm) || Trees.grown(g) || (g.rc.dist(pl.rc) > MCache.tilesz.x))
+		    continue;
+		if((best == null) || (g.rc.dist(pl.rc) < best.rc.dist(pl.rc)))
+		    best = g;
+	    }
+	}
+	return((best == null) ? null : Trees.treeof(GobView.resname(best)));
+    }
+}

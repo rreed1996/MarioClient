@@ -72,6 +72,20 @@ public class GameFacts {
 	f("dir.boulders", Kind.FOLDER, "gfx/terobjs/bumlings/", "gfx/terobjs/bumlings/limestone2", null, "Boulders (the number on the end shrinks as one is chipped)");
 	f("item.stumpend", Kind.OBJECT, "stump", "gfx/terobjs/trees/planetreestump", null, "How a stump's name ends (planetreestump)");
 	f("tree.grownsize", Kind.MARKER, "100", null, null, "A tree's size byte (second state byte) when fully grown; a grown tree usually has none, 10 is just planted");
+	f("item.treepot", Kind.OBJECT, "gfx/invobjs/treepot", "gfx/invobjs/treepot", null, "A treeplanter's pot: every state's name starts with this (treepot empty, treepot-s filled, treepot-t sprouted)");
+	f("info.pot.soil", Kind.INFO, "Soil:", null, null, "A pot's info line while it is filled: Soil: 2/4, Water: 0.00/1 l");
+	f("info.pot.water", Kind.INFO, "Water:", null, null, "The water part of that line");
+	f("info.pot.planted", Kind.INFO, "Planted ", null, null, "A pot's info once the seed is in: Planted Plane");
+	f("info.pot.sprouted", Kind.INFO, "Sprouted ", null, null, "A pot's info once it has sprouted: Sprouted Plane");
+	f("info.pot.dead", Kind.INFO, "Dead", null, null, "A pot's info when its sapling has died");
+	f("num.pot.soil", Kind.NUMBER, "4", null, null, "Soil or mulch a pot takes");
+	f("num.pot.water", Kind.NUMBER, "1", null, null, "Litres of water a pot takes");
+	f("tree.soil", Kind.OBJECT, "gfx/invobjs/mulch", "gfx/invobjs/mulch", null, "Items that fill a pot as soil, comma separated");
+	obj("obj.htable", "gfx/terobjs/htable", "A herbalist table (pots sprout in it, 4 to a table)");
+	f("menu.planttree", Kind.MENU, "Plant tree", null, null, "Right-clicking a sprouted pot");
+	f("menu.emptypot", Kind.MENU, "Empty", null, null, "Right-clicking a pot with anything in it");
+	f("btn.okay", Kind.BUTTON, "Okay!", null, null, "The button on the game's pop-up windows (experience gained)");
+	f("tree.seen", Kind.INFO, "seed:Plane:gfx/invobjs/seed-planetree,tree:Plane:planetree", null, null, "Planting items and tree names seen in game, before the client has learned its own (seed:POT NAME:ITEM, tree:POT NAME:TREE)");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
 	/* Folders: every object of a kind starts with these. */
 	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");

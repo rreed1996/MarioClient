@@ -157,4 +157,87 @@ public class Trees {
 	int s = size(g);
 	return((s < 0) || (s >= GameFacts.i("tree.grownsize", 100)));
     }
+
+    /*
+     * What the client has learned from pots, in treekinds.txt: "seed:POT NAME:ITEM" for an item
+     * that made a pot read "Planted POT NAME", "tree:POT NAME" + tab + the tree's own name.
+     */
+    public static final String FILE = "treekinds.txt";
+    private static final Map<String, Set<String>> seeds = new TreeMap<>();
+    private static final Map<String, String> potof = new TreeMap<>();
+    private static boolean loaded = false;
+
+    private static void ensure() {
+	if(loaded)
+	    return;
+	loaded = true;
+	for(String e : GameFacts.list("tree.seen"))
+	    take(e.trim().replaceFirst(":(?=[^:]*$)", "\t"));
+	for(String ln : Store.read(FILE))
+	    take(ln);
+    }
+
+    private static void take(String ln) {
+	String[] f = ln.split("\t", -1);
+	String[] k = f[0].split(":", 3);
+	if(k[0].equals("seed") && (k.length == 3))
+	    seeds.computeIfAbsent(k[1], x -> new TreeSet<>()).add(k[2]);
+	else if(k[0].equals("seed") && (k.length == 2) && (f.length > 1))
+	    seeds.computeIfAbsent(k[1], x -> new TreeSet<>()).add(f[1]);
+	else if(k[0].equals("tree") && (k.length >= 2) && (f.length > 1))
+	    potof.put(f[1], k[1]);
+    }
+
+    private static void save() {
+	List<String> out = new ArrayList<>();
+	for(Map.Entry<String, Set<String>> e : seeds.entrySet()) {
+	    for(String item : e.getValue())
+		out.add("seed:" + e.getKey() + ":" + item + "\t1");
+	}
+	for(Map.Entry<String, String> e : potof.entrySet())
+	    out.add("tree:" + e.getValue() + "\t" + e.getKey());
+	Store.write(FILE, out);
+    }
+
+    /* An item put in a pot made it read "Planted pot". True if that was new. */
+    public static synchronized boolean learnseed(String pot, String item) {
+	ensure();
+	if(!seeds.computeIfAbsent(pot, x -> new TreeSet<>()).add(item))
+	    return(false);
+	save();
+	return(true);
+    }
+
+    /* A pot reading "Sprouted pot" was planted and the tree named tree stood there. True if that was new. */
+    public static synchronized boolean learntree(String pot, String tree) {
+	ensure();
+	if(pot.equals(potof.put(tree, pot)))
+	    return(false);
+	save();
+	return(true);
+    }
+
+    /* Does a pot naming pot ("Plane") hold the kind of tree a setting asks for ("plane")? */
+    public static synchronized boolean potiskind(String pot, String kind) {
+	ensure();
+	String k = norm(kind);
+	if(k.isEmpty() || norm(pot).equals(k))
+	    return(true);
+	for(Map.Entry<String, String> e : potof.entrySet()) {
+	    if(e.getValue().equals(pot) && iskind(e.getKey(), kind))
+		return(true);
+	}
+	return(false);
+    }
+
+    /* The items known to plant a kind of tree; empty when none has been learned. */
+    public static synchronized Set<String> plants(String kind) {
+	ensure();
+	Set<String> ret = new TreeSet<>();
+	for(Map.Entry<String, Set<String>> e : seeds.entrySet()) {
+	    if(potiskind(e.getKey(), kind))
+		ret.addAll(e.getValue());
+	}
+	return(ret);
+    }
 }
