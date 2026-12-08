@@ -208,11 +208,18 @@ public class LedgerTabs {
 
     /* Areas */
 
-    static final String[][] ROLES = {{"storage", "Storage"}, {"crop", "Field (crop:NAME)"}, {"seed", "Seeds for a crop (seed:NAME)"}, {"overflow", "Overflow"},
-				     {"dump", "Dumping zone"}, {"swill", "Swill (trough and cisterns)"}, {"consumer", "Swill consumers"}, {"compost", "Compost"},
-				     {"water", "Water source"}, {"milk", "Milk source"}, {"drinkhub", "Drinking hub"}, {"excess", "Excess quality seeds"}, {"seedsort", "Bulk seed sorting"},
-				     {"bulkseed", "Normal bulk seeds/produce"}, {"qseeds", "Quality seeds"},
-				     {"filler", "Filling material"}, {"pathtest", "Pathing testing"}, {"piletest", "Stockpile testing"}, {"conttest", "Container testing"}, {"selftest", "Self test"}, {"logs", "Logs"}, {"stonedig", "Stone digging"}, {"hitbox", "Hitbox measuring"}, {"treefarm", "Tree farm"}, {"treepots", "Tree pots"}, {"treesoil", "Tree soil"}, {"treewater", "Tree water"}, {"htable", "Herbalist tables"}, {"logrecovery", "Log recovery"}, {"pilecal", "Stockpile calibration zone"}, {"trough", "Trough"}};
+    /* Every role the game has (Areas.ROLES), with its name; crop and seed take the crop's name. */
+    static final String[][] ROLES = roles();
+
+    private static String[][] roles() {
+	String[][] ret = new String[Areas.ROLES.length][];
+	for(int i = 0; i < ret.length; i++) {
+	    String r = Areas.ROLES[i];
+	    String nm = r.equals("crop") ? "Field (crop:NAME)" : r.equals("seed") ? "Seeds for a crop (seed:NAME)" : Areas.pretty(r);
+	    ret[i] = new String[] {r, nm};
+	}
+	return(ret);
+    }
 
     public static JComponent areas(Component owner) {
 	DefaultListModel<Object> lm = new DefaultListModel<>();
@@ -240,7 +247,11 @@ public class LedgerTabs {
 		edit.removeAll();
 		Object o = list.getSelectedValue();
 		if(o != null) {
-		    edit.add(areaform(owner, ar[0], ((AreaItem)o).area, fill), BorderLayout.CENTER);
+		    /* Scrolls: every role the game has makes the form tall. */
+		    JScrollPane fsp = new JScrollPane(areaform(owner, ar[0], ((AreaItem)o).area, fill));
+		    fsp.setBorder(BorderFactory.createEmptyBorder());
+		    fsp.getVerticalScrollBar().setUnitIncrement(16);
+		    edit.add(fsp, BorderLayout.CENTER);
 		}
 		edit.revalidate();
 		edit.repaint();

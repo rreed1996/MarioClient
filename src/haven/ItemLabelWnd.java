@@ -23,7 +23,7 @@ public class ItemLabelWnd extends Window {
 	}
 	GameUI gui = parent.getparent(GameUI.class);
 	Widget host = (gui != null) ? gui : parent.ui.root;
-	open = host.add(new ItemLabelWnd(), Utils.getprefc("wndc-itemlabels", UI.scale(300, 100)));
+	open = haven.bot.Fit.fit(host.add(new ItemLabelWnd(), Utils.getprefc("wndc-itemlabels", UI.scale(300, 100))));
 	open.raise();
     }
 

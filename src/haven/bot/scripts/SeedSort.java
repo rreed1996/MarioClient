@@ -375,7 +375,7 @@ public class SeedSort {
 	    if((st[2] > 0) && (st[0] < cut))
 		out++;
 	}
-	/* Carried stacks at the cut go in only when the plan has room. By name: stacks taken out of a chest are new items. */
+	/* Stacks at the cut go in only if the plan has room. By name: stacks taken from a chest are new items. */
 	Predicate<WItem> isit = w -> item.equals(BotContext.itemname(w));
 	Predicate<WItem> best = w -> isit.test(w) && ((BotContext.q(w) > cut) || ((BotContext.q(w) == cut) && cutin));
 	Predicate<WItem> low = w -> isit.test(w) && !best.test(w);

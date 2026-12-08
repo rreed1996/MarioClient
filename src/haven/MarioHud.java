@@ -282,7 +282,7 @@ public class MarioHud {
 		m.raise();
 	    }
 	    if((hudedit == null) || (hudedit.parent == null))
-		hudedit = gui.add(new HudEditWnd(), Utils.getprefc("wndc-hudedit", UI.scale(300, 120)));
+		hudedit = haven.bot.Fit.fit(gui.add(new HudEditWnd(), Utils.getprefc("wndc-hudedit", UI.scale(300, 120))));
 	    hudedit.raise();
 	} else if(hudedit != null) {
 	    Utils.setprefc("wndc-hudedit", hudedit.c);

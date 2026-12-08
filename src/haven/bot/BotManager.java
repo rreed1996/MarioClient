@@ -500,7 +500,7 @@ public class BotManager {
     public void openareas() {
 	synchronized(gui.ui) {
 	    if((awnd == null) || (awnd.parent == null))
-		awnd = gui.add(new AreaWindow(this), Utils.getprefc("wndc-botareas", UI.scale(250, 150)));
+		awnd = Fit.place(gui.add(new AreaWindow(this), Utils.getprefc("wndc-botareas", UI.scale(250, 150))));
 	    else
 		awnd.raise();
 	}
@@ -524,7 +524,7 @@ public class BotManager {
     public void openwindow() {
 	synchronized(gui.ui) {
 	    if((wnd == null) || (wnd.parent == null)) {
-		wnd = gui.add(new BotWindow(this), Utils.getprefc("wndc-bot", UI.scale(200, 200)));
+		wnd = Fit.place(gui.add(new BotWindow(this), Utils.getprefc("wndc-bot", UI.scale(200, 200))));
 	    } else {
 		wnd.raise();
 	    }

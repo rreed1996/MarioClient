@@ -243,9 +243,8 @@ public class ScenarioTab extends JPanel {
 	    sp.setBorder(BorderFactory.createEmptyBorder());
 	    getContentPane().add(sp, BorderLayout.CENTER);
 	    getContentPane().add(btns, BorderLayout.SOUTH);
-	    pack();
-	    setSize(Math.max(getWidth(), 760), Math.min(Math.max(getHeight(), 320), 680));
 	    setLocationRelativeTo(owner);
+	    Sizes.fit(this, 760, 320);
 	}
 
 	/* The step's job line, or null if cancelled. */

@@ -12,7 +12,81 @@ import java.util.*;
  * Bots find areas by role or item, not by name. Stored as grid ID + offset.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery");
+    /* Every role an area can have, in the order the Areas window offers them. */
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery"};
+    public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
+
+    /* A role's name as shown to players. */
+    public static String pretty(String s) {
+	if(s.equals("dump"))
+	    return("Dumping zone");
+	if(s.equals("filler"))
+	    return("Filling material");
+	if(s.equals("pilecal"))
+	    return("Stockpile calibration zone");
+	if(s.equals("milk"))
+	    return("Milk source");
+	if(s.equals("drinkhub"))
+	    return("Drinking hub");
+	if(s.equals("swill"))
+	    return("Swill (trough and cisterns)");
+	if(s.equals("water"))
+	    return("Water source");
+	if(s.equals("consumer"))
+	    return("Swill consumers");
+	if(s.equals("seedsort"))
+	    return("Bulk seed sorting");
+	if(s.equals("excess"))
+	    return("Excess quality seeds");
+	if(s.equals("qseeds"))
+	    return("Quality seeds");
+	if(s.equals("bulkseed"))
+	    return("Normal bulk seeds/produce");
+	if(s.equals("compost"))
+	    return("Compost");
+	if(s.equals("pathtest"))
+	    return("Pathing testing");
+	if(s.equals("piletest"))
+	    return("Stockpile testing");
+	if(s.equals("conttest"))
+	    return("Container testing");
+	if(s.equals("treefarm"))
+	    return("Tree farm");
+	if(s.equals("treepots"))
+	    return("Tree pots");
+	if(s.equals("treesoil"))
+	    return("Tree soil");
+	if(s.equals("treewater"))
+	    return("Tree water");
+	if(s.equals("htable"))
+	    return("Herbalist tables");
+	if(s.equals("logrecovery"))
+	    return("Log recovery");
+	if(s.equals("hitbox"))
+	    return("Hitbox measuring");
+	if(s.equals("stonedig"))
+	    return("Stone digging");
+	if(s.equals("sheeppen"))
+	    return("Sheep pen");
+	if(s.equals("goatpen"))
+	    return("Goat pen");
+	if(s.equals("cattlepen"))
+	    return("Cattle pen");
+	if(s.equals("pigpen"))
+	    return("Pig pen");
+	if(s.equals("horsepen"))
+	    return("Horse pen");
+	if(s.equals("milkbarrel"))
+	    return("Milking barrel");
+	if(s.equals("butcher"))
+	    return("Butcher area");
+	if(s.equals("lowtraffic"))
+	    return("Low traffic");
+	if(s.equals("selftest"))
+	    return("Self test");
+	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
+    }
+
 
     /*
      * Put/take entries are an item name pattern (or resource path), and

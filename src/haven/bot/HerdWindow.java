@@ -109,7 +109,7 @@ public class HerdWindow extends Window {
 	    open.raise();
 	    return;
 	}
-	open = gui.add(new HerdWindow(), Utils.getprefc("wndc-herds", UI.scale(320, 140)));
+	open = Fit.fit(gui.add(new HerdWindow(), Utils.getprefc("wndc-herds", UI.scale(320, 140))));
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {

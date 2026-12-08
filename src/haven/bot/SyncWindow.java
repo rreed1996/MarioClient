@@ -70,7 +70,7 @@ public class SyncWindow extends Window {
 	    open.raise();
 	    return;
 	}
-	open = from.ui.root.add(new SyncWindow(), Utils.getprefc("wndc-sync", UI.scale(300, 160)));
+	open = Fit.fit(from.ui.root.add(new SyncWindow(), Utils.getprefc("wndc-sync", UI.scale(300, 160))));
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {

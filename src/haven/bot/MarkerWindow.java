@@ -13,7 +13,7 @@ public class MarkerWindow extends Window {
 	    open.raise();
 	    return;
 	}
-	open = from.ui.root.add(new MarkerWindow(), Utils.getprefc("wndc-markers", UI.scale(320, 140)));
+	open = Fit.fit(from.ui.root.add(new MarkerWindow(), Utils.getprefc("wndc-markers", UI.scale(320, 140))));
     }
 
     private MarkerWindow() {

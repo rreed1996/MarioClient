@@ -18,7 +18,7 @@ public class BotOrganizer extends Window {
 	    open.raise();
 	    return;
 	}
-	open = mgr.gui.add(new BotOrganizer(), Utils.getprefc("wndc-botorg", UI.scale(280, 140)));
+	open = Fit.place(mgr.gui.add(new BotOrganizer(), Utils.getprefc("wndc-botorg", UI.scale(280, 140))));
     }
 
     /* The category list: real categories, then "Not on the bar" (id ""). */

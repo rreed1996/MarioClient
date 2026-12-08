@@ -218,8 +218,8 @@ public class ReportTab extends JPanel {
 			    JScrollPane sp = new JScrollPane(new JLabel(ic));
 			    sp.getVerticalScrollBar().setUnitIncrement(24);
 			    d.add(sp);
-			    d.setSize(Math.min(ic.getIconWidth() + 40, 820), Math.min(ic.getIconHeight() + 60, 900));
 			    d.setLocationRelativeTo(owner);
+			    Sizes.fit(d, 0, 0);
 			    d.setVisible(true);
 			});
 		} catch(Exception e) {

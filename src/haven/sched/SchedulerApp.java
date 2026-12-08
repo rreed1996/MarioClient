@@ -140,27 +140,21 @@ public class SchedulerApp extends JFrame {
 	    });
 	launch.setToolTipText("Start MarioClient to play (the latest build)");
 	launch.setMargin(new Insets(1, 10, 1, 10));
-	JPanel top = new JPanel(new LayoutManager() {
-		public void addLayoutComponent(String n, Component c) {}
-		public void removeLayoutComponent(Component c) {}
-		public Dimension preferredLayoutSize(Container p) {return(tabs.getPreferredSize());}
-		public Dimension minimumLayoutSize(Container p) {return(tabs.getMinimumSize());}
-		public void layoutContainer(Container p) {
-		    Dimension b = launch.getPreferredSize();
-		    launch.setBounds(p.getWidth() - b.width, 0, b.width, b.height);
-		    tabs.setBounds(0, 0, p.getWidth(), p.getHeight());
-		}
-	    });
+	/* Its own row above the tabs, so it never covers them, whatever the width. */
+	JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+	bar.setOpaque(false);
+	bar.add(launch);
+	JPanel top = new JPanel(new BorderLayout(0, 4));
 	top.setOpaque(false);
-	top.add(launch);	/* first: drawn above the tabs */
-	top.add(tabs);
+	top.add(bar, BorderLayout.NORTH);
+	top.add(tabs, BorderLayout.CENTER);
 	root.add(top, BorderLayout.CENTER);
 	setContentPane(root);
 	status.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 	status.setForeground(SteelLaf.TEXTDIM);
 	getContentPane().add(status, BorderLayout.SOUTH);
-	setSize(980, 560);
 	setLocationByPlatform(true);
+	Sizes.fit(this, 980, 560);
 	tray();
 	refresh();
 	hub.restart();

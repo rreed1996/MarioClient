@@ -273,7 +273,7 @@ public class ScenarioWindow extends Window {
 	    open.raise();
 	    return;
 	}
-	open = mgr.gui.add(new ScenarioWindow(mgr), Utils.getprefc("wndc-scenarios", UI.scale(260, 140)));
+	open = Fit.place(mgr.gui.add(new ScenarioWindow(mgr), Utils.getprefc("wndc-scenarios", UI.scale(260, 140))));
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {

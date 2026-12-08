@@ -12,7 +12,7 @@ public class EquipSetWnd extends Window {
 	    w.raise();
 	    return;
 	}
-	gui.add(new EquipSetWnd(gui), Utils.getprefc("wndc-equipsets", UI.scale(300, 150)));
+	haven.bot.Fit.fit(gui.add(new EquipSetWnd(gui), Utils.getprefc("wndc-equipsets", UI.scale(300, 150))));
     }
 
     private EquipSetWnd(GameUI gui) {
