@@ -3,15 +3,20 @@ package haven.bot.scripts;
 import haven.*;
 import haven.bot.*;
 import java.util.*;
+import java.util.function.*;
 
 /*
- * trees area= do=plan
+ * trees area= do=all|plan|plant|prepare
  * Tree farming in the areas with the Tree farm role. plan: what stands on each spot of the grid.
+ * plant: sprouted pots from the herbalist tables into the empty spots. prepare: pots filled with
+ * soil, water and the best seed, into the tables.
  */
 public class TreeBot extends Bot {
+    private static final Coord POTSZ = Coord.of(2, 2);
+
     public void run(BotContext ctx, Map<String, String> args) {
 	String an = arg(args, "area", "");
-	String what = arg(args, "do", "plan");
+	String what = arg(args, "do", "all");
 	List<Areas.Area> farms = new ArrayList<>();
 	if(!an.isEmpty()) {
 	    Areas.Area z = ctx.areas.byname(an);
@@ -28,10 +33,31 @@ public class TreeBot extends Bot {
 	    if(farms.isEmpty())
 		throw(new IllegalStateException("No area with the Tree farm role. Open Bots > Areas and give an area that role."));
 	}
-	if(!what.equals("plan"))
-	    throw(new IllegalStateException("trees do=" + what + " isn't built yet; do=plan shows the grid"));
-	for(Areas.Area z : farms)
-	    plan(ctx, z);
+	if(!Arrays.asList("all", "plan", "plant", "prepare").contains(what))
+	    throw(new IllegalStateException("trees do=" + what + ": use all, plan, plant or prepare"));
+	for(Areas.Area z : farms) {
+	    ctx.check();
+	    if(what.equals("plan")) {
+		plan(ctx, z);
+		continue;
+	    }
+	    if(Trees.farm(z).kind.isEmpty()) {
+		ctx.log("Tree farm %s has no tree kind set (Bots > Areas); skipped", z.name);
+		continue;
+	    }
+	    int planted = 0, prepared = 0;
+	    List<String> notes = new ArrayList<>();
+	    if(what.equals("all") || what.equals("plant"))
+		planted = plant(ctx, z, notes);
+	    if(what.equals("all") || what.equals("prepare"))
+		prepared = prepare(ctx, z, notes);
+	    if(prepared > 0)
+		notes.add("the pots sprout in about 80 minutes: run trees again then, and within a day or the saplings die");
+	    String s = String.format("Tree farm %s (%s): %d planted, %d pots prepared%s", z.name, Trees.farm(z).kind, planted, prepared,
+				     notes.isEmpty() ? "" : ("; " + String.join("; ", notes)));
+	    ctx.log("%s", s);
+	    Notify.info("%s", s);
+	}
     }
 
     /* What stands on a spot of the grid. */
@@ -42,7 +68,7 @@ public class TreeBot extends Bot {
 	public boolean empty() {return((tree == null) && (stump == null));}
     }
 
-    /* The grid of farm z with the trees and stumps standing on it. The area must be in view. */
+    /* The grid of a farm with the trees and stumps standing on it. The area must be in view. */
     public static List<Spot> grid(BotContext ctx, haven.Area tiles, Trees.Farm f) {
 	Map<Coord, Spot> at = new LinkedHashMap<>();
 	for(Coord tc : Trees.spots(tiles, f.ew, f.ns))
@@ -58,6 +84,15 @@ public class TreeBot extends Bot {
 		s.tree = g;
 	}
 	return(new ArrayList<>(at.values()));
+    }
+
+    private static List<Coord> emptyspots(BotContext ctx, haven.Area tiles, Trees.Farm f) {
+	List<Coord> ret = new ArrayList<>();
+	for(Spot s : grid(ctx, tiles, f)) {
+	    if(s.empty())
+		ret.add(s.tile);
+	}
+	return(ret);
     }
 
     private void plan(BotContext ctx, Areas.Area z) {
@@ -98,5 +133,593 @@ public class TreeBot extends Bot {
 				 (logs > 0) ? (", " + logs + " logs lying there") : "");
 	ctx.log("%s", s);
 	Notify.info("%s", s);
+    }
+
+    /* Areas and containers */
+
+    private static List<Areas.Area> withrole(BotContext ctx, String role) {
+	List<Areas.Area> ret = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(role, null))
+		ret.add(a);
+	}
+	return(ret);
+    }
+
+    /* A container (or table) and the qualities of the wanted items seen in it, best first. */
+    static class Stock {
+	final Areas.Area area;
+	final long gob;
+	final List<Double> qs = new ArrayList<>();
+	Stock(Areas.Area area, long gob) {this.area = area; this.gob = gob;}
+	double best() {return(qs.isEmpty() ? -1 : qs.get(0));}
+    }
+
+    /* The single items in an open inventory that want takes, stack contents one by one, best quality first. */
+    private static List<GItem> singles(BotContext ctx, Inventory inv, Predicate<String> want) {
+	List<GItem> ret = new ArrayList<>();
+	for(WItem w : ctx.items(inv)) {
+	    String nm = BotContext.itemname(w);
+	    if((nm == null) || !want.test(nm))
+		continue;
+	    Widget c = w.item.contents;
+	    boolean stack = false;
+	    if(c != null) {
+		for(Widget ch = c.child; ch != null; ch = ch.next) {
+		    if(ch instanceof GItem) {
+			ret.add((GItem)ch);
+			stack = true;
+		    }
+		}
+	    }
+	    if(!stack)
+		ret.add(w.item);
+	}
+	ret.sort(Comparator.comparingDouble((GItem x) -> Quality.of(x)).reversed());
+	return(ret);
+    }
+
+    private static Gob gob(BotContext ctx, long id) {
+	return(ctx.ui.sess.glob.oc.getgob(id));
+    }
+
+    private static Inventory open(BotContext ctx, Gob g) {
+	if(g == null)
+	    return(null);
+	Inventory inv = ctx.opencontainer(g, 8000);
+	if(inv != null)
+	    Storing.waitloaded(ctx, inv);
+	return(inv);
+    }
+
+    /* Opens every container named by names in the areas and notes the wanted items in each. */
+    private static List<Stock> survey(BotContext ctx, List<Areas.Area> zs, String[] names, Predicate<String> want) {
+	List<Stock> ret = new ArrayList<>();
+	for(Areas.Area z : zs) {
+	    haven.Area tiles = ctx.arrive(z);
+	    for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(names)))) {
+		ctx.check();
+		Inventory inv = open(ctx, g);
+		if(inv == null) {
+		    ctx.log("Trees: the %s at %s in %s didn't open; not counted", Inv.shortname(BotContext.resname(g)), g.rc, z.name);
+		    continue;
+		}
+		Stock s = new Stock(z, g.id);
+		for(GItem it : singles(ctx, inv, want))
+		    s.qs.add(Quality.of(it));
+		ret.add(s);
+		ctx.closewindow(inv);
+		ctx.sleep(250);
+	    }
+	}
+	return(ret);
+    }
+
+    private static int total(List<Stock> ss) {
+	int n = 0;
+	for(Stock s : ss)
+	    n += s.qs.size();
+	return(n);
+    }
+
+    private static Stock best(List<Stock> ss) {
+	Stock b = null;
+	for(Stock s : ss) {
+	    if(!s.qs.isEmpty() && ((b == null) || (s.best() > b.best())))
+		b = s;
+	}
+	return(b);
+    }
+
+    /* Pots */
+
+    private static WItem carriedpot(BotContext ctx, Predicate<Pots.State> st) {
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(Pots.ispot(w) && st.test(Pots.state(w)))
+		return(w);
+	}
+	return(null);
+    }
+
+    /* The item on the cursor, or null. */
+    private static GItem held(BotContext ctx) {
+	WItem h = ctx.gui.vhand;
+	return((h == null) ? null : h.item);
+    }
+
+    /*
+     * Uses a single item from an open container on the pot carried in the inventory, and waits
+     * until done says the pot took it. What is left on the cursor goes back into the container.
+     */
+    private static boolean useon(BotContext ctx, Inventory from, GItem src, WItem pot, BooleanSupplier done) {
+	if(!ctx.holding()) {
+	    ctx.take(src);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		return(false);
+	}
+	ctx.itemact(pot);
+	boolean ok = ctx.waitfor(done, 4000);
+	ctx.sleep(200);
+	if(ctx.holding()) {
+	    Coord sl = ctx.freeslot(from);
+	    if(sl != null) {
+		ctx.putheld(from, sl);
+		ctx.waitfor(() -> !ctx.holding(), 2000);
+	    }
+	    if(ctx.holding())
+		ctx.putback();
+	}
+	return(ok);
+    }
+
+    /* Empties a dead pot carried in the inventory. */
+    private static boolean emptypot(BotContext ctx, WItem pot) {
+	ctx.iact(pot);
+	if(!ctx.choose(GameFacts.s("menu.emptypot"), 3000))
+	    return(false);
+	return(ctx.waitfor(() -> Pots.state(pot) == Pots.State.EMPTY, 4000));
+    }
+
+    /* Puts every empty pot carried into the Tree pots containers. */
+    private static void storepots(BotContext ctx) {
+	if(carriedpot(ctx, s -> s == Pots.State.EMPTY) == null)
+	    return;
+	for(Areas.Area z : withrole(ctx, Trees.POTS)) {
+	    haven.Area tiles = ctx.arrive(z);
+	    for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)))) {
+		ctx.check();
+		if(carriedpot(ctx, s -> s == Pots.State.EMPTY) == null)
+		    return;
+		Inventory inv = open(ctx, g);
+		if(inv == null)
+		    continue;
+		WItem p;
+		while(((p = carriedpot(ctx, s -> s == Pots.State.EMPTY)) != null) && (ctx.fitcount(inv, POTSZ) > 0)) {
+		    WItem fp = p;
+		    ctx.transfer(p);
+		    if(!ctx.waitfor(() -> fp.parent != ctx.maininv(), 3000))
+			break;
+		}
+		ctx.closewindow(inv);
+		ctx.sleep(250);
+	    }
+	}
+	if(carriedpot(ctx, s -> s == Pots.State.EMPTY) != null)
+	    ctx.log("Trees: no room for the empty pots in the Tree pots areas; they stay in the inventory");
+    }
+
+    /* Herbalist tables */
+
+    static class Table {
+	final Areas.Area area;
+	final long gob;
+	int free, sprouted, planted, dead;
+	Table(Areas.Area area, long gob) {this.area = area; this.gob = gob;}
+    }
+
+    private static final String[] TABLE = {GameFacts.s("obj.htable")};
+
+    /*
+     * Reads every herbalist table. Dead pots are taken out and emptied on the way. With take > 0,
+     * sprouted pots of the kind are taken into the inventory, up to that many.
+     */
+    private static List<Table> tables(BotContext ctx, String kind, int take, int[] taken) {
+	List<Table> ret = new ArrayList<>();
+	for(Areas.Area z : withrole(ctx, Trees.TABLES)) {
+	    haven.Area tiles = ctx.arrive(z);
+	    for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(TABLE)))) {
+		ctx.check();
+		Inventory inv = open(ctx, g);
+		if(inv == null) {
+		    ctx.log("Trees: the herbalist table at %s didn't open; not counted", g.rc);
+		    continue;
+		}
+		Table t = new Table(z, g.id);
+		for(WItem w : ctx.items(inv)) {
+		    if(!Pots.ispot(w))
+			continue;
+		    String line = Pots.line(w.item);
+		    Pots.State st = Pots.state(line);
+		    boolean mine = Trees.potiskind(Pots.tree(line), kind);
+		    if(st == Pots.State.DEAD) {
+			if(ctx.fitcount(ctx.maininv(), POTSZ) > 0) {
+			    ctx.transfer(w);
+			    if(ctx.waitfor(() -> w.parent != inv, 3000)) {
+				ctx.sleep(300);
+				WItem d = carriedpot(ctx, s -> s == Pots.State.DEAD);
+				if((d != null) && emptypot(ctx, d))
+				    ctx.log("Trees: emptied a pot whose sapling had died");
+				continue;
+			    }
+			}
+			t.dead++;
+		    } else if(st == Pots.State.SPROUTED) {
+			if(mine && (taken != null) && (taken[0] < take) && (ctx.fitcount(ctx.maininv(), POTSZ) > 0)) {
+			    ctx.transfer(w);
+			    if(ctx.waitfor(() -> w.parent != inv, 3000)) {
+				taken[0]++;
+				continue;
+			    }
+			}
+			if(mine)
+			    t.sprouted++;
+		    } else if((st == Pots.State.PLANTED) && mine) {
+			t.planted++;
+		    }
+		}
+		ctx.sleep(300);
+		t.free = ctx.fitcount(inv, POTSZ);
+		ret.add(t);
+		ctx.closewindow(inv);
+		ctx.sleep(250);
+	    }
+	}
+	return(ret);
+    }
+
+    /* Planting */
+
+    /* Clicks away the game's own pop-up windows (experience gained). */
+    private static void popups(BotContext ctx) {
+	String ok = GameFacts.s("btn.okay");
+	List<Button> bs = new ArrayList<>();
+	synchronized(ctx.ui) {
+	    for(Window w : ctx.gui.children(Window.class)) {
+		if(!w.visible() || !w.children(Inventory.class).isEmpty())
+		    continue;
+		for(Button b : w.children(Button.class)) {
+		    if((b.text != null) && ok.equals(b.text.text))
+			bs.add(b);
+		}
+	    }
+	}
+	for(Button b : bs) {
+	    synchronized(ctx.ui) {b.click();}
+	    ctx.sleep(200);
+	}
+    }
+
+    /* Sprouted pots of the farm's kind, from the tables into its empty spots. Returns how many were planted. */
+    private int plant(BotContext ctx, Areas.Area z, List<String> notes) {
+	Trees.Farm f = Trees.farm(z);
+	haven.Area tiles = ctx.arrive(z);
+	int planted = 0;
+	while(true) {
+	    ctx.check();
+	    tiles = ctx.arrive(z);
+	    List<Coord> spots = emptyspots(ctx, tiles, f);
+	    if(spots.isEmpty())
+		break;
+	    int room = ctx.fitcount(ctx.maininv(), POTSZ);
+	    if(room == 0) {
+		notes.add("no room in the inventory for a pot");
+		break;
+	    }
+	    int[] taken = {0};
+	    tables(ctx, f.kind, Math.min(room, spots.size()), taken);
+	    if(taken[0] == 0)
+		break;
+	    tiles = ctx.arrive(z);
+	    spots = emptyspots(ctx, tiles, f);
+	    for(Coord tc : spots) {
+		ctx.check();
+		WItem pot = carriedpot(ctx, s -> s == Pots.State.SPROUTED);
+		if(pot == null)
+		    break;
+		if(plantone(ctx, pot, tc, f))
+		    planted++;
+		else
+		    ctx.log("Trees: couldn't plant on tile %s; trying the next spot", tc);
+	    }
+	    storepots(ctx);
+	    if(carriedpot(ctx, s -> s == Pots.State.SPROUTED) != null) {
+		notes.add("a sprouted pot could not be planted and is still carried");
+		break;
+	    }
+	}
+	return(planted);
+    }
+
+    private boolean plantone(BotContext ctx, WItem pot, Coord tc, Trees.Farm f) {
+	Coord2d mc = BotContext.tilecenter(tc);
+	double q = Pots.saplingq(pot.item);
+	Coord2d me = ctx.mypos();
+	if((me == null) || (me.dist(mc) > 5 * MCache.tilesz.x)) {
+	    if(!ctx.walk(mc, 3 * MCache.tilesz.x))
+		return(false);
+	}
+	ctx.iact(pot);
+	if(!ctx.choose(GameFacts.s("menu.planttree"), 3000))
+	    return(false);
+	if(!ctx.waitfor(ctx::placing, 4000))
+	    return(false);
+	ctx.place(mc, 0);
+	boolean ok = ctx.waitfor(() -> Pots.state(pot) == Pots.State.EMPTY, 20000);
+	ctx.sleep(400);
+	popups(ctx);
+	if(!ok) {
+	    if(ctx.placing())
+		ctx.cancelplace();
+	    return(false);
+	}
+	TreeLog.planted(ctx, tc, f.kind, q);
+	return(true);
+    }
+
+    /* Preparing pots */
+
+    private static double waterlitres(BotContext ctx, Gob barrel) {
+	Window w = Swill.openwnd(ctx, barrel, GameFacts.s("win.barrel"));
+	if(w == null)
+	    return(0);
+	double l = Swill.readcistern(ctx.texts(w))[0];
+	ctx.closewindow(w);
+	ctx.sleep(250);
+	return(Math.max(0, l));
+    }
+
+    private static boolean watery(Gob b) {
+	String c = Barrels.contents(b);
+	return((c != null) && c.toLowerCase().contains("water"));
+    }
+
+    /*
+     * Fills as many pots as there are empty spots, pots, table room, soil, seeds and water for,
+     * and puts them in the herbalist tables. Returns how many.
+     */
+    private int prepare(BotContext ctx, Areas.Area z, List<String> notes) {
+	Trees.Farm f = Trees.farm(z);
+	Set<String> plants = Trees.plants(f.kind);
+	if(plants.isEmpty()) {
+	    notes.add("no planting item is known for " + f.kind + ": fill and plant one pot by hand first");
+	    return(0);
+	}
+	haven.Area tiles = ctx.arrive(z);
+	int spots = emptyspots(ctx, tiles, f).size();
+	if(spots == 0)
+	    return(0);
+	/* Tables: pots already on the way count against the empty spots. */
+	List<Table> tabs = tables(ctx, f.kind, 0, null);
+	storepots(ctx);
+	int room = 0, waiting = 0;
+	for(Table t : tabs) {
+	    room += t.free;
+	    waiting += t.planted + t.sprouted;
+	}
+	if(tabs.isEmpty()) {
+	    notes.add("no herbalist table in an area with the Herbalist tables role");
+	    return(0);
+	}
+	spots -= waiting;
+	if(spots <= 0)
+	    return(0);
+	/* Pots, soil, seeds, water. */
+	List<Stock> pots = survey(ctx, withrole(ctx, Trees.POTS), Storing.DEFCONTAINERS, n -> n.equals(GameFacts.s("item.treepot")));
+	Set<String> soilnames = new HashSet<>(GameFacts.list("tree.soil"));
+	List<Stock> soil = survey(ctx, withrole(ctx, Trees.SOIL), Storing.DEFCONTAINERS, soilnames::contains);
+	List<Areas.Area> seedareas = new ArrayList<>();
+	for(Areas.Area a : withrole(ctx, Areas.QSEEDS)) {
+	    for(String p : plants) {
+		if(a.puts(p) || a.takes(p) || a.puts(Inv.shortname(p)) || a.takes(Inv.shortname(p))) {
+		    seedareas.add(a);
+		    break;
+		}
+	    }
+	}
+	if(seedareas.isEmpty()) {
+	    notes.add("no Quality seeds area lists " + Inv.shortnames(plants) + " in Put or Take");
+	    return(0);
+	}
+	List<Stock> seeds = survey(ctx, seedareas, Storing.DEFCONTAINERS, plants::contains);
+	int persoil = GameFacts.i("num.pot.soil", 4);
+	double perwater = GameFacts.d("num.pot.water");
+	List<Long> barrels = new ArrayList<>();
+	double water = 0;
+	boolean well = false;
+	for(Areas.Area a : withrole(ctx, Trees.WATER)) {
+	    haven.Area wt = ctx.arrive(a);
+	    if(!ctx.gobs(BotContext.inarea(wt).and(BotContext.named(GameFacts.s("obj.well")))).isEmpty())
+		well = true;
+	    for(Gob b : ctx.gobs(BotContext.inarea(wt).and(BotContext.named(Barrels.BARRELS)))) {
+		if(!watery(b))
+		    continue;
+		double l = waterlitres(ctx, b);
+		if(l >= perwater) {
+		    barrels.add(b.id);
+		    water += Math.floor(l / perwater) * perwater;
+		}
+	    }
+	}
+	int bywater = (int)Math.floor(water / perwater);
+	if(well && (bywater == 0))
+	    notes.add("only a well has water: filling a pot at a well isn't built yet, put a barrel of water in the Tree water area");
+	int n = Math.min(Math.min(Math.min(spots, room), Math.min(total(pots), total(soil) / persoil)), Math.min(total(seeds), bywater));
+	ctx.log("Trees: %s needs %d pots; tables have room for %d, %d empty pots, soil for %d, %d seeds, water for %d -> %d",
+		z.name, spots, room, total(pots), total(soil) / persoil, total(seeds), bywater, n);
+	if(n < spots) {
+	    List<String> why = new ArrayList<>();
+	    if(room < spots) why.add("table room " + room);
+	    if(total(pots) < spots) why.add("empty pots " + total(pots));
+	    if(total(soil) / persoil < spots) why.add("soil for " + (total(soil) / persoil));
+	    if(total(seeds) < spots) why.add("seeds " + total(seeds));
+	    if(bywater < spots) why.add("water for " + bywater);
+	    notes.add((spots - n) + " spots wait: " + String.join(", ", why));
+	}
+	int done = 0;
+	for(int i = 0; i < n; i++) {
+	    ctx.check();
+	    String err = prepareone(ctx, pots, soil, seeds, barrels, tabs, persoil, perwater, plants);
+	    if(err != null) {
+		notes.add("stopped after " + done + " pots: " + err);
+		break;
+	    }
+	    done++;
+	}
+	storepots(ctx);
+	return(done);
+    }
+
+    /* One pot: out of storage, soil, water, seed, into a table. null when done, else why not. */
+    private String prepareone(BotContext ctx, List<Stock> pots, List<Stock> soil, List<Stock> seeds, List<Long> barrels,
+			      List<Table> tabs, int persoil, double perwater, Set<String> plants) {
+	String potname = GameFacts.s("item.treepot");
+	/* The pot. */
+	WItem pot = carriedpot(ctx, s -> s == Pots.State.EMPTY);
+	if(pot == null) {
+	    Stock ps = best(pots);
+	    if(ps == null)
+		return("no empty pot left");
+	    ctx.arrive(ps.area);
+	    Inventory inv = open(ctx, gob(ctx, ps.gob));
+	    if(inv == null)
+		return("the pot container didn't open");
+	    for(WItem w : ctx.items(inv)) {
+		if(potname.equals(BotContext.itemname(w)) && (Pots.state(w) == Pots.State.EMPTY)) {
+		    ctx.transfer(w);
+		    ctx.waitfor(() -> carriedpot(ctx, s -> s == Pots.State.EMPTY) != null, 3000);
+		    break;
+		}
+	    }
+	    ps.qs.remove(0);
+	    ctx.closewindow(inv);
+	    ctx.sleep(250);
+	    pot = carriedpot(ctx, s -> s == Pots.State.EMPTY);
+	    if(pot == null)
+		return("couldn't take an empty pot");
+	}
+	WItem fpot = pot;
+	/* Soil, the best first, wherever it is. */
+	Set<String> soilnames = new HashSet<>(GameFacts.list("tree.soil"));
+	while(Pots.soil(Pots.line(fpot.item)) < persoil) {
+	    ctx.check();
+	    Stock ss = best(soil);
+	    if(ss == null)
+		return("the soil ran out");
+	    ctx.arrive(ss.area);
+	    Inventory inv = open(ctx, gob(ctx, ss.gob));
+	    if(inv == null) {
+		ss.qs.clear();
+		continue;
+	    }
+	    while((Pots.soil(Pots.line(fpot.item)) < persoil) && !ss.qs.isEmpty()) {
+		/* Leave this container when another holds better soil. */
+		Stock b = best(soil);
+		if((b != ss) && (b != null) && (b.best() > ss.best()))
+		    break;
+		List<GItem> have = singles(ctx, inv, soilnames::contains);
+		if(have.isEmpty()) {
+		    ss.qs.clear();
+		    break;
+		}
+		int before = Pots.soil(Pots.line(fpot.item));
+		ss.qs.remove(0);
+		if(!useon(ctx, inv, have.get(0), fpot, () -> Pots.soil(Pots.line(fpot.item)) > before)) {
+		    ctx.closewindow(inv);
+		    return("the pot didn't take the soil");
+		}
+	    }
+	    ctx.closewindow(inv);
+	    ctx.sleep(250);
+	}
+	/* Water: the pot on the cursor, used on a barrel. */
+	/* Taking the pot to the cursor and back makes a new inventory item of it each time. */
+	WItem cur = fpot;
+	while(Pots.water(Pots.line(cur.item)) < perwater) {
+	    ctx.check();
+	    if(barrels.isEmpty())
+		return("no barrel has water left");
+	    Gob b = gob(ctx, barrels.get(0));
+	    if((b == null) || !watery(b)) {
+		barrels.remove(0);
+		continue;
+	    }
+	    if(!ctx.reach(b)) {
+		barrels.remove(0);
+		continue;
+	    }
+	    ctx.take(cur);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		return("couldn't pick the pot up");
+	    ctx.itemactgob(b, 0);
+	    boolean ok = ctx.waitfor(() -> {GItem h = held(ctx); return((h != null) && (Pots.water(Pots.line(h)) >= perwater));}, 8000);
+	    ctx.putback();
+	    ctx.sleep(300);
+	    if(!ok)
+		barrels.remove(0);
+	    cur = carriedpot(ctx, s -> s == Pots.State.FILLING);
+	    if(cur == null)
+		return("the pot was lost at the barrel");
+	}
+	return(seedandtable(ctx, cur, seeds, tabs, plants));
+    }
+
+    private String seedandtable(BotContext ctx, WItem pot, List<Stock> seeds, List<Table> tabs, Set<String> plants) {
+	/* The best seed. */
+	while(Pots.state(pot) != Pots.State.PLANTED) {
+	    ctx.check();
+	    Stock ss = best(seeds);
+	    if(ss == null)
+		return("the seeds ran out");
+	    ctx.arrive(ss.area);
+	    Inventory inv = open(ctx, gob(ctx, ss.gob));
+	    if(inv == null) {
+		ss.qs.clear();
+		continue;
+	    }
+	    List<GItem> have = singles(ctx, inv, plants::contains);
+	    if(have.isEmpty()) {
+		ss.qs.clear();
+		ctx.closewindow(inv);
+		continue;
+	    }
+	    ss.qs.remove(0);
+	    boolean ok = useon(ctx, inv, have.get(0), pot, () -> Pots.state(pot) == Pots.State.PLANTED);
+	    ctx.closewindow(inv);
+	    ctx.sleep(250);
+	    if(!ok)
+		return("the pot didn't take the seed");
+	}
+	/* Into a table with room. */
+	for(Table t : tabs) {
+	    if(t.free <= 0)
+		continue;
+	    ctx.arrive(t.area);
+	    Inventory inv = open(ctx, gob(ctx, t.gob));
+	    if(inv == null)
+		continue;
+	    if(ctx.fitcount(inv, POTSZ) > 0) {
+		ctx.transfer(pot);
+		if(ctx.waitfor(() -> pot.parent != ctx.maininv(), 3000)) {
+		    t.free--;
+		    ctx.closewindow(inv);
+		    ctx.sleep(250);
+		    return(null);
+		}
+	    }
+	    t.free = 0;
+	    ctx.closewindow(inv);
+	    ctx.sleep(250);
+	}
+	return("no herbalist table had room for the planted pot (it is still carried)");
     }
 }

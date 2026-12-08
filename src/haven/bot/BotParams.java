@@ -109,9 +109,9 @@ public class BotParams {
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
 	    text("wood", "Wood", "any", false, "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
-	bot("trees", "Tree farm", "Tree farming in the Tree farm areas. So far it only reports the planting grid: spots, empty ones, growing and fully grown trees, stumps.",
+	bot("trees", "Tree farm", "Tree farming in the Tree farm areas: plants sprouted pots from the herbalist tables into the empty spots, then fills new pots (4 soil, water, the best seed) and puts them in the tables. Harvesting and felling are not built yet.",
 	    area("area", "Tree farm area", Trees.FARM, false, "The Tree farm area. Empty: every area with the Tree farm role"),
-	    choice("do", "Job", "plan", "plan: report what stands on the grid", "plan"));
+	    choice("do", "Job", "all", "all: plant what has sprouted, then prepare new pots. plan: only report what stands on the grid", "all", "plant", "prepare", "plan"));
 	bot("footprint", "Map a footprint", "Measures the footprint of an object that shows no box: Shift+left-click it in a Hitbox measuring area and the character walks into it from every side. An object with a box (a chest) measures the character instead, which is needed once first.");
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),

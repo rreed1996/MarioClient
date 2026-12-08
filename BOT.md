@@ -96,7 +96,7 @@ Add `continue` to a step to go on if it fails.
 | `tidy` | `area=NAME dry=yes` |
 | `boards` | `count=N wood=any/NAME logs=AREA` |
 | `stone` | `count=N stone=any/NAME area=AREA` |
-| `trees` | `area=NAME do=plan` |
+| `trees` | `area=NAME do=all/plant/prepare/plan` |
 | `feed` | `threshold=LITRES water=yes/no` |
 | `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
 | `gamecheck` | `open=yes/no range=40 fix=no/yes` |
@@ -184,13 +184,22 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 
 ### trees
 
-Tree farming in areas with the Tree farm role. Planting, harvesting and felling are not built yet.
+Tree farming in areas with the Tree farm role. Harvesting and felling are not built yet.
 
 - Give an area the Tree farm role. In the Areas window, set its tree kind (for example `plane`) and two gaps.
 - A gap is the number of empty tiles between two trees: one for east-west, one for north-south (at least 1).
 - The edge tiles of the area always stay empty. An area one tile wide is planted along its length, without its two end tiles.
-- `trees` (or `trees do=plan`) reports the grid: how many spots, and which are empty, growing, fully grown or hold a stump.
-- Other roles for later steps: Tree pots, Tree soil, Tree water, Herbalist tables, Log recovery. Log recovery and Logs areas can be set to one wood.
+- `trees do=plan` reports the grid: how many spots, and which are empty, growing, fully grown or hold a stump.
+- `trees` (the same as `do=all`) plants, then prepares:
+  - Plant: sprouted pots of the area's kind are taken from the herbalist tables and planted on the empty spots, from the north-west. Empty pots go back to the Tree pots containers.
+  - Prepare: one pot per spot still empty and not already on its way in a table. Each pot gets 4 soil or mulch, 1 l of water and one seed, then goes into a table (4 pots to a table).
+  - It prepares only as many pots as there are spots, empty pots, table room, soil, seeds and water for, and says which of these held it back.
+  - Soil and seeds are used best quality first.
+  - A pot whose sapling has died is emptied and used again.
+- Pots sprout in about 80 minutes and die after about a day in the table, so run `trees` again in between.
+- What it needs: Tree pots (containers with the empty pots), Tree soil (containers with mulch), Tree water (a barrel of water), Herbalist tables, and a Quality seeds area that lists the seed in Put or Take.
+- It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
+- Log recovery and Logs areas can be set to one wood; they are for the felling step.
 
 ### stone
 
@@ -363,6 +372,8 @@ Under `~/.haven-bot/`:
 - `herdproducts.txt`: items the herd bot has learned to store as animal products
 - `herdnames.txt`: every name the herd bot has given (shared by Shared setup)
 - `herdstats.txt`, `herdbirths.txt`: every herd animal's last roster stats, and the birth log
+- `treekinds.txt`: which item plants which tree, learned from the pots
+- `treelog.txt`: every tree the tree farm planted, with when and its quality
 - `botlog.txt`: bot log
 
 ## Writing a bot
