@@ -64,7 +64,7 @@ public class ClearPath {
     }
 
     /* g's hitboxes in world coordinates; none for ground items, open gates and carried things. */
-    static List<Coord2d[]> hitboxes(Gob g) {
+    public static List<Coord2d[]> hitboxes(Gob g) {
 	List<Coord2d[]> ret = new ArrayList<>();
 	if(g.getattr(Following.class) != null)
 	    return(ret);

@@ -72,6 +72,7 @@ public class SelfTestBot extends Bot {
 	test("Tile addresses for the quality records", this::tileaddr);
 	test("Footprint fitted from stop distances", this::footprintfit);
 	test("Tree farm grid", this::treegrid);
+	test("Log stacking spots", this::logstack);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -759,6 +760,26 @@ public class SelfTestBot extends Bot {
 	if(s.isEmpty() || s.matches("\\d+"))
 	    throw(new Fail("season not named: \"" + s + "\""));
 	return(b + "season " + s);
+    }
+
+    /* A 5x3 tile Logs area and a 18.8 x 3.8 log: every spot clear of the ones before it, filled from the far side. */
+    private String logstack() {
+	double[] log = {-9.4, -1.9, 9.4, 1.9};
+	Coord2d ul = Coord2d.z, br = Coord2d.of(55, 33);
+	List<LogStack.Slot> s = LogStack.slots(log, ul, br, Coord2d.of(0, 1));
+	if(s.size() != 16)
+	    throw(new Fail(s.size() + " spots, wanted 16"));
+	List<Coord2d[]> laid = new ArrayList<>();
+	for(int i = 0; i < s.size(); i++) {
+	    if(LogStack.next(s, laid) != s.get(i))
+		throw(new Fail("spot " + i + " not next in order"));
+	    laid.add(s.get(i).poly);
+	}
+	if(LogStack.next(s, laid) != null)
+	    throw(new Fail("a spot left after all were filled"));
+	if(s.get(0).c.y > s.get(s.size() - 1).c.y)
+	    throw(new Fail("filled from the open side"));
+	return("16 logs in 5x3 tiles, far side first");
     }
 
     /* The planting grid: edge tiles empty, gaps counted as empty tiles between trees. */

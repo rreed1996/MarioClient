@@ -14,7 +14,7 @@ import java.util.function.*;
 public class TreeBot extends Bot {
     private static final Coord POTSZ = Coord.of(2, 2);
 
-    public void run(BotContext ctx, Map<String, String> args) {
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "");
 	String what = arg(args, "do", "all");
 	List<Areas.Area> farms = new ArrayList<>();
@@ -33,8 +33,8 @@ public class TreeBot extends Bot {
 	    if(farms.isEmpty())
 		throw(new IllegalStateException("No area with the Tree farm role. Open Bots > Areas and give an area that role."));
 	}
-	if(!Arrays.asList("all", "plan", "plant", "prepare").contains(what))
-	    throw(new IllegalStateException("trees do=" + what + ": use all, plan, plant or prepare"));
+	if(!Arrays.asList("all", "plan", "harvest", "plant", "prepare").contains(what))
+	    throw(new IllegalStateException("trees do=" + what + ": use all, plan, harvest, plant or prepare"));
 	for(Areas.Area z : farms) {
 	    ctx.check();
 	    if(what.equals("plan")) {
@@ -46,14 +46,18 @@ public class TreeBot extends Bot {
 		continue;
 	    }
 	    int planted = 0, prepared = 0;
+	    int[] hv = new int[4];
 	    List<String> notes = new ArrayList<>();
+	    if(what.equals("all") || what.equals("harvest"))
+		hv = harvest(ctx, z, notes);
 	    if(what.equals("all") || what.equals("plant"))
 		planted = plant(ctx, z, notes);
 	    if(what.equals("all") || what.equals("prepare"))
 		prepared = prepare(ctx, z, notes);
 	    if(prepared > 0)
 		notes.add("the pots sprout in about 80 minutes: run trees again then, and within a day or the saplings die");
-	    String s = String.format("Tree farm %s (%s): %d planted, %d pots prepared%s", z.name, Trees.farm(z).kind, planted, prepared,
+	    String s = String.format("Tree farm %s (%s): %d trees gathered from, %d felled, %d stumps removed, %d logs stacked, %d planted, %d pots prepared%s",
+				     z.name, Trees.farm(z).kind, hv[0], hv[1], hv[2], hv[3], planted, prepared,
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", notes)));
 	    ctx.log("%s", s);
 	    Notify.info("%s", s);
@@ -397,6 +401,237 @@ public class TreeBot extends Bot {
 	    synchronized(ctx.ui) {b.click();}
 	    ctx.sleep(200);
 	}
+    }
+
+    /* Harvest */
+
+    private static boolean winter(BotContext ctx) {
+	List<String> s = GameFacts.list("cal.seasons");
+	return(!s.isEmpty() && TileLog.season(ctx).equalsIgnoreCase(s.get(s.size() - 1)));
+    }
+
+    /* The areas logs of kind are collected from: the farm and the Log recovery areas for that wood or any. */
+    private static List<Areas.Area> logsources(BotContext ctx, Areas.Area z, String kind) {
+	List<Areas.Area> ret = new ArrayList<>(Collections.singletonList(z));
+	for(Areas.Area a : ctx.areas.all()) {
+	    String w = Trees.wood(a, Trees.RECOVERY);
+	    if((w != null) && (a != z) && (w.isEmpty() || Trees.iskind(kind, w)))
+		ret.add(a);
+	}
+	return(ret);
+    }
+
+    /* Stores what is carried from the trees: seeds to the Quality seeds, the rest like deposit. False if something couldn't be stored. */
+    private boolean storecarried(BotContext ctx, Set<String> names, Set<String> plants, List<String> notes) throws Exception {
+	names.removeIf(n -> Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) == 0);
+	if(names.isEmpty())
+	    return(true);
+	List<String> left = Felling.store(ctx, names, plants);
+	if(!left.isEmpty()) {
+	    notes.add("couldn't store " + String.join(", ", left) + " (give an area these in its Put list, or Overflow)");
+	    return(false);
+	}
+	return(true);
+    }
+
+    /*
+     * Gathers from every fully grown tree of the kind, fells the ones allowed (a seed taken from it,
+     * seeds of the kind in storage, room for its logs), removes stumps, picks up blocks and stacks
+     * the logs. Returns {trees gathered from, felled, stumps removed, logs stacked}.
+     */
+    private int[] harvest(BotContext ctx, Areas.Area z, List<String> notes) throws Exception {
+	int[] ret = new int[4];
+	Trees.Farm f = Trees.farm(z);
+	Set<String> plants = Trees.plants(f.kind);
+	boolean wint = winter(ctx);
+	Set<String> carriednames = new TreeSet<>();
+	haven.Area tiles = ctx.arrive(z);
+	Coord2d farmmid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
+	/* Stumps on the grid first: the spots are replanted. */
+	for(Spot s : grid(ctx, tiles, f)) {
+	    if((s.stump != null) && (s.tree == null)) {
+		ctx.note("Removing the stump at %s", s.tile);
+		if(Felling.destroy(ctx, s.stump))
+		    ret[2]++;
+	    }
+	}
+	tiles = ctx.arrive(z);
+	List<Spot> grown = new ArrayList<>();
+	for(Spot s : grid(ctx, tiles, f)) {
+	    if((s.tree != null) && Trees.iskind(BotContext.resname(s.tree), f.kind) && Trees.grown(s.tree))
+		grown.add(s);
+	}
+	/* Southernmost first: each falls south, onto ground already cleared. */
+	grown.sort((a, b) -> (b.tile.y != a.tile.y) ? Integer.compare(b.tile.y, a.tile.y) : Integer.compare(a.tile.x, b.tile.x));
+	Boolean seedsstored = null;
+	Integer logroom = null;
+	List<Areas.Area> logzs = Felling.logareas(ctx, f.kind);
+	List<String> nofell = new ArrayList<>();
+	for(Spot s : grown) {
+	    ctx.check();
+	    String treeres = BotContext.resname(s.tree);
+	    /* Room in the inventory for what the tree gives. */
+	    if(ctx.freeslots(ctx.maininv()) < 6) {
+		if(!storecarried(ctx, carriednames, plants, notes))
+		    break;
+		tiles = ctx.arrive(z);
+	    }
+	    Gob tree = ctx.ui.sess.glob.oc.getgob(s.tree.id);
+	    if(tree == null)
+		continue;
+	    if(!ctx.approach(tree, 1.5 * MCache.tilesz.x)) {
+		ctx.log("Trees: couldn't get to the tree at %s", s.tile);
+		continue;
+	    }
+	    Felling.Gathered g = Felling.gather(ctx, tree, plants);
+	    carriednames.addAll(g.got.keySet());
+	    if(g.full) {
+		if(!storecarried(ctx, carriednames, plants, notes))
+		    break;
+		tree = ctx.ui.sess.glob.oc.getgob(s.tree.id);
+		if(tree != null) {
+		    ctx.approach(tree, 1.5 * MCache.tilesz.x);
+		    Felling.Gathered g2 = Felling.gather(ctx, tree, plants);
+		    carriednames.addAll(g2.got.keySet());
+		    g.seeds += g2.seeds;
+		}
+	    }
+	    if(g.units() > 0)
+		ret[0]++;
+	    TreeLog.Rec rec = TreeLog.get(ctx, s.tile, f.kind);
+	    if(rec == null)
+		continue;
+	    if(rec.grown == 0)
+		rec.grown = System.currentTimeMillis();
+	    rec.seeds += g.seeds;
+	    if(rec.seeds == 0) {
+		if(TreeLog.noseed(rec, wint))
+		    Notify.alert("treenoseed-" + rec.grid + "-" + rec.tile, "Tree farm %s: the %s at tile %s has been fully grown for two weeks outside winter and has given no seed",
+				 z.name, f.kind, s.tile);
+		TreeLog.put(rec);
+		continue;
+	    }
+	    /* Felling: only with a seed of the kind in storage and room for the logs. */
+	    if(seedsstored == null) {
+		storecarried(ctx, carriednames, plants, notes);
+		List<Areas.Area> qz = new ArrayList<>();
+		for(Areas.Area a : withrole(ctx, Areas.QSEEDS)) {
+		    for(String p : plants) {
+			if(a.puts(p) || a.takes(p) || a.puts(Inv.shortname(p)) || a.takes(Inv.shortname(p))) {
+			    qz.add(a);
+			    break;
+			}
+		    }
+		}
+		seedsstored = total(survey(ctx, qz, Storing.DEFCONTAINERS, plants::contains)) > 0;
+		if(!seedsstored)
+		    nofell.add("no seed of the kind in the Quality seeds storage");
+	    }
+	    String logres = GameFacts.s("dir.logs") + Trees.treeof(treeres) + GameFacts.s("item.logend");
+	    if(seedsstored && (logroom == null)) {
+		double[] fp = Felling.footprint(logres);
+		if(fp == null) {
+		    logroom = 0;
+		    nofell.add(Inv.shortname(logres) + " has no measured footprint (map one with the footprint job)");
+		} else if(logzs.isEmpty()) {
+		    logroom = 0;
+		    nofell.add("no Logs area takes " + f.kind + " logs");
+		} else {
+		    logroom = Felling.room(ctx, logzs, fp, farmmid);
+		    if(logroom == 0)
+			nofell.add("the Logs areas are full");
+		}
+	    }
+	    if(!seedsstored || (logroom == null) || (logroom <= 0)) {
+		TreeLog.put(rec);
+		continue;
+	    }
+	    /* Fell it from the tile north of it, so it falls south. */
+	    if(!storecarried(ctx, carriednames, plants, notes))
+		break;
+	    tree = ctx.ui.sess.glob.oc.getgob(s.tree.id);
+	    if(tree == null)
+		continue;
+	    Coord2d from = BotContext.tilecenter(s.tile.add(0, -1));
+	    ctx.note("Felling the %s at %s", Inv.shortname(treeres), s.tile);
+	    if(!Felling.chop(ctx, tree, from)) {
+		notes.add("the tree at " + s.tile + " didn't fall (an axe on the belt?)");
+		TreeLog.put(rec);
+		continue;
+	    }
+	    ret[1]++;
+	    TreeLog.felled(ctx, s.tile);
+	    ctx.sleep(1500);
+	    tiles = ctx.arrive(z);
+	    for(Gob st : ctx.gobs(g2 -> Trees.isstump(BotContext.resname(g2)) && BotContext.tileof(g2.rc).equals(s.tile))) {
+		if(Felling.destroy(ctx, st))
+		    ret[2]++;
+		break;
+	    }
+	    int stacked = stacklogs(ctx, z, f.kind, logzs, farmmid, notes);
+	    ret[3] += stacked;
+	    logroom -= stacked;
+	    blocks(ctx, z, f.kind, carriednames, plants, notes);
+	}
+	if(!nofell.isEmpty())
+	    notes.add("not felling: " + String.join("; ", new LinkedHashSet<>(nofell)));
+	/* Blocks and logs left from earlier runs, and what is still carried. */
+	blocks(ctx, z, f.kind, carriednames, plants, notes);
+	ret[3] += stacklogs(ctx, z, f.kind, logzs, farmmid, notes);
+	storecarried(ctx, carriednames, plants, notes);
+	return(ret);
+    }
+
+    /* Picks up the blocks of the kind in the farm and its Log recovery areas, and stores them. */
+    private void blocks(BotContext ctx, Areas.Area z, String kind, Set<String> carriednames, Set<String> plants, List<String> notes) throws Exception {
+	for(Areas.Area a : logsources(ctx, z, kind)) {
+	    while(true) {
+		haven.Area tiles = ctx.arrive(a);
+		int n = Felling.pickblocks(ctx, tiles, w -> Trees.iskind(w, kind));
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    String nm = BotContext.itemname(w);
+		    if(Felling.blockwood(nm) != null)
+			carriednames.add(nm);
+		}
+		if(n == 0)
+		    break;
+		if(!storecarried(ctx, carriednames, plants, notes))
+		    return;
+	    }
+	}
+    }
+
+    /* Stacks the logs of the kind lying in the farm and its Log recovery areas. Returns how many. */
+    private int stacklogs(BotContext ctx, Areas.Area z, String kind, List<Areas.Area> logzs, Coord2d from, List<String> notes) {
+	int n = 0;
+	if(logzs.isEmpty())
+	    return(0);
+	Set<Long> failed = new HashSet<>();
+	for(Areas.Area a : logsources(ctx, z, kind)) {
+	    while(true) {
+		ctx.check();
+		haven.Area tiles = ctx.arrive(a);
+		List<Gob> logs = ctx.gobs(BotContext.inarea(tiles).and(g -> {
+			String r = BotContext.resname(g);
+			return(Trees.islog(r) && Trees.iskind(r, kind) && !failed.contains(g.id) && !BotContext.carried(g));
+		    }));
+		Gob l = ctx.nearest(logs);
+		if(l == null)
+		    break;
+		if(Felling.footprint(BotContext.resname(l)) == null) {
+		    notes.add(Inv.shortname(BotContext.resname(l)) + " has no measured footprint: logs left where they are");
+		    return(n);
+		}
+		if(Felling.stack(ctx, l, logzs, from)) {
+		    n++;
+		} else {
+		    failed.add(l.id);
+		    notes.add("a log couldn't be stacked (no room in the Logs areas?)");
+		    return(n);
+		}
+	    }
+	}
+	return(n);
     }
 
     /* Sprouted pots of the farm's kind, from the tables into its empty spots. Returns how many were planted. */

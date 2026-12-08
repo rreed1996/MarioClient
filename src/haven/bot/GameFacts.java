@@ -86,6 +86,13 @@ public class GameFacts {
 	f("menu.emptypot", Kind.MENU, "Empty", null, null, "Right-clicking a pot with anything in it");
 	f("btn.okay", Kind.BUTTON, "Okay!", null, null, "The button on the game's pop-up windows (experience gained)");
 	f("tree.seen", Kind.INFO, "seed:Plane:gfx/invobjs/seed-planetree,tree:Plane:planetree", null, null, "Planting items and tree names seen in game, before the client has learned its own (seed:POT NAME:ITEM, tree:POT NAME:TREE)");
+	f("menu.chop", Kind.MENU, "Chop", null, null, "Right-clicking a tree or bush: fells it (always the last option taken)");
+	f("act.destroy", Kind.ACTION, "destroy", null, null, "The Destroy action, then a click on the stump");
+	f("act.carry", Kind.ACTION, "carry", null, null, "The Carry action, then a click on a log");
+	f("item.axe", Kind.OBJECT, "axe", null, null, "Part of an axe's name (not a pickaxe), in the belt to chop");
+	f("item.shovel", Kind.OBJECT, "shovel", null, null, "Part of a shovel's name, put on to remove stumps");
+	f("item.block", Kind.OBJECT, "wblock-", null, null, "Wood blocks: gfx/terobjs/items/wblock-WOOD on the ground, gfx/invobjs/wblock-WOOD carried");
+	f("msg.tired", Kind.INFO, "too tired", null, null, "Part of the game's message when stamina runs out (chop, chip stones)");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
 	/* Folders: every object of a kind starts with these. */
 	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");
