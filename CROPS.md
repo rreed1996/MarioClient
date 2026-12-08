@@ -17,7 +17,7 @@ Everything is set up in the **Areas** window (Bots > Areas).
 4. **Extra stock (optional):** an area with role **Storage** (kind in its gear, e.g. Barrels) and the item under Put. What a seed area doesn't keep goes there first, then to swill, then to the Dumping zone.
 
 ### A bulk field
-1. Plow the field and draw an area over it. Role **Crop**; in its gear type the crop, e.g. `Barley`.
+1. Plow the field and draw an area over it. Role **Crop**; in its gear pick the crop from the **Crop** list, e.g. Barley.
 2. Draw a seed area next to it with one or two chests in it. Role **Normal bulk seeds/produce**. Put and Take: the seeds (or the produce for onions, garlic, beetroot).
    - Room: 1800 barley seeds is about 36 stacks, so one large chest.
    - Leave the keep amount empty. The field sets it.
@@ -29,7 +29,7 @@ Everything is set up in the **Areas** window (Bots > Areas).
    - A keep amount typed on the Put item wins over the counted one.
 
 ### A quality field
-1. Lay out 1x1 plowed tiles separated by paving (see "Raising quality" below). Draw one area over them, role **Crop**, crop name in its gear.
+1. Lay out 1x1 plowed tiles separated by paving (see "Raising quality" below). Draw one area over them, role **Crop**, the crop picked in its gear.
 2. Draw a Quality seeds area with chests. Role **Quality seeds**. Put and Take: the seeds or produce.
    - In its gear, **Fill %:** how full Manage inventory keeps the chests. Empty means half full.
 3. In the field's gear, **Seeds from:** pick the Quality seeds area. Several quality fields of one plant can each have their own.

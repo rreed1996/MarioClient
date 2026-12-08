@@ -494,12 +494,21 @@ public class AreaWindow extends Window {
 		    cropdone = true;
 		    y = head(p, (hasrole(a, "crop") && hasrole(a, "seed")) ? "Crop and Seed" : pretty(r), y);
 		    p.add(new Label("Crop:"), 0, y + UI.scale(3));
-		    p.add(new TextEntry(cw - LX, croptype(a)) {
-			    protected void changed() {
-				super.changed();
-				setcroptype(a, text().trim());
-			    }
-			}, LX, y).settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
+		    /* A drop-down of the crops the bots know. */
+		    final String UNSET = "(not set)";
+		    Crops.Crop cc = Crops.find(croptype(a));
+		    String cur = (cc != null) ? cc.title : croptype(a).isEmpty() ? UNSET : croptype(a);
+		    Button cb = p.add(new Button(cw - LX, cur, (Runnable)null), LX, y - UI.scale(2));
+		    cb.action(() -> {
+			    List<String> names = new ArrayList<>(Collections.singletonList(UNSET));
+			    for(Crops.Crop c : Crops.all)
+				names.add(c.title);
+			    menuunder(this, cb, cb.sz.x, names, null, n -> {
+				    setcroptype(a, n.equals(UNSET) ? "" : n);
+				    cb.change(n);
+				});
+			});
+		    cb.settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
 		    y += UI.scale(30);
 		    if(hasrole(a, "crop"))
 			y = seedsfrom(p, cw, y);
