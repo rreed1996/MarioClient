@@ -42,6 +42,7 @@ public class BotManager {
 	registry.put("gamecheck", GameCheckBot::new);
 	registry.put("selftest", SelfTestBot::new);
 	registry.put("footprint", FootprintBot::new);
+	registry.put("trees", TreeBot::new);
 	registry.put("scenario", ScenarioBot::new);
 	if(!Unfinished.on())
 	    registry.keySet().removeAll(Unfinished.BOTS);

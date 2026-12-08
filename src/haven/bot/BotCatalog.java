@@ -69,6 +69,8 @@ public class BotCatalog {
 		      "bot-manage", "manage", null, false),
 	    new Entry("tidy", "storage", "Tidy storage", "Checks the nearest Storage area's containers for items that don't belong there (not on its Put list, or outside its quality range) and takes them where they belong: their own area, swill, the Overflow areas, and else the Dumping zone. Barrels and stockpiles holding the wrong thing are only reported. Right-click for its settings or a dry run.",
 		      "bot-tidy", "tidy", null, false),
+	    new Entry("trees", "farming", "Tree farm", "Tree farming in the areas with the Tree farm role (set the tree kind and the gaps on the area). So far it reports the planting grid: how many spots, which are empty, growing or fully grown, and stumps. Right-click for its settings.",
+		      "bot-trees", "trees", null, false),
 	    new Entry("boards", "storage", "Saw boards", "Saws a number of boards from the logs in a Logs area (any wood, or one kind) and stores them where boards go. Puts on a saw first if none is worn. Each trip saws what fits in the inventory, one less, then stores them. Right-click for its settings.",
 		      "bot-boards", "boards count=N", null, false),
 	    new Entry("stone", "storage", "Dig stone", "Digs a number of stones in a Stone digging area (any stone, or one kind; it learns which tile gives which) and stores them where stone goes. Needs a pickaxe in the belt or hands (one in the inventory is moved to the belt). Stops at 5 free squares to store. Right-click for its settings.",

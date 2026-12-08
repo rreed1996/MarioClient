@@ -71,6 +71,7 @@ public class SelfTestBot extends Bot {
 	test("Fixed objects for the new approach", this::fixedkinds);
 	test("Tile addresses for the quality records", this::tileaddr);
 	test("Footprint fitted from stop distances", this::footprintfit);
+	test("Tree farm grid", this::treegrid);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -758,6 +759,26 @@ public class SelfTestBot extends Bot {
 	if(s.isEmpty() || s.matches("\\d+"))
 	    throw(new Fail("season not named: \"" + s + "\""));
 	return(b + "season " + s);
+    }
+
+    /* The planting grid: edge tiles empty, gaps counted as empty tiles between trees. */
+    private String treegrid() {
+	int[][] cases = {{10, 10, 2, 2, 9}, {10, 10, 3, 3, 4}, {20, 30, 1, 7, 36}, {1, 10, 1, 1, 4}, {10, 1, 0, 1, 8}};
+	for(int[] c : cases) {
+	    haven.Area a = haven.Area.sized(Coord.of(5, 5), Coord.of(c[0], c[1]));
+	    List<Coord> s = Trees.spots(a, c[2], c[3]);
+	    if(s.size() != c[4])
+		throw(new Fail(c[0] + "x" + c[1] + " gaps " + c[2] + "," + c[3] + ": " + s.size() + " spots, wanted " + c[4]));
+	    for(Coord t : s) {
+		boolean xedge = (c[0] > 1) && ((t.x == a.ul.x) || (t.x == a.br.x - 1));
+		boolean yedge = (c[1] > 1) && ((t.y == a.ul.y) || (t.y == a.br.y - 1));
+		if(xedge || yedge)
+		    throw(new Fail("a spot on the edge of a " + c[0] + "x" + c[1] + " area"));
+	    }
+	}
+	if(!Trees.iskind("gfx/terobjs/trees/planetreelog", "Plane") || Trees.iskind("gfx/terobjs/trees/poplarlog", "plane") || !Trees.iskind("gfx/terobjs/trees/juniper", ""))
+	    throw(new Fail("tree kinds not matched by name"));
+	return(cases.length + " grids and the kind names");
     }
 
     /* A 20 x 5 box, the stop distances a 2-wide character would see, and the box fitted back from them. */

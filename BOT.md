@@ -96,6 +96,7 @@ Add `continue` to a step to go on if it fails.
 | `tidy` | `area=NAME dry=yes` |
 | `boards` | `count=N wood=any/NAME logs=AREA` |
 | `stone` | `count=N stone=any/NAME area=AREA` |
+| `trees` | `area=NAME do=plan` |
 | `feed` | `threshold=LITRES water=yes/no` |
 | `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
 | `gamecheck` | `open=yes/no range=40 fix=no/yes` |
@@ -180,6 +181,16 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 - In an order run it never saws more than the board storage takes: per Storage area listing boards, the free space in its piles plus new piles up to its most stockpiles and only as many as fit on its free ground, and no more than its Limit (whichever is less), one less for lag. The piles are read at the start and after each storing; when full it stops ("the board storage is full") and the order waits for the next window. Areas without either setting don't cap it.
 - Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("logs left in LogArea: 6 (4 pine, 2 larch)").
 - Order runs report what they have stored after each storing trip: the Orders tab and `!orders` show "35 (+14 this run)" while it runs.
+
+### trees
+
+Tree farming in areas with the Tree farm role. Planting, harvesting and felling are not built yet.
+
+- Give an area the Tree farm role. In the Areas window, set its tree kind (for example `plane`) and two gaps.
+- A gap is the number of empty tiles between two trees: one for east-west, one for north-south (at least 1).
+- The edge tiles of the area always stay empty. An area one tile wide is planted along its length, without its two end tiles.
+- `trees` (or `trees do=plan`) reports the grid: how many spots, and which are empty, growing, fully grown or hold a stump.
+- Other roles for later steps: Tree pots, Tree soil, Tree water, Herbalist tables, Log recovery. Log recovery and Logs areas can be set to one wood.
 
 ### stone
 

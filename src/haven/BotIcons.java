@@ -15,7 +15,7 @@ public class BotIcons {
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
 	"bot-pig", "bot-pigadd", "bot-pigcull",
 	"bot-horse", "bot-horseadd", "bot-horsecull",
-	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-footprint",
+	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-footprint", "bot-trees",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
 
@@ -69,6 +69,7 @@ public class BotIcons {
 	case "bot-calibrate": gauge(g); return(true);
 	case "bot-gamecheck": checklist(g); return(true);
 	case "bot-footprint": footprint(g); return(true);
+	case "bot-trees":     trees(g); return(true);
 	case "bot-areas":     areas(g); return(true);
 	case "bot-log":       scroll(g); return(true);
 	case "bot-cookbook":  book(g); return(true);
@@ -88,6 +89,14 @@ public class BotIcons {
 	    g.setColor(dk);
 	    g.draw(e);
 	}
+    }
+
+    /* A round tree on a trunk. */
+    private static void trees(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(14, 18, 4, 10), WOOD);
+	shape(g, new Ellipse2D.Double(6, 3, 20, 18), GREEN);
+	g.setColor(WOODDK);
+	g.draw(new Line2D.Double(9, 28, 23, 28));
     }
 
     /* A measured box: a log's outline with a size arrow along it. */

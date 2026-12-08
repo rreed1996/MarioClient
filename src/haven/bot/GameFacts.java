@@ -67,6 +67,11 @@ public class GameFacts {
 	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (in the belt or hands to dig)");
 	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");
 	f("menu.makeboards", Kind.MENU, "Make boards", null, null, "Right-clicking a log");
+	f("dir.trees", Kind.FOLDER, "gfx/terobjs/trees/", "gfx/terobjs/trees/planetree", null, "Trees, their stumps and logs");
+	f("dir.bushes", Kind.FOLDER, "gfx/terobjs/bushes/", "gfx/terobjs/bushes/blackthorn", null, "Bushes");
+	f("dir.boulders", Kind.FOLDER, "gfx/terobjs/bumlings/", "gfx/terobjs/bumlings/limestone2", null, "Boulders (the number on the end shrinks as one is chipped)");
+	f("item.stumpend", Kind.OBJECT, "stump", "gfx/terobjs/trees/planetreestump", null, "How a stump's name ends (planetreestump)");
+	f("tree.grownsize", Kind.MARKER, "100", null, null, "A tree's size byte (second state byte) when fully grown; a grown tree usually has none, 10 is just planted");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
 	/* Folders: every object of a kind starts with these. */
 	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");

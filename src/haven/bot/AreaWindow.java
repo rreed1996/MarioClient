@@ -12,7 +12,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "hitbox", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
@@ -42,6 +42,13 @@ public class AreaWindow extends Window {
 	"Cattle pen: the cattle the herd bot looks after (memorizing, milking, culling); give it Low traffic too so other walks go around",
 	"Pig pen: the pigs the herd bot looks after (memorizing, culling); give it Low traffic too so other walks go around",
 	"Horse pen: the horses the herd bot looks after (memorizing, culling); give it Low traffic too so other walks go around",
+	"Hitbox measuring: a clear area of about 10x10 tiles with one object in its middle; the footprint job walks into the object from every side to measure it",
+	"Tree farm: trees are planted here on a grid, one kind of tree; set the kind and the gaps (empty tiles between trees) on the area. The edge tiles stay empty",
+	"Tree pots: containers holding the empty treeplanter's pots",
+	"Tree soil: containers of soil or mulch for the pots (4 each), best quality first. With the Compost role too, mulch is taken from its compost bins",
+	"Tree water: water for the pots (1 l each): barrels first, then a well",
+	"Herbalist tables: where filled pots sprout, 4 pots to a table",
+	"Log recovery: ground where felled trees land outside the Tree farm; logs and blocks of its wood (or any) are collected here too",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -275,6 +282,53 @@ public class AreaWindow extends Window {
 	    mb.action(() -> menu(mb.c.add(UI.scale(40), UI.scale(24)), UI.scale(130), kinds, tips,
 				 k -> setmilkkind(a, k.equals("Any kind") ? "" : k)));
 	    mb.settip("Which milk this Milk source holds; the herd bot pours each kind only where it belongs");
+	} else if(hasrole(a, Trees.FARM)) {
+	    /* A Tree farm: its kind of tree and the empty tiles between trees each way. */
+	    Trees.Farm f = Trees.farm(a);
+	    p.add(new Label("Tree:"), fx, y + UI.scale(3));
+	    int kw = RW - fx - UI.scale(34) - (UI.scale(30) * 2);
+	    TextEntry[] te = new TextEntry[3];
+	    Runnable save = () -> {
+		int ew = 1, ns = 1;
+		try {
+		    ew = Integer.parseInt(te[1].text().trim());
+		} catch(NumberFormatException e) {
+		}
+		try {
+		    ns = Integer.parseInt(te[2].text().trim());
+		} catch(NumberFormatException e) {
+		}
+		Trees.Farm nf = new Trees.Farm(te[0].text().trim().replace(',', ' ').replace(':', ' '), ew, ns);
+		List<String> nsp = Trees.withdetail(a.specs, Trees.FARM, nf.detail());
+		a.specs.clear();
+		a.specs.addAll(nsp);
+		touch();
+	    };
+	    te[0] = p.add(new TextEntry(kw, f.kind) {
+		    protected void changed() {super.changed(); save.run();}
+		}, fx + UI.scale(32), y);
+	    te[0].settip("The kind of tree or bush grown here, e.g. plane");
+	    te[1] = p.add(new TextEntry(UI.scale(26), Integer.toString(f.ew)) {
+		    protected void changed() {super.changed(); save.run();}
+		}, fx + UI.scale(34) + kw, y);
+	    te[1].settip("Gap east-west: empty tiles between two trees in a row (0 or more)");
+	    te[2] = p.add(new TextEntry(UI.scale(26), Integer.toString(f.ns)) {
+		    protected void changed() {super.changed(); save.run();}
+		}, fx + UI.scale(64) + kw, y);
+	    te[2].settip("Gap north-south: empty tiles between two rows (1 or more; trees are felled from the tile north of them)");
+	} else if(woodrole(a) != null) {
+	    /* Log recovery and Logs areas: one wood, or any. */
+	    String role = woodrole(a);
+	    p.add(new Label("Wood:"), fx, y + UI.scale(3));
+	    p.add(new TextEntry(RW - fx - UI.scale(52), Trees.wood(a, role)) {
+		    protected void changed() {
+			super.changed();
+			List<String> nsp = Trees.withdetail(a.specs, role, text().trim().replace(',', ' ').replace(':', ' '));
+			a.specs.clear();
+			a.specs.addAll(nsp);
+			touch();
+		    }
+		}, fx + UI.scale(50), y).settip("Which wood's logs this area is for, e.g. plane. Empty: any");
 	} else {
 	    p.add(new Label("Crop:"), fx, y + UI.scale(3));
 	    p.add(new TextEntry(RW - fx - UI.scale(52), croptype(a)) {
@@ -327,6 +381,13 @@ public class AreaWindow extends Window {
     static String rolename(String spec) {
 	int c = spec.indexOf(':');
 	return(((c < 0) ? spec : spec.substring(0, c)).toLowerCase());
+    }
+
+    /* The role on a whose detail is a wood (Log recovery, Logs), or null. */
+    static String woodrole(Areas.Area a) {
+	for(String r : Trees.WOODROLES)
+	    if(hasrole(a, r)) return(r);
+	return(null);
     }
 
     static String croptype(Areas.Area a) {
@@ -395,7 +456,7 @@ public class AreaWindow extends Window {
 	if(!hasrole(a, role)) {
 	    a.specs.add(spec(role, croptype(a)));
 	    areas.save();
-	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK))
+	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role))
 		rebuild();	/* show its Storage or Milk kind button */
 	}
     }
@@ -431,6 +492,18 @@ public class AreaWindow extends Window {
 	    return("Stockpile testing");
 	if(s.equals("conttest"))
 	    return("Container testing");
+	if(s.equals("treefarm"))
+	    return("Tree farm");
+	if(s.equals("treepots"))
+	    return("Tree pots");
+	if(s.equals("treesoil"))
+	    return("Tree soil");
+	if(s.equals("treewater"))
+	    return("Tree water");
+	if(s.equals("htable"))
+	    return("Herbalist tables");
+	if(s.equals("logrecovery"))
+	    return("Log recovery");
 	if(s.equals("hitbox"))
 	    return("Hitbox measuring");
 	if(s.equals("stonedig"))
