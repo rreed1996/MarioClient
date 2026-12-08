@@ -77,9 +77,8 @@ public class SchedDialog extends JDialog {
 
 	load(s);
 	showwhen();
-	pack();
-	setSize(Math.max(getWidth(), 760), Math.min(Math.max(getHeight(), 420), 720));
 	setLocationRelativeTo(owner);
+	Sizes.fit(this, 760, 420);
     }
 
     private static void row(JPanel p, GridBagConstraints c, int y, String label, JComponent comp) {

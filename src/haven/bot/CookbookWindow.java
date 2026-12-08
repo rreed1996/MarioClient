@@ -330,7 +330,7 @@ public class CookbookWindow extends Window {
 	    return;
 	}
 	Cookbook.reload();
-	open = from.ui.root.add(new CookbookWindow(), Utils.getprefc("wndc-cookbook", UI.scale(120, 100)));
+	open = Fit.fit(from.ui.root.add(new CookbookWindow(), Utils.getprefc("wndc-cookbook", UI.scale(120, 100))));
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {

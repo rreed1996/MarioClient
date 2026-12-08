@@ -19,10 +19,11 @@ public class BotWindow extends Window {
 
     private final BotManager mgr;
     private final Label status, activity, zonelbl, placelbl, routelbl;
-    private Button clearrt, showrt, apptest;
+    private Button clearrt;
+    private CheckBox showrt, apptest;
     private long clearask = 0;
     private final TextEntry job, name, sched;
-    private final Button rec;
+    private final CheckBox rec;
     private Widget schedrows;
     private final Coord schedc;
     private String schedsig = null;
@@ -90,9 +91,14 @@ public class BotWindow extends Window {
 	placelbl = add(new Label(""), 0, y);
 	y += UI.scale(22);
 
-	rec = add(new Button(UI.scale(160), "Record routes: off", () -> {
-		    if(mgr.recorder.running()) mgr.recorder.stop(); else mgr.recorder.start();
-	    }), 0, y);
+	rec = add(new CheckBox("Record routes") {
+		public void set(boolean on) {
+		    if(on != mgr.recorder.running()) {
+			if(on) mgr.recorder.start(); else mgr.recorder.stop();
+		    }
+		    a = mgr.recorder.running();
+		}
+	    }, 0, y + UI.scale(4));
 	routelbl = add(new Label(""), UI.scale(170), y + UI.scale(4));
 	y += UI.scale(30);
 	/* Two clicks within a few seconds: every recorded route and place is gone for all characters. */
@@ -111,15 +117,21 @@ public class BotWindow extends Window {
 		    mgr.log(String.format("Routes cleared (%d waypoints and the saved places); record them again with Record routes", n));
 		    clearrt.change("Clear routes");
 	    }), 0, y);
-	showrt = add(new Button(UI.scale(160), RouteView.on ? "Show routes: ON" : "Show routes: off", () -> {
-		    RouteView.seton(!RouteView.on);
-		    showrt.change(RouteView.on ? "Show routes: ON" : "Show routes: off");
-	    }), UI.scale(170), y);
+	showrt = add(new CheckBox("Show routes") {
+		{a = RouteView.on;}
+		public void set(boolean on) {
+		    RouteView.seton(on);
+		    a = RouteView.on;
+		}
+	    }, UI.scale(170), y + UI.scale(4));
 	y += UI.scale(30);
-	apptest = add(new Button(UI.scale(160), ApproachTest.on ? "Approach test: ON" : "Approach test: off", () -> {
-		    ApproachTest.seton(!ApproachTest.on);
-		    apptest.change(ApproachTest.on ? "Approach test: ON" : "Approach test: off");
-	    }), 0, y);
+	apptest = add(new CheckBox("Approach test") {
+		{a = ApproachTest.on;}
+		public void set(boolean on) {
+		    ApproachTest.seton(on);
+		    a = ApproachTest.on;
+		}
+	    }, 0, y + UI.scale(4));
 	apptest.settip("While on, Shift+right-click an animal: the character reaches it the way the herd bots do and Inspects it");
 	y += UI.scale(30);
 
@@ -187,7 +199,7 @@ public class BotWindow extends Window {
 	zonelbl.settext(trunc("Areas: " + ((zb.length() == 0) ? "none" : zb), 55));
 	List<String> pl = mgr.graph.names();
 	placelbl.settext(trunc("Places: " + (pl.isEmpty() ? "none" : String.join(", ", pl)), 55));
-	rec.change(mgr.recorder.running() ? "Record routes: ON" : "Record routes: off");
+	rec.a = mgr.recorder.running();
 	if((clearask > 0) && (System.currentTimeMillis() - clearask > 5000)) {
 	    clearask = 0;
 	    clearrt.change("Clear routes");

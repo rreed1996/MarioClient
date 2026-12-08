@@ -92,15 +92,24 @@ public class BotForm extends JPanel {
 	return((i < 0) ? null : bots.get(i));
     }
 
-    /* Area names, the ones with role first. */
+    /* Area names: only the areas with role, every area when it has none. */
     private String[] areanames(String role) {
-	List<String> a = new ArrayList<>(), b = new ArrayList<>();
-	for(Areas.Area ar : areas)
-	    (((role != null) && ar.has(role, null)) ? a : b).add(ar.name);
+	List<String> a = new ArrayList<>();
+	for(Areas.Area ar : areas) {
+	    if((role == null) || ar.has(role, null))
+		a.add(ar.name);
+	}
 	a.sort(String.CASE_INSENSITIVE_ORDER);
-	b.sort(String.CASE_INSENSITIVE_ORDER);
-	a.addAll(b);
 	return(a.toArray(new String[0]));
+    }
+
+    /* "No area has the Sheep pen role ...", or null when one has. */
+    private String norole(String role) {
+	if((role == null) || (areanames(role).length > 0))
+	    return(null);
+	int c = role.indexOf(':');
+	String r = ((c < 0) ? role : role.substring(0, c)).toLowerCase();
+	return("No area has the " + Areas.pretty(r) + " role: give one that role in the game (Bots > Areas) or in the Areas tab.");
     }
 
     private static void ondoc(JTextField tf, Runnable r) {
@@ -174,7 +183,9 @@ public class BotForm extends JPanel {
 		ctl.setToolTipText(p.desc);
 		c.gridx = 0; c.gridy = y; form.add(l, c);
 		c.gridx = 1; form.add(ctl, c);
-		c.gridx = 2; form.add(new JLabel("<html><font color=gray>" + p.desc + "</font></html>"), c);
+		/* Wrapped, so a long description doesn't push the form past the screen. */
+		String warn = (p.kind == BotParams.Kind.AREA) ? norole(p.role) : null;
+		c.gridx = 2; form.add(new JLabel("<html><body style='width:260px'>" + ((warn != null) ? ("<font color=#e07060>" + warn + "</font>") : ("<font color=gray>" + p.desc + "</font>")) + "</body></html>"), c);
 		y++;
 		getters.put(p.name, get);
 	    }
@@ -185,8 +196,11 @@ public class BotForm extends JPanel {
 	updjob();
 	form.revalidate();
 	form.repaint();
+	/* A bot with more settings: the window grows to show them all, within the screen. */
 	Window w = SwingUtilities.getWindowAncestor(this);
-	if(w != null)
+	if((w != null) && w.isShowing() && !(w instanceof Frame))
+	    Sizes.grow(w);
+	else if(w != null)
 	    w.validate();
     }
 

@@ -16,7 +16,7 @@ public class BotRunWnd extends Window {
     public static void open(GameUI gui, BotManager mgr, BotCatalog.Entry e) {
 	if((cur != null) && (cur.parent != null))
 	    cur.reqdestroy();
-	cur = gui.add(new BotRunWnd(mgr, e), Utils.getprefc("wndc-botrun", UI.scale(300, 200)));
+	cur = haven.bot.Fit.fit(gui.add(new BotRunWnd(mgr, e), Utils.getprefc("wndc-botrun", UI.scale(300, 200))));
 	cur.raise();
     }
 
@@ -84,14 +84,16 @@ public class BotRunWnd extends Window {
 		    public void set(boolean on) {a = on; BotRunWnd.this.set(p.name, on ? "yes" : "no");}
 		});
 	case CHOICE: {
-	    Button bt = new Button(Math.min(w, UI.scale(160)), v.isEmpty() ? p.choices[0] : v, false);
-	    bt.action(() -> {
-		    List<String> cs = Arrays.asList(p.choices);
-		    String nv = cs.get(Utils.floormod(cs.indexOf(vals.getOrDefault(p.name, p.choices[0])) + 1, cs.size()));
-		    bt.change(nv);
-		    set(p.name, nv);
-		});
-	    bt.settip(p.desc + " (click to change)");
+	    /* A drop-down list, like the areas. */
+	    /* An empty choice is shown as "(not set)": the bot works it out (e.g. the crop from the area). */
+	    final String UNSET = "(not set)";
+	    String v0 = v.isEmpty() ? p.choices[0] : v;
+	    Button bt = new Button(Math.min(w, UI.scale(220)), v0.isEmpty() ? UNSET : v0, false);
+	    List<String> shown = new ArrayList<>();
+	    for(String c : p.choices)
+		shown.add(c.isEmpty() ? UNSET : c);
+	    bt.action(() -> list(bt, shown, n -> {bt.change(n); set(p.name, n.equals(UNSET) ? "" : n);}));
+	    bt.settip(p.desc);
 	    return(bt);
 	}
 	case AREA:
@@ -111,7 +113,7 @@ public class BotRunWnd extends Window {
 	}
     }
 
-    /* A list of areas (with the bot's role first) or scenarios to pick from, under the button. */
+    /* Areas (only those with the setting's role, if it has one) or scenarios to pick from, under the button. */
     private void pick(Button bt, BotParams.P p) {
 	if(menu != null) {
 	    closemenu();
@@ -122,22 +124,36 @@ public class BotRunWnd extends Window {
 	    for(Scenarios.Scenario s : Scenarios.get().all())
 		names.add(s.name);
 	} else {
-	    List<String> withrole = new ArrayList<>(), rest = new ArrayList<>();
-	    for(Areas.Area a : mgr.areas.all())
-		(((p.role != null) && a.has(p.role, null)) ? withrole : rest).add(a.name);
-	    Collections.sort(withrole, String.CASE_INSENSITIVE_ORDER);
-	    Collections.sort(rest, String.CASE_INSENSITIVE_ORDER);
-	    names.addAll(withrole);
-	    names.addAll(rest);
+	    for(Areas.Area a : mgr.areas.all()) {
+		if((p.role == null) || a.has(p.role, null))
+		    names.add(a.name);
+	    }
+	    Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
 	}
 	if(names.isEmpty()) {
-	    mgr.log((p.kind == BotParams.Kind.SCENARIO) ? "No scenarios yet" : "No areas yet: draw them in Bots > Areas");
+	    if(p.kind == BotParams.Kind.SCENARIO)
+		mgr.log("No scenarios yet");
+	    else if(p.role != null)
+		mgr.log("No area has the " + Areas.pretty(rolename(p.role)) + " role: give one that role in Bots > Areas");
+	    else
+		mgr.log("No areas yet: draw them in Bots > Areas");
 	    return;
 	}
-	/* The list was cut off by the window and showed only 12. It now
-	 * goes on the screen itself (not clipped by this window), every name
-	 * in it, with a scroll bar (and the mouse wheel) past 12 rows. */
-	int w = UI.scale(220), pad = UI.scale(4), bh = UI.scale(24);
+	list(bt, names, n -> {bt.change(n); set(p.name, n);});
+    }
+
+    private static String rolename(String role) {
+	int c = role.indexOf(':');
+	return(((c < 0) ? role : role.substring(0, c)).toLowerCase());
+    }
+
+    /* A drop-down list under bt, on the screen itself (not clipped by this window), scrolling past 12 rows. */
+    private void list(Button bt, List<String> names, java.util.function.Consumer<String> pick) {
+	if(menu != null) {
+	    closemenu();
+	    return;
+	}
+	int w = Math.max(bt.sz.x, UI.scale(220)), pad = UI.scale(4), bh = UI.scale(24);
 	Widget root = ui.root;
 	Coord at = bt.rootpos();
 	int below = root.sz.y - (at.y + bt.sz.y + UI.scale(2)) - pad, above = at.y - UI.scale(2) - pad;
@@ -160,9 +176,8 @@ public class BotRunWnd extends Window {
 	}
 	for(String n : names) {
 	    host.add(new Button(bw, n, false).action(() -> {
-			bt.change(n);
-			set(p.name, n);
 			closemenu();
+			pick.accept(n);
 		    }), x, y);
 	    y += bh;
 	}

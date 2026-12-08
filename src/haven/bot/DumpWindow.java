@@ -81,7 +81,7 @@ public class DumpWindow extends Window {
 	    open.raise();
 	    return;
 	}
-	open = gui.add(new DumpWindow(), Utils.getprefc("wndc-dumplist", UI.scale(320, 180)));
+	open = Fit.fit(gui.add(new DumpWindow(), Utils.getprefc("wndc-dumplist", UI.scale(320, 180))));
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {
