@@ -7,7 +7,7 @@ import java.util.function.*;
 import static haven.bot.scripts.Storing.*;
 
 /*
- * deposit mode=bulk|quality keep=a,b only=a,b dry=yes
+ * deposit mode=bulk|quality keep=a,b only=a,b dry=yes reserve=N|all
  * Empties the inventory into the areas whose Put list matches each item:
  * containers first, then stockpiles where allowed, then Overflow areas.
  * Quality mode stores lowest first and skips barrels.
@@ -104,11 +104,13 @@ public class DepositBot extends Bot {
 	Predicate<WItem> lowq = w -> dl.dumpslow(BotContext.itemname(w), BotContext.q(w));
 	/*
 	 * reserve=N: of the copies below a cut-off, the best N units are stored
-	 * instead of dumped, for when storage can't replant the field.
+	 * instead of dumped. reserve=all stores every one (bulk farming dumps the
+	 * lowest later).
 	 */
 	int reserve = 0;
+	boolean keepall = arg(args, "reserve", "0").trim().equalsIgnoreCase("all");
 	try {
-	    reserve = Integer.parseInt(arg(args, "reserve", "0"));
+	    reserve = keepall ? Integer.MAX_VALUE : Integer.parseInt(arg(args, "reserve", "0"));
 	} catch(NumberFormatException e) {
 	}
 	Set<WItem> reserved = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -127,7 +129,9 @@ public class DepositBot extends Bot {
 		reserved.add(w);
 		u += Math.max(1, BotContext.units(w));
 	    }
-	    if(u > 0)
+	    if((u > 0) && keepall)
+		ctx.log("Storing %d below the quality cut-off too; the lowest are dumped once the harvest is replanted", u);
+	    else if(u > 0)
 		ctx.log("Storing %d below the quality cut-off too, to replant with (storage hasn't enough seeds for the field)", u);
 	}
 	Predicate<WItem> low = w -> !reserved.contains(w) && lowq.test(w);
@@ -344,8 +348,8 @@ public class DepositBot extends Bot {
 	    }
 	}
 
-	/* Overflow takes the rest, but never dump-list items. */
-	Predicate<WItem> spare = w -> fromplan.test(w) && !dl.dumps(BotContext.itemname(w)) && !low.test(w) && !swlow.test(w);
+	/* Overflow takes the rest, but never dump-list items, nor with reserve=all the copies below the cut-off. */
+	Predicate<WItem> spare = w -> fromplan.test(w) && !dl.dumps(BotContext.itemname(w)) && !low.test(w) && !swlow.test(w) && !(keepall && lowq.test(w));
 	if(!overflow.isEmpty() && any(ctx, spare)) {
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    Set<Integer> ovl = new LinkedHashSet<>(overflow);

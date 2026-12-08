@@ -598,4 +598,206 @@ public class Surplus {
 	}
 	return(sent);
     }
+
+    /* Units of item the bulk storage areas keep in all: the sum of their keep amounts for it. */
+    public static int bulkkeep(BotContext ctx, String item) {
+	int n = 0;
+	for(Areas.Area a : BulkSource.areas(ctx, item)) {
+	    for(String e : a.put) {
+		if(Areas.matchpat(Areas.itempat(e), item))
+		    n += Areas.keep(e);
+	    }
+	}
+	return(n);
+    }
+
+    /* One container stack or barrel of bulk storage: its quality, units and area. */
+    private static class Low {
+	final double q;
+	final int n;
+	final Areas.Area a;
+	Low(double q, int n, Areas.Area a) {this.q = q; this.n = n; this.a = a;}
+    }
+
+    /* Every container stack and barrel of item in the bulk storage areas, read now, lowest first. */
+    private static List<Low> bulkstock(BotContext ctx, String item) {
+	List<Low> ret = new ArrayList<>();
+	for(Areas.Area a : BulkSource.areas(ctx, item)) {
+	    BulkSource.Reading r = BulkSource.survey(ctx, a, item);
+	    if(r == null)
+		continue;
+	    for(BulkSource.Src s : r.srcs) {
+		for(double[] st : s.stacks)
+		    ret.add(new Low(st[0], (int)st[1], a));
+	    }
+	}
+	ret.sort(Comparator.comparingDouble((Low l) -> l.q));
+	return(ret);
+    }
+
+    private static int units(List<Low> ls) {
+	int n = 0;
+	for(Low l : ls)
+	    n += l.n;
+	return(n);
+    }
+
+    private static Areas.Area dumpzone(BotContext ctx) {
+	Set<Integer> dz = new LinkedHashSet<>();
+	for(Areas.Area z : ctx.areas.all()) {
+	    if(z.has("dump", null))
+		dz.add(z.id);
+	}
+	return(dz.isEmpty() ? null : Storing.nearest(ctx, dz));
+    }
+
+    /*
+     * Bulk storage of item down to keep units: what is over is dumped, lowest
+     * quality first across every bulk area. Copies at or above the Dump list
+     * cut-off are never dumped. Stockpiles are not counted (quality unknown).
+     */
+    public static int trimbulk(BotContext ctx, String item, int keep) {
+	try(Timing.Span t = Timing.begin("dumping the lowest from storage")) {
+	    List<Low> st = bulkstock(ctx, item);
+	    int have = units(st), over = have - keep;
+	    ctx.log("Bulk storage holds %d %s in containers and barrels, keeps %d%s", have, Inv.shortname(item), keep,
+		    (over > 0) ? ("; dumping the lowest " + over) : "");
+	    if(over <= 0)
+		return(0);
+	    return(dumplowest(ctx, item, st, over));
+	}
+    }
+
+    /*
+     * Storage is full and copies of item are still carried: dumps that many
+     * units, the lowest there are, carried or stored. Only copies below the
+     * Dump list cut-off. Returns how many went.
+     */
+    public static int makeroom(BotContext ctx, String item) {
+	try(Timing.Span t = Timing.begin("dumping the lowest from storage")) {
+	    DumpList dl = DumpList.get();
+	    List<WItem> carried = new ArrayList<>();
+	    int c = 0;
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(item.equals(BotContext.itemname(w))) {
+		    c += Math.max(1, BotContext.units(w));
+		    if(dl.dumpslow(item, BotContext.q(w)))
+			carried.add(w);
+		}
+	    }
+	    if(c == 0)
+		return(0);
+	    List<Low> st = bulkstock(ctx, item);
+	    /* The lowest c units of carried and stored together. */
+	    carried.sort(Comparator.comparingDouble(BotContext::q));
+	    List<double[]> cq = new ArrayList<>(), sq = new ArrayList<>();
+	    for(WItem w : carried)
+		cq.add(new double[] {BotContext.q(w), Math.max(1, BotContext.units(w))});
+	    for(Low l : st) {
+		if(dl.dumpslow(item, l.q))
+		    sq.add(new double[] {l.q, l.n});
+	    }
+	    int[] pick = lowest(cq, sq, c);
+	    Set<WItem> drop = Collections.newSetFromMap(new IdentityHashMap<>());
+	    drop.addAll(carried.subList(0, pick[0]));
+	    int fromstore = pick[1];
+	    ctx.log("Storage is full with %d %s still carried: dumping the lowest (%d carried stacks, %d units from storage)",
+		    c, Inv.shortname(item), drop.size(), fromstore);
+	    int done = 0;
+	    if(!drop.isEmpty()) {
+		Areas.Area z = dumpzone(ctx);
+		if(z == null) {
+		    ctx.log("No Dumping zone: nothing dumped to make room");
+		    return(0);
+		}
+		Predicate<WItem> mine = w -> drop.contains(w);
+		int u0 = Inv.units(ctx, mine);
+		Storing.dump(ctx, z, mine);
+		done += u0 - Inv.units(ctx, mine);
+	    }
+	    if(fromstore > 0)
+		done += dumplowest(ctx, item, st, fromstore);
+	    return(done);
+	}
+    }
+
+    /*
+     * Of n units, the lowest among carried and stored ({quality, units}, each
+     * lowest first): {carried stacks from the start, stored units}. Ties go to carried.
+     */
+    static int[] lowest(List<double[]> carried, List<double[]> stored, int n) {
+	int ci = 0, si = 0, fromstore = 0, left = n;
+	while(left > 0) {
+	    double[] w = (ci < carried.size()) ? carried.get(ci) : null;
+	    double[] l = (si < stored.size()) ? stored.get(si) : null;
+	    if((w == null) && (l == null))
+		break;
+	    if((l == null) || ((w != null) && (w[0] <= l[0]))) {
+		left -= (int)w[1];
+		ci++;
+	    } else {
+		int k = Math.min(left, (int)l[1]);
+		fromstore += k;
+		left -= k;
+		si++;
+	    }
+	}
+	return(new int[] {ci, fromstore});
+    }
+
+    /*
+     * Takes n units of item out of bulk storage, lowest first as read in st,
+     * and dumps those below the Dump list cut-off. Any taken at or above it
+     * (a barrel's average can hide them) are stored again. Returns how many
+     * were dumped.
+     */
+    private static int dumplowest(BotContext ctx, String item, List<Low> st, int n) {
+	DumpList dl = DumpList.get();
+	Areas.Area z = dumpzone(ctx);
+	if(z == null) {
+	    ctx.log("No Dumping zone: nothing dumped from storage");
+	    return(0);
+	}
+	/* Units per area, lowest first, below the cut-off only. */
+	Map<Areas.Area, Integer> per = new LinkedHashMap<>();
+	int left = n;
+	for(Low l : st) {
+	    if((left <= 0) || !dl.dumpslow(item, l.q))
+		break;
+	    int k = Math.min(left, l.n);
+	    per.merge(l.a, k, Integer::sum);
+	    left -= k;
+	}
+	/* Copies carried before this aren't storage's. */
+	Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
+	before.addAll(ctx.items(ctx.maininv()));
+	Predicate<String> isit = item::equals;
+	int[] dumped = {0};
+	Consumer<Predicate<WItem>> deliver = got -> {
+	    Predicate<WItem> fresh = w -> got.test(w) && !before.contains(w);
+	    Predicate<WItem> low = w -> fresh.test(w) && dl.dumpslow(item, BotContext.q(w));
+	    int u0 = Inv.units(ctx, low);
+	    if(u0 > 0)
+		Storing.dump(ctx, z, low);
+	    dumped[0] += u0 - Inv.units(ctx, low);
+	    if(Inv.units(ctx, fresh) > 0) {
+		ctx.log("Some %s taken out are at or above the cut-off; storing them again", Inv.shortname(item));
+		try {
+		    Farming.store(ctx, Collections.singleton(item), Farming.KEEPALL);
+		} catch(BotContext.Stopped e) {
+		    throw(e);
+		} catch(Exception e) {
+		    ctx.log("Couldn't store them again (%s)", e.getMessage());
+		}
+	    }
+	};
+	for(Map.Entry<Areas.Area, Integer> e : per.entrySet()) {
+	    ctx.check();
+	    Areas.Area a = e.getKey();
+	    Map<Long, List<double[]>> seen = survey(ctx, ctx.arrive(a), w -> item.equals(BotContext.itemname(w)));
+	    takeout(ctx, a, isit, item, e.getValue(), seen, deliver);
+	}
+	ctx.log("Dumped the lowest %d %s from bulk storage", dumped[0], Inv.shortname(item));
+	return(dumped[0]);
+    }
 }

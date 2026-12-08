@@ -130,7 +130,16 @@ public class FarmBot extends Bot {
 	    if(full(ctx, got)) {
 		ctx.note("Inventory nearly full: storing the harvest");
 		tally(ctx, got, hq);
-		store(ctx, got, reserve(ctx, area, items.get(multi || seedmain), multi ? crop.pertile(true) : crop.pertile));
+		Set<String> rp = replants(items, multi, seedmain, rmode);
+		storeharvest(ctx, got, rp);
+		if(full(ctx, got)) {
+		    /* Storage is full: the lowest there are, carried or stored, are dumped to make room. */
+		    int made = 0;
+		    for(String r : rp)
+			made += Surplus.makeroom(ctx, r);
+		    if(made > 0)
+			storeharvest(ctx, got, rp);
+		}
 		tiles = ctx.arrive(area);
 		if(full(ctx, got)) {
 		    ctx.log("Farm: the inventory is still full after storing (no room in storage?); stopping the harvest");
@@ -253,7 +262,7 @@ public class FarmBot extends Bot {
 	 * it (excess quality seeds first, then fetch mode=best). */
 	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0)) {
 	    ctx.note("Storing the harvested %s, to replant with the best in storage", String.join(", ", keep));
-	    store(ctx, keep, reserve(ctx, area, items.get(multi || seedmain), multi ? crop.pertile(true) : crop.pertile));
+	    store(ctx, keep, KEEPALL);
 	}
 	int planted = 0;
 	failed.clear();
@@ -353,7 +362,17 @@ public class FarmBot extends Bot {
 	for(String nm : keep)
 	    backtoexcess(ctx, nm);
 	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0))
-	    store(ctx, keep);
+	    store(ctx, keep, KEEPALL);
+	/* The harvest is in storage and the field replanted: storage down to its keep amount, the lowest dumped. */
+	if(harvested > 0) {
+	    for(Seed s : order) {
+		ctx.check();
+		int k = Surplus.bulkkeep(ctx, s.item);
+		if(k <= 0)
+		    k = fieldneed(ctx, area, s.per);
+		Surplus.trimbulk(ctx, s.item, k);
+	    }
+	}
 
 	/* Seed crops drop an item on the ground (straw, fibres...): picked up
 	 * and stored last (either order works), once the
@@ -740,7 +759,7 @@ public class FarmBot extends Bot {
 	    backtoexcess(ctx, item);
 	    if(Inv.units(ctx, si) > 0) {
 		ctx.note("Storing the carried %s, to plant with excess quality ones first", Inv.shortname(item));
-		store(ctx, si);
+		store(ctx, si, KEEPALL);
 	    }
 	    /* What storage couldn't take stays carried, among the excess ones. */
 	    if(Inv.units(ctx, si) > 0)
@@ -819,49 +838,37 @@ public class FarmBot extends Bot {
 	return(n);
     }
 
-    /*
-     * How many units below the Dump list cut-off to keep: field tiles x per
-     * tile, less the good ones carried and everything in bulk storage.
-     */
-    static int reserve(BotContext ctx, Areas.Area field, String item, int per) {
-	if(item == null)
-	    return(0);
-	DumpList dl = DumpList.get();
-	int low = 0;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(item.equals(BotContext.itemname(w)) && dl.dumpslow(item, BotContext.q(w)))
-		low += Math.max(1, BotContext.units(w));
-	}
-	if(low == 0)
-	    return(0);
+    /* The units of the replant item the field takes: plowed tiles x per tile. */
+    static int fieldneed(BotContext ctx, Areas.Area field, int per) {
 	Area t = field.tiles(ctx.lc);
 	if(t == null)
-	    return(low);	/* Can't tell the field's size: keep them all. */
+	    return(0);
 	int plowed = 0;
 	for(Coord c : t) {
 	    if(ctx.plowed(c))
 		plowed++;
 	}
-	int need = (plowed * per) - countok(ctx, item);
-	if(need <= 0)
-	    return(0);
-	/* Every seed in storage counts, whatever its quality (the ones stored
-	 * below the cut-off on earlier trips are there to replant with too); read
-	 * now, since this run's own storing changes the barrels. */
-	int avail = 0;
-	for(Areas.Area a : BulkSource.areas(ctx, item)) {
-	    BulkSource.Reading r = BulkSource.survey(ctx, a, item);
-	    if(r == null)
+	return(plowed * per);
+    }
+
+    /* The items replanted with, as items stands now (replant= for multi-stage crops). */
+    private static Set<String> replants(Map<Boolean, String> items, boolean multi, boolean seedmain, String rmode) {
+	Set<String> ret = new HashSet<>();
+	for(boolean seed : multi ? new boolean[] {true, false} : new boolean[] {seedmain}) {
+	    if(multi && !rmode.equals("any") && (rmode.equals("seeds") != seed))
 		continue;
-	    for(BulkSource.Src s : r.srcs) {
-		for(double[] st : s.stacks)
-		    avail += (int)st[1];
-	    }
+	    if(items.get(seed) != null)
+		ret.add(items.get(seed));
 	}
-	int keep = Math.max(0, need - avail);
-	if(keep > 0)
-	    ctx.log("Farm: the field takes %d %s; storage has %d and %d good ones are carried: storing up to %d below the cut-off too, to replant with",
-		    plowed * per, Inv.shortname(item), avail, countok(ctx, item), keep);
-	return(keep);
+	return(ret);
+    }
+
+    /* Stores the harvest: every copy of the replant items (the lowest go after replanting), the rest as usual. */
+    private static void storeharvest(BotContext ctx, Set<String> got, Set<String> rp) throws Exception {
+	Set<String> a = new LinkedHashSet<>(), b = new LinkedHashSet<>();
+	for(String nm : got)
+	    (rp.contains(nm) ? a : b).add(nm);
+	store(ctx, a, KEEPALL);
+	store(ctx, b);
     }
 }

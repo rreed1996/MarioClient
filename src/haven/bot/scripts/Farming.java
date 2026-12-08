@@ -464,11 +464,15 @@ public class Farming {
 	store(ctx, names, 0);
     }
 
-    /* Stores names. reserve: units below the Dump list cut-off to keep. */
+    /* A reserve that stores every copy below the Dump list cut-off. */
+    public static final int KEEPALL = Integer.MAX_VALUE;
+
+    /* Stores names. reserve: units below the Dump list cut-off to keep (KEEPALL: all of them). */
     public static void store(BotContext ctx, Set<String> names, int reserve) throws Exception {
 	if(names.isEmpty())
 	    return;
-	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names) + ((reserve > 0) ? (" reserve=" + reserve) : "")))
+	String r = (reserve == KEEPALL) ? " reserve=all" : (reserve > 0) ? (" reserve=" + reserve) : "";
+	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names) + r))
 	    ctx.mgr().runstep(st);
     }
 

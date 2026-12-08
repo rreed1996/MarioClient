@@ -93,6 +93,13 @@ Any onion can come out "crying"; crying onions are never replanted.
 4. Replant every free plowed tile with the best seeds or produce there are: excess quality seeds first, then the best of all bulk storage (see below), in trips until the field is full.
 5. Store what is left, and post one line to #information: harvest quality and tiles, replanted quality and tiles.
 
+Seeds or produce below their Dump list cut-off:
+- During the harvest none of the replant item is dumped. Every copy goes to bulk storage, so the run can compare them all.
+- Storage full mid-harvest: the lowest there are, carried or stored, are dumped to make room, and the harvest carries on.
+- After replanting, bulk storage is brought down to its keep amount (the Put entry's keep, summed over the bulk areas), the lowest dumped first. With no keep amount it keeps what the field takes.
+- Copies at or above the cut-off are never dumped. Stockpiles are not counted or trimmed (their quality is unknown).
+- A barrel counts at its average quality, so the lowest are taken out barrel by barrel, lowest barrel first.
+
 A freshly plowed empty field is planted from storage straight away. The item to replant with is learned at the first harvest; before that, it is found in the areas' Put/Take lists by the crop's name.
 
 ### Where replanting seeds/produce come from
