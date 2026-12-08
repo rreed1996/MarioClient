@@ -41,10 +41,13 @@ public class ManageBot extends Bot {
 		continue;
 	    for(String e : new ArrayList<>(a.put)) {
 		ctx.check();
+		String pat = Areas.itempat(e);
 		int keep = Areas.keep(e);
+		/* A bulk area without a typed amount keeps what its linked fields take. */
+		if((keep <= 0) && KeepBest.bulk(a))
+		    keep = FieldLinks.need(ctx.areas, a, pat);
 		if(keep <= 0)
 		    continue;
-		String pat = Areas.itempat(e);
 		Area tiles = ctx.arrive(a);
 		/* A bulk area with chests keeps the best in them; the barrels empty. */
 		if(KeepBest.bulk(a) && !pat.startsWith(Areas.PILEGROUP) && KeepBest.chests(ctx, tiles)) {

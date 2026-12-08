@@ -65,7 +65,7 @@ public class BotCatalog {
 		      "bot-store", "store storage=AREA", null, false),
 	    new Entry("sortq", "storage", "Keep the best", "Keeps the N best of an item and stores the rest.",
 		      "bot-sortq", "sortq item=ITEM keep=N storage=AREA", null, false),
-	    new Entry("manage", "storage", "Manage inventory", "Raises the base's quality over time: what areas hold above their keep amounts goes to Storage areas (then swill, then the Dumping zone); Storage areas over their limits lose their lowest quality to swill or the Dumping zone (barrels: the lowest emptied; stockpiles: piles over the most cleared); quality seed chests merged, brought down to half full and packed. Replaces Surplus to swill. Right-click for a dry run.",
+	    new Entry("manage", "storage", "Manage inventory", "Raises the base's quality over time: what areas hold above their keep amounts goes to Storage areas (then swill, then the Dumping zone); Storage areas over their limits lose their lowest quality to swill or the Dumping zone (barrels: the lowest emptied; stockpiles: piles over the most cleared); quality seed chests merged, brought down to half full (or their Fill %) and packed. Replaces Surplus to swill. Right-click for a dry run.",
 		      "bot-manage", "manage", null, false),
 	    new Entry("tidy", "storage", "Tidy storage", "Checks the nearest Storage area's containers for items that don't belong there (not on its Put list, or outside its quality range) and takes them where they belong: their own area, swill, the Overflow areas, and else the Dumping zone. Barrels and stockpiles holding the wrong thing are only reported. Right-click for its settings or a dry run.",
 		      "bot-tidy", "tidy", null, false),

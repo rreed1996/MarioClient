@@ -27,7 +27,7 @@ public class AreaWindow extends Window {
 	"Compost: compost bins; the feeding bot fills them with swill from the Swill area chosen under From, once every consumer trough is full and enough swill is stored. Worms: the earthworms the tree farm leaves in each bin",
 	"Excess quality seeds: chests for what the quality seed chests have too much of (items in both its Put and Take lists); the bulk farm replants with it first. Ordinary storing and fetching leave it alone",
 	"Bulk seed sorting: barrels for one crop's seeds (in its Put and Take lists), kept apart by quality: each stack goes into the best barrel not better than it (better than all: an empty barrel); replanting takes from the top barrel, swill from the lowest",
-	"Quality seeds: containers of seeds kept apart by quality for the quality run (farmq). Bulk farming, storing, fetching and overflow never use it, whatever its Put and Take lists say; Surplus to swill keeps it at most half full",
+	"Quality seeds: containers of seeds kept apart by quality for the quality run (farmq). Bulk farming, storing, fetching and overflow never use it, whatever its Put and Take lists say; Manage inventory keeps its chests at most half full, or the Fill % in its role settings",
 	"Normal bulk seeds/produce: containers (and barrels, piles) of seeds or produce for the bulk fields (in its Take list). Replanting takes the best quality from all of these and the Bulk seed sorting areas, after the excess quality seeds",
 	"Pathing testing: containers the path test bot (pathtest) opens one by one, timing how long it takes to reach and open each",
 	"Stockpile testing: piles the pile test bot (piletest) takes an item from and puts it back into, timed",
@@ -405,6 +405,12 @@ public class AreaWindow extends Window {
 	    int c = Swill.cutoff(a);
 	    return((c > 0) ? ("Min q " + c) : null);
 	}
+	if(r.equals(Areas.QSEEDS))
+	    return("fill " + FieldLinks.qpct(a) + "%");
+	if(r.equals("crop") && (FieldLinks.source(areas, a) != null)) {
+	    int c = spec.indexOf(':');
+	    return(((c < 0) ? "" : spec.substring(c + 1) + ", ") + "seeds from " + FieldLinks.source(areas, a).name);
+	}
 	if(r.equals(Swill.CONSUMER) || r.equals(Swill.COMPOST)) {
 	    Areas.Area s = Swill.source(areas, a, r);
 	    String from = (s != null) ? ("from " + s.name) : (Swill.linkid(a, r) > 0) ? "from a missing area" : "no Swill area";
@@ -495,6 +501,8 @@ public class AreaWindow extends Window {
 			    }
 			}, LX, y).settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
 		    y += UI.scale(30);
+		    if(hasrole(a, "crop"))
+			y = seedsfrom(p, cw, y);
 		} else if(r.equals(Areas.STORAGE)) {
 		    y = head(p, pretty(r), y);
 		    p.add(new Label("Storage kind:"), 0, y + UI.scale(3));
@@ -569,6 +577,21 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Swill.CONSUMER)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.CONSUMER, y);
+		} else if(r.equals(Areas.QSEEDS)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Fill %:"), 0, y + UI.scale(3));
+		    int k = FieldLinks.qpct(a);
+		    p.add(new TextEntry(UI.scale(60), (k == FieldLinks.QPCT) ? "" : Integer.toString(k)) {
+			    protected void changed() {
+				super.changed();
+				String v = text().trim().replaceAll("[^0-9]", "");
+				List<String> nsp = FieldLinks.withqpct(a.specs, v.isEmpty() ? 0 : Math.min(100, Integer.parseInt(v)));
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				touch();
+			    }
+			}, LX, y).settip("How full Manage inventory keeps this area's chests, in percent of their squares; the lowest quality goes first. Empty: " + FieldLinks.QPCT);
+		    y += UI.scale(30);
 		}
 		any |= (y != y0);
 	    }
@@ -631,6 +654,45 @@ public class AreaWindow extends Window {
 		    save.run();
 		});
 	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
+	    return(y + UI.scale(30));
+	}
+
+	/* A field's "Seeds from" button: a menu of the seed areas, or none. */
+	private int seedsfrom(Widget p, int cw, int y) {
+	    final String NONE = "(none)";
+	    p.add(new Label("Seeds from:"), 0, y + UI.scale(3));
+	    Areas.Area cur = FieldLinks.source(areas, a);
+	    Button b = p.add(new Button(cw - LX, (cur == null) ? NONE : cur.name, (Runnable)null), LX, y - UI.scale(2));
+	    b.action(() -> {
+		    List<Areas.Area> sa = new ArrayList<>();
+		    for(Areas.Area s : areas.all()) {
+			if(FieldLinks.seedarea(s))
+			    sa.add(s);
+		    }
+		    sa.sort((x, z) -> x.name.compareToIgnoreCase(z.name));
+		    List<String> names = new ArrayList<>(), tips = new ArrayList<>();
+		    for(Areas.Area s : sa) {
+			names.add(s.name);
+			tips.add(s.has(Areas.QSEEDS, null) ? "Quality seeds: the quality run keeps this field's seeds here" : "Bulk seeds: keeps what this field takes to replant");
+		    }
+		    names.add(NONE);
+		    tips.add("No seed area linked");
+		    menuunder(this, b, b.sz.x, names, tips, n -> {
+			    int id = 0;
+			    for(Areas.Area s : sa) {
+				if(s.name.equals(n)) {
+				    id = s.id;
+				    break;
+				}
+			    }
+			    List<String> nsp = FieldLinks.withsource(a.specs, id);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    b.change(n);
+			    touch();
+			});
+		});
+	    b.settip("The seed area this field replants from. A bulk area without a typed keep amount keeps what its fields take (plowed tiles x 5 seeds or 1 produce)");
 	    return(y + UI.scale(30));
 	}
 
@@ -908,7 +970,14 @@ public class AreaWindow extends Window {
 
 	private List<String> specs() {
 	    Areas.Area a = selected();
-	    return((a == null) ? Collections.emptyList() : new ArrayList<>(a.specs));
+	    List<String> ret = new ArrayList<>();
+	    if(a != null) {
+		for(String s : a.specs) {
+		    if(!FieldLinks.hidden(s))
+			ret.add(s);
+		}
+	    }
+	    return(ret);
 	}
 
 	public void draw(GOut g) {
@@ -952,10 +1021,11 @@ public class AreaWindow extends Window {
 	    if((a == null) || (ev.b != 1))
 		return(super.mousedown(ev));
 	    int i = ev.c.y / RH;
-	    if((i < a.specs.size()) && (ev.c.x >= sz.x - UI.scale(24))) {
-		String rn = rolename(a.specs.get(i));
+	    List<String> sp = specs();
+	    if((i < sp.size()) && (ev.c.x >= sz.x - UI.scale(24))) {
+		String rn = rolename(sp.get(i));
 		boolean st = rn.equals(Areas.STORAGE) || rn.equals(Swill.ROLE) || rn.equals(Swill.CONSUMER) || rn.equals(Trees.COMPOST);
-		a.specs.remove(i);
+		a.specs.remove(sp.get(i));
 		areas.save();
 		if(st)
 		    rebuild();	/* the settings row follows the roles left */
@@ -969,9 +1039,10 @@ public class AreaWindow extends Window {
 	    if(a == null)
 		return(null);
 	    int i = c.y / RH;
-	    if(i >= a.specs.size())
+	    List<String> sp = specs();
+	    if(i >= sp.size())
 		return(null);
-	    int k = Arrays.asList(ROLES).indexOf(rolename(a.specs.get(i)));
+	    int k = Arrays.asList(ROLES).indexOf(rolename(sp.get(i)));
 	    String t = roletip(k);
 	    return((t.isEmpty() ? "" : t + ". ") + "Click the x to remove.");
 	}

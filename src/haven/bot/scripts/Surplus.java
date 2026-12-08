@@ -513,7 +513,7 @@ public class Surplus {
 
     /*
      * Quality seed chests: merge close piles, then move the lowest-quality
-     * Swill-list items out until half full. Returns how many went.
+     * Swill-list items out until the area's fill percentage (half by default). Returns how many went.
      */
     static int halve(BotContext ctx, Areas.Area a, boolean dry) {
 	SwillList sl = SwillList.get();
@@ -523,7 +523,7 @@ public class Surplus {
 	    String nm = BotContext.itemname(w);
 	    return((nm != null) && (sl.listed(nm) || !ctx.areas.excessfor(ctx.lc, nm).isEmpty()));
 	};
-	int sent = 0;
+	int sent = 0, pct = FieldLinks.qpct(a);
 	Area tiles = ctx.arrive(a);
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    for(int round = 0; round < 20; round++) {
@@ -545,9 +545,9 @@ public class Surplus {
 			ctx.log("InvMan: merged %d seed pile(s) in the quality chest at %s into piles of close quality (within %.1f) before counting", m, c.rc, CLOSEQ);
 		}
 		int squares = inv.isz.x * inv.isz.y, items = ctx.items(inv).size();
-		int over = items - squares / 2;
+		int over = items - (squares * pct / 100);
 		if(round == 0)
-		    ctx.log("InvMan: quality chest at %s in %s holds %d item(s) in %d squares%s", c.rc, a.name, items, squares,
+		    ctx.log("InvMan: quality chest at %s in %s holds %d item(s) in %d squares, keeps %d%%%s", c.rc, a.name, items, squares, pct,
 			    (over > 0) ? (": " + over + " lowest to swill") : "");
 		if((over <= 0) || dry) {
 		    if(!dry)
@@ -611,8 +611,8 @@ public class Surplus {
     }
 
     /* Chests of a bulk area with a keep amount hold the best: never taken from to make room. */
-    private static boolean keptchests(Areas.Area a, String item) {
-	return(KeepBest.keep(a, item) > 0);
+    private static boolean keptchests(BotContext ctx, Areas.Area a, String item) {
+	return(KeepBest.keep(ctx.areas, a, item) > 0);
     }
 
     /* Every container stack and barrel of item in the bulk storage areas, read now, lowest first. */
@@ -622,7 +622,7 @@ public class Surplus {
 	    BulkSource.Reading r = BulkSource.survey(ctx, a, item);
 	    if(r == null)
 		continue;
-	    boolean kc = keptchests(a, item);
+	    boolean kc = keptchests(ctx, a, item);
 	    for(BulkSource.Src s : r.srcs) {
 		for(double[] st : s.stacks) {
 		    Low l = new Low(st[0], (int)st[1], a);
@@ -750,7 +750,7 @@ public class Surplus {
 	for(Map.Entry<Areas.Area, Integer> e : per.entrySet()) {
 	    ctx.check();
 	    Areas.Area a = e.getKey();
-	    if(keptchests(a, item)) {
+	    if(keptchests(ctx, a, item)) {
 		/* Barrels only, the lowest first, in inventory loads. */
 		int left2 = e.getValue();
 		for(int load = 0; (load < 100) && (left2 > 0); load++) {

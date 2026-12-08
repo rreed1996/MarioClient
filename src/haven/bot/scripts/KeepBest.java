@@ -17,9 +17,15 @@ public class KeepBest {
 	return(a.has(Areas.BULKSEED, null) || a.has(SeedSort.ROLE, null));
     }
 
-    /* The keep amount of item in a bulk area, 0 if none or not a bulk area. */
-    public static int keep(Areas.Area a, String item) {
-	return(bulk(a) ? SeedSort.keep(a, item) : 0);
+    /*
+     * The keep amount of item in a bulk area: typed on its Put entry, else what
+     * the fields linked to it take (FieldLinks.need). 0 if none or not a bulk area.
+     */
+    public static int keep(Areas areas, Areas.Area a, String item) {
+	if(!bulk(a))
+	    return(0);
+	int k = SeedSort.keep(a, item);
+	return((k > 0) ? k : FieldLinks.need(areas, a, item));
     }
 
     public static boolean chests(BotContext ctx, Area tiles) {

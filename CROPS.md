@@ -2,6 +2,40 @@
 
 Game facts about crops and how the farming bots use them. Some stage data comes from the Nurgling 2 client. Entries marked "?" are unverified.
 
+## Setting up fields
+
+Everything is set up in the **Areas** window (Bots > Areas).
+- **New area:** the area button at the top, then drag a rectangle on the map.
+- **Roles:** the **+** beside the role list. The x on a role removes it.
+- **Role settings:** the gear at the end of the Color row.
+- **Put and Take:** drop an item on the panel, or type its name. Put is what the area stores, Take what bots may take from it. Clicking a Put item sets its keep amount.
+
+### Once for the whole base
+1. **Swill area:** a trough and cisterns, role **Swill**. In its gear, **Min q** is the lowest quality poured in (e.g. 500).
+2. **Dumping zone:** an empty spot, role **Dumping zone**. What can't be swilled is dropped there.
+3. **Swill list and Dump list** (Options > Custom settings): add the seeds and produce you farm, with a quality cut-off on the Dump list if wanted.
+4. **Extra stock (optional):** an area with role **Storage** (kind in its gear, e.g. Barrels) and the item under Put. What a seed area doesn't keep goes there first, then to swill, then to the Dumping zone.
+
+### A bulk field
+1. Plow the field and draw an area over it. Role **Crop**; in its gear type the crop, e.g. `Barley`.
+2. Draw a seed area next to it with one or two chests in it. Role **Normal bulk seeds/produce**. Put and Take: the seeds (or the produce for onions, garlic, beetroot).
+   - Room: 1800 barley seeds is about 36 stacks, so one large chest.
+   - Leave the keep amount empty. The field sets it.
+3. In the field's gear, **Seeds from:** pick the seed area.
+4. For straw, fibres and the like: an area whose Put lists them. Click the box badge on the item to allow stockpiles.
+5. Run **Farm a field** (right-click it on the bot bar), choosing the field.
+   - The run counts the plowed tiles. From then on the seed area keeps exactly what the field needs: tiles x 5 seeds, or tiles x 1 produce, in whole stacks.
+   - Two fields can pick the same seed area: their needs add up.
+   - A keep amount typed on the Put item wins over the counted one.
+
+### A quality field
+1. Lay out 1x1 plowed tiles separated by paving (see "Raising quality" below). Draw one area over them, role **Crop**, crop name in its gear.
+2. Draw a Quality seeds area with chests. Role **Quality seeds**. Put and Take: the seeds or produce.
+   - In its gear, **Fill %:** how full Manage inventory keeps the chests. Empty means half full.
+3. In the field's gear, **Seeds from:** pick the Quality seeds area. Several quality fields of one plant can each have their own.
+4. Optional: an area with role **Excess quality seeds** for what the quality chests hold over their Fill %. It feeds the bulk fields first.
+5. Run **Farm for quality** from the Scheduler, at the interval you choose.
+
 ## General mechanics
 
 **Plants.** Plants in a field are objects named `gfx/terobjs/plants/<crop>`. Their growth stage is the first byte of the sprite data (the client can show it as a coloured circle: Custom settings > Objects).
@@ -147,7 +181,7 @@ Trellis crops (grapes `wine`, hops, peppercorn `pepper`, peas, cucumber, wild go
 
 ### Best kept in chests
 
-A bulk area (**Normal bulk seeds/produce** or **Bulk seed sorting**) with chests and a keep amount on the item's Put entry, for seeds or produce:
+A bulk area (**Normal bulk seeds/produce** or **Bulk seed sorting**) with chests and a keep amount, for seeds or produce. The keep amount is the one typed on the item's Put entry, or else what the fields that name the area under **Seeds from** need (see "Setting up fields"):
 - The chests hold the best of the item, the keep amount. Whole stacks, so a little over when the stacks don't add up exactly. Each stack keeps its own quality.
 - At every storing trip the carried copies and the chests are compared: the worse chest stacks come out, the better carried ones go in, and everything not kept leaves the area (Storage area, swill, Dumping zone).
 - Barrels in such an area are not filled. Manage inventory moves their better seeds into the chests and empties the rest out, lowest barrel first.
@@ -163,7 +197,7 @@ Farming surplus becomes swill, which feeds animals and compost bins.
 - **Swill list** (Options > Custom settings): only items on it ever go to swill.
 - **Min q** on each Swill area (role settings, the gear button in Bots > Areas): a copy goes to the Swill area with the highest Min q it meets. Below every one it is dumped instead (low-quality feed lowers the animals' quality).
 - **Keep amounts:** a Put item in an area can carry a keep amount. Manage inventory (`manage`) moves what an area holds above it to a Storage area, then swill, then the Dumping zone (Dump-list items only), else Overflow.
-- **Quality seed chests** are kept at most half full: close piles are merged first, then the lowest piles go to their Excess quality seeds area, else swill.
+- **Quality seed chests** are kept at most half full, or at the Quality seeds area's **Fill %**: close piles are merged first, then the lowest piles go to their Excess quality seeds area, else swill.
 - **The Swill area** holds the trough and the cisterns. Items are poured into the trough (hold one, Shift+Ctrl right-click it). After every trip the trough is lifted, emptied into the cistern with the most room (right-click the cistern while carrying it) and put back where it stood, facing the same way.
 - **Cisterns** (`gfx/terobjs/cistern`, window "Cistern": litres and quality, an Empty button) are full at 2000 l. When every cistern is full, the one with the lowest-quality swill is emptied and used; if the trough's swill is worse than every cistern's, the trough's is thrown away instead.
 - Swill per item: seeds about 0.02 l each (500 wheat seeds make about 10 l), most produce 0.1 l.

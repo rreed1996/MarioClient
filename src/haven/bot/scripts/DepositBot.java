@@ -244,7 +244,7 @@ public class DepositBot extends Bot {
 		/* A bulk area with chests and a keep amount: the chests keep the best, the rest leaves the area. */
 		if(KeepBest.chests(ctx, tiles)) {
 		    for(String nm : names) {
-			int k = KeepBest.keep(a, nm);
+			int k = KeepBest.keep(ctx.areas, a, nm);
 			if((k <= 0) || !any(ctx, w -> all.test(w) && nm.equals(BotContext.itemname(w))))
 			    continue;
 			kept.add(nm);

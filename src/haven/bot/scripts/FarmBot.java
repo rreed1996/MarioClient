@@ -80,6 +80,8 @@ public class FarmBot extends Bot {
 
 	/* 2-5: harvest, storing in trips. */
 	Area tiles = ctx.arrive(area);
+	/* The plowed tiles set what the linked seed area keeps. */
+	FieldLinks.count(ctx, area, tiles);
 	Set<String> got = new LinkedHashSet<>();
 	for(String it : items.values()) {
 	    if(it != null)

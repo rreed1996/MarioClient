@@ -103,8 +103,8 @@ public class BotParams {
 		  "carrot", "turnip", "leek"),
 	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves, crying onions, slices: store them in their areas, or leave them on the ground to decay", "store", "leave"),
 	    number("stage", "Harvest at stage", "", false, "Carrots, turnips, leeks: also harvest plants at exactly this growth stage (the number in the crop circle); fully grown plants are always harvested, plants in between wait. Empty: fully grown only"));
-	bot("manage", "Manage inventory", "Above keep amounts into Storage areas (then swill, the Dumping zone for Dump-list items, else Overflow); Storage areas over their limits or most piles trimmed, lowest quality first (barrels: the lowest emptied); quality seed chests merged, down to half full and packed. Replaces Surplus to swill.",
-	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
+	bot("manage", "Manage inventory", "Above keep amounts into Storage areas (then swill, the Dumping zone for Dump-list items, else Overflow); Storage areas over their limits or most piles trimmed, lowest quality first (barrels: the lowest emptied); quality seed chests merged, down to half full (or their Fill %) and packed. Replaces Surplus to swill.",
+	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
 	bot("tidy", "Tidy storage", "Takes what doesn't belong in a Storage area's containers to where it belongs (its area, swill, Overflow, else the Dumping zone); wrong barrels and stockpiles are reported.",
 	    area("area", "Storage area", Areas.STORAGE, false, "The Storage area to tidy. Empty: the nearest one"),
@@ -123,7 +123,7 @@ public class BotParams {
 	    area("area", "Stone digging area", "stonedig", false, "The area to dig in. Empty: the nearest area with the Stone digging role"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
-	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
+	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
 	bot("feed", "Feed swill", "Fills the feeding troughs in Swill consumer areas from the Swill area each names, then compost bins above the threshold.",
 	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"),

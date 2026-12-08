@@ -79,7 +79,10 @@ public class QualityFarmBot extends Bot {
 	    }
 	}
 	/* No seeds area named: use the Quality seeds area. */
-	Areas.Area seeds = seedname.isEmpty() ? qseedsfor(ctx, crop) : area(ctx, seedname, "seeds");
+	/* Not named in the job: the field's Seeds from, else found by the crop. */
+	Areas.Area linked = FieldLinks.source(ctx.areas, field);
+	Areas.Area seeds = !seedname.isEmpty() ? area(ctx, seedname, "seeds") :
+	    ((linked != null) && linked.has(Areas.QSEEDS, null)) ? linked : qseedsfor(ctx, crop);
 	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
 	Items items = new Items();
 	if(seedgroup || multi)
@@ -94,6 +97,7 @@ public class QualityFarmBot extends Bot {
 	/* Stages of the recorded tiles (TileLog), once the plants have loaded. */
 	ctx.sleep(1000);
 	TileLog.observe(ctx, crop.title, crop.gob(), field.name, tiles);
+	FieldLinks.count(ctx, field, tiles);
 	Set<String> got = new LinkedHashSet<>();
 	Set<Long> skip = new HashSet<>();
 	Set<Boolean> confirmed = new HashSet<>();

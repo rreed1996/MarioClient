@@ -143,9 +143,10 @@ Quality farming, meant to run on a schedule at the interval set in the Scheduler
 Storage upkeep. `swill` is an alias.
 
 1. Put items above their keep amount are moved, lowest quality first, to a Storage area, else swill (if on the Swill list), else the Dumping zone (if on the dump list), else Overflow.
+   - A bulk area with no typed keep amount keeps what the fields that name it under Seeds from need (plowed tiles x 5 seeds or 1 produce).
    - A bulk area with chests keeps the best of the item in its chests instead, the barrels included, and empties the barrels (see "Best kept in chests" in CROPS.md).
 2. Storage areas over an item's limit are trimmed the same way. Barrel areas empty their lowest-quality barrel; stockpile areas are cut down to their pile limit.
-3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full and packed.
+3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full (or the area's Fill %) and packed.
 
 `dry=yes` reports without moving anything.
 

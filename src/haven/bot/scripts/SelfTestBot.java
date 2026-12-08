@@ -75,6 +75,7 @@ public class SelfTestBot extends Bot {
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
 	test("Best in chests plan", this::keepbest);
+	test("Field link and fill settings", this::fieldlinks);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -802,6 +803,23 @@ public class SelfTestBot extends Bot {
 	if(!Trees.iskind("gfx/terobjs/trees/planetreelog", "Plane") || Trees.iskind("gfx/terobjs/trees/poplarlog", "plane") || !Trees.iskind("gfx/terobjs/trees/juniper", ""))
 	    throw(new Fail("tree kinds not matched by name"));
 	return(cases.length + " grids and the kind names");
+    }
+
+    /* Seeds from and the plowed count sit beside the Crop role, out of the role list. Fill % on Quality seeds. */
+    private String fieldlinks() {
+	List<String> sp = FieldLinks.withsource(new ArrayList<>(Arrays.asList("crop:Barley")), 12);
+	if(!sp.contains("crop:Barley") || !sp.contains("seedsfrom:12"))
+	    throw(new Fail("link not added: " + sp));
+	if(!FieldLinks.hidden("seedsfrom:12") || !FieldLinks.hidden("plowed:360") || FieldLinks.hidden("crop:Barley"))
+	    throw(new Fail("hidden settings not told from roles"));
+	if(FieldLinks.withsource(sp, 0).contains("seedsfrom:12"))
+	    throw(new Fail("link not removed"));
+	List<String> q = FieldLinks.withqpct(new ArrayList<>(Arrays.asList("qseeds", "storage")), 60);
+	if(!q.contains("qseeds:60") || !q.contains("storage"))
+	    throw(new Fail("fill % not set: " + q));
+	if(!FieldLinks.withqpct(q, FieldLinks.QPCT).contains("qseeds"))
+	    throw(new Fail("the default fill % is written out"));
+	return("link, hidden settings and fill %");
     }
 
     /* Chest stacks win ties over carried ones, stacks go whole, a barrel gives only what is missing. */
