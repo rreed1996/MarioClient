@@ -186,7 +186,7 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 
 Tree farming in areas with the Tree farm role.
 
-- Give an area the Tree farm role. In the Areas window, pick its tree kind from the Tree menu, set two gaps, and the side trees are felled from (the N/E/S/W button; north if not set).
+- Give an area the Tree farm role. In its role settings (the gear button in the Areas window), pick its tree kind from the Tree menu, set two gaps, and the side trees are felled from (the N/E/S/W button; north if not set).
 - The Tree menu, and the Wood menu of Logs and Log recovery areas, list the kinds of tree and bush the client has seen in the game. A kind not in the list yet: walk near one and it is added. The Wood menu also has "Any wood".
 - A gap is the number of empty tiles between two trees: one for east-west, one for north-south. The gap across the felling side is at least 1, so the tile the character chops from stays free.
 - The edge tiles of the area always stay empty. An area one tile wide is planted along its length, without its two end tiles.
@@ -212,7 +212,7 @@ Tree farming in areas with the Tree farm role.
 - What it needs: Tree pots (containers with the empty pots), Tree soil (containers with mulch), Tree water (a barrel of water, or a well with a barrel), Herbalist tables, and a Quality seeds area that lists the seed in Put or Take.
 - Water: barrels of water in the Tree water areas first. When they run dry and a Tree water area has a well, a barrel there (empty or holding water) is carried to the well, filled and put back.
 - Compost bins: an area with both the Compost and the Tree soil role is a mulch source. The pots take mulch straight from its bins.
-  - The Compost role has a Worms field in the Areas window: the earthworms left in each bin. The rest are taken out and stored like `deposit`, or dropped if nothing has room. Empty: worms are left alone.
+  - The Compost role has a Worms field in the role settings (gear button in the Areas window): the earthworms left in each bin. The rest are taken out and stored like `deposit`, or dropped if nothing has room. Empty: worms are left alone.
   - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares. Mulch can't go back into a bin.
 - `!report trees` charts the days from planting until each tree was first seen fully grown, per kind. A tree is seen grown on a `trees` run (harvest or plan).
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
@@ -231,7 +231,7 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 
 ### feed
 
-Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns of the Swill area each one names (Swill from, in Bots > Areas), using that area's trough. An area with no Swill area chosen is not fed. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
+Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns of the Swill area each one names (Swill from, in the area's role settings: the gear button in Bots > Areas), using that area's trough. An area with no Swill area chosen is not fed. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
 
 ### herd
 

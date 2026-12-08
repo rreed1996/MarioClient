@@ -153,7 +153,7 @@ An area with the **Bulk seed sorting** role holds one crop's seeds in several ba
 
 Farming surplus becomes swill, which feeds animals and compost bins.
 - **Swill list** (Options > Custom settings): only items on it ever go to swill.
-- **Min q** on each Swill area (Bots > Areas): a copy goes to the Swill area with the highest Min q it meets. Below every one it is dumped instead (low-quality feed lowers the animals' quality).
+- **Min q** on each Swill area (role settings, the gear button in Bots > Areas): a copy goes to the Swill area with the highest Min q it meets. Below every one it is dumped instead (low-quality feed lowers the animals' quality).
 - **Keep amounts:** a Put item in an area can carry a keep amount. Manage inventory (`manage`) moves what an area holds above it to a Storage area, then swill, then the Dumping zone (Dump-list items only), else Overflow.
 - **Quality seed chests** are kept at most half full: close piles are merged first, then the lowest piles go to their Excess quality seeds area, else swill.
 - **The Swill area** holds the trough and the cisterns. Items are poured into the trough (hold one, Shift+Ctrl right-click it). After every trip the trough is lifted, emptied into the cistern with the most room (right-click the cistern while carrying it) and put back where it stood, facing the same way.
@@ -164,7 +164,7 @@ Farming surplus becomes swill, which feeds animals and compost bins.
 
 `feed threshold=LITRES water=yes|no`:
 - Areas with the **Swill consumers** role hold feeding troughs (full at 200 l, window "Food trough") and chicken coops; **Compost** areas hold compost bins.
-- Each consumer and compost area names the Swill area it is fed from (**Swill from** in Bots > Areas). An area with none is not fed, and #information says so.
+- Each consumer and compost area names the Swill area it is fed from (**Swill from** in the area's role settings, the gear button in Bots > Areas). An area with none is not fed, and #information says so.
 - Each Swill area's consumers are fed in turn. The Swill area's trough is filled from the lowest-quality cistern holding any (right-click the cistern while carrying the trough) and carried to each trough or coop that isn't full; a right-click with the carried trough pours. A trough reads 0 when empty and 7 when full; a compost bin 31 when full.
 - A coop's state number is two flags: fodder full adds 2, water full adds 1 (3 = both full). A coop is ticked off only when its own number says so.
 - Compost bins are filled only when every consumer trough is full and the cisterns hold more than the threshold.

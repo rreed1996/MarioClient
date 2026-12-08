@@ -134,6 +134,8 @@ public class AreaWindow extends Window {
 
     void select(Areas.Area a) {
 	flush();
+	if(a.id != selarea)
+	    closesettings();
 	selarea = a.id;
 	selfolder = null;
 	rebuild();
@@ -141,6 +143,7 @@ public class AreaWindow extends Window {
 
     void select(String folder) {
 	flush();
+	closesettings();
 	selarea = -1;
 	selfolder = folder;
 	rebuild();
@@ -155,6 +158,12 @@ public class AreaWindow extends Window {
 	}
 	right = add(new Widget(Coord.of(RW, list.c.y + list.sz.y + UI.scale(8) + UI.scale(24) + roles.sz.y)), Coord.of(RX, list.c.y));
 	Areas.Area a = selected();
+	if(settings != null) {
+	    if((a == null) || (a.id != settings.a.id))
+		closesettings();
+	    else
+		settings.fill();
+	}
 	if(a != null)
 	    areaeditor(right, a);
 	else if((selfolder != null) && areas.folders().contains(selfolder))
@@ -259,130 +268,12 @@ public class AreaWindow extends Window {
 	fb.action(() -> folderpopup(a, fb));
 	fb.settip("Move this area to another folder");
 	y += UI.scale(30);
-	/* Color and crop */
+	/* Color, and the role settings button */
 	p.add(new Label("Color:"), 0, y + UI.scale(3));
 	Swatches sw = p.add(new Swatches(a), lw, y);
-	if(hasrole(a, Areas.STORAGE)) {
-	    /* A Storage area holds one kind of storage. */
-	    p.add(new Label("Storage:"), fx, y + UI.scale(3));
-	    Button kb = p.add(new Button(RW - fx - UI.scale(58), Areas.storagekind(a), (Runnable)null), fx + UI.scale(56), y - UI.scale(2));
-	    kb.action(() -> menu(kb.c.add(UI.scale(40), UI.scale(24)), UI.scale(130), Areas.KINDS,
-				 Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take", "Stockpiles; one item, the same in Put and Take"),
-				 k -> setkind(a, k)));
-	    kb.settip("Which kind of storage this Storage area uses (bots use only that kind here)");
-	} else if(hasrole(a, Areas.MILK)) {
-	    /* A Milk source takes any kind of milk, or one kind (the herd bot pours only that there). */
-	    p.add(new Label("Milk:"), fx, y + UI.scale(3));
-	    String cur = milkkind(a);
-	    Button mb = p.add(new Button(RW - fx - UI.scale(58), cur.isEmpty() ? "Any kind" : cur, (Runnable)null), fx + UI.scale(56), y - UI.scale(2));
-	    List<String> kinds = new ArrayList<>(Collections.singletonList("Any kind"));
-	    kinds.addAll(GameFacts.list("milk.kinds"));
-	    List<String> tips = new ArrayList<>(Collections.singletonList("Any milk; kinds poured together become plain Milk"));
-	    for(String k : GameFacts.list("milk.kinds"))
-		tips.add("Only " + k);
-	    mb.action(() -> menu(mb.c.add(UI.scale(40), UI.scale(24)), UI.scale(130), kinds, tips,
-				 k -> setmilkkind(a, k.equals("Any kind") ? "" : k)));
-	    mb.settip("Which milk this Milk source holds; the herd bot pours each kind only where it belongs");
-	} else if(hasrole(a, Trees.FARM)) {
-	    /* A Tree farm: its kind of tree, the empty tiles between trees each way and the side trees are felled from. */
-	    Trees.Farm f = Trees.farm(a);
-	    p.add(new Label("Tree:"), fx, y + UI.scale(3));
-	    int kw = RW - fx - UI.scale(34) - (UI.scale(30) * 3);
-	    TextEntry[] te = new TextEntry[3];
-	    String[] side = {f.from};
-	    String[] kind = {f.kind};
-	    Runnable save = () -> {
-		int ew = 1, ns = 1;
-		try {
-		    ew = Integer.parseInt(te[1].text().trim());
-		} catch(NumberFormatException e) {
-		}
-		try {
-		    ns = Integer.parseInt(te[2].text().trim());
-		} catch(NumberFormatException e) {
-		}
-		Trees.Farm nf = new Trees.Farm(kind[0], ew, ns, side[0]);
-		List<String> nsp = Trees.withdetail(a.specs, Trees.FARM, nf.detail());
-		a.specs.clear();
-		a.specs.addAll(nsp);
-		touch();
-	    };
-	    Button kb = p.add(new Button(kw, f.kind.isEmpty() ? "(choose)" : f.kind, (Runnable)null), fx + UI.scale(32), y - UI.scale(2));
-	    kb.action(() -> kindmenu(kb, false, k -> {kind[0] = k; kb.change(k); save.run();}));
-	    kb.settip("The kind of tree or bush grown here. The list holds the kinds the client has seen in the game");
-	    te[1] = p.add(new TextEntry(UI.scale(26), Integer.toString(f.ew)) {
-		    protected void changed() {super.changed(); save.run();}
-		}, fx + UI.scale(34) + kw, y);
-	    te[1].settip("Gap east-west: empty tiles between two trees in a row (at least 1 when felling from the east or west)");
-	    te[2] = p.add(new TextEntry(UI.scale(26), Integer.toString(f.ns)) {
-		    protected void changed() {super.changed(); save.run();}
-		}, fx + UI.scale(64) + kw, y);
-	    te[2].settip("Gap north-south: empty tiles between two rows (at least 1 when felling from the north or south)");
-	    Button sb = p.add(new Button(UI.scale(28), side[0].toUpperCase(), (Runnable)null), fx + UI.scale(94) + kw, y - UI.scale(2));
-	    sb.action(() -> {
-		    side[0] = Trees.SIDES.get((Trees.SIDES.indexOf(side[0]) + 1) % 4);
-		    sb.change(side[0].toUpperCase());
-		    save.run();
-		});
-	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
-	} else if(hasrole(a, Swill.ROLE)) {
-	    /* A Swill area: the quality a copy needs to be poured here. */
-	    p.add(new Label("Min q:"), fx, y + UI.scale(3));
-	    int k = Swill.cutoff(a);
-	    p.add(new TextEntry(UI.scale(60), (k > 0) ? Integer.toString(k) : "") {
-		    protected void changed() {
-			super.changed();
-			String v = text().trim().replaceAll("[^0-9]", "");
-			List<String> nsp = Swill.withcutoff(a.specs, v.isEmpty() ? 0 : Integer.parseInt(v));
-			a.specs.clear();
-			a.specs.addAll(nsp);
-			touch();
-		    }
-		}, fx + UI.scale(50), y).settip("Lowest quality poured into this Swill area. Swill-list items go to the Swill area with the highest Min q they meet, and are dumped below every one. Empty: any quality");
-	} else if(hasrole(a, Swill.CONSUMER) && !hasrole(a, Trees.COMPOST)) {
-	    /* Swill consumers: the Swill area they are fed from. */
-	    p.add(new Label("Swill from:"), fx, y + UI.scale(3));
-	    swillfrom(p, a, Swill.CONSUMER, fx + UI.scale(72), RW - fx - UI.scale(74), y);
-	} else if(hasrole(a, Trees.COMPOST)) {
-	    /* Compost bins: the earthworms left in each bin when bots take worms out, and their Swill area. */
-	    p.add(new Label("Worms:"), fx, y + UI.scale(3));
-	    int k = Trees.wormkeep(a);
-	    p.add(new TextEntry(UI.scale(40), (k < 0) ? "" : Integer.toString(k)) {
-		    protected void changed() {
-			super.changed();
-			String v = text().trim().replaceAll("[^0-9]", "");
-			int link = Swill.linkid(a, Swill.COMPOST);
-			List<String> nsp = Trees.withdetail(a.specs, Trees.COMPOST, (link > 0) ? (v + "," + link) : v);
-			a.specs.clear();
-			a.specs.addAll(nsp);
-			touch();
-		    }
-		}, fx + UI.scale(50), y).settip("Earthworms left in each compost bin; the tree farm takes out the rest. Empty: worms are left alone");
-	    p.add(new Label("From:"), fx + UI.scale(96), y + UI.scale(3));
-	    swillfrom(p, a, Swill.COMPOST, fx + UI.scale(134), RW - fx - UI.scale(136), y);
-	} else if(woodrole(a) != null) {
-	    /* Log recovery and Logs areas: one wood, or any. */
-	    String role = woodrole(a);
-	    p.add(new Label("Wood:"), fx, y + UI.scale(3));
-	    String cur = Trees.wood(a, role);
-	    Button wb = p.add(new Button(RW - fx - UI.scale(52), cur.isEmpty() ? ANYWOOD : cur, (Runnable)null), fx + UI.scale(50), y - UI.scale(2));
-	    wb.action(() -> kindmenu(wb, true, k -> {
-			List<String> nsp = Trees.withdetail(a.specs, role, k.equals(ANYWOOD) ? "" : k);
-			a.specs.clear();
-			a.specs.addAll(nsp);
-			wb.change(k);
-			touch();
-		    }));
-	    wb.settip("Which wood's logs this area is for, or any. The list holds the kinds the client has seen in the game");
-	} else {
-	    p.add(new Label("Crop:"), fx, y + UI.scale(3));
-	    p.add(new TextEntry(RW - fx - UI.scale(52), croptype(a)) {
-		    protected void changed() {
-			super.changed();
-			setcroptype(a, text().trim());
-		    }
-		}, fx + UI.scale(50), y).settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
-	}
+	int gs = UI.scale(24);
+	p.add(iconbutton("options", gs, "Role settings: what each of this area's roles needs (crop, storage kind, swill and so on)",
+			 () -> opensettings(a)), RW - gs, y - UI.scale(2));
 	y += UI.scale(32);
 	/* Take and Put */
 	int pw = (RW - UI.scale(8)) / 2, ph = UI.scale(250);
@@ -507,43 +398,6 @@ public class AreaWindow extends Window {
 	}
     }
 
-    /* The "Swill from" button: a menu of the Swill areas, or none. */
-    private void swillfrom(Widget p, Areas.Area a, String role, int x, int w, int y) {
-	final String NONE = "(none)";
-	Areas.Area cur = Swill.source(areas, a, role);
-	Button b = p.add(new Button(w, (cur == null) ? NONE : cur.name, (Runnable)null), x, y - UI.scale(2));
-	b.action(() -> {
-		List<Areas.Area> sws = new ArrayList<>();
-		for(Areas.Area s : areas.all()) {
-		    if(s.has(Swill.ROLE, null))
-			sws.add(s);
-		}
-		List<String> names = new ArrayList<>(), tips = new ArrayList<>();
-		for(Areas.Area s : sws) {
-		    names.add(s.name);
-		    int c = Swill.cutoff(s);
-		    tips.add("Swill from " + s.name + ((c > 0) ? (" (Min q " + c + ")") : ""));
-		}
-		names.add(NONE);
-		tips.add("No Swill area: not fed");
-		menu(b.c.add(UI.scale(40), UI.scale(24)), UI.scale(160), names, tips, n -> {
-			int id = 0;
-			for(Areas.Area s : sws) {
-			    if(s.name.equals(n)) {
-				id = s.id;
-				break;
-			    }
-			}
-			List<String> nsp = Swill.withlink(a.specs, id);
-			a.specs.clear();
-			a.specs.addAll(nsp);
-			b.change(n);
-			touch();
-		    });
-	    });
-	b.settip("The Swill area the feeding bot takes swill from for this area. None: it isn't fed");
-    }
-
     /* A role's detail as shown in the role list: Swill links by area name. */
     private String detailtext(Areas.Area a, String spec) {
 	String r = rolename(spec);
@@ -639,12 +493,269 @@ public class AreaWindow extends Window {
 	return(label.toLowerCase());
     }
 
+    /* The role settings window */
+
+    private RoleSettings settings = null;
+
+    private void opensettings(Areas.Area a) {
+	if(settings != null) {
+	    boolean same = (settings.a.id == a.id);
+	    closesettings();
+	    if(same)
+		return;	/* The gear again: closes it. */
+	}
+	settings = parent.add(new RoleSettings(a), this.c.add(this.sz.x + UI.scale(4), 0));
+	settings.raise();
+    }
+
+    private void closesettings() {
+	if(settings != null) {
+	    if((popup != null) && (popup.parent == settings))
+		popup = null;
+	    settings.reqdestroy();
+	    settings = null;
+	}
+    }
+
+    /*
+     * The selected area's role settings, a section per role that has any.
+     * Closed when another area is selected.
+     */
+    private class RoleSettings extends Window {
+	final Areas.Area a;
+	final int CW = UI.scale(340), LX = UI.scale(96);
+	private Scrollport sp = null;
+
+	RoleSettings(Areas.Area a) {
+	    super(Coord.z, "Role settings: " + a.name, true);
+	    this.a = a;
+	    resize(Coord.of(CW + UI.scale(16), UI.scale(380)));
+	    fill();
+	}
+
+	void fill() {
+	    if(sp != null) {
+		if((popup != null) && (popup.parent == this))
+		    closepopup();
+		sp.destroy();
+	    }
+	    sp = add(new Scrollport(Coord.of(CW + UI.scale(12), UI.scale(380))), Coord.z);
+	    Widget p = sp.cont;
+	    int y = 0;
+	    int cw = sp.cont.sz.x - UI.scale(4);
+	    boolean any = false;
+	    boolean cropdone = false;
+	    for(String s : new ArrayList<>(a.specs)) {
+		String r = rolename(s);
+		int y0 = y;
+		if(r.equals("crop") || r.equals("seed")) {
+		    if(cropdone)
+			continue;
+		    cropdone = true;
+		    y = head(p, (hasrole(a, "crop") && hasrole(a, "seed")) ? "Crop and Seed" : pretty(r), y);
+		    p.add(new Label("Crop:"), 0, y + UI.scale(3));
+		    p.add(new TextEntry(cw - LX, croptype(a)) {
+			    protected void changed() {
+				super.changed();
+				setcroptype(a, text().trim());
+			    }
+			}, LX, y).settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
+		    y += UI.scale(30);
+		} else if(r.equals(Areas.STORAGE)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Storage kind:"), 0, y + UI.scale(3));
+		    Button kb = p.add(new Button(cw - LX, Areas.storagekind(a), (Runnable)null), LX, y - UI.scale(2));
+		    kb.action(() -> menuunder(this, kb, kb.sz.x, Areas.KINDS,
+					      Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take", "Stockpiles; one item, the same in Put and Take"),
+					      k -> setkind(a, k)));
+		    kb.settip("Which kind of storage this Storage area uses (bots use only that kind here)");
+		    y += UI.scale(30);
+		} else if(r.equals(Areas.MILK)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Milk:"), 0, y + UI.scale(3));
+		    String cur = milkkind(a);
+		    Button mb = p.add(new Button(cw - LX, cur.isEmpty() ? "Any kind" : cur, (Runnable)null), LX, y - UI.scale(2));
+		    List<String> kinds = new ArrayList<>(Collections.singletonList("Any kind"));
+		    kinds.addAll(GameFacts.list("milk.kinds"));
+		    List<String> tips = new ArrayList<>(Collections.singletonList("Any milk; kinds poured together become plain Milk"));
+		    for(String k : GameFacts.list("milk.kinds"))
+			tips.add("Only " + k);
+		    mb.action(() -> menuunder(this, mb, mb.sz.x, kinds, tips, k -> setmilkkind(a, k.equals("Any kind") ? "" : k)));
+		    mb.settip("Which milk this Milk source holds; the herd bot pours each kind only where it belongs");
+		    y += UI.scale(30);
+		} else if(r.equals(Trees.FARM)) {
+		    y = head(p, pretty(r), y);
+		    y = treefarm(p, cw, y);
+		} else if(r.equals(Trees.COMPOST)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Worms:"), 0, y + UI.scale(3));
+		    int k = Trees.wormkeep(a);
+		    p.add(new TextEntry(UI.scale(60), (k < 0) ? "" : Integer.toString(k)) {
+			    protected void changed() {
+				super.changed();
+				String v = text().trim().replaceAll("[^0-9]", "");
+				int link = Swill.linkid(a, Swill.COMPOST);
+				List<String> nsp = Trees.withdetail(a.specs, Trees.COMPOST, (link > 0) ? (v + "," + link) : v);
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				touch();
+			    }
+			}, LX, y).settip("Earthworms left in each compost bin; the tree farm takes out the rest. Empty: worms are left alone");
+		    y += UI.scale(30);
+		    y = swillfrom(p, cw, Swill.COMPOST, y);
+		} else if(Trees.WOODROLES.contains(r)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Wood:"), 0, y + UI.scale(3));
+		    String cur = Trees.wood(a, r);
+		    Button wb = p.add(new Button(cw - LX, cur.isEmpty() ? ANYWOOD : cur, (Runnable)null), LX, y - UI.scale(2));
+		    wb.action(() -> kindmenu(wb, true, k -> {
+				List<String> nsp = Trees.withdetail(a.specs, r, k.equals(ANYWOOD) ? "" : k);
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				wb.change(k);
+				touch();
+			    }));
+		    wb.settip("Which wood's logs this area is for, or any. The list holds the kinds the client has seen in the game");
+		    y += UI.scale(30);
+		} else if(r.equals(Swill.ROLE)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Min q:"), 0, y + UI.scale(3));
+		    int k = Swill.cutoff(a);
+		    p.add(new TextEntry(UI.scale(60), (k > 0) ? Integer.toString(k) : "") {
+			    protected void changed() {
+				super.changed();
+				String v = text().trim().replaceAll("[^0-9]", "");
+				List<String> nsp = Swill.withcutoff(a.specs, v.isEmpty() ? 0 : Integer.parseInt(v));
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				touch();
+			    }
+			}, LX, y).settip("Lowest quality poured into this Swill area. Swill-list items go to the Swill area with the highest Min q they meet, and are dumped below every one. Empty: any quality");
+		    y += UI.scale(30);
+		} else if(r.equals(Swill.CONSUMER)) {
+		    y = head(p, pretty(r), y);
+		    y = swillfrom(p, cw, Swill.CONSUMER, y);
+		}
+		any |= (y != y0);
+	    }
+	    if(!any)
+		hint(p, "None of this area's roles has settings.", 0, y);
+	    sp.cont.update();
+	}
+
+	private int head(Widget p, String title, int y) {
+	    if(y > 0)
+		y += UI.scale(6);
+	    p.add(new Img(headf.render(title).tex()), 0, y);
+	    return(y + UI.scale(26));
+	}
+
+	/* A Tree farm: its kind of tree, the empty tiles between trees each way and the side trees are felled from. */
+	private int treefarm(Widget p, int cw, int y) {
+	    Trees.Farm f = Trees.farm(a);
+	    TextEntry[] te = new TextEntry[3];
+	    String[] side = {f.from};
+	    String[] kind = {f.kind};
+	    Runnable save = () -> {
+		int ew = 1, ns = 1;
+		try {
+		    ew = Integer.parseInt(te[1].text().trim());
+		} catch(NumberFormatException e) {
+		}
+		try {
+		    ns = Integer.parseInt(te[2].text().trim());
+		} catch(NumberFormatException e) {
+		}
+		Trees.Farm nf = new Trees.Farm(kind[0], ew, ns, side[0]);
+		List<String> nsp = Trees.withdetail(a.specs, Trees.FARM, nf.detail());
+		a.specs.clear();
+		a.specs.addAll(nsp);
+		touch();
+	    };
+	    p.add(new Label("Tree:"), 0, y + UI.scale(3));
+	    Button kb = p.add(new Button(cw - LX, f.kind.isEmpty() ? "(choose)" : f.kind, (Runnable)null), LX, y - UI.scale(2));
+	    kb.action(() -> kindmenu(kb, false, k -> {kind[0] = k; kb.change(k); save.run();}));
+	    kb.settip("The kind of tree or bush grown here. The list holds the kinds the client has seen in the game");
+	    y += UI.scale(30);
+	    p.add(new Label("Gap east-west:"), 0, y + UI.scale(3));
+	    te[1] = p.add(new TextEntry(UI.scale(40), Integer.toString(f.ew)) {
+		    protected void changed() {super.changed(); save.run();}
+		}, LX, y);
+	    te[1].settip("Empty tiles between two trees in a row (at least 1 when felling from the east or west)");
+	    y += UI.scale(30);
+	    p.add(new Label("Gap north-south:"), 0, y + UI.scale(3));
+	    te[2] = p.add(new TextEntry(UI.scale(40), Integer.toString(f.ns)) {
+		    protected void changed() {super.changed(); save.run();}
+		}, LX, y);
+	    te[2].settip("Empty tiles between two rows (at least 1 when felling from the north or south)");
+	    y += UI.scale(30);
+	    p.add(new Label("Felled from:"), 0, y + UI.scale(3));
+	    Button sb = p.add(new Button(UI.scale(40), side[0].toUpperCase(), (Runnable)null), LX, y - UI.scale(2));
+	    sb.action(() -> {
+		    side[0] = Trees.SIDES.get((Trees.SIDES.indexOf(side[0]) + 1) % 4);
+		    sb.change(side[0].toUpperCase());
+		    save.run();
+		});
+	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
+	    return(y + UI.scale(30));
+	}
+
+	/* The "Swill from" button for role: a menu of the Swill areas, or none. */
+	private int swillfrom(Widget p, int cw, String role, int y) {
+	    final String NONE = "(none)";
+	    p.add(new Label("Swill from:"), 0, y + UI.scale(3));
+	    Areas.Area cur = Swill.source(areas, a, role);
+	    Button b = p.add(new Button(cw - LX, (cur == null) ? NONE : cur.name, (Runnable)null), LX, y - UI.scale(2));
+	    b.action(() -> {
+		    List<Areas.Area> sws = new ArrayList<>();
+		    for(Areas.Area s : areas.all()) {
+			if(s.has(Swill.ROLE, null))
+			    sws.add(s);
+		    }
+		    List<String> names = new ArrayList<>(), tips = new ArrayList<>();
+		    for(Areas.Area s : sws) {
+			names.add(s.name);
+			int c = Swill.cutoff(s);
+			tips.add("Swill from " + s.name + ((c > 0) ? (" (Min q " + c + ")") : ""));
+		    }
+		    names.add(NONE);
+		    tips.add("No Swill area: not fed");
+		    menuunder(this, b, b.sz.x, names, tips, n -> {
+			    int id = 0;
+			    for(Areas.Area s : sws) {
+				if(s.name.equals(n)) {
+				    id = s.id;
+				    break;
+				}
+			    }
+			    List<String> nsp = Swill.withlink(a.specs, role, id);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    b.change(n);
+			    touch();
+			});
+		});
+	    b.settip("The Swill area the feeding bot takes swill from for this area. None: it isn't fed");
+	    return(y + UI.scale(30));
+	}
+
+	public void wdgmsg(Widget sender, String msg, Object... args) {
+	    if((sender == this) && (msg == "close")) {
+		closesettings();
+		return;
+	    }
+	    if((sender instanceof TextEntry) && (msg == "activate"))
+		return;
+	    super.wdgmsg(sender, msg, args);
+	}
+    }
+
     /* Pop-up menus */
 
     private Widget popup = null;
 
     private void closepopup() {
-	if(popup != null) {
+	if((popup != null) && (popup.parent != null)) {
 	    popup.destroy();
 	    popup = null;
 	}
@@ -663,10 +774,21 @@ public class AreaWindow extends Window {
 	    ui.msg("No tree or bush seen yet: walk near one and it is added to this list.");
 	    return;
 	}
-	menu(b.c.add(UI.scale(40), UI.scale(24)), Math.max(b.sz.x, UI.scale(130)), opts, null, pick);
+	menuunder((settings != null) ? settings : this, b, Math.max(b.sz.x, UI.scale(130)), opts, null, pick);
     }
 
     private void menu(Coord c, int w, List<String> opts, List<String> tips, java.util.function.Consumer<String> pick) {
+	menu(this, c, w, opts, tips, pick);
+    }
+
+    /* A menu under button b, in window on (b may sit in a scrolled part of it). */
+    private void menuunder(Widget on, Button b, int w, List<String> opts, List<String> tips, java.util.function.Consumer<String> pick) {
+	Coord c = b.parentpos(on).sub(on.xlate(Coord.z, true)).add(0, b.sz.y);
+	menu(on, c, w, opts, tips, pick);
+    }
+
+    /* A small menu of choices at c in on's coordinates. */
+    private void menu(Widget on, Coord c, int w, List<String> opts, List<String> tips, java.util.function.Consumer<String> pick) {
 	closepopup();
 	int bh = UI.scale(24);
 	Widget m = new Widget(Coord.z) {
@@ -679,7 +801,7 @@ public class AreaWindow extends Window {
 	 * scroll bar (mouse wheel works too), so no option gets cut off. */
 	int pad = UI.scale(4);
 	int full = (opts.size() * bh) + (2 * pad);
-	int room = Math.max(UI.scale(120), sz.y - c.y - UI.scale(60));
+	int room = Math.max(UI.scale(120), on.sz.y - c.y - UI.scale(60));
 	Widget host = m;
 	int bw = w - (2 * pad);
 	if(full > room) {
@@ -697,7 +819,7 @@ public class AreaWindow extends Window {
 	    y += bh;
 	}
 	m.resize(Coord.of(w, Math.min(full, room)));
-	popup = add(m, c);
+	popup = on.add(m, c);
 	popup.raise();
     }
 
@@ -1590,6 +1712,7 @@ public class AreaWindow extends Window {
     public void wdgmsg(Widget sender, String msg, Object... args) {
 	if((sender == this) && (msg == "close")) {
 	    flush();
+	    closesettings();
 	    Utils.setprefc("wndc-botareas", this.c);
 	    reqdestroy();
 	    return;

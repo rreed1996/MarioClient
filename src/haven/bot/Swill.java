@@ -138,6 +138,19 @@ public class Swill {
 	return(ret);
     }
 
+    /* The specs with role's link (consumer or compost) set to Swill area id (0: none). */
+    public static List<String> withlink(List<String> specs, String role, int id) {
+	String d = detail(specs, role);
+	if(d == null)
+	    return(new ArrayList<>(specs));
+	String l = (id > 0) ? Integer.toString(id) : "";
+	if(role.equals(COMPOST)) {
+	    String worms = (d.indexOf(',') < 0) ? d : d.substring(0, d.indexOf(','));
+	    return(withdetail(specs, COMPOST, l.isEmpty() ? worms : (worms + "," + l)));
+	}
+	return(withdetail(specs, role, l));
+    }
+
     /* The detail of role in specs ("" with none), or null when the role isn't there. */
     static String detail(List<String> specs, String role) {
 	for(String s : specs) {
