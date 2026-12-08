@@ -369,18 +369,29 @@ public class SeedSort {
 	double[] plan = bestplan(pool, keep);
 	double cut = plan[0];
 	int atcut = (int)plan[1];
-	boolean cutin = plan[2] > 0;
 	int out = atcut;
 	for(double[] st : pool) {
 	    if((st[2] > 0) && (st[0] < cut))
 		out++;
 	}
-	/* Stacks at the cut go in only if the plan has room. By name: stacks taken from a chest are new items. */
+	/* Of the carried stacks at the cut, only as many as the plan has room for go in. */
+	Set<WItem> atin = Collections.newSetFromMap(new IdentityHashMap<>());
+	for(WItem w : stacks(ctx, kind)) {
+	    if((atin.size() < (int)plan[2]) && (BotContext.q(w) == cut))
+		atin.add(w);
+	}
+	/* By name: stacks taken from a chest are new items. */
 	Predicate<WItem> isit = w -> item.equals(BotContext.itemname(w));
-	Predicate<WItem> best = w -> isit.test(w) && ((BotContext.q(w) > cut) || ((BotContext.q(w) == cut) && cutin));
+	Predicate<WItem> best = w -> isit.test(w) && ((BotContext.q(w) > cut) || atin.contains(w));
 	Predicate<WItem> low = w -> isit.test(w) && !best.test(w);
-	ctx.log("Seed sorting: the chests keep the best %d %s (q%s and up); they hold %d, %d stack(s) there move to the barrels",
-		keep, Inv.shortname(item), Double.isInfinite(cut) ? "any" : String.format("%.1f", cut), inchests, out);
+	/* Chest stacks only move out to make room for better carried ones. */
+	if(Inv.units(ctx, best) <= 0)
+	    out = 0;
+	if(Double.isInfinite(cut))
+	    ctx.log("Seed sorting: the chests keep the best %d %s; they hold %d, and all carried fit", keep, Inv.shortname(item), inchests);
+	else
+	    ctx.log("Seed sorting: the chests keep the best %d %s (q%.1f and up); they hold %d, %d stack(s) there move to the barrels",
+		    keep, Inv.shortname(item), cut, inchests, out);
 	/* What isn't for the chests goes to the barrels first, to make room to swap. */
 	if(Inv.units(ctx, low) > 0)
 	    put(ctx, tiles, low);

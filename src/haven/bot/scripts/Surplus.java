@@ -672,11 +672,27 @@ public class Surplus {
 	try(Timing.Span t = Timing.begin("dumping the lowest from storage")) {
 	    List<Low> st = bulkstock(ctx, item);
 	    int have = units(st), over = have - keep;
-	    ctx.log("Bulk storage holds %d %s in containers and barrels, keeps %d%s", have, Inv.shortname(item), keep,
-		    (over > 0) ? ("; dumping the lowest " + over) : "");
+	    /* Only copies below the Dump list cut-off may go. */
+	    DumpList dl = DumpList.get();
+	    int low = 0;
+	    for(Low l : st) {
+		if(!l.chest && dl.dumpslow(item, l.q))
+		    low += l.n;
+	    }
+	    int go = Math.min(over, low);
+	    String what;
 	    if(over <= 0)
+		what = "";
+	    else if(go >= over)
+		what = "; dumping the lowest " + over;
+	    else if(go > 0)
+		what = String.format("; %d over, but only %d are below the Dump list cut-off: dumping those", over, go);
+	    else
+		what = String.format("; %d over, but none are below the Dump list cut-off, so nothing is dumped", over);
+	    ctx.log("Bulk storage holds %d %s in containers and barrels, keeps %d%s", have, Inv.shortname(item), keep, what);
+	    if(go <= 0)
 		return(0);
-	    return(dumplowest(ctx, item, st, over));
+	    return(dumplowest(ctx, item, st, go));
 	}
     }
 
