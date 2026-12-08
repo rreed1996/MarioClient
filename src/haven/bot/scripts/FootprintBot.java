@@ -168,7 +168,8 @@ public class FootprintBot extends Bot {
 	    if(p == null)
 		break;
 	    ret.add(p);
-	    if((prev == null) || (p.dist(prev) > 0.01)) {
+	    /* Pressed against a rounded end the character creeps a little: that counts as stopped. */
+	    if((prev == null) || (p.dist(prev) > (moved ? 0.1 : 0.01))) {
 		still = System.currentTimeMillis();
 		if(prev != null)
 		    moved = true;

@@ -34,7 +34,14 @@ public class Footprints {
 	    double[] r = e.getValue();
 	    GobBox.mapped.put(e.getKey(), GobBox.rect(r[0], r[1], r[2], r[3]));
 	}
+	usewidth();
 	loaded = true;
+    }
+
+    /* The measured width is what the walking code keeps from obstacles; 2.0 until it is measured. */
+    private static void usewidth() {
+	GobBox.PLAYERHALF = (player > 0) ? player : 2.0;
+	RowApproach.ROOM = GobBox.PLAYERHALF + 0.5;
     }
 
     private static void ensure() {
@@ -75,6 +82,7 @@ public class Footprints {
     public static synchronized void setplayer(double r) {
 	ensure();
 	player = r;
+	usewidth();
 	save();
     }
 

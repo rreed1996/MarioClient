@@ -46,7 +46,8 @@ public class Pathfinder {
 
     private final GameUI gui;
     private final Hitboxes learned;
-    public double clearance = 2.5;
+    /* Kept between the character's middle and an obstacle: its half-width and half a unit. */
+    public double clearance = GobBox.PLAYERHALF + 0.5;
     /* Extra obstacles for the next searches (set around one walk by BotContext.walk). */
     public volatile List<Coord2d[]> extra = Collections.emptyList();
     public final List<Circle> tempblocks = new ArrayList<>();

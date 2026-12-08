@@ -22,8 +22,9 @@ public class GobBox extends Sprite {
     public static final Color HIDEFILL = new Color(150, 160, 175, 165);
     public static final Color HIDEEDGE = new Color(235, 240, 250, 240);
 
-    /* Players have no collision shape in their resource: an approximate square footprint. */
-    public static final double PLAYERHALF = 2.0;
+    /* Players have no collision shape in their resource: a square footprint, half its side here. Set from the
+     * character measured with the footprint job (bot.Footprints) when there is one. */
+    public static double PLAYERHALF = 2.0;
 
     /*
      * Approximate footprints for animals, which have no collision shape:
