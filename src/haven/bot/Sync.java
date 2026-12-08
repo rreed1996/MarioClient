@@ -343,10 +343,10 @@ public class Sync {
 	return("Changes wait on this computer and are sent when it works again");
     }
 
+    /* Queues a row. The caller saves the state once it has queued them all. */
     private static synchronized void send(Row r) {
 	queue.put(r.id(), r);
 	base.put(r.id(), new Base(r.deleted ? null : hash(r.value), r.time));
-	savestate();
     }
 
     /* Start: merge both ways */
@@ -422,7 +422,13 @@ public class Sync {
 		continue;
 	    Path fp = Store.dir().resolve(file);
 	    long mtime = Files.exists(fp) ? Files.getLastModifiedTime(fp).toMillis() : 0;
-	    LinkedHashMap<String, String> local = split(file, Store.rawread(file));
+	    List<String> raw = Store.rawread(file);
+	    /* A file cut off by a power loss holds runs of zero bytes: those lines are dropped, and
+	     * records missing from it are taken from the database, never sent as deleted. */
+	    boolean damaged = raw.removeIf(ln -> ln.indexOf('\0') >= 0);
+	    if(damaged)
+		BotManager.filelog("Sync: " + file + " was damaged (zero bytes, e.g. after a power loss); its records are taken from the shared database");
+	    LinkedHashMap<String, String> local = split(file, raw);
 	    LinkedHashMap<String, String> out = new LinkedHashMap<>(local);
 	    Set<String> keys = new LinkedHashSet<>(local.keySet());
 	    for(Row r : rem.values()) {
@@ -434,7 +440,7 @@ public class Sync {
 		if((id.length == 3) && id[0].equals(fscope(file)))
 		    keys.add(id[2]);
 	    }
-	    boolean changed = false;
+	    boolean changed = damaged;
 	    int newroutes = 0;
 	    for(String k : keys) {
 		String id = fscope(file) + "\u0001\u0001" + k;
@@ -445,6 +451,10 @@ public class Sync {
 		String bh = (b == null) ? null : b.hash;
 		boolean lch = !Objects.equals(hash(lv), bh) && !((b == null) && (lv == null));
 		boolean rch = (r != null) && ((b == null) || (r.time > b.time));
+		if(damaged && (lv == null)) {
+		    lch = false;
+		    rch = (rv != null);
+		}
 		if(rch && (!lch || (r.time >= mtime))) {
 		    /* Theirs: newer, or only changed there. */
 		    if(rv == null)
@@ -540,6 +550,7 @@ public class Sync {
 		    continue;
 		send(new Row(fscope(file), "", k, v, v == null, t));
 	    }
+	    savestate();
 	}
 	later();
     }
@@ -578,6 +589,7 @@ public class Sync {
 		    if(Objects.equals(hash(v), (b == null) ? null : b.hash))
 			return;
 		    send(new Row("pref", prof, k, v, v == null, System.currentTimeMillis()));
+		    savestate();
 		}
 		later();
 	    });
