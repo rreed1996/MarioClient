@@ -277,6 +277,12 @@ public class ActionLog {
 	    String where = "";
 	    if((args.length > 1) && (args[1] instanceof Coord))
 		where = " at tile " + Coord2d.of((Coord)args[1]).mul(OCache.posres).floor(MCache.tilesz);
+	    /* Placing a carried or built object: the exact spot and the facing sent. */
+	    if(msg.equals("place") && (args.length > 1) && (args[0] instanceof Coord) && (args[1] instanceof Integer)) {
+		Coord2d p = Coord2d.of((Coord)args[0]).mul(OCache.posres);
+		where = String.format(Locale.ROOT, " at %.2f, %.2f facing %.0f (angle %d)", p.x, p.y,
+				      ((Integer)args[1]) * 180.0 / 32768, (Integer)args[1]);
+	    }
 	    if(msg.equals("sel") && (args.length > 1))
 		return("Selected area " + args[0] + " to " + args[1]);
 	    return("Map " + msg + btn + on + where);
