@@ -91,6 +91,7 @@ public class GameFacts {
 	f("act.carry", Kind.ACTION, "carry", null, null, "The Carry action, then a click on a log");
 	f("item.axe", Kind.OBJECT, "axe", null, null, "Part of an axe's name (not a pickaxe), in the belt to chop");
 	f("item.shovel", Kind.OBJECT, "shovel", null, null, "Part of a shovel's name, put on to remove stumps");
+	f("tree.notseeds", Kind.OBJECT, "branch,bark,leaf,wblock-", null, null, "Parts of the names of what trees give that is not a seed (branch, bark, leaves, blocks): only these may be dropped when nothing takes them. Everything else a tree gives, fruit included, is kept as a seed");
 	f("item.block", Kind.OBJECT, "wblock-", null, null, "Wood blocks: gfx/terobjs/items/wblock-WOOD on the ground, gfx/invobjs/wblock-WOOD carried");
 	f("msg.tired", Kind.INFO, "too tired", null, null, "Part of the game's message when stamina runs out (chop, chip stones)");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");

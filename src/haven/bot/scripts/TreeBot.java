@@ -430,7 +430,7 @@ public class TreeBot extends Bot {
 	/* Seeds are never dropped. What else nothing takes, Overflow included, is dropped where the character stands. */
 	List<String> seeds = new ArrayList<>(), dropped = new ArrayList<>();
 	for(String n : left) {
-	    if(plants.contains(n)) {
+	    if(Trees.isseed(n, plants)) {
 		seeds.add(Inv.shortname(n));
 		continue;
 	    }

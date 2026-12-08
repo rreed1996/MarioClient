@@ -96,7 +96,7 @@ public class Felling {
 		    continue;
 		gained += d;
 		ret.got.merge(e.getKey(), d, Integer::sum);
-		if(plants.contains(e.getKey()))
+		if(Trees.isseed(e.getKey(), plants))
 		    ret.seeds += d;
 	    }
 	    if(gained == 0)
@@ -385,7 +385,7 @@ public class Felling {
 	List<String> left = new ArrayList<>();
 	Set<String> seeds = new TreeSet<>(), rest = new TreeSet<>();
 	for(String n : names)
-	    (plants.contains(n) ? seeds : rest).add(n);
+	    (Trees.isseed(n, plants) ? seeds : rest).add(n);
 	for(String s : seeds) {
 	    for(Areas.Area a : ctx.areas.all()) {
 		if(!a.has(Areas.QSEEDS, null) || !(a.puts(s) || a.puts(Inv.shortname(s))))
