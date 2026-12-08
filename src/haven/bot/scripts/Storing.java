@@ -390,4 +390,102 @@ public class Storing {
 	}
 	return(false);
     }
+
+    /*
+     * Carried items matching want go to Storage areas (when tostorage), then
+     * swill, then the Dumping zone. Stops if a Swill-list item can't be
+     * poured or there is no Dumping zone.
+     */
+    public static void away(BotContext ctx, Predicate<WItem> want, boolean tostorage) {
+	if(tostorage) {
+	    Set<String> names = new LinkedHashSet<>();
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(want.test(w) && (BotContext.itemname(w) != null))
+		    names.add(BotContext.itemname(w));
+	    }
+	    for(String nm : names) {
+		for(Areas.Area s : ctx.areas.storageareas(ctx.lc, nm, -1)) {
+		    ctx.check();
+		    Predicate<WItem> here = w -> want.test(w) && nm.equals(BotContext.itemname(w)) && s.putsq(nm, BotContext.q(w));
+		    int n0 = Inv.units(ctx, here);
+		    if(n0 == 0)
+			continue;
+		    Area tiles;
+		    try {
+			tiles = ctx.arrive(s);
+		    } catch(RuntimeException e) {
+			if(e instanceof BotContext.Stopped)
+			    throw(e);
+			ctx.log("can't reach %s: %s", s.name, e.getMessage());
+			continue;
+		    }
+		    Storing.storein(ctx, s, tiles, here, Areas.storagekind(s), false, null);
+		    int n1 = Inv.units(ctx, here);
+		    ctx.log("%d %s into %s%s", n0 - n1, Inv.shortname(nm), s.name, (n1 > 0) ? " (no room for the rest)" : "");
+		}
+	    }
+	}
+	SwillList sl = SwillList.get();
+	Predicate<WItem> listed = w -> want.test(w) && sl.listed(BotContext.itemname(w));
+	if(Inv.units(ctx, listed) > 0) {
+	    try {
+		Surplus.send(ctx, want);
+	    } catch(RuntimeException e) {
+		if(e instanceof BotContext.Stopped)
+		    throw(e);
+		ctx.log("swill: %s", e.getMessage());
+	    }
+	    /* Still carried and on the Swill list: it couldn't be poured. */
+	    Predicate<WItem> stuck = w -> listed.test(w) && Swill.swills(ctx.areas, BotContext.itemname(w), BotContext.q(w));
+	    if(Inv.units(ctx, stuck) > 0)
+		throw(new IllegalStateException(Inv.units(ctx, stuck) + " item(s) on the Swill list couldn't be poured (swill full or missing?); stopping rather than dump them"));
+	}
+	/* Only what is on the Dump list is dumped (also
+	 * copies below a Dump list cut-off); the rest goes to the Overflow
+	 * areas' containers ("unhoused items"), nearest first. */
+	DumpList dl = DumpList.get();
+	Predicate<WItem> todump = w -> want.test(w) && (dl.dumps(BotContext.itemname(w)) || dl.dumpslow(BotContext.itemname(w), BotContext.q(w)));
+	if(Inv.units(ctx, todump) > 0) {
+	    Set<Integer> dz = new LinkedHashSet<>();
+	    for(Areas.Area z : ctx.areas.all()) {
+		if(z.has("dump", null))
+		    dz.add(z.id);
+	    }
+	    if(dz.isEmpty())
+		throw(new IllegalStateException("No Dumping zone for " + Inv.units(ctx, todump) + " Dump-list item(s); they stay in the inventory"));
+	    Storing.dump(ctx, Storing.nearest(ctx, dz), todump);
+	}
+	if(Inv.units(ctx, want) > 0) {
+	    Set<Integer> ovl = new LinkedHashSet<>();
+	    for(Areas.Area o : ctx.areas.all()) {
+		if(o.has("overflow", null))
+		    ovl.add(o.id);
+	    }
+	    while(!ovl.isEmpty() && (Inv.units(ctx, want) > 0)) {
+		ctx.check();
+		Areas.Area o = Storing.nearest(ctx, ovl);
+		ovl.remove(o.id);
+		Area tiles;
+		try {
+		    tiles = ctx.arrive(o);
+		} catch(RuntimeException e) {
+		    if(e instanceof BotContext.Stopped)
+			throw(e);
+		    ctx.log("can't reach the Overflow area %s: %s", o.name, e.getMessage());
+		    continue;
+		}
+		int n0 = Inv.units(ctx, want);
+		Storing.deposit(ctx, tiles, want, Storing.DEFCONTAINERS, null);
+		ctx.log("%d item(s) into the Overflow area %s%s", n0 - Inv.units(ctx, want), o.name, (Inv.units(ctx, want) > 0) ? " (full)" : "");
+	    }
+	    if(Inv.units(ctx, want) > 0) {
+		Set<String> left = new TreeSet<>();
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    if(want.test(w))
+			left.add(Inv.shortname(BotContext.itemname(w)));
+		}
+		throw(new IllegalStateException("Nowhere for " + Inv.units(ctx, want) + " item(s) (" + String.join(", ", left) + "): no Storage area, not on the Swill or Dump list, and no Overflow area with room; they stay in the inventory"));
+	    }
+	}
+    }
 }

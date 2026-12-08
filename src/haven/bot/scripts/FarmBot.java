@@ -133,7 +133,7 @@ public class FarmBot extends Bot {
 		Set<String> rp = replants(items, multi, seedmain, rmode);
 		storeharvest(ctx, got, rp);
 		if(full(ctx, got)) {
-		    /* Storage is full: the lowest there are, carried or stored, are dumped to make room. */
+		    /* Storage is full: the lowest there are, carried or stored, leave to make room. */
 		    int made = 0;
 		    for(String r : rp)
 			made += Surplus.makeroom(ctx, r);
@@ -363,17 +363,6 @@ public class FarmBot extends Bot {
 	    backtoexcess(ctx, nm);
 	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0))
 	    store(ctx, keep, KEEPALL);
-	/* The harvest is in storage and the field replanted: storage down to its keep amount, the lowest dumped. */
-	if(harvested > 0) {
-	    for(Seed s : order) {
-		ctx.check();
-		int k = Surplus.bulkkeep(ctx, s.item);
-		if(k <= 0)
-		    k = fieldneed(ctx, area, s.per);
-		Surplus.trimbulk(ctx, s.item, k);
-	    }
-	}
-
 	/* Seed crops drop an item on the ground (straw, fibres...): picked up
 	 * and stored last (either order works), once the
 	 * seeds kept for replanting are planted or stored: before that the
@@ -836,19 +825,6 @@ public class FarmBot extends Bot {
 		n += Math.max(1, BotContext.units(w));
 	}
 	return(n);
-    }
-
-    /* The units of the replant item the field takes: plowed tiles x per tile. */
-    static int fieldneed(BotContext ctx, Areas.Area field, int per) {
-	Area t = field.tiles(ctx.lc);
-	if(t == null)
-	    return(0);
-	int plowed = 0;
-	for(Coord c : t) {
-	    if(ctx.plowed(c))
-		plowed++;
-	}
-	return(plowed * per);
     }
 
     /* The items replanted with, as items stands now (replant= for multi-stage crops). */

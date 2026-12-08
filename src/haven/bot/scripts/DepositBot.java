@@ -130,7 +130,7 @@ public class DepositBot extends Bot {
 		u += Math.max(1, BotContext.units(w));
 	    }
 	    if((u > 0) && keepall)
-		ctx.log("Storing %d below the quality cut-off too; the lowest are dumped once the harvest is replanted", u);
+		ctx.log("Storing %d below the quality cut-off too; storage keeps the best and sends the rest on", u);
 	    else if(u > 0)
 		ctx.log("Storing %d below the quality cut-off too, to replant with (storage hasn't enough seeds for the field)", u);
 	}
@@ -227,6 +227,9 @@ public class DepositBot extends Bot {
 	    /* Only copies within this area's quality range; low excludes the reserved ones. */
 	    Predicate<WItem> all = w -> mine(w, names) && a.putsq(BotContext.itemname(w), BotContext.q(w)) && !low.test(w);
 	    Predicate<WItem> pileok = w -> all.test(w) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
+	    Set<String> kept = new HashSet<>();
+	    Predicate<WItem> rest = w -> all.test(w) && !kept.contains(BotContext.itemname(w));
+	    Predicate<WItem> restpile = w -> pileok.test(w) && rest.test(w);
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    /* Barrels (for bulk items such as seeds) and chests and the like count as containers. */
 	    /* Quality mode never uses barrels: seeds poured in are averaged with the barrel's contents. */
@@ -238,22 +241,30 @@ public class DepositBot extends Bot {
 	    } else {
 		boolean barrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
 		conts = barrels || !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).isEmpty();
-		boolean chests = !ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).isEmpty();
-		if(a.has(SeedSort.ROLE, null) && barrels && chests)
-		    SeedSort.putchests(ctx, a, tiles, all);	/* The best in chests, up to the keep amount. */
+		/* A bulk area with chests and a keep amount: the chests keep the best, the rest leaves the area. */
+		if(KeepBest.chests(ctx, tiles)) {
+		    for(String nm : names) {
+			int k = KeepBest.keep(a, nm);
+			if((k <= 0) || !any(ctx, w -> all.test(w) && nm.equals(BotContext.itemname(w))))
+			    continue;
+			kept.add(nm);
+			KeepBest.settle(ctx, a, nm, k, w -> all.test(w) && nm.equals(BotContext.itemname(w)), false, false);
+			tiles = ctx.arrive(a);
+		    }
+		}
 		if(a.has(SeedSort.ROLE, null) && barrels)
-		    SeedSort.put(ctx, tiles, all);	/* Barrels kept apart by quality. */
+		    SeedSort.put(ctx, tiles, rest);	/* Barrels kept apart by quality. */
 		else if(barrels)
-		    Barrels.put(ctx, tiles, all);
+		    Barrels.put(ctx, tiles, rest);
 		if(conts)
-		    Storing.deposit(ctx, tiles, all, Storing.DEFCONTAINERS, order);
-		if(any(ctx, pileok))
-		    new Stockpiles(ctx, tiles, quality).store(pileok);
+		    Storing.deposit(ctx, tiles, rest, Storing.DEFCONTAINERS, order);
+		if(any(ctx, restpile))
+		    new Stockpiles(ctx, tiles, quality).store(restpile);
 	    }
 	    List<String> remain = new ArrayList<>();
 	    int n = 0;
 	    for(WItem w : ctx.items(ctx.maininv())) {
-		if(all.test(w)) {
+		if(rest.test(w)) {
 		    n++;
 		    String s = Inv.shortname(BotContext.itemname(w));
 		    if(!remain.contains(s)) remain.add(s);

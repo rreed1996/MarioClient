@@ -74,6 +74,7 @@ public class SelfTestBot extends Bot {
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
+	test("Best in chests plan", this::keepbest);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -801,6 +802,23 @@ public class SelfTestBot extends Bot {
 	if(!Trees.iskind("gfx/terobjs/trees/planetreelog", "Plane") || Trees.iskind("gfx/terobjs/trees/poplarlog", "plane") || !Trees.iskind("gfx/terobjs/trees/juniper", ""))
 	    throw(new Fail("tree kinds not matched by name"));
 	return(cases.length + " grids and the kind names");
+    }
+
+    /* Chest stacks win ties over carried ones, stacks go whole, a barrel gives only what is missing. */
+    private String keepbest() {
+	int C = KeepBest.CHEST, K = KeepBest.CARRIED, B = KeepBest.BARREL;
+	Object[][] cases = {
+	    {100, new double[][] {{516, 50, C}, {516, 50, K}, {516, 50, K}, {510, 50, K}}, new int[] {50, 50, 0, 0}},
+	    {120, new double[][] {{500, 50, C}, {520, 50, K}, {510, 1000, B}}, new int[] {0, 50, 70}},
+	    {90, new double[][] {{505, 50, K}, {505, 50, K}}, new int[] {50, 50}},
+	    {500, new double[][] {{505, 50, C}}, new int[] {50}},
+	};
+	for(Object[] c : cases) {
+	    int[] got = KeepBest.plan(Arrays.asList((double[][])c[1]), (Integer)c[0]);
+	    if(!Arrays.equals(got, (int[])c[2]))
+		throw(new Fail("keep " + c[0] + ": " + Arrays.toString(got) + ", expected " + Arrays.toString((int[])c[2])));
+	}
+	return(cases.length + " plans");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */

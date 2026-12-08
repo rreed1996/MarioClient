@@ -93,11 +93,11 @@ Any onion can come out "crying"; crying onions are never replanted.
 4. Replant every free plowed tile with the best seeds or produce there are: excess quality seeds first, then the best of all bulk storage (see below), in trips until the field is full.
 5. Store what is left, and post one line to #information: harvest quality and tiles, replanted quality and tiles.
 
-Seeds or produce below their Dump list cut-off:
-- During the harvest none of the replant item is dumped. Every copy goes to bulk storage, so the run can compare them all.
-- Storage full mid-harvest: the lowest there are, carried or stored, are dumped to make room, and the harvest carries on.
-- After replanting, bulk storage is brought down to its keep amount (the Put entry's keep, summed over the bulk areas), the lowest dumped first. With no keep amount it keeps what the field takes.
-- Copies at or above the cut-off are never dumped. Stockpiles are not counted or trimmed (their quality is unknown).
+Keeping the best seeds or produce:
+- During the harvest every copy of the replant item goes to bulk storage, also those below their Dump list cut-off, so they can all be compared.
+- A bulk area with chests and a keep amount (the Put entry's keep) holds only the best of the item in its chests, the keep amount in whole stacks. See "Best kept in chests" below.
+- What is not kept leaves: to a Storage area that takes it, else swill (at or above the Swill area's Min q), else the Dumping zone.
+- Storage full mid-harvest: the lowest there are, carried or stored, leave the same way, and the harvest carries on. Chests that keep the best are never taken from.
 - A barrel counts at its average quality, so the lowest are taken out barrel by barrel, lowest barrel first.
 
 A freshly plowed empty field is planted from storage straight away. The item to replant with is learned at the first harvest; before that, it is found in the areas' Put/Take lists by the crop's name.
@@ -145,9 +145,17 @@ Trellis crops (grapes `wine`, hops, peppercorn `pepper`, peas, cucumber, wild go
 - **Pouring in:** hold one stack and Shift+Ctrl right-click the barrel: every stack of that kind goes in, but only if the barrel already holds that item. Into an empty barrel only the held stack goes; the next pour fills the rest.
 - **Taking out:** Take gives a stack (50 seeds) per press.
 
+### Best kept in chests
+
+A bulk area (**Normal bulk seeds/produce** or **Bulk seed sorting**) with chests and a keep amount on the item's Put entry, for seeds or produce:
+- The chests hold the best of the item, the keep amount. Whole stacks, so a little over when the stacks don't add up exactly. Each stack keeps its own quality.
+- At every storing trip the carried copies and the chests are compared: the worse chest stacks come out, the better carried ones go in, and everything not kept leaves the area (Storage area, swill, Dumping zone).
+- Barrels in such an area are not filled. Manage inventory moves their better seeds into the chests and empties the rest out, lowest barrel first.
+- For extra stock, put barrels in a Storage area that lists the item: what leaves goes there first.
+
 ### Quality-sorted seed barrels
 
-An area with the **Bulk seed sorting** role holds one crop's seeds in several barrels kept apart by quality. If the area also has chests and its Put entry has a keep amount, the chests hold the best seeds up to that amount, each stack at its own quality, and only the rest goes to the barrels. A better harvest swaps the lowest chest stacks out to the barrels. Bulk farming dumps from the barrels only, never from those chests. Each stack goes into the best barrel that is not better than it (raising that barrel, never lowering a better one); better than every barrel: an empty barrel, else the top one; worse than every barrel: the lowest. Stacks of one quality, or all bound for the same barrel, go in with one Shift+Ctrl pour. Replanting takes from the top barrel, swill from the lowest.
+An area with the **Bulk seed sorting** role and no chests holds one crop's seeds in several barrels kept apart by quality. Each stack goes into the best barrel that is not better than it (raising that barrel, never lowering a better one); better than every barrel: an empty barrel, else the top one; worse than every barrel: the lowest. Stacks of one quality, or all bound for the same barrel, go in with one Shift+Ctrl pour. Replanting takes from the top barrel, swill from the lowest.
 
 ## Swill
 

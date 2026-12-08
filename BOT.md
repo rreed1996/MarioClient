@@ -143,6 +143,7 @@ Quality farming, meant to run on a schedule at the interval set in the Scheduler
 Storage upkeep. `swill` is an alias.
 
 1. Put items above their keep amount are moved, lowest quality first, to a Storage area, else swill (if on the Swill list), else the Dumping zone (if on the dump list), else Overflow.
+   - A bulk area with chests keeps the best of the item in its chests instead, the barrels included, and empties the barrels (see "Best kept in chests" in CROPS.md).
 2. Storage areas over an item's limit are trimmed the same way. Barrel areas empty their lowest-quality barrel; stockpile areas are cut down to their pile limit.
 3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full and packed.
 
@@ -414,11 +415,12 @@ Under `~/.haven-bot/`:
 |---|---|
 | `BotContext` | Walking up to objects, clicks, menus, opening containers, item moves |
 | `Inv` | Counting what is carried |
-| `Storing` | Putting items in containers, Storage areas and Dumping zones |
+| `Storing` | Putting items in containers, Storage areas and Dumping zones. Sending items away: Storage, swill, dump |
 | `Taking` | Taking items from containers and stockpiles |
 | `Stockpiles`, `Barrels` | Piles and barrels |
 | `Farming` | Harvesting, picking up from the ground, extras, free plowed tiles |
 | `Surplus` | What an area holds beyond its keep amount or limit. Quality chests |
+| `KeepBest` | The best keep amount in a bulk area's chests |
 | `Swill` | Troughs, cisterns, lifting and putting down |
 | `Navigator`, `Needs` | Travel between places. Drinking |
 
