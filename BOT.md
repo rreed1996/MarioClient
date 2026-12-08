@@ -186,16 +186,17 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 
 Tree farming in areas with the Tree farm role.
 
-- Give an area the Tree farm role. In the Areas window, set its tree kind (for example `plane`) and two gaps.
-- A gap is the number of empty tiles between two trees: one for east-west, one for north-south (at least 1).
+- Give an area the Tree farm role. In the Areas window, set its tree kind (for example `plane`), two gaps, and the side trees are felled from (the N/E/S/W button; north if not set).
+- A gap is the number of empty tiles between two trees: one for east-west, one for north-south. The gap across the felling side is at least 1, so the tile the character chops from stays free.
 - The edge tiles of the area always stay empty. An area one tile wide is planted along its length, without its two end tiles.
 - `trees do=plan` reports the grid: how many spots, and which are empty, growing, fully grown or hold a stump.
 - `trees` (the same as `do=all`) harvests, plants, then prepares:
   - Harvest: every fully grown tree of the kind, southernmost first. Every option on its menu but Chop is taken (branches, bark, seeds...). Seeds go to the Quality seeds areas that list them, the rest is stored like `deposit`.
   - A tree is felled only when it has given at least one seed, seeds of its kind are in the Quality seeds storage, and a Logs area has room for its logs. Otherwise it is only gathered from.
-  - It is felled from the tile north of it, so it falls south. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
+  - It is felled from the tile on the farm's felling side, so it falls the other way. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
   - Logs: in a Logs area set to the kind, else one set to any wood. They are laid touching, in rows from the side away from the farm, facing whichever way fits more. Map one log of the kind with `footprint` first.
-  - Logs and blocks of the kind are also collected from Log recovery areas (set to the kind, or any).
+  - The farm makes its own Log recovery area where its trees fall: "NAME - fallen logs", beside the farm on the falling side, as wide as the farm and 10 tiles out. It is moved if the farm or its felling side changes.
+  - Logs and blocks of the kind are also collected from the other Log recovery areas (set to the kind, or any).
   - Stumps on the grid are removed even without felling, so the spot can be replanted.
   - A grown tree that gives no seed for two weeks outside winter is reported on Discord.
   - Plant: sprouted pots of the area's kind are taken from the herbalist tables and planted on the empty spots, from the north-west. Empty pots go back to the Tree pots containers.

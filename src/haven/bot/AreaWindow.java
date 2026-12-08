@@ -283,11 +283,12 @@ public class AreaWindow extends Window {
 				 k -> setmilkkind(a, k.equals("Any kind") ? "" : k)));
 	    mb.settip("Which milk this Milk source holds; the herd bot pours each kind only where it belongs");
 	} else if(hasrole(a, Trees.FARM)) {
-	    /* A Tree farm: its kind of tree and the empty tiles between trees each way. */
+	    /* A Tree farm: its kind of tree, the empty tiles between trees each way and the side trees are felled from. */
 	    Trees.Farm f = Trees.farm(a);
 	    p.add(new Label("Tree:"), fx, y + UI.scale(3));
-	    int kw = RW - fx - UI.scale(34) - (UI.scale(30) * 2);
+	    int kw = RW - fx - UI.scale(34) - (UI.scale(30) * 3);
 	    TextEntry[] te = new TextEntry[3];
+	    String[] side = {f.from};
 	    Runnable save = () -> {
 		int ew = 1, ns = 1;
 		try {
@@ -298,7 +299,7 @@ public class AreaWindow extends Window {
 		    ns = Integer.parseInt(te[2].text().trim());
 		} catch(NumberFormatException e) {
 		}
-		Trees.Farm nf = new Trees.Farm(te[0].text().trim().replace(',', ' ').replace(':', ' '), ew, ns);
+		Trees.Farm nf = new Trees.Farm(te[0].text().trim().replace(',', ' ').replace(':', ' '), ew, ns, side[0]);
 		List<String> nsp = Trees.withdetail(a.specs, Trees.FARM, nf.detail());
 		a.specs.clear();
 		a.specs.addAll(nsp);
@@ -311,11 +312,18 @@ public class AreaWindow extends Window {
 	    te[1] = p.add(new TextEntry(UI.scale(26), Integer.toString(f.ew)) {
 		    protected void changed() {super.changed(); save.run();}
 		}, fx + UI.scale(34) + kw, y);
-	    te[1].settip("Gap east-west: empty tiles between two trees in a row (0 or more)");
+	    te[1].settip("Gap east-west: empty tiles between two trees in a row (at least 1 when felling from the east or west)");
 	    te[2] = p.add(new TextEntry(UI.scale(26), Integer.toString(f.ns)) {
 		    protected void changed() {super.changed(); save.run();}
 		}, fx + UI.scale(64) + kw, y);
-	    te[2].settip("Gap north-south: empty tiles between two rows (1 or more; trees are felled from the tile north of them)");
+	    te[2].settip("Gap north-south: empty tiles between two rows (at least 1 when felling from the north or south)");
+	    Button sb = p.add(new Button(UI.scale(28), side[0].toUpperCase(), (Runnable)null), fx + UI.scale(94) + kw, y - UI.scale(2));
+	    sb.action(() -> {
+		    side[0] = Trees.SIDES.get((Trees.SIDES.indexOf(side[0]) + 1) % 4);
+		    sb.change(side[0].toUpperCase());
+		    save.run();
+		});
+	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
 	} else if(woodrole(a) != null) {
 	    /* Log recovery and Logs areas: one wood, or any. */
 	    String role = woodrole(a);

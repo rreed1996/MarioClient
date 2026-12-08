@@ -129,8 +129,8 @@ public class TreeBot extends Bot {
 	    else if((Trees.istree(nm) || Trees.isstump(nm)) && !spots.contains(BotContext.tileof(g.rc)))
 		off++;
 	}
-	String s = String.format("Tree farm %s (%s, gaps %d east-west, %d north-south; %d x %d tiles): %d spots, %d empty, %d growing, %d fully grown, %d stumps%s%s%s",
-				 z.name, f.kind.isEmpty() ? "no tree kind set" : f.kind, f.ew, f.ns, tiles.sz().x, tiles.sz().y,
+	String s = String.format("Tree farm %s (%s, gaps %d east-west, %d north-south, felled from the %s; %d x %d tiles): %d spots, %d empty, %d growing, %d fully grown, %d stumps%s%s%s",
+				 z.name, f.kind.isEmpty() ? "no tree kind set" : f.kind, f.ew, f.ns, f.fromname(), tiles.sz().x, tiles.sz().y,
 				 grid.size(), empty, growing, grown, stumps,
 				 (other > 0) ? (", " + other + " of another kind") : "",
 				 (off > 0) ? (", " + off + " trees or stumps off the grid") : "",
@@ -447,6 +447,8 @@ public class TreeBot extends Bot {
 	Set<String> carriednames = new TreeSet<>();
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d farmmid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
+	/* Where its trees fall: the farm keeps its own Log recovery area there. */
+	Trees.fallarea(ctx, z, tiles);
 	/* Stumps on the grid first: the spots are replanted. */
 	for(Spot s : grid(ctx, tiles, f)) {
 	    if((s.stump != null) && (s.tree == null)) {
@@ -461,8 +463,12 @@ public class TreeBot extends Bot {
 	    if((s.tree != null) && Trees.iskind(BotContext.resname(s.tree), f.kind) && Trees.grown(s.tree))
 		grown.add(s);
 	}
-	/* Southernmost first: each falls south, onto ground already cleared. */
-	grown.sort((a, b) -> (b.tile.y != a.tile.y) ? Integer.compare(b.tile.y, a.tile.y) : Integer.compare(a.tile.x, b.tile.x));
+	/* The trees nearest the side they fall to first: each falls onto ground already cleared. */
+	Coord fall = f.fallstep();
+	grown.sort((a, b) -> {
+		int pa = (a.tile.x * fall.x) + (a.tile.y * fall.y), pb = (b.tile.x * fall.x) + (b.tile.y * fall.y);
+		return((pa != pb) ? Integer.compare(pb, pa) : ((a.tile.y != b.tile.y) ? Integer.compare(a.tile.y, b.tile.y) : Integer.compare(a.tile.x, b.tile.x)));
+	    });
 	Boolean seedsstored = null;
 	Integer logroom = null;
 	List<Areas.Area> logzs = Felling.logareas(ctx, f.kind);
@@ -546,13 +552,13 @@ public class TreeBot extends Bot {
 		TreeLog.put(rec);
 		continue;
 	    }
-	    /* Fell it from the tile north of it, so it falls south. */
+	    /* Fell it from the tile on the farm's chopping side, so it falls the other way. */
 	    if(!storecarried(ctx, carriednames, plants, notes))
 		break;
 	    tree = ctx.ui.sess.glob.oc.getgob(s.tree.id);
 	    if(tree == null)
 		continue;
-	    Coord2d from = BotContext.tilecenter(s.tile.add(0, -1));
+	    Coord2d from = BotContext.tilecenter(s.tile.add(f.fromstep()));
 	    ctx.note("Felling the %s at %s", Inv.shortname(treeres), s.tile);
 	    if(!Felling.chop(ctx, tree, from)) {
 		notes.add("the tree at " + s.tile + " didn't fall (an axe on the belt?)");

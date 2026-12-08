@@ -13,14 +13,31 @@ public class Trees {
     /* The roles whose detail is a wood ("" = any). */
     public static final List<String> WOODROLES = Arrays.asList(RECOVERY, LOGS);
 
-    /* A Tree farm area's settings. */
+    /* The four sides a tree can be felled from, and the way to the tile on that side. */
+    public static final List<String> SIDES = Arrays.asList("n", "e", "s", "w");
+    private static final Coord[] SIDESTEP = {Coord.of(0, -1), Coord.of(1, 0), Coord.of(0, 1), Coord.of(-1, 0)};
+    public static final String[] SIDENAMES = {"north", "east", "south", "west"};
+
+    /* A Tree farm area's settings. from: the side of each tree the character chops from; it falls the other way. */
     public static class Farm {
-	public final String kind;
+	public final String kind, from;
 	public final int ew, ns;
-	public Farm(String kind, int ew, int ns) {
-	    this.kind = kind; this.ew = Math.max(0, ew); this.ns = Math.max(1, ns);
+	public Farm(String kind, int ew, int ns, String from) {
+	    this.kind = kind;
+	    this.from = SIDES.contains(from) ? from : "n";
+	    /* The tile on the chopping side must stay free: at least one empty tile that way. */
+	    boolean along = this.from.equals("e") || this.from.equals("w");
+	    this.ew = Math.max(along ? 1 : 0, ew);
+	    this.ns = Math.max(along ? 0 : 1, ns);
 	}
-	public String detail() {return(kind + "," + ew + "," + ns);}
+	public Farm(String kind, int ew, int ns) {this(kind, ew, ns, "n");}
+	public String detail() {return(kind + "," + ew + "," + ns + "," + from);}
+	/* The step from a tree's tile to the tile it is chopped from. */
+	public Coord fromstep() {return(SIDESTEP[SIDES.indexOf(from)]);}
+	/* The step the way it falls. */
+	public Coord fallstep() {return(fromstep().inv());}
+	public String fromname() {return(SIDENAMES[SIDES.indexOf(from)]);}
+	public String fallname() {return(SIDENAMES[(SIDES.indexOf(from) + 2) % 4]);}
     }
 
     private static String detail(Areas.Area a, String role) {
@@ -45,7 +62,7 @@ public class Trees {
 	    if(p.length > 2) ns = Integer.parseInt(p[2].trim());
 	} catch(NumberFormatException e) {
 	}
-	return(new Farm(p[0].trim(), ew, ns));
+	return(new Farm(p[0].trim(), ew, ns, (p.length > 3) ? p[3].trim().toLowerCase() : "n"));
     }
 
     /* The wood a Log recovery or Logs area is for; "" for any, null if it has no such role. */
@@ -80,7 +97,7 @@ public class Trees {
     public static List<Coord> spots(haven.Area tiles, int ew, int ns) {
 	List<Coord> ret = new ArrayList<>();
 	Coord sz = tiles.sz();
-	for(int y : line(sz.y, Math.max(1, ns))) {
+	for(int y : line(sz.y, Math.max(0, ns))) {
 	    for(int x : line(sz.x, Math.max(0, ew)))
 		ret.add(tiles.ul.add(x, y));
 	}
@@ -239,5 +256,57 @@ public class Trees {
 		ret.addAll(e.getValue());
 	}
 	return(ret);
+    }
+
+    /*
+     * The tiles where a farm's felled trees land: beside the farm on the side they fall to, as wide as
+     * the farm on that side and 10 tiles out.
+     */
+    public static haven.Area fallzone(haven.Area farm, Farm f) {
+	int d = 10;
+	Coord sz = farm.sz();
+	switch(f.from) {
+	case "n": return(haven.Area.sized(Coord.of(farm.ul.x, farm.br.y), Coord.of(sz.x, d)));
+	case "s": return(haven.Area.sized(Coord.of(farm.ul.x, farm.ul.y - d), Coord.of(sz.x, d)));
+	case "w": return(haven.Area.sized(Coord.of(farm.br.x, farm.ul.y), Coord.of(d, sz.y)));
+	default:  return(haven.Area.sized(Coord.of(farm.ul.x - d, farm.ul.y), Coord.of(d, sz.y)));
+	}
+    }
+
+    /* The name of the Log recovery area a farm makes for itself. */
+    public static String fallname(Areas.Area farm) {
+	return(farm.name + " - fallen logs");
+    }
+
+    /*
+     * Makes or moves the farm's own Log recovery area to its fall zone, for the farm's wood. The farm
+     * must be in view. Returns it.
+     */
+    public static Areas.Area fallarea(BotContext ctx, Areas.Area farm, haven.Area tiles) {
+	Farm f = farm(farm);
+	haven.Area want = fallzone(tiles, f);
+	String nm = fallname(farm);
+	Areas.Area a = ctx.areas.byname(nm);
+	if(a == null) {
+	    a = ctx.areas.create(ctx.lc, nm, want);
+	    ctx.log("Made the area %s (Log recovery, %s) %s of %s, where its trees fall", nm, f.kind, f.fallname(), farm.name);
+	} else {
+	    haven.Area now = a.tiles(ctx.lc);
+	    if((now == null) || !now.equals(want)) {
+		ctx.areas.redraw(ctx.lc, a, want);
+		ctx.log("Moved the area %s %s of %s, where its trees fall now", nm, f.fallname(), farm.name);
+	    }
+	}
+	List<String> sp = withdetail(a.specs, RECOVERY, f.kind);
+	if(!sp.equals(a.specs)) {
+	    a.specs.clear();
+	    a.specs.addAll(sp);
+	    ctx.areas.save();
+	}
+	if(!farm.folder.isEmpty() && a.folder.isEmpty()) {
+	    a.folder = farm.folder;
+	    ctx.areas.save();
+	}
+	return(a);
     }
 }
