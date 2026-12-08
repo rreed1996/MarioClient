@@ -236,8 +236,23 @@ public class Felling {
 	    else if(Trees.iskind(wood, w))
 		mine.add(a);
 	}
+	bynearest(ctx, mine);
+	bynearest(ctx, any);
 	mine.addAll(any);
 	return(mine);
+    }
+
+    private static void bynearest(BotContext ctx, List<Areas.Area> zs) {
+	Locator.Loc here;
+	try {
+	    here = ctx.lc.here();
+	} catch(Loading l) {
+	    return;
+	}
+	if(here == null)
+	    return;
+	Locator.Loc h = here;
+	zs.sort(Comparator.comparingDouble(a -> ctx.lc.dist(h, a.center())));
     }
 
     /* Everything solid in a tile rectangle, as world polygons (logs by their measured footprint). */
@@ -263,16 +278,21 @@ public class Felling {
 	Coord2d mid = ul.add(br).div(2);
 	Coord2d open = LogStack.cardinal(((from == null) ? mid.add(0, 1) : from).sub(mid));
 	return(LogStack.slots(fp, ul, br, open));
-	}
+    }
 
-    /* How many more logs of footprint fp the areas take; the areas must be reached to count. */
+    /*
+     * How many more logs of footprint fp the first area with room takes, in the order given (its own
+     * wood first, nearest first). Areas further down are only walked to while none has room.
+     */
     public static int room(BotContext ctx, List<Areas.Area> zs, double[] fp, Coord2d from) {
-	int n = 0;
 	for(Areas.Area z : zs) {
 	    haven.Area tiles = ctx.arrive(z);
-	    n += LogStack.free(slotsof(ctx, z, tiles, fp, from), solid(ctx, tiles, null));
+	    int n = LogStack.free(slotsof(ctx, z, tiles, fp, from), solid(ctx, tiles, null));
+	    ctx.log("Logs area %s: room for %d more logs", z.name, n);
+	    if(n > 0)
+		return(n);
 	}
-	return(n);
+	return(0);
     }
 
     /*
