@@ -73,6 +73,7 @@ public class SelfTestBot extends Bot {
 	test("Footprint fitted from stop distances", this::footprintfit);
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
+	test("Compost worm setting", this::wormsetting);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -800,6 +801,20 @@ public class SelfTestBot extends Bot {
 	if(!Trees.iskind("gfx/terobjs/trees/planetreelog", "Plane") || Trees.iskind("gfx/terobjs/trees/poplarlog", "plane") || !Trees.iskind("gfx/terobjs/trees/juniper", ""))
 	    throw(new Fail("tree kinds not matched by name"));
 	return(cases.length + " grids and the kind names");
+    }
+
+    /* The worm count rides on the Compost role and survives other roles beside it. */
+    private String wormsetting() {
+	List<String> sp = Trees.withdetail(new ArrayList<>(Arrays.asList("storage", "compost", "treesoil")), Trees.COMPOST, "16");
+	if(Trees.wormkeep(sp) != 16)
+	    throw(new Fail("compost:16 read as " + Trees.wormkeep(sp)));
+	if(!sp.contains("storage") || !sp.contains("treesoil"))
+	    throw(new Fail("other roles lost: " + sp));
+	if(Trees.wormkeep(Trees.withdetail(sp, Trees.COMPOST, "")) != -1)
+	    throw(new Fail("an empty worm setting isn't read as unset"));
+	if(Trees.wormkeep(Arrays.asList("treesoil")) != -1)
+	    throw(new Fail("an area without the Compost role has a worm setting"));
+	return("compost:16, unset, and no Compost role");
     }
 
     /* A 20 x 5 box, the stop distances a 2-wide character would see, and the box fitted back from them. */

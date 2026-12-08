@@ -10,6 +10,8 @@ import java.util.*;
  */
 public class TreeLog {
     public static final String FILE = "treelog.txt";
+    /* Records of felled trees the bot planted, same format. */
+    public static final String HISTORY = "treehistory.txt";
     /* A grown tree that gave no seed for this long outside winter is reported. */
     public static final long NOSEED = 14L * 24 * 3600 * 1000;
 
@@ -27,8 +29,12 @@ public class TreeLog {
     }
 
     public static synchronized List<Rec> read() {
+	return(parse(Store.read(FILE)));
+    }
+
+    private static List<Rec> parse(List<String> lines) {
 	List<Rec> ret = new ArrayList<>();
-	for(String ln : Store.read(FILE)) {
+	for(String ln : lines) {
 	    String[] f = ln.split("\t", -1);
 	    if(f.length < 7)
 		continue;
@@ -102,14 +108,40 @@ public class TreeLog {
 	write(recs);
     }
 
-    /* The tree on tile tc was felled: its record ends. */
+    /* The tree on tile tc was felled: its record ends, kept in HISTORY if the bot planted it. */
     public static synchronized void felled(BotContext ctx, Coord tc) {
 	String[] ad = addr(ctx, tc);
 	if(ad == null)
 	    return;
 	List<Rec> recs = read();
+	List<String> h = null;
+	for(Rec r : recs) {
+	    if(r.grid.equals(ad[0]) && r.tile.equals(ad[1]) && (r.planted > 0)) {
+		if(h == null)
+		    h = Store.read(HISTORY);
+		h.add(r.line());
+	    }
+	}
+	if(h != null)
+	    Store.write(HISTORY, h);
 	if(recs.removeIf(r -> r.grid.equals(ad[0]) && r.tile.equals(ad[1])))
 	    write(recs);
+    }
+
+    /* Every record, felled ones included: for the growth report. */
+    public static synchronized List<Rec> all() {
+	List<Rec> ret = read();
+	ret.addAll(parse(Store.read(HISTORY)));
+	return(ret);
+    }
+
+    /* A grown tree was seen on tile tc: the first time is noted. */
+    public static synchronized void seengrown(BotContext ctx, Coord tc, String kind) {
+	Rec r = get(ctx, tc, kind);
+	if((r == null) || (r.grown != 0))
+	    return;
+	r.grown = System.currentTimeMillis();
+	put(r);
     }
 
     /*

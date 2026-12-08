@@ -9,7 +9,7 @@ import java.util.*;
  */
 public class Trees {
     public static final String FARM = "treefarm", POTS = "treepots", SOIL = "treesoil", WATER = "treewater",
-	TABLES = "htable", RECOVERY = "logrecovery", LOGS = "logs";
+	TABLES = "htable", RECOVERY = "logrecovery", LOGS = "logs", COMPOST = "compost";
     /* The roles whose detail is a wood ("" = any). */
     public static final List<String> WOODROLES = Arrays.asList(RECOVERY, LOGS);
 
@@ -48,6 +48,27 @@ public class Trees {
 		return((c < 0) ? "" : s.substring(c + 1).trim());
 	}
 	return(null);
+    }
+
+    /* The earthworms a Compost area keeps in each bin ("compost:16"), -1 when not set: worms left alone. */
+    public static int wormkeep(Areas.Area a) {
+	return(wormkeep(a.specs));
+    }
+
+    public static int wormkeep(List<String> specs) {
+	String d = null;
+	for(String s : specs) {
+	    int c = s.indexOf(':');
+	    if(((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(COMPOST))
+		d = (c < 0) ? "" : s.substring(c + 1).trim();
+	}
+	if((d == null) || d.isEmpty())
+	    return(-1);
+	try {
+	    return(Math.max(0, Integer.parseInt(d.trim())));
+	} catch(NumberFormatException e) {
+	    return(-1);
+	}
     }
 
     /* The area's Tree farm settings (kind "", gaps 1 and 1 until set), or null if it isn't one. */

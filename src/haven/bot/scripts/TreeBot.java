@@ -13,6 +13,47 @@ import java.util.function.*;
  */
 public class TreeBot extends Bot {
     private static final Coord POTSZ = Coord.of(2, 2);
+    /* Minutes before another planting run while pots are still sprouting, and how long that goes on. */
+    static final int RETRY = 15;
+    static final long FOLLOWMAX = 12L * 3600 * 1000;
+    /* Planted pots of the farm's kind still sprouting, seen by the last planting step. */
+    private int waiting;
+
+    /*
+     * Asks for "trees do=plant" on farm z in mins minutes: a one-time Scheduler run when this run
+     * was scheduled, else a one-time entry in the bot menu's schedule. since: when the pots were
+     * seeded, carried from run to run. Past FOLLOWMAX only an alert.
+     */
+    private static void followup(BotContext ctx, Areas.Area z, int mins, long since, List<String> notes) {
+	long now = System.currentTimeMillis();
+	if(now - since > FOLLOWMAX) {
+	    Notify.alert("treepots" + z.id, "Tree farm %s: pots seeded %d hours ago still haven't sprouted; check the herbalist tables",
+			 z.name, (now - since) / 3600000);
+	    notes.add("pots still sprouting after " + ((now - since) / 3600000) + " hours: no more planting runs are set");
+	    return;
+	}
+	Map<String, String> vals = new LinkedHashMap<>();
+	vals.put("area", z.name);
+	vals.put("do", "plant");
+	vals.put("since", Long.toString(since));
+	String job = BotParams.job("trees", vals);
+	String key = job.substring(0, job.indexOf(" since="));
+	String when = new java.text.SimpleDateFormat("HH:mm").format(new Date(now + mins * 60000L));
+	if(!Notify.RUN.isEmpty()) {
+	    try {
+		java.nio.file.Path f = Store.dir().resolve(FarmBot.RECHECKREQ);
+		String ln = String.join("\t", Notify.RUN, Integer.toString(mins), "tree" + z.id, (z.name + " pots").replace('\t', ' '), job.replace('\t', ' ')) + "\n";
+		java.nio.file.Files.write(f, ln.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+					  java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+		notes.add("planting run asked of the Scheduler for " + when);
+	    } catch(java.io.IOException e) {
+		notes.add("couldn't ask the Scheduler for a planting run (" + e.getMessage() + "): run trees do=plant at " + when);
+	    }
+	} else {
+	    ctx.mgr().scheduler.once(now + mins * 60000L, job, key);
+	    notes.add("planting run set for " + when + " in the bot menu's schedule (the client must stay on)");
+	}
+    }
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "");
@@ -50,12 +91,25 @@ public class TreeBot extends Bot {
 	    List<String> notes = new ArrayList<>();
 	    if(what.equals("all") || what.equals("harvest"))
 		hv = harvest(ctx, z, notes);
+	    waiting = 0;
 	    if(what.equals("all") || what.equals("plant"))
 		planted = plant(ctx, z, notes);
 	    if(what.equals("all") || what.equals("prepare"))
 		prepared = prepare(ctx, z, notes);
-	    if(prepared > 0)
-		notes.add("the pots sprout in about 80 minutes: run trees again then, and within a day or the saplings die");
+	    if(what.equals("all") || what.equals("prepare"))
+		tendbins(ctx, notes);
+	    /* Pots in the tables get a planting run of their own: when they sprout, or again soon if not yet. */
+	    long now = System.currentTimeMillis();
+	    if(prepared > 0) {
+		followup(ctx, z, GameFacts.i("num.pot.sprout", 85), now, notes);
+	    } else if(waiting > 0) {
+		long since = now;
+		try {
+		    since = Long.parseLong(arg(args, "since", Long.toString(now)).trim());
+		} catch(NumberFormatException e) {
+		}
+		followup(ctx, z, RETRY, since, notes);
+	    }
 	    String s = String.format("Tree farm %s (%s): %d trees gathered from, %d felled, %d stumps removed, %d logs stacked, %d planted, %d pots prepared%s",
 				     z.name, Trees.farm(z).kind, hv[0], hv[1], hv[2], hv[3], planted, prepared,
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", notes)));
@@ -114,6 +168,7 @@ public class TreeBot extends Bot {
 		other++;
 	    } else if(Trees.grown(s.tree)) {
 		grown++;
+		TreeLog.seengrown(ctx, s.tile, f.kind);
 	    } else {
 		growing++;
 	    }
@@ -473,8 +528,10 @@ public class TreeBot extends Bot {
 	tiles = ctx.arrive(z);
 	List<Spot> grown = new ArrayList<>();
 	for(Spot s : grid(ctx, tiles, f)) {
-	    if((s.tree != null) && Trees.iskind(BotContext.resname(s.tree), f.kind) && Trees.grown(s.tree))
+	    if((s.tree != null) && Trees.iskind(BotContext.resname(s.tree), f.kind) && Trees.grown(s.tree)) {
 		grown.add(s);
+		TreeLog.seengrown(ctx, s.tile, f.kind);
+	    }
 	}
 	/* The trees nearest the side they fall to first: each falls onto ground already cleared. */
 	Coord fall = f.fallstep();
@@ -681,7 +738,9 @@ public class TreeBot extends Bot {
 		break;
 	    }
 	    int[] taken = {0};
-	    tables(ctx, f.kind, Math.min(room, spots.size()), taken);
+	    waiting = 0;
+	    for(Table t : tables(ctx, f.kind, Math.min(room, spots.size()), taken))
+		waiting += t.planted;
 	    if(taken[0] == 0)
 		break;
 	    tiles = ctx.arrive(z);
@@ -748,6 +807,172 @@ public class TreeBot extends Bot {
 	return((c != null) && c.toLowerCase().contains("water"));
     }
 
+    /* Compost bins */
+
+    private static final String[] BINS = {GameFacts.s("obj.compostbin")};
+    private boolean tended;
+
+    /* Areas with both the Compost and the Tree soil role: mulch for the pots is taken from their bins. */
+    private static List<Areas.Area> mulchbins(BotContext ctx) {
+	List<Areas.Area> ret = new ArrayList<>();
+	for(Areas.Area a : withrole(ctx, Trees.SOIL)) {
+	    if(a.has(Trees.COMPOST, null))
+		ret.add(a);
+	}
+	return(ret);
+    }
+
+    /* Shift+click on a single item, also one inside a stack: into the inventory. */
+    private static void xfer(BotContext ctx, GItem it) {
+	synchronized(ctx.ui) {it.wdgmsg("transfer", Coord.z);}
+    }
+
+    /* Mulch to storage: the areas (not Overflow) whose Put takes it, and the free squares in their containers. */
+    private static int mulchroom(BotContext ctx, List<Areas.Area> into) {
+	int room = 0;
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has("overflow", null) || a.has(Trees.COMPOST, null))
+		continue;
+	    boolean takes = false;
+	    for(String m : GameFacts.list("tree.soil"))
+		takes |= a.puts(m) || a.puts(Inv.shortname(m));
+	    if(!takes)
+		continue;
+	    haven.Area tiles = ctx.arrive(a);
+	    int n = 0;
+	    for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)))) {
+		ctx.check();
+		Inventory inv = open(ctx, g);
+		if(inv == null)
+		    continue;
+		n += ctx.fitcount(inv, Coord.of(1, 1));
+		ctx.closewindow(inv);
+		ctx.sleep(250);
+	    }
+	    if(n > 0) {
+		into.add(a);
+		room += n;
+	    }
+	}
+	return(room);
+    }
+
+    /*
+     * Tends the bins of the mulch areas: worms over the area's worm setting are taken out, stored like
+     * deposit or else dropped. Mulch left after the pots is taken out only as far as a mulch storage
+     * area has room: mulch can't go back into a bin. Once a run.
+     */
+    private void tendbins(BotContext ctx, List<String> notes) throws Exception {
+	if(tended)
+	    return;
+	tended = true;
+	List<Areas.Area> zs = mulchbins(ctx);
+	if(zs.isEmpty())
+	    return;
+	String worm = GameFacts.s("item.earthworm");
+	Set<String> soilnames = new HashSet<>(GameFacts.list("tree.soil"));
+	List<Areas.Area> into = new ArrayList<>();
+	int room = mulchroom(ctx, into);
+	int worms = 0, mulch = 0;
+	for(Areas.Area z : zs) {
+	    int keep = Trees.wormkeep(z);
+	    haven.Area tiles = ctx.arrive(z);
+	    for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(BINS)))) {
+		ctx.check();
+		if((keep < 0) && (room <= 0))
+		    break;
+		Inventory inv = open(ctx, g);
+		if(inv == null)
+		    continue;
+		if(keep >= 0) {
+		    List<GItem> ws = singles(ctx, inv, worm::equals);
+		    for(int i = keep; (i < ws.size()) && (ctx.freeslots(ctx.maininv()) > 2); i++) {
+			xfer(ctx, ws.get(i));
+			ctx.sleep(150);
+			worms++;
+		    }
+		}
+		for(GItem m : singles(ctx, inv, soilnames::contains)) {
+		    if((room <= 0) || (ctx.freeslots(ctx.maininv()) <= 2))
+			break;
+		    xfer(ctx, m);
+		    ctx.sleep(150);
+		    room--;
+		    mulch++;
+		}
+		ctx.closewindow(inv);
+		ctx.sleep(250);
+	    }
+	}
+	if(mulch > 0) {
+	    for(Areas.Area a : into) {
+		if(Inv.units(ctx, w -> soilnames.contains(BotContext.itemname(w))) == 0)
+		    break;
+		haven.Area tiles = ctx.arrive(a);
+		Storing.storein(ctx, a, tiles, w -> soilnames.contains(BotContext.itemname(w)), Areas.KCONTAINERS, true, null);
+	    }
+	    notes.add(mulch + " mulch taken from the compost bins to storage");
+	    int left = Inv.units(ctx, w -> soilnames.contains(BotContext.itemname(w)));
+	    if(left > 0)
+		notes.add(left + " mulch still carried: the mulch storage took less than its free squares");
+	}
+	if(worms > 0) {
+	    for(BotManager.Step st : ctx.mgr().parsejob("deposit only=" + worm))
+		ctx.mgr().runstep(st);
+	    int left = Felling.dropall(ctx, worm);
+	    notes.add(worms + " worms taken from the compost bins" + ((left > 0) ? (", " + left + " dropped: nothing had room") : ""));
+	}
+    }
+
+    /* A Tree water area holding a well, and in it a barrel that is empty or holds water, or null. */
+    private static Object[] wellbarrel(BotContext ctx) {
+	for(Areas.Area a : withrole(ctx, Trees.WATER)) {
+	    haven.Area wt = ctx.arrive(a);
+	    Gob well = ctx.nearest(ctx.gobs(BotContext.inarea(wt).and(BotContext.named(GameFacts.s("obj.well")))));
+	    if(well == null)
+		continue;
+	    Gob b = ctx.nearest(ctx.gobs(BotContext.inarea(wt).and(BotContext.named(Barrels.BARRELS)).and(g -> !Barrels.filled(g) || watery(g))));
+	    if(b != null)
+		return(new Object[] {a, well, b});
+	}
+	return(null);
+    }
+
+    /*
+     * Fills a barrel at a well, as the feed bot does for coops: lifted, held to the well (ready ->
+     * filling -> ready), put back where it stood. Returns the barrel's id, or null.
+     */
+    private static Long fillatwell(BotContext ctx) {
+	Object[] wb = wellbarrel(ctx);
+	if(wb == null)
+	    return(null);
+	Areas.Area a = (Areas.Area)wb[0];
+	Gob well = (Gob)wb[1], b = (Gob)wb[2];
+	long ready = GameFacts.i("mark.well.ready"), filling = GameFacts.i("mark.well.filling");
+	Coord2d pos = b.rc;
+	double ang = b.a;
+	ctx.note("Filling the barrel at %s from the well in %s", pos, a.name);
+	if(!Swill.lift(ctx, b)) {
+	    ctx.log("Trees: couldn't lift the barrel at %s to fill it at the well", pos);
+	    return(null);
+	}
+	if(!ctx.reach(well))
+	    ctx.note("Couldn't walk next to the well; right-clicking it so the game walks there");
+	ctx.waitfor(() -> BotContext.marker(well) == ready, 5000);
+	ctx.rclick(well);
+	if(ctx.waitfor(() -> BotContext.marker(well) == filling, 8000))
+	    ctx.waitfor(() -> BotContext.marker(well) == ready, 120000);
+	ctx.waitfor(() -> watery(b), 3000);
+	boolean ok = watery(b);
+	if(!Swill.putdown(ctx, b, pos, ang))
+	    ctx.log("Trees: the barrel couldn't be put back at %s", pos);
+	if(!ok) {
+	    ctx.log("Trees: the barrel got no water at the well in %s", a.name);
+	    return(null);
+	}
+	return(b.id);
+    }
+
     /*
      * Fills as many pots as there are empty spots, pots, table room, soil, seeds and water for,
      * and puts them in the herbalist tables. Returns how many.
@@ -766,22 +991,24 @@ public class TreeBot extends Bot {
 	/* Tables: pots already on the way count against the empty spots. */
 	List<Table> tabs = tables(ctx, f.kind, 0, null);
 	storepots(ctx);
-	int room = 0, waiting = 0;
+	int room = 0, onway = 0;
 	for(Table t : tabs) {
 	    room += t.free;
-	    waiting += t.planted + t.sprouted;
+	    onway += t.planted + t.sprouted;
 	}
 	if(tabs.isEmpty()) {
 	    notes.add("no herbalist table in an area with the Herbalist tables role");
 	    return(0);
 	}
-	spots -= waiting;
+	spots -= onway;
 	if(spots <= 0)
 	    return(0);
 	/* Pots, soil, seeds, water. */
 	List<Stock> pots = survey(ctx, withrole(ctx, Trees.POTS), Storing.DEFCONTAINERS, n -> n.equals(GameFacts.s("item.treepot")));
 	Set<String> soilnames = new HashSet<>(GameFacts.list("tree.soil"));
 	List<Stock> soil = survey(ctx, withrole(ctx, Trees.SOIL), Storing.DEFCONTAINERS, soilnames::contains);
+	/* Mulch straight from the compost bins of areas that are Compost and Tree soil both. */
+	soil.addAll(survey(ctx, mulchbins(ctx), BINS, soilnames::contains));
 	List<Areas.Area> seedareas = new ArrayList<>();
 	for(Areas.Area a : withrole(ctx, Areas.QSEEDS)) {
 	    for(String p : plants) {
@@ -816,8 +1043,13 @@ public class TreeBot extends Bot {
 	    }
 	}
 	int bywater = (int)Math.floor(water / perwater);
-	if(well && (bywater == 0))
-	    notes.add("only a well has water: filling a pot at a well isn't built yet, put a barrel of water in the Tree water area");
+	/* A well with a barrel to fill at it is water enough. */
+	if(well) {
+	    if(wellbarrel(ctx) != null)
+		bywater = Math.max(bywater, spots);
+	    else if(bywater < spots)
+		notes.add("the Tree water area with the well has no empty barrel or barrel of water to fill at it");
+	}
 	int n = Math.min(Math.min(Math.min(spots, room), Math.min(total(pots), total(soil) / persoil)), Math.min(total(seeds), bywater));
 	ctx.log("Trees: %s needs %d pots; tables have room for %d, %d empty pots, soil for %d, %d seeds, water for %d -> %d",
 		z.name, spots, room, total(pots), total(soil) / persoil, total(seeds), bywater, n);
@@ -911,8 +1143,12 @@ public class TreeBot extends Bot {
 	WItem cur = fpot;
 	while(Pots.water(Pots.line(cur.item)) < perwater) {
 	    ctx.check();
-	    if(barrels.isEmpty())
-		return("no barrel has water left");
+	    if(barrels.isEmpty()) {
+		Long filled = fillatwell(ctx);
+		if(filled == null)
+		    return("no barrel has water left");
+		barrels.add(filled);
+	    }
 	    Gob b = gob(ctx, barrels.get(0));
 	    if((b == null) || !watery(b)) {
 		barrels.remove(0);

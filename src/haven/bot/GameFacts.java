@@ -80,6 +80,8 @@ public class GameFacts {
 	f("info.pot.dead", Kind.INFO, "Dead", null, null, "A pot's info when its sapling has died");
 	f("num.pot.soil", Kind.NUMBER, "4", null, null, "Soil or mulch a pot takes");
 	f("num.pot.water", Kind.NUMBER, "1", null, null, "Litres of water a pot takes");
+	f("num.pot.sprout", Kind.NUMBER, "85", null, null, "Minutes after seeding a pot was found sprouted in a herbalist table");
+	f("item.earthworm", Kind.OBJECT, "gfx/invobjs/earthworm", null, null, "An earthworm, made in compost bins");
 	f("tree.soil", Kind.OBJECT, "gfx/invobjs/mulch", "gfx/invobjs/mulch", null, "Items that fill a pot as soil, comma separated");
 	obj("obj.htable", "gfx/terobjs/htable", "A herbalist table (pots sprout in it, 4 to a table)");
 	f("menu.planttree", Kind.MENU, "Plant tree", null, null, "Right-clicking a sprouted pot");

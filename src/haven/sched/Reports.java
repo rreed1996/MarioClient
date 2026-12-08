@@ -26,6 +26,7 @@ public class Reports {
 	{"runs", "Scheduled runs", "Runs per day, OK and failed, and per schedule how many ran, failed and how long they took."},
 	{"rolls", "Quality rolls", "Per crop: of the tiles the quality farm bot planted and later harvested, the share whose harvest differed from the seed that planted them, came out higher, or lower (0.1 or more apart), grouped by the schedule interval of the run that planted them."},
 	{"growth", "Growth", "Per crop and field: hours from planting until each stage was first seen on a quality farm run, the median with the fastest and slowest tile, and the seasons and nearby bee hives and mound beds."},
+	{"trees", "Tree growth", "Per tree kind: days from planting until each tree the tree farm bot planted was first seen fully grown, the median with the fastest and slowest tree, how many are growing now, and the seasons they were planted in."},
 	{"herd", "Herds", "Per kind of animal: the average herd score (the KEEP / CULL number) of the living animals after each herd run, for the whole herd, adults, males and females (young in both), and how each stat changed over the span. `all`: every kind. A stat after the kind charts that stat for the same four groups: `sheep quality`, `all milk#` (quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism)."},
     };
 
@@ -42,6 +43,7 @@ public class Reports {
 	case "herd": case "herds": case "animals": case "animal": return("herd");
 	case "rolls": case "roll": case "rerolls": case "reroll": return("rolls");
 	case "growth": case "grow": case "growing": return("growth");
+	case "trees": case "tree": case "treegrowth": return("trees");
 	}
 	return(null);
     }
@@ -672,7 +674,7 @@ public class Reports {
     public static Made make(String kind, String what, int days, SchedData data) {
 	String k = kind(kind);
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, rolls, growth, swill, milk, items, runs or herd)"));
+	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, rolls, growth, trees, swill, milk, items, runs or herd)"));
 	days = Math.max(1, Math.min(3650, days));
 	long to = System.currentTimeMillis(), from = to - days * 86400000L;
 	String span = "last " + days + " day" + ((days == 1) ? "" : "s");
@@ -753,6 +755,9 @@ public class Reports {
 	    break;
 	case "growth":
 	    img = TileReports.growth(what, from, to, span);
+	    break;
+	case "trees":
+	    img = TreeReports.growth(what, from, to, span);
 	    break;
 	case "swill": {
 	    Series[] s = swill();

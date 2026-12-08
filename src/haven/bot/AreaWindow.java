@@ -23,7 +23,7 @@ public class AreaWindow extends Window {
 	"Milk source: barrels of milk; when a bot runs out of milk to drink, it fills its waterskins, jugs and buckets here",
 	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough; a full trough is carried to a cistern and put back",
 	"Swill consumers: feeding troughs for animals; the feeding bot fills every one below 200 l with swill from the Swill area",
-	"Compost: compost bins; the feeding bot fills them with swill once every consumer trough is full and enough swill is stored",
+	"Compost: compost bins; the feeding bot fills them with swill once every consumer trough is full and enough swill is stored. Worms: the earthworms the tree farm leaves in each bin",
 	"Excess quality seeds: chests for what the quality seed chests have too much of (items in both its Put and Take lists); the bulk farm replants with it first. Ordinary storing and fetching leave it alone",
 	"Bulk seed sorting: barrels for one crop's seeds (in its Put and Take lists), kept apart by quality: each stack goes into the best barrel not better than it (better than all: an empty barrel); replanting takes from the top barrel, swill from the lowest",
 	"Quality seeds: containers of seeds kept apart by quality for the quality run (farmq). Bulk farming, storing, fetching and overflow never use it, whatever its Put and Take lists say; Surplus to swill keeps it at most half full",
@@ -324,6 +324,20 @@ public class AreaWindow extends Window {
 		    save.run();
 		});
 	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
+	} else if(hasrole(a, Trees.COMPOST)) {
+	    /* Compost bins: the earthworms left in each bin when bots take worms out. */
+	    p.add(new Label("Worms:"), fx, y + UI.scale(3));
+	    int k = Trees.wormkeep(a);
+	    p.add(new TextEntry(UI.scale(50), (k < 0) ? "" : Integer.toString(k)) {
+		    protected void changed() {
+			super.changed();
+			String v = text().trim().replaceAll("[^0-9]", "");
+			List<String> nsp = Trees.withdetail(a.specs, Trees.COMPOST, v);
+			a.specs.clear();
+			a.specs.addAll(nsp);
+			touch();
+		    }
+		}, fx + UI.scale(50), y).settip("Earthworms left in each compost bin; the tree farm takes out the rest. Empty: worms are left alone");
 	} else if(woodrole(a) != null) {
 	    /* Log recovery and Logs areas: one wood, or any. */
 	    String role = woodrole(a);

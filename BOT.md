@@ -202,10 +202,18 @@ Tree farming in areas with the Tree farm role.
   - Plant: sprouted pots of the area's kind are taken from the herbalist tables and planted on the empty spots, from the north-west. Empty pots go back to the Tree pots containers.
   - Prepare: one pot per spot still empty and not already on its way in a table. Each pot gets 4 soil or mulch, 1 l of water and one seed, then goes into a table (4 pots to a table).
   - It prepares only as many pots as there are spots, empty pots, table room, soil, seeds and water for, and says which of these held it back.
-  - Soil and seeds are used best quality first.
+  - Soil and seeds are used best quality first, from containers and compost bins alike.
   - A pot whose sapling has died is emptied and used again.
-- Pots sprout in about 80 minutes and die after about a day in the table, so run `trees` again in between.
-- What it needs: Tree pots (containers with the empty pots), Tree soil (containers with mulch), Tree water (a barrel of water), Herbalist tables, and a Quality seeds area that lists the seed in Put or Take.
+- Pots sprout in about 85 minutes and die after about a day in the table. After preparing pots, a planting run (`trees area=NAME do=plant`) is set for when they sprout:
+  - In a scheduled run, the Scheduler gets a one-time run (said on Discord, deleted after it runs).
+  - Started by hand, a one-time entry goes in the bot menu's schedule. The client must stay on for it.
+  - If the pots haven't sprouted yet, it tries again every 15 minutes, for up to 12 hours after seeding. Then a Discord alert.
+- What it needs: Tree pots (containers with the empty pots), Tree soil (containers with mulch), Tree water (a barrel of water, or a well with a barrel), Herbalist tables, and a Quality seeds area that lists the seed in Put or Take.
+- Water: barrels of water in the Tree water areas first. When they run dry and a Tree water area has a well, a barrel there (empty or holding water) is carried to the well, filled and put back.
+- Compost bins: an area with both the Compost and the Tree soil role is a mulch source. The pots take mulch straight from its bins.
+  - The Compost role has a Worms field in the Areas window: the earthworms left in each bin. The rest are taken out and stored like `deposit`, or dropped if nothing has room. Empty: worms are left alone.
+  - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares. Mulch can't go back into a bin.
+- `!report trees` charts the days from planting until each tree was first seen fully grown, per kind. A tree is seen grown on a `trees` run (harvest or plan).
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
 - Needs an axe and a shovel on the belt: the game takes the axe itself when chopping.
 
@@ -333,7 +341,7 @@ For working out how stats pass from parents to young.
 
 Runs of different accounts can go on at the same time (Settings, default 2). The game must not be logged in on the account when a run starts. Data is in `~/.haven-bot/scheduler/`.
 
-Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, rolls, growth, swill, milk, items, runs, herd. Rolls and growth come from the quality tile records (CROPS.md, "Tile records"): `!report rolls flax 14`. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
+Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, rolls, growth, trees, swill, milk, items, runs, herd. Trees comes from the tree farm records (`!report trees plane 60`). Rolls and growth come from the quality tile records (CROPS.md, "Tile records"): `!report rolls flax 14`. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
 
 The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
 
@@ -382,6 +390,7 @@ Under `~/.haven-bot/`:
 - `herdstats.txt`, `herdbirths.txt`: every herd animal's last roster stats, and the birth log
 - `treekinds.txt`: which item plants which tree, learned from the pots
 - `treelog.txt`: every tree the tree farm planted, with when and its quality
+- `treehistory.txt`: the records of trees the tree farm planted and later felled, for `!report trees`
 - `botlog.txt`: bot log
 
 ## Writing a bot
