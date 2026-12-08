@@ -765,7 +765,7 @@ public class Areas {
 
     /* Lookup */
 
-    private Area nearest(Locator lc, List<Area> cands) {
+    public Area nearest(Locator lc, List<Area> cands) {
 	if(cands.isEmpty())
 	    return(null);
 	Loc here;

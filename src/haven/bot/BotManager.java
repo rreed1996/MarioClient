@@ -73,6 +73,7 @@ public class BotManager {
 	this.gui = gui;
 	this.lc = new Locator(gui);
 	this.areas = new Areas(gui.chrid);
+	Swill.migrate(areas);
 	this.overlays = new AreaOverlays(gui, areas, lc);
 	this.graph = new NavGraph(gui.chrid);
 	this.recorder = new Recorder(gui, lc, graph, this);

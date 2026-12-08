@@ -231,7 +231,7 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 
 ### feed
 
-Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns, using the Swill area's trough. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
+Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns of the Swill area each one names (Swill from, in Bots > Areas), using that area's trough. An area with no Swill area chosen is not fed. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
 
 ### herd
 

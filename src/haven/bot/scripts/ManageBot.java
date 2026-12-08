@@ -134,7 +134,7 @@ public class ManageBot extends Bot {
     /* Destination after Storage: swill, Dumping zone or Overflow. */
     private static String rest(String pat) {
 	if(SwillList.get().listed(pat))
-	    return("swill (the Dumping zone below its minimum quality)");
+	    return("swill (the Dumping zone below every Swill area's cut-off)");
 	if(DumpList.get().dumps(pat))
 	    return("the Dumping zone (on the Dump list)");
 	return("an Overflow area (not on the Swill or Dump list)");
@@ -185,7 +185,7 @@ public class ManageBot extends Bot {
 		ctx.log("InvMan: swill: %s", e.getMessage());
 	    }
 	    /* Still carried and on the Swill list: it couldn't be poured. */
-	    Predicate<WItem> stuck = w -> listed.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
+	    Predicate<WItem> stuck = w -> listed.test(w) && Swill.swills(ctx.areas, BotContext.itemname(w), BotContext.q(w));
 	    if(Inv.units(ctx, stuck) > 0)
 		throw(new IllegalStateException(Inv.units(ctx, stuck) + " item(s) on the Swill list couldn't be poured (swill full or missing?); stopping rather than dump them"));
 	}

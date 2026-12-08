@@ -62,7 +62,10 @@ public class Trees {
 	    if(((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(COMPOST))
 		d = (c < 0) ? "" : s.substring(c + 1).trim();
 	}
-	if((d == null) || d.isEmpty())
+	/* "16,ID": the part after the comma is the Swill area it takes from. */
+	if((d != null) && (d.indexOf(',') >= 0))
+	    d = d.substring(0, d.indexOf(','));
+	if((d == null) || d.trim().isEmpty())
 	    return(-1);
 	try {
 	    return(Math.max(0, Integer.parseInt(d.trim())));

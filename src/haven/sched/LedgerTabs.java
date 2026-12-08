@@ -372,7 +372,7 @@ public class LedgerTabs {
 		    else if(k.equals(Areas.STORAGE))
 			specs.add(Areas.STORAGE + ":" + kindf.getSelectedItem());
 		    else
-			specs.add(k);
+			specs.add(kept(a.specs, k));
 		}
 		/* Roles the form doesn't know stay as they were. */
 		for(String s : a.specs) {
@@ -562,5 +562,14 @@ public class LedgerTabs {
 	    return(l.getSelectedValue());
 	String t = q.getText().trim();
 	return(t.isEmpty() ? null : t);
+    }
+
+    /* The area's spec for role k as it was, settings kept ("milk:Goatsmilk", "consumer:12"), else plain k. */
+    private static String kept(List<String> specs, String k) {
+	for(String s : specs) {
+	    if(s.equals(k) || s.startsWith(k + ":"))
+		return(s);
+	}
+	return(k);
     }
 }

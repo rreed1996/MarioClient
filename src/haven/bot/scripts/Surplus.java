@@ -8,11 +8,14 @@ import java.util.function.*;
 /* What areas hold beyond what they should: counting it, taking it out lowest quality first, sending it on. Quality chests. */
 public class Surplus {
 
-    /* Total swill in the Swill area's cisterns, for the Information channel: read from every cistern. */
+    /* Total swill in every Swill area's cisterns, for the Information channel: read from every cistern. */
     public static void swillinfo(BotContext ctx, String what) {
 	try {
-	    Area t = ctx.arrive(Swill.area(ctx));
-	    List<Swill.Cistern> cs = Swill.survey(ctx, t);
+	    List<Swill.Cistern> cs = new ArrayList<>();
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has(Swill.ROLE, null))
+		    cs.addAll(Swill.survey(ctx, ctx.arrive(a)));
+	    }
 	    double sum = 0;
 	    List<String> each = new ArrayList<>();
 	    for(Swill.Cistern c : cs) {
@@ -167,7 +170,7 @@ public class Surplus {
     /*
      * Takes need of the item out of area a, in inventory loads, lowest
      * quality first from containers (barrels and piles after), and sends
-     * each load to swill (below the minimum quality: to the Dumping zone).
+     * each load to swill (below every Swill area's cut-off: to the Dumping zone).
      * Returns how many went.
      */
     static int takeout(BotContext ctx, Areas.Area a, Predicate<String> isit, String pat, int need, Map<Long, List<double[]>> seen) {
@@ -311,11 +314,10 @@ public class Surplus {
 	}
     }
 
-    /* Carried items matching want: to swill, or to the Dumping zone if below their minimum quality. */
+    /* Carried items matching want: to swill, or to the Dumping zone if below every Swill area's cut-off. */
     static void send(BotContext ctx, Predicate<WItem> want) {
-	SwillList sl = SwillList.get();
-	Predicate<WItem> low = w -> want.test(w) && sl.toolow(BotContext.itemname(w), BotContext.q(w));
-	Predicate<WItem> ok = w -> want.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
+	Predicate<WItem> low = w -> want.test(w) && Swill.toolow(ctx.areas, BotContext.itemname(w), BotContext.q(w));
+	Predicate<WItem> ok = w -> want.test(w) && Swill.swills(ctx.areas, BotContext.itemname(w), BotContext.q(w));
 	if(Inv.units(ctx, low) > 0) {
 	    Set<Integer> dumps = new LinkedHashSet<>();
 	    for(Areas.Area z : ctx.areas.all()) {
@@ -323,7 +325,7 @@ public class Surplus {
 		    dumps.add(z.id);
 	    }
 	    if(dumps.isEmpty())
-		ctx.log("Swill: items below their minimum quality stay in the inventory (no Dumping zone)");
+		ctx.log("Swill: items below every Swill area's cut-off stay in the inventory (no Dumping zone)");
 	    else
 		Storing.dump(ctx, Storing.nearest(ctx, dumps), low);
 	}

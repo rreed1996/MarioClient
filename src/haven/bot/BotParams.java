@@ -125,7 +125,7 @@ public class BotParams {
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
-	bot("feed", "Feed swill", "Fills the feeding troughs in Swill consumer areas from the cisterns, then compost bins above the threshold.",
+	bot("feed", "Feed swill", "Fills the feeding troughs in Swill consumer areas from the Swill area each names, then compost bins above the threshold.",
 	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"),
 	    yesno("water", "Water the chicken coops", "yes", "Fill coops short of water from the well in the Water source area, carrying its barrel"));
 	bot("herd", "Look after a herd", "Adds new animals to the roster, milks, shears, culls by the herd ranking and butchers, in the pen.",

@@ -288,11 +288,10 @@ public class DepositBot extends Bot {
 
 	/*
 	 * Swill-list items left over go to the trough before the Dumping zone and
-	 * overflow; copies below the minimum quality are dumped.
+	 * overflow; copies below every Swill area's cut-off are dumped.
 	 */
-	SwillList sl = SwillList.get();
-	Predicate<WItem> toswill = w -> fromplan.test(w) && !lowq.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
-	Predicate<WItem> swlow = w -> fromplan.test(w) && sl.toolow(BotContext.itemname(w), BotContext.q(w));
+	Predicate<WItem> toswill = w -> fromplan.test(w) && !lowq.test(w) && Swill.swills(ctx.areas, BotContext.itemname(w), BotContext.q(w));
+	Predicate<WItem> swlow = w -> fromplan.test(w) && Swill.toolow(ctx.areas, BotContext.itemname(w), BotContext.q(w));
 	if(any(ctx, toswill)) {
 	    /* The Shift+Ctrl pour takes every item of a kind: the low
 	     * copies of the kinds about to be poured are dropped in the Dumping

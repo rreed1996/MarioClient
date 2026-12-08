@@ -22,9 +22,9 @@ public class AreaWindow extends Window {
 	"Stockpile calibration zone: free ground where the calibrate bot puts a one-item pile, to learn how an almost empty pile looks; it puts the item back afterwards",
 	"Milk source: barrels and cisterns where the herd bot keeps its milk. Bots don't drink from it",
 	"Drinking hub: barrels and cisterns of milk, and barrels of water. A bot out of milk fills its waterskins, jugs and buckets here (nearest hub first, the next when one runs out); water only when no hub has milk. Order runs check the milk here",
-	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough; a full trough is carried to a cistern and put back",
-	"Swill consumers: feeding troughs for animals; the feeding bot fills every one below 200 l with swill from the Swill area",
-	"Compost: compost bins; the feeding bot fills them with swill once every consumer trough is full and enough swill is stored. Worms: the earthworms the tree farm leaves in each bin",
+	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough of the Swill area with the highest Min q it meets; below every Min q it is dumped. A full trough is carried to a cistern and put back",
+	"Swill consumers: feeding troughs and chicken coops; the feeding bot fills them with swill from the Swill area chosen under Swill from (none chosen: not fed)",
+	"Compost: compost bins; the feeding bot fills them with swill from the Swill area chosen under From, once every consumer trough is full and enough swill is stored. Worms: the earthworms the tree farm leaves in each bin",
 	"Excess quality seeds: chests for what the quality seed chests have too much of (items in both its Put and Take lists); the bulk farm replants with it first. Ordinary storing and fetching leave it alone",
 	"Bulk seed sorting: barrels for one crop's seeds (in its Put and Take lists), kept apart by quality: each stack goes into the best barrel not better than it (better than all: an empty barrel); replanting takes from the top barrel, swill from the lowest",
 	"Quality seeds: containers of seeds kept apart by quality for the quality run (farmq). Bulk farming, storing, fetching and overflow never use it, whatever its Put and Take lists say; Surplus to swill keeps it at most half full",
@@ -325,20 +325,41 @@ public class AreaWindow extends Window {
 		    save.run();
 		});
 	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
-	} else if(hasrole(a, Trees.COMPOST)) {
-	    /* Compost bins: the earthworms left in each bin when bots take worms out. */
-	    p.add(new Label("Worms:"), fx, y + UI.scale(3));
-	    int k = Trees.wormkeep(a);
-	    p.add(new TextEntry(UI.scale(50), (k < 0) ? "" : Integer.toString(k)) {
+	} else if(hasrole(a, Swill.ROLE)) {
+	    /* A Swill area: the quality a copy needs to be poured here. */
+	    p.add(new Label("Min q:"), fx, y + UI.scale(3));
+	    int k = Swill.cutoff(a);
+	    p.add(new TextEntry(UI.scale(60), (k > 0) ? Integer.toString(k) : "") {
 		    protected void changed() {
 			super.changed();
 			String v = text().trim().replaceAll("[^0-9]", "");
-			List<String> nsp = Trees.withdetail(a.specs, Trees.COMPOST, v);
+			List<String> nsp = Swill.withcutoff(a.specs, v.isEmpty() ? 0 : Integer.parseInt(v));
+			a.specs.clear();
+			a.specs.addAll(nsp);
+			touch();
+		    }
+		}, fx + UI.scale(50), y).settip("Lowest quality poured into this Swill area. Swill-list items go to the Swill area with the highest Min q they meet, and are dumped below every one. Empty: any quality");
+	} else if(hasrole(a, Swill.CONSUMER) && !hasrole(a, Trees.COMPOST)) {
+	    /* Swill consumers: the Swill area they are fed from. */
+	    p.add(new Label("Swill from:"), fx, y + UI.scale(3));
+	    swillfrom(p, a, Swill.CONSUMER, fx + UI.scale(72), RW - fx - UI.scale(74), y);
+	} else if(hasrole(a, Trees.COMPOST)) {
+	    /* Compost bins: the earthworms left in each bin when bots take worms out, and their Swill area. */
+	    p.add(new Label("Worms:"), fx, y + UI.scale(3));
+	    int k = Trees.wormkeep(a);
+	    p.add(new TextEntry(UI.scale(40), (k < 0) ? "" : Integer.toString(k)) {
+		    protected void changed() {
+			super.changed();
+			String v = text().trim().replaceAll("[^0-9]", "");
+			int link = Swill.linkid(a, Swill.COMPOST);
+			List<String> nsp = Trees.withdetail(a.specs, Trees.COMPOST, (link > 0) ? (v + "," + link) : v);
 			a.specs.clear();
 			a.specs.addAll(nsp);
 			touch();
 		    }
 		}, fx + UI.scale(50), y).settip("Earthworms left in each compost bin; the tree farm takes out the rest. Empty: worms are left alone");
+	    p.add(new Label("From:"), fx + UI.scale(96), y + UI.scale(3));
+	    swillfrom(p, a, Swill.COMPOST, fx + UI.scale(134), RW - fx - UI.scale(136), y);
 	} else if(woodrole(a) != null) {
 	    /* Log recovery and Logs areas: one wood, or any. */
 	    String role = woodrole(a);
@@ -480,9 +501,65 @@ public class AreaWindow extends Window {
 	if(!hasrole(a, role)) {
 	    a.specs.add(spec(role, croptype(a)));
 	    areas.save();
-	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role))
-		rebuild();	/* show its Storage or Milk kind button */
+	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) ||
+	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST))
+		rebuild();	/* show its settings row */
 	}
+    }
+
+    /* The "Swill from" button: a menu of the Swill areas, or none. */
+    private void swillfrom(Widget p, Areas.Area a, String role, int x, int w, int y) {
+	final String NONE = "(none)";
+	Areas.Area cur = Swill.source(areas, a, role);
+	Button b = p.add(new Button(w, (cur == null) ? NONE : cur.name, (Runnable)null), x, y - UI.scale(2));
+	b.action(() -> {
+		List<Areas.Area> sws = new ArrayList<>();
+		for(Areas.Area s : areas.all()) {
+		    if(s.has(Swill.ROLE, null))
+			sws.add(s);
+		}
+		List<String> names = new ArrayList<>(), tips = new ArrayList<>();
+		for(Areas.Area s : sws) {
+		    names.add(s.name);
+		    int c = Swill.cutoff(s);
+		    tips.add("Swill from " + s.name + ((c > 0) ? (" (Min q " + c + ")") : ""));
+		}
+		names.add(NONE);
+		tips.add("No Swill area: not fed");
+		menu(b.c.add(UI.scale(40), UI.scale(24)), UI.scale(160), names, tips, n -> {
+			int id = 0;
+			for(Areas.Area s : sws) {
+			    if(s.name.equals(n)) {
+				id = s.id;
+				break;
+			    }
+			}
+			List<String> nsp = Swill.withlink(a.specs, id);
+			a.specs.clear();
+			a.specs.addAll(nsp);
+			b.change(n);
+			touch();
+		    });
+	    });
+	b.settip("The Swill area the feeding bot takes swill from for this area. None: it isn't fed");
+    }
+
+    /* A role's detail as shown in the role list: Swill links by area name. */
+    private String detailtext(Areas.Area a, String spec) {
+	String r = rolename(spec);
+	if(r.equals(Swill.ROLE)) {
+	    int c = Swill.cutoff(a);
+	    return((c > 0) ? ("Min q " + c) : null);
+	}
+	if(r.equals(Swill.CONSUMER) || r.equals(Swill.COMPOST)) {
+	    Areas.Area s = Swill.source(areas, a, r);
+	    String from = (s != null) ? ("from " + s.name) : (Swill.linkid(a, r) > 0) ? "from a missing area" : "no Swill area";
+	    if(r.equals(Swill.COMPOST) && (Trees.wormkeep(a) >= 0))
+		return(Trees.wormkeep(a) + " worms, " + from);
+	    return(from);
+	}
+	int c = spec.indexOf(':');
+	return((c < 0) ? null : spec.substring(c + 1));
     }
 
     private static String pretty(String s) {
@@ -794,7 +871,8 @@ public class AreaWindow extends Window {
 		if(y + RH > sz.y)
 		    break;
 		String s = sp.get(i), r = rolename(s);
-		String label = pretty(r) + (s.contains(":") ? "  (" + s.substring(s.indexOf(':') + 1) + ")" : "");
+		String dt = detailtext(selected(), s);
+		String label = pretty(r) + ((dt != null) ? "  (" + dt + ")" : "");
 		boolean hov = mc.isect(Coord.of(0, y), Coord.of(sz.x, RH));
 		if(hov) {
 		    g.chcolor(255, 255, 255, 14);
@@ -819,11 +897,12 @@ public class AreaWindow extends Window {
 		return(super.mousedown(ev));
 	    int i = ev.c.y / RH;
 	    if((i < a.specs.size()) && (ev.c.x >= sz.x - UI.scale(24))) {
-		boolean st = rolename(a.specs.get(i)).equals(Areas.STORAGE);
+		String rn = rolename(a.specs.get(i));
+		boolean st = rn.equals(Areas.STORAGE) || rn.equals(Swill.ROLE) || rn.equals(Swill.CONSUMER) || rn.equals(Trees.COMPOST);
 		a.specs.remove(i);
 		areas.save();
 		if(st)
-		    rebuild();	/* the Crop field comes back in place of the Storage kind */
+		    rebuild();	/* the settings row follows the roles left */
 		return(true);
 	    }
 	    return(true);
