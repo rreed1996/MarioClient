@@ -16,6 +16,9 @@ public class ApproachTest {
 
     /* Called from MapView's click: true when the click was taken for the test (not sent to the game). */
     public static boolean click(MapView map, ClickData inf, int button) {
+	/* A bot waiting for the player to point at an object takes the click first. */
+	if(ClickPick.click(map, inf, button))
+	    return(true);
 	if(!on || (button != 3) || !map.ui.modshift || (inf == null))
 	    return(false);
 	Gob g = null;

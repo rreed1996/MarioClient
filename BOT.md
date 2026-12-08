@@ -103,6 +103,7 @@ Add `continue` to a step to go on if it fails.
 | `plants` | |
 | `plow` | `area=NAME times=N` |
 | `selftest` | `only= pause=3 area=` |
+| `footprint` | |
 | `harvest` | old harvest bot, use `farm` |
 
 ### deposit
@@ -229,6 +230,16 @@ Checks the names, window titles, menu options and state numbers the bots depend 
 
 Runs checks of client features on a test character and reports PASS, FAIL or SKIP: settings tabs, HUD modules, inventory sorting, quick slots, equip sets, drop protection. Use a character you don't mind losing items on. `only=sort,equip` runs matching checks. Report in `~/.haven-bot/selftest.txt`.
 
+### footprint
+
+Measures the footprint of an object that shows no box, such as a log.
+
+- Mark a clear area of about 10x10 tiles and give it the Hitbox measuring role. Put the object in its middle, with nothing else in the area.
+- Start `footprint`, then Shift+left-click the object. The character walks into it from every side and notes where it is stopped.
+- The first time, click an object that already has a box, such as a chest. That measures the character itself, which the other measurements need.
+- The result is saved in `footprints.txt`. The box is drawn from then on, and the bots walk around the object by it.
+- It is most exact when the object faces north, east, south or west.
+
 ### Others
 
 - `approach`: a test for how the herd bots reach an animal. Turn on "Approach test" in the bot menu, then Shift+right-click an animal: the character reaches it the way the herd bots do (staying inside the pen it stands in) and Inspects it. The log says how it went and how long it took. Shift+right-click on other things is unchanged.
@@ -335,6 +346,7 @@ Under `~/.haven-bot/`:
 - `areas.txt`: areas
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete
+- `footprints.txt`: footprints measured with `footprint`, and the character's own width
 - `gamefacts.txt`: overrides for game names and numbers
 - `herds.txt`: herd score settings
 - `herdproducts.txt`: items the herd bot has learned to store as animal products

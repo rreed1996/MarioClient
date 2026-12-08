@@ -12,7 +12,7 @@ import java.util.*;
  * Bots find areas by role or item, not by name. Stored as grid ID + offset.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "hitbox");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and

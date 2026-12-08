@@ -41,6 +41,7 @@ public class BotManager {
 	registry.put("conttest", ContainerTestBot::new);
 	registry.put("gamecheck", GameCheckBot::new);
 	registry.put("selftest", SelfTestBot::new);
+	registry.put("footprint", FootprintBot::new);
 	registry.put("scenario", ScenarioBot::new);
 	if(!Unfinished.on())
 	    registry.keySet().removeAll(Unfinished.BOTS);
@@ -67,6 +68,7 @@ public class BotManager {
     private BotWindow wnd = null;
 
     private BotManager(GameUI gui) {
+	Footprints.load();
 	this.gui = gui;
 	this.lc = new Locator(gui);
 	this.areas = new Areas(gui.chrid);

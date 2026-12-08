@@ -133,6 +133,8 @@ public class BotCatalog {
 		      "bot-goto", "conttest item=ITEM", null, false),
 	    new Entry("scenarios", "tools", "Scenarios", "Named lists of bot steps run in order; edit and run them here.",
 		      "bot-scenario", null, m -> ScenarioWindow.open(m), false),
+	    new Entry("footprint", "tools", "Map a footprint", "For objects that show no box (logs, some piles). Put one in the middle of a clear 10x10 area with the Hitbox measuring role, start this and Shift+left-click the object: the character walks into it from every side and its box is saved, drawn from then on and shared with the other computers. Run it once on an object that has a box (a chest) first: that measures the character.",
+		      "bot-footprint", "footprint", null, false),
 	    new Entry("calibrate", "tools", "Calibrate", "Re-learns how full and empty piles and containers look (after a game update).",
 		      "bot-calibrate", "calibrate reset=yes", null, false),
 	    new Entry("gamecheck", "tools", "Game check", "After a game update: checks the names, window titles, buttons, menu options and state numbers the bots rely on (the game facts list) and reports what changed, with the fix. Asks the game server about every object and crop name, then opens the nearest barrel, cistern, trough, compost bin and chicken coop and a few menus (nothing is changed). Results in #information; changes also as an alert. Right-click for its settings.",

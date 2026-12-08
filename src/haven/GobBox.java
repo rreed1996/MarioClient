@@ -64,11 +64,17 @@ public class GobBox extends Sprite {
     }
     public static final double PILEHALF = 5.0;
 
+    /* Footprints measured in game for objects with no collision shape (bot.Footprints), by resource name. */
+    public static final Map<String, Coord2d[]> mapped = new java.util.concurrent.ConcurrentHashMap<>();
+
     /*
-     * Approximate footprint of something whose resource has no collision
-     * shape: players, animals and stockpiles; null for anything else.
+     * Footprint of something whose resource has no collision
+     * shape: a measured one, else an estimate for players, animals and stockpiles; null for anything else.
      */
     public static Coord2d[] fallback(String resname) {
+	Coord2d[] m = (resname == null) ? null : mapped.get(resname);
+	if(m != null)
+	    return(m);
 	Coord2d[] cr = creature(resname);
 	if(cr != null)
 	    return(cr);
@@ -160,7 +166,7 @@ public class GobBox extends Sprite {
 	return(polys);
     }
 
-    private static Coord2d[] rect(double x1, double y1, double x2, double y2) {
+    public static Coord2d[] rect(double x1, double y1, double x2, double y2) {
 	return(new Coord2d[] {Coord2d.of(x1, y1), Coord2d.of(x2, y1), Coord2d.of(x2, y2), Coord2d.of(x1, y2)});
     }
 

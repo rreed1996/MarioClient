@@ -70,6 +70,7 @@ public class SelfTestBot extends Bot {
 	test("Stockpile path strip and count word", this::pilereach);
 	test("Fixed objects for the new approach", this::fixedkinds);
 	test("Tile addresses for the quality records", this::tileaddr);
+	test("Footprint fitted from stop distances", this::footprintfit);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -757,6 +758,27 @@ public class SelfTestBot extends Bot {
 	if(s.isEmpty() || s.matches("\\d+"))
 	    throw(new Fail("season not named: \"" + s + "\""));
 	return(b + "season " + s);
+    }
+
+    /* A 20 x 5 box, the stop distances a 2-wide character would see, and the box fitted back from them. */
+    private String footprintfit() {
+	double[] want = {-10, -2.5, 10, 2.5};
+	List<Coord2d[]> box = Collections.singletonList(GobBox.rect(want[0], want[1], want[2], want[3]));
+	Coord2d[] dirs = {Coord2d.of(1, 0), Coord2d.of(-1, 0), Coord2d.of(0, 1), Coord2d.of(0, -1)};
+	double r = 2.0;
+	double[][] stops = new double[4][];
+	for(int i = 0; i < 4; i++)
+	    stops[i] = new double[] {Footprints.reach(box, dirs[i], r) + r, Double.NaN, Footprints.reach(box, dirs[i], r) + r - 0.1};
+	double[] got = Footprints.fit(stops[0], stops[1], stops[2], stops[3], r);
+	if(got == null)
+	    throw(new Fail("no rectangle fitted"));
+	for(int i = 0; i < 4; i++) {
+	    if(Math.abs(got[i] - want[i]) > 0.01)
+		throw(new Fail("fitted " + Arrays.toString(got) + ", wanted " + Arrays.toString(want)));
+	}
+	if(Footprints.fit(stops[0], new double[] {Double.NaN}, stops[2], stops[3], r) != null)
+	    throw(new Fail("a side never hit still gave a rectangle"));
+	return("20 x 5 box fitted back from its stop distances");
     }
 
     private String fixedkinds() {

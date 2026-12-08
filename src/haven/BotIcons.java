@@ -15,7 +15,7 @@ public class BotIcons {
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
 	"bot-pig", "bot-pigadd", "bot-pigcull",
 	"bot-horse", "bot-horseadd", "bot-horsecull",
-	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
+	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-footprint",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
     };
 
@@ -68,6 +68,7 @@ public class BotIcons {
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
 	case "bot-gamecheck": checklist(g); return(true);
+	case "bot-footprint": footprint(g); return(true);
 	case "bot-areas":     areas(g); return(true);
 	case "bot-log":       scroll(g); return(true);
 	case "bot-cookbook":  book(g); return(true);
@@ -87,6 +88,18 @@ public class BotIcons {
 	    g.setColor(dk);
 	    g.draw(e);
 	}
+    }
+
+    /* A measured box: a log's outline with a size arrow along it. */
+    private static void footprint(Graphics2D g) {
+	Rectangle2D box = new Rectangle2D.Double(5, 9, 22, 9);
+	shape(g, box, WOOD);
+	g.setColor(GOLD);
+	g.setStroke(new BasicStroke(1.6f));
+	g.draw(box);
+	line(g, BLUE, 2.0f, 5, 25, 27, 25);
+	line(g, BLUE, 2.0f, 5, 22, 5, 28);
+	line(g, BLUE, 2.0f, 27, 22, 27, 28);
     }
 
     /* Three planks, stacked a little apart. */
