@@ -803,8 +803,7 @@ public class TreeBot extends Bot {
     }
 
     private static boolean watery(Gob b) {
-	String c = Barrels.contents(b);
-	return((c != null) && c.toLowerCase().contains("water"));
+	return(Barrels.watery(b));
     }
 
     /* Compost bins */

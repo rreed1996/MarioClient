@@ -210,7 +210,7 @@ public class LedgerTabs {
 
     static final String[][] ROLES = {{"storage", "Storage"}, {"crop", "Field (crop:NAME)"}, {"seed", "Seeds for a crop (seed:NAME)"}, {"overflow", "Overflow"},
 				     {"dump", "Dumping zone"}, {"swill", "Swill (trough and cisterns)"}, {"consumer", "Swill consumers"}, {"compost", "Compost"},
-				     {"water", "Water source"}, {"milk", "Milk source"}, {"excess", "Excess quality seeds"}, {"seedsort", "Bulk seed sorting"},
+				     {"water", "Water source"}, {"milk", "Milk source"}, {"drinkhub", "Drinking hub"}, {"excess", "Excess quality seeds"}, {"seedsort", "Bulk seed sorting"},
 				     {"bulkseed", "Normal bulk seeds/produce"}, {"qseeds", "Quality seeds"},
 				     {"filler", "Filling material"}, {"pathtest", "Pathing testing"}, {"piletest", "Stockpile testing"}, {"conttest", "Container testing"}, {"selftest", "Self test"}, {"logs", "Logs"}, {"stonedig", "Stone digging"}, {"hitbox", "Hitbox measuring"}, {"treefarm", "Tree farm"}, {"treepots", "Tree pots"}, {"treesoil", "Tree soil"}, {"treewater", "Tree water"}, {"htable", "Herbalist tables"}, {"logrecovery", "Log recovery"}, {"pilecal", "Stockpile calibration zone"}, {"trough", "Trough"}};
 

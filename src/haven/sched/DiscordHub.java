@@ -910,7 +910,7 @@ public class DiscordHub {
 	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), swill (cisterns and swill used), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
-	{"milk", "!milk", "The milk in the Milk source at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},
+	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
 	{"pause", "!pause N", "Turns schedule N off."},
@@ -953,14 +953,14 @@ public class DiscordHub {
 	case "milk": {
 	    List<String[]> recs = History.read(Milk.HIST);
 	    if(recs.isEmpty())
-		return("No milk reading yet: order runs and milk refills read the Milk source.");
+		return("No milk reading yet: order runs and milk refills read the Drinking hubs.");
 	    String[] r = recs.get(recs.size() - 1);
 	    /* time, litres, containers, area, details */
 	    long t = Long.parseLong(r[0]);
 	    String min = data.settings.getProperty("milkmin", "0").trim();
 	    double l = History.d(r, 1);
 	    boolean low = !min.equals("0") && !Double.isNaN(l) && (l < Double.parseDouble(min));
-	    return(String.format("🥛 **Milk** in %s: %s l%s\n%s\nRead %s%s", (r.length > 3) ? r[3] : "the Milk source",
+	    return(String.format("🥛 **Milk** in %s: %s l%s\n%s\nRead %s%s", (r.length > 3) ? r[3] : "the Drinking hubs",
 				 Double.isNaN(l) ? "?" : String.format("%.0f", l), low ? (" ⚠️ under the " + min + " l orders need") : "",
 				 (r.length > 4) && !r[4].isEmpty() ? r[4] : "no barrels or cisterns of milk",
 				 new SimpleDateFormat("EEE d MMM HH:mm").format(new Date(t)),

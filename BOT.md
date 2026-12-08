@@ -286,7 +286,14 @@ Measures the footprint of an object that shows no box, such as a log.
 
 ## Drinking
 
-A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. With no milk left it refills at an area with the Milk source role, from a barrel or a cistern of milk there (each refill also reads how much milk is left). Levels are under Custom settings > Bots.
+A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. Levels are under Custom settings > Bots.
+
+Refilling happens only at areas with the **Drinking hub** role, never at a Milk source:
+- With no milk left, the bot goes to the nearest Drinking hub and fills its waterskins, jugs and buckets from barrels or cisterns of milk there.
+- When that hub runs out, it moves on to the next nearest.
+- Only when no hub has milk, and water is allowed, it fills them from barrels of water in the hubs.
+- Each refill also reads how much milk is left in the hub.
+- With no Drinking hub set, it doesn't refill and an alert says so.
 
 - It first stops what it is doing with a short step aside, then drinks, then the bot carries on.
 - Low stamina: it drinks until stamina is back to its level, even if energy is not full.
@@ -354,7 +361,7 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 - **Order scripts**: which bot gathers an item, with its settings, account and character. The amount still needed goes in as `count=`, so the bot needs a count setting (Saw boards has one).
 - **Order windows**: when a character works on orders, e.g. daily 18:00-22:00 (a window may run past midnight). Its other schedules wait until the window ends; adding one inside it gives a warning.
 
-Milk: at the start of every order run the character reads the milk in the Milk source (barrels and cisterns). Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
+Milk: at the start of every order run the character reads the milk in every Drinking hub (barrels and cisterns). With a milk amount set and no Drinking hub, the run ends at once. Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
 
 When an order is complete, #information gets its cost over all its runs: "Order #3 done: 500 Any stone. Total time spent collecting was 74 minutes | Total milk consumed was 12.4 liters" (boards add "| Total logs consumed was 9"). `!orders` shows the cost so far. Time is the runs' length; milk is what the character drank; logs are the logs sawn up (a part-sawn log counts once it is finished).
 

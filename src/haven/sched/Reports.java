@@ -21,7 +21,7 @@ public class Reports {
 	{"quality", "Quality farming", "Per crop: the best quality left in the quality seed storage after each quality farm run, each harvest's low to high, and the quality planted."},
 	{"bulk", "Bulk farming", "Per crop: each bulk farm run's average harvest quality with its low to high, and the average quality replanted."},
 	{"swill", "Swill", "The swill in all the cisterns after each feed or swill run, and the swill each feeding used."},
-	{"milk", "Milk", "The milk in the Milk source area (barrels and cisterns) at each reading: every order run starts with one, and every refill makes one; the line across is what orders need."},
+	{"milk", "Milk", "The milk in the Drinking hub areas (barrels and cisterns) at each reading: every order run starts with one, and every refill makes one; the line across is what orders need."},
 	{"items", "Items owned", "How many of each item you own, day by day (what containers held when last opened, plus what characters carry). `all`: the 12 you have most of."},
 	{"runs", "Scheduled runs", "Runs per day, OK and failed, and per schedule how many ran, failed and how long they took."},
 	{"rolls", "Quality rolls", "Per crop: of the tiles the quality farm bot planted and later harvested, the share whose harvest differed from the seed that planted them, came out higher, or lower (0.1 or more apart), grouped by the schedule interval of the run that planted them."},
@@ -416,11 +416,11 @@ public class Reports {
 	return(r);
     }
 
-    /* Milk: litres in the Milk source at each reading; the line is the orders' setpoint. */
+    /* Milk: litres in the Drinking hubs at each reading; the line is the orders' setpoint. */
     static Series milk(SchedData data) {
 	Series s = new Series();
 	s.name = "Milk"; s.pre = ""; s.suf = " l"; s.dec = 0; s.per = "since the last reading";
-	s.ptitle = "Milk in the Milk source";
+	s.ptitle = "Milk in the Drinking hubs";
 	s.keys.add(new Key(LINE, BLUE, "Litres in its barrels and cisterns"));
 	double min = num(data.settings.getProperty("milkmin", "0"));
 	if(!Double.isNaN(min) && (min > 0)) {
@@ -769,7 +769,7 @@ public class Reports {
 	case "milk": {
 	    Series s = milk(data);
 	    if(s.pts.isEmpty())
-		throw(new IllegalArgumentException("Milk: nothing recorded yet; order runs and milk refills read the Milk source"));
+		throw(new IllegalArgumentException("Milk: nothing recorded yet; order runs and milk refills read the Drinking hubs"));
 	    img = bigcard("Milk", "", Collections.singletonList(s), from, to, span, null, null);
 	    break;
 	}

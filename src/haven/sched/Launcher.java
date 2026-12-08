@@ -117,7 +117,7 @@ public class Launcher {
 							     "-Dmario.until=" + s.until,
 							     /* Order runs: the order number (their items never go to Overflow). */
 							     "-Dmario.order=" + (s.tag.startsWith("order:") ? s.tag.split(":")[1] : ""),
-							     /* Order runs: the milk the Milk source must hold (Orders tab), 0 for no check. */
+							     /* Order runs: the milk the Drinking hubs must hold (Orders tab), 0 for no check. */
 							     "-Dmario.milkmin=" + (s.tag.startsWith("order:") ? d.settings.getProperty("milkmin", "0").trim() : "0"),
 							     /* The schedule's interval in minutes, kept with each quality tile record (TileLog). */
 							     "-Dmario.every=" + ((s.temp || (SchedData.everymin(s.when) <= 0)) ? "" : Long.toString(SchedData.everymin(s.when))),

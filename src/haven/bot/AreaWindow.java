@@ -12,7 +12,7 @@ public class AreaWindow extends Window {
     private static final Text.Foundry rowf = new Text.Foundry(Theme.uifont, 12, Theme.TEXT).aa(true);
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery"};
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
 	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
@@ -20,7 +20,8 @@ public class AreaWindow extends Window {
 	"Dumping zone: items on the dump list (Options > Custom settings) that would go to overflow are dropped on the ground here",
 	"Filling material: containers of spare items the calibrate bot uses to fill an empty container completely, to learn how a full one looks; it takes them back afterwards",
 	"Stockpile calibration zone: free ground where the calibrate bot puts a one-item pile, to learn how an almost empty pile looks; it puts the item back afterwards",
-	"Milk source: barrels of milk; when a bot runs out of milk to drink, it fills its waterskins, jugs and buckets here",
+	"Milk source: barrels and cisterns where the herd bot keeps its milk. Bots don't drink from it",
+	"Drinking hub: barrels and cisterns of milk, and barrels of water. A bot out of milk fills its waterskins, jugs and buckets here (nearest hub first, the next when one runs out); water only when no hub has milk. Order runs check the milk here",
 	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough; a full trough is carried to a cistern and put back",
 	"Swill consumers: feeding troughs for animals; the feeding bot fills every one below 200 l with swill from the Swill area",
 	"Compost: compost bins; the feeding bot fills them with swill once every consumer trough is full and enough swill is stored. Worms: the earthworms the tree farm leaves in each bin",
@@ -493,6 +494,8 @@ public class AreaWindow extends Window {
 	    return("Stockpile calibration zone");
 	if(s.equals("milk"))
 	    return("Milk source");
+	if(s.equals("drinkhub"))
+	    return("Drinking hub");
 	if(s.equals("swill"))
 	    return("Swill (trough and cisterns)");
 	if(s.equals("water"))

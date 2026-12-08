@@ -359,8 +359,7 @@ public class FeedBot extends Bot {
 
     /* Does a barrel hold water? Its contents plaque (overlay) names it. */
     static boolean watery(Gob b) {
-	String c = Barrels.contents(b);
-	return((c != null) && c.toLowerCase().contains("water"));
+	return(Barrels.watery(b));
     }
 
     /*

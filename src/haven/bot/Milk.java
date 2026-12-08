@@ -4,15 +4,14 @@ import haven.*;
 import java.util.*;
 
 /*
- * The milk kept in the Milk source area (barrels and cisterns), read from
- * their windows. Each reading goes to hist-milk.txt (time, litres in all,
- * containers, details) for !milk and the milk chart. Order runs get a
- * setpoint (mario.milkmin): below it they don't start, and stop after a
- * refill.
+ * The milk kept in the Drinking hub areas (barrels and cisterns), read from
+ * their windows. Each reading goes to hist-milk.txt (time, litres in all hubs,
+ * containers, hub names, details) for !milk and the milk chart. Order runs get
+ * a setpoint (mario.milkmin): below it they don't start, and stop after a refill.
  */
 public class Milk {
     public static final String HIST = "hist-milk.txt";
-    /* Litres order runs need in the Milk source (0: no check). */
+    /* Litres order runs need in the Drinking hubs (0: no check). */
     public static final int min = parse(Utils.getprop("mario.milkmin", "0"));
     /* The last reading was below the setpoint. */
     public static volatile boolean low = false;
@@ -35,12 +34,14 @@ public class Milk {
 	public String toString() {return(String.format("%s %.0f l%s", cistern ? "cistern" : "barrel", l, kind.isEmpty() ? "" : (" " + kind)));}
     }
 
-    /* Walks to the nearest Milk source and reads every barrel and cistern of milk there; null if there is none. */
-    public static List<Src> read(BotContext ctx) {
-	Areas.Area src = Needs.milksource(ctx);
-	if(src == null)
-	    return(null);
-	Area tiles = ctx.arrive(src);
+    /* The last reading of each hub, by area name: litres, container count, and its containers as text. */
+    private static final Map<String, Double> lastl = new HashMap<>();
+    private static final Map<String, Integer> lastn = new HashMap<>();
+    private static final Map<String, String> lastd = new HashMap<>();
+
+    /* Walks to hub and reads every barrel and cistern of milk there. */
+    public static List<Src> read(BotContext ctx, Areas.Area hub) {
+	Area tiles = ctx.arrive(hub);
 	List<Src> ret = new ArrayList<>();
 	for(Gob b : Barrels.inarea(ctx, tiles)) {
 	    ctx.check();
@@ -73,17 +74,49 @@ public class Milk {
 	    ctx.closewindow(w);
 	    ctx.sleep(300);
 	}
-	double total = total(ret);
 	List<String> d = new ArrayList<>();
 	for(Src s : ret)
 	    d.add(s.toString());
-	History.add(HIST, History.num(total), Integer.toString(ret.size()), src.name, String.join("; ", d));
-	ctx.log("Milk: %s holds %.0f l (%s)", src.name, total, d.isEmpty() ? "no milk" : String.join(", ", d));
+	ctx.log("Milk: %s holds %.0f l (%s)", hub.name, total(ret), d.isEmpty() ? "no milk" : String.join(", ", d));
+	record(ctx, hub, total(ret), ret.size(), String.join("; ", d));
+	return(ret);
+    }
+
+    /*
+     * Keeps the hub's reading and writes the total of all hubs to the history.
+     * The setpoint is checked only once every hub has a reading.
+     */
+    private static void record(BotContext ctx, Areas.Area hub, double l, int n, String d) {
+	List<Areas.Area> hubs = Needs.hubs(ctx);
+	double total = 0;
+	int count = 0;
+	boolean all = true;
+	List<String> names = new ArrayList<>(), det = new ArrayList<>();
+	synchronized(lastl) {
+	    lastl.put(hub.name, l);
+	    lastn.put(hub.name, n);
+	    lastd.put(hub.name, d);
+	    for(Areas.Area a : hubs) {
+		Double v = lastl.get(a.name);
+		if(v == null) {
+		    all = false;
+		    continue;
+		}
+		total += Math.max(0, v);
+		count += lastn.get(a.name);
+		names.add(a.name);
+		String ad = lastd.get(a.name);
+		if(!ad.isEmpty())
+		    det.add((hubs.size() > 1) ? (a.name + ": " + ad) : ad);
+	    }
+	}
+	History.add(HIST, History.num(total), Integer.toString(count), String.join(", ", names), String.join("; ", det));
+	if(!all)
+	    return;
 	boolean was = low;
 	low = (min > 0) && (total < min);
 	if(low && !was)
-	    Notify.alert("milklow", "Milk source %s holds %.0f l, below the %d l orders need: orders wait until it is topped up", src.name, total, min);
-	return(ret);
+	    Notify.alert("milklow", "The Drinking hubs hold %.0f l of milk, below the %d l orders need: orders wait until they are topped up", total, min);
     }
 
     /* The kind of milk a window names ("300 l of Cowsmilk" -> Cowsmilk), "" if none. */
@@ -104,28 +137,29 @@ public class Milk {
     }
 
     /*
-     * Order runs with a setpoint: reads the milk first. Null if the run may go
-     * on, else why not (milk below the setpoint, or nowhere to read it).
+     * Order runs with a setpoint: reads the milk in every Drinking hub first.
+     * Null if the run may go on, else why not (milk below the setpoint, or no hub).
      */
     public static String ordercheck(BotContext ctx) {
 	if(AutoRun.order.isEmpty() || (min <= 0))
 	    return(null);
+	List<Areas.Area> hubs = Needs.hubs(ctx);
+	if(hubs.isEmpty())
+	    return("no area has the Drinking hub role, so the milk can't be checked (orders need " + min + " l)");
 	ctx.note("Checking the milk before the order");
-	List<Src> s;
-	try {
-	    s = read(ctx);
-	} catch(RuntimeException e) {
-	    if(e instanceof BotContext.Stopped)
-		throw(e);
-	    Areas.Area src = Needs.milksource(ctx);
-	    return("couldn't get to the Milk source " + ((src == null) ? "" : src.name) + " to check the milk (" + e.getMessage()
-		   + "); record a route there with Record routes in the bot menu");
+	double t = 0;
+	for(Areas.Area hub : hubs) {
+	    try {
+		t += total(read(ctx, hub));
+	    } catch(RuntimeException e) {
+		if(e instanceof BotContext.Stopped)
+		    throw(e);
+		return("couldn't get to the Drinking hub " + hub.name + " to check the milk (" + e.getMessage()
+		       + "); record a route there with Record routes in the bot menu");
+	    }
 	}
-	if(s == null)
-	    return("no area has the Milk source role, so the milk can't be checked (orders need " + min + " l)");
-	double t = total(s);
 	if(t < min)
-	    return(String.format("milk is low: %.0f l, orders need %d l", t, min));
+	    return(String.format("milk is low: %.0f l in the Drinking hubs, orders need %d l", t, min));
 	return(null);
     }
 }

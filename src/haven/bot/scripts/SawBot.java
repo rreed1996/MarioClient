@@ -26,7 +26,7 @@ public class SawBot extends Bot {
 	String err = EquipSets.wear(ctx, SawBot::issaw, "saw");
 	if(err != null)
 	    throw(new IllegalStateException("Can't saw boards: " + err));
-	/* Order runs: enough milk in the Milk source first, or the order waits. */
+	/* Order runs: enough milk in the Drinking hubs first, or the order waits. */
 	String mc = Milk.ordercheck(ctx);
 	if(mc != null) {
 	    AutoRun.setmade(0);

@@ -12,7 +12,7 @@ import java.util.*;
  * Bots find areas by role or item, not by name. Stored as grid ID + offset.
  */
 public class Areas {
-    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery");
+    public static final List<String> KNOWNSPECS = Arrays.asList("crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery");
 
     /*
      * Put/take entries are an item name pattern (or resource path), and
@@ -199,6 +199,8 @@ public class Areas {
     public static final String LOWTRAFFIC = "lowtraffic";
     /* Herd bot roles, and the Milk source role (its detail: the milk kind, none = any kind). */
     public static final String SHEEPPEN = "sheeppen", GOATPEN = "goatpen", CATTLEPEN = "cattlepen", PIGPEN = "pigpen", HORSEPEN = "horsepen", MILKBARREL = "milkbarrel", BUTCHER = "butcher", MILK = "milk";
+    /* Where bots refill their drinking vessels, and where the order milk check reads. */
+    public static final String DRINKHUB = "drinkhub";
     public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";
     public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES);
 
