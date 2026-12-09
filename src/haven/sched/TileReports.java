@@ -45,7 +45,7 @@ public class TileReports {
 
     /* Rolls */
 
-    /* Per crop, per interval: {tiles, higher, lower}. */
+    /* Per crop, per interval: {tiles, higher, lower, same}. */
     static Map<String, TreeMap<Integer, int[]>> rolldata(Predicate<String> crops, long from, long to) {
 	Map<String, TreeMap<Integer, int[]>> by = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 	for(TileLog.Rec r : TileLog.read()) {
@@ -57,10 +57,11 @@ public class TileReports {
 		continue;
 	    /* By hand sorts last. */
 	    int iv = interval(r);
-	    int[] c = by.computeIfAbsent(r.get("crop"), k -> new TreeMap<>()).computeIfAbsent((iv < 0) ? Integer.MAX_VALUE : iv, k -> new int[3]);
+	    int[] c = by.computeIfAbsent(r.get("crop"), k -> new TreeMap<>()).computeIfAbsent((iv < 0) ? Integer.MAX_VALUE : iv, k -> new int[4]);
 	    c[0]++;
 	    if(res.equals("higher")) c[1]++;
 	    if(res.equals("lower")) c[2]++;
+	    if(res.equals("same")) c[3]++;
 	}
 	return(by);
     }
@@ -88,14 +89,14 @@ public class TileReports {
 	    for(int[] v : by.get(c).values()) all += v[0];
 	Reports.header(g, title, ((sub == null) ? "" : (sub + "  ·  ")) + span + "  ·  " + all + " harvested tile(s) against the seed that planted them", null, null, x, y, w);
 	y += 80;
-	Color[] cols = {Reports.BLUE, Reports.GOOD, Reports.BAD};
+	Color[] cols = {Reports.BLUE, Reports.GOOD, Reports.BAD, Reports.AMBER};
 	Reports.legend(g, Arrays.asList(new Reports.Key(Reports.BAR, cols[0], "Different"), new Reports.Key(Reports.BAR, cols[1], "Higher"),
-					new Reports.Key(Reports.BAR, cols[2], "Lower")), x + 6, y + 14);
+					new Reports.Key(Reports.BAR, cols[2], "Lower"), new Reports.Key(Reports.BAR, cols[3], "Same")), x + 6, y + 14);
 	y += 30;
 	for(String crop : crops) {
 	    TreeMap<Integer, int[]> ivs = by.get(crop);
 	    int cy = CharCard.panel(g, crop, x, y, w, ph);
-	    /* Plot area: 0-100% up the side, a group of three bars per interval. */
+	    /* Plot area: 0-100% up the side, a group of four bars per interval. */
 	    int px = x + 50, pw = w - 70, top = cy + 22, bot = y + ph - 44;
 	    g.setFont(TINY);
 	    for(int p = 0; p <= 100; p += 25) {
@@ -106,13 +107,13 @@ public class TileReports {
 		String l = p + "%";
 		g.drawString(l, px - 8 - g.getFontMetrics().stringWidth(l), ly + 4);
 	    }
-	    int gw = pw / Math.max(ivs.size(), 1), bw = Math.min(34, (gw - 30) / 3);
+	    int gw = pw / Math.max(ivs.size(), 1), bw = Math.min(34, (gw - 30) / 4);
 	    int i = 0;
 	    for(Map.Entry<Integer, int[]> e : ivs.entrySet()) {
 		int[] v = e.getValue();
-		int[] num = {v[1] + v[2], v[1], v[2]};
-		int gx = px + i * gw + (gw - 3 * bw - 8) / 2;
-		for(int b = 0; b < 3; b++) {
+		int[] num = {v[1] + v[2], v[1], v[2], v[3]};
+		int gx = px + i * gw + (gw - 4 * bw - 12) / 2;
+		for(int b = 0; b < 4; b++) {
 		    int bh = (v[0] == 0) ? 0 : (int)Math.round((bot - top) * (double)num[b] / v[0]);
 		    int bx = gx + b * (bw + 4);
 		    g.setColor(cols[b]);
@@ -124,7 +125,7 @@ public class TileReports {
 		}
 		int key = e.getKey();
 		String name = intervalname((key == Integer.MAX_VALUE) ? -1 : key);
-		String n = v[0] + " tile" + ((v[0] == 1) ? "" : "s") + ", " + v[1] + " up, " + v[2] + " down";
+		String n = v[0] + " tile" + ((v[0] == 1) ? "" : "s") + ", " + v[1] + " up, " + v[2] + " down, " + v[3] + " same";
 		int cx = px + i * gw + gw / 2;
 		g.setFont(MED);
 		g.setColor(SteelLaf.TEXT);
