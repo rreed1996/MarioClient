@@ -317,13 +317,25 @@ public class Farming {
 	    if(ctx.holding()) {
 		ctx.dropheld();
 		ctx.waitfor(() -> !ctx.holding(), 3000);
-		ctx.note("No room for %s: dropped it again, storing first", Inv.shortname(BotContext.resname(g)));
 		n += got;
 		for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
-		    if(e.getValue() > before.getOrDefault(e.getKey(), 0))
+		    if(e.getValue() > before.getOrDefault(e.getKey(), 0)) {
 			names.add(e.getKey());
+			picked.add(e.getKey());
+		    }
 		}
 		int free = ctx.freeslots(ctx.maininv());
+		/* Open what did fit first: its extras are dropped, which may make the room. */
+		if(open && (crop.proc != null)) {
+		    Set<String> out = process(ctx, crop, picked, noproc);
+		    names.addAll(out);
+		    dropextras(ctx, notseeds(out));
+		    if(ctx.freeslots(ctx.maininv()) > free) {
+			ctx.note("No room for %s: dropped it again, opened what was picked up", Inv.shortname(BotContext.resname(g)));
+			continue;
+		    }
+		}
+		ctx.note("No room for %s: dropped it again, storing first", Inv.shortname(BotContext.resname(g)));
 		/* Every storage trip takes the seeds too, so there is room
 		 * for the big items (pumpkins, melons); replanting fetches seeds
 		 * back from storage as needed. */
