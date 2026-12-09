@@ -84,6 +84,17 @@ public class SchedData {
 	    return(b.toString());
 	}
 
+	/* "74 min · 12.4 l milk · 9 logs", for the order-done post. */
+	public String costshort() {
+	    List<String> l = new ArrayList<>();
+	    l.add(Math.round(spent / 60000.0) + " min");
+	    if(used.getOrDefault("milk", 0.0) > 0)
+		l.add(String.format(Locale.ROOT, "%.1f", used.get("milk")) + " l milk");
+	    for(Map.Entry<String, Double> e : used.entrySet())
+		if(!e.getKey().equals("milk")) l.add(Math.round(e.getValue()) + " " + e.getKey());
+	    return(String.join(" · ", l));
+	}
+
 	/* "Total time spent collecting was 74 minutes | Total milk consumed was 12.4 liters | Total logs consumed was 9". */
 	public String costtext() {
 	    StringBuilder b = new StringBuilder();

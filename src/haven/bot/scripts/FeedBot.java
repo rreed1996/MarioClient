@@ -75,7 +75,7 @@ public class FeedBot extends Bot {
 	    throw(new IllegalStateException("No area has the Swill consumers or Compost role (Bots > Areas)"));
 	if(!unlinked.isEmpty()) {
 	    ctx.log("Feed: not fed, no Swill area chosen in their settings (Bots > Areas): %s", String.join(", ", unlinked));
-	    Notify.info("Feed: not fed, no Swill area chosen: %s", String.join(", ", unlinked));
+	    Notify.post("feed", "🐖 **Feeding: some not fed**", "⚠ No Swill area chosen for " + String.join(", ", unlinked));
 	}
 	if(cons.isEmpty())
 	    throw(new IllegalStateException("No Swill consumers or Compost area names a Swill area to take from (Bots > Areas)"));
@@ -204,7 +204,11 @@ public class FeedBot extends Bot {
 					   (fedbins > 0) ? String.format(", %d compost bin(s)", fedbins) : "",
 					   (wateredcoops > 0) ? String.format("; %d coop(s) watered", wateredcoops) : "");
 		String used = (firstread == null) ? ("no swill needed (" + done + ")") : String.format("%.0f l of swill used (%s)", Math.max(0, start - end), done);
-		Notify.info("Feed: %s from %s; cisterns now %.0f l (%s)", used, sa.name, end, String.join(", ", each));
+		ctx.log("Feed: %s from %s; cisterns now %.0f l (%s)", used, sa.name, end, String.join(", ", each));
+		Notify.post("feed", (firstread == null) ? "🐖 **Feeding done: no swill needed**"
+			    : String.format("🐖 **Feeding done: %.0f l swill used**", Math.max(0, start - end)),
+			    Notify.counts(fedtroughs, "troughs filled", fedcoops, "coops filled", fedbins, "compost bins filled", wateredcoops, "coops watered"),
+			    String.format("%s cisterns: %.0f l", sa.name, end));
 		/* For the swill report (Scheduler). */
 		History.add(History.CISTERN, "feed", History.num(end), Integer.toString(now.size()), History.num(now.size() * GameFacts.d("num.cistern.litres")),
 			    (firstread == null) ? "0" : History.num(Math.max(0, start - end)));

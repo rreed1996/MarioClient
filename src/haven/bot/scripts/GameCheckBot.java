@@ -576,7 +576,7 @@ public class GameCheckBot extends Bot {
 	String sum = String.format("Game check: %d OK, %d changed%s, %d not checked (report in gamecheck.txt)",
 				   ok, bad, (fixed > 0) ? String.format(", %d fixed", fixed) : "", skip);
 	ctx.log("%s", sum);
-	Notify.info("%s", sum);
+	Notify.post("tests", Notify.titled("🧪", sum));
 	if(!probs.isEmpty()) {
 	    Notify.alert("gamecheck", "Game check found %d game fact(s) changed: %s", probs.size(), String.join("; ", probs));
 	    if(bad > 0)

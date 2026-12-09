@@ -163,7 +163,10 @@ public class SawBot extends Bot {
 	String logs = (logsleft == null) ? "" : ("; logs left in " + la.name + ": " + logsleft);
 	String tail = (why != null) ? ("; stopped: " + why) : windowend ? "; stopped for the end of the order window" : "";
 	ctx.log("%s%s", line, tail + logs);
-	Notify.info("%s%s", line, tail + logs);
+	Notify.post("boards", String.format("🪵 **Boards: %d of %d sawn and stored**", made, want),
+		    (l.isEmpty() ? "None" : String.join(", ", l)) + ((qlo <= qhi) ? (" · q" + Notify.range(qlo, qhi)) : ""),
+		    (logsleft == null) ? "" : ("Logs left in " + la.name + ": " + logsleft),
+		    (why != null) ? ("⚠ Stopped: " + why) : windowend ? "Stopped for the end of the order window" : "");
 	if((made < want) && (why != null))
 	    throw(new IllegalStateException("Sawed " + made + " of " + want + " boards: " + why));
     }

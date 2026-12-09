@@ -16,26 +16,50 @@ public class ManageBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	/* A summary of what went to swill and the dump, also when the run stops early. */
 	Tally.start();
+	notes.clear();
+	movedout = -1;
 	try {
 	    run0(ctx, args);
 	} finally {
 	    List<String> sum = Tally.stop();
 	    List<String> post = new ArrayList<>();
-	    post.add("Manage inventory:");
+	    post.add((movedout >= 0) ? String.format("📦 **Manage inventory: %d item%s moved out**", movedout, (movedout == 1) ? "" : "s")
+		     : "📦 **Manage inventory**");
 	    /* The season, its day out of its length, and the game time. */
 	    String cal = TileLog.calendar(ctx);
 	    if(!cal.isEmpty()) {
 		ctx.log("%s", cal);
 		post.add("📅 " + cal);
 	    }
+	    /* "Swill:" then "  30 carrots with a quality spread of 10-14": "**Swill:** 30 carrots (q10–14), ...". */
+	    String dest = null;
+	    List<String> items = new ArrayList<>();
 	    for(String ln : sum) {
 		ctx.log("%s", ln);
-		post.add(ln.startsWith("  ") ? ("- " + ln.trim()) : ("**" + ln + "**"));
+		if(ln.startsWith("  ")) {
+		    java.util.regex.Matcher m = TALLY.matcher(ln.trim());
+		    items.add(m.matches() ? (m.group(1) + (m.group(2).equals("unknown") ? "" : (" (q" + m.group(2).replace("-", "–") + ")"))) : ln.trim());
+		} else {
+		    if(dest != null)
+			post.add("**" + dest + "** " + String.join(", ", items));
+		    dest = ln;
+		    items.clear();
+		}
 	    }
-	    if(post.size() > 1)
-		Notify.infoblock(post);
+	    if(dest != null)
+		post.add("**" + dest + "** " + String.join(", ", items));
+	    post.addAll(notes);
+	    if((post.size() > 1) || (movedout > 0))
+		Notify.post("manage", post);
+	    notes.clear();
+	    movedout = -1;
 	}
     }
+
+    private static final java.util.regex.Pattern TALLY = java.util.regex.Pattern.compile("(.+) with a quality spread of (.+)");
+    /* This run's lines for the #information post (pile counts, cisterns) and the items moved out (-1: not finished). */
+    static final List<String> notes = new ArrayList<>();
+    private static int movedout = -1;
 
     private void run0(BotContext ctx, Map<String, String> args) throws Exception {
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
@@ -140,8 +164,9 @@ public class ManageBot extends Bot {
 	    boolean swillarea = false;
 	    for(Areas.Area a : ctx.areas.all())
 		swillarea |= a.has("swill", null);
+	    movedout = moved + trimmed + qchest;
 	    if(swillarea)
-		Surplus.swillinfo(ctx, "Manage inventory: " + (moved + trimmed + qchest) + " item(s) moved out");
+		notes.add(Surplus.swillinfo(ctx));
 	}
     }
 
@@ -212,7 +237,7 @@ public class ManageBot extends Bot {
 	PileRoom.Count cnt = PileRoom.count(ctx, tiles, pat, "InvMan");
 	String tx = cnt.text(PileRoom.word(pat));
 	ctx.log("InvMan: %s has %s, most %d piles%s", s.name, tx, most, (keep > 0) ? (", keeps " + keep) : "");
-	Notify.info("Manage inventory: %s holds %s", s.name, tx);
+	notes.add(s.name + ": " + cnt.posttext(PileRoom.word(pat)));
 	List<Pile> ps = new ArrayList<>(cnt.piles);
 	/* Never below keep, going by the least the area may hold. */
 	long total = cnt.least;

@@ -167,11 +167,11 @@ Storage upkeep. `swill` is an alias.
 Stockpile areas are counted without opening every pile, so packed areas work too:
 
 - Once the pile's looks are learned (by storing, or the calibrate bot), piles are judged as full, empty (one item) or partly full by how they look. Only partly full piles on the edge are opened, plus one full one the first time, to learn how much a pile holds.
-- The log and #information show the range the area holds, for example "Boards holds 120-140 boards in 12 pile(s)". While the looks or the pile size are still unknown, only the number of piles is given.
+- The log and #information show the range the area holds, for example "Boards: 120–140 boards in 12 piles (11 full)" (one line in the run's Manage inventory post). While the looks or the pile size are still unknown, only the number of piles is given.
 - Piles it can't reach are listed as not reached, never counted as empty.
 - With a keep amount, nothing is cleared while only the number of piles is known.
 
-At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information, headed by the season, its day out of its length and the game time ("📅 Summer, day 12 of 105, 14:35 game time"; posted on every run, also when nothing moved). Season lengths are the game fact `cal.seasondays` (30,105,30,15).
+At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information as one post per run (with the pile counts and the cisterns' total), headed by the items moved out and the season, its day out of its length and the game time ("📅 Summer, day 12 of 105, 14:35 game time"; posted on every run, also when nothing moved). Season lengths are the game fact `cal.seasondays` (30,105,30,15).
 
 ### tidy
 
@@ -195,7 +195,7 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 - Boards of different woods share a pile: when every board carried is to be stored, one Shift click puts them all in.
 - A log is sawn until it is gone; only then does it move to the nearest next log.
 - In an order run it never saws more than the board storage takes: per Storage area listing boards, the free space in its piles plus new piles up to its most stockpiles and only as many as fit on its free ground, and no more than its Limit (whichever is less), one less for lag. The piles are read at the start and after each storing; when full it stops ("the board storage is full") and the order waits for the next window. Areas without either setting don't cap it.
-- Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("logs left in LogArea: 6 (4 pine, 2 larch)").
+- Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("Logs left in LogArea: 6 (4 pine, 2 larch)").
 - Order runs report what they have stored after each storing trip: the Orders tab and `!orders` show "35 (+14 this run)" while it runs.
 
 ### trees
@@ -265,8 +265,8 @@ Jobs, in the order `do=all` runs them:
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
 - cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before and during each step it keeps a free 2x2 space: with none left it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
 - Reaching an animal: whenever the character stands still with a clear path to the animal (a rectangle as wide as the character from its middle to the animal's, with no other hitbox in it), the bot right-clicks and picks the option (the game walks the rest). Otherwise it walks toward a free spot inside the pen, up to 1 tile from the animal's edge, checking the path all the way: the moment it is clear, a left-click at the character's feet stops the walk and the animal is right-clicked. If something steps in the way after all, it tries again. Still blocked at the spot means another spot. Standing still for half a second without the step starting means another spot too. Carcasses being butchered and the milk cistern are reached the same way, also with up to 2 minutes each: a carcass that can't be reached is left for the next run, and a cistern is only taken as full when the character stood at it and the milk stayed in the barrel.
-- A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
-- Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay. If storing finds no room at all (the Overflow is full), from then on the animal products are dropped at the character's feet instead, while shearing, while butchering and at the end of the run, with one note to #information, so the herd is still looked after; the next run stores again.
+- A sheep that can't be reached for 2 minutes is skipped for the run; the run's problems go to #information as one post after the herd summary (kind `herdwarn`).
+- Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay. If storing finds no room at all (the Overflow is full), from then on the animal products are dropped at the character's feet instead, while shearing, while butchering and at the end of the run, with a line in the run's problems post in #information, so the herd is still looked after; the next run stores again.
 
 Herd settings can leave out milking or shearing from `do=all`, and can send carcasses to the Butcher area.
 
@@ -369,6 +369,8 @@ Runs of different accounts can go on at the same time (Settings, default 2). The
 
 Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, rolls, growth, trees, swill, milk, items, runs, herd. Trees comes from the tree farm records (`!report trees plane 60`). Rolls and growth come from the quality tile records (CROPS.md, "Tile records"): `!report rolls flax 14`. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
 
+#information posts: each kind of post can be muted from Discord. `!mutes` lists the kinds (farm, ripe, charts, stone, boards, feed, manage, herd, herdwarn, trees, orders, tests) with 🔇 by the muted ones; `!mute KIND` stops that kind, `!unmute KIND` brings it back. The Scheduler keeps the list in postmute.txt, so it covers every character. Every post starts with an emoji and a bold title, then one short line per fact; zero counts are left out. Scheduled reports are not muted this way: pause them with `!pause N`.
+
 Buff alerts: when a buff appears on a character that it didn't have at the end of its last session, or that it lost and got back while playing (a realm buff such as a broken Thingpeace, a disease, a wound), #scheduler-notifications gets an alert with the buff's name, description and resource. Buffs that appear within 5 seconds of each other share one alert. A character's first login alerts every buff it has. A buff whose text changes is alerted too, with the old and new text, also when it changed between sessions (a realm buff such as A Fair Realm, whose text says what is going on in the realm). Numbers are ignored when comparing, so a percentage or timer ticking doesn't count. `!buffs` lists the buffs seen with their text and the muted ones. `!mutebuff NAME` stops alerts for one appearing (a name, a resource or part of one) but still alerts its text changes; `!mutebuff NAME all` silences both. `!unmutebuff NAME` turns them back on.
 
 The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
@@ -383,7 +385,7 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 
 Milk: at the start of every order run the character reads the milk in every Drinking hub (barrels and cisterns). With a milk amount set and no Drinking hub, the run ends at once. Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
 
-When an order is complete, #information gets its cost over all its runs: "Order #3 done: 500 Any stone. Total time spent collecting was 74 minutes | Total milk consumed was 12.4 liters" (boards add "| Total logs consumed was 9"). `!orders` shows the cost so far. Time is the runs' length; milk is what the character drank; logs are the logs sawn up (a part-sawn log counts once it is finished).
+When an order is complete, #information gets its cost over all its runs: "✅ Order #3 done: 500 Any stone", then "74 min · 12.4 l milk" (boards add "· 9 logs"; milk is left out when none was drunk). `!orders` shows the cost so far. Time is the runs' length; milk is what the character drank; logs are the logs sawn up (a part-sawn log counts once it is finished).
 
 Order runs never put anything in Overflow: what its own area can't take stays carried and the run stops, leaving the rest of the order open (also `deposit overflow=no`).
 
@@ -420,6 +422,7 @@ Under `~/.haven-bot/`:
 - `treelog.txt`: every tree the tree farm planted, with when and its quality
 - `treehistory.txt`: the records of trees the tree farm planted and later felled, for `!report trees`
 - `buffs.txt`: every buff seen per character with when it was last there and its text, for buff alerts
+- `postmute.txt`: kinds of #information post not posted (`!mute`)
 - `buffmute.txt`: buffs not alerted (`!mutebuff`; `text:NAME` lines silence text changes)
 - `botlog.txt`: bot log
 

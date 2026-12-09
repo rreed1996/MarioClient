@@ -142,7 +142,9 @@ public class StoneBot extends Bot {
 	String line = String.format("Stone: dug and stored %d of %d (%s%s)", made, want, l.isEmpty() ? "none" : String.join(", ", l), qs);
 	String tail = (why != null) ? ("; stopped: " + why) : windowend ? "; stopped for the end of the order window" : "";
 	ctx.log("%s%s", line, tail);
-	Notify.info("%s%s", line, tail);
+	Notify.post("stone", String.format("🪨 **Stone: %d of %d dug and stored**", made, want),
+		    (l.isEmpty() ? "None" : String.join(", ", l)) + ((qlo <= qhi) ? (" · q" + Notify.range(qlo, qhi)) : ""),
+		    (why != null) ? ("⚠ Stopped: " + why) : windowend ? "Stopped for the end of the order window" : "");
 	if((made < want) && (why != null))
 	    throw(new IllegalStateException("Dug " + made + " of " + want + " stone: " + why));
     }

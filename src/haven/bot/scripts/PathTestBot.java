@@ -66,7 +66,7 @@ public class PathTestBot extends Bot {
 					 (p.failed > 0) ? (", " + p.failed + " failed") : "",
 					 (p.fallbacks > 0) ? (", " + p.fallbacks + " fell back to the old approach") : "");
 		ctx.log("%s", s);
-		Notify.info("%s", s);
+		Notify.post("tests", Notify.titled("🧪", s));
 	    }
 	}
     }

@@ -8,8 +8,8 @@ import java.util.function.*;
 /* What areas hold beyond what they should: counting it, taking it out lowest quality first, sending it on. Quality chests. */
 public class Surplus {
 
-    /* Total swill in every Swill area's cisterns, for the Information channel: read from every cistern. */
-    public static void swillinfo(BotContext ctx, String what) {
+    /* Total swill in every Swill area's cisterns, a line for the Manage inventory post: read from every cistern. */
+    public static String swillinfo(BotContext ctx) {
 	try {
 	    List<Swill.Cistern> cs = new ArrayList<>();
 	    for(Areas.Area a : ctx.areas.all()) {
@@ -22,13 +22,14 @@ public class Surplus {
 		sum += c.litres;
 		each.add(c.toString());
 	    }
-	    Notify.info("%s; cisterns %.0f l in %d (%s)", what, sum, cs.size(), String.join(", ", each));
+	    ctx.log("Cisterns %.0f l in %d (%s)", sum, cs.size(), String.join(", ", each));
 	    /* For the swill report (Scheduler). */
 	    History.add(History.CISTERN, "swill", History.num(sum), Integer.toString(cs.size()), History.num(cs.size() * GameFacts.d("num.cistern.litres")), "");
+	    return(String.format("Cisterns: %.0f l in %d", sum, cs.size()));
 	} catch(RuntimeException e) {
 	    if(e instanceof BotContext.Stopped)
 		throw(e);
-	    Notify.info("%s; cisterns not read (%s)", what, e.getMessage());
+	    return("⚠ Cisterns not read (" + e.getMessage() + ")");
 	}
     }
 

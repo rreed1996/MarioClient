@@ -49,6 +49,113 @@ public class Notify {
 	append(INFO, String.join(NL, lines));
     }
 
+    /*
+     * Kinds of #information post. Each is written to info.txt as
+     * "@kind:KIND text"; the Scheduler drops the kinds named in
+     * postmute.txt (!mute KIND / !unmute KIND / !mutes) and posts the rest
+     * without the tag.
+     */
+    public static final String[][] KINDS = {
+	{"farm", "Bulk farm done"},
+	{"ripe", "Field not ripe yet"},
+	{"charts", "Quality harvest charts"},
+	{"stone", "Stone dug"},
+	{"boards", "Boards sawn"},
+	{"feed", "Feeding"},
+	{"manage", "Manage inventory"},
+	{"herd", "Herd run"},
+	{"herdwarn", "Herd problems (storage full, animal or carcass skipped)"},
+	{"trees", "Tree farm run and survey"},
+	{"orders", "Order done"},
+	{"tests", "Tests and setup tools (game check, self test, footprint, pathing, storage)"},
+    };
+    public static final String KIND = "@kind:", MUTE = "postmute.txt";
+
+    /* One #information post of a kind: a title line and the lines under it (empty ones left out). */
+    public static void post(String kind, List<String> lines) {
+	List<String> l = new ArrayList<>();
+	for(String s : lines) {
+	    if((s != null) && !s.isEmpty())
+		l.add(s);
+	}
+	if(!l.isEmpty())
+	    append(INFO, KIND + kind + " " + String.join(NL, l));
+    }
+
+    public static void post(String kind, String... lines) {
+	post(kind, Arrays.asList(lines));
+    }
+
+    /* Splits "@kind:KIND text" into {KIND, text}; an untagged line is {"", line}. */
+    public static String[] kindof(String ln) {
+	if(!ln.startsWith(KIND))
+	    return(new String[] {"", ln});
+	int sp = ln.indexOf(' ');
+	if(sp < 0)
+	    return(new String[] {ln.substring(KIND.length()), ""});
+	return(new String[] {ln.substring(KIND.length(), sp), ln.substring(sp + 1)});
+    }
+
+    public static boolean iskind(String k) {
+	for(String[] r : KINDS) {
+	    if(r[0].equals(k))
+		return(true);
+	}
+	return(false);
+    }
+
+    public static Set<String> mutes() {
+	Set<String> ret = new LinkedHashSet<>();
+	try {
+	    Path f = Store.dir().resolve(MUTE);
+	    if(Files.exists(f)) {
+		for(String l : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+		    l = l.trim().toLowerCase();
+		    if(!l.isEmpty() && !l.startsWith("#"))
+			ret.add(l);
+		}
+	    }
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
+    public static void setmutes(Collection<String> m) throws java.io.IOException {
+	StringBuilder buf = new StringBuilder("# #information post kinds not posted, one per line. Set with !mute / !unmute.\n");
+	for(String s : m)
+	    buf.append(s).append('\n');
+	Files.createDirectories(Store.dir());
+	Files.write(Store.dir().resolve(MUTE), buf.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static boolean muted(String kind) {
+	return(!kind.isEmpty() && mutes().contains(kind.toLowerCase()));
+    }
+
+    /* "Title: the rest" as a post: emoji and bold title, the rest on line 2. */
+    public static List<String> titled(String emoji, String s) {
+	int c = s.indexOf(": ");
+	if(c < 0)
+	    return(Arrays.asList(emoji + " " + s));
+	return(Arrays.asList(emoji + " **" + s.substring(0, c) + "**", s.substring(c + 2)));
+    }
+
+    /* "q20.0-q27.5" style ranges for posts: "20.0–27.5". */
+    public static String range(double lo, double hi) {
+	return(String.format(Locale.ROOT, "%.1f–%.1f", lo, hi));
+    }
+
+    /* "3 milked · 1 culled": the non-zero counts, or "" when all are zero. Pairs of (count, words). */
+    public static String counts(Object... pairs) {
+	List<String> l = new ArrayList<>();
+	for(int i = 0; i + 1 < pairs.length; i += 2) {
+	    int n = ((Number)pairs[i]).intValue();
+	    if(n != 0)
+		l.add(n + " " + pairs[i + 1]);
+	}
+	return(String.join(" · ", l));
+    }
+
     /* An info.txt line asking the Scheduler to post a crop's quality and rolls charts: prefix crop|field. */
     public static final String CHARTS = "@harvestcharts ";
 

@@ -173,9 +173,10 @@ public class DiscordHub {
 	return(b.toString().equals("**Orders**\n") ? "No orders. `!order 50 any board` places one." : b.toString());
     }
 
-    /* A finished order's cost, in #information. */
-    public void orderinfo(String text) {
-	post("info", "📦 " + text);
+    /* A finished order and its cost, in #information (kind "orders", !mute orders). */
+    public void orderinfo(String title, String text) {
+	if(!Notify.muted("orders"))
+	    post("info", "✅ **" + title + "**" + (text.isEmpty() ? "" : ("\n" + text)));
     }
 
     /* Orders: said in the notifications. */
@@ -273,8 +274,11 @@ public class DiscordHub {
 	String[] p = spec.split("\\|", 2);
 	String crop = p[0].trim(), field = (p.length > 1) ? p[1].trim() : "";
 	try {
-	    for(Reports.Made m : Reports.harvestcharts(crop, field))
-		postfile("info", "", m.png);
+	    String cap = "📈 **" + crop + (field.isEmpty() ? "" : (": " + field)) + "** harvest charts";
+	    for(Reports.Made m : Reports.harvestcharts(crop, field)) {
+		postfile("info", cap, m.png);
+		cap = "";
+	    }
 	} catch(RuntimeException e) {
 	    post("notify", String.format("⚠ Quality charts for %s (%s) not posted: %s", crop, field, e.getMessage()));
 	}
@@ -754,10 +758,15 @@ public class DiscordHub {
 		for(String l : newlines(Notify.ALERTS))
 		    post("notify", "⚠ " + l);
 		for(String l : newlines(Notify.INFO)) {
-		    if(l.startsWith(Notify.CHARTS))
-			harvestcharts(l.substring(Notify.CHARTS.length()));
-		    else
-			post("info", l.replace(Notify.NL, "\n"));
+		    if(l.startsWith(Notify.CHARTS)) {
+			if(!Notify.muted("charts"))
+			    harvestcharts(l.substring(Notify.CHARTS.length()));
+		    } else {
+			/* "@kind:KIND text": not posted while that kind is muted (!mute). */
+			String[] k = Notify.kindof(l);
+			if(!Notify.muted(k[0]) && !k[1].isEmpty())
+			    post("info", k[1].replace(Notify.NL, "\n"));
+		    }
 		}
 		String at = set("daily");
 		if(at.matches("\\d{1,2}:\\d{2}")) {
@@ -937,6 +946,9 @@ public class DiscordHub {
 	{"buffs", "!buffs", "Buffs seen on your characters with their text, and which are muted. #scheduler-notifications is alerted when a buff appears (at login or while playing) that wasn't there before, and when a buff's text changes (numbers ignored, so a percentage ticking doesn't count), e.g. a broken Thingpeace."},
 	{"mutebuff", "!mutebuff NAME [all]", "Stops alerts for a buff appearing (its name or resource, or part of it, as in `!buffs`); its text changes are still alerted. Add `all` to silence those too. `!unmutebuff NAME` turns both back on."},
 	{"unmutebuff", "!unmutebuff NAME", "Alerts a muted buff again when it appears and when its text changes."},
+	{"mute", "!mute KIND", "Stops one kind of #information post, e.g. `!mute ripe`. `!mutes` lists the kinds; `!unmute KIND` turns it back on."},
+	{"unmute", "!unmute KIND", "Posts a muted kind of #information post again."},
+	{"mutes", "!mutes", "The kinds of #information post, with 🔇 by the muted ones (`!mute KIND`, `!unmute KIND`)."},
 	{"facts", "!facts [WORD|all]", "The last game check's changes and the game facts changed from their defaults; with a word, the facts (names, window titles, buttons, menu options, state numbers the bots rely on) whose key, value or note has it; `all` lists every one."},
 	{"fact", "!fact KEY VALUE", "Changes a game fact after a game update, e.g. `!fact win.cistern Water Cistern` or `!fact crop.wheat.stage 4` (the game check suggests these); `!fact KEY default` puts it back. Games use it from their next start."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
@@ -1509,6 +1521,35 @@ public class DiscordHub {
 			return(name + " isn't muted (`!buffs` lists the muted ones).");
 		    BuffWatch.setmutes(m);
 		    return("🔔 Unmuted **" + name + "**: it is alerted again when it appears.");
+		}
+	    } catch(java.io.IOException e) {
+		throw(new RuntimeException("Couldn't save the mute list: " + e.getMessage()));
+	    }
+	}
+	case "mutes": {
+	    Set<String> m = Notify.mutes();
+	    StringBuilder sb = new StringBuilder("**#information posts** (🔇 muted; `!mute KIND`, `!unmute KIND`)\n");
+	    for(String[] k : Notify.KINDS)
+		sb.append(m.contains(k[0]) ? "🔇 `" : "🔔 `").append(k[0]).append("` ").append(k[1]).append('\n');
+	    return(sb.toString());
+	}
+	case "mute": case "unmute": {
+	    String k = rest.trim().replaceAll("^`|`$", "").trim().toLowerCase();
+	    if(k.isEmpty() || !Notify.iskind(k))
+		return((k.isEmpty() ? "" : ("No post kind \"" + k + "\". ")) + "Use: `!" + cmd + " KIND`, one of: " +
+		       String.join(", ", Arrays.stream(Notify.KINDS).map(r -> r[0]).toArray(String[]::new)) + " (`!mutes` lists them).");
+	    Set<String> m = Notify.mutes();
+	    try {
+		if(cmd.equals("mute")) {
+		    if(!m.add(k))
+			return("🔇 `" + k + "` posts are already muted.");
+		    Notify.setmutes(m);
+		    return("🔇 Muted `" + k + "` posts in #information. `!unmute " + k + "` brings them back.");
+		} else {
+		    if(!m.remove(k))
+			return("`" + k + "` posts aren't muted.");
+		    Notify.setmutes(m);
+		    return("🔔 `" + k + "` posts are back on in #information.");
 		}
 	    } catch(java.io.IOException e) {
 		throw(new RuntimeException("Couldn't save the mute list: " + e.getMessage()));

@@ -411,7 +411,7 @@ public class FarmBot extends Bot {
 	    if((h == null) && (nm != null) && hq.containsKey(nm) && (hq.get(nm)[0] > 0))
 		h = hq.get(nm);
 	}
-	Notify.info("%s", summary(crop.title, h, harvested, pq, planted));
+	Notify.post("farm", post(crop.title, area.name, h, harvested, pq, planted));
 	/* Harvest and replant quality totals for the report. */
 	boolean hh = (h != null) && (h[0] > 0), ph = (pq != null) && (pq[0] > 0);
 	History.add(History.BULK, crop.title, area.name,
@@ -456,18 +456,18 @@ public class FarmBot extends Bot {
 	} catch(NumberFormatException e) {
 	    since = now;
 	}
-	String head = String.format("%s: %d%% ripe (%d of %d)", label, pct, ripen, total);
+	String head = String.format("🌱 **%s: %d%% ripe** (%d/%d)", label, pct, ripen, total);
 	if(mins == 0) {
-	    Notify.info("%s; not harvested (whole field not ripe)", head);
+	    Notify.post("ripe", head, "Not harvested: the whole field isn't ripe");
 	    return;
 	}
 	if(now - since > RECHECKMAX) {
-	    Notify.info("%s; still not all ripe after 24 h of re-checks, so no more re-checks", head);
+	    Notify.post("ripe", head, "Still not all ripe after 24 h of re-checks, so no more re-checks");
 	    Notify.alert("recheck" + area.id, "%s has been partly ripe for over 24 hours (%d%%): check the field (a dead row? the right crop?)", label, pct);
 	    return;
 	}
 	if(Notify.RUN.isEmpty()) {
-	    Notify.info("%s; not harvested (started by hand, so no re-check is scheduled)", head);
+	    Notify.post("ripe", head, "Not harvested (started by hand, so no re-check is scheduled)");
 	    return;
 	}
 	/* The same step again, its settings kept, carrying when this began. */
@@ -483,10 +483,10 @@ public class FarmBot extends Bot {
 	    java.nio.file.Path f = Store.dir().resolve(RECHECKREQ);
 	    String ln = String.join("\t", Notify.RUN, Integer.toString(mins), Integer.toString(area.id), label.replace('\t', ' '), job.replace('\t', ' ')) + "\n";
 	    java.nio.file.Files.write(f, ln.getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-	    Notify.info("%s; checking again at %s", head, when);
+	    Notify.post("ripe", head, "Checking again at " + when);
 	} catch(java.io.IOException e) {
 	    ctx.log("Farm: couldn't ask for a re-check (%s)", e.getMessage());
-	    Notify.info("%s; not harvested", head);
+	    Notify.post("ripe", head, "Not harvested");
 	}
     }
 
@@ -759,19 +759,17 @@ public class FarmBot extends Bot {
 	}
     }
 
-    /*
-     * End-of-run line: harvest and replant quality as average (lowest /
-     * highest), and tile counts.
-     */
-    static String summary(String crop, double[] h, int harvested, double[] p, int planted) {
-	return(String.format("Bulk farming completed for %s. Quality of harvest was %s. Total tiles harvested was %d. Quality of replanted field was %s. Total tiles replanted was %d.",
-			     crop, qtext(h, "nothing harvested"), harvested, qtext(p, "nothing replanted"), planted));
+    /* The #information post: title, then harvest and replant tiles with quality as average (lowest–highest). */
+    static List<String> post(String crop, String field, double[] h, int harvested, double[] p, int planted) {
+	return(Arrays.asList("🌾 **" + crop + ": " + field + " done**",
+			     postline("Harvested", h, harvested, "nothing harvested"),
+			     postline("Replanted", p, planted, "nothing replanted")));
     }
 
-    private static String qtext(double[] s, String none) {
+    private static String postline(String verb, double[] s, int tiles, String none) {
 	if((s == null) || (s[0] <= 0))
-	    return("- (" + none + ")");
-	return(String.format(Locale.ROOT, "%.1f (%.1f / %.1f)", s[1] / s[0], s[2], s[3]));
+	    return((tiles > 0) ? String.format("%s %d tiles", verb, tiles) : (none.substring(0, 1).toUpperCase() + none.substring(1)));
+	return(String.format(Locale.ROOT, "%s %d tiles · q%.1f (%s)", verb, tiles, s[1] / s[0], Notify.range(s[2], s[3])));
     }
 
     /* "; seed-flax q24.1 (q20.0-q27.5, 140)" for each tallied item. */
