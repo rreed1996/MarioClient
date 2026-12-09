@@ -117,15 +117,10 @@ public class Felling {
     }
 
     /*
-     * Fells tree g, standing at from (null: wherever the game puts the character). The game takes
-     * an axe from the belt itself. Low stamina stops it; it is started again after drinking.
-     * True once the tree is gone.
-     */
-    /*
      * Waits until the character has stayed idle for 1.5 s or object id is gone. The walk up and the
      * action's hourglass can leave a short gap. Drinking is left to Needs, which steps aside on its own.
      */
-    private static void idle(BotContext ctx, long id) {
+    public static void idle(BotContext ctx, long id) {
 	long end = System.currentTimeMillis() + 5 * 60000, quiet = 0;
 	while((System.currentTimeMillis() < end) && (ctx.ui.sess.glob.oc.getgob(id) != null)) {
 	    long now = System.currentTimeMillis();
@@ -139,6 +134,11 @@ public class Felling {
 	}
     }
 
+    /*
+     * Fells tree g, standing at from (null: wherever the game puts the character). The game takes
+     * an axe from the belt itself. Low stamina stops it; it is started again after drinking.
+     * True once the tree is gone.
+     */
     public static boolean chop(BotContext ctx, Gob g, Coord2d from) {
 	long id = g.id;
 	if(from != null) {
@@ -208,6 +208,20 @@ public class Felling {
      * near of that kind). Stops when the inventory is full. Returns how many were picked up.
      */
     public static int pickblocks(BotContext ctx, haven.Area tiles, Predicate<String> ok) {
+	return(pickground(ctx, tiles, r -> (blockwood(r) != null) && ok.test(blockwood(r)), Coord.of(2, 1)));
+    }
+
+    /*
+     * Picks up the items lying in tiles whose ground name ok takes, with Shift+right-click (it takes
+     * the ones near of that kind). Stops when no item of size sz fits. Returns how many came in.
+     */
+    public static int pickground(BotContext ctx, haven.Area tiles, Predicate<String> ok, Coord sz) {
+	try(Timing.Span t = Timing.begin("picking up")) {
+	    return(pickground0(ctx, tiles, ok, sz));
+	}
+    }
+
+    private static int pickground0(BotContext ctx, haven.Area tiles, Predicate<String> ok, Coord sz) {
 	String ground = GameFacts.s("dir.grounditems");
 	int got = 0;
 	Set<Long> tried = new HashSet<>();
@@ -215,22 +229,21 @@ public class Felling {
 	    ctx.check();
 	    List<Gob> bs = ctx.gobs(BotContext.inarea(tiles).and(g -> {
 		    String r = BotContext.resname(g);
-		    String w = blockwood(r);
-		    return((r != null) && r.startsWith(ground) && (w != null) && ok.test(w) && !tried.contains(g.id));
+		    return((r != null) && r.startsWith(ground) && ok.test(r) && !tried.contains(g.id));
 		}));
 	    Gob b = ctx.nearest(bs);
 	    if(b == null)
 		break;
-	    if(ctx.fitcount(ctx.maininv(), Coord.of(2, 1)) == 0)
+	    if(ctx.fitcount(ctx.maininv(), sz) == 0)
 		break;
 	    tried.add(b.id);
-	    int before = Inv.units(ctx, w -> blockwood(BotContext.itemname(w)) != null);
+	    int before = Inv.units(ctx, w -> true);
 	    if(!ctx.approach(b, 1.0 * MCache.tilesz.x))
 		continue;
 	    ctx.clickgob(b, 3, UI.MOD_SHIFT);
-	    ctx.waitfor(() -> Inv.units(ctx, w -> blockwood(BotContext.itemname(w)) != null) > before, 3000);
-	    Taking.settle(ctx, n -> blockwood(n) != null);
-	    got += Inv.units(ctx, w -> blockwood(BotContext.itemname(w)) != null) - before;
+	    ctx.waitfor(() -> Inv.units(ctx, w -> true) > before, 3000);
+	    Taking.settle(ctx, n -> true);
+	    got += Math.max(0, Inv.units(ctx, w -> true) - before);
 	}
 	return(got);
     }
@@ -393,7 +406,10 @@ public class Felling {
 	return(before - Inv.units(ctx, is));
     }
 
-    /* Stores what a gathering gave: seeds into the Quality seeds areas that list them, the rest like deposit. Returns the names left over. */
+    /*
+     * Stores what a gathering gave: seeds into the Quality seeds areas that list them, the rest like
+     * deposit. Returns the names left over.
+     */
     public static List<String> store(BotContext ctx, Set<String> names, Set<String> plants) throws Exception {
 	List<String> left = new ArrayList<>();
 	Set<String> seeds = new TreeSet<>(), rest = new TreeSet<>();
@@ -420,5 +436,34 @@ public class Felling {
 		left.add(n);
 	}
 	return(left);
+    }
+
+    /*
+     * Stores the carried items named in names (store), then drops where the character stands what
+     * nothing took, Overflow included. With keepseeds, seeds are kept and make it return false.
+     * Notes say what was dropped or kept.
+     */
+    public static boolean putaway(BotContext ctx, Set<String> names, Set<String> plants, boolean keepseeds, List<String> notes) throws Exception {
+	names.removeIf(n -> Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) == 0);
+	if(names.isEmpty())
+	    return(true);
+	List<String> left = store(ctx, names, plants);
+	List<String> seeds = new ArrayList<>(), dropped = new ArrayList<>();
+	for(String n : left) {
+	    if(keepseeds && Trees.isseed(n, plants)) {
+		seeds.add(Inv.shortname(n));
+		continue;
+	    }
+	    int k = dropall(ctx, n);
+	    if(k > 0)
+		dropped.add(k + " " + Inv.shortname(n));
+	}
+	if(!dropped.isEmpty())
+	    notes.add("dropped " + String.join(", ", dropped) + ": no area or Overflow had room");
+	if(!seeds.isEmpty()) {
+	    notes.add("couldn't store the seeds " + String.join(", ", seeds) + " (give a Quality seeds area them in its Put list)");
+	    return(false);
+	}
+	return(true);
     }
 }

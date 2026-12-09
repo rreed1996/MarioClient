@@ -97,6 +97,7 @@ Add `continue` to a step to go on if it fails.
 | `tidy` | `area=NAME dry=yes` |
 | `boards` | `count=N wood=any/NAME logs=AREA` |
 | `stone` | `count=N stone=any/NAME area=AREA` |
+| `clear` | `area=AREA drop=no/yes` |
 | `trees` | `area=NAME do=all/harvest/plant/prepare/plan` |
 | `feed` | `threshold=LITRES water=yes/no` |
 | `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
@@ -244,6 +245,26 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 - A stone kind not known yet joins Any stone the first time it is dug.
 - Snow that digging gives is not stone: it is dropped where it was dug, and the bot digs on at the same tile.
 - Order runs: the same as boards (room left in the stone storage, no Overflow, progress after each storing, window end).
+
+### clear
+
+Empties a Clearing area (the nearest, or `area=`) of everything, without replanting, then deletes the area.
+
+- Give an area the Clearing role. In its gear window, set the side trees are felled from (N/E/S/W; north if not set).
+- The job makes its own fallen logs area on the falling side ("NAME - fallen logs", any wood).
+- When it stops, finished or not, it deletes the Clearing area and that fallen logs area.
+- Each round, in this order:
+  - Boulders: "Chip stone" until each is gone.
+  - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
+  - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
+  - Stumps standing alone.
+  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, or no measured footprint, a log is sawn into boards where it lies. Those boards are dropped.
+- There is no one-seed rule: every tree is felled.
+- What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
+- `drop=yes`: branches, bark and chipped stone are dropped at once without trying storage, and every log is sawn into boards on the spot.
+- Something it can't reach or remove is tried again next round. After 5 tries it is given up and named in the summary. Up to 12 rounds.
+- Items carried when the job starts are never stored or dropped.
+- Needs a pickaxe, an axe, a shovel and a saw on the belt.
 
 ### feed
 

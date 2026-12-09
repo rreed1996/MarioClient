@@ -171,7 +171,7 @@ public class SawBot extends Bot {
 	    throw(new IllegalStateException("Sawed " + made + " of " + want + " boards: " + why));
     }
 
-    static final Coord BOARD = Coord.of(1, 4);
+    static final Coord BOARD = Sawing.BOARD;
 
     /* Board names to test the areas' Put lists with: the ones seen, of the wood asked for. */
     static List<String> boardnames(String wood) {
@@ -206,31 +206,10 @@ public class SawBot extends Bot {
      * Returns how many boards arrived.
      */
     static int sawn(BotContext ctx, Gob log, Set<WItem> before, int trip) {
-	long start = System.currentTimeMillis(), last = start;
-	int n = 0;
-	while(System.currentTimeMillis() - start < 15 * 60000L) {
-	    ctx.check();
-	    int c = newboards(ctx, before);
-	    if(c != n) {
-		n = c;
-		last = System.currentTimeMillis();
-	    }
-	    if(n >= trip) {
-		ctx.stopaction();
-		break;
-	    }
-	    if(ctx.gobs(g -> g.id == log.id).isEmpty()) {
-		sawnup(log.id);
-		break;
-	    }
-	    /* Nothing for a while and not walking or working: done or refused. */
-	    if((System.currentTimeMillis() - last > 5000) && !ctx.busy())
-		break;
-	    ctx.sleep(200);
-	}
-	/* A board still on its way when the sawing stopped. */
-	ctx.sleep(1500);
-	return(newboards(ctx, before));
+	int n = Sawing.sawn(ctx, log, before, trip);
+	if(ctx.gobs(g -> g.id == log.id).isEmpty())
+	    sawnup(log.id);
+	return(n);
     }
 
     /* "6 (4 pine, 2 larch)": the logs of the wood asked for lying in the area, by wood. */
@@ -260,12 +239,7 @@ public class SawBot extends Bot {
     }
 
     static int newboards(BotContext ctx, Set<WItem> before) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(!before.contains(w) && isboard(BotContext.itemname(w)))
-		n++;
-	}
-	return(n);
+	return(Sawing.newboards(ctx, before));
     }
 
     /* Stores every carried board where boards go. */
@@ -341,19 +315,10 @@ public class SawBot extends Bot {
 	return(wood.isEmpty() || Trees.iskind(sh, wood));
     }
 
-    static boolean isboard(String nm) {
-	return((nm != null) && nm.contains(GameFacts.s("item.board")));
-    }
+    static boolean isboard(String nm) {return(Sawing.isboard(nm));}
 
-    static String boardwood(String nm) {
-	String b = GameFacts.s("item.board");
-	int i = nm.indexOf(b);
-	return((i < 0) ? Inv.shortname(nm) : nm.substring(i + b.length()));
-    }
+    static String boardwood(String nm) {return(Sawing.boardwood(nm));}
 
-    static boolean issaw(String res) {
-	String sh = Inv.shortname(res).toLowerCase();
-	return(sh.contains(GameFacts.s("item.saw")) && !sh.contains("sawdust"));
-    }
+    static boolean issaw(String res) {return(Sawing.issaw(res));}
 
 }

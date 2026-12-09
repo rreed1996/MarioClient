@@ -50,6 +50,7 @@ public class AreaWindow extends Window {
 	"Tree water: water for the pots (1 l each): barrels first, then a well",
 	"Herbalist tables: where filled pots sprout, 4 pots to a table",
 	"Log recovery: ground where felled trees land outside the Tree farm; logs and blocks of its wood (or any) are collected here too",
+	"Clearing: an area the clearing job empties of boulders, bushes, trees, stumps and logs, without replanting; set the side trees are felled from. The job deletes the area when it stops",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -393,7 +394,7 @@ public class AreaWindow extends Window {
 	    a.specs.add(spec(role, croptype(a)));
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) ||
-	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST))
+	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -537,6 +538,21 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Trees.FARM)) {
 		    y = head(p, pretty(r), y);
 		    y = treefarm(p, cw, y);
+		} else if(r.equals(Trees.CLEARING)) {
+		    y = head(p, pretty(r), y);
+		    String[] side = {Trees.clearing(a).from};
+		    p.add(new Label("Felled from:"), 0, y + UI.scale(3));
+		    Button sb = p.add(new Button(UI.scale(40), side[0].toUpperCase(), (Runnable)null), LX, y - UI.scale(2));
+		    sb.action(() -> {
+			    side[0] = Trees.SIDES.get((Trees.SIDES.indexOf(side[0]) + 1) % 4);
+			    sb.change(side[0].toUpperCase());
+			    List<String> nsp = Trees.withdetail(a.specs, Trees.CLEARING, side[0]);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    touch();
+			});
+		    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the clearing job makes there");
+		    y += UI.scale(30);
 		} else if(r.equals(Trees.COMPOST)) {
 		    y = head(p, pretty(r), y);
 		    p.add(new Label("Worms:"), 0, y + UI.scale(3));

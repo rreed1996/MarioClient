@@ -504,28 +504,7 @@ public class TreeBot extends Bot {
 
     /* Stores what is carried from the trees: seeds to the Quality seeds, the rest like deposit. False if something couldn't be stored. */
     private boolean storecarried(BotContext ctx, Set<String> names, Set<String> plants, List<String> notes) throws Exception {
-	names.removeIf(n -> Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) == 0);
-	if(names.isEmpty())
-	    return(true);
-	List<String> left = Felling.store(ctx, names, plants);
-	/* Seeds are never dropped. What else nothing takes, Overflow included, is dropped where the character stands. */
-	List<String> seeds = new ArrayList<>(), dropped = new ArrayList<>();
-	for(String n : left) {
-	    if(Trees.isseed(n, plants)) {
-		seeds.add(Inv.shortname(n));
-		continue;
-	    }
-	    int k = Felling.dropall(ctx, n);
-	    if(k > 0)
-		dropped.add(k + " " + Inv.shortname(n));
-	}
-	if(!dropped.isEmpty())
-	    notes.add("dropped " + String.join(", ", dropped) + ": no area or Overflow had room");
-	if(!seeds.isEmpty()) {
-	    notes.add("couldn't store the seeds " + String.join(", ", seeds) + " (give a Quality seeds area them in its Put list)");
-	    return(false);
-	}
-	return(true);
+	return(Felling.putaway(ctx, names, plants, true, notes));
     }
 
     /*

@@ -9,7 +9,7 @@ import java.util.*;
  */
 public class Trees {
     public static final String FARM = "treefarm", POTS = "treepots", SOIL = "treesoil", WATER = "treewater",
-	TABLES = "htable", RECOVERY = "logrecovery", LOGS = "logs", COMPOST = "compost";
+	TABLES = "htable", RECOVERY = "logrecovery", LOGS = "logs", COMPOST = "compost", CLEARING = "clearing";
     /* The roles whose detail is a wood ("" = any). */
     public static final List<String> WOODROLES = Arrays.asList(RECOVERY, LOGS);
 
@@ -46,6 +46,20 @@ public class Trees {
 	    String sn = (c < 0) ? s : s.substring(0, c);
 	    if(sn.equalsIgnoreCase(role))
 		return((c < 0) ? "" : s.substring(c + 1).trim());
+	}
+	return(null);
+    }
+
+    /* A Clearing area's felling side ("clearing:e"), as a Farm with no kind: "n" until set. */
+    public static Farm clearing(Areas.Area a) {
+	return(clearing(a.specs));
+    }
+
+    public static Farm clearing(List<String> specs) {
+	for(String s : specs) {
+	    int c = s.indexOf(':');
+	    if(((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(CLEARING))
+		return(new Farm("", 1, 1, (c < 0) ? "n" : s.substring(c + 1).trim().toLowerCase()));
 	}
 	return(null);
     }
@@ -350,12 +364,17 @@ public class Trees {
      */
     public static Areas.Area fallarea(BotContext ctx, Areas.Area farm, haven.Area tiles) {
 	Farm f = farm(farm);
+	return(fallarea(ctx, farm, tiles, f, f.kind));
+    }
+
+    /* The same for any area felled from side f.from (a Clearing area), its logs of wood ("" any). */
+    public static Areas.Area fallarea(BotContext ctx, Areas.Area farm, haven.Area tiles, Farm f, String wood) {
 	haven.Area want = fallzone(tiles, f);
 	String nm = fallname(farm);
 	Areas.Area a = ctx.areas.byname(nm);
 	if(a == null) {
 	    a = ctx.areas.create(ctx.lc, nm, want);
-	    ctx.log("Made the area %s (Log recovery, %s) %s of %s, where its trees fall", nm, f.kind, f.fallname(), farm.name);
+	    ctx.log("Made the area %s (Log recovery, %s) %s of %s, where its trees fall", nm, wood.isEmpty() ? "any wood" : wood, f.fallname(), farm.name);
 	} else {
 	    haven.Area now = a.tiles(ctx.lc);
 	    if((now == null) || !now.equals(want)) {
@@ -363,7 +382,7 @@ public class Trees {
 		ctx.log("Moved the area %s %s of %s, where its trees fall now", nm, f.fallname(), farm.name);
 	    }
 	}
-	List<String> sp = withdetail(a.specs, RECOVERY, f.kind);
+	List<String> sp = withdetail(a.specs, RECOVERY, wood);
 	if(!sp.equals(a.specs)) {
 	    a.specs.clear();
 	    a.specs.addAll(sp);

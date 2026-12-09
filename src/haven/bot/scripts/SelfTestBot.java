@@ -74,6 +74,7 @@ public class SelfTestBot extends Bot {
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
+	test("Clearing side and fallen logs", this::clearside);
 	test("Boards wood from the menu", this::boardwood);
 	test("Best in chests plan", this::keepbest);
 	test("Field link and fill settings", this::fieldlinks);
@@ -869,6 +870,23 @@ public class SelfTestBot extends Bot {
 	if(!SawBot.woodname("Any wood").isEmpty() || !SawBot.woodname("any").isEmpty())
 	    throw(new Fail("\"Any wood\" isn't read as any"));
 	return("plane takes planetree logs and boards, not pine");
+    }
+
+    /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */
+    private String clearside() {
+	if((Trees.clearing(Arrays.asList("clearing")) == null) || !Trees.clearing(Arrays.asList("clearing")).from.equals("n"))
+	    throw(new Fail("a Clearing area with no side isn't felled from the north"));
+	List<String> sp = Trees.withdetail(new ArrayList<>(Arrays.asList("storage", "clearing")), Trees.CLEARING, "e");
+	Trees.Farm f = Trees.clearing(sp);
+	if((f == null) || !f.from.equals("e") || !sp.contains("storage"))
+	    throw(new Fail("clearing:e read as " + ((f == null) ? "nothing" : f.from) + ", roles " + sp));
+	haven.Area a = haven.Area.sized(Coord.of(0, 0), Coord.of(5, 3));
+	haven.Area z = Trees.fallzone(a, f);
+	if(!z.ul.equals(Coord.of(-10, 0)) || !z.sz().equals(Coord.of(10, 3)))
+	    throw(new Fail("felled from the east, the fallen logs zone is " + z.ul + " " + z.sz() + ", wanted west of it, 10x3"));
+	if(Trees.clearing(Arrays.asList("treefarm")) != null)
+	    throw(new Fail("an area without the Clearing role has a felling side"));
+	return("north by default, east set, fallen logs to the west");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */

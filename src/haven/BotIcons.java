@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone", "bot-clear",
 	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
@@ -39,6 +39,7 @@ public class BotIcons {
 	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-boards":    planks(g); return(true);
 	case "bot-stone":     rocks(g); return(true);
+	case "bot-clear":     clearing(g); return(true);
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
@@ -90,6 +91,19 @@ public class BotIcons {
 	    g.setColor(dk);
 	    g.draw(e);
 	}
+    }
+
+    /* Cleared ground: a cut stump and a boulder on a flat line. */
+    private static void clearing(Graphics2D g) {
+	g.setColor(WOODDK);
+	g.setStroke(new BasicStroke(1.6f));
+	g.draw(new Line2D.Double(3, 26, 29, 26));
+	shape(g, new Rectangle2D.Double(6, 17, 9, 9), WOOD);
+	shape(g, new Ellipse2D.Double(6, 15, 9, 4), WOODDK);
+	Ellipse2D r = new Ellipse2D.Double(17, 15, 11, 11);
+	shape(g, r, new Color(150, 152, 158));
+	g.setColor(new Color(96, 98, 104));
+	g.draw(r);
     }
 
     /* A round tree on a trunk. */
