@@ -1107,6 +1107,22 @@ public class BotContext {
 	return(false);
     }
 
+    /*
+     * Right-clicks inventory item w and picks opt from its menu. The menu can be slow while the last
+     * action finishes, so the character is let finish first, and a menu that hasn't come in 0.25 s is
+     * asked for again (3 tries). False only when no menu came or it lacks opt.
+     */
+    public boolean itemmenu(WItem w, String opt) {
+	for(int a = 0; a < 3; a++) {
+	    waitquiet(300, 8000);
+	    iact(w);
+	    if(waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, 250))
+		return(choose(opt, 500));
+	    note("No menu on %s yet; trying again", Inv.shortname(itemname(w)));
+	}
+	return(false);
+    }
+
     /* Right-clicks a gob and picks a flower-menu option, e.g. ("Harvest"). */
     public boolean interact(Gob gob, String opt) {
 	approach(gob, 1.5 * MCache.tilesz.x);

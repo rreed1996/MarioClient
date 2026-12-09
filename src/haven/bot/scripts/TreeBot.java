@@ -339,12 +339,13 @@ public class TreeBot extends Bot {
 	return(ok);
     }
 
-    /* Empties a dead pot carried in the inventory. */
+    /* Empties a dead pot carried in the inventory: about 4 s of work for the character. */
     private static boolean emptypot(BotContext ctx, WItem pot) {
-	ctx.iact(pot);
-	if(!ctx.choose(GameFacts.s("menu.emptypot"), 3000))
+	if(!ctx.itemmenu(pot, GameFacts.s("menu.emptypot")))
 	    return(false);
-	return(ctx.waitfor(() -> Pots.state(pot) == Pots.State.EMPTY, 4000));
+	boolean ok = ctx.waitfor(() -> Pots.state(pot) == Pots.State.EMPTY, 10000);
+	ctx.waitquiet(300, 8000);
+	return(ok);
     }
 
     /* Puts every empty pot carried into the Tree pots containers. */
@@ -780,8 +781,7 @@ public class TreeBot extends Bot {
 	    if(!ctx.walk(mc, 3 * MCache.tilesz.x))
 		return(false);
 	}
-	ctx.iact(pot);
-	if(!ctx.choose(GameFacts.s("menu.planttree"), 3000))
+	if(!ctx.itemmenu(pot, GameFacts.s("menu.planttree")))
 	    return(false);
 	if(!ctx.waitfor(ctx::placing, 4000))
 	    return(false);
