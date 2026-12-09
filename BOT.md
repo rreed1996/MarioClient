@@ -369,7 +369,7 @@ Runs of different accounts can go on at the same time (Settings, default 2). The
 
 Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, rolls, growth, trees, swill, milk, items, runs, herd. Trees comes from the tree farm records (`!report trees plane 60`). Rolls and growth come from the quality tile records (CROPS.md, "Tile records"): `!report rolls flax 14`. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
 
-Buff alerts: when a buff appears on a character that it didn't have at the end of its last session, or that it lost and got back while playing (a realm buff such as a broken Thingpeace, a disease, a wound), #scheduler-notifications gets an alert with the buff's name, description and resource. Buffs that appear within 5 seconds of each other share one alert. A character's first login alerts every buff it has. `!buffs` lists the buffs seen and the muted ones, `!mutebuff NAME` stops alerts for one (a name, a resource or part of one), `!unmutebuff NAME` turns them back on.
+Buff alerts: when a buff appears on a character that it didn't have at the end of its last session, or that it lost and got back while playing (a realm buff such as a broken Thingpeace, a disease, a wound), #scheduler-notifications gets an alert with the buff's name, description and resource. Buffs that appear within 5 seconds of each other share one alert. A character's first login alerts every buff it has. A buff whose text changes is alerted too, with the old and new text, also when it changed between sessions (a realm buff such as A Fair Realm, whose text says what is going on in the realm). Numbers are ignored when comparing, so a percentage or timer ticking doesn't count. `!buffs` lists the buffs seen with their text and the muted ones. `!mutebuff NAME` stops alerts for one appearing (a name, a resource or part of one) but still alerts its text changes; `!mutebuff NAME all` silences both. `!unmutebuff NAME` turns them back on.
 
 The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
 
@@ -419,8 +419,8 @@ Under `~/.haven-bot/`:
 - `treekinds.txt`: which item plants which tree, learned from the pots
 - `treelog.txt`: every tree the tree farm planted, with when and its quality
 - `treehistory.txt`: the records of trees the tree farm planted and later felled, for `!report trees`
-- `buffs.txt`: every buff seen per character with when it was last there, for buff alerts
-- `buffmute.txt`: buffs not alerted (`!mutebuff`)
+- `buffs.txt`: every buff seen per character with when it was last there and its text, for buff alerts
+- `buffmute.txt`: buffs not alerted (`!mutebuff`; `text:NAME` lines silence text changes)
 - `botlog.txt`: bot log
 
 ## Writing a bot
