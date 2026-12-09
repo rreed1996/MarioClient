@@ -226,7 +226,7 @@ Tree farming in areas with the Tree farm role.
   - Started by hand, a one-time entry goes in the bot menu's schedule. The client must stay on for it.
   - If the pots haven't sprouted yet, it tries again every 15 minutes, for up to 12 hours after seeding. Then a Discord alert.
 - What it needs: Tree pots (containers with the empty pots), Tree soil (containers with mulch), Tree water (a barrel of water, or a well with a barrel), Herbalist tables, and a Quality seeds area that lists the seed in Put or Take.
-- Water: barrels of water in the Tree water areas first. When they run dry and a Tree water area has a well, a barrel there (empty or holding water) is carried to the well, filled and put back.
+- Water: a Tree water area with a well comes first, and never runs out. The barrel there (empty or holding water) gives the pots their water, and whenever it is dry it is carried to the well, filled and put back on its spot. Without a well, the barrels of water in the Tree water areas are used.
 - Compost bins: an area with both the Compost and the Tree soil role is a mulch source. The pots take mulch straight from its bins.
   - The Compost role has a Worms field in the role settings (gear button in the Areas window): the earthworms left in each bin. The rest are taken out and stored like `deposit`, or dropped if nothing has room. Empty: worms are left alone.
   - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares. Mulch can't go back into a bin.
