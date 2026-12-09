@@ -76,6 +76,7 @@ public class SelfTestBot extends Bot {
 	test("Compost worm setting", this::wormsetting);
 	test("Clearing side and fallen logs", this::clearside);
 	test("Boards wood from the menu", this::boardwood);
+	test("Blocks: names and group", this::blocknames);
 	test("Best in chests plan", this::keepbest);
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
@@ -860,16 +861,32 @@ public class SelfTestBot extends Bot {
 
     /* wood=plane from the menu takes planetree logs and boards, not other woods; "Any wood" is any. */
     private String boardwood() {
-	String w = SawBot.woodname("plane");
-	if(!SawBot.islog("gfx/terobjs/trees/planetreelog", w))
+	String w = LogWork.woodname("plane");
+	if(!LogWork.islog("gfx/terobjs/trees/planetreelog", w))
 	    throw(new Fail("wood=plane doesn't take a planetreelog"));
-	if(SawBot.islog("gfx/terobjs/trees/pinelog", w))
+	if(LogWork.islog("gfx/terobjs/trees/pinelog", w))
 	    throw(new Fail("wood=plane takes a pinelog"));
-	if(!Trees.iskind(SawBot.boardwood("gfx/invobjs/board-planetree"), w))
+	if(!Trees.iskind(Sawing.boardwood("gfx/invobjs/board-planetree"), w))
 	    throw(new Fail("wood=plane doesn't take board-planetree"));
-	if(!SawBot.woodname("Any wood").isEmpty() || !SawBot.woodname("any").isEmpty())
+	if(!LogWork.woodname("Any wood").isEmpty() || !LogWork.woodname("any").isEmpty())
 	    throw(new Fail("\"Any wood\" isn't read as any"));
 	return("plane takes planetree logs and boards, not pine");
+    }
+
+    /* Blocks are told from boards, their wood read after the dash, and their group reads Any block. */
+    private String blocknames() {
+	if(!LogWork.BLOCKS.is("gfx/invobjs/wblock-maple") || LogWork.BLOCKS.is("gfx/invobjs/board-maple"))
+	    throw(new Fail("wblock-maple and board-maple aren't told apart"));
+	if(LogWork.BOARDS.is("gfx/invobjs/wblock-maple"))
+	    throw(new Fail("a block counts as a board"));
+	if(!LogWork.BLOCKS.wood("gfx/invobjs/wblock-maple").equals("maple"))
+	    throw(new Fail("the wood of wblock-maple reads \"" + LogWork.BLOCKS.wood("gfx/invobjs/wblock-maple") + "\""));
+	String g = Areas.grouplabel(Areas.groupof("gfx/invobjs/wblock-maple"));
+	if(!"Any block".equals(g))
+	    throw(new Fail("the blocks group reads \"" + g + "\", not Any block"));
+	if(!PileRoom.word("gfx/invobjs/wblock-").equals("blocks"))
+	    throw(new Fail("Any block reads as \"" + PileRoom.word("gfx/invobjs/wblock-") + "\", not \"blocks\""));
+	return("wblock-maple is a maple block, Any block");
     }
 
     /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */

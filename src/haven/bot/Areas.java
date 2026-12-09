@@ -401,7 +401,14 @@ public class Areas {
 	if(!p.endsWith("-"))
 	    return(null);
 	String sh = p.substring(p.lastIndexOf('/') + 1);
-	return("Any " + sh.substring(0, sh.length() - 1));
+	sh = sh.substring(0, sh.length() - 1);
+	/* A group with a plainer word (Any wblock -> Any block). */
+	for(String n : GameFacts.list("group.names")) {
+	    int e = n.indexOf('=');
+	    if((e > 0) && n.substring(0, e).trim().equalsIgnoreCase(sh))
+		return("Any " + n.substring(e + 1).trim());
+	}
+	return("Any " + sh);
     }
 
     /* The item a group entry was made from (its pattern), or null. */

@@ -61,6 +61,7 @@ public class Notify {
 	{"charts", "Quality harvest charts"},
 	{"stone", "Stone dug"},
 	{"boards", "Boards sawn"},
+	{"blocks", "Blocks chopped"},
 	{"feed", "Feeding"},
 	{"manage", "Manage inventory"},
 	{"herd", "Herd run"},

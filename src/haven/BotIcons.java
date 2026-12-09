@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone", "bot-clear",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-stone", "bot-clear",
 	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
@@ -38,6 +38,7 @@ public class BotIcons {
 	case "bot-manage":    crate(g, 0); line(g, RED, 2.2f, 22, 26, 30, 18); line(g, RED, 2.2f, 30, 18, 30, 24); line(g, RED, 2.2f, 30, 18, 24, 18); return(true);
 	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-boards":    planks(g); return(true);
+	case "bot-blocks":    blocks(g); return(true);
 	case "bot-stone":     rocks(g); return(true);
 	case "bot-clear":     clearing(g); return(true);
 	case "bot-plow":      plow(g); return(true);
@@ -133,6 +134,17 @@ public class BotIcons {
 	    shape(g, p, WOOD);
 	    g.setColor(WOODDK);
 	    g.draw(new Line2D.Double(8 + i * 2, 10.5 + i * 6, 22 + i * 2, 10.5 + i * 6));
+	}
+    }
+
+    /* Three stacked wooden blocks. */
+    private static void blocks(Graphics2D g) {
+	double[][] b = {{5, 18, 11, 8}, {17, 18, 11, 8}, {11, 9, 11, 8}};
+	for(double[] r : b) {
+	    Rectangle2D p = new Rectangle2D.Double(r[0], r[1], r[2], r[3]);
+	    shape(g, p, WOOD);
+	    g.setColor(WOODDK);
+	    g.draw(new Line2D.Double(r[0] + 2, r[1] + 4, r[0] + r[2] - 2, r[1] + 4));
 	}
     }
 

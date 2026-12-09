@@ -61,6 +61,9 @@ public class GameFacts {
 	f("item.logend", Kind.OBJECT, "log", null, null, "How a log's name ends (larchlog, cherrylog)");
 	f("item.board", Kind.OBJECT, "/board-", null, null, "Part of every board's name; the wood comes after the dash (board-larch)");
 	obj("obj.boardpile", "gfx/terobjs/stockpile-board", "A pile of boards (every wood shares it)");
+	f("item.wblock", Kind.OBJECT, "/wblock-", null, null, "Part of every wooden block's name; the wood comes after the dash (wblock-maple, 2x1)");
+	obj("obj.blockpile", "gfx/terobjs/stockpile-wblock", "A pile of wooden blocks, 80 a pile (every wood shares it)");
+	f("group.names", Kind.INFO, "wblock=block", null, null, "Item groups shown by another word: Any wblock reads Any block");
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
 	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");

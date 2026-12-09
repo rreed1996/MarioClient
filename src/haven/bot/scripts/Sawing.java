@@ -25,42 +25,12 @@ public class Sawing {
 
     /* Boards in the inventory that weren't in before. */
     public static int newboards(BotContext ctx, Set<WItem> before) {
-	int n = 0;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(!before.contains(w) && isboard(BotContext.itemname(w)))
-		n++;
-	}
-	return(n);
+	return(LogWork.newitems(ctx, before, Sawing::isboard));
     }
 
-    /*
-     * Waits while the character saws log; stops it once trip boards have come, or when the log is
-     * gone or nothing has come for a while. Returns how many boards arrived.
-     */
+    /* Waits while the character saws log (LogWork.made). Returns how many boards arrived. */
     public static int sawn(BotContext ctx, Gob log, Set<WItem> before, int trip) {
-	long start = System.currentTimeMillis(), last = start;
-	int n = 0;
-	while(System.currentTimeMillis() - start < 15 * 60000L) {
-	    ctx.check();
-	    int c = newboards(ctx, before);
-	    if(c != n) {
-		n = c;
-		last = System.currentTimeMillis();
-	    }
-	    if(n >= trip) {
-		ctx.stopaction();
-		break;
-	    }
-	    if(ctx.gobs(g -> g.id == log.id).isEmpty())
-		break;
-	    /* Nothing for a while and not walking or working: done or refused. */
-	    if((System.currentTimeMillis() - last > 5000) && !ctx.busy())
-		break;
-	    ctx.sleep(200);
-	}
-	/* A board still on its way when the sawing stopped. */
-	ctx.sleep(1500);
-	return(newboards(ctx, before));
+	return(LogWork.made(ctx, log, before, trip, Sawing::isboard));
     }
 
     /*

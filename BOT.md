@@ -236,6 +236,19 @@ Tree farming in areas with the Tree farm role.
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
 - Needs an axe and a shovel on the belt: the game takes the axe itself when chopping.
 
+### blocks
+
+Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `logs=`) and stores them.
+
+- `wood=any` chops every log; `wood=maple` only maple logs (blocks are named `wblock-WOOD`). Wood is the same list as for `boards`.
+- Puts on an axe from the belt or inventory if none is worn.
+- Each trip chops as many blocks as fit in the inventory (2x1 each), one less as a margin for lag, then stores them like `deposit`. A log gives about 39 blocks.
+- Blocks of every wood share a pile (80 blocks a pile). In an area's Put list, double-click a block for "Any block".
+- A log is chopped until it is gone; only then does it move to the nearest next log.
+- In an order run it never chops more than the block storage takes, the same way as `boards`. Order "Any block" or one wood ("Block of Maple") and set the order's job to `blocks`.
+- A Cruel Splinter or anything else that comes in while chopping is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
+- Stops at `count`, or when the logs run out; a summary goes to #information with the logs left.
+
 ### stone
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
