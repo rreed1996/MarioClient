@@ -934,6 +934,9 @@ public class DiscordHub {
 	{"char", "!char [NAME]", "Your characters with health, stamina and energy; with a name, a picture of the character sheet (portrait, attributes and skills, equipment, inventory, belt)."},
 	{"item", "!item NAME", "Items seen whose name has NAME: how many you own and where, the quality range seen, which areas put or take them."},
 	{"area", "!area [NAME] [| CHANGE | CHANGE]", "Areas by folder; with a name, its roles and Put/Take items. Changes, separated by |: `put add ITEM [pile] [keep 500] [min 420] [max 600] [priority 2] [limit 3000] [piles 4]` (min/max: the qualities stored here, either may be left out; priority: higher first when several areas take a copy; limit and piles: Storage areas, the most kept here and the most stockpiles, trimmed by Manage inventory), `put remove ITEM`, `take add ITEM`, `take remove ITEM`, `role add ROLE` (e.g. crop:Flax, storage), `role remove ROLE`, `storage containers|barrels|piles` (a Storage area's kind; barrels and piles hold one item, the same in Put and Take), `rename NEW`, `folder NEW`. Example: `!area Flax storage | put add flax fibres pile keep 500`. Areas are added, deleted and drawn in the game."},
+	{"buffs", "!buffs", "Buffs seen on your characters, with which are muted. A buff that appears (at login or while playing) and wasn't there before is alerted in #scheduler-notifications, e.g. a broken Thingpeace."},
+	{"mutebuff", "!mutebuff NAME", "Stops alerts for a buff (its name or resource, or part of it, as in `!buffs`). `!unmutebuff NAME` turns them back on."},
+	{"unmutebuff", "!unmutebuff NAME", "Alerts a muted buff again when it appears."},
 	{"facts", "!facts [WORD|all]", "The last game check's changes and the game facts changed from their defaults; with a word, the facts (names, window titles, buttons, menu options, state numbers the bots rely on) whose key, value or note has it; `all` lists every one."},
 	{"fact", "!fact KEY VALUE", "Changes a game fact after a game update, e.g. `!fact win.cistern Water Cistern` or `!fact crop.wheat.stage 4` (the game check suggests these); `!fact KEY default` puts it back. Games use it from their next start."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
@@ -1429,6 +1432,71 @@ public class DiscordHub {
 	    for(BotParams.Bot b : BotParams.all())
 		sb.append('`').append(b.id).append("` ").append(b.title).append('\n');
 	    return(sb.toString());
+	}
+	case "buffs": {
+	    /* Buffs seen on the characters, and which are muted. */
+	    Set<String> m = BuffWatch.mutes();
+	    Map<String, String[]> byres = new TreeMap<>();
+	    for(String[] r : BuffWatch.seenlines()) {
+		if(r[1].equals("*"))
+		    continue;
+		String[] o = byres.get(r[1]);
+		if((o == null) || (Long.parseLong(r[3]) > Long.parseLong(o[3])))
+		    byres.put(r[1], r);
+	    }
+	    if(byres.isEmpty() && m.isEmpty())
+		return("No buffs seen yet: a game notes them when it logs in.");
+	    StringBuilder sb = new StringBuilder("**Buffs seen** (🔇 muted; `!mutebuff NAME`, `!unmutebuff NAME`)\n");
+	    SimpleDateFormat df = new SimpleDateFormat("EEE d MMM HH:mm");
+	    for(String[] r : byres.values()) {
+		boolean mu = m.contains(r[1].toLowerCase()) || m.contains(r[2].toLowerCase());
+		sb.append(mu ? "🔇 " : "• ").append(r[2]).append(" `").append(r[1]).append("` last on ").append(r[0])
+		    .append(", ").append(df.format(new Date(Long.parseLong(r[3])))).append('\n');
+	    }
+	    for(String s2 : m) {
+		boolean shown = false;
+		for(String[] r : byres.values())
+		    shown |= s2.equals(r[1].toLowerCase()) || s2.equals(r[2].toLowerCase());
+		if(!shown)
+		    sb.append("🔇 ").append(s2).append(" (not seen yet)\n");
+	    }
+	    return(sb.toString());
+	}
+	case "mutebuff": case "unmutebuff": {
+	    String q = rest.trim().replaceAll("^`|`$", "").trim();
+	    if(q.isEmpty())
+		return("Use: `!" + cmd + " NAME` (a buff name or resource from `!buffs`).");
+	    /* A seen buff whose name or resource is or contains it; several: ask to be more precise. */
+	    String ql = q.toLowerCase();
+	    Set<String> hits = new TreeSet<>();
+	    String exact = null;
+	    for(String[] r : BuffWatch.seenlines()) {
+		if(r[1].equals("*"))
+		    continue;
+		if(r[2].equalsIgnoreCase(q) || r[1].equalsIgnoreCase(q))
+		    exact = r[2];
+		else if(r[2].toLowerCase().contains(ql) || r[1].toLowerCase().contains(ql))
+		    hits.add(r[2]);
+	    }
+	    String name = (exact != null) ? exact : (hits.size() == 1) ? hits.iterator().next() : q;
+	    if((exact == null) && (hits.size() > 1))
+		return("Several buffs match \"" + q + "\": " + String.join(", ", hits) + ". Give the whole name.");
+	    Set<String> m = BuffWatch.mutes();
+	    try {
+		if(cmd.equals("mutebuff")) {
+		    if(!m.add(name.toLowerCase()))
+			return("🔇 " + name + " is already muted.");
+		    BuffWatch.setmutes(m);
+		    return("🔇 Muted **" + name + "**: it won't be alerted when it appears." + ((exact == null) && hits.isEmpty() ? " (Not seen yet; muted by that name.)" : ""));
+		} else {
+		    if(!m.remove(name.toLowerCase()))
+			return(name + " isn't muted (`!buffs` lists the muted ones).");
+		    BuffWatch.setmutes(m);
+		    return("🔔 Unmuted **" + name + "**: it is alerted again when it appears.");
+		}
+	    } catch(java.io.IOException e) {
+		throw(new RuntimeException("Couldn't save the mute list: " + e.getMessage()));
+	    }
 	}
 	case "facts": {
 	    /* The game facts the bots rely on, and the last game check. */
