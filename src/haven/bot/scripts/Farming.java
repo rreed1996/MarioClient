@@ -263,39 +263,7 @@ public class Farming {
 	    for(Gob x : items)
 		was.add(x.id);
 	    int free0 = ctx.freeslots(ctx.maininv());
-	    /*
-	     * Shift+right-click picks up nearby items of the kind. It may stop short
-	     * or lead out of the field, so repeat until none are left, walking back
-	     * in when needed.
-	     */
-	    ctx.clickgob(g, 3, UI.MOD_SHIFT);
-	    Area near = t.margin(1);
-	    boolean left = false;
-	    long since = System.currentTimeMillis(), end = since + (10 * 60 * 1000);
-	    ctx.waitfor(ctx::busy, 2000);
-	    while(System.currentTimeMillis() < end) {
-		ctx.sleep(200);
-		if(ctx.holding())
-		    break;
-		Coord2d me = ctx.mypos();
-		if((me != null) && !near.contains(BotContext.tileof(me))) {
-		    ctx.stopaction();
-		    left = true;
-		    break;
-		}
-		if(ctx.busy())
-		    since = System.currentTimeMillis();
-		else if(System.currentTimeMillis() - since >= 700)
-		    break;
-	    }
-	    if(left)
-		ctx.note("Left the field while picking up; going back to look for what is left");
-	    ctx.sleep(200);
-	    int got = 0;
-	    for(long id : was) {
-		if(ctx.gobs(x -> x.id == id).isEmpty())
-		    got++;
-	    }
+	    int got = shiftpick(ctx, g, t, was);
 	    if((got == 0) && !ctx.holding()) {
 		/* Nothing picked up: no room left (the game stops picking up when
 		 * the inventory is full), else this one can't be had. */
@@ -367,6 +335,143 @@ public class Farming {
 	    dropextras(ctx, notseeds(out));
 	}
 	storepicked(ctx, names, keepseeds);
+    }
+
+    /*
+     * Shift+right-click on g picks up nearby items of its kind. It may stop short or lead out of
+     * the field t, so the character is stopped there. Returns how many of was are gone.
+     */
+    private static int shiftpick(BotContext ctx, Gob g, Area t, Set<Long> was) {
+	ctx.clickgob(g, 3, UI.MOD_SHIFT);
+	Area near = t.margin(1);
+	boolean left = false;
+	long since = System.currentTimeMillis(), end = since + (10 * 60 * 1000);
+	ctx.waitfor(ctx::busy, 2000);
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(200);
+	    if(ctx.holding())
+		break;
+	    Coord2d me = ctx.mypos();
+	    if((me != null) && !near.contains(BotContext.tileof(me))) {
+		ctx.stopaction();
+		left = true;
+		break;
+	    }
+	    if(ctx.busy())
+		since = System.currentTimeMillis();
+	    else if(System.currentTimeMillis() - since >= 700)
+		break;
+	}
+	if(left)
+	    ctx.note("Left the field while picking up; going back to look for what is left");
+	ctx.sleep(200);
+	int got = 0;
+	for(long id : was) {
+	    if(ctx.gobs(x -> x.id == id).isEmpty())
+		got++;
+	}
+	return(got);
+    }
+
+    /*
+     * Bulk lettuce, watermelon, pumpkin, in trips: pick up as many heads as fit, open them all,
+     * store the seeds and then the rest, and come back until none lie in the field.
+     * keepextras false: what opening gives besides seeds is dropped right after each opening.
+     */
+    public static void opentrips(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepextras) throws Exception {
+	try(Timing.Span t = Timing.begin("picking up from the ground")) {
+	    opentrips0(ctx, area, crop, keepextras);
+	}
+    }
+
+    private static void opentrips0(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepextras) throws Exception {
+	Set<String> picked = new LinkedHashSet<>(), noproc = new HashSet<>();
+	Set<Long> skip = new HashSet<>();
+	boolean full = false;
+	int n = 0, trips = 0;
+	for(int i = 0; i < 5000; i++) {
+	    ctx.check();
+	    Area t = ctx.arrive(area);
+	    List<Gob> items = ctx.gobs(BotContext.inarea(t).and(g -> !skip.contains(g.id) && ground(g, crop)));
+	    if(full || items.isEmpty()) {
+		int free = ctx.freeslots(ctx.maininv());
+		boolean any = !picked.isEmpty() && (Inv.units(ctx, picked) > 0);
+		if(any) {
+		    trips++;
+		    if(!opentrip(ctx, crop, picked, noproc, keepextras))
+			break;
+		}
+		if(items.isEmpty())
+		    break;
+		if(ctx.freeslots(ctx.maininv()) <= free) {
+		    ctx.log("Farm: storing made no room; leaving the rest on the ground");
+		    break;
+		}
+		full = false;
+		picked.clear();
+		continue;
+	    }
+	    Gob g = ctx.nearest(items);
+	    ctx.note("Picking up %s from the field with Shift+right-click (%d left)", Inv.shortname(BotContext.resname(g)), items.size());
+	    if(!ctx.approach(g, 1.0 * MCache.tilesz.x)) {
+		skip.add(g.id);
+		continue;
+	    }
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
+	    Set<Long> was = new HashSet<>();
+	    for(Gob x : items)
+		was.add(x.id);
+	    int got = shiftpick(ctx, g, t, was);
+	    n += got;
+	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
+		if(e.getValue() > before.getOrDefault(e.getKey(), 0))
+		    picked.add(e.getKey());
+	    }
+	    /* One that doesn't fit lands on the cursor: the bag is full for this trip. */
+	    if(ctx.holding()) {
+		ctx.dropheld();
+		ctx.waitfor(() -> !ctx.holding(), 3000);
+		full = true;
+	    } else if(got == 0) {
+		if(ctx.freeslots(ctx.maininv()) == 0)
+		    full = true;
+		else
+		    skip.add(g.id);
+	    }
+	}
+	if(n > 0)
+	    ctx.log("Farm: picked up and opened %d %s in %d trip(s)", n, Inv.shortname(crop.procgob), trips);
+    }
+
+    /* One trip's load: open it all, store the seeds, then the rest. False if some could not be opened. */
+    private static boolean opentrip(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc, boolean keepextras) throws Exception {
+	Set<String> out = process(ctx, crop, picked, noproc);
+	Set<String> extras = notseeds(out);
+	if(!keepextras)
+	    dropextras(ctx, extras);
+	Set<String> seeds = new LinkedHashSet<>(out);
+	seeds.removeAll(extras);
+	/* Seeds picked up loose (lettuce) are stored with the rest. */
+	for(String nm : picked) {
+	    if(nm.contains("seed"))
+		seeds.add(nm);
+	}
+	/* Never store a head unopened: drop it back and stop picking up. */
+	Set<String> unopened = new LinkedHashSet<>();
+	for(String nm : picked) {
+	    if(noproc.contains(nm) && !nm.contains("seed"))
+		unopened.add(nm);
+	}
+	if(!unopened.isEmpty() && (Inv.units(ctx, unopened) > 0)) {
+	    dropall(ctx, unopened);
+	    ctx.log("Farm: couldn't %s %s; dropped it in the field and stopped picking up", crop.proc, String.join(", ", Inv.shortnames(unopened)));
+	}
+	ctx.note("Storing the seeds, then the rest");
+	if(Inv.units(ctx, seeds) > 0)
+	    store(ctx, seeds, KEEPALL);
+	if(keepextras && (Inv.units(ctx, extras) > 0))
+	    store(ctx, extras);
+	return(unopened.isEmpty());
     }
 
     /* Stores what was picked up (and what opening it gave); seeds stay when keepseeds. */

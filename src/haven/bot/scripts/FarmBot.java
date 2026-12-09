@@ -224,10 +224,10 @@ public class FarmBot extends Bot {
 	 * Replant, in trips. Never harvested before: the item comes from the
 	 * areas' Put/Take lists by the crop's name.
 	 */
-	/* Lettuce, watermelon, pumpkin: the seeds come from what lies
-	 * on the ground, opened in the inventory, so pick that up first. */
+	/* Lettuce, watermelon, pumpkin: the seeds come from what lies on the ground, opened in the
+	 * inventory, so it is all picked up, opened and stored in trips before replanting. */
 	if(crop.collectfirst && (crop.ground != null)) {
-	    collect(ctx, area, crop, true);
+	    opentrips(ctx, area, crop, keepextras);
 	    String s = Crops.item(crop, true);
 	    if(s != null)
 		items.put(true, s);
