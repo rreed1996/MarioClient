@@ -74,6 +74,7 @@ public class SelfTestBot extends Bot {
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
+	test("Boards wood from the menu", this::boardwood);
 	test("Best in chests plan", this::keepbest);
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
@@ -857,6 +858,19 @@ public class SelfTestBot extends Bot {
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */
+    private String boardwood() {
+	String w = SawBot.woodname("plane");
+	if(!SawBot.islog("gfx/terobjs/trees/planetreelog", w))
+	    throw(new Fail("wood=plane doesn't take a planetreelog"));
+	if(SawBot.islog("gfx/terobjs/trees/pinelog", w))
+	    throw(new Fail("wood=plane takes a pinelog"));
+	if(!Trees.iskind(SawBot.boardwood("gfx/invobjs/board-planetree"), w))
+	    throw(new Fail("wood=plane doesn't take board-planetree"));
+	if(!SawBot.woodname("Any wood").isEmpty() || !SawBot.woodname("any").isEmpty())
+	    throw(new Fail("\"Any wood\" isn't read as any"));
+	return("plane takes planetree logs and boards, not pine");
+    }
+
     private String wormsetting() {
 	List<String> sp = Trees.withdetail(new ArrayList<>(Arrays.asList("storage", "compost", "treesoil")), Trees.COMPOST, "16");
 	if(Trees.wormkeep(sp) != 16)
