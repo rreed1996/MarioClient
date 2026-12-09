@@ -177,7 +177,7 @@ public class SawBot extends Bot {
     static List<String> boardnames(String wood) {
 	List<String> ret = new ArrayList<>();
 	for(String k : Ledger.items().keySet()) {
-	    if(isboard(k) && (wood.isEmpty() || boardwood(k).equals(wood)))
+	    if(isboard(k) && (wood.isEmpty() || Trees.iskind(boardwood(k), wood)))
 		ret.add(k);
 	}
 	if(ret.isEmpty())
@@ -321,10 +321,10 @@ public class SawBot extends Bot {
 
     public static final String ROLE = "logs";
 
-    /* "Larch log", "larch", "any" -> "larch" or "" for any. */
+    /* "Larch log", "larch", "any" -> "larch" or "" for any. "plane" also matches planetree (Trees.iskind). */
     static String woodname(String s) {
 	String w = s.trim().toLowerCase().replace(" ", "");
-	if(w.equals("any") || w.isEmpty())
+	if(w.equals("any") || w.equals("anywood") || w.isEmpty())
 	    return("");
 	String end = GameFacts.s("item.logend");
 	if(w.endsWith(end) && (w.length() > end.length()))
@@ -338,7 +338,7 @@ public class SawBot extends Bot {
 	String sh = Inv.shortname(res), end = GameFacts.s("item.logend");
 	if(!sh.endsWith(end) || (sh.length() <= end.length()))
 	    return(false);
-	return(wood.isEmpty() || sh.substring(0, sh.length() - end.length()).equals(wood));
+	return(wood.isEmpty() || Trees.iskind(sh, wood));
     }
 
     static boolean isboard(String nm) {
