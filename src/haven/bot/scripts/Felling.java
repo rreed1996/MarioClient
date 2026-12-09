@@ -294,9 +294,48 @@ public class Felling {
 	return(ret);
     }
 
-    /* The log's measured footprint, or null when it hasn't been mapped. */
-    public static double[] footprint(String logres) {
-	return(Footprints.get(logres));
+    /* Log kinds already said to take the stand-in size this session. */
+    private static final Set<String> standin = new HashSet<>();
+
+    /* Is the log one that is never sawn nor given the stand-in size (Mirkwood)? */
+    public static boolean mirk(String logres) {
+	return((logres != null) && Inv.shortname(logres).toLowerCase().contains(GameFacts.s("log.mirk")));
+    }
+
+    /*
+     * The log's footprint: its own measurement, else that of log.standin (logs share one size), said
+     * once in the log. A Mirkwood log only ever has its own. null when there is none.
+     */
+    public static double[] footprint(BotContext ctx, String logres) {
+	double[] own = Footprints.get(logres);
+	if((own != null) || mirk(logres))
+	    return(own);
+	String si = GameFacts.s("log.standin");
+	double[] fp = Footprints.get(si);
+	if((fp != null) && (ctx != null) && standin.add(logres))
+	    ctx.log("%s: using the measured size of the %s (map one with the footprint job to give it its own)", Inv.shortname(logres), Inv.shortname(si));
+	return(fp);
+    }
+
+    /*
+     * One pass of "Chop into blocks" on log g, the axe worn first. The blocks come into the
+     * inventory or fall near the log. True once the log is gone.
+     */
+    public static boolean chopblocks(BotContext ctx, Gob g) {
+	try(Timing.Span t = Timing.begin("chopping blocks")) {
+	    long id = g.id;
+	    String err = EquipSets.wear(ctx, Felling::isaxe, "axe");
+	    if(err != null)
+		ctx.log("Blocks: %s", err);
+	    Gob l = ctx.ui.sess.glob.oc.getgob(id);
+	    if(l == null)
+		return(true);
+	    if(!ctx.interact(l, GameFacts.s("menu.chopblocks")))
+		return(false);
+	    ctx.waitfor(ctx::busy, 4000);
+	    idle(ctx, id);
+	    return(ctx.ui.sess.glob.oc.getgob(id) == null);
+	}
     }
 
     private static List<LogStack.Slot> slotsof(BotContext ctx, Areas.Area z, haven.Area tiles, double[] fp, Coord2d from) {
@@ -328,7 +367,7 @@ public class Felling {
      */
     public static boolean stack(BotContext ctx, Gob g, List<Areas.Area> zs, Coord2d from) {
 	String res = BotContext.resname(g);
-	double[] fp = footprint(res);
+	double[] fp = footprint(ctx, res);
 	if(fp == null)
 	    throw(new IllegalStateException(Inv.shortname(res) + " has no measured footprint: map one with the footprint job first"));
 	long id = g.id;

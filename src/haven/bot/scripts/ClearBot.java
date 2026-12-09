@@ -21,7 +21,7 @@ public class ClearBot extends Bot {
     private final Set<String> stone = new TreeSet<>();
     private final List<String> notes = new ArrayList<>();
     private boolean drop;
-    private int nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards;
+    private int nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "");
@@ -61,8 +61,8 @@ public class ClearBot extends Bot {
 	    /* Its own areas go whenever the job stops. */
 	    ctx.areas.remove(fall);
 	    ctx.areas.remove(z);
-	    String s = String.format("Clearing %s%s: %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped)%s%s",
-				     z.name, done ? " done" : " stopped", nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards,
+	    String s = String.format("Clearing %s%s: %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
+				     z.name, done ? " done" : " stopped", nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
 				     givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup)),
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
 	    ctx.log("%s", s);
@@ -335,10 +335,13 @@ public class ClearBot extends Bot {
 		if(still == null)
 		    continue;
 		roomfor(ctx, 8);
-		int b = Sawing.sawdrop(ctx, still);
+		/* A Mirkwood log can't be sawn: it is chopped into blocks, as is any log that gave no boards. */
+		int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
 		if(b >= 0) {
 		    nsawn++;
 		    nboards += b;
+		} else if(blocks(ctx, still)) {
+		    nblocked++;
 		} else {
 		    failed(still);
 		}
@@ -346,9 +349,34 @@ public class ClearBot extends Bot {
 	}
     }
 
+    /* Chops log g into blocks where it lies, putting the blocks away as they come. True once it is gone. */
+    private boolean blocks(BotContext ctx, Gob g) throws Exception {
+	long id = g.id;
+	Coord tc = BotContext.tileof(g.rc);
+	for(int i = 0; i < 30; i++) {
+	    ctx.check();
+	    Gob l = ctx.ui.sess.glob.oc.getgob(id);
+	    if(l == null)
+		return(true);
+	    roomfor(ctx, 8);
+	    if(ctx.fitcount(ctx.maininv(), Coord.of(2, 1)) == 0)
+		return(false);
+	    Set<Long> lying = ground(ctx, tc);
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
+	    boolean gone = Felling.chopblocks(ctx, l);
+	    gained(ctx, before, null);
+	    pickup(ctx, tc, lying);
+	    if(gone)
+		return(true);
+	    if((Inv.unitsbyname(ctx).equals(before)) && ground(ctx, tc).equals(lying))
+		return(false);
+	}
+	return(ctx.ui.sess.glob.oc.getgob(id) == null);
+    }
+
     private static boolean stack(BotContext ctx, Gob l, Coord2d from) {
 	String res = BotContext.resname(l);
-	if(Felling.footprint(res) == null)
+	if(Felling.footprint(ctx, res) == null)
 	    return(false);
 	List<Areas.Area> zs = Felling.logareas(ctx, Trees.treeof(res));
 	if(zs.isEmpty())

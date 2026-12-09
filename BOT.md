@@ -212,7 +212,7 @@ Tree farming in areas with the Tree farm role.
   - Harvest: every fully grown tree of the kind, nearest the falling side first. Every option on its menu but Chop is taken (branches, bark, seeds...). Seeds go to the Quality seeds areas that list them, the rest is stored like `deposit`. What no area takes, Overflow included, is dropped where the character stands, except seeds: the run stops instead. Seeds are the items the bot learned to plant a tree with, winter fruit, and items named like seeds.
   - A tree is felled only when it has given at least one seed, seeds of its kind are in the Quality seeds storage, and a Logs area has room for its logs. Otherwise it is only gathered from.
   - It is felled from the tile on the farm's felling side, so it falls the other way. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
-  - Logs: in a Logs area set to the kind, else one set to any wood. They are laid touching, in rows from the side away from the farm, facing whichever way fits more. Map one log of the kind with `footprint` first.
+  - Logs: in a Logs area set to the kind, else one set to any wood. They are laid touching, in rows from the side away from the farm, facing whichever way fits more. A log kind not measured with `footprint` takes the plane log's size (logs are all one size), except the Mirkwood log, which needs its own.
   - The farm makes its own Log recovery area where its trees fall: "NAME - fallen logs", beside the farm on the falling side, as wide as the farm and 10 tiles out. It is moved if the farm or its felling side changes.
   - Logs and blocks of the kind are also collected from the other Log recovery areas (set to the kind, or any).
   - Stumps on the grid are removed even without felling, so the spot can be replanted.
@@ -258,7 +258,7 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
   - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
   - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
   - Stumps standing alone.
-  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, or no measured footprint, a log is sawn into boards where it lies. Those boards are dropped.
+  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. A Mirkwood log can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards.
 - There is no one-seed rule: every tree is felled.
 - What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
 - `drop=yes`: branches, bark and chipped stone are dropped at once without trying storage, and every log is sawn into boards on the spot.
@@ -313,6 +313,7 @@ Measures the footprint of an object that shows no box, such as a log.
 - Start `footprint`, then Shift+left-click the object. The character walks into it from every side and notes where it is stopped.
 - The first time, click an object that already has a box, such as a chest. That measures the character itself, which the other measurements need.
 - The result is saved in `footprints.txt`. The box is drawn from then on, and the bots walk around the object by it.
+- Logs share one size: a log kind not measured takes the plane log's, and the log says so the first time. The Mirkwood log never does.
 - It is most exact when the object faces north, east, south or west.
 
 ### Others

@@ -68,6 +68,9 @@ public class GameFacts {
 	f("item.dig.drop", Kind.INFO, "snow", null, null, "What digging gives that isn't stone (short item names): dropped where it was dug");
 	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");
 	f("menu.makeboards", Kind.MENU, "Make boards", null, null, "Right-clicking a log");
+	f("menu.chopblocks", Kind.MENU, "Chop into blocks", null, null, "Right-clicking a log, with an axe worn (without one the game says it needs an axe)");
+	f("log.standin", Kind.OBJECT, "gfx/terobjs/trees/planetreelog", null, null, "The measured log whose size stands in for logs not measured (the owner: all logs are the same size but Mirkwood)");
+	f("log.mirk", Kind.OBJECT, "mirk", null, null, "Part of the name of the Mirkwood log (owner): never given the stand-in size, and never sawn, only chopped into blocks");
 	f("dir.trees", Kind.FOLDER, "gfx/terobjs/trees/", "gfx/terobjs/trees/planetree", null, "Trees, their stumps and logs");
 	f("dir.bushes", Kind.FOLDER, "gfx/terobjs/bushes/", "gfx/terobjs/bushes/blackthorn", null, "Bushes");
 	f("dir.boulders", Kind.FOLDER, "gfx/terobjs/bumlings/", "gfx/terobjs/bumlings/limestone2", null, "Boulders (the number on the end shrinks as one is chipped)");

@@ -612,7 +612,7 @@ public class TreeBot extends Bot {
 	    }
 	    String logres = GameFacts.s("dir.logs") + Trees.treeof(treeres) + GameFacts.s("item.logend");
 	    if(seedsstored && (logroom == null)) {
-		double[] fp = Felling.footprint(logres);
+		double[] fp = Felling.footprint(ctx, logres);
 		if(fp == null) {
 		    logroom = 0;
 		    nofell.add(Inv.shortname(logres) + " has no measured footprint (map one with the footprint job)");
@@ -710,7 +710,7 @@ public class TreeBot extends Bot {
 		Gob l = ctx.nearest(logs);
 		if(l == null)
 		    break;
-		if(Felling.footprint(BotContext.resname(l)) == null) {
+		if(Felling.footprint(ctx, BotContext.resname(l)) == null) {
 		    notes.add(Inv.shortname(BotContext.resname(l)) + " has no measured footprint: logs left where they are");
 		    return(n);
 		}
