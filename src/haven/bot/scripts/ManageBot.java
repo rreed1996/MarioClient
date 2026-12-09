@@ -22,11 +22,17 @@ public class ManageBot extends Bot {
 	    List<String> sum = Tally.stop();
 	    List<String> post = new ArrayList<>();
 	    post.add("Manage inventory:");
+	    /* The season, its day out of its length, and the game time. */
+	    String cal = TileLog.calendar(ctx);
+	    if(!cal.isEmpty()) {
+		ctx.log("%s", cal);
+		post.add("📅 " + cal);
+	    }
 	    for(String ln : sum) {
 		ctx.log("%s", ln);
 		post.add(ln.startsWith("  ") ? ("- " + ln.trim()) : ("**" + ln + "**"));
 	    }
-	    if(!sum.isEmpty())
+	    if(post.size() > 1)
 		Notify.infoblock(post);
 	}
     }
