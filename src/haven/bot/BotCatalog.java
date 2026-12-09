@@ -44,7 +44,7 @@ public class BotCatalog {
     public static final String[] ICONS = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goat", "bot-cattle", "bot-pig", "bot-horse", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
+	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-goat", "bot-cattle", "bot-pig", "bot-horse", "bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-areas", "bot-log",
     };
 
     private static final List<Cat> DEFCATS = Arrays.asList(
@@ -77,6 +77,8 @@ public class BotCatalog {
 		      "bot-stone", "stone count=N", null, false),
 	    new Entry("farm", "farming", "Farm a field", "Harvests the ripe crop in a field (onions, garlic, beetroot, wheat, barley, millet, flax, hemp, pipeweed, green kale, poppy, radish, lettuce, watermelon, pumpkin, carrots, turnips, leeks), stores it in trips, replants the free plowed tiles (fetching what it needs), and picks up what drops on the ground (straw, fibres, leaves; lettuce heads are split and watermelons and pumpkins sliced for their seeds). Right-click for its settings.",
 		      "bot-harvest", "farm area=AREA", null, false),
+	    new Entry("farmall", "farming", "Farm all fields", "Farms every field that names one seed area (one crop): harvests each field and stores its harvest, field by field, then replants each field in full with the best seeds of all of it. Harvest when: every field fully ripe (the default), only fully ripe fields, or every ripe plant. Right-click for its settings.",
+		      "bot-farmall", "farmall seeds=AREA", null, false),
 	    new Entry("farmq", "farming", "Farm for quality", "Quality farming for any field crop: harvests the ripe tiles of a quality field, stores what can be replanted in the quality containers (seed piles each in a square of their own), then plants one empty tile with the best there is: the best seed pile (a best pile under 5 merged into the next best), or the best single onion, garlic, beetroot, carrot, turnip or leek, looked for inside stacks too. Lettuce, watermelons and pumpkins are picked up and Split or Sliced for their seeds. Meant to be scheduled every 2-4 hours. Right-click for its settings.",
 		      "bot-farmq", "farmq field=AREA seeds=AREA", null, false),
 	    new Entry("feed", "farming", "Feed swill", "Fills the feeding troughs and coops in Swill consumer areas (200 l each) with swill from the lowest-quality cistern of the Swill area each one names, carrying that area's trough; then compost bins, only once every trough is full and the cisterns hold more than the threshold. Right-click for its settings.",

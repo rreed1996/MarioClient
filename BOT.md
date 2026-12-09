@@ -91,6 +91,7 @@ Add `continue` to a step to go on if it fails.
 | `store` | `storage=AREA items=a,b keep=x,y containers=chest,crate` |
 | `sortq` | `item=NAME keep=N storage=AREA` |
 | `farm` | `area=NAME crop=NAME stage=N replant=seeds/produce/any extras=store/leave whole=yes/no recheck=60` |
+| `farmall` | `seeds=AREA ripe=all/field/any extras=store/leave recheck=60` |
 | `farmq` | `field=AREA seeds=AREA crop=NAME extras=store/leave stage=N` |
 | `manage` | `quality=AREA,AREA dry=yes` |
 | `tidy` | `area=NAME dry=yes` |
@@ -128,11 +129,24 @@ Bulk farming for field crops. See CROPS.md for the crop groups.
 
 - Harvests ripe plants, storing in trips when 5 inventory squares are left.
 - Picks up and stores ground items (straw, fibres), or leaves them with `extras=leave`.
-- Extras (what a harvest or Split/Slice gives that is not replanted: leaves, slices, radishes, crying onions) are dropped at once so they take no room. With `extras=store` they are picked up at the end, which stacks them, and stored.
+- Extras (what a harvest gives that is not replanted: radishes, crying onions) are dropped at once so they take no room. With `extras=store` they are picked up at the end, which stacks them, and stored.
+- Lettuce, watermelon, pumpkin go in trips: as many heads as fit are picked up, all Split or Sliced, the seeds stored, then the leaves, slices or flesh. With `extras=leave` those are dropped right after each Split or Slice.
 - Replants every free plowed tile, fetching what is missing, until the field is full.
 - `whole=yes` (default) waits until the whole field is ripe. In a scheduled run it then asks the Scheduler to check again after `recheck` minutes.
 - `stage=N` adds a harvest stage for carrots, turnips and leeks.
 - The crop comes from the area's Crop role or `crop=`.
+
+### farmall
+
+Bulk farming of several fields of one crop. The fields are every field that names the seed area (`seeds=`) under Seeds from.
+
+1. Field by field: harvest it, store the harvest and everything it gave (straw, fibres, slices).
+2. Then replant one field at a time, each in full, with the best seeds in storage. The seed area keeps the best of every field's harvest.
+
+- `ripe=all` (default): no field is harvested until every field is fully ripe. Empty tiles are still replanted. In a scheduled run it asks the Scheduler to check again after `recheck` minutes.
+- `ripe=field`: only the fields that are fully ripe are harvested.
+- `ripe=any`: every ripe plant in every field.
+- A field that can't be fully replanted is reported, and the next field is still replanted.
 
 ### farmq
 

@@ -76,6 +76,7 @@ public class SelfTestBot extends Bot {
 	test("Compost worm setting", this::wormsetting);
 	test("Best in chests plan", this::keepbest);
 	test("Field link and fill settings", this::fieldlinks);
+	test("Farm all fields: ripeness choices", this::farmall);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -820,6 +821,22 @@ public class SelfTestBot extends Bot {
 	if(!FieldLinks.withqpct(q, FieldLinks.QPCT).contains("qseeds"))
 	    throw(new Fail("the default fill % is written out"));
 	return("link, hidden settings and fill %");
+    }
+
+    /* farmall is registered, and each ripeness choice gives the field jobs the right whole= and no re-check. */
+    private String farmall() {
+	if(!BotManager.registry.containsKey("farmall") || (BotCatalog.byid("farmall") == null))
+	    throw(new Fail("not registered or not in the bot menu"));
+	String f = "Test field";
+	String[][] cases = {{"all", "no"}, {"field", "yes"}, {"any", "no"}};
+	for(String[] c : cases) {
+	    Map<String, String> a = FarmAllBot.fieldargs(f, c[0], true);
+	    if(!c[1].equals(a.get("whole")) || !"0".equals(a.get("recheck")) || !f.equals(a.get("area")))
+		throw(new Fail("ripe=" + c[0] + " gave " + a));
+	}
+	if(!"leave".equals(FarmAllBot.fieldargs(f, "all", false).get("extras")))
+	    throw(new Fail("extras=leave not passed on"));
+	return(cases.length + " choices");
     }
 
     /* Chest stacks win ties over carried ones, stacks go whole, a barrel gives only what is missing. */

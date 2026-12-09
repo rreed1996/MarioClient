@@ -28,6 +28,13 @@ Everything is set up in the **Areas** window (Bots > Areas).
    - Two fields can pick the same seed area: their needs add up.
    - A keep amount typed on the Put item wins over the counted one.
 
+### Several bulk fields of one crop
+1. Set up each field as above, all picking the same seed area under **Seeds from**.
+2. Run **Farm all fields**, choosing the seed area.
+   - Each field is harvested and its harvest stored before the next field.
+   - Then each field is replanted in full, one at a time, with the best seeds of all the harvests.
+   - **Harvest when:** every field fully ripe (the default), only the fully ripe fields, or every ripe plant.
+
 ### A quality field
 1. Lay out 1x1 plowed tiles separated by paving (see "Raising quality" below). Draw one area over them, role **Crop**, the crop picked in its gear.
 2. Draw a Quality seeds area with chests. Role **Quality seeds**. Put and Take: the seeds or produce.

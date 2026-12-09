@@ -24,6 +24,7 @@ public class BotManager {
 	registry.put("calibrate", CalibrateBot::new);
 	registry.put("plow", PlowBot::new);
 	registry.put("farm", FarmBot::new);
+	registry.put("farmall", FarmAllBot::new);
 	registry.put("farmq", QualityFarmBot::new);
 	/* Manage inventory replaces Surplus to swill; old jobs naming swill run it. */
 	registry.put("swill", ManageBot::new);

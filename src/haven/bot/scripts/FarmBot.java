@@ -23,6 +23,20 @@ public class FarmBot extends Bot {
     }
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	field(ctx, args, BOTH, new Result());
+    }
+
+    /* Parts of a field's run: farmall harvests every field before it replants any. */
+    public static final int HARVEST = 1, REPLANT = 2, BOTH = HARVEST | REPLANT;
+
+    /* What a field's harvest gave, kept for its replant part's summary line. */
+    public static class Result {
+	int harvested;
+	Map<String, double[]> hq = new TreeMap<>();
+    }
+
+    static void field(BotContext ctx, Map<String, String> args, int phase, Result res) throws Exception {
+	boolean doharvest = (phase & HARVEST) != 0, doreplant = (phase & REPLANT) != 0;
 	dropped.clear();
 	String an = arg(args, "area", "");
 	Areas.Area area = ctx.areas.byname(an);
@@ -99,8 +113,8 @@ public class FarmBot extends Bot {
 	 * whole=yes: no harvest while any plant is unripe, unless a harvest was
 	 * left unfinished.
 	 */
-	boolean harvestok = true;
-	if(!arg(args, "whole", "yes").toLowerCase().startsWith("n")) {
+	boolean harvestok = doharvest;
+	if(doharvest && !arg(args, "whole", "yes").toLowerCase().startsWith("n")) {
 	    final Area wt = tiles;
 	    List<Gob> plants = ctx.gobs(BotContext.inarea(wt).and(g -> fc.gob().equals(BotContext.resname(g))));
 	    int ripen = 0;
@@ -114,7 +128,7 @@ public class FarmBot extends Bot {
 		} else {
 		    ctx.log("Farm: %d of %d plants ripe in %s; waiting until all are ripe (Only harvest when the whole field is ripe)", ripen, plants.size(), area.name);
 		    harvestok = false;
-		    recheck(ctx, args, area, ripen, plants.size());
+		    recheck(ctx, args, area, area.name, ripen, plants.size(), "farm");
 		}
 	    }
 	}
@@ -200,8 +214,11 @@ public class FarmBot extends Bot {
 	    if(ctx.gobs(g -> g.id == gid).isEmpty())
 		harvested++;
 	}
-	if(harvested == 0) {
-	    ctx.log("Farm: nothing to harvest in %s; going straight to planting", area.name);
+	if(!doharvest) {
+	    harvested = res.harvested;
+	    hq = res.hq;
+	} else if(harvested == 0) {
+	    ctx.log("Farm: nothing to harvest in %s%s", area.name, doreplant ? "; going straight to planting" : "");
 	    /* None of this crop's plants at all, but other plants: say which, in
 	     * case the crop's plant name is wrong (e.g. one not yet confirmed). */
 	    Area ft = ctx.arrive(area);
@@ -226,7 +243,7 @@ public class FarmBot extends Bot {
 	 */
 	/* Lettuce, watermelon, pumpkin: the seeds come from what lies on the ground, opened in the
 	 * inventory, so it is all picked up, opened and stored in trips before replanting. */
-	if(crop.collectfirst && (crop.ground != null)) {
+	if(doharvest && crop.collectfirst && (crop.ground != null)) {
 	    opentrips(ctx, area, crop, keepextras);
 	    String s = Crops.item(crop, true);
 	    if(s != null)
@@ -265,6 +282,13 @@ public class FarmBot extends Bot {
 	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0)) {
 	    ctx.note("Storing the harvested %s, to replant with the best in storage", String.join(", ", keep));
 	    store(ctx, keep, KEEPALL);
+	}
+	res.harvested = harvested;
+	res.hq = hq;
+	/* Harvest only (farmall): the field's ground items and extras are stored now, before the next field. */
+	if(!doreplant) {
+	    collectground(ctx, area, crop, keepextras);
+	    return;
 	}
 	int planted = 0;
 	failed.clear();
@@ -369,14 +393,8 @@ public class FarmBot extends Bot {
 	 * and stored last (either order works), once the
 	 * seeds kept for replanting are planted or stored: before that the
 	 * inventory was too full to pick anything up. */
-	if((crop.ground != null) && !crop.collectfirst) {
-	    if(keepextras)
-		collect(ctx, area, crop);
-	    else
-		ctx.log("Farm: leaving the %s on the field (extras=leave)", crop.ground.isEmpty() ? "dropped items" : crop.ground);
-	}
-	if(keepextras)
-	    pickextras(ctx, area, crop);
+	if(doharvest)
+	    collectground(ctx, area, crop, keepextras);
 
 	/* One line in #information for every bulk run. */
 	double[] h = null;
@@ -394,6 +412,18 @@ public class FarmBot extends Bot {
 	unfinished(area, false);
     }
 
+    /* Ground items (straw, fibres) and the extras dropped during the run: picked up and stored, or left. */
+    private static void collectground(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepextras) throws Exception {
+	if((crop.ground != null) && !crop.collectfirst) {
+	    if(keepextras)
+		collect(ctx, area, crop);
+	    else
+		ctx.log("Farm: leaving the %s on the field (extras=leave)", crop.ground.isEmpty() ? "dropped items" : crop.ground);
+	}
+	if(keepextras)
+	    pickextras(ctx, area, crop);
+    }
+
     /* Is a plant at this stage to be harvested? Multi-stage: per the setting (seeds, produce or any). */
     /*
      * Partly ripe field: posts the percentage and, in a scheduled run, writes
@@ -403,7 +433,7 @@ public class FarmBot extends Bot {
     public static final String RECHECKREQ = "recheck.req";
     static final long RECHECKMAX = 24L * 60 * 60 * 1000;
 
-    private static void recheck(BotContext ctx, Map<String, String> args, Areas.Area area, int ripen, int total) {
+    static void recheck(BotContext ctx, Map<String, String> args, Areas.Area area, String label, int ripen, int total, String bot) {
 	int pct = (int)Math.floor(100.0 * ripen / Math.max(1, total));
 	int mins;
 	try {
@@ -417,14 +447,14 @@ public class FarmBot extends Bot {
 	} catch(NumberFormatException e) {
 	    since = now;
 	}
-	String head = String.format("%s: %d%% ripe (%d of %d)", area.name, pct, ripen, total);
+	String head = String.format("%s: %d%% ripe (%d of %d)", label, pct, ripen, total);
 	if(mins == 0) {
 	    Notify.info("%s; not harvested (whole field not ripe)", head);
 	    return;
 	}
 	if(now - since > RECHECKMAX) {
 	    Notify.info("%s; still not all ripe after 24 h of re-checks, so no more re-checks", head);
-	    Notify.alert("recheck" + area.id, "%s has been partly ripe for over 24 hours (%d%%): check the field (a dead row? the right crop?)", area.name, pct);
+	    Notify.alert("recheck" + area.id, "%s has been partly ripe for over 24 hours (%d%%): check the field (a dead row? the right crop?)", label, pct);
 	    return;
 	}
 	if(Notify.RUN.isEmpty()) {
@@ -438,11 +468,11 @@ public class FarmBot extends Bot {
 		vals.put(e.getKey(), e.getValue());
 	}
 	vals.put("since", Long.toString(since));
-	String job = BotParams.job("farm", vals);
+	String job = BotParams.job(bot, vals);
 	String when = new java.text.SimpleDateFormat("HH:mm").format(new Date(now + mins * 60000L));
 	try {
 	    java.nio.file.Path f = Store.dir().resolve(RECHECKREQ);
-	    String ln = String.join("\t", Notify.RUN, Integer.toString(mins), Integer.toString(area.id), area.name.replace('\t', ' '), job.replace('\t', ' ')) + "\n";
+	    String ln = String.join("\t", Notify.RUN, Integer.toString(mins), Integer.toString(area.id), label.replace('\t', ' '), job.replace('\t', ' ')) + "\n";
 	    java.nio.file.Files.write(f, ln.getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 	    Notify.info("%s; checking again at %s", head, when);
 	} catch(java.io.IOException e) {

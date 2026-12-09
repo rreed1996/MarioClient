@@ -10,7 +10,7 @@ public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
 	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
+	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
 	"bot-pig", "bot-pigadd", "bot-pigcull",
@@ -42,6 +42,7 @@ public class BotIcons {
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
+	case "bot-farmall":   wheat(g); line(g, GREEN, 2.4f, 25, 3, 25, 13); line(g, GREEN, 2.4f, 20, 8, 30, 8); return(true);
 	case "bot-swill":     swill(g); return(true);
 	case "bot-feed":      swill(g); line(g, RED, 2.2f, 27, 18, 31, 12); return(true);
 	case "bot-sheep":     sheep(g); return(true);

@@ -1847,6 +1847,8 @@ public class DiscordHub {
 		s = "scenario " + v.get("name");
 	    else if((bot.equals("farm") || bot.equals("farmq")) && (v.containsKey("area") || v.containsKey("field")))
 		s = (v.containsKey("since") ? "re-check " : (bot + " ")) + (v.containsKey("area") ? v.get("area") : v.get("field"));
+	    else if(bot.equals("farmall") && v.containsKey("seeds"))
+		s = (v.containsKey("since") ? "re-check " : "farmall ") + v.get("seeds");
 	}
 	return((s.length() > n) ? (s.substring(0, n - 1) + "…") : s);
     }
