@@ -392,6 +392,8 @@ public class TreeBot extends Bot {
 	final Areas.Area area;
 	final long gob;
 	int free, sprouted, planted, dead;
+	/* Its quality by Inspect, -1 if unread. */
+	double q = -1;
 	Table(Areas.Area area, long gob) {this.area = area; this.gob = gob;}
     }
 
@@ -399,7 +401,8 @@ public class TreeBot extends Bot {
 
     /*
      * Reads every herbalist table. Dead pots are taken out and emptied on the way. With take > 0,
-     * sprouted pots of the kind are taken into the inventory, up to that many.
+     * sprouted pots of the kind are taken into the inventory, up to that many. Tables with room are
+     * inspected for their quality, and the list is sorted best first.
      */
     private static List<Table> tables(BotContext ctx, String kind, int take, int[] taken) {
 	List<Table> ret = new ArrayList<>();
@@ -450,8 +453,12 @@ public class TreeBot extends Bot {
 		ret.add(t);
 		ctx.closewindow(inv);
 		ctx.sleep(250);
+		if(t.free > 0)
+		    t.q = ctx.objquality(g);
 	    }
 	}
+	/* The best table first: pots are put in that order. */
+	ret.sort((a, b) -> Double.compare(b.q, a.q));
 	return(ret);
     }
 

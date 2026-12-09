@@ -1107,6 +1107,45 @@ public class BotContext {
 	return(false);
     }
 
+    /* Qualities of placed objects read this session, by object id. */
+    private static final Map<Long, Double> objqs = new HashMap<>();
+
+    /*
+     * The quality of placed object g: the Inspect action and a click on it, and the game's message
+     * "Quality: N". Read once a session per object. -1 when no answer came.
+     */
+    public double objquality(Gob g) {
+	synchronized(objqs) {
+	    Double k = objqs.get(g.id);
+	    if(k != null)
+		return(k);
+	}
+	try(Timing.Span t = Timing.begin("inspecting")) {
+	    String pre = GameFacts.s("msg.quality");
+	    long before = gui.lastmsgat;
+	    act(GameFacts.s("act.inspect"));
+	    sleep(300);
+	    clickgob(g, 1, 0);
+	    double[] q = {-1};
+	    waitfor(() -> {
+		    String m = gui.lastmsgtext;
+		    if((gui.lastmsgat == before) || (m == null) || !m.startsWith(pre))
+			return(false);
+		    try {
+			q[0] = Double.parseDouble(m.substring(pre.length()).trim());
+		    } catch(NumberFormatException e) {
+		    }
+		    return(true);
+		}, 4000);
+	    rclickmap(mypos());
+	    sleep(200);
+	    if(q[0] >= 0) {
+		synchronized(objqs) {objqs.put(g.id, q[0]);}
+	    }
+	    return(q[0]);
+	}
+    }
+
     /*
      * Right-clicks inventory item w and picks opt from its menu. The menu can be slow while the last
      * action finishes, so the character is let finish first, and a menu that hasn't come in 0.25 s is

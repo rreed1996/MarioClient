@@ -92,6 +92,8 @@ public class GameFacts {
 	f("menu.chop", Kind.MENU, "Chop", null, null, "Right-clicking a tree or bush: fells it (always the last option taken)");
 	f("act.destroy", Kind.ACTION, "destroy", null, null, "The Destroy action, then a click on the stump");
 	f("act.carry", Kind.ACTION, "carry", null, null, "The Carry action, then a click on a log");
+	f("act.inspect", Kind.ACTION, "inspect", null, null, "The Inspect action, then a click on a placed object: the game answers with its quality");
+	f("msg.quality", Kind.INFO, "Quality: ", null, null, "How the game's message after Inspect on a placed object begins (Quality: 405)");
 	f("item.axe", Kind.OBJECT, "axe", null, null, "Part of an axe's name (not a pickaxe), in the belt to chop");
 	f("item.shovel", Kind.OBJECT, "shovel", null, null, "Part of a shovel's name, put on to remove stumps");
 	f("item.yester", Kind.OBJECT, "-yester", null, null, "Part of the name of a tree's winter fruit (sorbapple-yester, cherry-yester): a seed, never dropped");
