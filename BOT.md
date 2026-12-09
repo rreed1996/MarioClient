@@ -171,7 +171,7 @@ Stockpile areas are counted without opening every pile, so packed areas work too
 - Piles it can't reach are listed as not reached, never counted as empty.
 - With a keep amount, nothing is cleared while only the number of piles is known.
 
-At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information.
+At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information, headed by the season, its day out of its length and the game time ("📅 Summer, day 12 of 105, 14:35 game time"; posted on every run, also when nothing moved). Season lengths are the game fact `cal.seasondays` (30,105,30,15).
 
 ### tidy
 

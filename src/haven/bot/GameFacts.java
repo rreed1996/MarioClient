@@ -149,6 +149,7 @@ public class GameFacts {
 	f("info.curio", Kind.INFO, "Curio", null, null, "Part of the name of a curiosity's item info (study time on items)");
 	f("info.curio.time", Kind.INFO, "time", null, null, "The field of that info holding the study time in game seconds");
 	f("cal.seasons", Kind.INFO, "spring,summer,autumn,winter", null, null, "Season names by the calendar's season number (0 first)");
+	f("cal.seasondays", Kind.INFO, "30,105,30,15", null, null, "Game days in each season, in the order of cal.seasons (Manage inventory posts the day of the season out of these)");
 	f("num.timeratio", Kind.NUMBER, "3.29", null, null, "Game seconds per real second (study time in real hours)");
 	f("tile.water", Kind.TILE, "gfx/tiles/water,gfx/tiles/deep,gfx/tiles/owater,gfx/tiles/odeep,gfx/tiles/odeeper", "gfx/tiles/water", null, "Water tiles (item drop protection)");
 	/* Animal roster (Cattle Roster window). Row and field names are the game's own classes. */

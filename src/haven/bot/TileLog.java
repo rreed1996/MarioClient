@@ -165,6 +165,28 @@ public class TileLog {
 	}
     }
 
+    /* "Summer, day 12 of 105, 14:35 game time", or "" before the server has sent the calendar. */
+    public static String calendar(BotContext ctx) {
+	try {
+	    Astronomy a = ctx.gui.ui.sess.glob.ast;
+	    if(a == null)
+		return("");
+	    String name = season(ctx);
+	    name = name.isEmpty() ? name : (Character.toUpperCase(name.charAt(0)) + name.substring(1));
+	    int mins = (int)Math.floor(a.dt * 24 * 60) % (24 * 60);
+	    String time = String.format("%02d:%02d game time", mins / 60, mins % 60);
+	    List<String> days = GameFacts.list("cal.seasondays");
+	    if((a.is >= 0) && (a.is < days.size())) {
+		int len = Integer.parseInt(days.get(a.is).trim());
+		int day = Math.min(len, (int)Math.floor(a.sp * len) + 1);
+		return(String.format("%s, day %d of %d, %s", name, day, len, time));
+	    }
+	    return(name + ", " + time);
+	} catch(RuntimeException e) {
+	    return("");
+	}
+    }
+
     /*
      * The bot planted tile tc of field with seed quality q. Starts its record;
      * an open record left on the same tile is closed as lost.
