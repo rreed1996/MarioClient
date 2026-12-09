@@ -258,7 +258,7 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
   - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
   - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
   - Stumps standing alone.
-  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. A Mirkwood log can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards.
+  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
 - There is no one-seed rule: every tree is felled.
 - What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
 - `drop=yes`: branches, bark and chipped stone are dropped at once without trying storage, and every log is sawn into boards on the spot.

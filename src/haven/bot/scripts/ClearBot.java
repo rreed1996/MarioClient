@@ -97,7 +97,7 @@ public class ClearBot extends Bot {
     }
 
     private static boolean clearable(String r) {
-	return(isboulder(r) || Trees.istree(r) || Trees.isstump(r) || Trees.islog(r));
+	return(isboulder(r) || Trees.istree(r) || Trees.isstump(r) || Trees.islog(r) || Trees.mirk(r));
     }
 
     /* Carried items */
@@ -323,7 +323,7 @@ public class ClearBot extends Bot {
 		haven.Area tiles = ctx.arrive(a);
 		Gob l = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> {
 			String r = BotContext.resname(g);
-			return(Trees.islog(r) && Trees.iskind(r, wood) && !BotContext.carried(g) && !skipped(g));
+			return((Trees.islog(r) || (Trees.mirk(r) && wood.isEmpty())) && Trees.iskind(r, wood) && !BotContext.carried(g) && !skipped(g));
 		    })));
 		if(l == null)
 		    break;

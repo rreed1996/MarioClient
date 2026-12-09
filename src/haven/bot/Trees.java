@@ -190,9 +190,14 @@ public class Trees {
 	return((res != null) && res.startsWith(GameFacts.s("dir.trees")) && res.endsWith(GameFacts.s("item.stumpend")));
     }
 
+    /* The old Mirkwood trunk (log.mirk): neither a tree nor a log, only chopped into blocks. */
+    public static boolean mirk(String res) {
+	return((res != null) && res.equals(GameFacts.s("log.mirk")));
+    }
+
     /* A standing tree or bush (not a log or stump). */
     public static boolean istree(String res) {
-	if((res == null) || islog(res) || isstump(res))
+	if((res == null) || islog(res) || isstump(res) || mirk(res))
 	    return(false);
 	return(res.startsWith(GameFacts.s("dir.trees")) || res.startsWith(GameFacts.s("dir.bushes")));
     }

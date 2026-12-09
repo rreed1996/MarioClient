@@ -297,9 +297,9 @@ public class Felling {
     /* Log kinds already said to take the stand-in size this session. */
     private static final Set<String> standin = new HashSet<>();
 
-    /* Is the log one that is never sawn nor given the stand-in size (Mirkwood)? */
+    /* Is it the old Mirkwood trunk, never sawn nor given the stand-in size? */
     public static boolean mirk(String logres) {
-	return((logres != null) && Inv.shortname(logres).toLowerCase().contains(GameFacts.s("log.mirk")));
+	return(Trees.mirk(logres));
     }
 
     /*
