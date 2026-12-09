@@ -394,7 +394,10 @@ public class ClearBot extends Bot {
 		    continue;
 		roomfor(ctx, 8);
 		/* A Mirkwood log can't be sawn: it is chopped into blocks, as is any log that gave no boards. */
+		Map<String, Integer> had = Inv.unitsbyname(ctx);
 		int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
+		/* What else came in while sawing (a woodshaving) is put away like the rest. */
+		gained(ctx, had, null);
 		if(b >= 0) {
 		    nsawn++;
 		    nboards += b;

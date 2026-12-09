@@ -198,6 +198,7 @@ Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) a
 - In an order run it never saws more than the board storage takes: per Storage area listing boards, the free space in its piles plus new piles up to its most stockpiles and only as many as fit on its free ground, and no more than its Limit (whichever is less), one less for lag. The piles are read at the start and after each storing; when full it stops ("the board storage is full") and the order waits for the next window. Areas without either setting don't cap it.
 - Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("Logs left in LogArea: 6 (4 pine, 2 larch)").
 - Order runs report what they have stored after each storing trip: the Orders tab and `!orders` show "35 (+14 this run)" while it runs.
+- Anything else that comes in while sawing (a Wondrous Woodshaving and the like) is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
 
 ### trees
 

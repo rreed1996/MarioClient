@@ -65,6 +65,7 @@ public class SawBot extends Bot {
 	    long sleft = order ? (sroom - 1 - carried(ctx)) : Long.MAX_VALUE;
 	    int room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
 	    if((room <= 0) || ((sleft <= 0) && (carried(ctx) > 0))) {
+		storeextras(ctx);
 		store(ctx);
 		AutoRun.setmade(made);
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
@@ -119,7 +120,12 @@ public class SawBot extends Bot {
 		ctx.sleep(1000);
 		continue;
 	    }
+	    Map<String, Integer> had = Inv.unitsbyname(ctx);
 	    int got = sawn(ctx, log, before, trip);
+	    for(Map.Entry<String, Integer> e : Inv.unitsbyname(ctx).entrySet()) {
+		if(!isboard(e.getKey()) && (e.getValue() > had.getOrDefault(e.getKey(), 0)))
+		    extras.add(e.getKey());
+	    }
 	    logsleft = logcount(ctx, tiles, wood);
 	    if(got <= 0) {
 		if(++fails >= 3) {
@@ -144,6 +150,7 @@ public class SawBot extends Bot {
 	    made += got;
 	    ctx.log("Boards: %d from the %s (%d of %d)", got, Inv.shortname(GobView.resname(log)), made, want);
 	    if((made < want) && (ctx.fitcount(ctx.maininv(), BOARD) - 1 <= 0)) {
+		storeextras(ctx);
 		store(ctx);
 		AutoRun.setmade(made);
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
@@ -151,6 +158,7 @@ public class SawBot extends Bot {
 		sroom = Long.MIN_VALUE;	/* read again: the piles just took them */
 	    }
 	}
+	storeextras(ctx);
 	store(ctx);
 	AutoRun.setmade(made);
 	if(windowend)
@@ -196,6 +204,20 @@ public class SawBot extends Bot {
     static void sawnup(long id) {
 	if(usedlogs.add(id))
 	    AutoRun.use("logs", 1);
+    }
+
+    /* Other items that came in while sawing (a woodshaving and the like). */
+    private final Set<String> extras = new TreeSet<>();
+    private final List<String> extranotes = new ArrayList<>();
+
+    /* Stores the extras like everything else, Overflow included, and drops what nothing takes. */
+    private void storeextras(BotContext ctx) throws Exception {
+	if(extras.isEmpty())
+	    return;
+	Felling.putaway(ctx, new TreeSet<>(extras), Collections.emptySet(), false, extranotes);
+	for(String n : extranotes)
+	    ctx.log("Boards: %s", n);
+	extranotes.clear();
     }
 
     /* The log being sawn (gob id), 0 for none yet. */
