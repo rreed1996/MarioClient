@@ -308,6 +308,16 @@ public class TreeBot extends Bot {
 	return(null);
     }
 
+    /* The best empty pot carried in the inventory, or null. */
+    private static WItem bestpot(BotContext ctx) {
+	WItem b = null;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(Pots.ispot(w) && (Pots.state(w) == Pots.State.EMPTY) && ((b == null) || (Quality.of(w.item) > Quality.of(b.item))))
+		b = w;
+	}
+	return(b);
+    }
+
     /* The item on the cursor, or null. */
     private static GItem held(BotContext ctx) {
 	WItem h = ctx.gui.vhand;
@@ -1087,30 +1097,32 @@ public class TreeBot extends Bot {
     private String prepareone(BotContext ctx, List<Stock> pots, List<Stock> soil, List<Stock> seeds, List<Long> barrels,
 			      List<Table> tabs, int persoil, double perwater, Set<String> plants) {
 	String potname = GameFacts.s("item.treepot");
-	/* The pot. */
-	WItem pot = carriedpot(ctx, s -> s == Pots.State.EMPTY);
-	if(pot == null) {
-	    Stock ps = best(pots);
-	    if(ps == null)
-		return("no empty pot left");
+	/* The pot: the best empty one, carried or in a container. */
+	WItem pot = bestpot(ctx);
+	Stock ps = best(pots);
+	if((ps != null) && ((pot == null) || (ps.best() > Quality.of(pot.item)))) {
 	    ctx.arrive(ps.area);
 	    Inventory inv = open(ctx, gob(ctx, ps.gob));
 	    if(inv == null)
 		return("the pot container didn't open");
+	    WItem take = null;
 	    for(WItem w : ctx.items(inv)) {
-		if(potname.equals(BotContext.itemname(w)) && (Pots.state(w) == Pots.State.EMPTY)) {
-		    ctx.transfer(w);
-		    ctx.waitfor(() -> carriedpot(ctx, s -> s == Pots.State.EMPTY) != null, 3000);
-		    break;
-		}
+		if(potname.equals(BotContext.itemname(w)) && (Pots.state(w) == Pots.State.EMPTY)
+		   && ((take == null) || (Quality.of(w.item) > Quality.of(take.item))))
+		    take = w;
+	    }
+	    if(take != null) {
+		int had = Inv.units(ctx, w -> Pots.ispot(w) && (Pots.state(w) == Pots.State.EMPTY));
+		ctx.transfer(take);
+		ctx.waitfor(() -> Inv.units(ctx, w -> Pots.ispot(w) && (Pots.state(w) == Pots.State.EMPTY)) > had, 3000);
 	    }
 	    ps.qs.remove(0);
 	    ctx.closewindow(inv);
 	    ctx.sleep(250);
-	    pot = carriedpot(ctx, s -> s == Pots.State.EMPTY);
-	    if(pot == null)
-		return("couldn't take an empty pot");
+	    pot = bestpot(ctx);
 	}
+	if(pot == null)
+	    return((ps == null) ? "no empty pot left" : "couldn't take an empty pot");
 	WItem fpot = pot;
 	/* Soil, the best first, wherever it is. */
 	Set<String> soilnames = new HashSet<>(GameFacts.list("tree.soil"));
