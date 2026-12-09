@@ -148,7 +148,7 @@ A freshly plowed empty field is planted from storage straight away. The item to 
 ### Where replanting seeds/produce come from
 
 1. Areas with the **Excess quality seeds** role that list the item under Take: all of it, best first.
-2. Still short: every area with the **Normal bulk seeds/produce** or **Bulk seed sorting** role that lists it under Take: the highest quality first, wherever it is. Stockpiles (quality unknown) only when containers and barrels don't have enough. Readings of containers and barrels are reused for an hour.
+2. Still short: every area with the **Normal bulk seeds/produce** or **Bulk seed sorting** role that lists it under Take: the highest quality first, wherever it is. Stockpiles (quality unknown) only when containers and barrels don't have enough. Readings of containers and barrels are reused for an hour, unless something was stored in the area since, or the reading found none.
 
 After replanting, unused seeds or produce that came from an Excess area go back into it. The rest goes to bulk storage.
 

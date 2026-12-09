@@ -209,6 +209,7 @@ public class DepositBot extends Bot {
 	    Area tiles;
 	    try {
 		ctx.note("Going to %s", a.name);
+		BulkSource.touched(a);
 		tiles = ctx.arrive(a);
 	    } catch(RuntimeException e) {
 		if(e instanceof BotContext.Stopped)

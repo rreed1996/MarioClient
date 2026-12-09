@@ -63,6 +63,8 @@ public class KeepBest {
      */
     public static int settle(BotContext ctx, Areas.Area a, String item, int keep, Predicate<WItem> what, boolean trim, boolean dry) {
 	try(Timing.Span t = Timing.begin("keeping the best in chests")) {
+	    if(!dry)
+		BulkSource.touched(a);
 	    return(settle0(ctx, a, item, keep, what, trim, dry));
 	}
     }
