@@ -98,7 +98,7 @@ Each tile the quality farm bot plants gets a record in `~/.haven-bot/hist-tiles.
 - Lettuce, watermelon and pumpkin give their quality when the head is opened. It goes to the recorded tile the head lies on or next to.
 
 Two reports come from these records (`!report rolls`, `!report growth`):
-- Rolls: per crop and interval, how many harvested tiles came out different from their seed, higher, and lower.
+- Rolls: per crop and interval, how many harvested tiles came out different from their seed, higher, lower, and the same (within 0.1).
 - Growth: per crop and field, hours from planting until each stage was first seen. A run only sees a stage when it looks, so a stage was reached up to one interval earlier.
 
 ## Crop groups
