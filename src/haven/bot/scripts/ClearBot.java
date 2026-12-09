@@ -19,9 +19,11 @@ public class ClearBot extends Bot {
     private final Set<String> mine = new TreeSet<>(), atstart = new HashSet<>();
     /* Stone names chipped off boulders, dropped at once with drop=yes. */
     private final Set<String> stone = new TreeSet<>();
+    /* Item names taken out of squirrel caches, also dropped at once with drop=yes. */
+    private final Set<String> cached = new TreeSet<>();
     private final List<String> notes = new ArrayList<>();
     private boolean drop;
-    private int nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked;
+    private int ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "");
@@ -45,6 +47,7 @@ public class ClearBot extends Bot {
 	    for(int round = 1; round <= ROUNDS; round++) {
 		ctx.check();
 		ctx.note("Clearing %s: round %d", z.name, round);
+		caches(ctx, z);
 		boulders(ctx, z);
 		trees(ctx, z, side, true);
 		logs(ctx, z, mid);
@@ -61,8 +64,8 @@ public class ClearBot extends Bot {
 	    /* Its own areas go whenever the job stops. */
 	    ctx.areas.remove(fall);
 	    ctx.areas.remove(z);
-	    String s = String.format("Clearing %s%s: %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
-				     z.name, done ? " done" : " stopped", nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
+	    String s = String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
+				     z.name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
 				     givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup)),
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
 	    ctx.log("%s", s);
@@ -97,7 +100,7 @@ public class ClearBot extends Bot {
     }
 
     private static boolean clearable(String r) {
-	return(isboulder(r) || Trees.istree(r) || Trees.isstump(r) || Trees.islog(r) || Trees.mirk(r));
+	return(iscache(r) || isboulder(r) || Trees.istree(r) || Trees.isstump(r) || Trees.islog(r) || Trees.mirk(r));
     }
 
     /* Carried items */
@@ -120,6 +123,7 @@ public class ClearBot extends Bot {
     private void putaway(BotContext ctx) throws Exception {
 	if(drop) {
 	    Set<String> now = new TreeSet<>(stone);
+	    now.addAll(cached);
 	    now.addAll(GameFacts.list("clear.drop"));
 	    for(String n : now) {
 		if(mine.contains(n))
@@ -132,6 +136,60 @@ public class ClearBot extends Bot {
     private void roomfor(BotContext ctx, int slots) throws Exception {
 	if(ctx.freeslots(ctx.maininv()) < slots)
 	    putaway(ctx);
+    }
+
+    /* Squirrel caches */
+
+    private static boolean iscache(String r) {
+	return((r != null) && r.equals(GameFacts.s("obj.squirrelcache")));
+    }
+
+    private void caches(BotContext ctx, Areas.Area z) throws Exception {
+	while(true) {
+	    ctx.check();
+	    haven.Area tiles = ctx.arrive(z);
+	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> iscache(BotContext.resname(g)) && !skipped(g))));
+	    if(c == null)
+		return;
+	    if(emptycache(ctx, c) && Felling.destroyobj(ctx, c))
+		ncaches++;
+	    else
+		failed(c);
+	}
+    }
+
+    /*
+     * Takes everything out of cache c, putting it away between trips when the inventory fills. Not
+     * known whether a full cache can be destroyed, so it is always emptied first. True when empty.
+     */
+    private boolean emptycache(BotContext ctx, Gob c) throws Exception {
+	long id = c.id;
+	for(int trip = 0; trip < 5; trip++) {
+	    ctx.check();
+	    Gob g = ctx.ui.sess.glob.oc.getgob(id);
+	    if(g == null)
+		return(true);
+	    Inventory inv = ctx.opencontainer(g, 8000);
+	    if(inv == null)
+		return(false);
+	    Storing.waitloaded(ctx, inv);
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
+	    for(WItem w : ctx.items(inv)) {
+		if(ctx.freeslots(ctx.maininv()) < 1)
+		    break;
+		ctx.transfer(w);
+		ctx.sleep(150);
+	    }
+	    ctx.sleep(400);
+	    boolean empty = ctx.items(inv).isEmpty();
+	    ctx.closewindow(inv);
+	    ctx.sleep(250);
+	    gained(ctx, before, cached);
+	    putaway(ctx);
+	    if(empty)
+		return(true);
+	}
+	return(false);
     }
 
     /* Boulders */

@@ -173,6 +173,11 @@ public class Felling {
 	String err = EquipSets.wear(ctx, Felling::isshovel, "shovel");
 	if(err != null)
 	    ctx.log("Stump: %s; the game uses whatever tool can do it", err);
+	return(destroyobj(ctx, s));
+    }
+
+    /* The Destroy action on object s, with whatever tool is in hand (the game takes one it needs). True once it is gone. */
+    public static boolean destroyobj(BotContext ctx, Gob s) {
 	long id = s.id;
 	for(int i = 0; i < 4; i++) {
 	    ctx.check();
