@@ -99,7 +99,7 @@ public class FootprintBot extends Bot {
 				 shortnm, w, h, w / MCache.tilesz.x, h / MCache.tilesz.y,
 				 uneven ? ", its sides are not straight, so this is the box around it" : "");
 	ctx.log("%s", s);
-	Notify.info("%s", s);
+	Notify.post("tests", Notify.titled("🧪", s));
     }
 
     /* A known shape: what is left of each stop distance beyond the shape is the character's half-width. */
@@ -126,7 +126,7 @@ public class FootprintBot extends Bot {
 	String s = String.format("Character measured against %s: %.2f units from its middle to its edge (%d sides, %.2f to %.2f). Saved. Now map the objects without a box.",
 				 shortnm, r, n, lo, hi);
 	ctx.log("%s", s);
-	Notify.info("%s", s);
+	Notify.post("tests", Notify.titled("🧪", s));
     }
 
     /*

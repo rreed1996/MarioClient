@@ -99,7 +99,7 @@ public class SelfTestBot extends Bot {
 	    ctx.log("Could not write selftest.txt: %s", e.getMessage());
 	}
 	ctx.log("%s", sum);
-	Notify.info("%s", sum);
+	Notify.post("tests", Notify.titled("🧪", sum));
 	if(fail > 0)
 	    throw(new IllegalStateException(fail + " check(s) failed: " + String.join("; ", failed)));
     }

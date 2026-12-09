@@ -129,7 +129,7 @@ public abstract class StorageTest extends Bot {
 				 (left > 0) ? (", " + left + " left over") : "",
 				 (buried > 0) ? (", " + buried + " buried " + noun() + "(s) passed over") : "");
 	ctx.log("%s", s);
-	Notify.info("%s", s);
+	Notify.post("tests", Notify.titled("🧪", s));
     }
 
     private String meter(Meter m) {

@@ -61,6 +61,8 @@ public class Animals {
 	public int memorized, named, logged, milked, shorn, culled, butchered, skipped;
 	/* Storage was full: animal products are dropped at the feet for the rest of this run. */
 	public boolean dropping;
+	/* Problems this run, posted together after the run (kind herdwarn). */
+	public final List<String> warns = new ArrayList<>();
 	public double poured;
 	public Herd(BotContext ctx, String kind, Areas.Area pen) {
 	    this.kind = kind;
@@ -193,7 +195,7 @@ public class Animals {
 	    st.add(s.name + "=" + String.join(",", v));
 	}
 	History.add(History.HERD, h.kind, h.pen.name, Integer.toString(all.size()), avg[0], avg[1], avg[2], avg[3], String.join(";", st));
-	return(String.format("; %d living, average score %s (adults %s, males %s, females %s)", all.size(),
+	return(String.format("%d living · average score %s (adults %s, males %s, females %s)", all.size(),
 			     avg[0], avg[1].isEmpty() ? "-" : avg[1], avg[2].isEmpty() ? "-" : avg[2], avg[3].isEmpty() ? "-" : avg[3]));
     }
 
@@ -215,7 +217,7 @@ public class Animals {
 	String s = String.format("%s: storage is full, so the animal products are dropped on the ground for the rest of"
 				 + " this run; the herd is still being looked after", h.pen.name);
 	ctx.log("%s", s);
-	Notify.info("%s", s);
+	h.warns.add("⚠ Storage full: animal products dropped on the ground for the rest of the run");
     }
 
     /* Drops at the feet what storing would take. */
@@ -570,7 +572,7 @@ public class Animals {
 	String s = String.format("%s: couldn't get to the animal at %s for 2 minutes; skipped it for this run (%s)",
 				 h.pen.name, (g == null) ? "?" : g.rc, what);
 	ctx.log("%s", s);
-	Notify.info("%s", s);
+	h.warns.add(String.format("⚠ Couldn't reach an animal for 2 minutes, skipped it (%s)", what));
     }
 
     /* Memorizing */
@@ -1119,7 +1121,7 @@ public class Animals {
 			return(true);
 		    Gob c = byid(ctx, id);
 		    ctx.log("%s: couldn't get to the carcass at %s for 2 minutes; left for the next run", at.name, c.rc);
-		    Notify.info("%s: couldn't get to a carcass at %s for 2 minutes; left for the next run", at.name, c.rc);
+		    h.warns.add("⚠ Couldn't reach a carcass" + ((at != h.pen) ? (" in " + at.name) : "") + " for 2 minutes; left for the next run");
 		    return(false);
 		}
 		Gob c = byid(ctx, id);
@@ -1170,7 +1172,7 @@ public class Animals {
 		} else if(w == IDLE) {
 		    if(++fails >= 2) {
 			ctx.log("%s: \"%s\" on the carcass at %s gave nothing twice; left it", h.pen.name, step, c.rc);
-			Notify.info("%s: a carcass at %s couldn't be butchered (%s gave nothing); it was left", h.pen.name, c.rc, step);
+			h.warns.add(String.format("⚠ A carcass couldn't be butchered (%s gave nothing); it was left", step));
 			return(false);
 		    }
 		} else {

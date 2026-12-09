@@ -473,7 +473,7 @@ public class SchedulerApp extends JFrame {
 	    if(o.left() <= 0) {
 		o.status = "done";
 		note = String.format("Order #%d done: %d %s gathered.", o.id, o.got, o.label);
-		hub.orderinfo(String.format("Order #%d done: %d %s. %s", o.id, o.got, o.label, o.costtext()));
+		hub.orderinfo(String.format("Order #%d done: %d %s", o.id, o.got, o.label), o.costshort());
 	    } else {
 		/* Came up short (materials ran out, or it failed): not again in this window. */
 		if((made < asked) && (t.length > 2) && !t[2].equals("now"))

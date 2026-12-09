@@ -59,8 +59,16 @@ public class HerdBot extends Bot {
 	String herd = Animals.record(ctx, h);
 	String line = String.format("Herd (%s, %s): %d added to the roster, %d named, %d births logged, %d milked, %d shorn, %d culled, %d butchered%s%s",
 				    kind, pen.name, h.memorized, h.named, h.logged, h.milked, h.shorn, h.culled, h.butchered,
-				    (h.skipped > 0) ? String.format("; %d skipped (couldn't be reached)", h.skipped) : "", herd);
+				    (h.skipped > 0) ? String.format("; %d skipped (couldn't be reached)", h.skipped) : "", herd.isEmpty() ? "" : ("; " + herd));
 	ctx.log("%s", line);
-	Notify.info("%s", line);
+	String done = Notify.counts(h.memorized, "added to the roster", h.named, "named", h.logged, "births logged", h.milked, "milked",
+				    h.shorn, "shorn", h.culled, "culled", h.butchered, "butchered", h.skipped, "skipped");
+	Notify.post("herd", "🐄 **" + pen.name + " (" + kind + ")**", done.isEmpty() ? "Nothing to do" : done, herd);
+	if(!h.warns.isEmpty()) {
+	    List<String> w = new ArrayList<>();
+	    w.add("🐄 **" + pen.name + " (" + kind + "): problems**");
+	    w.addAll(new LinkedHashSet<>(h.warns));
+	    Notify.post("herdwarn", w);
+	}
     }
 }

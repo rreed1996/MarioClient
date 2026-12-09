@@ -114,7 +114,12 @@ public class TreeBot extends Bot {
 				     z.name, Trees.farm(z).kind, hv[0], hv[1], hv[2], hv[3], planted, prepared,
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", notes)));
 	    ctx.log("%s", s);
-	    Notify.info("%s", s);
+	    List<String> post = new ArrayList<>();
+	    post.add("🌳 **" + z.name + " (" + Trees.farm(z).kind + ")**");
+	    String done = Notify.counts(hv[0], "gathered from", hv[1], "felled", hv[2], "stumps removed", hv[3], "logs stacked", planted, "planted", prepared, "pots prepared");
+	    post.add(done.isEmpty() ? "Nothing to do" : done);
+	    post.addAll(notes);
+	    Notify.post("trees", post);
 	}
     }
 
@@ -191,7 +196,10 @@ public class TreeBot extends Bot {
 				 (off > 0) ? (", " + off + " trees or stumps off the grid") : "",
 				 (logs > 0) ? (", " + logs + " logs lying there") : "");
 	ctx.log("%s", s);
-	Notify.info("%s", s);
+	Notify.post("trees", String.format("🌳 **%s survey** (%s, %d×%d, gaps %d×%d, felled from the %s)",
+					   z.name, f.kind.isEmpty() ? "no tree kind set" : f.kind, tiles.sz().x, tiles.sz().y, f.ew, f.ns, f.fromname()),
+		    grid.size() + " spots: " + Notify.counts(growing, "growing", grown, "grown", empty, "empty", stumps, "stumps", other, "of another kind").replace(" · ", ", "),
+		    Notify.counts(off, "trees or stumps off the grid", logs, "logs lying there"));
     }
 
     /* Areas and containers */
