@@ -513,8 +513,7 @@ public class Farming {
 		break;
 	    String nm = BotContext.itemname(w);
 	    Map<String, Integer> before = Inv.unitsbyname(ctx);
-	    ctx.iact(w);
-	    if(!ctx.choose(crop.proc, 2500)) {
+	    if(!openmenu(ctx, w, crop.proc)) {
 		noproc.add(nm);
 		continue;
 	    }
@@ -537,6 +536,22 @@ public class Farming {
 	    }
 	}
 	return(got);
+    }
+
+    /*
+     * Right-clicks item w and picks opt from its menu. The menu can be slow after the last
+     * opening, so the character is let finish first, and a menu that never came is asked for
+     * again (3 tries). False only when no menu came or it lacks opt.
+     */
+    private static boolean openmenu(BotContext ctx, WItem w, String opt) {
+	for(int a = 0; a < 3; a++) {
+	    ctx.waitquiet(300, 8000);
+	    ctx.iact(w);
+	    if(ctx.waitfor(() -> {FlowerMenu m = ctx.flowermenu(); return((m != null) && (m.opts != null));}, 6000))
+		return(ctx.choose(opt, 500));
+	    ctx.note("No menu on %s yet; trying again", Inv.shortname(BotContext.itemname(w)));
+	}
+	return(false);
     }
 
     /* Is g an item the crop's harvest dropped on the ground? */
