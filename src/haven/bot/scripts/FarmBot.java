@@ -356,6 +356,9 @@ public class FarmBot extends Bot {
 	    ctx.note("Replanting up to %d of %d tiles with %s (trip %d)", Math.min(Inv.units(ctx, it) / use.per, free), free, Inv.shortname(use.item), trip);
 	    /* Planting passes: each plants the field from one stack (a seed stack
 	     * of 50 does 10 tiles), so go again while it lasts and tiles remain. */
+	    /* The game's planting walk goes in straight lines, so it starts from inside the field. */
+	    intofield(ctx, tiles);
+	    boolean retried = false;
 	    for(int pass = 0; pass < 30; pass++) {
 		ctx.check();
 		int f0 = freetiles(ctx, tiles);
@@ -364,8 +367,14 @@ public class FarmBot extends Bot {
 		gather(ctx, use.item, use.per);
 		if(!plantpass(ctx, tiles, use.item, pass == 0))
 		    break;
-		if(freetiles(ctx, tiles) >= f0)
-		    break;	/* No progress: blocked tiles, done below one by one. */
+		if(freetiles(ctx, tiles) >= f0) {
+		    /* Nothing planted: once more from the nearest free tile, then blocked tiles one by one below. */
+		    if(retried)
+			break;
+		    retried = true;
+		    ctx.log("Farm: the planting walk planted nothing; trying again from inside the field");
+		    intofield(ctx, tiles);
+		}
 	    }
 	    /* Tiles left over while we still carry enough: the game's walk got
 	     * stuck (e.g. on an object); plant those one at a time. */
@@ -566,6 +575,21 @@ public class FarmBot extends Bot {
 	    }
 	}
 	return(false);
+    }
+
+    /* Walks to the center of the nearest free plowed tile, so a straight walk from here stays in the field. */
+    private static void intofield(BotContext ctx, Area tiles) {
+	List<Coord> free = freelist(ctx, tiles);
+	free.removeAll(failed);
+	Coord2d me = ctx.mypos();
+	if(free.isEmpty() || (me == null))
+	    return;
+	Coord t = Collections.min(free, Comparator.comparingDouble(c -> BotContext.tilecenter(c).dist(me)));
+	if(BotContext.tilecenter(t).dist(me) <= MCache.tilesz.x)
+	    return;
+	ctx.note("Stepping into the field before planting");
+	ctx.walk(BotContext.tilecenter(t), 0.5 * MCache.tilesz.x);
+	ctx.waitfor(() -> !ctx.moving(), 5000);
     }
 
     private static boolean plantpass(BotContext ctx, Area tiles, String item, boolean first) {
