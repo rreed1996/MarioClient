@@ -934,9 +934,9 @@ public class DiscordHub {
 	{"char", "!char [NAME]", "Your characters with health, stamina and energy; with a name, a picture of the character sheet (portrait, attributes and skills, equipment, inventory, belt)."},
 	{"item", "!item NAME", "Items seen whose name has NAME: how many you own and where, the quality range seen, which areas put or take them."},
 	{"area", "!area [NAME] [| CHANGE | CHANGE]", "Areas by folder; with a name, its roles and Put/Take items. Changes, separated by |: `put add ITEM [pile] [keep 500] [min 420] [max 600] [priority 2] [limit 3000] [piles 4]` (min/max: the qualities stored here, either may be left out; priority: higher first when several areas take a copy; limit and piles: Storage areas, the most kept here and the most stockpiles, trimmed by Manage inventory), `put remove ITEM`, `take add ITEM`, `take remove ITEM`, `role add ROLE` (e.g. crop:Flax, storage), `role remove ROLE`, `storage containers|barrels|piles` (a Storage area's kind; barrels and piles hold one item, the same in Put and Take), `rename NEW`, `folder NEW`. Example: `!area Flax storage | put add flax fibres pile keep 500`. Areas are added, deleted and drawn in the game."},
-	{"buffs", "!buffs", "Buffs seen on your characters, with which are muted. A buff that appears (at login or while playing) and wasn't there before is alerted in #scheduler-notifications, e.g. a broken Thingpeace."},
-	{"mutebuff", "!mutebuff NAME", "Stops alerts for a buff (its name or resource, or part of it, as in `!buffs`). `!unmutebuff NAME` turns them back on."},
-	{"unmutebuff", "!unmutebuff NAME", "Alerts a muted buff again when it appears."},
+	{"buffs", "!buffs", "Buffs seen on your characters with their text, and which are muted. #scheduler-notifications is alerted when a buff appears (at login or while playing) that wasn't there before, and when a buff's text changes (numbers ignored, so a percentage ticking doesn't count), e.g. a broken Thingpeace."},
+	{"mutebuff", "!mutebuff NAME [all]", "Stops alerts for a buff appearing (its name or resource, or part of it, as in `!buffs`); its text changes are still alerted. Add `all` to silence those too. `!unmutebuff NAME` turns both back on."},
+	{"unmutebuff", "!unmutebuff NAME", "Alerts a muted buff again when it appears and when its text changes."},
 	{"facts", "!facts [WORD|all]", "The last game check's changes and the game facts changed from their defaults; with a word, the facts (names, window titles, buttons, menu options, state numbers the bots rely on) whose key, value or note has it; `all` lists every one."},
 	{"fact", "!fact KEY VALUE", "Changes a game fact after a game update, e.g. `!fact win.cistern Water Cistern` or `!fact crop.wheat.stage 4` (the game check suggests these); `!fact KEY default` puts it back. Games use it from their next start."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
@@ -1446,24 +1446,34 @@ public class DiscordHub {
 	    }
 	    if(byres.isEmpty() && m.isEmpty())
 		return("No buffs seen yet: a game notes them when it logs in.");
-	    StringBuilder sb = new StringBuilder("**Buffs seen** (🔇 muted; `!mutebuff NAME`, `!unmutebuff NAME`)\n");
+	    StringBuilder sb = new StringBuilder("**Buffs seen** (🔇 not alerted when it appears, 🔕 nor when its text changes; `!mutebuff NAME [all]`, `!unmutebuff NAME`)\n");
 	    SimpleDateFormat df = new SimpleDateFormat("EEE d MMM HH:mm");
 	    for(String[] r : byres.values()) {
-		boolean mu = m.contains(r[1].toLowerCase()) || m.contains(r[2].toLowerCase());
-		sb.append(mu ? "🔇 " : "• ").append(r[2]).append(" `").append(r[1]).append("` last on ").append(r[0])
-		    .append(", ").append(df.format(new Date(Long.parseLong(r[3])))).append('\n');
+		boolean mu = BuffWatch.muted(r[1], r[2]), tm = BuffWatch.textmuted(r[1], r[2]);
+		sb.append(tm ? "🔕 " : mu ? "🔇 " : "• ").append(r[2]).append(" `").append(r[1]).append("` last on ").append(r[0])
+		    .append(", ").append(df.format(new Date(Long.parseLong(r[3]))));
+		if(!r[4].isEmpty())
+		    sb.append(": ").append((r[4].length() > 120) ? (r[4].substring(0, 117) + "...") : r[4]);
+		sb.append('\n');
 	    }
 	    for(String s2 : m) {
+		String bare = s2.startsWith(BuffWatch.TEXTMUTE) ? s2.substring(BuffWatch.TEXTMUTE.length()) : s2;
 		boolean shown = false;
 		for(String[] r : byres.values())
-		    shown |= s2.equals(r[1].toLowerCase()) || s2.equals(r[2].toLowerCase());
-		if(!shown)
-		    sb.append("🔇 ").append(s2).append(" (not seen yet)\n");
+		    shown |= bare.equals(r[1].toLowerCase()) || bare.equals(r[2].toLowerCase());
+		if(!shown && !(s2.startsWith(BuffWatch.TEXTMUTE) && m.contains(bare)))
+		    sb.append(s2.startsWith(BuffWatch.TEXTMUTE) ? "🔕 " : "🔇 ").append(bare).append(" (not seen yet)\n");
 	    }
 	    return(sb.toString());
 	}
 	case "mutebuff": case "unmutebuff": {
 	    String q = rest.trim().replaceAll("^`|`$", "").trim();
+	    /* "all": also its text changes. */
+	    boolean all = false;
+	    if(q.toLowerCase().endsWith(" all")) {
+		all = true;
+		q = q.substring(0, q.length() - 4).trim().replaceAll("^`|`$", "").trim();
+	    }
 	    if(q.isEmpty())
 		return("Use: `!" + cmd + " NAME` (a buff name or resource from `!buffs`).");
 	    /* A seen buff whose name or resource is or contains it; several: ask to be more precise. */
@@ -1484,12 +1494,18 @@ public class DiscordHub {
 	    Set<String> m = BuffWatch.mutes();
 	    try {
 		if(cmd.equals("mutebuff")) {
-		    if(!m.add(name.toLowerCase()))
+		    boolean a = m.add(name.toLowerCase());
+		    boolean b = all && m.add(BuffWatch.TEXTMUTE + name.toLowerCase());
+		    if(!a && !b)
 			return("🔇 " + name + " is already muted.");
 		    BuffWatch.setmutes(m);
-		    return("🔇 Muted **" + name + "**: it won't be alerted when it appears." + ((exact == null) && hits.isEmpty() ? " (Not seen yet; muted by that name.)" : ""));
+		    return((all ? "🔕 Muted **" + name + "**: it won't be alerted when it appears or when its text changes."
+			    : "🔇 Muted **" + name + "**: it won't be alerted when it appears; a change in its text still is (`!mutebuff " + name + " all` silences that too).")
+			   + ((exact == null) && hits.isEmpty() ? " (Not seen yet; muted by that name.)" : ""));
 		} else {
-		    if(!m.remove(name.toLowerCase()))
+		    boolean a = m.remove(name.toLowerCase());
+		    boolean b = m.remove(BuffWatch.TEXTMUTE + name.toLowerCase());
+		    if(!a && !b)
 			return(name + " isn't muted (`!buffs` lists the muted ones).");
 		    BuffWatch.setmutes(m);
 		    return("🔔 Unmuted **" + name + "**: it is alerted again when it appears.");
