@@ -857,7 +857,7 @@ public class SelfTestBot extends Bot {
 	return(cases.length + " plans");
     }
 
-    /* The worm count rides on the Compost role and survives other roles beside it. */
+    /* wood=plane from the menu takes planetree logs and boards, not other woods; "Any wood" is any. */
     private String boardwood() {
 	String w = SawBot.woodname("plane");
 	if(!SawBot.islog("gfx/terobjs/trees/planetreelog", w))
@@ -871,6 +871,7 @@ public class SelfTestBot extends Bot {
 	return("plane takes planetree logs and boards, not pine");
     }
 
+    /* The worm count rides on the Compost role and survives other roles beside it. */
     private String wormsetting() {
 	List<String> sp = Trees.withdetail(new ArrayList<>(Arrays.asList("storage", "compost", "treesoil")), Trees.COMPOST, "16");
 	if(Trees.wormkeep(sp) != 16)
