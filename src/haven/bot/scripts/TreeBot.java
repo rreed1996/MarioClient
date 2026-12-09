@@ -18,8 +18,6 @@ public class TreeBot extends Bot {
     static final long FOLLOWMAX = 12L * 3600 * 1000;
     /* Planted pots of the farm's kind still sprouting, seen by the last planting step. */
     private int waiting;
-    /* This run's water comes from a well, through the barrel beside it. */
-    private boolean usewell;
 
     /*
      * Asks for "trees do=plant" on farm z in mins minutes: a one-time Scheduler run when this run
@@ -1052,28 +1050,28 @@ public class TreeBot extends Bot {
 	int persoil = GameFacts.i("num.pot.soil", 4);
 	double perwater = GameFacts.d("num.pot.water");
 	List<Long> barrels = new ArrayList<>();
-	/* A Tree water area with a well and a barrel to fill there is used first, and is water enough. */
-	usewell = wellbarrel(ctx) != null;
-	int bywater = spots;
-	if(!usewell) {
-	    double water = 0;
-	    boolean well = false;
-	    for(Areas.Area a : withrole(ctx, Trees.WATER)) {
-		haven.Area wt = ctx.arrive(a);
-		if(!ctx.gobs(BotContext.inarea(wt).and(BotContext.named(GameFacts.s("obj.well")))).isEmpty())
-		    well = true;
-		for(Gob b : ctx.gobs(BotContext.inarea(wt).and(BotContext.named(Barrels.BARRELS)))) {
-		    if(!watery(b))
-			continue;
-		    double l = waterlitres(ctx, b);
-		    if(l >= perwater) {
-			barrels.add(b.id);
-			water += Math.floor(l / perwater) * perwater;
-		    }
+	double water = 0;
+	boolean well = false;
+	for(Areas.Area a : withrole(ctx, Trees.WATER)) {
+	    haven.Area wt = ctx.arrive(a);
+	    if(!ctx.gobs(BotContext.inarea(wt).and(BotContext.named(GameFacts.s("obj.well")))).isEmpty())
+		well = true;
+	    for(Gob b : ctx.gobs(BotContext.inarea(wt).and(BotContext.named(Barrels.BARRELS)))) {
+		if(!watery(b))
+		    continue;
+		double l = waterlitres(ctx, b);
+		if(l >= perwater) {
+		    barrels.add(b.id);
+		    water += Math.floor(l / perwater) * perwater;
 		}
 	    }
-	    bywater = (int)Math.floor(water / perwater);
-	    if(well)
+	}
+	int bywater = (int)Math.floor(water / perwater);
+	/* A well with a barrel to fill at it is water enough. */
+	if(well) {
+	    if(wellbarrel(ctx) != null)
+		bywater = Math.max(bywater, spots);
+	    else if(bywater < spots)
 		notes.add("the Tree water area with the well has no empty barrel or barrel of water to fill at it");
 	}
 	int n = Math.min(Math.min(Math.min(spots, room), Math.min(total(pots), total(soil) / persoil)), Math.min(total(seeds), bywater));
@@ -1169,18 +1167,13 @@ public class TreeBot extends Bot {
 	/* Water: the pot on the cursor, used on a barrel. */
 	/* Taking the pot to the cursor and back makes a new inventory item of it each time. */
 	WItem cur = fpot;
-	int fills = 0;
 	while(Pots.water(Pots.line(cur.item)) < perwater) {
 	    ctx.check();
 	    if(barrels.isEmpty()) {
-		if(!usewell)
+		Long filled = fillatwell(ctx);
+		if(filled == null)
 		    return("no barrel has water left");
-		/* The barrel by the well: as it is while it holds water, else filled at the well. */
-		Object[] wb = wellbarrel(ctx);
-		Long id = ((wb != null) && watery((Gob)wb[2])) ? (Long)((Gob)wb[2]).id : null;
-		if((id == null) && ((fills++ >= 3) || ((id = fillatwell(ctx)) == null)))
-		    return("couldn't fill a barrel at the well");
-		barrels.add(id);
+		barrels.add(filled);
 	    }
 	    Gob b = gob(ctx, barrels.get(0));
 	    if((b == null) || !watery(b)) {
