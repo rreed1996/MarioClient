@@ -547,7 +547,7 @@ public class Farming {
 	for(int a = 0; a < 3; a++) {
 	    ctx.waitquiet(300, 8000);
 	    ctx.iact(w);
-	    if(ctx.waitfor(() -> {FlowerMenu m = ctx.flowermenu(); return((m != null) && (m.opts != null));}, 6000))
+	    if(ctx.waitfor(() -> {FlowerMenu m = ctx.flowermenu(); return((m != null) && (m.opts != null));}, 250))
 		return(ctx.choose(opt, 500));
 	    ctx.note("No menu on %s yet; trying again", Inv.shortname(BotContext.itemname(w)));
 	}
