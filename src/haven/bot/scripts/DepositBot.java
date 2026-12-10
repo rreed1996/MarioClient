@@ -260,7 +260,7 @@ public class DepositBot extends Bot {
 		if(conts)
 		    Storing.deposit(ctx, tiles, rest, Storing.DEFCONTAINERS, order);
 		if(any(ctx, restpile))
-		    new Stockpiles(ctx, tiles, quality).store(restpile);
+		    new Stockpiles(ctx, tiles, quality).open(a).store(restpile);
 	    }
 	    List<String> remain = new ArrayList<>();
 	    int n = 0;

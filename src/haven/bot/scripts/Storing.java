@@ -342,7 +342,7 @@ public class Storing {
 	    other = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).size() +
 		ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))).size();
 	} else if(Areas.KPILES.equals(kind)) {
-	    new Stockpiles(ctx, tiles, quality).store(what);
+	    new Stockpiles(ctx, tiles, quality).open(a).store(what);
 	    other = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).size() + Barrels.inarea(ctx, tiles).size();
 	} else {
 	    Storing.deposit(ctx, tiles, what, Storing.DEFCONTAINERS, order);

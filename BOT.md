@@ -236,6 +236,14 @@ Tree farming in areas with the Tree farm role.
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
 - Needs an axe and a shovel on the belt. The bot puts the right tool in the hand itself before each job (axe to chop, shovel for stumps) and puts the other back in the belt.
 
+### Open side of a storage area
+
+Areas that hold piles or set-down things (Storage, Overflow, Dumping zone, Logs, Butcher area) have an "Open side" button in their gear window.
+
+- Set it to the edge things are brought in from (N, E, S or W). New piles and logs then fill the area from the far edge toward that side, placed from it, so the area stays neat whichever way a job comes from. Logs lie with their long way across the way in.
+- "-" (not set): the side the character comes in from at that moment.
+- With areas shown on the map, small arrows along the open edge point into the area.
+
 ### blocks
 
 Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `logs=`) and stores them.

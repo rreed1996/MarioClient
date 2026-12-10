@@ -393,7 +393,7 @@ public class AreaWindow extends Window {
 	if(!hasrole(a, role)) {
 	    a.specs.add(spec(role, croptype(a)));
 	    areas.save();
-	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) ||
+	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING))
 		rebuild();	/* show its settings row */
 	}
@@ -619,6 +619,25 @@ public class AreaWindow extends Window {
 		    y += UI.scale(30);
 		}
 		any |= (y != y0);
+	    }
+	    if(OpenSide.applies(a)) {
+		y = head(p, "Placing", y);
+		String[] side = {OpenSide.get(a)};
+		p.add(new Label("Open side:"), 0, y + UI.scale(3));
+		Button ob = p.add(new Button(UI.scale(40), side[0].isEmpty() ? "-" : side[0].toUpperCase(), (Runnable)null), LX, y - UI.scale(2));
+		ob.action(() -> {
+			/* Turns through none, N, E, S, W. */
+			int i = OpenSide.SIDES.indexOf(side[0]);
+			side[0] = (i == 3) ? "" : OpenSide.SIDES.get(i + 1);
+			ob.change(side[0].isEmpty() ? "-" : side[0].toUpperCase());
+			List<String> nsp = OpenSide.with(a.specs, side[0]);
+			a.specs.clear();
+			a.specs.addAll(nsp);
+			touch();
+		    });
+		ob.settip("The edge things are brought in from (click to turn: -, N, E, S, W). New piles and logs fill the area from the far side toward it, placed from it, logs lying across. -: the side the character comes in from");
+		y += UI.scale(30);
+		any = true;
 	    }
 	    if(!any)
 		hint(p, "None of this area's roles has settings.", 0, y);

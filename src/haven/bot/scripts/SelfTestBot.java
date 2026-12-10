@@ -77,6 +77,7 @@ public class SelfTestBot extends Bot {
 	test("Clearing side and fallen logs", this::clearside);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
+	test("Open side and logs across", this::openside);
 	test("Best in chests plan", this::keepbest);
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
@@ -887,6 +888,21 @@ public class SelfTestBot extends Bot {
 	if(!PileRoom.word("gfx/invobjs/wblock-").equals("blocks"))
 	    throw(new Fail("Any block reads as \"" + PileRoom.word("gfx/invobjs/wblock-") + "\", not \"blocks\""));
 	return("wblock-maple is a maple block, Any block");
+    }
+
+    /* An area's open side is kept as a hidden spec, and logs lie with their long way across the way in. */
+    private String openside() {
+	List<String> sp = OpenSide.with(new ArrayList<>(Arrays.asList("storage")), "s");
+	if(!OpenSide.get(sp).equals("s") || !FieldLinks.hidden("open:s"))
+	    throw(new Fail("the open side isn't kept as a hidden open:s"));
+	if(!OpenSide.get(OpenSide.with(sp, "")).isEmpty())
+	    throw(new Fail("clearing the open side left it set"));
+	double[] log = {-15, -3, 15, 3};
+	if(LogStack.across(log, Coord2d.of(0, 1)) != 0)
+	    throw(new Fail("coming from the south, a log isn't laid east-west"));
+	if(LogStack.across(log, Coord2d.of(1, 0)) == 0)
+	    throw(new Fail("coming from the east, a log isn't laid north-south"));
+	return("open:s kept; logs across the way in");
     }
 
     /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */

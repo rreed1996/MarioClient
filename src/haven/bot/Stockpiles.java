@@ -38,6 +38,14 @@ public class Stockpiles {
 	this.quality = quality;
     }
 
+    /* The area's open side (OpenSide), when it has one. */
+    private Coord2d openside = null;
+
+    public Stockpiles open(Areas.Area z) {
+	openside = (z == null) ? null : OpenSide.dir(z);
+	return(this);
+    }
+
     /*
      * Calibration: places a new pile holding only item w (one item, not
      * Shift+Ctrl) on free ground in this area, opens it to record its look
@@ -757,9 +765,11 @@ public class Stockpiles {
 	synchronized(lastfp) {lastfp.put(BotContext.itemname(w), fp);}
 	Packing.Box area = areabox();
 	List<Packing.Box> taken = takenboxes();
-	/* Filled from the side away from where the character comes in, as log stacks are. */
+	/* Filled back to front from the area's open side, else from where the character comes in, as log stacks are. */
 	Coord2d me = ctx.mypos();
-	Coord2d open = (me == null) ? null : LogStack.cardinal(me.sub(Coord2d.of((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2)));
+	Coord2d open = openside;
+	if((open == null) && (me != null))
+	    open = LogStack.cardinal(me.sub(Coord2d.of((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2)));
 	Coord2d spot = Packing.find(area, fp, taken, ctx::plowed, open);
 	if(spot == null) {
 	    ctx.log("Stockpiles: no room left in the area for another pile");

@@ -408,7 +408,9 @@ public class Felling {
     private static List<LogStack.Slot> slotsof(BotContext ctx, Areas.Area z, haven.Area tiles, double[] fp, Coord2d from) {
 	Coord2d ul = Coord2d.of(tiles.ul).mul(MCache.tilesz), br = Coord2d.of(tiles.br).mul(MCache.tilesz);
 	Coord2d mid = ul.add(br).div(2);
-	Coord2d open = LogStack.cardinal(((from == null) ? mid.add(0, 1) : from).sub(mid));
+	Coord2d open = OpenSide.dir(z);
+	if(open == null)
+	    open = LogStack.cardinal(((from == null) ? mid.add(0, 1) : from).sub(mid));
 	return(LogStack.slots(fp, ul, br, open));
     }
 

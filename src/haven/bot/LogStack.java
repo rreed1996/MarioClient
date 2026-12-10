@@ -30,17 +30,19 @@ public class LogStack {
 
     /*
      * Every spot for a log of footprint r in the area (world corners ul, br), in filling order.
-     * open: the unit direction the logs come in from (one of the four). The facing is the one
-     * of 0 and a quarter turn that fits more spots.
+     * open: the unit direction the logs come in from (one of the four). The long way lies across
+     * the way in (owner).
      */
     public static List<Slot> slots(double[] r, Coord2d ul, Coord2d br, Coord2d open) {
-	List<Slot> best = null;
-	for(double a : new double[] {0, Math.PI / 2}) {
-	    List<Slot> s = slots(r, ul, br, open, a);
-	    if((best == null) || (s.size() > best.size()))
-		best = s;
-	}
-	return(best);
+	return(slots(r, ul, br, open, across(r, open)));
+    }
+
+    /* The facing (0 or a quarter turn) that lays the log's long way across the way in (owner). */
+    public static double across(double[] r, Coord2d open) {
+	boolean ns = Math.abs(open.y) > Math.abs(open.x);
+	boolean longx = (r[2] - r[0]) >= (r[3] - r[1]);
+	/* Coming from north or south the long way runs east-west (along x), else north-south. */
+	return((ns == longx) ? 0 : (Math.PI / 2));
     }
 
     static List<Slot> slots(double[] r, Coord2d ul, Coord2d br, Coord2d open, double a) {
