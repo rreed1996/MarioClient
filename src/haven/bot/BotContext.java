@@ -139,10 +139,11 @@ public class BotContext {
 	}
     }
 
-    /* Is the straight line from a to b clear (objects in ignore aside)? */
-    public boolean clearline(Coord2d a, Coord2d b, Set<Long> ignore) {
+    /* Is the strip from a to a spot b on the ground clear: no hitbox but the character's in it (ClearPath)? */
+    public boolean clearpath(Coord2d a, Coord2d b) {
+	Gob pl = player();
 	try {
-	    return(pf.clearline(a, b, ignore, pf.clearance));
+	    return((a != null) && ClearPath.blockers(gui.ui.sess.glob.oc, a, b, (pl == null) ? Collections.emptySet() : Collections.singleton(pl.id)).isEmpty());
 	} catch(Loading l) {
 	    return(false);
 	}

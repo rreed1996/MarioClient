@@ -121,10 +121,18 @@ public class ClearPath {
     }
 
     public static List<Gob> blockers(OCache oc, Gob pl, Gob target, double width) {
-	List<Gob> ret = new ArrayList<>();
 	if((pl == null) || (target == null))
-	    return(ret);
-	Coord2d[] r = path(pl, target, width);
+	    return(new ArrayList<>());
+	return(blockers(oc, path(pl, target, width), new HashSet<>(Arrays.asList(pl.id, target.id))));
+    }
+
+    /* Objects whose hitbox overlaps the strip from point a to point b (a spot on the ground), skip left out. */
+    public static List<Gob> blockers(OCache oc, Coord2d a, Coord2d b, Set<Long> skip) {
+	return(blockers(oc, rect(a, b, WIDTH), skip));
+    }
+
+    private static List<Gob> blockers(OCache oc, Coord2d[] r, Set<Long> skip) {
+	List<Gob> ret = new ArrayList<>();
 	double lox = Double.MAX_VALUE, loy = Double.MAX_VALUE, hix = -Double.MAX_VALUE, hiy = -Double.MAX_VALUE;
 	for(Coord2d c : r) {
 	    lox = Math.min(lox, c.x); loy = Math.min(loy, c.y);
@@ -138,7 +146,7 @@ public class ClearPath {
 	/* Big objects reach this far from their middle at most. */
 	double m = 4 * MCache.tilesz.x;
 	for(Gob g : gobs) {
-	    if((g.id == pl.id) || (g.id == target.id))
+	    if(skip.contains(g.id))
 		continue;
 	    if((g.rc.x < lox - m) || (g.rc.x > hix + m) || (g.rc.y < loy - m) || (g.rc.y > hiy + m))
 		continue;
