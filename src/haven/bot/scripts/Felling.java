@@ -128,6 +128,8 @@ public class Felling {
     public static void idle(BotContext ctx, long id, Runnable tick) {
 	long end = System.currentTimeMillis() + 5 * 60000, quiet = 0;
 	while((System.currentTimeMillis() < end) && (ctx.ui.sess.glob.oc.getgob(id) != null)) {
+	    /* Drinking at its stamina level during long work, not only between steps (Needs). */
+	    ctx.check();
 	    if(tick != null)
 		tick.run();
 	    long now = System.currentTimeMillis();
@@ -148,13 +150,6 @@ public class Felling {
      */
     public static boolean chop(BotContext ctx, Gob g, Coord2d from) {
 	long id = g.id;
-	if(from != null) {
-	    Coord2d me = ctx.mypos();
-	    if((me == null) || (me.dist(from) > 2.0)) {
-		if(!ctx.walk(from, 1.5))
-		    ctx.note("Couldn't stand at %s to chop; chopping from where I am", from);
-	    }
-	}
 	String chop = GameFacts.s("menu.chop");
 	long end = System.currentTimeMillis() + 10 * 60000;
 	int tries = 0;
@@ -165,6 +160,14 @@ public class Felling {
 		return(true);
 	    if(tries++ >= 8)
 		return(false);
+	    /* Back on the felling side each time: drinking steps the character aside. */
+	    if(from != null) {
+		Coord2d me = ctx.mypos();
+		if((me == null) || (me.dist(from) > 2.0)) {
+		    if(!ctx.walk(from, 1.5))
+			ctx.note("Couldn't stand at %s to chop; chopping from where I am", from);
+		}
+	    }
 	    if(!ctx.interact(t, chop))
 		return(false);
 	    ctx.waitfor(ctx::busy, 4000);
