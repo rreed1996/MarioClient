@@ -168,6 +168,17 @@ public class EquipSets {
     public static String wear(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
 	if(worn(ctx, isit) != null)
 	    return(null);
+	/* No drinking in the middle of a swap: the tool would be left on the cursor. */
+	try(AutoCloseable h = Needs.hold()) {
+	    return(wear0(ctx, isit, title));
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+    }
+
+    private static String wear0(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
 	Equipory equ = own(ctx.gui);
 	if(equ == null)
 	    return("the equipment is not loaded yet");
@@ -203,12 +214,31 @@ public class EquipSets {
 	    return("the game wouldn't put the " + title + " on");
 	}
 	awaitswapped(ctx, equ, before, h);
+	/* The tool taken off goes back to the belt (owner), else to the square the new one left. */
+	if(ctx.holding())
+	    tobelt(ctx);
 	if(ctx.holding()) {
 	    ctx.putheld(from, sq);
 	    if(!ctx.waitfor(() -> !ctx.holding(), 3000))
 		ctx.putback();
 	}
 	return((worn(ctx, isit) != null) ? null : ("the " + title + " didn't stay on"));
+    }
+
+    /* Puts the held item into a free square of a worn container (the belt). True when it went. */
+    private static boolean tobelt(BotContext ctx) {
+	Inventory main = ctx.gui.maininv;
+	for(Inventory i : carried(ctx)) {
+	    if(i == main)
+		continue;
+	    Coord fs = ctx.freeslot(i);
+	    if(fs == null)
+		continue;
+	    ctx.putheld(i, fs);
+	    if(ctx.waitfor(() -> !ctx.holding(), 3000))
+		return(true);
+	}
+	return(false);
     }
 
     /*

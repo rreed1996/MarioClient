@@ -1359,7 +1359,11 @@ public class BotContext {
     /* The main-inventory slot the last taken item came from, so it can go back there. */
     private Coord takenfrom = null;
 
+    /* When an item was last picked up: drinking waits for it to show on the cursor (Needs). */
+    public volatile long lasttake = 0;
+
     public void take(WItem w) {
+	lasttake = System.currentTimeMillis();
 	if(w.parent == gui.maininv)
 	    takenfrom = w.c.sub(1, 1).div(Inventory.sqsz);
 	touch(); synchronized(ui) {w.item.wdgmsg("take", Coord.z);}
@@ -1367,6 +1371,7 @@ public class BotContext {
 
     /* Picks up one item by itself, e.g. a single onion out of a stack's contents. */
     public void take(GItem it) {
+	lasttake = System.currentTimeMillis();
 	takenfrom = null;
 	touch(); synchronized(ui) {it.wdgmsg("take", Coord.z);}
     }

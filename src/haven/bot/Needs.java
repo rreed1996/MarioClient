@@ -30,10 +30,21 @@ public class Needs {
     private static final ThreadLocal<Boolean> busy = ThreadLocal.withInitial(() -> false);
 
     /* Called from BotContext.check(): drinks if stamina or energy is low. */
+    /* Steps that must not be cut by a drink (a tool swap) hold it off. */
+    private static final ThreadLocal<int[]> held = ThreadLocal.withInitial(() -> new int[1]);
+
+    public static AutoCloseable hold() {
+	held.get()[0]++;
+	return(() -> held.get()[0]--);
+    }
+
     public static void tick(BotContext ctx) {
-	if(!drinkon || busy.get())
+	if(!drinkon || busy.get() || (held.get()[0] > 0))
 	    return;
 	long now = System.currentTimeMillis();
+	/* An item just picked up may not show on the cursor yet: holding() can't see it. */
+	if(now - ctx.lasttake < 2000)
+	    return;
 	long[] st = state.computeIfAbsent(ctx, k -> new long[] {0, 0});
 	/* Look at most twice a second; after a failed try, wait a minute. */
 	if((now < st[0]) || (now < st[1]))
