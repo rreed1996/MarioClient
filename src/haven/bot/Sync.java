@@ -353,13 +353,27 @@ public class Sync {
 
     /* Fetch and merge at start, before anything reads the files. Never throws. */
     public static void start() {
+	if(start0())
+	    keep();
+    }
+
+    /*
+     * The Scheduler at start: other computers' changes fetched and merged into the files, and this
+     * computer's waiting changes sent, without watching options or retrying afterwards. Never throws.
+     */
+    public static String pull() {
+	start0();
+	return(status);
+    }
+
+    private static boolean start0() {
 	Properties p = settings();
 	url = p.getProperty("url", "").trim();
 	secret = p.getProperty("secret", "").trim();
 	profile = p.getProperty("profile", "").trim();
 	if(url.isEmpty() || secret.isEmpty()) {
 	    status = "not set up";
-	    return;
+	    return(false);
 	}
 	try {
 	    me = java.net.InetAddress.getLocalHost().getHostName();
@@ -379,6 +393,10 @@ public class Sync {
 	    status = "offline (" + e.getMessage() + "); working on this computer's copy";
 	    failed("couldn't read", e);
 	}
+	return(true);
+    }
+
+    private static void keep() {
 	listen();
 	Runtime.getRuntime().addShutdownHook(new Thread(Sync::flush, "Sync at exit"));
 	Thread t = new Thread(() -> {

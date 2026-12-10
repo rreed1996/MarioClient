@@ -91,6 +91,8 @@ public class SchedulerApp extends JFrame {
 		JOptionPane.showMessageDialog(null, "The Scheduler is already running (its icon is in the system tray).");
 	    System.exit(0);
 	}
+	/* Areas, scenarios and lists changed on another computer, before the lists are read. */
+	System.out.println("Shared setup: " + haven.bot.Sync.pull());
 	SwingUtilities.invokeLater(() -> {
 		SchedulerApp app = new SchedulerApp();
 		app.setVisible(!min || !SystemTray.isSupported());
