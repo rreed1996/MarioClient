@@ -1819,6 +1819,10 @@ public class DiscordHub {
 	/* "any board": the item group of that name (see Areas.groupof). */
 	if(s.startsWith("any ") && (s.length() > 4)) {
 	    String kind = s.substring(4).trim();
+	    /* A group learned from craft windows ("any string"). */
+	    String rg = haven.bot.RecipeGroups.bylabel("any " + kind);
+	    if(rg != null)
+		return(rg);
 	    for(String k : Ledger.items().keySet()) {
 		String g = Areas.groupof(k);
 		if((g != null) && Areas.grouplabel(g).equalsIgnoreCase("any " + kind))

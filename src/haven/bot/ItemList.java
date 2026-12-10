@@ -65,7 +65,8 @@ public class ItemList extends Widget implements DTarget {
 	List<String> m = Areas.members(Areas.itempat(entry));
 	String seen = m.isEmpty() ? "none seen yet" : ((m.size() > 8) ? (String.join(", ", m.subList(0, 8)) + " and " + (m.size() - 8) + " more") : String.join(", ", m));
 	String p = Areas.itempat(entry);
-	String what = p.startsWith(Areas.PILEGROUP) ? ("every item that goes into " + p.substring(Areas.PILEGROUP.length()) + " piles") : ("every item named " + p + "...");
+	String what = p.startsWith(RecipeGroups.PREFIX) ? "every item a craft window took as " + Areas.grouplabel(entry).substring(4)
+	    : p.startsWith(Areas.PILEGROUP) ? ("every item that goes into " + p.substring(Areas.PILEGROUP.length()) + " piles") : ("every item named " + p + "...");
 	return(Areas.grouplabel(entry) + " (" + what + "; seen: " + seen + ")");
     }
 
@@ -141,11 +142,15 @@ public class ItemList extends Widget implements DTarget {
 	entry = entry.trim();
 	if(entry.isEmpty())
 	    return;
+	/* "any string": a group learned from craft windows. */
+	if(entry.toLowerCase().startsWith("any ") && (RecipeGroups.bylabel(entry) != null))
+	    entry = RecipeGroups.bylabel(entry);
 	for(String s : items) {
 	    if(Areas.itempat(s).equalsIgnoreCase(entry))
 		return;
 	}
 	items.add(entry);
+	Areas.tidygroups(items);
 	onchange.run();
     }
 

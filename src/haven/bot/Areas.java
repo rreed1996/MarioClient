@@ -341,8 +341,10 @@ public class Areas {
     public static boolean matchpat(String pat, String item) {
 	if((pat == null) || (item == null) || pat.isEmpty())
 	    return(false);
+	if(pat.startsWith(RecipeGroups.PREFIX))
+	    return(RecipeGroups.takes(pat.substring(RecipeGroups.PREFIX.length()), item));
 	if(pat.startsWith(PILEGROUP))
-	    return(inpilegroup(pat.substring(PILEGROUP.length()), item));
+	    return(inpilegroup(pat.substring(PILEGROUP.length()), item) || RecipeGroups.takeslabel(grouplabel(pat), item));
 	return(item.toLowerCase().contains(pat.toLowerCase()));
     }
 
@@ -376,7 +378,7 @@ public class Areas {
 
     /* The group pattern of an item pattern, or null if it has none (or is one). */
     public static String groupof(String pat) {
-	if(pat.endsWith("-") || pat.startsWith(PILEGROUP))
+	if(pat.endsWith("-") || pat.startsWith(PILEGROUP) || pat.startsWith(RecipeGroups.PREFIX))
 	    return(null);
 	String sh = pat.substring(pat.lastIndexOf('/') + 1);
 	int d = sh.lastIndexOf('-');
@@ -388,12 +390,14 @@ public class Areas {
 
     public static boolean isgroup(String entry) {
 	String p = itempat(entry);
-	return(p.endsWith("-") || p.startsWith(PILEGROUP));
+	return(p.endsWith("-") || p.startsWith(PILEGROUP) || p.startsWith(RecipeGroups.PREFIX));
     }
 
     /* "Any board" or "Any stone" for a group entry, else null. */
     public static String grouplabel(String entry) {
 	String p = itempat(entry);
+	if(p.startsWith(RecipeGroups.PREFIX))
+	    return(RecipeGroups.label(p.substring(RecipeGroups.PREFIX.length())));
 	if(p.startsWith(PILEGROUP)) {
 	    String k = p.substring(PILEGROUP.length());
 	    return("Any " + (k.startsWith("stockpile-") ? k.substring("stockpile-".length()) : k));
@@ -479,6 +483,9 @@ public class Areas {
 	if(from != null)
 	    return(from);
 	String p = itempat(entry);
+	/* A recipe group has an icon of its own (gfx/invobjs/string). */
+	if(p.startsWith(RecipeGroups.PREFIX))
+	    return(p.substring(RecipeGroups.PREFIX.length()));
 	try {
 	    for(String k : Ledger.items().keySet()) {
 		if(matchpat(p, k))
@@ -711,6 +718,10 @@ public class Areas {
     }
 
     public synchronized void save() {
+	for(Area a : areas.values()) {
+	    tidygroups(a.put);
+	    tidygroups(a.take);
+	}
 	List<String> out = new ArrayList<>();
 	for(String f : folders)
 	    out.add("#folder\t" + f);
@@ -724,6 +735,35 @@ public class Areas {
 	Store.write(FILE, out);
 	filetime = mtime();
 	version++;
+    }
+
+    /* A list holding a group never also holds the group's own items: those lines are removed. True if any was. */
+    public static boolean tidygroups(List<String> list) {
+	List<String> groups = new ArrayList<>();
+	for(String e : list) {
+	    if(isgroup(e))
+		groups.add(itempat(e));
+	}
+	if(groups.isEmpty())
+	    return(false);
+	return(list.removeIf(e -> {
+		    if(isgroup(e) || !itempat(e).contains("/"))
+			return(false);
+		    for(String g : groups) {
+			if(matchpat(g, itempat(e)))
+			    return(true);
+		    }
+		    return(false);
+		}));
+    }
+
+    /* Tidies every area's lists after a group member was learned; saves if one changed. */
+    public synchronized void tidyall() {
+	boolean ch = false;
+	for(Area a : areas.values())
+	    ch |= tidygroups(a.put) | tidygroups(a.take);
+	if(ch)
+	    save();
     }
 
     /* Folders */

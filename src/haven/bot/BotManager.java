@@ -457,6 +457,7 @@ public class BotManager {
 	    Ledger.tick(this, dt);
 	    LookWatch.tick(this, dt);
 	    TreeWatch.tick(this, dt);
+	    GroupWatch.tick(this, dt);
 	    areatick(dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */

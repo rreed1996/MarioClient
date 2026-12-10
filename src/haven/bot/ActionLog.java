@@ -105,6 +105,31 @@ public class ActionLog {
 	}
     }
 
+    /*
+     * The info entries the game sent for an item, each with its resource name first
+     * (ui/tt/craftprep) and its values after it. Empty if there are none.
+     */
+    public static List<Object[]> rawentries(GItem it) {
+	List<Object[]> ret = new ArrayList<>();
+	try {
+	    java.lang.reflect.Field f = GItem.class.getDeclaredField("rawinfo");
+	    f.setAccessible(true);
+	    ItemInfo.Raw r = (ItemInfo.Raw)f.get(it);
+	    Session sess = (it.ui == null) ? null : it.ui.sess;
+	    if((r == null) || (sess == null))
+		return(ret);
+	    for(Object o : r.data) {
+		if(!(o instanceof Object[]) || (((Object[])o).length == 0) || !(((Object[])o)[0] instanceof Integer))
+		    continue;
+		Object[] a = ((Object[])o).clone();
+		a[0] = resname(sess, (Integer)a[0]);
+		ret.add(a);
+	    }
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
     /* The resource name behind a session resource number, or the number while it loads. */
     private static String resname(Session sess, int id) {
 	try {

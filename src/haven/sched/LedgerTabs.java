@@ -545,6 +545,8 @@ public class LedgerTabs {
 		if(g != null)
 		    gs.add(g);
 	    }
+	    for(haven.bot.RecipeGroups.Group rg : haven.bot.RecipeGroups.all())
+		gs.add(haven.bot.RecipeGroups.PREFIX + rg.res);
 	    res.addAll(0, gs);
 	}
 	DefaultListModel<String> m = new DefaultListModel<>();

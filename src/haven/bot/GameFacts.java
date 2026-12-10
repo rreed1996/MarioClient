@@ -238,6 +238,10 @@ public class GameFacts {
 	f("milk.sheep", Kind.INFO, "Sheepsmilk", null, null, "Sheep milk in a cistern or barrel window");
 	f("milk.goat", Kind.INFO, "Goatsmilk", null, null, "Goat milk in a cistern or barrel window");
 	f("milk.cattle", Kind.INFO, "Cowsmilk", null, null, "Cow milk in a cistern or barrel window");
+	f("info.craftprep", Kind.INFO, "ui/tt/craftprep", "ui/tt/craftprep", null, "Item info the game adds to each item that fits an open recipe; its number is the input's place (0 first)");
+	f("info.reserved", Kind.INFO, "ui/tt/reserved", "ui/tt/reserved", null, "Item info on an item being used up by building");
+	obj("obj.consobj", "gfx/terobjs/consobj", "A building sign (its window is titled with the building's name)");
+	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }
 
