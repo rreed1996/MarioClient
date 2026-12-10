@@ -57,7 +57,7 @@ public class Navigator {
 	    Coord2d me = ctx.mypos();
 	    if((tc != null) && (me != null) && (me.dist(tc) <= tol))
 		return(true);
-	    List<NavGraph.Edge> route = plan(target, bad);
+	    List<NavGraph.Edge> route = plan(target, bad, tol);
 	    if(route == null) {
 		if(tc == null) {
 		    ctx.log("Destination is in another area (house, cellar, mine...) and there's no recorded route to it.");
@@ -75,7 +75,7 @@ public class Navigator {
     }
 
     /* Edges to follow; the first entry is a pseudo-edge (a = -1) to the first node. Null if none. */
-    private List<NavGraph.Edge> plan(Loc target, Set<NavGraph.Edge> bad) {
+    private List<NavGraph.Edge> plan(Loc target, Set<NavGraph.Edge> bad, double tol) {
 	Loc here;
 	try {
 	    here = lc.here();
@@ -142,7 +142,7 @@ public class Navigator {
 	    return(null);
 	}
 	boolean[] walled = {false};
-	Map<Integer, Double> goalcost = ends(lc, nodes, target, ctx.pf, walled);
+	Map<Integer, Double> goalcost = ends(lc, nodes, target, ctx.pf, walled, tol);
 	if(goalcost.isEmpty()) {
 	    ctx.log(walled[0] ? "No recorded waypoint near the destination can walk into it (fences or walls in the way). Record a leg that ends inside."
 		    : "No recorded waypoints near the destination. Record a route that ends there.");
@@ -284,6 +284,11 @@ public class Navigator {
      * is set when some were tried and none could walk there.
      */
     public static Map<Integer, Double> ends(Locator lc, Collection<NavGraph.Node> nodes, Loc target, Pathfinder pf, boolean[] walled) {
+	return(ends(lc, nodes, target, pf, walled, 3 * MCache.tilesz.x));
+    }
+
+    /* The same, a waypoint counting when its walk comes within reach of target (an area's near edge, see BotContext.arrive). */
+    public static Map<Integer, Double> ends(Locator lc, Collection<NavGraph.Node> nodes, Loc target, Pathfinder pf, boolean[] walled, double reach) {
 	Map<Integer, Double> ret = new HashMap<>();
 	List<NavGraph.Node> near = new ArrayList<>();
 	Map<Integer, Double> sd = new HashMap<>();
@@ -318,7 +323,7 @@ public class Navigator {
 		    continue;
 		if(checked++ >= STARTS)
 		    break;
-		double d = pf.length(rc, tc, 3 * MCache.tilesz.x);
+		double d = pf.length(rc, tc, Math.max(3 * MCache.tilesz.x, reach));
 		if(!Double.isInfinite(d))
 		    ret.put(n.id, d);
 	    }

@@ -199,7 +199,13 @@ public class RouteView {
 	    } catch(Loading l) {
 		continue;
 	    }
-	    Map<Integer, Double> ends = Navigator.ends(lc, nodes, a.center(), vpf, null);
+	    haven.Area at;
+	    try {
+		at = a.tiles(lc);
+	    } catch(RuntimeException e) {
+		at = null;
+	    }
+	    Map<Integer, Double> ends = Navigator.ends(lc, nodes, a.center(), vpf, null, BotContext.reach(at));
 	    int best = -1;
 	    double bd = Double.MAX_VALUE;
 	    for(Map.Entry<Integer, Double> e : ends.entrySet()) {

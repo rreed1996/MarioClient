@@ -68,6 +68,14 @@ public class BotContext {
     	}
     }
 
+    /* How near an area's middle counts as arrived: its near edge, at least 3 tiles (owner). */
+    public static double reach(Area a) {
+	double tol = 3 * MCache.tilesz.x;
+	if(a != null)
+	    tol = Math.max(tol, ((Math.min(a.sz().x, a.sz().y) / 2.0) + 2) * MCache.tilesz.x);
+	return(tol);
+    }
+
     private Area arrive0(Areas.Area z) {
 	Area a = z.tiles(lc);
 	Coord2d me = mypos();
@@ -77,10 +85,7 @@ public class BotContext {
 	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x)) {
 	    /* Arrived at the area's near edge, not its middle: the middle of a full area has no free
 	     * spot to stand on (owner). Only loading its objects needs the trip. */
-	    double tol = 3 * MCache.tilesz.x;
-	    if(a != null)
-		tol = Math.max(tol, ((Math.min(a.sz().x, a.sz().y) / 2.0) + 2) * MCache.tilesz.x);
-	    if(!nav.go(z.center(), tol))
+	    if(!nav.go(z.center(), reach(a)))
 		throw(new IllegalStateException("Can't reach area " + z.name));
 	    a = z.tiles(lc);
 	    if(a == null)
