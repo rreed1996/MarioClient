@@ -725,6 +725,9 @@ public class Stockpiles {
 	    ctx.log("Stockpiles: no unplowed ground in the area for a new pile");
 	    return(false);
 	}
+	/* Nothing between the character and the new pile's spot: the game walks straight to it. */
+	if(!Reach.clearto(ctx, start, 3 * MCache.tilesz.x))
+	    ctx.log("Stockpiles: no clear way to the new pile's spot at %s; placing from here", start);
 	ctx.take(w);
 	if(!ctx.waitfor(ctx::holding, 3000))
 	    return(false);

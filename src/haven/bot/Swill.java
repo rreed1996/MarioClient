@@ -617,6 +617,9 @@ public class Swill {
 	    Coord2d spot = clear.get(k);
 	    if(!ctx.walk(spot, BotContext.SIDETOL) && (k < Math.min(clear.size(), 8) - 1))
 		continue;
+	    /* Something between here and the spot (the carried object itself doesn't count): another side. */
+	    if(!ctx.clearpath(ctx.mypos(), pos) && (k < Math.min(clear.size(), 8) - 1))
+		continue;
 	    ctx.clickgob(trough, 3, 0);
 	    if(!ctx.waitfor(ctx::placing, 4000))
 		continue;

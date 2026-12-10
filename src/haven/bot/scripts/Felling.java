@@ -402,7 +402,8 @@ public class Felling {
 		}
 		if(s == null)
 		    break;
-		if(!ctx.walk(s.stand, 1.5)) {
+		/* Beside the spot with nothing between (the carried log doesn't count), else its usual stand. */
+		if(!Reach.clearto(ctx, s.c, 2 * MCache.tilesz.x) && !ctx.walk(s.stand, 1.5)) {
 		    ctx.note("Couldn't stand beside the spot at %s; trying the next one", s.c);
 		    continue;
 		}
