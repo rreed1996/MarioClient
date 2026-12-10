@@ -56,22 +56,18 @@ public class Sawing {
 	    Gob log = ctx.ui.sess.glob.oc.getgob(id);
 	    if(log == null)
 		break;
-	    int room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
-	    if(room <= 0) {
+	    if(ctx.freeslots(ctx.maininv()) < 4) {
 		dropboards(ctx);
-		room = ctx.fitcount(ctx.maininv(), BOARD) - 1;
-		if(room <= 0)
+		if(ctx.fitcount(ctx.maininv(), BOARD) <= 0)
 		    return((made > 0) ? made : -1);
 	    }
-	    Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
-	    before.addAll(ctx.items(ctx.maininv()));
 	    if(!ctx.interact(log, GameFacts.s("menu.makeboards"))) {
 		fails++;
 		ctx.reset();
 		ctx.sleep(1000);
 		continue;
 	    }
-	    int got = sawn(ctx, log, before, room);
+	    int got = sawing(ctx, id);
 	    if(got <= 0) {
 		fails++;
 		continue;
@@ -81,6 +77,43 @@ public class Sawing {
 	}
 	dropboards(ctx);
 	return(((made == 0) && (fails >= 3)) ? -1 : made);
+    }
+
+    /*
+     * Watches one "Make boards" pass, dropping each board as it comes in: dropping doesn't stop the
+     * sawing (owner). Ends when the log is gone or nothing has happened for 5 s. Returns the boards made.
+     */
+    private static int sawing(BotContext ctx, long id) {
+	ctx.waitfor(ctx::busy, 4000);
+	long last = System.currentTimeMillis();
+	int n = 0;
+	/* Dropped once each: the drop takes a moment to show. */
+	Set<WItem> sent = Collections.newSetFromMap(new IdentityHashMap<>());
+	while(System.currentTimeMillis() - last < 15 * 60000L) {
+	    ctx.check();
+	    int c = 0;
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(isboard(BotContext.itemname(w)) && sent.add(w)) {
+		    ctx.drop(w);
+		    c++;
+		}
+	    }
+	    if(c > 0) {
+		n += c;
+		last = System.currentTimeMillis();
+		ctx.sleep(150);
+	    }
+	    if(ctx.ui.sess.glob.oc.getgob(id) == null)
+		break;
+	    if(ctx.busy())
+		last = Math.max(last, System.currentTimeMillis() - 3500);
+	    else if(System.currentTimeMillis() - last > 5000)
+		break;
+	    ctx.sleep(200);
+	}
+	ctx.sleep(1500);
+	dropboards(ctx);
+	return(n);
     }
 
     /* Drops every carried board where the character stands. */

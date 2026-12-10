@@ -121,8 +121,15 @@ public class Felling {
      * action's hourglass can leave a short gap. Drinking is left to Needs, which steps aside on its own.
      */
     public static void idle(BotContext ctx, long id) {
+	idle(ctx, id, null);
+    }
+
+    /* The same, running tick (if given) every round, e.g. to drop what comes in. */
+    public static void idle(BotContext ctx, long id, Runnable tick) {
 	long end = System.currentTimeMillis() + 5 * 60000, quiet = 0;
 	while((System.currentTimeMillis() < end) && (ctx.ui.sess.glob.oc.getgob(id) != null)) {
+	    if(tick != null)
+		tick.run();
 	    long now = System.currentTimeMillis();
 	    if(ctx.busy())
 		quiet = 0;
@@ -327,6 +334,11 @@ public class Felling {
      * inventory or fall near the log. True once the log is gone.
      */
     public static boolean chopblocks(BotContext ctx, Gob g) {
+	return(chopblocks(ctx, g, false));
+    }
+
+    /* With drop, each block is dropped as it comes in: dropping doesn't stop the chopping (owner). */
+    public static boolean chopblocks(BotContext ctx, Gob g, boolean drop) {
 	try(Timing.Span t = Timing.begin("chopping blocks")) {
 	    long id = g.id;
 	    String err = EquipSets.wear(ctx, Felling::isaxe, "axe");
@@ -337,8 +349,23 @@ public class Felling {
 		return(true);
 	    if(!ctx.interact(l, GameFacts.s("menu.chopblocks")))
 		return(false);
+	    Set<WItem> had = Collections.newSetFromMap(new IdentityHashMap<>());
+	    had.addAll(ctx.items(ctx.maininv()));
+	    String blk = GameFacts.s("item.wblock");
+	    Runnable tick = !drop ? null : () -> {
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    String nm = BotContext.itemname(w);
+		    /* Once each: the drop takes a moment to show. */
+		    if(!had.contains(w) && (nm != null) && nm.contains(blk) && had.add(w))
+			ctx.drop(w);
+		}
+	    };
 	    ctx.waitfor(ctx::busy, 4000);
-	    idle(ctx, id);
+	    idle(ctx, id, tick);
+	    if(tick != null) {
+		ctx.sleep(1000);
+		tick.run();
+	    }
 	    return(ctx.ui.sess.glob.oc.getgob(id) == null);
 	}
     }

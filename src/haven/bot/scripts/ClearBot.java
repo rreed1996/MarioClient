@@ -454,7 +454,7 @@ public class ClearBot extends Bot {
 		return(false);
 	    Set<Long> lying = ground(ctx, tc);
 	    Map<String, Integer> before = Inv.unitsbyname(ctx);
-	    boolean gone = Felling.chopblocks(ctx, l);
+	    boolean gone = Felling.chopblocks(ctx, l, drop);
 	    gained(ctx, before, null);
 	    pickup(ctx, tc, lying);
 	    if(gone)
