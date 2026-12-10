@@ -82,6 +82,7 @@ public class SelfTestBot extends Bot {
 	test("Best in chests plan", this::keepbest);
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
+	test("Item groups and building shares", this::groups);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -244,6 +245,31 @@ public class SelfTestBot extends Bot {
     }
 
     /* The checks */
+
+    /* Shares split as set (the extra to the first item), a group drops its members' lines, the groups window opens. */
+    private String groups() {
+	BuildGroups.Group g = new BuildGroups.Group("test", "test");
+	g.items.put("a", 50);
+	g.items.put("b", 50);
+	Map<String, Integer> sp = BuildGroups.split(g, 25);
+	if((sp.get("a") != 13) || (sp.get("b") != 12))
+	    throw(new Fail("50/50 of 25 split as " + sp));
+	List<String> l = new ArrayList<>(Arrays.asList("gfx/invobjs/board-larch|qmin10", "/board-", "gfx/invobjs/straw"));
+	Areas.tidygroups(l);
+	if(!l.equals(Arrays.asList("/board-", "gfx/invobjs/straw")))
+	    throw(new Fail("a list with Any board kept " + l));
+	synchronized(ctx.ui) {ItemGroupsWindow.open(gui);}
+	ctx.sleep(Math.max(800, pause / 2));
+	Window w = null;
+	synchronized(ctx.ui) {
+	    for(ItemGroupsWindow x : ctx.ui.root.children(ItemGroupsWindow.class))
+		w = x;
+	}
+	if(w == null)
+	    throw(new Fail("the Item groups window did not open"));
+	ctx.closewindow(w);
+	return(RecipeGroups.all().size() + " learned group(s), " + BuildGroups.all().size() + " building material(s)");
+    }
 
     private String settings() {
 	if(gui.opts == null)

@@ -73,6 +73,9 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
    - The badge on a Put item switches between containers only and containers plus stockpiles.
    - Double-click an item to turn it into its item group and back: a whitebeam board becomes **Any board**, which takes boards of every wood. The group is the item's name up to the last dash; the tooltip lists the items seen so far that it takes. Items without a dash are grouped by the pile they go into instead: granite and soapstone become **Any stone** (stone kinds come from a game fact and are learned as bots stockpile and dig them). Items with neither have no group. The same works in the Dump and Swill lists, the Scheduler's Areas tab and Discord (`put `herd kind=sheep|goat|cattle|pig|horse do=all|add|milk|shear|cull pen=AREA` looks after the sheep in a Sheep pen area, the goats in a Goat pen area, the cattle in a Cattle pen area, the pigs in a Pig pen area or the horses in a Horse pen area (the nearest, or `pen=`). The bot menu has a button for every job together (Tend sheep, Tend goats, Tend cattle, Tend pigs, Tend horses) and one for each job. They all work the same as sheep, except that cattle, pigs and horses have no wool, so they are never shorn, and pigs and horses are not milked; below, "sheep" stands for any of them. any board`).
 
+   - Groups from recipes: when a craft window is open, the game marks each carried item that fits an "Any ..." input (Any String). The client learns those items into that group. Type `any string` in a Put or Take list to use it. Bots tab of Custom settings, **Item groups...**, lists what each group has learned and removes a wrong item. A recipe group with the same name as a pile group (Any stone) is the same group.
+   - A list never holds a group and its own items: adding Any board removes the single boards from that list, and an item learned into a group later is removed from every list holding the group.
+
 Areas are shared by all characters and work out of render range. The minimap must be enabled.
 
 ## Jobs
@@ -275,6 +278,19 @@ Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `l
 - A Cruel Splinter or anything else that comes in while chopping is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
 - Stops at `count`, or when the logs run out; a summary goes to #information with the logs left.
 
+### build
+
+Builds the building signs it finds, from the materials chosen for them.
+
+- Choose the materials first: Scheduler, Orders tab, **Construction groups...**. Every material a building sign has asked for when opened (Board, Block of Wood, Thatching Material...) is listed on the left. On the right, add the items to use for it, each with a share. The shares must add up to 100%.
+- 50% straw and 50% tarsticks on a sign needing 50 thatching gives 25 of each. An odd one goes to the item listed first. The shares set the building's colours.
+- The bot goes to the signs it found before, then to each area in `stops=` (names separated by `;`) and builds the signs it sees there. New signs are remembered (`buildsigns.txt`) with what it has put in.
+- Signs are placed by hand. The bot only builds signs it finds.
+- For each sign it fetches what is still missing, in the sign's order of materials, as much as one bag holds, from the nearest areas listing each item (Take, then Put). Then it presses Build and waits until the bag holds nothing more the sign takes, and goes for more.
+- Before building it puts away what the sign shouldn't take: more of a chosen item than planned, and other items of the same kind (spruce boards when king's oak is chosen). It closes craft windows (an open recipe holds back the items it needs) and container windows, so only the inventory is used.
+- A sign with a material that has nothing chosen is skipped. When storage runs out of an item, what there is goes in and the sign is left unfinished. Both send a message to #information, and so does a finished building.
+- `count=N` stops after N finished buildings. Order "Buildings" with an order script running `build`.
+
 ### stone
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
@@ -449,6 +465,8 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 Milk: at the start of every order run the character reads the milk in every Drinking hub (barrels and cisterns). With a milk amount set and no Drinking hub, the run ends at once. Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
 
 When an order is complete, #information gets its cost over all its runs: "✅ Order #3 done: 500 Any stone", then "74 min · 12.4 l milk" (boards add "· 9 logs"; milk is left out when none was drunk). `!orders` shows the cost so far. Time is the runs' length; milk is what the character drank; logs are the logs sawn up (a part-sawn log counts once it is finished).
+
+Building orders: order "Buildings (building signs)" with an amount of buildings to finish, and an order script running `build` with its areas to visit. **Construction groups...** sets the items for each building material (see `build`).
 
 Order runs never put anything in Overflow: what its own area can't take stays carried and the run stops, leaving the rest of the order open (also `deposit overflow=no`).
 
