@@ -214,7 +214,13 @@ public class EquipSets {
 	    return("the game wouldn't put the " + title + " on");
 	}
 	awaitswapped(ctx, equ, before, h);
-	/* The tool taken off goes back to the belt (owner), else to the square the new one left. */
+	/* The tool taken off goes into the square the new one left when that was the belt (seen: a swap
+	 * there is one click), into a free belt square when the new one came from the inventory (owner:
+	 * tools always go back to the belt), and only then into the inventory square it left. */
+	if(ctx.holding() && (from != ctx.gui.maininv)) {
+	    ctx.putheld(from, sq);
+	    ctx.waitfor(() -> !ctx.holding(), 3000);
+	}
 	if(ctx.holding())
 	    tobelt(ctx);
 	if(ctx.holding()) {
