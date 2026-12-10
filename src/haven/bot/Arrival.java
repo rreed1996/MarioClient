@@ -75,15 +75,16 @@ public class Arrival {
     }
 
     /*
-     * "Set waypoint": a waypoint where the character stands becomes the area's arrival waypoint, joined
-     * by walking links to the waypoints within Navigator.JOIN. Returns how many it joined; 0 means
-     * it isn't connected to the routes (it is kept all the same, owner).
+     * "Set waypoint": a new waypoint where the character stands becomes the area's arrival waypoint,
+     * linked to the closest waypoint within Navigator.JOIN only. Returns 0 when there is none: not
+     * connected to the routes (it is kept all the same, owner).
      */
     public static int sethere(BotManager mgr, Areas.Area a) {
 	Locator.Loc here = mgr.lc.here();
 	NavGraph g = mgr.graph;
-	NavGraph.Node n = g.nearoradd(mgr.lc, here, 1.0);
-	int joined = 0;
+	NavGraph.Node n = g.add(mgr.lc, here);
+	NavGraph.Node best = null;
+	double bd = Navigator.JOIN;
 	for(NavGraph.Node o : g.nodes()) {
 	    if(o.id == n.id)
 		continue;
@@ -93,17 +94,22 @@ public class Arrival {
 	    } catch(RuntimeException e) {
 		continue;
 	    }
-	    if(d <= Navigator.JOIN) {
-		g.walk(n, o);
-		joined++;
+	    if(d <= bd) {
+		bd = d;
+		best = o;
 	    }
+	}
+	int joined = 0;
+	if(best != null) {
+	    g.walk(n, best);
+	    joined = 1;
 	}
 	g.save();
 	set(mgr.areas, a, n.id, true);
 	return(joined);
     }
 
-    /* Is the area's arrival waypoint joined to the routes: a link, or another waypoint within JOIN? */
+    /* Is the area's arrival waypoint linked to the routes? */
     public static boolean connected(BotManager mgr, Areas.Area a) {
 	NavGraph.Node n = mgr.graph.node(node(a));
 	if(n == null)
@@ -111,13 +117,6 @@ public class Arrival {
 	for(NavGraph.Edge e : mgr.graph.edges()) {
 	    if((e.a == n.id) || (e.b == n.id))
 		return(true);
-	}
-	for(NavGraph.Node o : mgr.graph.nodes()) {
-	    try {
-		if((o.id != n.id) && (mgr.lc.dist(o.loc, n.loc) <= Navigator.JOIN))
-		    return(true);
-	    } catch(RuntimeException e) {
-	    }
 	}
 	return(false);
     }

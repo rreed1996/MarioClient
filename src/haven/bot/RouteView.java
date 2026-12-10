@@ -7,8 +7,8 @@ import java.util.*;
 /*
  * Shows the recorded routes on the map while on (pref mc-showroutes): a pink
  * dot per waypoint (doors and stairs: a bigger one with a red rim), a thin
- * white line between waypoints joined into a route (recorded links, and pairs
- * within Navigator.JOIN), and for each area a yellow line to the waypoint its
+ * white line per link (only links join waypoints), the waypoint picked by Link or Unlink from here
+ * in blue, and for each area a yellow line to the waypoint its
  * routes end at, or a red cross when none is near enough. Drawn over the map
  * view each frame from positions worked out once a second (areas: every 10 s).
  */
@@ -30,6 +30,8 @@ public class RouteView {
     private static List<Coord3f> dots = new ArrayList<>();
     private static List<Coord3f> portals = new ArrayList<>();
     private static List<Coord3f[]> lines = new ArrayList<>();
+    private static volatile Coord3f pick = null;
+    static final Color PICK = new Color(60, 150, 255);
 
     /* Called from MapView.draw. */
     public static void draw(MapView map, GOut g) {
@@ -59,6 +61,16 @@ public class RouteView {
 	    Coord3f s = map.screenxf(d);
 	    if(s != null)
 		g.fellipse(s.round2(), Coord.of(r, r));
+	}
+	/* The waypoint picked by Link or Unlink from here: blue, bigger. */
+	Coord3f pk = (Waypoints.picked < 0) ? null : pick;
+	if(pk != null) {
+	    Coord3f s = map.screenxf(pk);
+	    if(s != null) {
+		g.chcolor(PICK);
+		g.fellipse(s.round2(), Coord.of(UI.scale(9), UI.scale(9)));
+		g.chcolor(DOT);
+	    }
 	}
 	/* Door and stairs waypoints: a bigger pink circle with a red rim. */
 	int rr = UI.scale(8), ri = UI.scale(6);
@@ -123,6 +135,7 @@ public class RouteView {
 	Gob pl = map.player();
 	if(pl == null)
 	    return;
+	Waypoints.joinonce(lc, mgr.graph);
 	Map<Integer, Coord3f> pos = new HashMap<>();
 	Map<Integer, Coord2d> flat = new HashMap<>();
 	for(NavGraph.Node n : mgr.graph.nodes()) {
@@ -149,14 +162,6 @@ public class RouteView {
 	    if((a != null) && (b != null) && seen.add(key(e.a, e.b)))
 		ls.add(new Coord3f[] {a, b});
 	}
-	List<Integer> ids = new ArrayList<>(flat.keySet());
-	for(int i = 0; i < ids.size(); i++) {
-	    for(int j = i + 1; j < ids.size(); j++) {
-		int a = ids.get(i), b = ids.get(j);
-		if((flat.get(a).dist(flat.get(b)) <= Navigator.JOIN) && seen.add(key(a, b)))
-		    ls.add(new Coord3f[] {pos.get(a), pos.get(b)});
-	    }
-	}
 	List<Coord3f> ps = new ArrayList<>();
 	Set<Integer> pid = new HashSet<>();
 	for(NavGraph.Edge e : mgr.graph.edges()) {
@@ -171,6 +176,7 @@ public class RouteView {
 	dots = ds;
 	portals = ps;
 	lines = ls;
+	pick = pos.get(Waypoints.picked);
     }
 
     private static double alast = 0;

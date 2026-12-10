@@ -180,6 +180,7 @@ public class Navigator {
 	} catch(Loading l) {
 	    return(null);
 	}
+	Waypoints.joinonce(lc, graph);
 	Collection<NavGraph.Node> nodes = graph.nodes();
 	List<NavGraph.Edge> edges = graph.edges();
 	Map<Integer, List<NavGraph.Edge>> adj = new HashMap<>();
@@ -275,27 +276,6 @@ public class Navigator {
 	    ctx.log(walled[0] ? "No recorded waypoint near the destination can walk into it (fences or walls in the way). Record a leg that ends inside."
 		    : "No recorded waypoints near the destination. Record a route that ends there.");
 	    return(null);
-	}
-	/*
-	 * Waypoints close together are joined even with no recorded link (routes
-	 * recorded in separate goes, or by different characters, end a step apart);
-	 * the walker finds the way between them.
-	 */
-	List<NavGraph.Node> all = new ArrayList<>(nodes);
-	for(int i = 0; i < all.size(); i++) {
-	    for(int j = i + 1; j < all.size(); j++) {
-		NavGraph.Node a = all.get(i), b = all.get(j);
-		double d;
-		try {
-		    d = lc.dist(a.loc, b.loc);
-		} catch(RuntimeException ex) {
-		    continue;
-		}
-		if(d <= JOIN) {
-		    adj.computeIfAbsent(a.id, k -> new ArrayList<>()).add(new NavGraph.Edge(a.id, b.id));
-		    adj.computeIfAbsent(b.id, k -> new ArrayList<>()).add(new NavGraph.Edge(b.id, a.id));
-		}
-	    }
 	}
 	int bestgoal = -1;
 	double bestcost = Double.MAX_VALUE;

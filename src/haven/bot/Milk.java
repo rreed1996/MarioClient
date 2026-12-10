@@ -155,7 +155,7 @@ public class Milk {
 		if(e instanceof BotContext.Stopped)
 		    throw(e);
 		return("couldn't get to the Drinking hub " + hub.name + " to check the milk (" + e.getMessage()
-		       + "); record a route there with Record routes in the bot menu");
+		       + "); record a route there with Record a route in the Waypoints window (bot menu)");
 	    }
 	}
 	if(t < min)

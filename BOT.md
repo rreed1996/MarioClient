@@ -65,7 +65,7 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
 
 ## Setting up a base
 
-1. Turn on "Record routes" in the bot menu and walk your usual paths, including through doors, stairs and mine holes. Waypoints are dropped every few tiles and crossing paths are joined.
+1. Open Waypoints... in the bot menu, tick "Record a route" and walk your usual paths, including through doors, stairs and mine holes. A new waypoint is dropped every 5 tiles, linked to the one before. Separate routes don't join by themselves: link them by hand (see "Waypoints by hand" below).
 2. Save places: type a name, press "Save place".
 3. Draw areas: Areas..., new-area button, drag a rectangle on the map. For each area set:
    - **Roles**: Crop (with the crop name), Storage, Overflow, Dumping zone, Swill, Water source and so on.
@@ -242,7 +242,17 @@ Every route into an area ends at its arrival waypoint, from wherever the bot sta
 
 - It is saved by itself the first time the area is loaded: the waypoint its yellow line goes to.
 - To choose it yourself, stand where routes should end and press "Set waypoint" in the area's gear window (Arrival). A waypoint set this way is never replaced by the automatic one.
-- If the new waypoint isn't joined to any route (no waypoint within 4 tiles and no recorded link), the gear window says so in red: set it from another spot, or record a route to it.
+- Set waypoint links the new waypoint to the closest waypoint within 4 tiles, only that one. If there is none, the gear window says so in red: set it from another spot, or link it by hand in the Waypoints window. If it picked the wrong one, remove it and set it again.
+
+### Waypoints by hand
+
+The Waypoints window (bot menu, Waypoints...) holds Record a route, Show routes and Clear routes, and:
+
+- **Add waypoint**: a new waypoint where you stand, with no links.
+- **Link from here**, then walk to the other waypoint and **Link to here**: a link between the waypoint closest to you at each end (within 5 tiles). The first one turns blue on the map until it is used or you press Cancel.
+- **Unlink from here** and **Unlink to here**: the same, taking a link away.
+- **Remove closest**: two clicks. Removes the waypoint closest to you (within 5 tiles) and its links. Doors, stairs and ladders are kept. A route through it comes apart.
+- Only links (white lines) join waypoints. Waypoints close together aren't joined unless linked.
 
 ### Open side of a storage area
 
@@ -453,7 +463,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - Gates are never opened or closed. An open gate is passable.
 - Areas with the Low traffic role (pens, busy yards) are walked around unless the walk starts or ends inside one. Any way around is taken, however long; with no way around, the walk goes through.
 - Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.
-- Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Waypoints within 4 tiles of each other count as joined, so legs recorded separately (crossing to crossing) link up when each starts where another passed.
+- Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Only links join waypoints: legs recorded separately are joined with Link in the Waypoints window.
 - Objects within 3 tiles with a clear straight line to them are right-clicked from where the character stands; the game walks there itself. Otherwise the bot walks to a clear side first. A container whose window doesn't open that way is tried again from a side.
 - New stockpiles are placed from where the character stands when it is clear of the spot with a clear line to it (up to 8 tiles); otherwise it stands beside the spot first.
 
@@ -461,7 +471,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 
 Under `~/.haven-bot/`:
 
-- `nav-shared.txt`: routes and places, shared by every character (bot menu: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route, a yellow line from each area's middle to the waypoint its routes end at (solid once saved as the area's arrival waypoint, dashed while only worked out), and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
+- `nav-shared.txt`: routes and places, shared by every character (Waypoints window: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route, a yellow line from each area's middle to the waypoint its routes end at (solid once saved as the area's arrival waypoint, dashed while only worked out), and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
 - `areas.txt`: areas
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete
