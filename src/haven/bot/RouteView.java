@@ -71,12 +71,25 @@ public class RouteView {
 	    g.chcolor(DOT);
 	    g.fellipse(s.round2(), Coord.of(ri, ri));
 	}
-	/* Each area's route end: a yellow line from its middle; none within reach: a red cross. */
+	/* Each area's route end: a yellow line from its middle, solid when saved as its arrival
+	 * waypoint (Arrival), dashed when only worked out; none within reach: a red cross. */
 	g.chcolor(ALINE);
-	for(Coord3f[] l : alines) {
-	    Coord3f a = map.screenxf(l[0]), b = map.screenxf(l[1]);
-	    if((a != null) && (b != null))
-		g.line(a.round2(), b.round2(), 2);
+	List<Coord3f[]> al = alines;
+	List<Boolean> as = asaved;
+	for(int i = 0; i < al.size(); i++) {
+	    Coord3f a = map.screenxf(al.get(i)[0]), b = map.screenxf(al.get(i)[1]);
+	    if((a == null) || (b == null))
+		continue;
+	    Coord pa = a.round2(), pb = b.round2();
+	    if((i < as.size()) && as.get(i)) {
+		g.line(pa, pb, 2);
+	    } else {
+		double len = pa.dist(pb), dash = UI.scale(6);
+		for(double t = 0; t < len; t += 2 * dash) {
+		    double t2 = Math.min(len, t + dash);
+		    g.line(pa.add(pb.sub(pa).mul(t / len)), pa.add(pb.sub(pa).mul(t2 / len)), 2);
+		}
+	    }
 	}
 	g.chcolor(RIM);
 	int cr = UI.scale(7);
@@ -164,6 +177,7 @@ public class RouteView {
     private static volatile boolean working = false;
     private static volatile List<Coord3f[]> alines = new ArrayList<>();
     private static volatile List<Coord3f> crosses = new ArrayList<>();
+    private static volatile List<Boolean> asaved = new ArrayList<>();
     private static Pathfinder vpf = null;
 
     /*
@@ -182,6 +196,7 @@ public class RouteView {
 	Collection<NavGraph.Node> nodes = mgr.graph.nodes();
 	List<Coord3f[]> ls = new ArrayList<>();
 	List<Coord3f> cs = new ArrayList<>();
+	List<Boolean> sv = new ArrayList<>();
 	for(Areas.Area a : mgr.areas.all()) {
 	    if(a.hidden)
 		continue;
@@ -214,6 +229,13 @@ public class RouteView {
 		    best = e.getKey();
 		}
 	    }
+	    /* Worked out with the area loaded: kept as its arrival waypoint (Arrival), unless set by hand. */
+	    if((at != null) && (best >= 0))
+		Arrival.auto(mgr.areas, mgr.graph, a, best);
+	    int arr = Arrival.node(a);
+	    boolean saved = (arr >= 0) && (mgr.graph.node(arr) != null);
+	    if(saved)
+		best = arr;
 	    NavGraph.Node n = (best < 0) ? null : mgr.graph.node(best);
 	    Coord2d nc = null;
 	    try {
@@ -226,9 +248,11 @@ public class RouteView {
 	    }
 	    try {
 		ls.add(new Coord3f[] {c3, new Coord3f((float)nc.x, (float)nc.y, (float)mc.getcz(nc) + 1f)});
+		sv.add(saved);
 	    } catch(Loading l) {
 	    }
 	}
+	asaved = sv;
 	alines = ls;
 	crosses = cs;
     }

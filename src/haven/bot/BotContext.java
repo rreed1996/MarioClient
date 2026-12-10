@@ -85,14 +85,33 @@ public class BotContext {
 	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x)) {
 	    /* Arrived at the area's near edge, not its middle: the middle of a full area has no free
 	     * spot to stand on (owner). Only loading its objects needs the trip. */
-	    if(!nav.go(z.center(), reach(a), () -> z.tiles(lc)))
+	    if(!nav.go(z.center(), reach(a), () -> z.tiles(lc), Arrival.node(z)))
 		throw(new IllegalStateException("Can't reach area " + z.name));
 	    a = z.tiles(lc);
 	    if(a == null)
 		throw(new IllegalStateException("Area " + z.name + " not found after arriving"));
 	    sleep(800);
 	}
+	/* Loaded now: the yellow line's waypoint becomes the area's arrival waypoint, once (Arrival). */
+	if((a != null) && (graph.node(Arrival.node(z)) == null))
+	    learnarrival(z, a);
 	return(a);
+    }
+
+    private void learnarrival(Areas.Area z, Area a) {
+	try {
+	    Map<Integer, Double> ends = Navigator.ends(lc, graph.nodes(), z.center(), pf, null, reach(a), a);
+	    int best = -1;
+	    double bd = Double.MAX_VALUE;
+	    for(Map.Entry<Integer, Double> e : ends.entrySet()) {
+		if(e.getValue() < bd) {
+		    bd = e.getValue();
+		    best = e.getKey();
+		}
+	    }
+	    Arrival.auto(areas, graph, z, best);
+	} catch(RuntimeException e) {
+	}
     }
 
     /* Tile rectangle of the area named name (see arrive). */

@@ -52,15 +52,24 @@ public class Navigator {
      * (owner: a palisade wall between the last waypoint and the area).
      */
     public boolean go(Loc target, double tol, java.util.function.Supplier<haven.Area> area) {
+	return(go(target, tol, area, -1));
+    }
+
+    /* arrival: the area's arrival waypoint (Arrival), where the route ends when it can; -1 for none. */
+    public boolean go(Loc target, double tol, java.util.function.Supplier<haven.Area> area, int arrival) {
     	try(Timing.Span t = Timing.begin("travelling")) {
     	    this.area = area;
+    	    this.arrival = arrival;
     	    try {
     		return(go0(target, tol));
     	    } finally {
     		this.area = null;
+    		this.arrival = -1;
     	    }
     	}
     }
+
+    private int arrival = -1;
 
     private java.util.function.Supplier<haven.Area> area = null;
 
@@ -195,6 +204,14 @@ public class Navigator {
 	    walled[0] = false;
 	    goalcost = ends(lc, nodes, target, ctx.pf, walled, tol, null);
 	    area = null;
+	}
+	/* The area's arrival waypoint first, whenever a route reaches it; the others only when none does. */
+	if((arrival >= 0) && (graph.node(arrival) != null)) {
+	    Map<Integer, Double> g2 = new HashMap<>();
+	    for(Map.Entry<Integer, Double> e : goalcost.entrySet())
+		g2.put(e.getKey(), e.getValue() + 100000);
+	    g2.put(arrival, 0.0);
+	    goalcost = g2;
 	}
 	if(goalcost.isEmpty()) {
 	    ctx.log(walled[0] ? "No recorded waypoint near the destination can walk into it (fences or walls in the way). Record a leg that ends inside."

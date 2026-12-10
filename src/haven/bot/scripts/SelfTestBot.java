@@ -78,6 +78,7 @@ public class SelfTestBot extends Bot {
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
 	test("Open side and logs across", this::openside);
+	test("Arrival waypoint kept with the area", this::arrival);
 	test("Best in chests plan", this::keepbest);
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
@@ -888,6 +889,14 @@ public class SelfTestBot extends Bot {
 	if(!PileRoom.word("gfx/invobjs/wblock-").equals("blocks"))
 	    throw(new Fail("Any block reads as \"" + PileRoom.word("gfx/invobjs/wblock-") + "\", not \"blocks\""));
 	return("wblock-maple is a maple block, Any block");
+    }
+
+    /* An area's arrival waypoint is a hidden spec; a hand-set one says so. */
+    private String arrival() {
+	List<String> t = Arrays.asList("storage", "arrive:42:hand");
+	if((Arrival.node(t) != 42) || !Arrival.hand(t) || !FieldLinks.hidden("arrive:42"))
+	    throw(new Fail("arrive:42:hand isn't read as a hidden, hand-set waypoint 42"));
+	return("arrive:42:hand read");
     }
 
     /* An area's open side is kept as a hidden spec, and logs lie with their long way across the way in. */

@@ -236,6 +236,14 @@ Tree farming in areas with the Tree farm role.
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
 - Needs an axe and a shovel on the belt. The bot puts the right tool in the hand itself before each job (axe to chop, shovel for stumps) and puts the other back in the belt.
 
+### Arrival waypoint of an area
+
+Every route into an area ends at its arrival waypoint, from wherever the bot starts.
+
+- It is saved by itself the first time the area is loaded: the waypoint its yellow line goes to.
+- To choose it yourself, stand where routes should end and press "Set waypoint" in the area's gear window (Arrival). A waypoint set this way is never replaced by the automatic one.
+- If the new waypoint isn't joined to any route (no waypoint within 4 tiles and no recorded link), the gear window says so in red: set it from another spot, or record a route to it.
+
 ### Open side of a storage area
 
 Areas that hold piles or set-down things (Storage, Overflow, Dumping zone, Logs, Butcher area) have an "Open side" button in their gear window.
@@ -453,7 +461,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 
 Under `~/.haven-bot/`:
 
-- `nav-shared.txt`: routes and places, shared by every character (bot menu: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route, a yellow line from each area's middle to the waypoint its routes end at, and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
+- `nav-shared.txt`: routes and places, shared by every character (bot menu: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route, a yellow line from each area's middle to the waypoint its routes end at (solid once saved as the area's arrival waypoint, dashed while only worked out), and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
 - `areas.txt`: areas
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete

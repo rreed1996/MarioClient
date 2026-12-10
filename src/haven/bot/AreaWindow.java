@@ -639,6 +639,35 @@ public class AreaWindow extends Window {
 		y += UI.scale(30);
 		any = true;
 	    }
+	    {
+		/* Every area: where routes into it end (Arrival). */
+		y = head(p, "Arrival", y);
+		int arr = Arrival.node(a);
+		boolean has = (arr >= 0) && (mgr.graph.node(arr) != null);
+		Label st = p.add(new Label(!has ? "Waypoint: not set (the nearest one is used)" : Arrival.hand(a) ? "Waypoint: set by hand" : "Waypoint: from the yellow line"), 0, y + UI.scale(3));
+		y += UI.scale(22);
+		Button sw = p.add(new Button(UI.scale(110), "Set waypoint", (Runnable)null), 0, y);
+		Label err = p.add(new Label(""), 0, y + UI.scale(30));
+		err.setcolor(new java.awt.Color(230, 90, 70));
+		Runnable check = () -> err.settext((Arrival.node(a) >= 0) && !Arrival.connected(mgr, a) ? "Not connected to the routes: set it from another spot or record a route to it" : "");
+		check.run();
+		sw.action(() -> {
+			int joined;
+			try {
+			    joined = Arrival.sethere(mgr, a);
+			} catch(Loading l) {
+			    err.settext("The character's place isn't known yet; try again");
+			    return;
+			}
+			st.settext("Waypoint: set by hand");
+			check.run();
+			if(joined > 0)
+			    ui.msg("Arrival waypoint for " + a.name + " set where you stand", java.awt.Color.WHITE, null);
+		    });
+		sw.settip("Makes a waypoint where your character stands and makes it where every route into this area ends");
+		y += UI.scale(52);
+		any = true;
+	    }
 	    if(!any)
 		hint(p, "None of this area's roles has settings.", 0, y);
 	    sp.cont.update();
