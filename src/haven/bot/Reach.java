@@ -175,6 +175,29 @@ public class Reach {
     }
 
     /*
+     * The way to g is clear: the narrow strip w right up to its edge (neighbours packed beside it
+     * don't count), and a strip as wide as the character up to WIDTH short of that edge, so nothing
+     * the body would hit on the way (a tree trunk) is missed.
+     */
+    public static boolean clear(BotContext ctx, Gob g, double w) {
+	if(!ctx.clearpath(g, w))
+	    return(false);
+	Gob pl = ctx.player();
+	if(pl == null)
+	    return(false);
+	Coord2d e = ClearPath.end(pl, g);
+	double d = pl.rc.dist(e);
+	if(d <= ClearPath.WIDTH)
+	    return(true);
+	Coord2d pre = pl.rc.add(e.sub(pl.rc).norm(d - ClearPath.WIDTH));
+	try {
+	    return(ClearPath.blockers(ctx.ui.sess.glob.oc, pl.rc, pre, new HashSet<>(Arrays.asList(pl.id, g.id))).isEmpty());
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
+    /*
      * Gets the character standing still with a clear path (strip w) to g. Spots near one in
      * tried are passed over, the spot it stands on included. The spot used goes into tried.
      * False when every free spot is tried, g is gone, or the time is up.
@@ -188,7 +211,7 @@ public class Reach {
 		if(ctx.gobs(x -> x.id == g.id).isEmpty())
 		    return(false);
 		Coord2d me = ctx.mypos();
-		if((me != null) && !ctx.moving() && !near(me, tried) && ctx.clearpath(g, w)) {
+		if((me != null) && !ctx.moving() && !near(me, tried) && clear(ctx, g, w)) {
 		    tried.add(me);
 		    return(true);
 		}
@@ -197,8 +220,8 @@ public class Reach {
 		    return(false);
 		tried.add(s);
 		long left = Math.min(15000, Math.max(1000, end - System.currentTimeMillis()));
-		ctx.walker.walk(s, SPOTTOL, self, left, () -> ctx.clearpath(g, w));
-		if(ctx.clearpath(g, w)) {
+		ctx.walker.walk(s, SPOTTOL, self, left, () -> clear(ctx, g, w));
+		if(clear(ctx, g, w)) {
 		    if(ctx.moving())
 			ctx.stopaction();
 		    ctx.waitfor(() -> !ctx.moving(), 3000);
