@@ -75,7 +75,12 @@ public class BotContext {
 	 * judged from 30+ tiles off looked empty (a new pile was put on top of
 	 * a full one). Go there unless close, then let objects load. */
 	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x)) {
-	    if(!nav.go(z.center(), 3 * MCache.tilesz.x))
+	    /* Arrived at the area's near edge, not its middle: the middle of a full area has no free
+	     * spot to stand on (owner). Only loading its objects needs the trip. */
+	    double tol = 3 * MCache.tilesz.x;
+	    if(a != null)
+		tol = Math.max(tol, ((Math.min(a.sz().x, a.sz().y) / 2.0) + 2) * MCache.tilesz.x);
+	    if(!nav.go(z.center(), tol))
 		throw(new IllegalStateException("Can't reach area " + z.name));
 	    a = z.tiles(lc);
 	    if(a == null)
