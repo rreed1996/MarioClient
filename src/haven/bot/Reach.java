@@ -180,18 +180,29 @@ public class Reach {
      * the body would hit on the way (a tree trunk) is missed.
      */
     public static boolean clear(BotContext ctx, Gob g, double w) {
+	return(clear(ctx, g, w, true));
+    }
+
+    /*
+     * body: also the strip as wide as the character. It starts a step ahead of the character, so what
+     * the character stands right beside (a fence, the next container) doesn't count.
+     */
+    public static boolean clear(BotContext ctx, Gob g, double w, boolean body) {
 	if(!ctx.clearpath(g, w))
 	    return(false);
+	if(!body)
+	    return(true);
 	Gob pl = ctx.player();
 	if(pl == null)
 	    return(false);
 	Coord2d e = ClearPath.end(pl, g);
-	double d = pl.rc.dist(e);
-	if(d <= ClearPath.WIDTH)
+	double d = pl.rc.dist(e), from = GobBox.PLAYERHALF + 1.0;
+	if(d - ClearPath.WIDTH <= from)
 	    return(true);
-	Coord2d pre = pl.rc.add(e.sub(pl.rc).norm(d - ClearPath.WIDTH));
+	Coord2d dir = e.sub(pl.rc).norm();
+	Coord2d a = pl.rc.add(dir.mul(from)), pre = pl.rc.add(dir.mul(d - ClearPath.WIDTH));
 	try {
-	    return(ClearPath.blockers(ctx.ui.sess.glob.oc, pl.rc, pre, new HashSet<>(Arrays.asList(pl.id, g.id))).isEmpty());
+	    return(ClearPath.blockers(ctx.ui.sess.glob.oc, a, pre, new HashSet<>(Arrays.asList(pl.id, g.id))).isEmpty());
 	} catch(Loading l) {
 	    return(false);
 	}
@@ -206,12 +217,15 @@ public class Reach {
 	try(Timing.Span t = Timing.begin("walking up to objects")) {
 	    Set<Long> self = Collections.singleton(g.id);
 	    double[] h = half(g);
+	    /* After two spots, the narrow strip alone: the wide one must never leave a reachable object unreached. */
+	    int spots = 0;
 	    while(System.currentTimeMillis() < end) {
 		ctx.check();
 		if(ctx.gobs(x -> x.id == g.id).isEmpty())
 		    return(false);
+		boolean body = (spots < 2);
 		Coord2d me = ctx.mypos();
-		if((me != null) && !ctx.moving() && !near(me, tried) && clear(ctx, g, w)) {
+		if((me != null) && !ctx.moving() && !near(me, tried) && clear(ctx, g, w, body)) {
 		    tried.add(me);
 		    return(true);
 		}
@@ -219,9 +233,10 @@ public class Reach {
 		if(s == null)
 		    return(false);
 		tried.add(s);
+		spots++;
 		long left = Math.min(15000, Math.max(1000, end - System.currentTimeMillis()));
-		ctx.walker.walk(s, SPOTTOL, self, left, () -> clear(ctx, g, w));
-		if(clear(ctx, g, w)) {
+		ctx.walker.walk(s, SPOTTOL, self, left, () -> clear(ctx, g, w, body));
+		if(clear(ctx, g, w, body)) {
 		    if(ctx.moving())
 			ctx.stopaction();
 		    ctx.waitfor(() -> !ctx.moving(), 3000);
