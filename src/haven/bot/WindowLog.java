@@ -105,12 +105,34 @@ public class WindowLog {
 		    q = x;
 	    }
 	    String vals = roster ? fieldvals(c) : "";
-	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)) + ((q >= 0) ? String.format(" (quality %.1f)", q) : "") + vals);
+	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)) + ((q >= 0) ? String.format(" (quality %.1f)", q) : "") + vals + slot(c));
 	}
 	sb.append(": parts ").append(parts);
 	if(!buttons.isEmpty())
 	    sb.append("; buttons ").append(buttons);
 	return(sb.toString());
+    }
+
+    /* A craft input or a construction slot: its place, name and resource ("" for other parts). */
+    private static String slot(Widget c) {
+	try {
+	    if(c instanceof Makewindow.SpecWidget) {
+		Makewindow.Spec sp = ((Makewindow.SpecWidget)c).spec;
+		String pl = (c instanceof Makewindow.Input) ? ("#" + ((Makewindow.Input)c).idx + " ") : "";
+		ItemInfo.Name nm = ItemInfo.find(ItemInfo.Name.class, sp.info());
+		String r = (sp.item == null) ? "?" : sp.item.res.get().name;
+		return(" {" + pl + ((nm != null) ? nm.str.text : "?") + " (" + r + ") x" + sp.num + "}");
+	    }
+	    if(c instanceof ISBox) {
+		Resource r = ((ISBox)c).itemres().get();
+		Resource.Tooltip tt = r.layer(Resource.tooltip);
+		return(" {" + ((tt != null) ? tt.t : "?") + " (" + r.name + ")}");
+	    }
+	} catch(Loading l) {
+	    return(" {loading}");
+	} catch(RuntimeException e) {
+	}
+	return("");
     }
 
     /* A roster row's numbers and flags: the public fields of its own classes (the ones the

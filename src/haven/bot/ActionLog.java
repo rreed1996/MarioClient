@@ -69,7 +69,10 @@ public class ActionLog {
 	return(sb.toString());
     }
 
-    /* The info the game sent for the item, texts and numbers only (a pot's "Sprouted ..."), cut at 300 characters. */
+    /*
+     * The info the game sent for the item, texts and numbers only (a pot's "Sprouted ..."), cut at 500 characters.
+     * Each entry starts with the name of its resource, as the numbers change every session.
+     */
     private static String rawinfo(GItem it) {
 	try {
 	    java.lang.reflect.Field f = GItem.class.getDeclaredField("rawinfo");
@@ -77,11 +80,39 @@ public class ActionLog {
 	    ItemInfo.Raw r = (ItemInfo.Raw)f.get(it);
 	    if((r == null) || (r.data.length == 0))
 		return(null);
-	    StringBuilder sb = new StringBuilder();
-	    rawtext(r.data, sb);
-	    return((sb.length() > 300) ? (sb.substring(0, 300) + "...") : sb.toString());
+	    Session sess = (it.ui == null) ? null : it.ui.sess;
+	    StringBuilder sb = new StringBuilder("[");
+	    for(int i = 0; i < r.data.length; i++) {
+		if(i > 0)
+		    sb.append(" ");
+		Object o = r.data[i];
+		if((o instanceof Object[]) && (((Object[])o).length > 0) && (((Object[])o)[0] instanceof Integer) && (sess != null)) {
+		    Object[] a = (Object[])o;
+		    sb.append("[").append(resname(sess, (Integer)a[0]));
+		    for(int j = 1; j < a.length; j++) {
+			sb.append(" ");
+			rawtext(a[j], sb);
+		    }
+		    sb.append("]");
+		} else {
+		    rawtext(o, sb);
+		}
+	    }
+	    sb.append("]");
+	    return((sb.length() > 500) ? (sb.substring(0, 500) + "...") : sb.toString());
 	} catch(Exception e) {
 	    return(null);
+	}
+    }
+
+    /* The resource name behind a session resource number, or the number while it loads. */
+    private static String resname(Session sess, int id) {
+	try {
+	    return(sess.getres(id).get().name);
+	} catch(Loading l) {
+	    return(Integer.toString(id));
+	} catch(RuntimeException e) {
+	    return(Integer.toString(id));
 	}
     }
 
