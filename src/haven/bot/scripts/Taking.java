@@ -97,13 +97,16 @@ public class Taking {
 
     private static void frompiles0(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only) {
 	Set<Long> done = new HashSet<>();
+	/* An area with an open side is taken from front to back, from that side (OpenSide). */
+	Coord2d open = OpenSide.dir(ctx, a);
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
 	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(Stockpiles.PILES)).and(g -> !done.contains(g.id)).and(ctx::usable).and(only));
-	    Gob p = ctx.nearest(cands);
+	    Gob p = OpenSide.front(ctx, cands, open);
 	    if(p == null)
 		return;
 	    done.add(p.id);
+	    OpenSide.standfront(ctx, p, open);
 	    ISBox box = Reach.openpile(ctx, p, "Taking");
 	    if(box == null) {
 		ctx.log("Taking: the pile at %s not reached", p.rc);

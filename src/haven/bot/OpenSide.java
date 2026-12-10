@@ -35,6 +35,56 @@ public class OpenSide {
 	return(s.isEmpty() ? null : DIRS[SIDES.indexOf(s)]);
     }
 
+    /* The open side of the area whose tiles are t, or null (callers that only hold the tiles). */
+    public static Coord2d dir(BotContext ctx, haven.Area t) {
+	for(Areas.Area z : ctx.areas.all()) {
+	    try {
+		Coord2d d = dir(z);
+		if((d != null) && t.equals(z.tiles(ctx.lc)))
+		    return(d);
+	    } catch(Loading l) {
+	    }
+	}
+	return(null);
+    }
+
+    /*
+     * The one to take first with open side d (owner): the row nearest the open edge, working back,
+     * the reverse of filling; within a row the nearest to the character. Without d: the nearest.
+     */
+    public static Gob front(BotContext ctx, List<Gob> cands, Coord2d d) {
+	if(d == null)
+	    return(ctx.nearest(cands));
+	Coord2d me = ctx.mypos();
+	Gob best = null;
+	double brow = 0, bd = 0;
+	for(Gob g : cands) {
+	    /* Rows a tile deep along the open direction; a higher row is nearer the open edge. */
+	    double row = Math.floor((g.rc.x * d.x + g.rc.y * d.y) / MCache.tilesz.x);
+	    double dist = (me == null) ? 0 : me.dist(g.rc);
+	    if((best == null) || (row > brow) || ((row == brow) && (dist < bd))) {
+		best = g;
+		brow = row;
+		bd = dist;
+	    }
+	}
+	return(best);
+    }
+
+    /* Walks to the open side of g first, so it is reached from there (owner). Nothing when d is null. */
+    public static void standfront(BotContext ctx, Gob g, Coord2d d) {
+	if(d == null)
+	    return;
+	double[] h = Reach.half(g);
+	double out = Math.max(h[0], h[1]) + GobBox.PLAYERHALF + 3.0;
+	Coord2d s = g.rc.add(d.mul(out));
+	Coord2d me = ctx.mypos();
+	if((me != null) && (me.dist(s) < 3.0))
+	    return;
+	if(ctx.spotclear(s))
+	    ctx.walk(s, 2.0);
+    }
+
     /* specs with the open side set to side ("" removes it). */
     public static List<String> with(List<String> specs, String side) {
 	List<String> ret = new ArrayList<>();

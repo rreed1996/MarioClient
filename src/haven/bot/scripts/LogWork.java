@@ -141,7 +141,7 @@ public class LogWork {
 		    usedup(cur);
 	    }
 	    if(log == null)
-		log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood) && !unreachable.contains(g.id))));
+		log = OpenSide.front(ctx, ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood) && !unreachable.contains(g.id))), OpenSide.dir(la));
 	    current = (log == null) ? 0 : log.id;
 	    logsleft = logcount(ctx, tiles, wood);
 	    if(log == null) {
@@ -154,6 +154,7 @@ public class LogWork {
 	    ctx.note("%s the %s at %s (up to %d %s)", p.ing, Inv.shortname(GobView.resname(log)), log.rc, trip, p.many);
 	    /* Every log has the option: a missing option or nothing made is a hiccup (menu too slow,
 	     * work interrupted), so the same log is tried again; three times in a row and the run stops. */
+	    OpenSide.standfront(ctx, log, OpenSide.dir(la));
 	    if(!ctx.interact(log, menu)) {
 		ctx.reset();
 		if(++fails >= 3) {
