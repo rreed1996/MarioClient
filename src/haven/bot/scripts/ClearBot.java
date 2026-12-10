@@ -47,6 +47,7 @@ public class ClearBot extends Bot {
 	    for(int round = 1; round <= ROUNDS; round++) {
 		ctx.check();
 		ctx.note("Clearing %s: round %d", z.name, round);
+		thisround.clear();
 		caches(ctx, z);
 		boulders(ctx, z);
 		trees(ctx, z, side, true);
@@ -75,11 +76,20 @@ public class ClearBot extends Bot {
 
     /* Skipping */
 
-    private boolean skipped(Gob g) {
+    /* Objects that failed this round: left until the next round (owner), given up after GIVEUP rounds. */
+    private final Set<Long> thisround = new HashSet<>();
+
+    private boolean gaveup(Gob g) {
 	return(fails.getOrDefault(g.id, 0) >= GIVEUP);
     }
 
+    private boolean skipped(Gob g) {
+	return(gaveup(g) || thisround.contains(g.id));
+    }
+
     private void failed(Gob g) {
+	if(!thisround.add(g.id))
+	    return;
 	int n = fails.merge(g.id, 1, Integer::sum);
 	if(n == GIVEUP)
 	    givenup.add(Inv.shortname(BotContext.resname(g)) + " at " + BotContext.tileof(g.rc));
@@ -88,7 +98,7 @@ public class ClearBot extends Bot {
     /* What is still to clear in the area, given-up objects not counted. */
     private int left(BotContext ctx, Areas.Area z) {
 	haven.Area tiles = ctx.arrive(z);
-	return(ctx.gobs(BotContext.inarea(tiles).and(g -> !skipped(g) && clearable(BotContext.resname(g)))).size());
+	return(ctx.gobs(BotContext.inarea(tiles).and(g -> !gaveup(g) && clearable(BotContext.resname(g)))).size());
     }
 
     private static boolean isboulder(String r) {
@@ -435,7 +445,12 @@ public class ClearBot extends Bot {
 		int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
 		/* What else came in while sawing (a woodshaving) is put away like the rest. */
 		gained(ctx, had, null);
-		if(b >= 0) {
+		/* Still there after sawing stopped (out of reach, a log in the way): next round. */
+		if((b >= 0) && (ctx.ui.sess.glob.oc.getgob(still.id) != null)) {
+		    nboards += b;
+		    ctx.log("Clearing: the %s at %s couldn't be sawn up; trying it next round", Inv.shortname(BotContext.resname(still)), BotContext.tileof(still.rc));
+		    failed(still);
+		} else if(b >= 0) {
 		    nsawn++;
 		    nboards += b;
 		} else if(blocks(ctx, still)) {
