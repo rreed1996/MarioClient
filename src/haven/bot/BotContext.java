@@ -85,7 +85,7 @@ public class BotContext {
 	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x)) {
 	    /* Arrived at the area's near edge, not its middle: the middle of a full area has no free
 	     * spot to stand on (owner). Only loading its objects needs the trip. */
-	    if(!nav.go(z.center(), reach(a)))
+	    if(!nav.go(z.center(), reach(a), () -> z.tiles(lc)))
 		throw(new IllegalStateException("Can't reach area " + z.name));
 	    a = z.tiles(lc);
 	    if(a == null)
