@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-stone", "bot-clear",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-build", "bot-stone", "bot-clear",
 	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
@@ -42,6 +42,7 @@ public class BotIcons {
 	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-boards":    planks(g); return(true);
 	case "bot-blocks":    blocks(g); return(true);
+	case "bot-build":     house(g); return(true);
 	case "bot-stone":     rocks(g); return(true);
 	case "bot-clear":     clearing(g); return(true);
 	case "bot-plow":      plow(g); return(true);
@@ -192,6 +193,22 @@ public class BotIcons {
 	    g.setColor(WOODDK);
 	    g.draw(new Line2D.Double(r[0] + 2, r[1] + 4, r[0] + r[2] - 2, r[1] + 4));
 	}
+    }
+
+    /* A log house: a thatched roof over a wall of logs. */
+    private static void house(Graphics2D g) {
+	for(int i = 0; i < 3; i++) {
+	    Rectangle2D p = new Rectangle2D.Double(7, 16 + i * 4, 18, 4);
+	    shape(g, p, WOOD);
+	}
+	g.setColor(WOODDK);
+	g.draw(new Line2D.Double(16, 20, 16, 28));
+	Path2D r = new Path2D.Double();
+	r.moveTo(4, 17);
+	r.lineTo(16, 5);
+	r.lineTo(28, 17);
+	r.closePath();
+	shape(g, r, WHEAT);
     }
 
     /* A wooden crate. */

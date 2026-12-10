@@ -290,8 +290,8 @@ public class Reach {
     }
 
     /* A window titled cap that wasn't open before, or null. */
-    private static Window newwnd(BotContext ctx, String cap, Set<Window> before) {
-	for(Window x : windows(ctx, cap)) {
+    private static Window newwnd(BotContext ctx, java.util.function.Predicate<Window> which, Set<Window> before) {
+	for(Window x : windows(ctx, which)) {
 	    if(!before.contains(x))
 		return(x);
 	}
@@ -492,11 +492,11 @@ public class Reach {
 	return(null);
     }
 
-    private static Set<Window> windows(BotContext ctx, String cap) {
+    private static Set<Window> windows(BotContext ctx, java.util.function.Predicate<Window> which) {
 	Set<Window> ret = Collections.newSetFromMap(new IdentityHashMap<>());
 	synchronized(ctx.ui) {
 	    for(Window w : ctx.gui.children(Window.class)) {
-		if(cap.equals(w.cap) && w.visible())
+		if(which.test(w) && w.visible())
 		    ret.add(w);
 	    }
 	}
@@ -509,6 +509,11 @@ public class Reach {
      * Otherwise the next spot. Null once every spot is tried or TIMEOUT has passed.
      */
     public static Window openwnd(BotContext ctx, Gob g, String cap) {
+	return(openwnd(ctx, g, w -> cap.equals(w.cap), cap));
+    }
+
+    /* The same for a window picked by which (a building sign's, titled with the building); what names it in the log. */
+    public static Window openwnd(BotContext ctx, Gob g, java.util.function.Predicate<Window> which, String cap) {
 	ctx.setside(null);
 	long end = System.currentTimeMillis() + TIMEOUT;
 	double w = width(g);
@@ -517,12 +522,12 @@ public class Reach {
 	    ctx.check();
 	    if(!near(ctx, g, w, end, tried))
 		return(null);
-	    Set<Window> before = windows(ctx, cap);
+	    Set<Window> before = windows(ctx, which);
 	    ctx.rclick(g);
-	    settle(ctx, () -> newwnd(ctx, cap, before) != null);
+	    settle(ctx, () -> newwnd(ctx, which, before) != null);
 	    Window[] got = {null};
 	    ctx.waitfor(() -> {
-		    for(Window x : windows(ctx, cap)) {
+		    for(Window x : windows(ctx, which)) {
 			if(!before.contains(x)) {
 			    got[0] = x;
 			    return(true);

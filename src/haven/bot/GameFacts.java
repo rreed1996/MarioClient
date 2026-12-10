@@ -241,6 +241,7 @@ public class GameFacts {
 	f("info.craftprep", Kind.INFO, "ui/tt/craftprep", "ui/tt/craftprep", null, "Item info the game adds to each item that fits an open recipe; its number is the input's place (0 first)");
 	f("info.reserved", Kind.INFO, "ui/tt/reserved", "ui/tt/reserved", null, "Item info on an item being used up by building");
 	obj("obj.consobj", "gfx/terobjs/consobj", "A building sign (its window is titled with the building's name)");
+	f("win.keep", Kind.WINDOW, "Inventory,Belt,Equipment", null, null, "Windows with items that stay open while building (container and craft windows are closed)");
 	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }

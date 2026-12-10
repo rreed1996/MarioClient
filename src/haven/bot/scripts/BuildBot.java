@@ -1,0 +1,466 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+import java.util.function.*;
+
+/*
+ * build count=N stops=AREA;AREA
+ * Builds building signs: the ones found before, then those seen on the way to each area
+ * named. Materials come from storage as chosen in the construction groups (BuildGroups),
+ * each item in its share, fetched one bag at a time. File buildsigns.txt, one sign a
+ * line: LOC<TAB>ITEM=N,ITEM=N (what this bot has put in so far).
+ */
+public class BuildBot extends Bot {
+    /* The order item for building orders. */
+    public static final String ORDER = "buildings";
+    static final String SIGNS = "buildsigns.txt";
+    /* Build presses per sign before giving up on it (a bag a press). */
+    static final int MAXROUNDS = 40;
+
+    enum Result {DONE, SKIPPED, SHORT, FAILED}
+
+    private final LinkedHashMap<String, Map<String, Integer>> signs = new LinkedHashMap<>();
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	int want;
+	try {
+	    want = Integer.parseInt(arg(args, "count", "0").trim());
+	} catch(NumberFormatException e) {
+	    throw(new IllegalArgumentException("count= must be a number of buildings (0: every sign found)"));
+	}
+	List<Areas.Area> stops = new ArrayList<>();
+	for(String n : arg(args, "stops", "").split(";")) {
+	    if(n.trim().isEmpty())
+		continue;
+	    Areas.Area a = ctx.areas.byname(n.trim());
+	    if(a == null)
+		throw(new IllegalArgumentException("No area named \"" + n.trim() + "\" (stops=)"));
+	    stops.add(a);
+	}
+	if(!AutoRun.order.isEmpty()) {
+	    String mc = Milk.ordercheck(ctx);
+	    if(mc != null) {
+		AutoRun.setmade(0);
+		throw(new IllegalStateException(mc));
+	    }
+	}
+	readsigns();
+	ctx.log("Build: %d sign(s) known, %d area(s) to visit", signs.size(), stops.size());
+	int done = 0;
+	Set<String> tried = new HashSet<>();
+	/* Signs found before: straight to them. */
+	for(String l : new ArrayList<>(signs.keySet())) {
+	    if((want > 0) && (done >= want))
+		break;
+	    ctx.check();
+	    tried.add(l);
+	    Gob g = gotosign(ctx, Locator.Loc.decode(l));
+	    if(g == null) {
+		ctx.log("Build: no sign at %s any more; forgotten", l);
+		signs.remove(l);
+		savesigns();
+		continue;
+	    }
+	    if(work(ctx, g, l) == Result.DONE)
+		AutoRun.setmade(++done);
+	}
+	/* The areas: signs seen on arriving at each. */
+	for(Areas.Area a : stops) {
+	    if((want > 0) && (done >= want))
+		break;
+	    ctx.check();
+	    try {
+		ctx.arrive(a);
+	    } catch(RuntimeException e) {
+		if(e instanceof BotContext.Stopped)
+		    throw(e);
+		ctx.log("Build: can't reach %s: %s", a.name, e.getMessage());
+		continue;
+	    }
+	    for(Gob g : visible(ctx)) {
+		if((want > 0) && (done >= want))
+		    break;
+		String l = ctx.lc.loc(g.rc).encode();
+		if(known(ctx, g) != null)
+		    l = known(ctx, g);
+		if(!tried.add(l))
+		    continue;
+		if(!signs.containsKey(l)) {
+		    ctx.log("Build: found a building sign at %s", l);
+		    signs.put(l, new LinkedHashMap<>());
+		    savesigns();
+		}
+		if(work(ctx, g, l) == Result.DONE)
+		    AutoRun.setmade(++done);
+	    }
+	}
+	AutoRun.setmade(done);
+	ctx.log("Build: %d building(s) finished this run", done);
+    }
+
+    /* Building signs in view, nearest first. */
+    private static List<Gob> visible(BotContext ctx) {
+	String sign = GameFacts.s("obj.consobj");
+	List<Gob> l = ctx.gobs(g -> sign.equals(BotContext.resname(g)));
+	Coord2d me = ctx.mypos();
+	l.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
+	return(l);
+    }
+
+    /* The remembered sign standing at g (within a tile), or null. */
+    private String known(BotContext ctx, Gob g) {
+	for(String l : signs.keySet()) {
+	    try {
+		Coord2d c = ctx.lc.resolve(Locator.Loc.decode(l));
+		if((c != null) && (c.dist(g.rc) < MCache.tilesz.x))
+		    return(l);
+	    } catch(RuntimeException e) {
+	    }
+	}
+	return(null);
+    }
+
+    /* Travels to a remembered sign; the sign there, or null if it is gone. */
+    private static Gob gotosign(BotContext ctx, Locator.Loc at) {
+	try(Timing.Span t = Timing.begin("travelling")) {
+	    ctx.nav.go(at, 3 * MCache.tilesz.x);
+	}
+	Coord2d c = ctx.lc.resolve(at);
+	if(c == null)
+	    return(null);
+	for(Gob g : visible(ctx)) {
+	    if(g.rc.dist(c) < MCache.tilesz.x)
+		return(g);
+	}
+	return(null);
+    }
+
+    /* Puts materials in one sign until it is done, skipped or out of materials. */
+    private Result work(BotContext ctx, Gob g, String l) {
+	Map<String, Integer> putin = signs.computeIfAbsent(l, k -> new LinkedHashMap<>());
+	String bname = "building";
+	for(int round = 0; round < MAXROUNDS; round++) {
+	    ctx.check();
+	    Window w = open(ctx, g);
+	    if(w == null) {
+		if(gone(ctx, g))
+		    return(finished(ctx, l, bname));
+		ctx.log("Build: the sign at %s didn't open", l);
+		return(Result.FAILED);
+	    }
+	    bname = w.cap;
+	    List<String[]> sl = slotsof(ctx, w);
+	    if(sl == null) {
+		ctx.closewindow(w);
+		return(Result.FAILED);
+	    }
+	    /* Every material with something still to go needs its items chosen. */
+	    List<String> missing = new ArrayList<>();
+	    boolean full = true;
+	    for(String[] s : sl) {
+		BuildGroups.learn(s[0], s[1]);
+		if(Integer.parseInt(s[2]) >= Integer.parseInt(s[3]))
+		    continue;
+		full = false;
+		BuildGroups.Group grp = BuildGroups.get(s[0]);
+		if((grp == null) || !grp.ready())
+		    missing.add(s[1]);
+	    }
+	    if(full) {
+		/* Every material is in: Build finishes it. */
+		press(ctx, w);
+		if(gone(ctx, g))
+		    return(finished(ctx, l, bname));
+		ctx.log("Build: every material is in the %s at %s, but the sign is still there", bname, l);
+		Notify.info("Build: every material is in the %s, but its sign is still there. Look at it in game.", bname);
+		return(Result.FAILED);
+	    }
+	    if(!missing.isEmpty()) {
+		ctx.closewindow(w);
+		ctx.log("Build: %s skipped, nothing chosen for %s", bname, String.join(", ", missing));
+		Notify.info("Build: the %s sign was skipped. Choose items for %s in the Scheduler's Orders tab, Construction groups.", bname, String.join(", ", missing));
+		return(Result.SKIPPED);
+	    }
+	    LinkedHashMap<String, Integer> plan = plan(sl, putin);
+	    ctx.closewindow(w);
+	    if(plan.isEmpty())
+		return(Result.FAILED);
+	    putaway(ctx, plan);
+	    List<String> out = fetch(ctx, plan);
+	    Map<String, Integer> before = carried(ctx, plan.keySet());
+	    if(total(before) == 0) {
+		short_(ctx, bname, out);
+		return(Result.SHORT);
+	    }
+	    /* Back at the sign: build from the inventory only. */
+	    Gob back = gotosign(ctx, ctx.lc.loc(g.rc));
+	    if(back == null)
+		return(Result.FAILED);
+	    g = back;
+	    closeothers(ctx);
+	    w = open(ctx, g);
+	    if(w == null)
+		return(Result.FAILED);
+	    press(ctx, w);
+	    Map<String, Integer> after = carried(ctx, plan.keySet());
+	    for(String k : before.keySet())
+		putin.merge(k, before.get(k) - after.getOrDefault(k, 0), Integer::sum);
+	    savesigns();
+	    ctx.log("Build: put %d item(s) into the %s", total(before) - total(after), bname);
+	    if(gone(ctx, g))
+		return(finished(ctx, l, bname));
+	    if(!out.isEmpty()) {
+		ctx.closewindow(w);
+		short_(ctx, bname, out);
+		return(Result.SHORT);
+	    }
+	    ctx.closewindow(w);
+	}
+	ctx.log("Build: gave up on the %s after %d rounds", bname, MAXROUNDS);
+	return(Result.FAILED);
+    }
+
+    /*
+     * What to bring for the sign, item -> count, in the sign's order of materials: each
+     * material's split by share of its whole amount, less what was put in before.
+     */
+    static LinkedHashMap<String, Integer> plan(List<String[]> sl, Map<String, Integer> putin) {
+	LinkedHashMap<String, Integer> ret = new LinkedHashMap<>();
+	for(String[] s : sl) {
+	    int have = Integer.parseInt(s[2]), cap = Integer.parseInt(s[3]);
+	    if(have >= cap)
+		continue;
+	    BuildGroups.Group grp = BuildGroups.get(s[0]);
+	    if(grp == null)
+		continue;
+	    int left = cap - have;
+	    for(Map.Entry<String, Integer> e : BuildGroups.split(grp, cap).entrySet()) {
+		int n = Math.min(left, Math.max(0, e.getValue() - putin.getOrDefault(e.getKey(), 0)));
+		if(n > 0) {
+		    ret.merge(e.getKey(), n, Integer::sum);
+		    left -= n;
+		}
+	    }
+	}
+	return(ret);
+    }
+
+    /* The sign's window, opened by right-clicking it. */
+    private static Window open(BotContext ctx, Gob g) {
+	try(Timing.Span t = Timing.begin("opening the sign")) {
+	    Window w = Reach.openwnd(ctx, g, GroupWatch::issign, "building sign");
+	    if(w != null)
+		ctx.waitfor(() -> GroupWatch.slots(w) != null, 3000);
+	    return(w);
+	}
+    }
+
+    private static List<String[]> slotsof(BotContext ctx, Window w) {
+	List<List<String[]>> got = new ArrayList<>(Collections.singletonList(null));
+	ctx.waitfor(() -> {got.set(0, GroupWatch.slots(w)); return(got.get(0) != null);}, 3000);
+	return(got.get(0));
+    }
+
+    /* Presses Build and waits until the building stops (the bag holds nothing more it takes). */
+    private static void press(BotContext ctx, Window w) {
+	try(Timing.Span t = Timing.begin("building")) {
+	    Button b = ctx.button(w, GameFacts.s("btn.build"));
+	    if(b == null)
+		throw(new IllegalStateException("The sign's window has no " + GameFacts.s("btn.build") + " button"));
+	    synchronized(ctx.ui) {b.click();}
+	    ctx.workstarted(3000);
+	    ctx.waitquiet(2500, 15 * 60000L);
+	}
+    }
+
+    private static boolean gone(BotContext ctx, Gob g) {
+	ctx.sleep(500);
+	synchronized(ctx.ui.sess.glob.oc) {
+	    return(ctx.ui.sess.glob.oc.getgob(g.id) == null);
+	}
+    }
+
+    private Result finished(BotContext ctx, String l, String bname) {
+	signs.remove(l);
+	savesigns();
+	ctx.log("Build: the %s at %s is finished", bname, l);
+	Notify.info("Build: the %s is finished.", bname);
+	return(Result.DONE);
+    }
+
+    private static void short_(BotContext ctx, String bname, List<String> out) {
+	List<String> nm = new ArrayList<>();
+	for(String o : out)
+	    nm.add(Inv.shortname(o));
+	ctx.log("Build: the %s is not finished, storage has no more %s", bname, String.join(", ", nm));
+	Notify.info("Build: the %s is not finished. Storage ran out of %s.", bname, String.join(", ", nm));
+    }
+
+    private static Map<String, Integer> carried(BotContext ctx, Collection<String> items) {
+	Map<String, Integer> ret = new LinkedHashMap<>();
+	for(String it : items)
+	    ret.put(it, Inv.units(ctx, w -> it.equals(BotContext.itemname(w))));
+	return(ret);
+    }
+
+    private static int total(Map<String, Integer> m) {
+	int t = 0;
+	for(int v : m.values())
+	    t += v;
+	return(t);
+    }
+
+    /*
+     * The sign takes whatever fits a material, so before building only the planned amounts
+     * are carried: more than planned of an item, and other items of a chosen item's kind
+     * (spruce boards when king's oak is chosen), are put away first.
+     */
+    private static void putaway(BotContext ctx, Map<String, Integer> plan) {
+	Map<String, Integer> have = carried(ctx, plan.keySet());
+	Set<String> kinds = new HashSet<>();
+	for(String it : plan.keySet()) {
+	    String k = Areas.groupof(it);
+	    if(k != null)
+		kinds.add(k);
+	}
+	Predicate<WItem> extra = w -> {
+	    String nm = BotContext.itemname(w);
+	    if(nm == null)
+		return(false);
+	    if(plan.containsKey(nm))
+		return(have.get(nm) > plan.get(nm));
+	    for(String k : kinds) {
+		if(Areas.matchpat(k, nm))
+		    return(true);
+	    }
+	    return(false);
+	};
+	if(Inv.units(ctx, extra) > 0) {
+	    ctx.log("Build: putting away %d item(s) the sign shouldn't take", Inv.units(ctx, extra));
+	    Storing.away(ctx, extra, true);
+	}
+    }
+
+    /*
+     * Fetches the plan from the nearest areas listing each item (Take, then Put), in order,
+     * as far as the bag holds. Returns the items storage had too few of.
+     */
+    private static List<String> fetch(BotContext ctx, Map<String, Integer> plan) {
+	List<String> out = new ArrayList<>();
+	for(Map.Entry<String, Integer> e : plan.entrySet()) {
+	    String it = e.getKey();
+	    Predicate<WItem> want = w -> it.equals(BotContext.itemname(w));
+	    Predicate<String> wantname = it::equals;
+	    IntSupplier need = () -> e.getValue() - Inv.units(ctx, want);
+	    if(need.getAsInt() <= 0)
+		continue;
+	    for(Areas.Area a : sources(ctx, it)) {
+		if((need.getAsInt() <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
+		    break;
+		ctx.check();
+		haven.Area tiles;
+		try {
+		    tiles = ctx.arrive(a);
+		} catch(RuntimeException ex) {
+		    if(ex instanceof BotContext.Stopped)
+			throw(ex);
+		    ctx.log("Build: can't reach %s: %s", a.name, ex.getMessage());
+		    continue;
+		}
+		Taking.fromcontainers(ctx, tiles, want, need, false);
+		if(need.getAsInt() > 0)
+		    Taking.frompiles(ctx, tiles, wantname, need);
+	    }
+	    if(ctx.freeslots(ctx.maininv()) == 0)
+		break;
+	    if(need.getAsInt() > 0)
+		out.add(it);
+	}
+	return(out);
+    }
+
+    /* Areas holding the item, nearest first: those listing it under Take, then under Put. */
+    private static List<Areas.Area> sources(BotContext ctx, String item) {
+	List<Areas.Area> ret = new ArrayList<>();
+	Locator.Loc here;
+	try {
+	    here = ctx.lc.here();
+	} catch(Loading l) {
+	    here = null;
+	}
+	final Locator.Loc h = here;
+	for(int pass = 0; pass < 2; pass++) {
+	    List<Areas.Area> l = new ArrayList<>();
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has(Areas.EXCESS, null) || a.has(Areas.QSEEDS, null) || ret.contains(a))
+		    continue;
+		if((pass == 0) ? a.takes(item) : a.puts(item))
+		    l.add(a);
+	    }
+	    if(h != null)
+		l.sort(Comparator.comparingDouble(a -> ctx.lc.dist(h, a.center())));
+	    ret.addAll(l);
+	}
+	return(ret);
+    }
+
+    /* Craft windows and container windows hold items back or offer them: closed before building. */
+    private static void closeothers(BotContext ctx) {
+	List<String> keep = GameFacts.list("win.keep");
+	List<Window> shut = new ArrayList<>();
+	synchronized(ctx.ui) {
+	    for(Makewindow m : ctx.gui.children(Makewindow.class)) {
+		Window w = m.getparent(Window.class);
+		if(w != null)
+		    shut.add(w);
+	    }
+	    for(Inventory inv : ctx.gui.children(Inventory.class)) {
+		Window w = inv.getparent(Window.class);
+		if((inv != ctx.gui.maininv) && (w != null) && !keep.contains(w.cap))
+		    shut.add(w);
+	    }
+	    for(Window w : shut)
+		w.wdgmsg("close");
+	}
+	if(!shut.isEmpty())
+	    ctx.sleep(300);
+    }
+
+    private void readsigns() {
+	signs.clear();
+	try {
+	    for(String ln : Store.read(SIGNS)) {
+		String[] f = ln.split("\t", -1);
+		if(f[0].isEmpty())
+		    continue;
+		Map<String, Integer> m = new LinkedHashMap<>();
+		if(f.length > 1) {
+		    for(String p : f[1].split(",")) {
+			int i = p.lastIndexOf('=');
+			if(i > 0) {
+			    try {
+				m.put(p.substring(0, i), Integer.parseInt(p.substring(i + 1)));
+			    } catch(NumberFormatException e) {
+			    }
+			}
+		    }
+		}
+		signs.put(f[0], m);
+	    }
+	} catch(RuntimeException e) {
+	}
+    }
+
+    private void savesigns() {
+	List<String> out = new ArrayList<>();
+	for(Map.Entry<String, Map<String, Integer>> e : signs.entrySet()) {
+	    List<String> p = new ArrayList<>();
+	    for(Map.Entry<String, Integer> x : e.getValue().entrySet())
+		p.add(x.getKey() + "=" + x.getValue());
+	    out.add(e.getKey() + "\t" + String.join(",", p));
+	}
+	Store.write(SIGNS, out);
+    }
+}

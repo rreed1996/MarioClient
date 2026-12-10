@@ -47,6 +47,8 @@ public class LedgerTabs {
     }
 
     static String itemname(String res) {
+	if(res.equals(haven.bot.scripts.BuildBot.ORDER))
+	    return("Buildings (building signs)");
 	if(Areas.isgroup(res))
 	    return(Areas.grouplabel(res));
 	Map<String, Object> e = cat().get(res);
@@ -547,6 +549,7 @@ public class LedgerTabs {
 	    }
 	    for(haven.bot.RecipeGroups.Group rg : haven.bot.RecipeGroups.all())
 		gs.add(haven.bot.RecipeGroups.PREFIX + rg.res);
+	    gs.add(haven.bot.scripts.BuildBot.ORDER);
 	    res.addAll(0, gs);
 	}
 	DefaultListModel<String> m = new DefaultListModel<>();
