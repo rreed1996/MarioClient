@@ -174,14 +174,6 @@ public class Reach {
 	return(pl.rc.dist(ClearPath.end(pl, g)));
     }
 
-    /* Objects reached with the body-wide strip too: logs lying on the ground, and the old Mirkwood trunk. */
-    static boolean widecheck(Gob g) {
-	String r = GobView.resname(g);
-	if((r == null) || !r.startsWith(GameFacts.s("dir.logs")))
-	    return(false);
-	return(r.endsWith(GameFacts.s("item.logend")) || r.equals(GameFacts.s("log.mirk")));
-    }
-
     /*
      * The way to g is clear: the narrow strip w right up to its edge (neighbours packed beside it
      * don't count), and a strip as wide as the character up to WIDTH short of that edge, so nothing
@@ -225,16 +217,13 @@ public class Reach {
 	try(Timing.Span t = Timing.begin("walking up to objects")) {
 	    Set<Long> self = Collections.singleton(g.id);
 	    double[] h = half(g);
-	    /* The body-wide strip only for logs (a tree trunk in the way): containers and piles packed side
-	     * by side were refused from the spot in front of them (seen 2026-12-10). After two spots, the
-	     * narrow strip alone. */
-	    boolean wide = widecheck(g);
+	    /* After two spots, the narrow strip alone: the wide one must never leave a reachable object unreached. */
 	    int spots = 0;
 	    while(System.currentTimeMillis() < end) {
 		ctx.check();
 		if(ctx.gobs(x -> x.id == g.id).isEmpty())
 		    return(false);
-		boolean body = wide && (spots < 2);
+		boolean body = (spots < 2);
 		Coord2d me = ctx.mypos();
 		if((me != null) && !ctx.moving() && !near(me, tried) && clear(ctx, g, w, body)) {
 		    tried.add(me);
