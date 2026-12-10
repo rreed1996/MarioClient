@@ -76,6 +76,33 @@ public class Navigator {
     /* Close enough to step from here onto the area's edge: within this of the edge point nearest. */
     static final double EDGEREACH = MCache.tilesz.x / 2;
 
+    /* The arrival waypoint of the area the character is in or at the edge of (within 2 tiles), the nearest such area. */
+    private NavGraph.Node departure(Coord2d me) {
+	if(me == null)
+	    return(null);
+	NavGraph.Node best = null;
+	double bd = 2 * MCache.tilesz.x;
+	for(Areas.Area z : ctx.areas.all()) {
+	    NavGraph.Node n = graph.node(Arrival.node(z));
+	    if(n == null)
+		continue;
+	    haven.Area t;
+	    try {
+		t = z.tiles(lc);
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if(t == null)
+		continue;
+	    double d = me.dist(edgepoint(t, me));
+	    if(d <= bd) {
+		bd = d;
+		best = n;
+	    }
+	}
+	return(best);
+    }
+
     /* The point of area a's rectangle nearest p, in world units. */
     static Coord2d edgepoint(haven.Area a, Coord2d p) {
 	double t = MCache.tilesz.x;
@@ -155,9 +182,24 @@ public class Navigator {
 	 * the pathfinder can really walk to, by that walk's length; one behind a
 	 * fence or wall is passed over. With none loaded, the straight distance.
 	 */
+	/* Leaving an area (inside it or at its edge): its arrival waypoint first, when it can be walked to (owner). */
+	Coord2d me0 = ctx.mypos();
+	NavGraph.Node dep = departure(me0);
+	if(dep != null) {
+	    try {
+		Coord2d rc = lc.resolve(dep.loc);
+		double d = (rc == null) ? Double.POSITIVE_INFINITY : ctx.pathlen(me0, rc);
+		if(!Double.isInfinite(d)) {
+		    dist.put(dep.id, d);
+		    via.put(dep.id, new NavGraph.Edge(-1, dep.id));
+		    q.add(new Object[] {d, dep.id});
+		}
+	    } catch(RuntimeException e) {
+	    }
+	}
 	List<NavGraph.Node> near = new ArrayList<>();
 	Map<Integer, Double> sd = new HashMap<>();
-	for(NavGraph.Node n : nodes) {
+	for(NavGraph.Node n : (q.isEmpty() ? nodes : Collections.<NavGraph.Node>emptyList())) {
 	    double d = lc.dist(here, n.loc);
 	    if(d <= NEAR) {
 		near.add(n);
