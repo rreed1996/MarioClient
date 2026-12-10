@@ -41,7 +41,7 @@ public class ClearBot extends Bot {
 	}
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
-	Areas.Area fall = Trees.fallarea(ctx, z, tiles, side, "");
+	fall = Trees.fallarea(ctx, z, tiles, side, "");
 	boolean done = false;
 	try {
 	    for(int round = 1; round <= ROUNDS; round++) {
@@ -403,12 +403,14 @@ public class ClearBot extends Bot {
      * The logs lying in the area and in the Log recovery areas whose wood takes them: each carried
      * to a Logs area for its wood, else sawn into boards where it lies (always with drop=yes).
      */
+    /* The fallen logs area this job made for itself. */
+    private Areas.Area fall;
+
+    /* Logs in the area and in its own fallen logs area only: other Log recovery areas belong to other jobs. */
     private void logs(BotContext ctx, Areas.Area z, Coord2d from) throws Exception {
 	List<Areas.Area> srcs = new ArrayList<>(Collections.singletonList(z));
-	for(Areas.Area a : ctx.areas.all()) {
-	    if((a != z) && (Trees.wood(a, Trees.RECOVERY) != null))
-		srcs.add(a);
-	}
+	if(fall != null)
+	    srcs.add(fall);
 	for(Areas.Area a : srcs) {
 	    String wood = (a == z) ? "" : Trees.wood(a, Trees.RECOVERY);
 	    while(true) {
