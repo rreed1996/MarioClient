@@ -296,6 +296,7 @@ public class CustomSettings extends Widget {
 		if(gui != null)
 		    haven.bot.HerdWindow.open(gui);
 	    }, ind);
+	p.button("Item groups (learned from craft windows)...", () -> haven.bot.ItemGroupsWindow.open(this), ind);
 	p.button("Scenarios (bot steps run in order)...", () -> {
 		GameUI gui = gui();
 		if(gui != null)
