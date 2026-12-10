@@ -118,7 +118,22 @@ public class Navigator {
     }
 
     /* Within tol of tc, and, going into an area, with a walk from here to its edge. */
+    /* At the destination area's arrival waypoint (within a tile). */
+    private boolean atarrival(Coord2d me) {
+	NavGraph.Node n = (arrival < 0) ? null : graph.node(arrival);
+	if((n == null) || (me == null))
+	    return(false);
+	try {
+	    Coord2d c = lc.resolve(n.loc);
+	    return((c != null) && (me.dist(c) <= MCache.tilesz.x));
+	} catch(RuntimeException e) {
+	    return(false);
+	}
+    }
+
     private boolean arrived(Coord2d me, Coord2d tc, double tol) {
+	if(atarrival(me))
+	    return(true);
 	if((tc == null) || (me == null) || (me.dist(tc) > tol))
 	    return(false);
 	haven.Area a = areanow();
@@ -151,7 +166,8 @@ public class Navigator {
 	    if(failed == null)
 		return(true);
 	    bad.add(failed);
-	    ctx.log("Route step failed; replanning (%d/%d)", attempt + 1, MAXREPLANS);
+	    if(attempt < MAXREPLANS)
+		ctx.log("Route step failed; replanning (%d/%d)", attempt + 1, MAXREPLANS);
 	}
 	return(false);
     }
@@ -467,6 +483,9 @@ public class Navigator {
 		    return(e);
 	    }
 	}
+	/* The area's arrival waypoint is where travel ends (owner); a fenced pen's middle can't be walked to. */
+	if(atarrival(ctx.mypos()))
+	    return(null);
 	return(walkto(target, tol) ? null : route.get(route.size() - 1));
     }
 
