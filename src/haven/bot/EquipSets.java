@@ -207,13 +207,15 @@ public class EquipSets {
     private static String emptyhands(BotContext ctx, java.util.function.Predicate<String> isit) {
 	for(GItem g : others(ctx, isit)) {
 	    ctx.check();
+	    String nm = Inv.shortname(g.resource().name);
 	    ctx.take(g);
-	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) == g), 3000))
-		return("couldn't take the " + Inv.shortname(g.resource().name) + " out of the hand");
+	    /* On the cursor the item is a new widget: only that something is held can be checked. */
+	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
+		return("couldn't take the " + nm + " out of the hand");
 	    if(!tobelt(ctx)) {
 		ctx.putback();
 		if(!ctx.waitfor(() -> !ctx.holding(), 3000))
-		    return("no room in the belt or the inventory for the " + Inv.shortname(g.resource().name));
+		    return("no room in the belt or the inventory for the " + nm);
 	    }
 	}
 	return(null);
