@@ -166,7 +166,7 @@ public class EquipSets {
      * Returns null when worn, else why not.
      */
     public static String wear(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
-	if(worn(ctx, isit) != null)
+	if((worn(ctx, isit) != null) && others(ctx, isit).isEmpty())
 	    return(null);
 	/* No drinking in the middle of a swap: the tool would be left on the cursor. */
 	try(AutoCloseable h = Needs.hold()) {
@@ -178,12 +178,58 @@ public class EquipSets {
 	}
     }
 
+    /* The hand slots (Equipory.ecoords 6 and 7); a two-handed tool shows in both. */
+    private static final int[] HANDS = {6, 7};
+
+    /* What the hands hold other than an item isit takes. */
+    private static List<GItem> others(BotContext ctx, java.util.function.Predicate<String> isit) {
+	List<GItem> ret = new ArrayList<>();
+	Equipory equ = own(ctx.gui);
+	if(equ == null)
+	    return(ret);
+	synchronized(ctx.ui) {
+	    for(WItem w : equ.children(WItem.class)) {
+		int ep = equ.epat(w.c);
+		if((ep != HANDS[0]) && (ep != HANDS[1]))
+		    continue;
+		String r = resname(w);
+		if(((r == null) || !isit.test(r)) && !ret.contains(w.item))
+		    ret.add(w.item);
+	    }
+	}
+	return(ret);
+    }
+
+    /*
+     * Takes everything else out of the hands first, into the belt, else the inventory (owner: one tool
+     * in the hands at a time, so a two-handed one always fits).
+     */
+    private static String emptyhands(BotContext ctx, java.util.function.Predicate<String> isit) {
+	for(GItem g : others(ctx, isit)) {
+	    ctx.check();
+	    ctx.take(g);
+	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) == g), 3000))
+		return("couldn't take the " + Inv.shortname(g.resource().name) + " out of the hand");
+	    if(!tobelt(ctx)) {
+		ctx.putback();
+		if(!ctx.waitfor(() -> !ctx.holding(), 3000))
+		    return("no room in the belt or the inventory for the " + Inv.shortname(g.resource().name));
+	    }
+	}
+	return(null);
+    }
+
     private static String wear0(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
 	Equipory equ = own(ctx.gui);
 	if(equ == null)
 	    return("the equipment is not loaded yet");
 	if(ctx.holding())
 	    ctx.putback();
+	String err = emptyhands(ctx, isit);
+	if(err != null)
+	    return(err);
+	if(worn(ctx, isit) != null)
+	    return(null);
 	WItem src = null;
 	Inventory from = null;
 	for(Inventory inv : carried(ctx)) {
