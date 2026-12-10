@@ -128,7 +128,7 @@ public class BotParams {
 	bot("footprint", "Map a footprint", "Measures the footprint of an object that shows no box: Shift+left-click it in a Hitbox measuring area and the character walks into it from every side. An object with a box (a chest) measures the character instead, which is needed once first.");
 	bot("clear", "Clear an area", "Empties a Clearing area of boulders, bushes, logs, trees and stumps, then deletes the area.",
 	    area("area", "Clearing area", Trees.CLEARING, false, "The area to clear. Empty: the nearest area with the Clearing role"),
-	    yesno("drop", "Drop at once", "no", "Branches, bark and chipped stone are dropped without trying storage, and every log is sawn into boards on the spot"));
+	    yesno("drop", "Drop at once", "no", "Everything gathered, chipped or chopped is dropped where it comes in, never stored; what falls is left lying, and every log is sawn into boards on the spot"));
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),
 	    text("stone", "Stone", "any", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug"),

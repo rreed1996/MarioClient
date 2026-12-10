@@ -109,7 +109,6 @@ public class GameFacts {
 	f("menu.chipstone", Kind.MENU, "Chip stone", null, null, "Right-clicking a boulder: the pickaxe chips stone off it until it is gone");
 	obj("obj.squirrelcache", "gfx/terobjs/map/squirrelcache", "A squirrel cache: emptied and destroyed by the clearing job");
 	f("win.cache", Kind.WINDOW, "Cache", null, "obj.squirrelcache", "A squirrel cache's window");
-	f("clear.drop", Kind.OBJECT, "gfx/invobjs/branch,gfx/invobjs/bark", null, null, "What the clearing job drops at once with its drop setting on, besides the stone it chips, comma separated");
 	f("item.crying", Kind.OBJECT, "-crying", null, null, "Part of the name of a crying onion (never planted; quality farming treats it as an extra)");
 	/* Folders: every object of a kind starts with these. */
 	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");

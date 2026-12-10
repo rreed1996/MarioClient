@@ -117,18 +117,15 @@ public class ClearBot extends Bot {
     }
 
     /*
-     * Stores what this job carries, else drops it where the character stands. With drop=yes,
-     * chipped stone and the clear.drop items are dropped without trying storage.
+     * Stores what this job carries, else drops it where the character stands. With drop=yes
+     * everything it gathered is dropped without trying storage.
      */
     private void putaway(BotContext ctx) throws Exception {
 	if(drop) {
-	    Set<String> now = new TreeSet<>(stone);
-	    now.addAll(cached);
-	    now.addAll(GameFacts.list("clear.drop"));
-	    for(String n : now) {
-		if(mine.contains(n))
-		    Felling.dropall(ctx, n);
-	    }
+	    /* Everything this job gathered, chipped or chopped is dropped where the character stands (owner). */
+	    for(String n : new TreeSet<>(mine))
+		Felling.dropall(ctx, n);
+	    return;
 	}
 	Felling.putaway(ctx, new TreeSet<>(mine), Collections.emptySet(), false, notes);
     }
@@ -252,7 +249,7 @@ public class ClearBot extends Bot {
 	    long now = System.currentTimeMillis();
 	    if(drop) {
 		gained(ctx, before, stone);
-		for(String n : stone) {
+		for(String n : new TreeSet<>(stone)) {
 		    if(mine.contains(n) && (Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) > 0))
 			Felling.dropall(ctx, n);
 		}
@@ -354,6 +351,9 @@ public class ClearBot extends Bot {
 
     /* Picks up what fell near tile tc since lying was noted (blocks, branches), and puts it away. */
     private void pickup(BotContext ctx, Coord tc, Set<Long> lying) throws Exception {
+	/* With drop=yes what falls is left lying: it would only be dropped again. */
+	if(drop)
+	    return;
 	haven.Area near = haven.Area.corn(tc.sub(3, 3), tc.add(4, 4));
 	for(int i = 0; i < 4; i++) {
 	    ctx.check();
