@@ -17,6 +17,7 @@ public class BotIcons {
 	"bot-horse", "bot-horseadd", "bot-horsecull",
 	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-footprint", "bot-trees",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
+	"wp-walk", "wp-door",
     };
 
     private static final Color WOOD = new Color(176, 124, 72), WOODDK = new Color(122, 82, 46);
@@ -27,6 +28,8 @@ public class BotIcons {
     static boolean draw(String name, Graphics2D g) {
 	switch(name) {
 	case "cat-storage":   crate(g); return(true);
+	case "wp-walk":       wpwalk(g); return(true);
+	case "wp-door":       wpdoor(g); return(true);
 	case "cat-farming":   sprout(g); return(true);
 	case "cat-travel":    compass(g); return(true);
 	case "cat-tools":     wrench(g); return(true);
@@ -125,6 +128,49 @@ public class BotIcons {
 	line(g, BLUE, 2.0f, 5, 25, 27, 25);
 	line(g, BLUE, 2.0f, 5, 22, 5, 28);
 	line(g, BLUE, 2.0f, 27, 22, 27, 28);
+    }
+
+    static final Color WPPINK = new Color(255, 105, 180), WPRIM = new Color(150, 40, 100);
+
+    /* Route waypoint on the map: a pink disc with a running figure. */
+    private static void wpwalk(Graphics2D g) {
+	g.setColor(WPRIM);
+	g.fill(new Ellipse2D.Double(1, 1, 30, 30));
+	g.setColor(WPPINK);
+	g.fill(new Ellipse2D.Double(3, 3, 26, 26));
+	/* Head, body, arms and legs as one figure: the outline drawn first, then the white over it. */
+	double[][] limbs = {
+	    {19, 12, 15, 19}, {18, 13, 13, 14}, {13, 14, 10, 18}, {18, 13, 22, 16}, {22, 16, 25, 13},
+	    {15, 19, 20, 21}, {20, 21, 20, 27}, {15, 19, 12, 23}, {12, 23, 7, 23},
+	};
+	for(int pass = 0; pass < 2; pass++) {
+	    g.setColor((pass == 0) ? OUTLINE : Color.WHITE);
+	    float w = (pass == 0) ? 4.6f : 2.6f;
+	    g.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	    for(double[] l : limbs)
+		g.draw(new Line2D.Double(l[0], l[1], l[2], l[3]));
+	    double r = (pass == 0) ? 3.8 : 2.8;
+	    g.fill(new Ellipse2D.Double(21 - r, 8 - r, 2 * r, 2 * r));
+	}
+    }
+
+    /* Door waypoint (doors, stairs, ladders, mine holes): a red-rimmed disc with a door. */
+    private static void wpdoor(Graphics2D g) {
+	g.setColor(RED);
+	g.fill(new Ellipse2D.Double(1, 1, 30, 30));
+	g.setColor(WPPINK);
+	g.fill(new Ellipse2D.Double(4, 4, 24, 24));
+	Path2D d = new Path2D.Double();
+	d.moveTo(10, 25);
+	d.lineTo(10, 12);
+	d.quadTo(10, 7, 16, 7);
+	d.quadTo(22, 7, 22, 12);
+	d.lineTo(22, 25);
+	d.closePath();
+	shape(g, d, WOOD);
+	line(g, WOODDK, 1.2f, 16, 9, 16, 24);
+	g.setColor(GOLD);
+	g.fill(new Ellipse2D.Double(18, 16, 2.6, 2.6));
     }
 
     /* Three planks, stacked a little apart. */

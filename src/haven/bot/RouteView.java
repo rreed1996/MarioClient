@@ -5,8 +5,8 @@ import java.awt.Color;
 import java.util.*;
 
 /*
- * Shows the recorded routes on the map while on (pref mc-showroutes): a pink
- * dot per waypoint (doors and stairs: a bigger one with a red rim), a thin
+ * Shows the recorded routes on the map while on (pref mc-showroutes): a running figure icon per
+ * waypoint (doors, stairs, ladders, mine holes: a door icon), a thin
  * white line per link (only links join waypoints), the waypoint picked by Link or Unlink from here
  * in blue, and for each area a yellow line to the waypoint its
  * routes end at, or a red cross when none is near enough. Drawn over the map
@@ -14,7 +14,7 @@ import java.util.*;
  */
 public class RouteView {
     public static boolean on = Utils.getprefb("mc-showroutes", false);
-    static final Color DOT = new Color(255, 105, 180), LINE = new Color(255, 255, 255, 200), RIM = new Color(220, 30, 30);
+    static final Color LINE = new Color(255, 255, 255, 200), RIM = new Color(220, 30, 30);
     static final Color ALINE = new Color(255, 220, 40, 220);
     /* Only waypoints this close to the character are shown. */
     static final double RANGE = 60 * MCache.tilesz.x;
@@ -31,6 +31,16 @@ public class RouteView {
     private static List<Coord3f> portals = new ArrayList<>();
     private static List<Coord3f[]> lines = new ArrayList<>();
     private static volatile Coord3f pick = null;
+    private static Tex walkicon, dooricon;
+
+    private static Tex icon(boolean door) {
+	if(walkicon == null) {
+	    int sz = UI.scale(20);
+	    walkicon = new TexI(HudIcons.get("wp-walk", sz));
+	    dooricon = new TexI(HudIcons.get("wp-door", sz));
+	}
+	return(door ? dooricon : walkicon);
+    }
     static final Color PICK = new Color(60, 150, 255);
 
     /* Called from MapView.draw. */
@@ -55,33 +65,29 @@ public class RouteView {
 	    if((a != null) && (b != null))
 		g.line(a.round2(), b.round2(), 1);
 	}
-	int r = UI.scale(5);
-	g.chcolor(DOT);
-	for(Coord3f d : dots) {
-	    Coord3f s = map.screenxf(d);
-	    if(s != null)
-		g.fellipse(s.round2(), Coord.of(r, r));
-	}
-	/* The waypoint picked by Link or Unlink from here: blue, bigger. */
+	/* The waypoint picked by Link or Unlink from here: a blue ring under its icon. */
+	int sz = UI.scale(20);
+	Coord half = Coord.of(sz / 2, sz / 2);
 	Coord3f pk = (Waypoints.picked < 0) ? null : pick;
 	if(pk != null) {
 	    Coord3f s = map.screenxf(pk);
 	    if(s != null) {
+		int pr = UI.scale(14);
 		g.chcolor(PICK);
-		g.fellipse(s.round2(), Coord.of(UI.scale(9), UI.scale(9)));
-		g.chcolor(DOT);
+		g.fellipse(s.round2(), Coord.of(pr, pr));
 	    }
 	}
-	/* Door and stairs waypoints: a bigger pink circle with a red rim. */
-	int rr = UI.scale(8), ri = UI.scale(6);
+	g.chcolor();
+	/* A running figure per waypoint, a door at doors, stairs, ladders and mine holes. */
+	for(Coord3f d : dots) {
+	    Coord3f s = map.screenxf(d);
+	    if(s != null)
+		g.image(icon(false), s.round2().sub(half), Coord.of(sz, sz));
+	}
 	for(Coord3f d : portals) {
 	    Coord3f s = map.screenxf(d);
-	    if(s == null)
-		continue;
-	    g.chcolor(RIM);
-	    g.fellipse(s.round2(), Coord.of(rr, rr));
-	    g.chcolor(DOT);
-	    g.fellipse(s.round2(), Coord.of(ri, ri));
+	    if(s != null)
+		g.image(icon(true), s.round2().sub(half), Coord.of(sz, sz));
 	}
 	/* Each area's route end: a yellow line from its middle, solid when saved as its arrival
 	 * waypoint (Arrival), dashed when only worked out; none within reach: a red cross. */

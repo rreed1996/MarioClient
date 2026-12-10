@@ -471,7 +471,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 
 Under `~/.haven-bot/`:
 
-- `nav-shared.txt`: routes and places, shared by every character (Waypoints window: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route, a yellow line from each area's middle to the waypoint its routes end at (solid once saved as the area's arrival waypoint, dashed while only worked out), and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
+- `nav-shared.txt`: routes and places, shared by every character (Waypoints window: Show routes draws them on the map within 60 tiles: a running figure per waypoint, a door at doors, stairs, ladders and mine holes, a white line per link, a yellow line from each area's middle to the waypoint its routes end at (solid once saved as the area's arrival waypoint, dashed while only worked out), and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
 - `areas.txt`: areas
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete
