@@ -210,7 +210,8 @@ public class ClearBot extends Bot {
 
     /*
      * Chips boulder b until it is gone: "Chip stone", the pickaxe from the belt, stones one by one
-     * until the hourglass ends. The stone is stored or dropped whenever the inventory fills.
+     * until the hourglass ends. With drop=yes the stone is dropped as it comes in; otherwise a pass stops
+     * before the inventory fills and the stone is stored before chipping on.
      */
     private boolean chip(BotContext ctx, Gob b) throws Exception {
 	try(Timing.Span t = Timing.begin("chipping")) {
@@ -233,10 +234,39 @@ public class ClearBot extends Bot {
 	    if(!ctx.interact(g, opt))
 		return(false);
 	    ctx.waitfor(ctx::busy, 4000);
-	    Felling.idle(ctx, id);
+	    chipping(ctx, id, before);
 	    gained(ctx, before, stone);
 	}
 	return(ctx.ui.sess.glob.oc.getgob(id) == null);
+    }
+
+    /*
+     * Watches one "Chip stone" pass. With drop=yes the stone is dropped as it comes in, which doesn't
+     * stop the chipping. Otherwise the pass is stopped while one square is still free, so no stone
+     * falls to the ground, and the caller stores it before chipping on. Ends 1.5 s after the work stops.
+     */
+    private void chipping(BotContext ctx, long id, Map<String, Integer> before) {
+	long quiet = System.currentTimeMillis();
+	while(true) {
+	    ctx.check();
+	    long now = System.currentTimeMillis();
+	    if(drop) {
+		gained(ctx, before, stone);
+		for(String n : stone) {
+		    if(mine.contains(n) && (Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) > 0))
+			Felling.dropall(ctx, n);
+		}
+	    } else if(ctx.freeslots(ctx.maininv()) <= 1) {
+		ctx.stopaction();
+		ctx.sleep(500);
+		return;
+	    }
+	    if(ctx.busy())
+		quiet = now;
+	    else if((now - quiet > 1500) || (ctx.ui.sess.glob.oc.getgob(id) == null))
+		return;
+	    ctx.sleep(250);
+	}
     }
 
     /* Trees and bushes */
