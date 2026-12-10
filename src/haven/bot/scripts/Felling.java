@@ -106,6 +106,10 @@ public class Felling {
 	return(ret);
     }
 
+    public static boolean ispickaxe(String res) {
+	return(Inv.shortname(res).toLowerCase().contains(GameFacts.s("item.pickaxe")));
+    }
+
     /* Is the tool named res an axe (not a pickaxe)? */
     public static boolean isaxe(String res) {
 	String sh = Inv.shortname(res).toLowerCase();
@@ -154,8 +158,8 @@ public class Felling {
     }
 
     /*
-     * Fells tree g, standing at from (null: wherever the game puts the character). The game takes
-     * an axe from the belt itself. Low stamina stops it; it is started again after drinking.
+     * Fells tree g, standing at from (null: wherever the game puts the character). The axe is put on
+     * first, never left to the game's own swap (owner). Low stamina stops it; it is started again after drinking.
      * True once the tree is gone.
      */
     public static boolean chop(BotContext ctx, Gob g, Coord2d from) {
@@ -170,6 +174,11 @@ public class Felling {
 		return(true);
 	    if(tries++ >= 8)
 		return(false);
+	    String err = EquipSets.wear(ctx, Felling::isaxe, "axe");
+	    if(err != null) {
+		ctx.log("Chop: %s", err);
+		return(false);
+	    }
 	    /* Back on the felling side each time: drinking steps the character aside. */
 	    if(from != null) {
 		Coord2d me = ctx.mypos();
@@ -190,17 +199,19 @@ public class Felling {
 
     /* Removes stump s with a shovel (put on first). Its blocks drop on the ground. True once it is gone. */
     public static boolean destroy(BotContext ctx, Gob s) {
-	String err = EquipSets.wear(ctx, Felling::isshovel, "shovel");
-	if(err != null)
-	    ctx.log("Stump: %s; the game uses whatever tool can do it", err);
-	return(destroyobj(ctx, s));
+	return(destroyobj(ctx, s, Felling::isshovel, "shovel"));
     }
 
-    /* The Destroy action on object s, with whatever tool is in hand (the game takes one it needs). True once it is gone. */
-    public static boolean destroyobj(BotContext ctx, Gob s) {
+    /* The Destroy action on object s with the tool istool takes put on first. True once it is gone. */
+    public static boolean destroyobj(BotContext ctx, Gob s, Predicate<String> istool, String title) {
 	long id = s.id;
 	for(int i = 0; i < 4; i++) {
 	    ctx.check();
+	    String err = EquipSets.wear(ctx, istool, title);
+	    if(err != null) {
+		ctx.log("Destroy: %s", err);
+		return(false);
+	    }
 	    Gob t = ctx.ui.sess.glob.oc.getgob(id);
 	    if(t == null)
 		return(true);
@@ -355,8 +366,10 @@ public class Felling {
 	try(Timing.Span t = Timing.begin("chopping blocks")) {
 	    long id = g.id;
 	    String err = EquipSets.wear(ctx, Felling::isaxe, "axe");
-	    if(err != null)
+	    if(err != null) {
 		ctx.log("Blocks: %s", err);
+		return(false);
+	    }
 	    Gob l = ctx.ui.sess.glob.oc.getgob(id);
 	    if(l == null)
 		return(true);

@@ -67,7 +67,7 @@ public class GameFacts {
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
 	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
-	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (in the belt or hands to dig)");
+	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (put on to dig and to chip stone)");
 	f("item.dig.drop", Kind.INFO, "snow", null, null, "What digging gives that isn't stone (short item names): dropped where it was dug");
 	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");
 	f("menu.makeboards", Kind.MENU, "Make boards", null, null, "Right-clicking a log");
@@ -100,7 +100,7 @@ public class GameFacts {
 	f("act.carry", Kind.ACTION, "carry", null, null, "The Carry action, then a click on a log");
 	f("act.inspect", Kind.ACTION, "inspect", null, null, "The Inspect action, then a click on a placed object: the game answers with its quality");
 	f("msg.quality", Kind.INFO, "Quality: ", null, null, "How the game's message after Inspect on a placed object begins (Quality: 405)");
-	f("item.axe", Kind.OBJECT, "axe", null, null, "Part of an axe's name (not a pickaxe), in the belt to chop");
+	f("item.axe", Kind.OBJECT, "axe", null, null, "Part of an axe's name (not a pickaxe), put on to chop, chop blocks and destroy caches");
 	f("item.shovel", Kind.OBJECT, "shovel", null, null, "Part of a shovel's name, put on to remove stumps");
 	f("item.yester", Kind.OBJECT, "-yester", null, null, "Part of the name of a tree's winter fruit (sorbapple-yester, cherry-yester): a seed, never dropped");
 	f("item.seed", Kind.OBJECT, "seed-", null, null, "How the name of many tree and bush seeds begins (seed-planetree, seed-juniper): never dropped");

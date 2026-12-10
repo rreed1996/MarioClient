@@ -28,7 +28,8 @@ public class StoneBot extends Bot {
 	    throw(new IllegalArgumentException("count= must be 1 or more"));
 	String kind = stonename(arg(args, "stone", "any"));
 	Areas.Area da = digarea(ctx, arg(args, "area", ""));
-	String err = EquipSets.inbelt(ctx, StoneBot::ispickaxe, "pickaxe");
+	/* Put on, never left to the game's own swap (owner). */
+	String err = EquipSets.wear(ctx, StoneBot::ispickaxe, "pickaxe");
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig: " + err));
 	/* Order runs: enough milk in the Drinking hubs first, or the order waits. */
@@ -372,8 +373,6 @@ public class StoneBot extends Bot {
 	return(Areas.matchpat(Areas.PILEGROUP + Inv.shortname(GameFacts.s("obj.stonepile")), nm));
     }
 
-    static boolean ispickaxe(String res) {
-	return(Inv.shortname(res).toLowerCase().contains(GameFacts.s("item.pickaxe")));
-    }
+    static boolean ispickaxe(String res) {return(Felling.ispickaxe(res));}
 
 }

@@ -234,7 +234,7 @@ Tree farming in areas with the Tree farm role.
   - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares. Mulch can't go back into a bin.
 - `!report trees` charts the days from planting until each tree was first seen fully grown, per kind. A tree is seen grown on a `trees` run (harvest or plan).
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
-- Needs an axe and a shovel on the belt: the game takes the axe itself when chopping.
+- Needs an axe and a shovel on the belt. The bot puts the right tool in the hand itself before each job (axe to chop, shovel for stumps) and puts the other back in the belt.
 
 ### blocks
 
@@ -253,7 +253,7 @@ Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `l
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
 
-- Needs a pickaxe in the belt or hands; one in the inventory is moved to the belt.
+- Puts on a pickaxe from the belt or inventory before digging; the tool it replaces goes into the belt.
 - Dig: the Dig action, a click on a tile, a right-click once it has started (drops the Dig cursor, the digging goes on). At 5 free squares a click at the feet stops it and the stone is stored like `deposit`.
 - Which stone each tile gives is learned (`digtiles.txt`). `stone=granite` digs only tiles known to give granite (and tries new ones); `stone=any` digs any. A tile that gives nothing is left for the rest of the run.
 - A stone kind not known yet joins Any stone the first time it is dug.
@@ -268,7 +268,7 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
 - The job makes its own fallen logs area on the falling side ("NAME - fallen logs", any wood).
 - When it stops, finished or not, it deletes the Clearing area and that fallen logs area.
 - Each round, in this order:
-  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed (the game takes the axe itself).
+  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
   - Boulders: "Chip stone" until each is gone.
   - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
   - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.

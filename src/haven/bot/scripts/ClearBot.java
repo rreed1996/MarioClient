@@ -148,7 +148,7 @@ public class ClearBot extends Bot {
 	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> iscache(BotContext.resname(g)) && !skipped(g))));
 	    if(c == null)
 		return;
-	    if(emptycache(ctx, c) && Felling.destroyobj(ctx, c))
+	    if(emptycache(ctx, c) && Felling.destroyobj(ctx, c, Felling::isaxe, "axe"))
 		ncaches++;
 	    else
 		failed(c);
@@ -227,6 +227,11 @@ public class ClearBot extends Bot {
 	    roomfor(ctx, 3);
 	    if(ctx.freeslots(ctx.maininv()) < 1)
 		return(false);
+	    String err = EquipSets.wear(ctx, Felling::ispickaxe, "pickaxe");
+	    if(err != null) {
+		ctx.log("Boulder: %s", err);
+		return(false);
+	    }
 	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    if(!ctx.interact(g, opt))
 		return(false);
