@@ -5,13 +5,12 @@ import haven.bot.Locator.Loc;
 import java.util.*;
 
 /*
- * Builds the route graph from the player's movement: waypoints every few
- * tiles, reused when passed again, and a portal edge when the position
- * jumps or the map segment changes.
+ * Builds the route graph from the player's movement: a new waypoint every few tiles, linked only to
+ * the one dropped before (never an existing one), and a portal edge when the position jumps or the
+ * map segment changes.
  */
 public class Recorder {
     public static final double STEP = 5 * MCache.tilesz.x;
-    public static final double SNAP = 2 * MCache.tilesz.x;
     public static final double JUMP = 33;
     public static final double CANDRANGE = 60;
 
@@ -75,7 +74,7 @@ public class Recorder {
     }
 
     private NavGraph.Node node(Loc loc, Coord2d rc) {
-	NavGraph.Node n = graph.nearoradd(lc, loc, SNAP);
+	NavGraph.Node n = graph.add(lc, loc);
 	seen.putIfAbsent(n.id, rc);
 	return(n);
     }

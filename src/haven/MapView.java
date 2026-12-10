@@ -1690,6 +1690,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    partydraw(g);
 	    haven.bot.RouteView.draw(this, g);
 	    haven.bot.PathCheckView.draw(this, g);
+	    haven.bot.OpenSideView.draw(this, g);
 	    glob.map.reqarea(cc.floor(tilesz).sub(MCache.cutsz.mul(view + 1)),
 			     cc.floor(tilesz).add(MCache.cutsz.mul(view + 1)));
 	} catch(Loading e) {

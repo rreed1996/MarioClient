@@ -74,9 +74,18 @@ public class Bufflist extends Widget {
 	}
     }
 
+    /* Alerts Discord about buffs that weren't there before (haven.bot.BuffWatch). */
+    private final haven.bot.BuffWatch watch = new haven.bot.BuffWatch(this);
+
     public void addchild(Widget child, Object... args) {
 	add(child);
 	arrange(child);
+	watch.added(child);
+    }
+
+    public void tick(double dt) {
+	super.tick(dt);
+	watch.tick(dt);
     }
 
     public void cdestroy(Widget ch) {

@@ -41,6 +41,22 @@ public class ClearPath {
 	return(best);
     }
 
+    /* Where the straight way from a to mid first meets polygon poly (a footprint to be placed); mid without one. */
+    public static Coord2d edge(Coord2d a, Coord2d mid, Coord2d[] poly) {
+	Coord2d best = mid;
+	if(poly == null)
+	    return(best);
+	double bd = a.dist(mid);
+	for(int i = 0; i < poly.length; i++) {
+	    Coord2d hit = meet(a, mid, poly[i], poly[(i + 1) % poly.length]);
+	    if((hit != null) && (a.dist(hit) < bd)) {
+		best = hit;
+		bd = a.dist(hit);
+	    }
+	}
+	return(best);
+    }
+
     /* Where segment a-b crosses segment c-d, or null. */
     private static Coord2d meet(Coord2d a, Coord2d b, Coord2d c, Coord2d d) {
 	double rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y;
@@ -64,7 +80,7 @@ public class ClearPath {
     }
 
     /* g's hitboxes in world coordinates; none for ground items, open gates and carried things. */
-    static List<Coord2d[]> hitboxes(Gob g) {
+    public static List<Coord2d[]> hitboxes(Gob g) {
 	List<Coord2d[]> ret = new ArrayList<>();
 	if(g.getattr(Following.class) != null)
 	    return(ret);
@@ -121,10 +137,18 @@ public class ClearPath {
     }
 
     public static List<Gob> blockers(OCache oc, Gob pl, Gob target, double width) {
-	List<Gob> ret = new ArrayList<>();
 	if((pl == null) || (target == null))
-	    return(ret);
-	Coord2d[] r = path(pl, target, width);
+	    return(new ArrayList<>());
+	return(blockers(oc, path(pl, target, width), new HashSet<>(Arrays.asList(pl.id, target.id))));
+    }
+
+    /* Objects whose hitbox overlaps the strip from point a to point b (a spot on the ground), skip left out. */
+    public static List<Gob> blockers(OCache oc, Coord2d a, Coord2d b, Set<Long> skip) {
+	return(blockers(oc, rect(a, b, WIDTH), skip));
+    }
+
+    private static List<Gob> blockers(OCache oc, Coord2d[] r, Set<Long> skip) {
+	List<Gob> ret = new ArrayList<>();
 	double lox = Double.MAX_VALUE, loy = Double.MAX_VALUE, hix = -Double.MAX_VALUE, hiy = -Double.MAX_VALUE;
 	for(Coord2d c : r) {
 	    lox = Math.min(lox, c.x); loy = Math.min(loy, c.y);
@@ -138,7 +162,7 @@ public class ClearPath {
 	/* Big objects reach this far from their middle at most. */
 	double m = 4 * MCache.tilesz.x;
 	for(Gob g : gobs) {
-	    if((g.id == pl.id) || (g.id == target.id))
+	    if(skip.contains(g.id))
 		continue;
 	    if((g.rc.x < lox - m) || (g.rc.x > hix + m) || (g.rc.y < loy - m) || (g.rc.y > hiy + m))
 		continue;

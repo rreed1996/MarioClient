@@ -41,6 +41,9 @@ public class BotContext {
     /* Marks progress for the watchdog without sending anything (e.g. long waits). */
     public void touch() {lastaction = System.currentTimeMillis();}
 
+    /* When the server last showed or moved the hourglass (GameUI): a short one may come and go between two looks. */
+    public static volatile long progseen = 0;
+
     /* Navigation */
 
     /* Goes to a saved place or the center of an area, from anywhere the route graph reaches. */
@@ -65,6 +68,14 @@ public class BotContext {
     	}
     }
 
+    /* How near an area's middle counts as arrived: its near edge, at least 3 tiles (owner). */
+    public static double reach(Area a) {
+	double tol = 3 * MCache.tilesz.x;
+	if(a != null)
+	    tol = Math.max(tol, ((Math.min(a.sz().x, a.sz().y) / 2.0) + 2) * MCache.tilesz.x);
+	return(tol);
+    }
+
     private Area arrive0(Areas.Area z) {
 	Area a = z.tiles(lc);
 	Coord2d me = mypos();
@@ -72,14 +83,35 @@ public class BotContext {
 	 * judged from 30+ tiles off looked empty (a new pile was put on top of
 	 * a full one). Go there unless close, then let objects load. */
 	if((a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x)) {
-	    if(!nav.go(z.center(), 3 * MCache.tilesz.x))
+	    /* Arrived at the area's near edge, not its middle: the middle of a full area has no free
+	     * spot to stand on (owner). Only loading its objects needs the trip. */
+	    if(!nav.go(z.center(), reach(a), () -> z.tiles(lc), Arrival.node(z)))
 		throw(new IllegalStateException("Can't reach area " + z.name));
 	    a = z.tiles(lc);
 	    if(a == null)
 		throw(new IllegalStateException("Area " + z.name + " not found after arriving"));
 	    sleep(800);
 	}
+	/* Loaded now: the yellow line's waypoint becomes the area's arrival waypoint, once (Arrival). */
+	if((a != null) && (graph.node(Arrival.node(z)) == null))
+	    learnarrival(z, a);
 	return(a);
+    }
+
+    private void learnarrival(Areas.Area z, Area a) {
+	try {
+	    Map<Integer, Double> ends = Navigator.ends(lc, graph.nodes(), z.center(), pf, null, reach(a), a);
+	    int best = -1;
+	    double bd = Double.MAX_VALUE;
+	    for(Map.Entry<Integer, Double> e : ends.entrySet()) {
+		if(e.getValue() < bd) {
+		    bd = e.getValue();
+		    best = e.getKey();
+		}
+	    }
+	    Arrival.auto(areas, graph, z, best);
+	} catch(RuntimeException e) {
+	}
     }
 
     /* Tile rectangle of the area named name (see arrive). */
@@ -134,6 +166,16 @@ public class BotContext {
 	Gob pl = player();
 	try {
 	    return((pl != null) && ClearPath.blockers(gui.ui.sess.glob.oc, pl, target, width).isEmpty());
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
+    /* Is the strip from a to a spot b on the ground clear: no hitbox but the character's in it (ClearPath)? */
+    public boolean clearpath(Coord2d a, Coord2d b) {
+	Gob pl = player();
+	try {
+	    return((a != null) && ClearPath.blockers(gui.ui.sess.glob.oc, a, b, (pl == null) ? Collections.emptySet() : Collections.singleton(pl.id)).isEmpty());
 	} catch(Loading l) {
 	    return(false);
 	}
@@ -1003,6 +1045,43 @@ public class BotContext {
     }
 
     /*
+     * After an action chosen on an object: true once the hourglass shows. False when the character
+     * stopped moving and no hourglass came within 0.25 s (owner: it can't get to the object), or,
+     * never having moved, none came within 1.5 s (seen: up to 0.9 s standing beside it).
+     */
+    public boolean workstarted(long timeout) {
+	long start = System.currentTimeMillis(), still = 0, sent = lastaction;
+	boolean moved = false;
+	try(AutoCloseable h = Needs.hold()) {
+	    while(System.currentTimeMillis() - start < timeout) {
+		check();
+		long now = System.currentTimeMillis();
+		/* An hourglass at any moment since the action counts, even one already gone (owner: some
+		 * interactions last less than 0.25 s). */
+		if((gui.prog != null) || (progseen >= sent))
+		    return(true);
+		if(moving()) {
+		    moved = true;
+		    still = 0;
+		} else if(moved) {
+		    if(still == 0)
+			still = now;
+		    else if(now - still >= 250)
+			return(progseen >= sent);
+		} else if(now - start >= 1500) {
+		    return(progseen >= sent);
+		}
+		sleep(50);
+	    }
+	} catch(Stopped e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+	return((gui.prog != null) || (progseen >= sent));
+    }
+
+    /*
      * Uses a menu action as its menu button would, by resource name (e.g.
      * "paginae/act/handplow"). False if the character has no such action.
      */
@@ -1103,6 +1182,61 @@ public class BotContext {
 		}
 	    }
 	    m.wdgmsg("cl", -1);
+	}
+	return(false);
+    }
+
+    /* Qualities of placed objects read this session, by object id. */
+    private static final Map<Long, Double> objqs = new HashMap<>();
+
+    /*
+     * The quality of placed object g: the Inspect action and a click on it, and the game's message
+     * "Quality: N". Read once a session per object. -1 when no answer came.
+     */
+    public double objquality(Gob g) {
+	synchronized(objqs) {
+	    Double k = objqs.get(g.id);
+	    if(k != null)
+		return(k);
+	}
+	try(Timing.Span t = Timing.begin("inspecting")) {
+	    String pre = GameFacts.s("msg.quality");
+	    long before = gui.lastmsgat;
+	    act(GameFacts.s("act.inspect"));
+	    sleep(300);
+	    clickgob(g, 1, 0);
+	    double[] q = {-1};
+	    waitfor(() -> {
+		    String m = gui.lastmsgtext;
+		    if((gui.lastmsgat == before) || (m == null) || !m.startsWith(pre))
+			return(false);
+		    try {
+			q[0] = Double.parseDouble(m.substring(pre.length()).trim());
+		    } catch(NumberFormatException e) {
+		    }
+		    return(true);
+		}, 4000);
+	    rclickmap(mypos());
+	    sleep(200);
+	    if(q[0] >= 0) {
+		synchronized(objqs) {objqs.put(g.id, q[0]);}
+	    }
+	    return(q[0]);
+	}
+    }
+
+    /*
+     * Right-clicks inventory item w and picks opt from its menu. The menu can be slow while the last
+     * action finishes, so the character is let finish first, and a menu that hasn't come in 0.25 s is
+     * asked for again (3 tries). False only when no menu came or it lacks opt.
+     */
+    public boolean itemmenu(WItem w, String opt) {
+	for(int a = 0; a < 3; a++) {
+	    waitquiet(300, 8000);
+	    iact(w);
+	    if(waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, 250))
+		return(choose(opt, 500));
+	    note("No menu on %s yet; trying again", Inv.shortname(itemname(w)));
 	}
 	return(false);
     }
@@ -1294,7 +1428,11 @@ public class BotContext {
     /* The main-inventory slot the last taken item came from, so it can go back there. */
     private Coord takenfrom = null;
 
+    /* When an item was last picked up: drinking waits for it to show on the cursor (Needs). */
+    public volatile long lasttake = 0;
+
     public void take(WItem w) {
+	lasttake = System.currentTimeMillis();
 	if(w.parent == gui.maininv)
 	    takenfrom = w.c.sub(1, 1).div(Inventory.sqsz);
 	touch(); synchronized(ui) {w.item.wdgmsg("take", Coord.z);}
@@ -1302,6 +1440,7 @@ public class BotContext {
 
     /* Picks up one item by itself, e.g. a single onion out of a stack's contents. */
     public void take(GItem it) {
+	lasttake = System.currentTimeMillis();
 	takenfrom = null;
 	touch(); synchronized(ui) {it.wdgmsg("take", Coord.z);}
     }

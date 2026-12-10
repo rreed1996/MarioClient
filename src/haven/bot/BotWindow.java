@@ -19,11 +19,8 @@ public class BotWindow extends Window {
 
     private final BotManager mgr;
     private final Label status, activity, zonelbl, placelbl, routelbl;
-    private Button clearrt;
-    private CheckBox showrt, apptest;
-    private long clearask = 0;
+    private CheckBox apptest;
     private final TextEntry job, name, sched;
-    private final CheckBox rec;
     private Widget schedrows;
     private final Coord schedc;
     private String schedsig = null;
@@ -91,39 +88,9 @@ public class BotWindow extends Window {
 	placelbl = add(new Label(""), 0, y);
 	y += UI.scale(22);
 
-	rec = add(new CheckBox("Record routes") {
-		public void set(boolean on) {
-		    if(on != mgr.recorder.running()) {
-			if(on) mgr.recorder.start(); else mgr.recorder.stop();
-		    }
-		    a = mgr.recorder.running();
-		}
-	    }, 0, y + UI.scale(4));
+	add(new Button(UI.scale(160), "Waypoints...", () -> WaypointWindow.open(mgr)), 0, y)
+	    .settip("Record, show and clear routes; add, link, unlink and remove waypoints by hand");
 	routelbl = add(new Label(""), UI.scale(170), y + UI.scale(4));
-	y += UI.scale(30);
-	/* Two clicks within a few seconds: every recorded route and place is gone for all characters. */
-	clearrt = add(new Button(UI.scale(160), "Clear routes", () -> {
-		    long now = System.currentTimeMillis();
-		    if(now - clearask > 5000) {
-			clearask = now;
-			clearrt.change("Click again to clear");
-			return;
-		    }
-		    clearask = 0;
-		    if(mgr.recorder.running())
-			mgr.recorder.stop();
-		    int n = mgr.graph.nodes().size();
-		    mgr.graph.clearall();
-		    mgr.log(String.format("Routes cleared (%d waypoints and the saved places); record them again with Record routes", n));
-		    clearrt.change("Clear routes");
-	    }), 0, y);
-	showrt = add(new CheckBox("Show routes") {
-		{a = RouteView.on;}
-		public void set(boolean on) {
-		    RouteView.seton(on);
-		    a = RouteView.on;
-		}
-	    }, UI.scale(170), y + UI.scale(4));
 	y += UI.scale(30);
 	apptest = add(new CheckBox("Approach test") {
 		{a = ApproachTest.on;}
@@ -199,11 +166,6 @@ public class BotWindow extends Window {
 	zonelbl.settext(trunc("Areas: " + ((zb.length() == 0) ? "none" : zb), 55));
 	List<String> pl = mgr.graph.names();
 	placelbl.settext(trunc("Places: " + (pl.isEmpty() ? "none" : String.join(", ", pl)), 55));
-	rec.a = mgr.recorder.running();
-	if((clearask > 0) && (System.currentTimeMillis() - clearask > 5000)) {
-	    clearask = 0;
-	    clearrt.change("Clear routes");
-	}
 	routelbl.settext(String.format("%d waypoints, %d links", mgr.graph.nodes().size(), mgr.graph.edges().size()));
 	StringBuilder sig = new StringBuilder();
 	for(Scheduler.Entry e : mgr.scheduler.entries())

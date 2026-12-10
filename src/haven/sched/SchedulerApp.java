@@ -84,9 +84,17 @@ public class SchedulerApp extends JFrame {
 	    SteelLaf.install();	/* the client's steel look */
 	} catch(Exception e) {
 	}
+	boolean min = Arrays.asList(args).contains("--minimized");
+	/* One Scheduler at a time: a second one would start every run twice. */
+	if(!Autostart.lock(30)) {
+	    if(!min)
+		JOptionPane.showMessageDialog(null, "The Scheduler is already running (its icon is in the system tray).");
+	    System.exit(0);
+	}
+	/* Areas, scenarios and lists changed on another computer, before the lists are read. */
+	System.out.println("Shared setup: " + haven.bot.Sync.pull());
 	SwingUtilities.invokeLater(() -> {
 		SchedulerApp app = new SchedulerApp();
-		boolean min = Arrays.asList(args).contains("--minimized");
 		app.setVisible(!min || !SystemTray.isSupported());
 	    });
     }
@@ -102,6 +110,7 @@ public class SchedulerApp extends JFrame {
     public SchedulerApp() {
 	super("MarioClient Scheduler");
 	data.load();
+	Autostart.apply(data);
 	hub = new DiscordHub(this, data);
 	setIconImage(icon(32));
 	JTabbedPane tabs = new JTabbedPane();
@@ -466,7 +475,7 @@ public class SchedulerApp extends JFrame {
 	    if(o.left() <= 0) {
 		o.status = "done";
 		note = String.format("Order #%d done: %d %s gathered.", o.id, o.got, o.label);
-		hub.orderinfo(String.format("Order #%d done: %d %s. %s", o.id, o.got, o.label, o.costtext()));
+		hub.orderinfo(String.format("Order #%d done: %d %s", o.id, o.got, o.label), o.costshort());
 	    } else {
 		/* Came up short (materials ran out, or it failed): not again in this window. */
 		if((made < asked) && (t.length > 2) && !t[2].equals("now"))
@@ -1186,14 +1195,19 @@ public class SchedulerApp extends JFrame {
 	JPanel mr = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
 	mr.add(maxruns);
 	p.add(mr);
+	JCheckBox auto = new JCheckBox("Start the Scheduler when signing in to Windows (in the tray)", Autostart.wanted(data));
+	p.add(auto);
 	p.add(button("Save settings", () -> {
+		    String err;
 		    synchronized(data) {
 			data.settings.setProperty("client", client.getText().trim());
 			data.settings.setProperty("java", java.getText().trim());
 			data.settings.setProperty("maxruns", maxruns.getValue().toString());
+			data.settings.setProperty("autostart", auto.isSelected() ? "on" : "off");
 			data.save();
+			err = Autostart.apply(data);
 		    }
-		    JOptionPane.showMessageDialog(this, "Saved.");
+		    JOptionPane.showMessageDialog(this, (err == null) ? "Saved." : "Saved, but starting with Windows couldn't be set: " + err);
 		}));
 	p.add(new JLabel("Data, tokens and run logs: " + SchedData.dir()));
 	JPanel outer = new JPanel(new BorderLayout());

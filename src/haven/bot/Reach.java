@@ -55,6 +55,62 @@ public class Reach {
 	return(best);
     }
 
+    /*
+     * Stands where the box test (ClearPath) finds nothing between the character and point t, within
+     * reach of it, before an action the game walks the rest of. For an object about to be placed,
+     * poly is its footprint there and the test ends at its edge nearest the character.
+     */
+    public static boolean clearto(BotContext ctx, Coord2d t, double reach) {
+	return(clearto(ctx, t, null, reach));
+    }
+
+    public static boolean clearto(BotContext ctx, Coord2d t, Coord2d[] poly, double reach) {
+	try(Timing.Span sp = Timing.begin("walking up to objects")) {
+	    Coord2d me = ctx.mypos();
+	    if((me != null) && (me.dist(t) <= reach) && ctx.clearpath(me, ClearPath.edge(me, t, poly)))
+		return(true);
+	    List<Coord2d> tried = new ArrayList<>();
+	    for(int n = 0; n < 4; n++) {
+		Coord2d s = linespot(ctx, t, poly, reach, tried);
+		if(s == null)
+		    return(false);
+		tried.add(s);
+		if(ctx.walk(s, SPOTTOL)) {
+		    Coord2d now = ctx.mypos();
+		    if((now != null) && ctx.clearpath(now, ClearPath.edge(now, t, poly)))
+			return(true);
+		}
+	    }
+	    return(false);
+	}
+    }
+
+    /* A free spot one or two tiles out from t (beyond poly) with a clear strip to it, not near one tried; the nearest first. */
+    private static Coord2d linespot(BotContext ctx, Coord2d t, Coord2d[] poly, double reach, List<Coord2d> tried) {
+	Coord2d me = ctx.mypos();
+	double out = 0;
+	if(poly != null) {
+	    for(Coord2d p : poly)
+		out = Math.max(out, p.dist(t));
+	}
+	Coord2d best = null;
+	double bd = Double.MAX_VALUE;
+	for(double r = out + MCache.tilesz.x; r <= out + Math.min(reach, 2 * MCache.tilesz.x) + 0.01; r += MCache.tilesz.x / 2) {
+	    for(int i = 0; i < 16; i++) {
+		double a = i * Math.PI / 8;
+		Coord2d s = t.add(Math.cos(a) * r, Math.sin(a) * r);
+		if(near(s, tried) || !ctx.spotclear(s) || !ctx.clearpath(s, ClearPath.edge(s, t, poly)))
+		    continue;
+		double d = (me == null) ? 0 : me.dist(s);
+		if(d < bd) {
+		    best = s;
+		    bd = d;
+		}
+	    }
+	}
+	return(best);
+    }
+
     private static boolean near(Coord2d s, List<Coord2d> tried) {
 	for(Coord2d t : tried) {
 	    if(t.dist(s) < SPOTSAME)
@@ -119,6 +175,40 @@ public class Reach {
     }
 
     /*
+     * The way to g is clear: the narrow strip w right up to its edge (neighbours packed beside it
+     * don't count), and a strip as wide as the character up to WIDTH short of that edge, so nothing
+     * the body would hit on the way (a tree trunk) is missed.
+     */
+    public static boolean clear(BotContext ctx, Gob g, double w) {
+	return(clear(ctx, g, w, true));
+    }
+
+    /*
+     * body: also the strip as wide as the character. It starts a step ahead of the character, so what
+     * the character stands right beside (a fence, the next container) doesn't count.
+     */
+    public static boolean clear(BotContext ctx, Gob g, double w, boolean body) {
+	if(!ctx.clearpath(g, w))
+	    return(false);
+	if(!body)
+	    return(true);
+	Gob pl = ctx.player();
+	if(pl == null)
+	    return(false);
+	Coord2d e = ClearPath.end(pl, g);
+	double d = pl.rc.dist(e), from = GobBox.PLAYERHALF + 1.0;
+	if(d - ClearPath.WIDTH <= from)
+	    return(true);
+	Coord2d dir = e.sub(pl.rc).norm();
+	Coord2d a = pl.rc.add(dir.mul(from)), pre = pl.rc.add(dir.mul(d - ClearPath.WIDTH));
+	try {
+	    return(ClearPath.blockers(ctx.ui.sess.glob.oc, a, pre, new HashSet<>(Arrays.asList(pl.id, g.id))).isEmpty());
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
+    /*
      * Gets the character standing still with a clear path (strip w) to g. Spots near one in
      * tried are passed over, the spot it stands on included. The spot used goes into tried.
      * False when every free spot is tried, g is gone, or the time is up.
@@ -127,12 +217,15 @@ public class Reach {
 	try(Timing.Span t = Timing.begin("walking up to objects")) {
 	    Set<Long> self = Collections.singleton(g.id);
 	    double[] h = half(g);
+	    /* After two spots, the narrow strip alone: the wide one must never leave a reachable object unreached. */
+	    int spots = 0;
 	    while(System.currentTimeMillis() < end) {
 		ctx.check();
 		if(ctx.gobs(x -> x.id == g.id).isEmpty())
 		    return(false);
+		boolean body = (spots < 2);
 		Coord2d me = ctx.mypos();
-		if((me != null) && !ctx.moving() && !near(me, tried) && ctx.clearpath(g, w)) {
+		if((me != null) && !ctx.moving() && !near(me, tried) && clear(ctx, g, w, body)) {
 		    tried.add(me);
 		    return(true);
 		}
@@ -140,9 +233,10 @@ public class Reach {
 		if(s == null)
 		    return(false);
 		tried.add(s);
+		spots++;
 		long left = Math.min(15000, Math.max(1000, end - System.currentTimeMillis()));
-		ctx.walker.walk(s, SPOTTOL, self, left, () -> ctx.clearpath(g, w));
-		if(ctx.clearpath(g, w)) {
+		ctx.walker.walk(s, SPOTTOL, self, left, () -> clear(ctx, g, w, body));
+		if(clear(ctx, g, w, body)) {
 		    if(ctx.moving())
 			ctx.stopaction();
 		    ctx.waitfor(() -> !ctx.moving(), 3000);

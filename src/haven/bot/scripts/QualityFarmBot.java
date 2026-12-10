@@ -79,7 +79,10 @@ public class QualityFarmBot extends Bot {
 	    }
 	}
 	/* No seeds area named: use the Quality seeds area. */
-	Areas.Area seeds = seedname.isEmpty() ? qseedsfor(ctx, crop) : area(ctx, seedname, "seeds");
+	/* Not named in the job: the field's Seeds from, else found by the crop. */
+	Areas.Area linked = FieldLinks.source(ctx.areas, field);
+	Areas.Area seeds = !seedname.isEmpty() ? area(ctx, seedname, "seeds") :
+	    ((linked != null) && linked.has(Areas.QSEEDS, null)) ? linked : qseedsfor(ctx, crop);
 	boolean keepextras = !arg(args, "extras", "store").equalsIgnoreCase("leave");
 	Items items = new Items();
 	if(seedgroup || multi)
@@ -91,6 +94,10 @@ public class QualityFarmBot extends Bot {
 
 	/* 2: harvest. */
 	Area tiles = ctx.arrive(field);
+	/* Stages of the recorded tiles (TileLog), once the plants have loaded. */
+	ctx.sleep(1000);
+	TileLog.observe(ctx, crop.title, crop.gob(), field.name, tiles);
+	FieldLinks.count(ctx, field, tiles);
 	Set<String> got = new LinkedHashSet<>();
 	Set<Long> skip = new HashSet<>();
 	Set<Boolean> confirmed = new HashSet<>();
@@ -118,6 +125,9 @@ public class QualityFarmBot extends Bot {
 	    }
 	    Gob p = ctx.nearest(ripe);
 	    ctx.note("Harvesting %s for quality (%d ripe)", crop.title, ripe.size());
+	    Coord ptile = BotContext.tileof(p.rc);
+	    int pstage = CropMarker.stage(p);
+	    Map<String, Integer> qbefore = qunits(ctx);
 	    Farming.Harvested hv = Farming.harvest(ctx, p, null, true);
 	    if(!hv.started) {
 		skip.add(p.id);
@@ -145,6 +155,8 @@ public class QualityFarmBot extends Bot {
 		    }
 		}
 	    }
+	    /* A head lying on the ground gives its quality once opened (openground). */
+	    TileLog.harvested(ctx, crop.title, field.name, ptile, pstage, gainedq(ctx, qbefore, items.repl()));
 	    /* What can't be replanted (radishes, crying onions) is dropped
 	     * right after each harvest, as lettuce leaves and melon slices are
 	     * after each split, so it never takes up room in the inventory. */
@@ -177,11 +189,12 @@ public class QualityFarmBot extends Bot {
 		ctx.log("Quality farm: leaving the rest of the harvest on the ground (extras=leave)");
 	    }
 	} finally {
-	    /* 7: the #information line. */
-	    Notify.info("%s", summary(crop.title, field.name, harvested, hq, pl));
-	    /* For the quality report (Scheduler). */
+	    /* 7: the run's point for the quality report, then its charts to #information if anything was harvested. */
+	    ctx.log("%s", summary(crop.title, field.name, harvested, hq, pl));
 	    History.add(History.QUALITY, crop.title, field.name, History.num(pl.bestleft), (hq[2] > 0) ? History.num(hq[0]) : "",
 			(hq[2] > 0) ? History.num(hq[1]) : "", Integer.toString(harvested), History.num(pl.q), (pl.what == null) ? "" : pl.what);
+	    if(harvested > 0)
+		Notify.harvestcharts(crop.title, field.name);
 	}
     }
 
@@ -285,6 +298,8 @@ public class QualityFarmBot extends Bot {
 		continue;
 	    }
 	    Map<String, Integer> before = Inv.unitsbyname(ctx);
+	    Coord htile = BotContext.tileof(g.rc);
+	    Map<String, Integer> qbefore = qunits(ctx);
 	    long id = g.id;
 	    ctx.rclick(g);
 	    ctx.waitfor(() -> ctx.holding() || ctx.gobs(x -> x.id == id).isEmpty(), 8000);
@@ -311,6 +326,15 @@ public class QualityFarmBot extends Bot {
 	    String s = Crops.item(crop, true);
 	    if(s != null)
 		items.seed = s;
+	    /* The recorded tile this head grew on: the waiting one under or next to it. */
+	    Coord from = null;
+	    for(Coord tc : TileLog.waiting(ctx, crop.title, field.name)) {
+		int d = Math.max(Math.abs(tc.x - htile.x), Math.abs(tc.y - htile.y));
+		if((d <= 1) && ((from == null) || (d < Math.max(Math.abs(from.x - htile.x), Math.abs(from.y - htile.y)))))
+		    from = tc;
+	    }
+	    if(from != null)
+		TileLog.gave(ctx, crop.title, field.name, from, gainedq(ctx, qbefore, items.repl()));
 	    /* The leaves / slices are dropped after the split; the leave/store setting deals with them. */
 	    storeextras(ctx, got, items.repl(), keepextras);
 	}
@@ -429,6 +453,43 @@ public class QualityFarmBot extends Bot {
 	if(seedq < 0)
 	    return(false);
 	return((prodq < 0) || (seedq >= prodq));
+    }
+
+    /* Units carried by name and quality ("name@q"); a stack counts each item in it. */
+    static Map<String, Integer> qunits(BotContext ctx) {
+	Map<String, Integer> ret = new HashMap<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(nm == null)
+		continue;
+	    List<GItem> in = inside(w);
+	    if(in.isEmpty()) {
+		ret.merge(nm + "@" + BotContext.q(w), BotContext.units(w), Integer::sum);
+	    } else {
+		for(GItem gi : in)
+		    ret.merge(nm + "@" + Quality.of(gi), 1, Integer::sum);
+	    }
+	}
+	return(ret);
+    }
+
+    /* Average quality of the units of names gained since before, NaN if none. */
+    private static double gainedq(BotContext ctx, Map<String, Integer> before, Set<String> names) {
+	if(names.isEmpty())
+	    return(Double.NaN);
+	waitq(ctx, ctx.maininv(), names);
+	double sum = 0;
+	int n = 0;
+	for(Map.Entry<String, Integer> e : qunits(ctx).entrySet()) {
+	    int at = e.getKey().lastIndexOf('@');
+	    double q = Double.parseDouble(e.getKey().substring(at + 1));
+	    int d = e.getValue() - before.getOrDefault(e.getKey(), 0);
+	    if((d <= 0) || (q < 0) || !names.contains(e.getKey().substring(0, at)))
+		continue;
+	    sum += q * d;
+	    n += d;
+	}
+	return((n > 0) ? (sum / n) : Double.NaN);
     }
 
     /* Is every quality of w known (a stack: of each item in it)? */
@@ -612,6 +673,7 @@ public class QualityFarmBot extends Bot {
 	    if(ctx.waitfor(() -> !Farming.freelist(ctx, fa).contains(t), 15000)) {
 		ctx.waitquiet(500, 10000);
 		ctx.log("Quality farm: planted the tile at %s", t);
+		TileLog.planted(ctx, crop.title, field.name, t, res.q);
 		done = true;
 		break;
 	    }

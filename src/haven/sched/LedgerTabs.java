@@ -324,7 +324,16 @@ public class LedgerTabs {
 	    roles.add(cb);
 	}
 	row.accept("Roles:", roles);
-	JTextField cropf = new JTextField(crop, 16);
+	/* The crops the bots know, as a drop-down; a name typed earlier stays as it was. */
+	List<String> cropnames = new ArrayList<>(Collections.singletonList(""));
+	for(haven.bot.Crops.Crop cc : haven.bot.Crops.all)
+	    cropnames.add(cc.title);
+	haven.bot.Crops.Crop cur = haven.bot.Crops.find(crop);
+	String shown = (cur != null) ? cur.title : crop;
+	if(!cropnames.contains(shown))
+	    cropnames.add(shown);
+	JComboBox<String> cropf = new JComboBox<>(cropnames.toArray(new String[0]));
+	cropf.setSelectedItem(shown);
 	row.accept("Crop (for field/seeds):", cropf);
 	/* A Storage area holds one kind of storage. */
 	String k0 = Areas.storagekind(a);
@@ -378,12 +387,13 @@ public class LedgerTabs {
 		    if(!b.getValue().isSelected())
 			continue;
 		    String k = b.getKey();
-		    if((k.equals("crop") || k.equals("seed")) && !cropf.getText().trim().isEmpty())
-			specs.add(k + ":" + cropf.getText().trim());
+		    String cn = (cropf.getSelectedItem() == null) ? "" : cropf.getSelectedItem().toString().trim();
+		    if((k.equals("crop") || k.equals("seed")) && !cn.isEmpty())
+			specs.add(k + ":" + cn);
 		    else if(k.equals(Areas.STORAGE))
 			specs.add(Areas.STORAGE + ":" + kindf.getSelectedItem());
 		    else
-			specs.add(k);
+			specs.add(kept(a.specs, k));
 		}
 		/* Roles the form doesn't know stay as they were. */
 		for(String s : a.specs) {
@@ -573,5 +583,14 @@ public class LedgerTabs {
 	    return(l.getSelectedValue());
 	String t = q.getText().trim();
 	return(t.isEmpty() ? null : t);
+    }
+
+    /* The area's spec for role k as it was, settings kept ("milk:Goatsmilk", "consumer:12"), else plain k. */
+    private static String kept(List<String> specs, String k) {
+	for(String s : specs) {
+	    if(s.equals(k) || s.startsWith(k + ":"))
+		return(s);
+	}
+	return(k);
     }
 }

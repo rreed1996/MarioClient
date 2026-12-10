@@ -1452,6 +1452,7 @@ public class GameUI extends ConsoleHost implements Console.Directory, UI.Notice.
 	    ui.msg(text);
 	} else if(msg == "prog") {
 	    if(args.length > 0) {
+		haven.bot.BotContext.progseen = System.currentTimeMillis();
 		double p = Utils.dv(args[0]) / 100.0;
 		if(prog == null)
 		    prog = adda(new Progress(p), 0.5, 0.35);

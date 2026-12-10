@@ -84,6 +84,17 @@ public class SchedData {
 	    return(b.toString());
 	}
 
+	/* "74 min · 12.4 l milk · 9 logs", for the order-done post. */
+	public String costshort() {
+	    List<String> l = new ArrayList<>();
+	    l.add(Math.round(spent / 60000.0) + " min");
+	    if(used.getOrDefault("milk", 0.0) > 0)
+		l.add(String.format(Locale.ROOT, "%.1f", used.get("milk")) + " l milk");
+	    for(Map.Entry<String, Double> e : used.entrySet())
+		if(!e.getKey().equals("milk")) l.add(Math.round(e.getValue()) + " " + e.getKey());
+	    return(String.join(" · ", l));
+	}
+
 	/* "Total time spent collecting was 74 minutes | Total milk consumed was 12.4 liters | Total logs consumed was 9". */
 	public String costtext() {
 	    StringBuilder b = new StringBuilder();
@@ -463,6 +474,17 @@ public class SchedData {
 	    return(LocalTime.parse(s.length() == 4 ? "0" + s : s));
 	} catch(DateTimeParseException e) {
 	    throw(new IllegalArgumentException("time should be HH:MM, e.g. 06:30"));
+	}
+    }
+
+    /* Minutes between a schedule's next two runs, 0 if it runs once. */
+    public static long everymin(String when) {
+	try {
+	    long now = System.currentTimeMillis();
+	    long a = next(when, now, now), b = (a == Long.MAX_VALUE) ? a : next(when, a, a);
+	    return((b == Long.MAX_VALUE) ? 0 : Math.round((b - a) / 60000.0));
+	} catch(RuntimeException e) {
+	    return(0);
 	}
     }
 

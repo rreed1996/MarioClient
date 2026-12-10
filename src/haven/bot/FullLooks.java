@@ -342,6 +342,13 @@ public class FullLooks {
 	    save();
     }
 
+    /* Forgets which pile items with this short name go into. */
+    public static synchronized void forgetpile(String name) {
+	load();
+	if(piles.keySet().removeIf(k -> Inv.shortname(k).equalsIgnoreCase(name)))
+	    save();
+    }
+
     /* Forgets everything learned (e.g. after a game update), to calibrate again. */
     public static synchronized void reset() {
 	load();

@@ -291,4 +291,13 @@ public class SeedSort {
 	return(ret);
     }
 
+    /* The area's keep amount for item (the Put entry's keep), 0 if none. */
+    public static int keep(Areas.Area a, String item) {
+	int n = 0;
+	for(String e : a.put) {
+	    if(Areas.matchpat(Areas.itempat(e), item))
+		n += Areas.keep(e);
+	}
+	return(n);
+    }
 }

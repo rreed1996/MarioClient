@@ -80,7 +80,185 @@ public class Swill {
 
     /* The nearest Swill area, or an error saying to make one. */
     public static Areas.Area area(BotContext ctx) {
-	return(ctx.role("swill", null));
+	return(ctx.role(ROLE, null));
+    }
+
+    public static final String ROLE = "swill", CONSUMER = "consumer", COMPOST = "compost";
+
+    /* A Swill area's cut-off quality ("swill:500"), 0 when it takes any quality. */
+    public static int cutoff(Areas.Area a) {
+	String d = detail(a.specs, ROLE);
+	try {
+	    return(((d == null) || d.isEmpty()) ? 0 : Math.max(0, Integer.parseInt(d)));
+	} catch(NumberFormatException e) {
+	    return(0);
+	}
+    }
+
+    /* The specs with the Swill role's cut-off set (0: none). */
+    public static List<String> withcutoff(List<String> specs, int q) {
+	return(withdetail(specs, ROLE, (q > 0) ? Integer.toString(q) : ""));
+    }
+
+    /*
+     * The id of the Swill area a consumer or compost area takes from, 0 if
+     * none. Stored as "consumer:ID", and "compost:WORMS,ID".
+     */
+    public static int linkid(Areas.Area a, String role) {
+	String d = detail(a.specs, role);
+	if(d == null)
+	    return(0);
+	if(role.equals(COMPOST))
+	    d = (d.indexOf(',') < 0) ? "" : d.substring(d.indexOf(',') + 1);
+	try {
+	    return(d.trim().isEmpty() ? 0 : Integer.parseInt(d.trim()));
+	} catch(NumberFormatException e) {
+	    return(0);
+	}
+    }
+
+    /* The Swill area a consumer or compost area takes from, or null if none is set or it is gone. */
+    public static Areas.Area source(Areas areas, Areas.Area a, String role) {
+	int id = linkid(a, role);
+	Areas.Area s = (id > 0) ? areas.get(id) : null;
+	return(((s != null) && s.has(ROLE, null)) ? s : null);
+    }
+
+    /* The specs with the link to Swill area id (0: none) on each consumer and compost role present. */
+    public static List<String> withlink(List<String> specs, int id) {
+	List<String> ret = new ArrayList<>(specs);
+	String l = (id > 0) ? Integer.toString(id) : "";
+	if(detail(ret, CONSUMER) != null)
+	    ret = withdetail(ret, CONSUMER, l);
+	String c = detail(ret, COMPOST);
+	if(c != null) {
+	    String worms = (c.indexOf(',') < 0) ? c : c.substring(0, c.indexOf(','));
+	    ret = withdetail(ret, COMPOST, l.isEmpty() ? worms : (worms + "," + l));
+	}
+	return(ret);
+    }
+
+    /* The specs with role's link (consumer or compost) set to Swill area id (0: none). */
+    public static List<String> withlink(List<String> specs, String role, int id) {
+	String d = detail(specs, role);
+	if(d == null)
+	    return(new ArrayList<>(specs));
+	String l = (id > 0) ? Integer.toString(id) : "";
+	if(role.equals(COMPOST)) {
+	    String worms = (d.indexOf(',') < 0) ? d : d.substring(0, d.indexOf(','));
+	    return(withdetail(specs, COMPOST, l.isEmpty() ? worms : (worms + "," + l)));
+	}
+	return(withdetail(specs, role, l));
+    }
+
+    /* The detail of role in specs ("" with none), or null when the role isn't there. */
+    static String detail(List<String> specs, String role) {
+	for(String s : specs) {
+	    int c = s.indexOf(':');
+	    if(((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(role))
+		return((c < 0) ? "" : s.substring(c + 1).trim());
+	}
+	return(null);
+    }
+
+    /* The specs with role's detail set to d (the role kept where it is). */
+    static List<String> withdetail(List<String> specs, String role, String d) {
+	List<String> ret = new ArrayList<>();
+	for(String s : specs) {
+	    int c = s.indexOf(':');
+	    if(((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(role))
+		ret.add(d.isEmpty() ? role : (role + ":" + d));
+	    else
+		ret.add(s);
+	}
+	return(ret);
+    }
+
+    /*
+     * The Swill areas a copy of quality q may go to: those whose cut-off it
+     * meets, the highest cut-off first. Unknown quality (q < 0) only meets no cut-off.
+     */
+    public static List<Areas.Area> takers(Areas areas, double q) {
+	List<Areas.Area> ret = new ArrayList<>();
+	for(Areas.Area a : areas.all()) {
+	    if(!a.has(ROLE, null))
+		continue;
+	    int c = cutoff(a);
+	    if((c == 0) || ((q >= 0) && (q >= c)))
+		ret.add(a);
+	}
+	ret.sort(Comparator.comparingInt((Areas.Area a) -> cutoff(a)).reversed());
+	return(ret);
+    }
+
+    /* May this copy go to swill: on the Swill list, and a Swill area's cut-off takes it. */
+    public static boolean swills(Areas areas, String res, double q) {
+	return(SwillList.get().listed(res) && !takers(areas, q).isEmpty());
+    }
+
+    /* On the Swill list but below every Swill area's cut-off: dumped instead. */
+    public static boolean toolow(Areas areas, String res, double q) {
+	return(SwillList.get().listed(res) && takers(areas, q).isEmpty());
+    }
+
+    /* The Swill area a copy of quality q goes to: the highest cut-off it meets, nearest among equals. */
+    public static Areas.Area target(BotContext ctx, double q) {
+	List<Areas.Area> t = takers(ctx.areas, q);
+	if(t.isEmpty())
+	    return(null);
+	int top = cutoff(t.get(0));
+	t.removeIf(a -> cutoff(a) != top);
+	return(ctx.areas.nearest(ctx.lc, t));
+    }
+
+    /*
+     * Once: the minimum qualities of the old Swill list move to the Swill
+     * areas (the highest, to each area without a cut-off), and with a single
+     * Swill area, every consumer and compost area without a link is linked to it.
+     */
+    public static void migrate(Areas areas) {
+	final String DONE = "swillareas.txt";
+	if(!Store.read(DONE).isEmpty())
+	    return;
+	SwillList sl = SwillList.get();
+	int q = 0;
+	synchronized(sl) {
+	    for(int i = 0; i < sl.items.size(); i++) {
+		String e = sl.items.get(i);
+		q = Math.max(q, SwillList.minq(e));
+		sl.items.set(i, SwillList.withminq(e, 0));
+	    }
+	}
+	List<Areas.Area> sws = new ArrayList<>();
+	for(Areas.Area a : areas.all()) {
+	    if(a.has(ROLE, null))
+		sws.add(a);
+	}
+	boolean changed = false;
+	for(Areas.Area a : sws) {
+	    if((q > 0) && (cutoff(a) == 0)) {
+		List<String> ns = withcutoff(a.specs, q);
+		a.specs.clear();
+		a.specs.addAll(ns);
+		changed = true;
+	    }
+	}
+	if(sws.size() == 1) {
+	    for(Areas.Area a : areas.all()) {
+		for(String r : new String[] {CONSUMER, COMPOST}) {
+		    if(a.has(r, null) && (linkid(a, r) == 0)) {
+			List<String> ns = withlink(a.specs, sws.get(0).id);
+			a.specs.clear();
+			a.specs.addAll(ns);
+			changed = true;
+		    }
+		}
+	    }
+	}
+	if(changed)
+	    areas.save();
+	sl.save();
+	Store.write(DONE, Collections.singletonList("done"));
     }
 
     /*
@@ -95,10 +273,45 @@ public class Swill {
     	}
     }
 
+    /* Each copy goes to the Swill area with the highest cut-off it meets; copies none takes stay. */
     private static int pour0(BotContext ctx, Predicate<WItem> what) {
 	if(Inv.units(ctx, what) == 0)
 	    return(0);
-	Areas.Area sa = area(ctx);
+	Map<Integer, Areas.Area> to = new LinkedHashMap<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(!what.test(w))
+		continue;
+	    Areas.Area a = target(ctx, BotContext.q(w));
+	    if(a != null)
+		to.putIfAbsent(a.id, a);
+	}
+	if(to.isEmpty()) {
+	    if(takers(ctx.areas, -1).isEmpty() && areaslist(ctx).isEmpty())
+		area(ctx);	/* No Swill area at all: says to make one. */
+	    ctx.log("Swill: no Swill area's cut-off takes what is carried");
+	    return(Inv.units(ctx, what));
+	}
+	List<Areas.Area> order = new ArrayList<>(to.values());
+	order.sort(Comparator.comparingInt((Areas.Area a) -> cutoff(a)).reversed());
+	for(Areas.Area sa : order) {
+	    ctx.check();
+	    pourto(ctx, sa, w -> what.test(w) && (target(ctx, BotContext.q(w)) == sa));
+	}
+	return(Inv.units(ctx, what));
+    }
+
+    private static List<Areas.Area> areaslist(BotContext ctx) {
+	List<Areas.Area> ret = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(ROLE, null))
+		ret.add(a);
+	}
+	return(ret);
+    }
+
+    private static int pourto(BotContext ctx, Areas.Area sa, Predicate<WItem> what) {
+	if(Inv.units(ctx, what) == 0)
+	    return(0);
 	ctx.note("Taking surplus to the swill trough in %s", sa.name);
 	Area tiles = ctx.arrive(sa);
 	Gob trough = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(TROUGH))));
@@ -139,8 +352,11 @@ public class Swill {
 	    ctx.take(w);
 	    if(!ctx.waitfor(ctx::holding, 3000))
 		continue;
-	    /* Shift+Ctrl: every item of this kind goes in. */
-	    ctx.itemactgob(trough, UI.MOD_SHIFT | UI.MOD_CTRL);
+	    /* Shift+Ctrl: every item of this kind goes in. Not while some are for another Swill area: one stack. */
+	    boolean others = false;
+	    for(WItem o : ctx.items(ctx.maininv()))
+		others |= kind.equals(BotContext.itemname(o)) && !what.test(o) && (o != w);
+	    ctx.itemactgob(trough, others ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	    settle(ctx, k);
 	    if(ctx.holding()) {
 		ctx.itemactgob(trough, 0);
@@ -400,6 +616,12 @@ public class Swill {
 	    ctx.check();
 	    Coord2d spot = clear.get(k);
 	    if(!ctx.walk(spot, BotContext.SIDETOL) && (k < Math.min(clear.size(), 8) - 1))
+		continue;
+	    /* Something between here and the spot (the carried object itself doesn't count): another side. */
+	    Coord2d now = ctx.mypos();
+	    double rr = Math.max(BotContext.radius(trough), 4.0);
+	    Coord2d near = (now == null) ? pos : pos.add(now.sub(pos).norm(rr));
+	    if((now != null) && !ctx.clearpath(now, near) && (k < Math.min(clear.size(), 8) - 1))
 		continue;
 	    ctx.clickgob(trough, 3, 0);
 	    if(!ctx.waitfor(ctx::placing, 4000))

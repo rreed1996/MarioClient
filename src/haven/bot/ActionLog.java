@@ -26,6 +26,129 @@ public class ActionLog {
 	soundat = System.currentTimeMillis();
 	ground = null;
 	hand = null;
+	looks.clear();
+	primed = false;
+	plast = null;
+	pmoving = false;
+    }
+
+    /* Every item on screen (inventories, open containers, cursor) -> its look when last seen. */
+    private static final Map<GItem, String> looks = new WeakHashMap<>();
+    private static boolean primed = false;
+
+    /* An item's name, its state bytes and the names in its tooltip (pots, flasks: what is inside). */
+    static String itemlook(GItem it) {
+	String r;
+	try {
+	    r = it.resource().name;
+	} catch(Loading l) {
+	    return(null);
+	}
+	StringBuilder sb = new StringBuilder(Inv.shortname(r)).append(" (").append(r);
+	byte[] b = (it.sdt == null) ? new byte[0] : it.sdt.clone().bytes();
+	if(b.length > 0) {
+	    sb.append(", state");
+	    for(byte x : b)
+		sb.append(String.format(" %02x", x & 0xff));
+	}
+	sb.append(")");
+	try {
+	    List<String> tx = new ArrayList<>();
+	    tiptexts(it.info(), tx);
+	    if(!tx.isEmpty())
+		sb.append(" ").append(tx);
+	} catch(Loading l) {
+	    return(null);
+	} catch(RuntimeException e) {
+	}
+	if(it.meter > 0)
+	    sb.append(" meter ").append(it.meter).append("%");
+	String raw = rawinfo(it);
+	if(raw != null)
+	    sb.append(" raw ").append(raw);
+	return(sb.toString());
+    }
+
+    /* The info the game sent for the item, texts and numbers only (a pot's "Sprouted ..."), cut at 300 characters. */
+    private static String rawinfo(GItem it) {
+	try {
+	    java.lang.reflect.Field f = GItem.class.getDeclaredField("rawinfo");
+	    f.setAccessible(true);
+	    ItemInfo.Raw r = (ItemInfo.Raw)f.get(it);
+	    if((r == null) || (r.data.length == 0))
+		return(null);
+	    StringBuilder sb = new StringBuilder();
+	    rawtext(r.data, sb);
+	    return((sb.length() > 300) ? (sb.substring(0, 300) + "...") : sb.toString());
+	} catch(Exception e) {
+	    return(null);
+	}
+    }
+
+    private static void rawtext(Object o, StringBuilder sb) {
+	if(o instanceof Object[]) {
+	    sb.append("[");
+	    Object[] a = (Object[])o;
+	    for(int i = 0; i < a.length; i++) {
+		if(i > 0)
+		    sb.append(" ");
+		rawtext(a[i], sb);
+	    }
+	    sb.append("]");
+	} else if(o instanceof String) {
+	    sb.append('"').append(o).append('"');
+	} else if(o instanceof Number) {
+	    sb.append(o);
+	} else {
+	    sb.append((o == null) ? "-" : "#");
+	}
+    }
+
+    private static void tiptexts(List<ItemInfo> info, List<String> out) {
+	for(ItemInfo inf : info) {
+	    if(inf instanceof ItemInfo.Name)
+		out.add(((ItemInfo.Name)inf).str.text);
+	    else if(inf instanceof ItemInfo.Contents) {
+		List<String> sub = new ArrayList<>();
+		tiptexts(((ItemInfo.Contents)inf).sub, sub);
+		out.add("contents " + sub);
+	    }
+	}
+    }
+
+    /* Logs an item whose look changed, and items first seen in a container window or on the cursor. */
+    private static void itemlooks(GameUI gui) {
+	Map<String, Map<String, Integer>> fresh = new LinkedHashMap<>();
+	for(WItem wi : gui.children(WItem.class)) {
+	    String lk = itemlook(wi.item);
+	    if(lk == null)
+		continue;
+	    String was = looks.put(wi.item, lk);
+	    if(!primed)
+		continue;
+	    if(was == null) {
+		String where;
+		if(wi == gui.vhand)
+		    where = "on the cursor";
+		else if(wi.parent == gui.maininv) {
+		    /* The inventory lines already name plain items. */
+		    if(!lk.contains(", state") && !lk.contains("contents"))
+			continue;
+		    where = "in the inventory";
+		} else {
+		    Window w = wi.getparent(Window.class);
+		    where = "in window \"" + ((w == null) ? "?" : w.cap) + "\"";
+		}
+		fresh.computeIfAbsent(where, k -> new TreeMap<>()).merge(lk, 1, Integer::sum);
+	    } else if(!was.equals(lk)) {
+		out("Item changed: " + was + " -> " + lk);
+	    }
+	}
+	primed = true;
+	for(Map.Entry<String, Map<String, Integer>> e : fresh.entrySet()) {
+	    for(Map.Entry<String, Integer> c : e.getValue().entrySet())
+		out("Item seen " + e.getKey() + ": " + c.getValue() + " x " + c.getKey());
+	}
     }
 
     public static void toggle(BotManager m) {set(m, !on);}
@@ -37,8 +160,31 @@ public class ActionLog {
 
     private static String gobdesc(Gob g) {
 	String r = GobView.resname(g);
+	/* The player: named only. Its poses change with every step. */
+	Gob pl = ((mgr != null) && (mgr.gui != null) && (mgr.gui.map != null)) ? mgr.gui.map.player() : null;
+	if(g == pl)
+	    return("yourself");
 	watch(g);
-	return(Inv.shortname(r) + " (" + r + ", " + BotContext.looks(g) + ")");
+	return(Inv.shortname(r) + " (" + r + ", " + BotContext.looks(g) + ", " + where(g) + ")");
+    }
+
+    /* An object's exact place and facing, in world units (a tile is 11) and degrees. */
+    private static String where(Gob g) {
+	return(String.format(Locale.ROOT, "at %.2f, %.2f facing %.0f", g.rc.x, g.rc.y, Math.toDegrees(g.a)));
+    }
+
+    /* The player's place each time it comes to a stop, for measuring where objects block. */
+    private static Coord2d plast = null;
+    private static boolean pmoving = false;
+
+    private static void stops(Gob pl) {
+	if((plast != null) && (pl.rc.dist(plast) > 0.01)) {
+	    pmoving = true;
+	} else if(pmoving) {
+	    pmoving = false;
+	    out(String.format(Locale.ROOT, "Stopped at %.2f, %.2f", pl.rc.x, pl.rc.y));
+	}
+	plast = pl.rc;
     }
 
     /* The hourglass: when it shows after the last action sent, each time it starts over, and how long it ran. */
@@ -131,6 +277,12 @@ public class ActionLog {
 	    String where = "";
 	    if((args.length > 1) && (args[1] instanceof Coord))
 		where = " at tile " + Coord2d.of((Coord)args[1]).mul(OCache.posres).floor(MCache.tilesz);
+	    /* Placing a carried or built object: the exact spot and the facing sent. */
+	    if(msg.equals("place") && (args.length > 1) && (args[0] instanceof Coord) && (args[1] instanceof Integer)) {
+		Coord2d p = Coord2d.of((Coord)args[0]).mul(OCache.posres);
+		where = String.format(Locale.ROOT, " at %.2f, %.2f facing %.0f (angle %d)", p.x, p.y,
+				      ((Integer)args[1]) * 180.0 / 32768, (Integer)args[1]);
+	    }
 	    if(msg.equals("sel") && (args.length > 1))
 		return("Selected area " + args[0] + " to " + args[1]);
 	    return("Map " + msg + btn + on + where);
@@ -158,13 +310,18 @@ public class ActionLog {
 	    FlowerMenu m = (FlowerMenu)sender;
 	    if(msg.equals("cl") && (args.length > 0) && (args[0] instanceof Integer)) {
 		int n = (Integer)args[0];
+		/* Every option the menu offered, so a recording shows what is left on an object. */
+		List<String> all = new ArrayList<>();
+		String chose = null;
 		if(m.opts != null) {
 		    for(FlowerMenu.Petal p : m.opts) {
+			all.add(p.name);
 			if(p.num == n)
-			    return("Chose \"" + p.name + "\" from the menu");
+			    chose = p.name;
 		    }
 		}
-		return("Closed the menu");
+		String offered = all.isEmpty() ? "" : (" (offered: " + String.join(", ", all) + ")");
+		return(((chose != null) ? ("Chose \"" + chose + "\" from the menu") : "Closed the menu") + offered);
 	    }
 	}
 	if(sender instanceof Button) {
@@ -234,6 +391,7 @@ public class ActionLog {
 	    }
 	}
 	last = now;
+	itemlooks(gui);
 	hourglass(gui);
 	/* Sounds played on objects since the last look (milking, pouring...). */
 	long snow = System.currentTimeMillis();
@@ -264,6 +422,7 @@ public class ActionLog {
 	Gob pl = gui.map.player();
 	if(pl == null)
 	    return;
+	stops(pl);
 	Map<Long, String> g = new HashMap<>();
 	OCache oc = gui.ui.sess.glob.oc;
 	synchronized(oc) {

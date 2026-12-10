@@ -30,10 +30,21 @@ public class Needs {
     private static final ThreadLocal<Boolean> busy = ThreadLocal.withInitial(() -> false);
 
     /* Called from BotContext.check(): drinks if stamina or energy is low. */
+    /* Steps that must not be cut by a drink (a tool swap) hold it off. */
+    private static final ThreadLocal<int[]> held = ThreadLocal.withInitial(() -> new int[1]);
+
+    public static AutoCloseable hold() {
+	held.get()[0]++;
+	return(() -> held.get()[0]--);
+    }
+
     public static void tick(BotContext ctx) {
-	if(!drinkon || busy.get())
+	if(!drinkon || busy.get() || (held.get()[0] > 0))
 	    return;
 	long now = System.currentTimeMillis();
+	/* An item just picked up may not show on the cursor yet: holding() can't see it. */
+	if(now - ctx.lasttake < 2000)
+	    return;
 	long[] st = state.computeIfAbsent(ctx, k -> new long[] {0, 0});
 	/* Look at most twice a second; after a failed try, wait a minute. */
 	if((now < st[0]) || (now < st[1]))
@@ -150,8 +161,8 @@ public class Needs {
 	return(false);
     }
 
-    /* Our drinking containers that can take milk: empty ones, and ones already holding milk. */
-    public static List<GItem> vessels(BotContext ctx) {
+    /* Our drinking containers that can take milk (or water): empty ones, and ones already holding it. */
+    public static List<GItem> vessels(BotContext ctx, boolean milk) {
 	List<GItem> ret = new ArrayList<>();
 	synchronized(ctx.ui) {
 	    for(GItem it : ctx.gui.children(GItem.class)) {
@@ -162,39 +173,38 @@ public class Needs {
 		for(String s : VESSELS)
 		    v |= nm.contains(s);
 		String l = liquid(it);
-		if(v && ((l == null) || ismilk(l)))
+		if(v && ((l == null) || (milk ? ismilk(l) : iswater(l))))
 		    ret.add(it);
 	    }
 	}
 	return(ret);
     }
 
-    /* Nearest area with the Milk source role, or null. */
-    public static Areas.Area milksource(BotContext ctx) {
+    /* Areas with the Drinking hub role, nearest first. */
+    public static List<Areas.Area> hubs(BotContext ctx) {
 	Locator.Loc here;
 	try {
 	    here = ctx.lc.here();
 	} catch(Loading l) {
 	    here = null;
 	}
-	Areas.Area best = null;
-	double bd = Double.MAX_VALUE;
+	List<Areas.Area> ret = new ArrayList<>();
+	Map<Areas.Area, Double> dist = new HashMap<>();
 	for(Areas.Area a : ctx.areas.all()) {
-	    if(!a.has("milk", null))
+	    if(!a.has(Areas.DRINKHUB, null))
 		continue;
-	    double d = (here == null) ? 0 : ctx.lc.dist(here, a.center());
-	    if((best == null) || (d < bd)) {
-		best = a;
-		bd = d;
-	    }
+	    ret.add(a);
+	    dist.put(a, (here == null) ? 0 : ctx.lc.dist(here, a.center()));
 	}
-	return(best);
+	ret.sort(Comparator.comparingDouble(dist::get));
+	return(ret);
     }
 
     /*
-     * Refills empty or part-milk vessels from a milk barrel at the nearest Milk
-     * source, puts each back where it was and walks back. False if nothing
-     * was filled.
+     * Refills drinking vessels at the Drinking hubs, nearest first, moving on
+     * when one runs out. Milk first; water from the hubs' water barrels only
+     * when no hub had milk and water is allowed. Walks back after. False if
+     * nothing was filled.
      */
     public static boolean refill(BotContext ctx) {
     	try(Timing.Span t = Timing.begin("refilling drinks")) {
@@ -203,11 +213,14 @@ public class Needs {
     }
 
     private static boolean refill0(BotContext ctx) {
-	Areas.Area src = milksource(ctx);
-	if(src == null)
+	List<Areas.Area> hubs = hubs(ctx);
+	if(hubs.isEmpty()) {
+	    Notify.alert("drinkhub", "Out of milk, and no area has the Drinking hub role to refill at");
+	    ctx.log("Out of milk, and no area has the Drinking hub role to refill at");
 	    return(false);
-	if(vessels(ctx).isEmpty()) {
-	    ctx.log("Out of milk, but no waterskin, jug or bucket to fill at %s", src.name);
+	}
+	if(vessels(ctx, true).isEmpty() && (!water || vessels(ctx, false).isEmpty())) {
+	    ctx.log("Out of milk, but no waterskin, jug or bucket to fill at %s", hubs.get(0).name);
 	    return(false);
 	}
 	Locator.Loc back;
@@ -216,55 +229,94 @@ public class Needs {
 	} catch(Loading l) {
 	    back = null;
 	}
-	ctx.log("Out of milk: getting more from %s", src.name);
-	int filled = 0;
-	try {
-	    /* Every barrel and cistern of milk there, read (also recorded for !milk and the setpoint). */
-	    List<Milk.Src> srcs = Milk.read(ctx);
-	    List<Gob> full = new ArrayList<>();
-	    if(srcs != null) {
-		for(Milk.Src s : srcs)
-		    if(s.l > 0.5) full.add(s.g);
+	int milk = 0, wat = 0;
+	List<GItem> todo = vessels(ctx, true);
+	for(Areas.Area hub : hubs) {
+	    if(todo.isEmpty())
+		break;
+	    ctx.log("Out of milk: getting more from %s", hub.name);
+	    int n = todo.size();
+	    todo = fillat(ctx, hub, todo, true);
+	    milk += n - todo.size();
+	}
+	if((milk == 0) && water) {
+	    todo = vessels(ctx, false);
+	    for(Areas.Area hub : hubs) {
+		if(todo.isEmpty())
+		    break;
+		int n = todo.size();
+		todo = fillat(ctx, hub, todo, false);
+		wat += n - todo.size();
 	    }
-	    for(GItem v : vessels(ctx)) {
+	}
+	if(milk > 0)
+	    ctx.log("Filled %d container(s) with milk", milk);
+	else if(wat > 0)
+	    ctx.log("No milk in the Drinking hubs: filled %d container(s) with water", wat);
+	else
+	    ctx.log("No milk%s in the Drinking hubs", water ? " or water" : "");
+	if((milk == 0) && (wat == 0))
+	    Notify.alert("drinkhub", "The Drinking hubs have no milk%s left to refill with", water ? " or water" : "");
+	if(back != null) {
+	    ctx.note("Going back to where the bot was");
+	    ctx.nav.go(back, 2 * MCache.tilesz.x);
+	}
+	return((milk + wat) > 0);
+    }
+
+    /*
+     * Fills the vessels in todo at hub: milk from its barrels and cisterns
+     * (read first), or water from its water barrels. Returns those not filled.
+     */
+    private static List<GItem> fillat(BotContext ctx, Areas.Area hub, List<GItem> todo, boolean milk) {
+	List<GItem> left = new ArrayList<>(todo);
+	try {
+	    List<Gob> full = new ArrayList<>();
+	    if(milk) {
+		/* Every barrel and cistern of milk there, read (also recorded for !milk and the setpoint). */
+		for(Milk.Src s : Milk.read(ctx, hub))
+		    if(s.l > 0.5) full.add(s.g);
+		if(full.isEmpty())
+		    ctx.log("No barrel or cistern with milk in %s", hub.name);
+	    } else {
+		for(Gob b : Barrels.inarea(ctx, ctx.arrive(hub)))
+		    if(Barrels.watery(b)) full.add(b);
+		if(full.isEmpty())
+		    ctx.log("No barrel of water in %s", hub.name);
+	    }
+	    for(GItem v : todo) {
 		ctx.check();
 		Gob b = ctx.nearest(full);
 		if(b == null)
 		    break;
 		if(!ctx.approach(b, 1.5 * MCache.tilesz.x)) {
-		    ctx.log("Can't get to the milk at %s", b.rc);
+		    ctx.log("Can't get to the %s at %s", milk ? "milk" : "water", b.rc);
 		    full.remove(b);
 		    continue;
 		}
-		if(fill(ctx, v, b)) {
-		    filled++;
-		} else {
+		boolean ok = fill(ctx, v, b, milk);
+		if(!ok) {
 		    full.remove(b);	/* Ran dry, or won't fill from it: the next one. */
-		    if(!full.isEmpty() && fill(ctx, v, ctx.nearest(full)))
-			filled++;
+		    Gob nb = ctx.nearest(full);
+		    if((nb != null) && ctx.approach(nb, 1.5 * MCache.tilesz.x))
+			ok = fill(ctx, v, nb, milk);
 		}
+		if(ok)
+		    left.remove(v);
 	    }
-	    if((srcs != null) && srcs.isEmpty())
-		ctx.log("No barrel or cistern with milk in %s", src.name);
-	    else
-		ctx.log("Filled %d container(s) with milk", filled);
 	    /* What is left, for the order setpoint. */
-	    if(filled > 0)
-		Milk.read(ctx);
+	    if(milk && (left.size() < todo.size()))
+		Milk.read(ctx, hub);
 	} catch(RuntimeException e) {
 	    if(e instanceof BotContext.Stopped)
 		throw(e);
-	    ctx.log("Couldn't get milk from %s: %s", src.name, e.getMessage());
+	    ctx.log("Couldn't get %s from %s: %s", milk ? "milk" : "water", hub.name, e.getMessage());
 	}
-	if(back != null) {
-	    ctx.note("Going back to where the bot was");
-	    ctx.nav.go(back, 2 * MCache.tilesz.x);
-	}
-	return(filled > 0);
+	return(left);
     }
 
     /* Fills container v from barrel or cistern b (player next to it) and puts it back where it was. */
-    private static boolean fill(BotContext ctx, GItem v, Gob b) {
+    private static boolean fill(BotContext ctx, GItem v, Gob b, boolean milk) {
 	Widget home = v.parent;
 	Coord slot = null;
 	if(home instanceof Inventory) {
@@ -277,7 +329,13 @@ public class Needs {
 	if(!ctx.waitfor(ctx::holding, 3000))
 	    return(false);
 	ctx.itemactgob(b, 0);
-	boolean ok = ctx.waitfor(() -> {WItem h = ctx.gui.vhand; return((h != null) && ismilk(liquid(h.item)));}, 4000);
+	boolean ok = ctx.waitfor(() -> {
+		WItem h = ctx.gui.vhand;
+		if(h == null)
+		    return(false);
+		String l = liquid(h.item);
+		return(milk ? ismilk(l) : iswater(l));
+	    }, 4000);
 	/* Back where it came from: its inventory slot (main or belt), or the equipment (hands). */
 	synchronized(ctx.ui) {
 	    if((home instanceof Inventory) && (slot != null))
@@ -331,12 +389,12 @@ public class Needs {
 	BooleanSupplier done = () -> (!forstam || stamok(ctx)) && (!foren || enok(ctx));
 	double s0 = ctx.stamina(), e0 = ctx.energy();
 	String start = levels(ctx);
-	/* No milk on us: fetch more from a Milk source first, if there is one. */
+	/* No milk on us: fetch more from a Drinking hub first (with none, an alert). */
 	boolean anymilk = false;
 	for(GItem it : drinks(ctx))
 	    anymilk |= ismilk(liquid(it));
 	boolean refilled = false;
-	if(!anymilk && (milksource(ctx) != null)) {
+	if(!anymilk) {
 	    refill(ctx);
 	    refilled = true;
 	}
@@ -365,7 +423,7 @@ public class Needs {
 	    }
 	    if(it == null) {
 		/* All milk gone and still below the levels: one more refill. */
-		if(!refilled && (milksource(ctx) != null)) {
+		if(!refilled) {
 		    refilled = true;
 		    if(refill(ctx))
 			continue;

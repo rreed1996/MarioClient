@@ -69,6 +69,50 @@ public class Packing {
 	return(null);
     }
 
+    /*
+     * The same, filled from the side farthest from open (the unit direction the character comes
+     * from, one of the four), row by row as log stacks are, so a new object never stands between
+     * the character and the open side's free room. A null open is the plain order above.
+     */
+    public static Coord2d find(Box area, Box fp, List<Box> taken, Predicate<Coord> blocked, Coord2d open) {
+	if(open == null)
+	    return(find(area, fp, taken, blocked));
+	boolean ns = Math.abs(open.y) >= Math.abs(open.x);
+	double cy0 = area.y1 - fp.y1, cy1 = area.y2 - fp.y2;
+	double cx0 = area.x1 - fp.x1, cx1 = area.x2 - fp.x2;
+	/* Rows along the open axis, the far one first; along each row, low to high. */
+	double r0 = ns ? cy0 : cx0, r1 = ns ? cy1 : cx1, c0 = ns ? cx0 : cy0, c1 = ns ? cx1 : cy1;
+	boolean up = ns ? (open.y > 0) : (open.x > 0);
+	/* Along a row: left to right as seen from outside the open side looking in (OpenSide.right). */
+	boolean fwd = ns ? (open.y > 0) : (open.x < 0);
+	int nrows = (int)Math.floor((r1 - r0) / STEP + 1e-9) + 1;
+	int ncols = (int)Math.floor((c1 - c0) / STEP + 1e-9) + 1;
+	for(int ri = 0; ri < nrows; ri++) {
+	    double r = up ? (r0 + ri * STEP) : (r1 - ri * STEP);
+	    for(int ci = 0; ci < ncols; ci++) {
+		double c = fwd ? (c0 + ci * STEP) : (c1 - ci * STEP);
+		double cx = ns ? c : r, cy = ns ? r : c;
+		Box at = new Box(cx + fp.x1, cy + fp.y1, cx + fp.x2, cy + fp.y2);
+		boolean ok = true;
+		for(Box t : taken) {
+		    if(at.overlaps(t, GAP)) {
+			ok = false;
+			/* Skip past this obstacle along the row. */
+			double past = fwd ? ((ns ? (t.x2 + GAP - fp.x1) : (t.y2 + GAP - fp.y1)) - c0)
+			                  : (c1 - (ns ? (t.x1 - GAP - fp.x2) : (t.y1 - GAP - fp.y2)));
+			ci = Math.max(ci, (int)Math.ceil(past / STEP - 1e-9) - 1);
+			break;
+		    }
+		}
+		if(ok && (blocked != null) && covers(at, blocked))
+		    ok = false;
+		if(ok)
+		    return(Coord2d.of(cx, cy));
+	    }
+	}
+	return(null);
+    }
+
     /* Does box b cover any blocked tile? */
     private static boolean covers(Box b, Predicate<Coord> blocked) {
 	int tx1 = (int)Math.floor(b.x1 / MCache.tilesz.x), tx2 = (int)Math.floor((b.x2 - 1e-6) / MCache.tilesz.x);

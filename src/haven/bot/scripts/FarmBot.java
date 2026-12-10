@@ -23,6 +23,20 @@ public class FarmBot extends Bot {
     }
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	field(ctx, args, BOTH, new Result());
+    }
+
+    /* Parts of a field's run: farmall harvests every field before it replants any. */
+    public static final int HARVEST = 1, REPLANT = 2, BOTH = HARVEST | REPLANT;
+
+    /* What a field's harvest gave, kept for its replant part's summary line. */
+    public static class Result {
+	int harvested;
+	Map<String, double[]> hq = new TreeMap<>();
+    }
+
+    static void field(BotContext ctx, Map<String, String> args, int phase, Result res) throws Exception {
+	boolean doharvest = (phase & HARVEST) != 0, doreplant = (phase & REPLANT) != 0;
 	dropped.clear();
 	String an = arg(args, "area", "");
 	Areas.Area area = ctx.areas.byname(an);
@@ -80,6 +94,8 @@ public class FarmBot extends Bot {
 
 	/* 2-5: harvest, storing in trips. */
 	Area tiles = ctx.arrive(area);
+	/* The plowed tiles set what the linked seed area keeps. */
+	FieldLinks.count(ctx, area, tiles);
 	Set<String> got = new LinkedHashSet<>();
 	for(String it : items.values()) {
 	    if(it != null)
@@ -97,8 +113,8 @@ public class FarmBot extends Bot {
 	 * whole=yes: no harvest while any plant is unripe, unless a harvest was
 	 * left unfinished.
 	 */
-	boolean harvestok = true;
-	if(!arg(args, "whole", "yes").toLowerCase().startsWith("n")) {
+	boolean harvestok = doharvest;
+	if(doharvest && !arg(args, "whole", "yes").toLowerCase().startsWith("n")) {
 	    final Area wt = tiles;
 	    List<Gob> plants = ctx.gobs(BotContext.inarea(wt).and(g -> fc.gob().equals(BotContext.resname(g))));
 	    int ripen = 0;
@@ -112,7 +128,7 @@ public class FarmBot extends Bot {
 		} else {
 		    ctx.log("Farm: %d of %d plants ripe in %s; waiting until all are ripe (Only harvest when the whole field is ripe)", ripen, plants.size(), area.name);
 		    harvestok = false;
-		    recheck(ctx, args, area, ripen, plants.size());
+		    recheck(ctx, args, area, area.name, ripen, plants.size(), "farm");
 		}
 	    }
 	}
@@ -130,7 +146,16 @@ public class FarmBot extends Bot {
 	    if(full(ctx, got)) {
 		ctx.note("Inventory nearly full: storing the harvest");
 		tally(ctx, got, hq);
-		store(ctx, got, reserve(ctx, area, items.get(multi || seedmain), multi ? crop.pertile(true) : crop.pertile));
+		Set<String> rp = replants(items, multi, seedmain, rmode);
+		storeharvest(ctx, got, rp);
+		if(full(ctx, got)) {
+		    /* Storage is full: the lowest there are, carried or stored, leave to make room. */
+		    int made = 0;
+		    for(String r : rp)
+			made += Surplus.makeroom(ctx, r);
+		    if(made > 0)
+			storeharvest(ctx, got, rp);
+		}
 		tiles = ctx.arrive(area);
 		if(full(ctx, got)) {
 		    ctx.log("Farm: the inventory is still full after storing (no room in storage?); stopping the harvest");
@@ -189,8 +214,11 @@ public class FarmBot extends Bot {
 	    if(ctx.gobs(g -> g.id == gid).isEmpty())
 		harvested++;
 	}
-	if(harvested == 0) {
-	    ctx.log("Farm: nothing to harvest in %s; going straight to planting", area.name);
+	if(!doharvest) {
+	    harvested = res.harvested;
+	    hq = res.hq;
+	} else if(harvested == 0) {
+	    ctx.log("Farm: nothing to harvest in %s%s", area.name, doreplant ? "; going straight to planting" : "");
 	    /* None of this crop's plants at all, but other plants: say which, in
 	     * case the crop's plant name is wrong (e.g. one not yet confirmed). */
 	    Area ft = ctx.arrive(area);
@@ -213,10 +241,10 @@ public class FarmBot extends Bot {
 	 * Replant, in trips. Never harvested before: the item comes from the
 	 * areas' Put/Take lists by the crop's name.
 	 */
-	/* Lettuce, watermelon, pumpkin: the seeds come from what lies
-	 * on the ground, opened in the inventory, so pick that up first. */
-	if(crop.collectfirst && (crop.ground != null)) {
-	    collect(ctx, area, crop, true);
+	/* Lettuce, watermelon, pumpkin: the seeds come from what lies on the ground, opened in the
+	 * inventory, so it is all picked up, opened and stored in trips before replanting. */
+	if(doharvest && crop.collectfirst && (crop.ground != null)) {
+	    opentrips(ctx, area, crop, keepextras);
 	    String s = Crops.item(crop, true);
 	    if(s != null)
 		items.put(true, s);
@@ -253,7 +281,14 @@ public class FarmBot extends Bot {
 	 * it (excess quality seeds first, then fetch mode=best). */
 	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0)) {
 	    ctx.note("Storing the harvested %s, to replant with the best in storage", String.join(", ", keep));
-	    store(ctx, keep, reserve(ctx, area, items.get(multi || seedmain), multi ? crop.pertile(true) : crop.pertile));
+	    store(ctx, keep, KEEPALL);
+	}
+	res.harvested = harvested;
+	res.hq = hq;
+	/* Harvest only (farmall): the field's ground items and extras are stored now, before the next field. */
+	if(!doreplant) {
+	    collectground(ctx, area, crop, keepextras);
+	    return;
 	}
 	int planted = 0;
 	failed.clear();
@@ -321,6 +356,9 @@ public class FarmBot extends Bot {
 	    ctx.note("Replanting up to %d of %d tiles with %s (trip %d)", Math.min(Inv.units(ctx, it) / use.per, free), free, Inv.shortname(use.item), trip);
 	    /* Planting passes: each plants the field from one stack (a seed stack
 	     * of 50 does 10 tiles), so go again while it lasts and tiles remain. */
+	    /* The game's planting walk goes in straight lines, so it starts from inside the field. */
+	    intofield(ctx, tiles);
+	    boolean retried = false;
 	    for(int pass = 0; pass < 30; pass++) {
 		ctx.check();
 		int f0 = freetiles(ctx, tiles);
@@ -329,8 +367,14 @@ public class FarmBot extends Bot {
 		gather(ctx, use.item, use.per);
 		if(!plantpass(ctx, tiles, use.item, pass == 0))
 		    break;
-		if(freetiles(ctx, tiles) >= f0)
-		    break;	/* No progress: blocked tiles, done below one by one. */
+		if(freetiles(ctx, tiles) >= f0) {
+		    /* Nothing planted: once more from the nearest free tile, then blocked tiles one by one below. */
+		    if(retried)
+			break;
+		    retried = true;
+		    ctx.log("Farm: the planting walk planted nothing; trying again from inside the field");
+		    intofield(ctx, tiles);
+		}
 	    }
 	    /* Tiles left over while we still carry enough: the game's walk got
 	     * stuck (e.g. on an object); plant those one at a time. */
@@ -353,12 +397,32 @@ public class FarmBot extends Bot {
 	for(String nm : keep)
 	    backtoexcess(ctx, nm);
 	if(!keep.isEmpty() && (Inv.units(ctx, keep) > 0))
-	    store(ctx, keep);
-
+	    store(ctx, keep, KEEPALL);
 	/* Seed crops drop an item on the ground (straw, fibres...): picked up
 	 * and stored last (either order works), once the
 	 * seeds kept for replanting are planted or stored: before that the
 	 * inventory was too full to pick anything up. */
+	if(doharvest)
+	    collectground(ctx, area, crop, keepextras);
+
+	/* One line in #information for every bulk run. */
+	double[] h = null;
+	for(String nm : new String[] {items.get(multi ? false : seedmain), items.get(multi ? true : !seedmain)}) {
+	    if((h == null) && (nm != null) && hq.containsKey(nm) && (hq.get(nm)[0] > 0))
+		h = hq.get(nm);
+	}
+	Notify.post("farm", post(crop.title, area.name, h, harvested, pq, planted));
+	/* Harvest and replant quality totals for the report. */
+	boolean hh = (h != null) && (h[0] > 0), ph = (pq != null) && (pq[0] > 0);
+	History.add(History.BULK, crop.title, area.name,
+		    hh ? History.num(h[1] / h[0]) : "", hh ? History.num(h[2]) : "", hh ? History.num(h[3]) : "", Integer.toString(harvested),
+		    ph ? History.num(pq[1] / pq[0]) : "", ph ? History.num(pq[2]) : "", ph ? History.num(pq[3]) : "", Integer.toString(planted));
+	/* The whole job is done: no half-done harvest left here. */
+	unfinished(area, false);
+    }
+
+    /* Ground items (straw, fibres) and the extras dropped during the run: picked up and stored, or left. */
+    private static void collectground(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepextras) throws Exception {
 	if((crop.ground != null) && !crop.collectfirst) {
 	    if(keepextras)
 		collect(ctx, area, crop);
@@ -367,21 +431,6 @@ public class FarmBot extends Bot {
 	}
 	if(keepextras)
 	    pickextras(ctx, area, crop);
-
-	/* One line in #information for every bulk run. */
-	double[] h = null;
-	for(String nm : new String[] {items.get(multi ? false : seedmain), items.get(multi ? true : !seedmain)}) {
-	    if((h == null) && (nm != null) && hq.containsKey(nm) && (hq.get(nm)[0] > 0))
-		h = hq.get(nm);
-	}
-	Notify.info("%s", summary(crop.title, h, harvested, pq, planted));
-	/* Harvest and replant quality totals for the report. */
-	boolean hh = (h != null) && (h[0] > 0), ph = (pq != null) && (pq[0] > 0);
-	History.add(History.BULK, crop.title, area.name,
-		    hh ? History.num(h[1] / h[0]) : "", hh ? History.num(h[2]) : "", hh ? History.num(h[3]) : "", Integer.toString(harvested),
-		    ph ? History.num(pq[1] / pq[0]) : "", ph ? History.num(pq[2]) : "", ph ? History.num(pq[3]) : "", Integer.toString(planted));
-	/* The whole job is done: no half-done harvest left here. */
-	unfinished(area, false);
     }
 
     /* Is a plant at this stage to be harvested? Multi-stage: per the setting (seeds, produce or any). */
@@ -393,7 +442,7 @@ public class FarmBot extends Bot {
     public static final String RECHECKREQ = "recheck.req";
     static final long RECHECKMAX = 24L * 60 * 60 * 1000;
 
-    private static void recheck(BotContext ctx, Map<String, String> args, Areas.Area area, int ripen, int total) {
+    static void recheck(BotContext ctx, Map<String, String> args, Areas.Area area, String label, int ripen, int total, String bot) {
 	int pct = (int)Math.floor(100.0 * ripen / Math.max(1, total));
 	int mins;
 	try {
@@ -407,18 +456,18 @@ public class FarmBot extends Bot {
 	} catch(NumberFormatException e) {
 	    since = now;
 	}
-	String head = String.format("%s: %d%% ripe (%d of %d)", area.name, pct, ripen, total);
+	String head = String.format("🌱 **%s: %d%% ripe** (%d/%d)", label, pct, ripen, total);
 	if(mins == 0) {
-	    Notify.info("%s; not harvested (whole field not ripe)", head);
+	    Notify.post("ripe", head, "Not harvested: the whole field isn't ripe");
 	    return;
 	}
 	if(now - since > RECHECKMAX) {
-	    Notify.info("%s; still not all ripe after 24 h of re-checks, so no more re-checks", head);
-	    Notify.alert("recheck" + area.id, "%s has been partly ripe for over 24 hours (%d%%): check the field (a dead row? the right crop?)", area.name, pct);
+	    Notify.post("ripe", head, "Still not all ripe after 24 h of re-checks, so no more re-checks");
+	    Notify.alert("recheck" + area.id, "%s has been partly ripe for over 24 hours (%d%%): check the field (a dead row? the right crop?)", label, pct);
 	    return;
 	}
 	if(Notify.RUN.isEmpty()) {
-	    Notify.info("%s; not harvested (started by hand, so no re-check is scheduled)", head);
+	    Notify.post("ripe", head, "Not harvested (started by hand, so no re-check is scheduled)");
 	    return;
 	}
 	/* The same step again, its settings kept, carrying when this began. */
@@ -428,16 +477,16 @@ public class FarmBot extends Bot {
 		vals.put(e.getKey(), e.getValue());
 	}
 	vals.put("since", Long.toString(since));
-	String job = BotParams.job("farm", vals);
+	String job = BotParams.job(bot, vals);
 	String when = new java.text.SimpleDateFormat("HH:mm").format(new Date(now + mins * 60000L));
 	try {
 	    java.nio.file.Path f = Store.dir().resolve(RECHECKREQ);
-	    String ln = String.join("\t", Notify.RUN, Integer.toString(mins), Integer.toString(area.id), area.name.replace('\t', ' '), job.replace('\t', ' ')) + "\n";
+	    String ln = String.join("\t", Notify.RUN, Integer.toString(mins), Integer.toString(area.id), label.replace('\t', ' '), job.replace('\t', ' ')) + "\n";
 	    java.nio.file.Files.write(f, ln.getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-	    Notify.info("%s; checking again at %s", head, when);
+	    Notify.post("ripe", head, "Checking again at " + when);
 	} catch(java.io.IOException e) {
 	    ctx.log("Farm: couldn't ask for a re-check (%s)", e.getMessage());
-	    Notify.info("%s; not harvested", head);
+	    Notify.post("ripe", head, "Not harvested");
 	}
     }
 
@@ -526,6 +575,21 @@ public class FarmBot extends Bot {
 	    }
 	}
 	return(false);
+    }
+
+    /* Walks to the center of the nearest free plowed tile, so a straight walk from here stays in the field. */
+    private static void intofield(BotContext ctx, Area tiles) {
+	List<Coord> free = freelist(ctx, tiles);
+	free.removeAll(failed);
+	Coord2d me = ctx.mypos();
+	if(free.isEmpty() || (me == null))
+	    return;
+	Coord t = Collections.min(free, Comparator.comparingDouble(c -> BotContext.tilecenter(c).dist(me)));
+	if(BotContext.tilecenter(t).dist(me) <= MCache.tilesz.x)
+	    return;
+	ctx.note("Stepping into the field before planting");
+	ctx.walk(BotContext.tilecenter(t), 0.5 * MCache.tilesz.x);
+	ctx.waitfor(() -> !ctx.moving(), 5000);
     }
 
     private static boolean plantpass(BotContext ctx, Area tiles, String item, boolean first) {
@@ -695,19 +759,17 @@ public class FarmBot extends Bot {
 	}
     }
 
-    /*
-     * End-of-run line: harvest and replant quality as average (lowest /
-     * highest), and tile counts.
-     */
-    static String summary(String crop, double[] h, int harvested, double[] p, int planted) {
-	return(String.format("Bulk farming completed for %s. Quality of harvest was %s. Total tiles harvested was %d. Quality of replanted field was %s. Total tiles replanted was %d.",
-			     crop, qtext(h, "nothing harvested"), harvested, qtext(p, "nothing replanted"), planted));
+    /* The #information post: title, then harvest and replant tiles with quality as average (lowest–highest). */
+    static List<String> post(String crop, String field, double[] h, int harvested, double[] p, int planted) {
+	return(Arrays.asList("🌾 **" + crop + ": " + field + " done**",
+			     postline("Harvested", h, harvested, "nothing harvested"),
+			     postline("Replanted", p, planted, "nothing replanted")));
     }
 
-    private static String qtext(double[] s, String none) {
+    private static String postline(String verb, double[] s, int tiles, String none) {
 	if((s == null) || (s[0] <= 0))
-	    return("- (" + none + ")");
-	return(String.format(Locale.ROOT, "%.1f (%.1f / %.1f)", s[1] / s[0], s[2], s[3]));
+	    return((tiles > 0) ? String.format("%s %d tiles", verb, tiles) : (none.substring(0, 1).toUpperCase() + none.substring(1)));
+	return(String.format(Locale.ROOT, "%s %d tiles · q%.1f (%s)", verb, tiles, s[1] / s[0], Notify.range(s[2], s[3])));
     }
 
     /* "; seed-flax q24.1 (q20.0-q27.5, 140)" for each tallied item. */
@@ -740,7 +802,7 @@ public class FarmBot extends Bot {
 	    backtoexcess(ctx, item);
 	    if(Inv.units(ctx, si) > 0) {
 		ctx.note("Storing the carried %s, to plant with excess quality ones first", Inv.shortname(item));
-		store(ctx, si);
+		store(ctx, si, KEEPALL);
 	    }
 	    /* What storage couldn't take stays carried, among the excess ones. */
 	    if(Inv.units(ctx, si) > 0)
@@ -819,49 +881,24 @@ public class FarmBot extends Bot {
 	return(n);
     }
 
-    /*
-     * How many units below the Dump list cut-off to keep: field tiles x per
-     * tile, less the good ones carried and everything in bulk storage.
-     */
-    static int reserve(BotContext ctx, Areas.Area field, String item, int per) {
-	if(item == null)
-	    return(0);
-	DumpList dl = DumpList.get();
-	int low = 0;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(item.equals(BotContext.itemname(w)) && dl.dumpslow(item, BotContext.q(w)))
-		low += Math.max(1, BotContext.units(w));
-	}
-	if(low == 0)
-	    return(0);
-	Area t = field.tiles(ctx.lc);
-	if(t == null)
-	    return(low);	/* Can't tell the field's size: keep them all. */
-	int plowed = 0;
-	for(Coord c : t) {
-	    if(ctx.plowed(c))
-		plowed++;
-	}
-	int need = (plowed * per) - countok(ctx, item);
-	if(need <= 0)
-	    return(0);
-	/* Every seed in storage counts, whatever its quality (the ones stored
-	 * below the cut-off on earlier trips are there to replant with too); read
-	 * now, since this run's own storing changes the barrels. */
-	int avail = 0;
-	for(Areas.Area a : BulkSource.areas(ctx, item)) {
-	    BulkSource.Reading r = BulkSource.survey(ctx, a, item);
-	    if(r == null)
+    /* The items replanted with, as items stands now (replant= for multi-stage crops). */
+    private static Set<String> replants(Map<Boolean, String> items, boolean multi, boolean seedmain, String rmode) {
+	Set<String> ret = new HashSet<>();
+	for(boolean seed : multi ? new boolean[] {true, false} : new boolean[] {seedmain}) {
+	    if(multi && !rmode.equals("any") && (rmode.equals("seeds") != seed))
 		continue;
-	    for(BulkSource.Src s : r.srcs) {
-		for(double[] st : s.stacks)
-		    avail += (int)st[1];
-	    }
+	    if(items.get(seed) != null)
+		ret.add(items.get(seed));
 	}
-	int keep = Math.max(0, need - avail);
-	if(keep > 0)
-	    ctx.log("Farm: the field takes %d %s; storage has %d and %d good ones are carried: storing up to %d below the cut-off too, to replant with",
-		    plowed * per, Inv.shortname(item), avail, countok(ctx, item), keep);
-	return(keep);
+	return(ret);
+    }
+
+    /* Stores the harvest: every copy of the replant items (the lowest go after replanting), the rest as usual. */
+    private static void storeharvest(BotContext ctx, Set<String> got, Set<String> rp) throws Exception {
+	Set<String> a = new LinkedHashSet<>(), b = new LinkedHashSet<>();
+	for(String nm : got)
+	    (rp.contains(nm) ? a : b).add(nm);
+	store(ctx, a, KEEPALL);
+	store(ctx, b);
     }
 }

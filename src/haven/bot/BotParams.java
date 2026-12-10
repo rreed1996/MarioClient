@@ -14,6 +14,7 @@ public class BotParams {
 	NUMBER,	/* a whole number */
 	TEXT,	/* free text, e.g. an item name */
 	SCENARIO, /* a saved scenario's name */
+	WOOD,	/* "any" or a kind of tree seen in the game (Trees.kindnames) */
     }
 
     public static class P {
@@ -54,6 +55,9 @@ public class BotParams {
     private static P number(String name, String label, String def, boolean req, String desc) {
 	return(new P(name, Kind.NUMBER, label, def, req, null, desc));
     }
+    private static P wood(String name, String label, String def, String desc) {
+	return(new P(name, Kind.WOOD, label, def, false, null, desc));
+    }
     private static P text(String name, String label, String def, boolean req, String desc) {
 	return(new P(name, Kind.TEXT, label, def, req, null, desc));
     }
@@ -91,6 +95,11 @@ public class BotParams {
 	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves: pick them up and store them in their areas, or leave them on the ground to decay", "store", "leave"),
 	    yesno("whole", "Only harvest when the whole field is ripe", "yes", "No harvest while any of the crop's plants in the field isn't ripe yet (a harvest a run left half done is finished anyway); empty tiles are still replanted"),
 	    number("recheck", "Check again after (minutes)", "60", false, "A partly ripe field: its percentage goes to #information and, in a scheduled run, a one-time re-check of just this step is scheduled this many minutes later (0: only post); gives up after 24 hours"));
+	bot("farmall", "Farm all fields", "Every field that names the seed area under Seeds from (one crop): each field harvested and its harvest stored in turn, then each field replanted in full with the best seeds there are.",
+	    area("seeds", "Seed area", Areas.BULKSEED, true, "The Normal bulk seeds/produce (or Bulk seed sorting) area the fields name under Seeds from"),
+	    choice("ripe", "Harvest when", "all", "all: only when every field is fully ripe; field: only the fields that are fully ripe; any: every ripe plant in every field", "all", "field", "any"),
+	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves, slices: store them in their areas, or leave them on the ground to decay", "store", "leave"),
+	    number("recheck", "Check again after (minutes)", "60", false, "Harvest when \"all\" and a field isn't fully ripe: the percentages go to #information and, in a scheduled run, a one-time re-check is scheduled this many minutes later (0: only post); gives up after 24 hours"));
 	bot("farmq", "Farm for quality", "Any field crop: harvests the ripe tiles of the quality field, stores everything that can be replanted in the quality containers (seed piles apart), then plants one empty tile with the best there is: the best seed pile, or the best single onion, garlic, beetroot, carrot... (inside stacks too). Schedule it every 2-4 hours.",
 	    area("field", "Quality field", null, true, "The quality field: 1x1 plowed tiles between paved ones"),
 	    area("seeds", "Quality seeds", Areas.QSEEDS, false, "The area with the container(s) the quality seeds are kept in (never barrels). Empty: the area with the Quality seeds role that lists this crop's seeds"),
@@ -99,25 +108,36 @@ public class BotParams {
 		  "carrot", "turnip", "leek"),
 	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves, crying onions, slices: store them in their areas, or leave them on the ground to decay", "store", "leave"),
 	    number("stage", "Harvest at stage", "", false, "Carrots, turnips, leeks: also harvest plants at exactly this growth stage (the number in the crop circle); fully grown plants are always harvested, plants in between wait. Empty: fully grown only"));
-	bot("manage", "Manage inventory", "Above keep amounts into Storage areas (then swill, the Dumping zone for Dump-list items, else Overflow); Storage areas over their limits or most piles trimmed, lowest quality first (barrels: the lowest emptied); quality seed chests merged, down to half full and packed. Replaces Surplus to swill.",
-	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
+	bot("manage", "Manage inventory", "Above keep amounts into Storage areas (then swill, the Dumping zone for Dump-list items, else Overflow); Storage areas over their limits or most piles trimmed, lowest quality first (barrels: the lowest emptied); quality seed chests merged, down to half full (or their Fill %) and packed. Replaces Surplus to swill.",
+	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
 	bot("tidy", "Tidy storage", "Takes what doesn't belong in a Storage area's containers to where it belongs (its area, swill, Overflow, else the Dumping zone); wrong barrels and stockpiles are reported.",
 	    area("area", "Storage area", Areas.STORAGE, false, "The Storage area to tidy. Empty: the nearest one"),
 	    yesno("dry", "Only show the plan", "no", "Open the containers and say what would move where, without moving anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
-	    text("wood", "Wood", "any", false, "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
+	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
+	bot("blocks", "Chop blocks", "Chops wooden blocks from the logs in a Logs area with the axe and stores them where blocks go.",
+	    number("count", "Blocks to chop", "", true, "How many new blocks to chop and store this run"),
+	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, maple...): only those logs are chopped"),
+	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
+	bot("trees", "Tree farm", "Tree farming in the Tree farm areas: gathers from fully grown trees and fells them, removes stumps, stores blocks, stacks logs; plants sprouted pots on the empty spots; fills new pots, puts them in the herbalist tables and sets a planting run for when they sprout.",
+	    area("area", "Tree farm area", Trees.FARM, false, "The Tree farm area. Empty: every area with the Tree farm role"),
+	    choice("do", "Job", "all", "all: harvest, plant, then prepare new pots; or one of them. plan: only report what stands on the grid", "all", "harvest", "plant", "prepare", "plan"));
+	bot("footprint", "Map a footprint", "Measures the footprint of an object that shows no box: Shift+left-click it in a Hitbox measuring area and the character walks into it from every side. An object with a box (a chest) measures the character instead, which is needed once first.");
+	bot("clear", "Clear an area", "Empties a Clearing area of boulders, bushes, logs, trees and stumps, then deletes the area.",
+	    area("area", "Clearing area", Trees.CLEARING, false, "The area to clear. Empty: the nearest area with the Clearing role"),
+	    yesno("drop", "Drop at once", "no", "Everything gathered, chipped or chopped is dropped where it comes in, never stored; what falls is left lying, and every log is sawn into boards on the spot"));
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),
 	    text("stone", "Stone", "any", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug"),
 	    area("area", "Stone digging area", "stonedig", false, "The area to dig in. Empty: the nearest area with the Stone digging role"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
-	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full"),
+	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
-	bot("feed", "Feed swill", "Fills the feeding troughs in Swill consumer areas from the cisterns, then compost bins above the threshold.",
+	bot("feed", "Feed swill", "Fills the feeding troughs in Swill consumer areas from the Swill area each names, then compost bins above the threshold.",
 	    number("threshold", "Compost only above (litres)", "1000", false, "Compost bins are filled only while all cisterns together hold more than this"),
 	    yesno("water", "Water the chicken coops", "yes", "Fill coops short of water from the well in the Water source area, carrying its barrel"));
 	bot("herd", "Look after a herd", "Adds new animals to the roster, milks, shears, culls by the herd ranking and butchers, in the pen.",

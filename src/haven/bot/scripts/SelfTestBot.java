@@ -69,6 +69,19 @@ public class SelfTestBot extends Bot {
 	test("Herd unique names", this::herdnames);
 	test("Stockpile path strip and count word", this::pilereach);
 	test("Fixed objects for the new approach", this::fixedkinds);
+	test("Tile addresses for the quality records", this::tileaddr);
+	test("Footprint fitted from stop distances", this::footprintfit);
+	test("Tree farm grid", this::treegrid);
+	test("Log stacking spots", this::logstack);
+	test("Compost worm setting", this::wormsetting);
+	test("Clearing side and fallen logs", this::clearside);
+	test("Boards wood from the menu", this::boardwood);
+	test("Blocks: names and group", this::blocknames);
+	test("Open side and logs across", this::openside);
+	test("Arrival waypoint kept with the area", this::arrival);
+	test("Best in chests plan", this::keepbest);
+	test("Field link and fill settings", this::fieldlinks);
+	test("Farm all fields: ripeness choices", this::farmall);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -91,7 +104,7 @@ public class SelfTestBot extends Bot {
 	    ctx.log("Could not write selftest.txt: %s", e.getMessage());
 	}
 	ctx.log("%s", sum);
-	Notify.info("%s", sum);
+	Notify.post("tests", Notify.titled("🧪", sum));
 	if(fail > 0)
 	    throw(new IllegalStateException(fail + " check(s) failed: " + String.join("; ", failed)));
     }
@@ -739,6 +752,230 @@ public class SelfTestBot extends Bot {
     }
 
     /* Containers count as fixed objects for Reach; the character and crops don't. */
+    /* The tile underfoot and one beside it: address and back again, and the season's name. */
+    private String tileaddr() {
+	Coord2d me = ctx.mypos();
+	if(me == null)
+	    throw(new Skip("no player position"));
+	StringBuilder b = new StringBuilder();
+	for(Coord tc : new Coord[] {BotContext.tileof(me), BotContext.tileof(me).add(3, -2)}) {
+	    String[] ad = TileLog.address(ctx, tc);
+	    Coord back = TileLog.tileat(ctx, ad[0], ad[1]);
+	    if(!tc.equals(back))
+		throw(new Fail("tile " + tc + " -> grid " + ad[0] + " tile " + ad[1] + " -> " + back));
+	    b.append(tc).append(" = grid ").append(ad[0]).append(" tile ").append(ad[1]).append("; ");
+	}
+	String s = TileLog.season(ctx);
+	if(s.isEmpty() || s.matches("\\d+"))
+	    throw(new Fail("season not named: \"" + s + "\""));
+	return(b + "season " + s);
+    }
+
+    /* A 5x3 tile Logs area and a 18.8 x 3.8 log: every spot clear of the ones before it, filled from the far side. */
+    private String logstack() {
+	double[] log = {-9.4, -1.9, 9.4, 1.9};
+	Coord2d ul = Coord2d.z, br = Coord2d.of(55, 33);
+	List<LogStack.Slot> s = LogStack.slots(log, ul, br, Coord2d.of(0, 1));
+	if(s.size() != 16)
+	    throw(new Fail(s.size() + " spots, wanted 16"));
+	List<Coord2d[]> laid = new ArrayList<>();
+	for(int i = 0; i < s.size(); i++) {
+	    if(LogStack.next(s, laid) != s.get(i))
+		throw(new Fail("spot " + i + " not next in order"));
+	    laid.add(s.get(i).poly);
+	}
+	if(LogStack.next(s, laid) != null)
+	    throw(new Fail("a spot left after all were filled"));
+	if(s.get(0).c.y > s.get(s.size() - 1).c.y)
+	    throw(new Fail("filled from the open side"));
+	return("16 logs in 5x3 tiles, far side first");
+    }
+
+    /* The planting grid: edge tiles empty, gaps counted as empty tiles between trees. */
+    private String treegrid() {
+	int[][] cases = {{10, 10, 2, 2, 9}, {10, 10, 3, 3, 4}, {20, 30, 1, 7, 36}, {1, 10, 1, 1, 4}, {10, 1, 0, 1, 8}};
+	for(int[] c : cases) {
+	    haven.Area a = haven.Area.sized(Coord.of(5, 5), Coord.of(c[0], c[1]));
+	    List<Coord> s = Trees.spots(a, c[2], c[3]);
+	    if(s.size() != c[4])
+		throw(new Fail(c[0] + "x" + c[1] + " gaps " + c[2] + "," + c[3] + ": " + s.size() + " spots, wanted " + c[4]));
+	    for(Coord t : s) {
+		boolean xedge = (c[0] > 1) && ((t.x == a.ul.x) || (t.x == a.br.x - 1));
+		boolean yedge = (c[1] > 1) && ((t.y == a.ul.y) || (t.y == a.br.y - 1));
+		if(xedge || yedge)
+		    throw(new Fail("a spot on the edge of a " + c[0] + "x" + c[1] + " area"));
+	    }
+	}
+	if(!Trees.iskind("gfx/terobjs/trees/planetreelog", "Plane") || Trees.iskind("gfx/terobjs/trees/poplarlog", "plane") || !Trees.iskind("gfx/terobjs/trees/juniper", ""))
+	    throw(new Fail("tree kinds not matched by name"));
+	return(cases.length + " grids and the kind names");
+    }
+
+    /* Seeds from and the plowed count sit beside the Crop role, out of the role list. Fill % on Quality seeds. */
+    private String fieldlinks() {
+	List<String> sp = FieldLinks.withsource(new ArrayList<>(Arrays.asList("crop:Barley")), 12);
+	if(!sp.contains("crop:Barley") || !sp.contains("seedsfrom:12"))
+	    throw(new Fail("link not added: " + sp));
+	if(!FieldLinks.hidden("seedsfrom:12") || !FieldLinks.hidden("plowed:360") || FieldLinks.hidden("crop:Barley"))
+	    throw(new Fail("hidden settings not told from roles"));
+	if(FieldLinks.withsource(sp, 0).contains("seedsfrom:12"))
+	    throw(new Fail("link not removed"));
+	List<String> q = FieldLinks.withqpct(new ArrayList<>(Arrays.asList("qseeds", "storage")), 60);
+	if(!q.contains("qseeds:60") || !q.contains("storage"))
+	    throw(new Fail("fill % not set: " + q));
+	if(!FieldLinks.withqpct(q, FieldLinks.QPCT).contains("qseeds"))
+	    throw(new Fail("the default fill % is written out"));
+	return("link, hidden settings and fill %");
+    }
+
+    /* farmall is registered, and each ripeness choice gives the field jobs the right whole= and no re-check. */
+    private String farmall() {
+	if(!BotManager.registry.containsKey("farmall") || (BotCatalog.byid("farmall") == null))
+	    throw(new Fail("not registered or not in the bot menu"));
+	String f = "Test field";
+	String[][] cases = {{"all", "no"}, {"field", "yes"}, {"any", "no"}};
+	for(String[] c : cases) {
+	    Map<String, String> a = FarmAllBot.fieldargs(f, c[0], true);
+	    if(!c[1].equals(a.get("whole")) || !"0".equals(a.get("recheck")) || !f.equals(a.get("area")))
+		throw(new Fail("ripe=" + c[0] + " gave " + a));
+	}
+	if(!"leave".equals(FarmAllBot.fieldargs(f, "all", false).get("extras")))
+	    throw(new Fail("extras=leave not passed on"));
+	return(cases.length + " choices");
+    }
+
+    /* Chest stacks win ties over carried ones, stacks go whole, a barrel gives only what is missing. */
+    private String keepbest() {
+	int C = KeepBest.CHEST, K = KeepBest.CARRIED, B = KeepBest.BARREL;
+	Object[][] cases = {
+	    {100, new double[][] {{516, 50, C}, {516, 50, K}, {516, 50, K}, {510, 50, K}}, new int[] {50, 50, 0, 0}},
+	    {120, new double[][] {{500, 50, C}, {520, 50, K}, {510, 1000, B}}, new int[] {0, 50, 70}},
+	    {90, new double[][] {{505, 50, K}, {505, 50, K}}, new int[] {50, 50}},
+	    {500, new double[][] {{505, 50, C}}, new int[] {50}},
+	};
+	for(Object[] c : cases) {
+	    int[] got = KeepBest.plan(Arrays.asList((double[][])c[1]), (Integer)c[0]);
+	    if(!Arrays.equals(got, (int[])c[2]))
+		throw(new Fail("keep " + c[0] + ": " + Arrays.toString(got) + ", expected " + Arrays.toString((int[])c[2])));
+	}
+	return(cases.length + " plans");
+    }
+
+    /* wood=plane from the menu takes planetree logs and boards, not other woods; "Any wood" is any. */
+    private String boardwood() {
+	String w = LogWork.woodname("plane");
+	if(!LogWork.islog("gfx/terobjs/trees/planetreelog", w))
+	    throw(new Fail("wood=plane doesn't take a planetreelog"));
+	if(LogWork.islog("gfx/terobjs/trees/pinelog", w))
+	    throw(new Fail("wood=plane takes a pinelog"));
+	if(!Trees.iskind(Sawing.boardwood("gfx/invobjs/board-planetree"), w))
+	    throw(new Fail("wood=plane doesn't take board-planetree"));
+	if(!LogWork.woodname("Any wood").isEmpty() || !LogWork.woodname("any").isEmpty())
+	    throw(new Fail("\"Any wood\" isn't read as any"));
+	return("plane takes planetree logs and boards, not pine");
+    }
+
+    /* Blocks are told from boards, their wood read after the dash, and their group reads Any block. */
+    private String blocknames() {
+	if(!LogWork.BLOCKS.is("gfx/invobjs/wblock-maple") || LogWork.BLOCKS.is("gfx/invobjs/board-maple"))
+	    throw(new Fail("wblock-maple and board-maple aren't told apart"));
+	if(LogWork.BOARDS.is("gfx/invobjs/wblock-maple"))
+	    throw(new Fail("a block counts as a board"));
+	if(!LogWork.BLOCKS.wood("gfx/invobjs/wblock-maple").equals("maple"))
+	    throw(new Fail("the wood of wblock-maple reads \"" + LogWork.BLOCKS.wood("gfx/invobjs/wblock-maple") + "\""));
+	String g = Areas.grouplabel(Areas.groupof("gfx/invobjs/wblock-maple"));
+	if(!"Any block".equals(g))
+	    throw(new Fail("the blocks group reads \"" + g + "\", not Any block"));
+	if(!PileRoom.word("gfx/invobjs/wblock-").equals("blocks"))
+	    throw(new Fail("Any block reads as \"" + PileRoom.word("gfx/invobjs/wblock-") + "\", not \"blocks\""));
+	return("wblock-maple is a maple block, Any block");
+    }
+
+    /* An area's arrival waypoint is a hidden spec; a hand-set one says so. */
+    private String arrival() {
+	List<String> t = Arrays.asList("storage", "arrive:42:hand");
+	if((Arrival.node(t) != 42) || !Arrival.hand(t) || !FieldLinks.hidden("arrive:42"))
+	    throw(new Fail("arrive:42:hand isn't read as a hidden, hand-set waypoint 42"));
+	return("arrive:42:hand read");
+    }
+
+    /* An area's open side is kept as a hidden spec, and logs lie with their long way across the way in. */
+    private String openside() {
+	List<String> sp = OpenSide.with(new ArrayList<>(Arrays.asList("storage")), "s");
+	if(!OpenSide.get(sp).equals("s") || !FieldLinks.hidden("open:s"))
+	    throw(new Fail("the open side isn't kept as a hidden open:s"));
+	if(!OpenSide.get(OpenSide.with(sp, "")).isEmpty())
+	    throw(new Fail("clearing the open side left it set"));
+	double[] log = {-15, -3, 15, 3};
+	if(LogStack.across(log, Coord2d.of(0, 1)) != 0)
+	    throw(new Fail("coming from the south, a log isn't laid east-west"));
+	if(LogStack.across(log, Coord2d.of(1, 0)) == 0)
+	    throw(new Fail("coming from the east, a log isn't laid north-south"));
+	/* The owner's sketch: a 4 x 13 area open to the south fills 1, 2, 3 along the north row from the
+	 * west, and is entered from the tile below its last column. */
+	double t = MCache.tilesz.x;
+	Packing.Box area = new Packing.Box(0, 0, 4 * t, 13 * t), fp = new Packing.Box(-t / 2 + 0.2, -t / 2 + 0.2, t / 2 - 0.2, t / 2 - 0.2);
+	Coord2d c = Packing.find(area, fp, new ArrayList<>(), null, Coord2d.of(0, 1));
+	if((c == null) || (Math.floor(c.x / t) != 0) || (Math.floor(c.y / t) != 0))
+	    throw(new Fail("open south: the first pile isn't in the north-west tile"));
+	Coord2d e = OpenSide.entry(haven.Area.sized(Coord.of(0, 0), Coord.of(4, 13)), Coord2d.of(0, 1));
+	if((Math.floor(e.x / t) != 3) || (Math.floor(e.y / t) != 13))
+	    throw(new Fail("open south: the entry tile isn't below the last column"));
+	return("open:s kept; logs across the way in; fill order and entry tile as sketched");
+    }
+
+    /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */
+    private String clearside() {
+	if((Trees.clearing(Arrays.asList("clearing")) == null) || !Trees.clearing(Arrays.asList("clearing")).from.equals("n"))
+	    throw(new Fail("a Clearing area with no side isn't felled from the north"));
+	List<String> sp = Trees.withdetail(new ArrayList<>(Arrays.asList("storage", "clearing")), Trees.CLEARING, "e");
+	Trees.Farm f = Trees.clearing(sp);
+	if((f == null) || !f.from.equals("e") || !sp.contains("storage"))
+	    throw(new Fail("clearing:e read as " + ((f == null) ? "nothing" : f.from) + ", roles " + sp));
+	haven.Area a = haven.Area.sized(Coord.of(0, 0), Coord.of(5, 3));
+	haven.Area z = Trees.fallzone(a, f);
+	if(!z.ul.equals(Coord.of(-10, 0)) || !z.sz().equals(Coord.of(10, 3)))
+	    throw(new Fail("felled from the east, the fallen logs zone is " + z.ul + " " + z.sz() + ", wanted west of it, 10x3"));
+	if(Trees.clearing(Arrays.asList("treefarm")) != null)
+	    throw(new Fail("an area without the Clearing role has a felling side"));
+	return("north by default, east set, fallen logs to the west");
+    }
+
+    /* The worm count rides on the Compost role and survives other roles beside it. */
+    private String wormsetting() {
+	List<String> sp = Trees.withdetail(new ArrayList<>(Arrays.asList("storage", "compost", "treesoil")), Trees.COMPOST, "16");
+	if(Trees.wormkeep(sp) != 16)
+	    throw(new Fail("compost:16 read as " + Trees.wormkeep(sp)));
+	if(!sp.contains("storage") || !sp.contains("treesoil"))
+	    throw(new Fail("other roles lost: " + sp));
+	if(Trees.wormkeep(Trees.withdetail(sp, Trees.COMPOST, "")) != -1)
+	    throw(new Fail("an empty worm setting isn't read as unset"));
+	if(Trees.wormkeep(Arrays.asList("treesoil")) != -1)
+	    throw(new Fail("an area without the Compost role has a worm setting"));
+	return("compost:16, unset, and no Compost role");
+    }
+
+    /* A 20 x 5 box, the stop distances a 2-wide character would see, and the box fitted back from them. */
+    private String footprintfit() {
+	double[] want = {-10, -2.5, 10, 2.5};
+	List<Coord2d[]> box = Collections.singletonList(GobBox.rect(want[0], want[1], want[2], want[3]));
+	Coord2d[] dirs = {Coord2d.of(1, 0), Coord2d.of(-1, 0), Coord2d.of(0, 1), Coord2d.of(0, -1)};
+	double r = 2.0;
+	double[][] stops = new double[4][];
+	for(int i = 0; i < 4; i++)
+	    stops[i] = new double[] {Footprints.reach(box, dirs[i], r) + r, Double.NaN, Footprints.reach(box, dirs[i], r) + r - 0.1};
+	double[] got = Footprints.fit(stops[0], stops[1], stops[2], stops[3], r);
+	if(got == null)
+	    throw(new Fail("no rectangle fitted"));
+	for(int i = 0; i < 4; i++) {
+	    if(Math.abs(got[i] - want[i]) > 0.01)
+		throw(new Fail("fitted " + Arrays.toString(got) + ", wanted " + Arrays.toString(want)));
+	}
+	if(Footprints.fit(stops[0], new double[] {Double.NaN}, stops[2], stops[3], r) != null)
+	    throw(new Fail("a side never hit still gave a rectangle"));
+	return("20 x 5 box fitted back from its stop distances");
+    }
+
     private String fixedkinds() {
 	Gob c = ctx.nearest(ctx.gobs(BotContext.named(Storing.DEFCONTAINERS)));
 	if(c == null)

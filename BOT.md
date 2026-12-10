@@ -65,7 +65,7 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
 
 ## Setting up a base
 
-1. Turn on "Record routes" in the bot menu and walk your usual paths, including through doors, stairs and mine holes. Waypoints are dropped every few tiles and crossing paths are joined.
+1. Open Waypoints... in the bot menu, tick "Record a route" and walk your usual paths, including through doors, stairs and mine holes. A new waypoint is dropped every 5 tiles, linked to the one before. Separate routes don't join by themselves: link them by hand (see "Waypoints by hand" below).
 2. Save places: type a name, press "Save place".
 3. Draw areas: Areas..., new-area button, drag a rectangle on the map. For each area set:
    - **Roles**: Crop (with the crop name), Storage, Overflow, Dumping zone, Swill, Water source and so on.
@@ -91,11 +91,14 @@ Add `continue` to a step to go on if it fails.
 | `store` | `storage=AREA items=a,b keep=x,y containers=chest,crate` |
 | `sortq` | `item=NAME keep=N storage=AREA` |
 | `farm` | `area=NAME crop=NAME stage=N replant=seeds/produce/any extras=store/leave whole=yes/no recheck=60` |
+| `farmall` | `seeds=AREA ripe=all/field/any extras=store/leave recheck=60` |
 | `farmq` | `field=AREA seeds=AREA crop=NAME extras=store/leave stage=N` |
 | `manage` | `quality=AREA,AREA dry=yes` |
 | `tidy` | `area=NAME dry=yes` |
 | `boards` | `count=N wood=any/NAME logs=AREA` |
 | `stone` | `count=N stone=any/NAME area=AREA` |
+| `clear` | `area=AREA drop=no/yes` |
+| `trees` | `area=NAME do=all/harvest/plant/prepare/plan` |
 | `feed` | `threshold=LITRES water=yes/no` |
 | `calibrate` | `reset=yes/no quick=yes/no cycle=yes/no` |
 | `gamecheck` | `open=yes/no range=40 fix=no/yes` |
@@ -103,6 +106,7 @@ Add `continue` to a step to go on if it fails.
 | `plants` | |
 | `plow` | `area=NAME times=N` |
 | `selftest` | `only= pause=3 area=` |
+| `footprint` | |
 | `harvest` | old harvest bot, use `farm` |
 
 ### deposit
@@ -126,11 +130,24 @@ Bulk farming for field crops. See CROPS.md for the crop groups.
 
 - Harvests ripe plants, storing in trips when 5 inventory squares are left.
 - Picks up and stores ground items (straw, fibres), or leaves them with `extras=leave`.
-- Extras (what a harvest or Split/Slice gives that is not replanted: leaves, slices, radishes, crying onions) are dropped at once so they take no room. With `extras=store` they are picked up at the end, which stacks them, and stored.
+- Extras (what a harvest gives that is not replanted: radishes, crying onions) are dropped at once so they take no room. With `extras=store` they are picked up at the end, which stacks them, and stored.
+- Lettuce, watermelon, pumpkin go in trips: as many heads as fit are picked up, all Split or Sliced, the seeds stored, then the leaves, slices or flesh. With `extras=leave` those are dropped right after each Split or Slice.
 - Replants every free plowed tile, fetching what is missing, until the field is full.
 - `whole=yes` (default) waits until the whole field is ripe. In a scheduled run it then asks the Scheduler to check again after `recheck` minutes.
 - `stage=N` adds a harvest stage for carrots, turnips and leeks.
 - The crop comes from the area's Crop role or `crop=`.
+
+### farmall
+
+Bulk farming of several fields of one crop. The fields are every field that names the seed area (`seeds=`) under Seeds from.
+
+1. Field by field: harvest it, store the harvest and everything it gave (straw, fibres, slices).
+2. Then replant one field at a time, each in full, with the best seeds in storage. The seed area keeps the best of every field's harvest.
+
+- `ripe=all` (default): no field is harvested until every field is fully ripe. Empty tiles are still replanted. In a scheduled run it asks the Scheduler to check again after `recheck` minutes.
+- `ripe=field`: only the fields that are fully ripe are harvested.
+- `ripe=any`: every ripe plant in every field.
+- A field that can't be fully replanted is reported, and the next field is still replanted.
 
 ### farmq
 
@@ -141,19 +158,21 @@ Quality farming, meant to run on a schedule at the interval set in the Scheduler
 Storage upkeep. `swill` is an alias.
 
 1. Put items above their keep amount are moved, lowest quality first, to a Storage area, else swill (if on the Swill list), else the Dumping zone (if on the dump list), else Overflow.
+   - A bulk area with no typed keep amount keeps what the fields that name it under Seeds from need (plowed tiles x 5 seeds or 1 produce).
+   - A bulk area with chests keeps the best of the item in its chests instead, the barrels included, and empties the barrels (see "Best kept in chests" in CROPS.md).
 2. Storage areas over an item's limit are trimmed the same way. Barrel areas empty their lowest-quality barrel; stockpile areas are cut down to their pile limit.
-3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full and packed.
+3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full (or the area's Fill %) and packed.
 
 `dry=yes` reports without moving anything.
 
 Stockpile areas are counted without opening every pile, so packed areas work too:
 
 - Once the pile's looks are learned (by storing, or the calibrate bot), piles are judged as full, empty (one item) or partly full by how they look. Only partly full piles on the edge are opened, plus one full one the first time, to learn how much a pile holds.
-- The log and #information show the range the area holds, for example "Boards holds 120-140 boards in 12 pile(s)". While the looks or the pile size are still unknown, only the number of piles is given.
+- The log and #information show the range the area holds, for example "Boards: 120–140 boards in 12 piles (11 full)" (one line in the run's Manage inventory post). While the looks or the pile size are still unknown, only the number of piles is given.
 - Piles it can't reach are listed as not reached, never counted as empty.
 - With a keep amount, nothing is cleared while only the number of piles is known.
 
-At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information.
+At the end the log lists what went to swill and what went to the dump: each item with how many and its lowest and highest quality. The same list is posted in #information as one post per run (with the pile counts and the cisterns' total), headed by the items moved out and the season, its day out of its length and the game time ("📅 Summer, day 12 of 105, 14:35 game time"; posted on every run, also when nothing moved). Season lengths are the game fact `cal.seasondays` (30,105,30,15).
 
 ### tidy
 
@@ -171,28 +190,126 @@ Clears out what doesn't belong in a Storage area: the nearest one, or `area=`.
 
 Saws `count` new boards from the logs in a Logs area (the nearest, or `logs=`) and stores them.
 
-- `wood=any` saws every log; `wood=larch` only larch logs (logs are named `WOODlog`, boards `board-WOOD`).
+- `wood=any` saws every log; `wood=larch` only larch logs (logs are named `WOODlog`, boards `board-WOOD`). In the Run box and the Scheduler's form, Wood is a list of the kinds the client has seen in the game.
 - Puts on a saw from the belt or inventory if none is worn.
 - Each trip saws as many boards as fit in the inventory (1x4 each), one less as a margin for lag, then stores them like `deposit`.
 - Boards of different woods share a pile: when every board carried is to be stored, one Shift click puts them all in.
 - A log is sawn until it is gone; only then does it move to the nearest next log.
 - In an order run it never saws more than the board storage takes: per Storage area listing boards, the free space in its piles plus new piles up to its most stockpiles and only as many as fit on its free ground, and no more than its Limit (whichever is less), one less for lag. The piles are read at the start and after each storing; when full it stops ("the board storage is full") and the order waits for the next window. Areas without either setting don't cap it.
-- Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("logs left in LogArea: 6 (4 pine, 2 larch)").
+- Stops at `count`, or when the logs run out; a summary goes to #information, ending with the logs left in the Logs area as last seen ("Logs left in LogArea: 6 (4 pine, 2 larch)").
 - Order runs report what they have stored after each storing trip: the Orders tab and `!orders` show "35 (+14 this run)" while it runs.
+- Anything else that comes in while sawing (a Wondrous Woodshaving and the like) is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
+
+### trees
+
+Tree farming in areas with the Tree farm role.
+
+- Give an area the Tree farm role. In its role settings (the gear button in the Areas window), pick its tree kind from the Tree menu, set two gaps, and the side trees are felled from (the N/E/S/W button; north if not set).
+- The Tree menu, and the Wood menu of Logs and Log recovery areas, list the kinds of tree and bush the client has seen in the game. A kind not in the list yet: walk near one and it is added. The Wood menu also has "Any wood".
+- A gap is the number of empty tiles between two trees: one for east-west, one for north-south. The gap across the felling side is at least 1, so the tile the character chops from stays free.
+- The edge tiles of the area always stay empty. An area one tile wide is planted along its length, without its two end tiles.
+- `trees do=plan` reports the grid: how many spots, and which are empty, growing, fully grown or hold a stump.
+- `trees` (the same as `do=all`) harvests, plants, then prepares:
+  - Harvest: every fully grown tree of the kind, nearest the falling side first. Every option on its menu but Chop is taken (branches, bark, seeds...). Seeds go to the Quality seeds areas that list them, the rest is stored like `deposit`. What no area takes, Overflow included, is dropped where the character stands, except seeds: the run stops instead. Seeds are the items the bot learned to plant a tree with, winter fruit, and items named like seeds.
+  - A tree is felled only when it has given at least one seed, seeds of its kind are in the Quality seeds storage, and a Logs area has room for its logs. Otherwise it is only gathered from.
+  - It is felled from the tile on the farm's felling side, so it falls the other way. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
+  - Logs: in a Logs area set to the kind, else one set to any wood. They are laid touching, in rows from the side away from the farm, facing whichever way fits more. A log kind not measured with `footprint` takes the plane log's size (logs are all one size), except the Mirkwood log, which needs its own.
+  - The farm makes its own Log recovery area where its trees fall: "NAME - fallen logs", beside the farm on the falling side, as wide as the farm and 10 tiles out. It is moved if the farm or its felling side changes.
+  - Logs and blocks of the kind are also collected from the other Log recovery areas (set to the kind, or any).
+  - Stumps on the grid are removed even without felling, so the spot can be replanted.
+  - A grown tree that gives no seed for two weeks outside winter is reported on Discord.
+  - Plant: sprouted pots of the area's kind are taken from the herbalist tables and planted on the empty spots, from the north-west. Empty pots go back to the Tree pots containers.
+  - Prepare: one pot per spot still empty and not already on its way in a table. Each pot gets 4 soil or mulch, 1 l of water and one seed, then goes into a table (4 pots to a table).
+  - It prepares only as many pots as there are spots, empty pots, table room, soil, seeds and water for, and says which of these held it back.
+  - Soil and seeds are used best quality first, from containers and compost bins alike.
+  - A pot whose sapling has died is emptied and used again.
+- Pots sprout in about 85 minutes and die after about a day in the table. After preparing pots, a planting run (`trees area=NAME do=plant`) is set for when they sprout:
+  - In a scheduled run, the Scheduler gets a one-time run (said on Discord, deleted after it runs).
+  - Started by hand, a one-time entry goes in the bot menu's schedule. The client must stay on for it.
+  - If the pots haven't sprouted yet, it tries again every 15 minutes, for up to 12 hours after seeding. Then a Discord alert.
+- What it needs: Tree pots (containers with the empty pots), Tree soil (containers with mulch), Tree water (a barrel of water, or a well with a barrel), Herbalist tables, and a Quality seeds area that lists the seed in Put or Take.
+- Water: barrels of water in the Tree water areas first. When they run dry and a Tree water area has a well, a barrel there (empty or holding water) is carried to the well, filled and put back.
+- Compost bins: an area with both the Compost and the Tree soil role is a mulch source. The pots take mulch straight from its bins.
+  - The Compost role has a Worms field in the role settings (gear button in the Areas window): the earthworms left in each bin. The rest are taken out and stored like `deposit`, or dropped if nothing has room. Empty: worms are left alone.
+  - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares. Mulch can't go back into a bin.
+- `!report trees` charts the days from planting until each tree was first seen fully grown, per kind. A tree is seen grown on a `trees` run (harvest or plan).
+- It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
+- Needs an axe and a shovel on the belt. The bot puts the right tool in the hand itself before each job (axe to chop, shovel for stumps) and puts the other back in the belt.
+
+### Arrival waypoint of an area
+
+Every route into an area ends at its arrival waypoint, from wherever the bot starts.
+
+- It is saved by itself the first time the area is loaded: the waypoint its yellow line goes to.
+- To choose it yourself, stand where routes should end and press "Set waypoint" in the area's gear window (Arrival). A waypoint set this way is never replaced by the automatic one.
+- Set waypoint links the new waypoint to the closest waypoint within 4 tiles, only that one. If there is none, the gear window says so in red: set it from another spot, or link it by hand in the Waypoints window. If it picked the wrong one, remove it and set it again.
+
+### Waypoints by hand
+
+The Waypoints window (bot menu, Waypoints...) holds Record a route, Show routes and Clear routes, and:
+
+- **Add waypoint**: a new waypoint where you stand, with no links.
+- **Link from here**, then walk to the other waypoint and **Link to here**: a link between the waypoint closest to you at each end (within 5 tiles). The first one turns blue on the map until it is used or you press Cancel.
+- **Unlink from here** and **Unlink to here**: the same, taking a link away.
+- **Remove closest**: two clicks. Removes the waypoint closest to you (within 5 tiles) and its links. Doors, stairs and ladders are kept. A route through it comes apart.
+- Only links (white lines) join waypoints. Waypoints close together aren't joined unless linked.
+
+### Open side of a storage area
+
+Areas that hold piles or set-down things (Storage, Overflow, Dumping zone, Logs, Butcher area) have an "Open side" button in their gear window.
+
+- Set it to the edge things are brought in from (N, E, S or W). New piles and logs then fill the area from the far edge toward that side, placed from it, so the area stays neat whichever way a job comes from. Logs lie with their long way across the way in.
+- "-" (not set): the side the character comes in from at that moment.
+- With areas shown on the map, small arrows along the open edge point into the area.
+
+### blocks
+
+Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `logs=`) and stores them.
+
+- `wood=any` chops every log; `wood=maple` only maple logs (blocks are named `wblock-WOOD`). Wood is the same list as for `boards`.
+- Puts on an axe from the belt or inventory if none is worn.
+- Each trip chops as many blocks as fit in the inventory (2x1 each), one less as a margin for lag, then stores them like `deposit`. A log gives about 39 blocks.
+- Blocks of every wood share a pile (80 blocks a pile). In an area's Put list, double-click a block for "Any block".
+- A log is chopped until it is gone; only then does it move to the nearest next log.
+- In an order run it never chops more than the block storage takes, the same way as `boards`. Order "Any block" or one wood ("Block of Maple") and set the order's job to `blocks`.
+- A Cruel Splinter or anything else that comes in while chopping is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
+- Stops at `count`, or when the logs run out; a summary goes to #information with the logs left.
 
 ### stone
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
 
-- Needs a pickaxe in the belt or hands; one in the inventory is moved to the belt.
+- Puts on a pickaxe from the belt or inventory before digging; the tool it replaces goes into the belt.
 - Dig: the Dig action, a click on a tile, a right-click once it has started (drops the Dig cursor, the digging goes on). At 5 free squares a click at the feet stops it and the stone is stored like `deposit`.
 - Which stone each tile gives is learned (`digtiles.txt`). `stone=granite` digs only tiles known to give granite (and tries new ones); `stone=any` digs any. A tile that gives nothing is left for the rest of the run.
 - A stone kind not known yet joins Any stone the first time it is dug.
+- Snow that digging gives is not stone: it is dropped where it was dug, and the bot digs on at the same tile.
 - Order runs: the same as boards (room left in the stone storage, no Overflow, progress after each storing, window end).
+
+### clear
+
+Empties a Clearing area (the nearest, or `area=`) of everything, without replanting, then deletes the area.
+
+- Give an area the Clearing role. In its gear window, set the side trees are felled from (N/E/S/W; north if not set).
+- The job makes its own fallen logs area on the falling side ("NAME - fallen logs", any wood).
+- When it stops, finished or not, it deletes the Clearing area and that fallen logs area.
+- Each round, in this order:
+  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
+  - Boulders: "Chip stone" until each is gone.
+  - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
+  - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
+  - Stumps standing alone.
+  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
+- There is no one-seed rule: every tree is felled.
+- What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
+- `drop=yes`: everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
+- Something it can't reach or remove is tried again next round. After 5 tries it is given up and named in the summary. Up to 12 rounds.
+- Items carried when the job starts are never stored or dropped.
+- Needs a pickaxe, an axe, a shovel and a saw on the belt.
 
 ### feed
 
-Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns, using the Swill area's trough. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
+Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns of the Swill area each one names (Swill from, in the area's role settings: the gear button in Bots > Areas), using that area's trough. An area with no Swill area chosen is not fed. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).
 
 ### herd
 
@@ -210,8 +327,8 @@ Jobs, in the order `do=all` runs them:
 - shear: every sheep with wool. Needs 2 free squares; at 1 free square it stops, stores the wool and carries on.
 - cull: every sheep the herd ranking marks CULL. It is shorn first (skinning loses the wool), slaughtered and butchered: Skin, Clean, Butcher, Collect bones. Before and during each step it keeps a free 2x2 space: with none left it stops, stores and carries on. The sheep is then taken off the roster. Sheep already dead in the pen are butchered too.
 - Reaching an animal: whenever the character stands still with a clear path to the animal (a rectangle as wide as the character from its middle to the animal's, with no other hitbox in it), the bot right-clicks and picks the option (the game walks the rest). Otherwise it walks toward a free spot inside the pen, up to 1 tile from the animal's edge, checking the path all the way: the moment it is clear, a left-click at the character's feet stops the walk and the animal is right-clicked. If something steps in the way after all, it tries again. Still blocked at the spot means another spot. Standing still for half a second without the step starting means another spot too. Carcasses being butchered and the milk cistern are reached the same way, also with up to 2 minutes each: a carcass that can't be reached is left for the next run, and a cistern is only taken as full when the character stood at it and the milk stayed in the barrel.
-- A sheep that can't be reached for 2 minutes is skipped for the run, with a note in #information.
-- Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay. If storing finds no room at all (the Overflow is full), from then on the animal products are dropped at the character's feet instead, while shearing, while butchering and at the end of the run, with one note to #information, so the herd is still looked after; the next run stores again.
+- A sheep that can't be reached for 2 minutes is skipped for the run; the run's problems go to #information as one post after the herd summary (kind `herdwarn`).
+- Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay. If storing finds no room at all (the Overflow is full), from then on the animal products are dropped at the character's feet instead, while shearing, while butchering and at the end of the run, with a line in the run's problems post in #information, so the herd is still looked after; the next run stores again.
 
 Herd settings can leave out milking or shearing from `do=all`, and can send carcasses to the Butcher area.
 
@@ -229,6 +346,17 @@ Checks the names, window titles, menu options and state numbers the bots depend 
 
 Runs checks of client features on a test character and reports PASS, FAIL or SKIP: settings tabs, HUD modules, inventory sorting, quick slots, equip sets, drop protection. Use a character you don't mind losing items on. `only=sort,equip` runs matching checks. Report in `~/.haven-bot/selftest.txt`.
 
+### footprint
+
+Measures the footprint of an object that shows no box, such as a log.
+
+- Mark a clear area of about 10x10 tiles and give it the Hitbox measuring role. Put the object in its middle, with nothing else in the area. Crops and items lying on the ground may stay.
+- Start `footprint`, then Shift+left-click the object. The character walks into it from every side and notes where it is stopped.
+- The first time, click an object that already has a box, such as a chest. That measures the character itself, which the other measurements need.
+- The result is saved in `footprints.txt`. The box is drawn from then on, and the bots walk around the object by it.
+- Logs share one size: a log kind not measured takes the plane log's, and the log says so the first time. The Mirkwood log never does.
+- It is most exact when the object faces north, east, south or west.
+
 ### Others
 
 - `approach`: a test for how the herd bots reach an animal. Turn on "Approach test" in the bot menu, then Shift+right-click an animal: the character reaches it the way the herd bots do (staying inside the pen it stands in) and Inspects it. The log says how it went and how long it took. Shift+right-click on other things is unchanged.
@@ -238,7 +366,14 @@ Runs checks of client features on a test character and reports PASS, FAIL or SKI
 
 ## Drinking
 
-A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. With no milk left it refills at an area with the Milk source role, from a barrel or a cistern of milk there (each refill also reads how much milk is left). Levels are under Custom settings > Bots.
+A running bot pauses to drink when stamina or energy is low. It drinks milk first, from the inventory, belt or hands, and water only for stamina. Levels are under Custom settings > Bots.
+
+Refilling happens only at areas with the **Drinking hub** role, never at a Milk source:
+- With no milk left, the bot goes to the nearest Drinking hub and fills its waterskins, jugs and buckets from barrels or cisterns of milk there.
+- When that hub runs out, it moves on to the next nearest.
+- Only when no hub has milk, and water is allowed, it fills them from barrels of water in the hubs.
+- Each refill also reads how much milk is left in the hub.
+- With no Drinking hub set, it doesn't refill and an alert says so.
 
 - It first stops what it is doing with a short step aside, then drinks, then the bot carries on.
 - Low stamina: it drinks until stamina is back to its level, even if energy is not full.
@@ -287,6 +422,7 @@ For working out how stats pass from parents to young.
 ## Scheduler
 
 `Scheduler.bat` starts a separate program that launches the game at set times, logs in, runs a job and closes the game. `--minimized` starts it in the tray.
+It starts itself in the tray when signing in to Windows (Settings tab, "Start the Scheduler when signing in to Windows"). Only one Scheduler runs at a time.
 
 1. Accounts: add an account with a login token. The easiest way is to log in once in the game with the login saved, then use "Use a login saved in the client".
 2. Schedules: account, character, bot or scenario, when (daily, days, every N hours, once) and a time limit.
@@ -294,7 +430,11 @@ For working out how stats pass from parents to young.
 
 Runs of different accounts can go on at the same time (Settings, default 2). The game must not be logged in on the account when a run starts. Data is in `~/.haven-bot/scheduler/`.
 
-Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, swill, milk, items, runs, herd. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
+Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, rolls, growth, trees, swill, milk, items, runs, herd. Trees comes from the tree farm records (`!report trees plane 60`). Rolls and growth come from the quality tile records (CROPS.md, "Tile records"): `!report rolls flax 14`. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
+
+#information posts: each kind of post can be muted from Discord. `!mutes` lists the kinds (farm, ripe, charts, stone, boards, feed, manage, herd, herdwarn, trees, orders, tests) with 🔇 by the muted ones; `!mute KIND` stops that kind, `!unmute KIND` brings it back. The Scheduler keeps the list in postmute.txt, so it covers every character. Every post starts with an emoji and a bold title, then one short line per fact; zero counts are left out. Scheduled reports are not muted this way: pause them with `!pause N`.
+
+Buff alerts: when a buff appears on a character that it didn't have at the end of its last session, or that it lost and got back while playing (a realm buff such as a broken Thingpeace, a disease, a wound), #scheduler-notifications gets an alert with the buff's name, description and resource. Buffs that appear within 5 seconds of each other share one alert. A character's first login alerts every buff it has. A buff whose text changes is alerted too, with the old and new text, also when it changed between sessions (a realm buff such as A Fair Realm, whose text says what is going on in the realm). Numbers are ignored when comparing, so a percentage or timer ticking doesn't count. `!buffs` lists the buffs seen with their text and the muted ones. `!mutebuff NAME` stops alerts for one appearing (a name, a resource or part of one) but still alerts its text changes; `!mutebuff NAME all` silences both. `!unmutebuff NAME` turns them back on.
 
 The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
 
@@ -306,9 +446,9 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 - **Order scripts**: which bot gathers an item, with its settings, account and character. The amount still needed goes in as `count=`, so the bot needs a count setting (Saw boards has one).
 - **Order windows**: when a character works on orders, e.g. daily 18:00-22:00 (a window may run past midnight). Its other schedules wait until the window ends; adding one inside it gives a warning.
 
-Milk: at the start of every order run the character reads the milk in the Milk source (barrels and cisterns). Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
+Milk: at the start of every order run the character reads the milk in every Drinking hub (barrels and cisterns). With a milk amount set and no Drinking hub, the run ends at once. Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
 
-When an order is complete, #information gets its cost over all its runs: "Order #3 done: 500 Any stone. Total time spent collecting was 74 minutes | Total milk consumed was 12.4 liters" (boards add "| Total logs consumed was 9"). `!orders` shows the cost so far. Time is the runs' length; milk is what the character drank; logs are the logs sawn up (a part-sawn log counts once it is finished).
+When an order is complete, #information gets its cost over all its runs: "✅ Order #3 done: 500 Any stone", then "74 min · 12.4 l milk" (boards add "· 9 logs"; milk is left out when none was drunk). `!orders` shows the cost so far. Time is the runs' length; milk is what the character drank; logs are the logs sawn up (a part-sawn log counts once it is finished).
 
 Order runs never put anything in Overflow: what its own area can't take stays carried and the run stops, leaving the rest of the order open (also `deposit overflow=no`).
 
@@ -323,7 +463,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - Gates are never opened or closed. An open gate is passable.
 - Areas with the Low traffic role (pens, busy yards) are walked around unless the walk starts or ends inside one. Any way around is taken, however long; with no way around, the walk goes through.
 - Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.
-- Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Waypoints within 4 tiles of each other count as joined, so legs recorded separately (crossing to crossing) link up when each starts where another passed.
+- Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Only links join waypoints: legs recorded separately are joined with Link in the Waypoints window.
 - Objects within 3 tiles with a clear straight line to them are right-clicked from where the character stands; the game walks there itself. Otherwise the bot walks to a clear side first. A container whose window doesn't open that way is tried again from a side.
 - New stockpiles are placed from where the character stands when it is clear of the spot with a clear line to it (up to 8 tiles); otherwise it stands beside the spot first.
 
@@ -331,15 +471,22 @@ In a window, the character takes the oldest open order it has a script for. The 
 
 Under `~/.haven-bot/`:
 
-- `nav-shared.txt`: routes and places, shared by every character (bot menu: Show routes draws them on the map within 60 tiles: a pink dot per waypoint, a red-rimmed one at doors and stairs, white lines between waypoints that form a route, a yellow line from each area's middle to the waypoint its routes end at, and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
+- `nav-shared.txt`: routes and places, shared by every character (Waypoints window: Show routes draws them on the map within 60 tiles: a running figure per waypoint, a door at doors, stairs, ladders and mine holes, a white line per link, a yellow line from each area's middle to the waypoint its routes end at (solid once saved as the area's arrival waypoint, dashed while only worked out), and a red cross on an area no route reaches; Clear routes, two clicks, empties it for all characters; best with no other game running, which would save its routes back) (the old per-character `nav-NAME.txt` files are merged into it once and left as they are)
 - `areas.txt`: areas
 - `schedule-CHR.txt`: in-game schedules
 - `hitboxes.txt`, `fulllooks.txt`: learned data, safe to delete
+- `footprints.txt`: footprints measured with `footprint`, and the character's own width
 - `gamefacts.txt`: overrides for game names and numbers
 - `herds.txt`: herd score settings
 - `herdproducts.txt`: items the herd bot has learned to store as animal products
 - `herdnames.txt`: every name the herd bot has given (shared by Shared setup)
 - `herdstats.txt`, `herdbirths.txt`: every herd animal's last roster stats, and the birth log
+- `treekinds.txt`: which item plants which tree, learned from the pots
+- `treelog.txt`: every tree the tree farm planted, with when and its quality
+- `treehistory.txt`: the records of trees the tree farm planted and later felled, for `!report trees`
+- `buffs.txt`: every buff seen per character with when it was last there and its text, for buff alerts
+- `postmute.txt`: kinds of #information post not posted (`!mute`)
+- `buffmute.txt`: buffs not alerted (`!mutebuff`; `text:NAME` lines silence text changes)
 - `botlog.txt`: bot log
 
 ## Writing a bot
@@ -353,11 +500,12 @@ Under `~/.haven-bot/`:
 |---|---|
 | `BotContext` | Walking up to objects, clicks, menus, opening containers, item moves |
 | `Inv` | Counting what is carried |
-| `Storing` | Putting items in containers, Storage areas and Dumping zones |
+| `Storing` | Putting items in containers, Storage areas and Dumping zones. Sending items away: Storage, swill, dump |
 | `Taking` | Taking items from containers and stockpiles |
 | `Stockpiles`, `Barrels` | Piles and barrels |
 | `Farming` | Harvesting, picking up from the ground, extras, free plowed tiles |
 | `Surplus` | What an area holds beyond its keep amount or limit. Quality chests |
+| `KeepBest` | The best keep amount in a bulk area's chests |
 | `Swill` | Troughs, cisterns, lifting and putting down |
 | `Navigator`, `Needs` | Travel between places. Drinking |
 

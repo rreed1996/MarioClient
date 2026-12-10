@@ -99,6 +99,25 @@ public class Updater {
 	return(gitupdate(dir));
     }
 
+    /* The stable folder (setting "stableclient"): an installer copy, or a git checkout on the bot branch. */
+    public static Result stableupdate(Path dir) {
+	if(!Files.exists(dir.resolve("Scheduler.bat")))
+	    return(new Result(false, false, dir + " isn't a client folder"));
+	if(!Files.isDirectory(dir.resolve(".git"))) {
+	    if(Files.exists(installer(dir)))
+		return(viainstaller(dir));
+	    return(new Result(false, false, dir + " isn't a git checkout and has no MarioClient.exe beside it"));
+	}
+	try {
+	    String br = run(dir, null, 1, "git", "rev-parse", "--abbrev-ref", "HEAD");
+	    if(!br.equals("bot"))
+		return(new Result(false, false, dir + " is on the branch " + br + ", not bot"));
+	} catch(Exception e) {
+	    return(new Result(false, false, e.getMessage()));
+	}
+	return(gitupdate(dir));
+    }
+
     private static Result gitupdate(Path dir) {
 	try {
 	    String before = run(dir, null, 1, "git", "rev-parse", "--short", "HEAD");
@@ -225,13 +244,16 @@ public class Updater {
 
     /* The build's commit, e.g. "4f732b8 Discord bot makes its own channels", or "?". */
     public static String version(SchedData d) {
-	Path dir = Launcher.clientdir(d);
+	return(version(Launcher.clientdir(d)));
+    }
+
+    public static String version(Path dir) {
 	if(!Files.isDirectory(dir.resolve(".git"))) {
 	    String sha = stamp(dir);
 	    return((sha == null) ? "?" : shortid(sha) + " (installed copy)");
 	}
 	try {
-	    return(run(Launcher.clientdir(d), null, 1, "git", "log", "-1", "--format=%h %s (%cr)"));
+	    return(run(dir, null, 1, "git", "log", "-1", "--format=%h %s (%cr)"));
 	} catch(Exception e) {
 	    return("?");
 	}

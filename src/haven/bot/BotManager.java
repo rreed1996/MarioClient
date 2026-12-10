@@ -24,13 +24,16 @@ public class BotManager {
 	registry.put("calibrate", CalibrateBot::new);
 	registry.put("plow", PlowBot::new);
 	registry.put("farm", FarmBot::new);
+	registry.put("farmall", FarmAllBot::new);
 	registry.put("farmq", QualityFarmBot::new);
 	/* Manage inventory replaces Surplus to swill; old jobs naming swill run it. */
 	registry.put("swill", ManageBot::new);
 	registry.put("manage", ManageBot::new);
 	registry.put("tidy", TidyBot::new);
 	registry.put("boards", SawBot::new);
+	registry.put("blocks", BlockBot::new);
 	registry.put("stone", StoneBot::new);
+	registry.put("clear", ClearBot::new);
 	registry.put("feed", FeedBot::new);
 	registry.put("herd", HerdBot::new);
 	registry.put("plants", PlantScanBot::new);
@@ -41,6 +44,8 @@ public class BotManager {
 	registry.put("conttest", ContainerTestBot::new);
 	registry.put("gamecheck", GameCheckBot::new);
 	registry.put("selftest", SelfTestBot::new);
+	registry.put("footprint", FootprintBot::new);
+	registry.put("trees", TreeBot::new);
 	registry.put("scenario", ScenarioBot::new);
 	if(!Unfinished.on())
 	    registry.keySet().removeAll(Unfinished.BOTS);
@@ -67,9 +72,11 @@ public class BotManager {
     private BotWindow wnd = null;
 
     private BotManager(GameUI gui) {
+	Footprints.load();
 	this.gui = gui;
 	this.lc = new Locator(gui);
 	this.areas = new Areas(gui.chrid);
+	Swill.migrate(areas);
 	this.overlays = new AreaOverlays(gui, areas, lc);
 	this.graph = new NavGraph(gui.chrid);
 	this.recorder = new Recorder(gui, lc, graph, this);
@@ -449,6 +456,7 @@ public class BotManager {
 	    Notify.tick(this, dt);
 	    Ledger.tick(this, dt);
 	    LookWatch.tick(this, dt);
+	    TreeWatch.tick(this, dt);
 	    areatick(dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */

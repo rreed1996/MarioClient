@@ -51,6 +51,7 @@ public class NavGraph {
     private int nextid = 1;
     /* Taken out this session: not brought back from the file when saving. */
     private final Set<Edge> goneedges = new HashSet<>();
+    private final Set<Integer> gonenodes = new HashSet<>();
     private boolean cleared = false;
 
     public NavGraph(String chrid) {
@@ -169,8 +170,10 @@ public class NavGraph {
 	    Map<Integer, Node> dn = new LinkedHashMap<>();
 	    List<Edge> de = new ArrayList<>();
 	    parse(Store.read(file), dn, de);
-	    for(Node n : dn.values())
-		nodes.putIfAbsent(n.id, n);
+	    for(Node n : dn.values()) {
+		if(!gonenodes.contains(n.id))
+		    nodes.putIfAbsent(n.id, n);
+	    }
 	    for(Edge e : de) {
 		if(!edges.contains(e) && !goneedges.contains(e) && nodes.containsKey(e.a) && nodes.containsKey(e.b))
 		    edges.add(e);
@@ -245,6 +248,80 @@ public class NavGraph {
 	Edge e = new Edge(a.id, b.id, true, gobres, gobloc, opt);
 	edges.add(e);
 	return(e);
+    }
+
+    /* A waypoint where the character stands, with no links. */
+    public synchronized Node add(Locator lc, Loc loc) {
+	return(nearoradd(lc, loc, 0));
+    }
+
+    /* The waypoint and every link to it are taken out. */
+    public synchronized void remove(Node n) {
+	nodes.remove(n.id);
+	gonenodes.add(n.id);
+	for(Iterator<Edge> i = edges.iterator(); i.hasNext();) {
+	    Edge e = i.next();
+	    if((e.a == n.id) || (e.b == n.id)) {
+		i.remove();
+		goneedges.add(e);
+	    }
+	}
+	save();
+    }
+
+    public synchronized boolean portal(Node n) {
+	for(Edge e : edges) {
+	    if(e.portal && ((e.a == n.id) || (e.b == n.id)))
+		return(true);
+	}
+	return(false);
+    }
+
+    public synchronized boolean linked(Node a, Node b) {
+	for(Edge e : edges) {
+	    if(!e.portal && (((e.a == a.id) && (e.b == b.id)) || ((e.a == b.id) && (e.b == a.id))))
+		return(true);
+	}
+	return(false);
+    }
+
+    /* The walking link between a and b taken out, either way round. Returns whether there was one. */
+    public synchronized boolean unlink(Node a, Node b) {
+	boolean any = false;
+	for(Iterator<Edge> i = edges.iterator(); i.hasNext();) {
+	    Edge e = i.next();
+	    if(!e.portal && (((e.a == a.id) && (e.b == b.id)) || ((e.a == b.id) && (e.b == a.id)))) {
+		i.remove();
+		goneedges.add(e);
+		any = true;
+	    }
+	}
+	if(any)
+	    save();
+	return(any);
+    }
+
+    /* Every pair of waypoints within r of each other linked. Returns how many links were added. */
+    public synchronized int joinnear(Locator lc, double r) {
+	List<Node> all = new ArrayList<>(nodes.values());
+	int n = 0;
+	for(int i = 0; i < all.size(); i++) {
+	    for(int j = i + 1; j < all.size(); j++) {
+		double d;
+		try {
+		    d = lc.dist(all.get(i).loc, all.get(j).loc);
+		} catch(RuntimeException e) {
+		    continue;
+		}
+		if((d <= r) && !linked(all.get(i), all.get(j))) {
+		    walk(all.get(i), all.get(j));
+		    n++;
+		}
+	    }
+	}
+	if(n > 0)
+	    save();
+	return(n);
     }
 
     public synchronized void removeedge(Edge e) {

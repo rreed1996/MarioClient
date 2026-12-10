@@ -5,7 +5,7 @@ import java.util.*;
 
 /*
  * In-game schedules, in schedule-CHR.txt:
- *   <id> <on|off> <every N|daily HH:MM> <lastrun-epoch-ms> <job...>
+ *   <id> <on|off> <every N|daily HH:MM|once EPOCH-MS> <lastrun-epoch-ms> <job...>
  * A job due while another runs waits for it.
  */
 public class Scheduler {
@@ -32,11 +32,16 @@ public class Scheduler {
 		ZonedDateTime today = n.with(at);
 		ZonedDateTime last = Instant.ofEpochMilli(lastrun).atZone(ZoneId.systemDefault());
 		return(!n.isBefore(today) && last.isBefore(today));
+	    } else if(kind.equals("once")) {
+		return(now >= Long.parseLong(spec));
 	    }
 	    return(false);
 	}
 
 	public String describe() {
+	    if(kind.equals("once"))
+		return(String.format("#%d %s once %s: %s", id, enabled ? "on" : "off",
+				     new java.text.SimpleDateFormat("HH:mm").format(new Date(Long.parseLong(spec))), job));
 	    return(String.format("#%d %s %s %s: %s", id, enabled ? "on" : "off", kind, spec, job));
 	}
     }
@@ -86,6 +91,20 @@ public class Scheduler {
 	/* lastrun = now for "every", so the first run is one interval away. */
 	long last = p[0].equals("every") ? System.currentTimeMillis() : 0;
 	Entry e = new Entry(nextid++, true, p[0], p[1], last, p[2]);
+	entries.add(e);
+	save();
+	return(e);
+    }
+
+    /*
+     * A job run once at time at, after the current one if busy. An earlier one-time entry whose job
+     * starts with key is replaced.
+     */
+    public synchronized Entry once(long at, String job, String key) {
+	mgr.parsejob(job);
+	entries.removeIf(e -> e.kind.equals("once") && e.job.startsWith(key));
+	pending.removeIf(e -> e.kind.equals("once") && e.job.startsWith(key));
+	Entry e = new Entry(nextid++, true, "once", Long.toString(at), 0, job);
 	entries.add(e);
 	save();
 	return(e);
@@ -147,6 +166,8 @@ public class Scheduler {
 			next = pending.poll();
 		    if(next != null) {
 			next.lastrun = now;
+			if(next.kind.equals("once"))
+			    entries.remove(next);
 			save();
 		    }
 		}

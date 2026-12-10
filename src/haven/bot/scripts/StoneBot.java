@@ -28,20 +28,24 @@ public class StoneBot extends Bot {
 	    throw(new IllegalArgumentException("count= must be 1 or more"));
 	String kind = stonename(arg(args, "stone", "any"));
 	Areas.Area da = digarea(ctx, arg(args, "area", ""));
-	String err = EquipSets.inbelt(ctx, StoneBot::ispickaxe, "pickaxe");
+	/* Put on, never left to the game's own swap (owner). */
+	String err = EquipSets.wear(ctx, StoneBot::ispickaxe, "pickaxe");
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig: " + err));
-	/* Order runs: enough milk in the Milk source first, or the order waits. */
+	/* Order runs: enough milk in the Drinking hubs first, or the order waits. */
 	String mc = Milk.ordercheck(ctx);
 	if(mc != null) {
 	    AutoRun.setmade(0);
 	    throw(new IllegalStateException(mc));
 	}
 	ctx.log("Stone: digging %d %s in %s", want, kind.isEmpty() ? "stone of any kind" : kind, da.name);
+	/* What digging gives that isn't stone never counts as stone, even if learned as one before. */
+	for(String j : GameFacts.list("item.dig.drop"))
+	    FullLooks.forgetpile(j);
 
 	Map<String, Integer> bykind = new TreeMap<>();
 	double qlo = Double.MAX_VALUE, qhi = -Double.MAX_VALUE;
-	int made = 0, fails = 0;
+	int made = 0, fails = 0, junkonly = 0;
 	String why = null;
 	boolean windowend = false;
 	long cyclestart = System.currentTimeMillis(), cycle = 5 * 60000L;
@@ -95,6 +99,13 @@ public class StoneBot extends Bot {
 	    ctx.note("Digging at tile %s (up to %d)", t, trip);
 	    int got = dig(ctx, t, before, trip, kind);
 	    String gave = gotkind(ctx, before);
+	    int junk = dropjunk(ctx);
+	    if((got <= 0) && (junk > 0) && (++junkonly < 5)) {
+		/* Only snow (or the like) so far: the stone is under it, the same tile again. */
+		ctx.log("Stone: only %s from tile %s, dropped; digging on", String.join(", ", GameFacts.list("item.dig.drop")), t);
+		continue;
+	    }
+	    junkonly = 0;
 	    if(got <= 0) {
 		/* Nothing came: that tile gives none (or wouldn't dig); another one. */
 		empty.add(t);
@@ -132,7 +143,9 @@ public class StoneBot extends Bot {
 	String line = String.format("Stone: dug and stored %d of %d (%s%s)", made, want, l.isEmpty() ? "none" : String.join(", ", l), qs);
 	String tail = (why != null) ? ("; stopped: " + why) : windowend ? "; stopped for the end of the order window" : "";
 	ctx.log("%s%s", line, tail);
-	Notify.info("%s%s", line, tail);
+	Notify.post("stone", String.format("🪨 **Stone: %d of %d dug and stored**", made, want),
+		    (l.isEmpty() ? "None" : String.join(", ", l)) + ((qlo <= qhi) ? (" · q" + Notify.range(qlo, qhi)) : ""),
+		    (why != null) ? ("⚠ Stopped: " + why) : windowend ? "Stopped for the end of the order window" : "");
 	if((made < want) && (why != null))
 	    throw(new IllegalStateException("Dug " + made + " of " + want + " stone: " + why));
     }
@@ -164,7 +177,7 @@ public class StoneBot extends Bot {
 	    /* What digging brings is stone: a kind not known yet joins Any stone. */
 	    for(WItem w : ctx.items(ctx.maininv())) {
 		String nm = BotContext.itemname(w);
-		if((nm != null) && !before.contains(w) && !isstone(nm, "")) {
+		if((nm != null) && !before.contains(w) && !isstone(nm, "") && !junk(nm)) {
 		    FullLooks.learnpile(nm, GameFacts.s("obj.stonepile"));
 		    ctx.log("Stone: %s is new; it counts as stone from now on", Inv.shortname(nm));
 		}
@@ -185,6 +198,29 @@ public class StoneBot extends Bot {
 	}
 	ctx.sleep(1500);
 	return(newstones(ctx, before, kind));
+    }
+
+    /* Dug items that aren't stone (snow): never stored. */
+    static boolean junk(String nm) {
+	if(nm == null)
+	    return(false);
+	String s = Inv.shortname(nm);
+	for(String j : GameFacts.list("item.dig.drop"))
+	    if(s.equalsIgnoreCase(j)) return(true);
+	return(false);
+    }
+
+    /* Drops every carried item that isn't stone but came from digging. Returns how many. */
+    static int dropjunk(BotContext ctx) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(junk(BotContext.itemname(w))) {
+		ctx.drop(w);
+		ctx.sleep(150);
+		n++;
+	    }
+	}
+	return(n);
     }
 
     /* Stone units that came since before (stacks counted by what is in them). */
@@ -330,15 +366,13 @@ public class StoneBot extends Bot {
 
     /* A stone (goes into stone piles); with a kind, only that one. */
     static boolean isstone(String nm, String kind) {
-	if(nm == null)
+	if((nm == null) || junk(nm))
 	    return(false);
 	if(!kind.isEmpty())
 	    return(Inv.shortname(nm).equalsIgnoreCase(kind));
 	return(Areas.matchpat(Areas.PILEGROUP + Inv.shortname(GameFacts.s("obj.stonepile")), nm));
     }
 
-    static boolean ispickaxe(String res) {
-	return(Inv.shortname(res).toLowerCase().contains(GameFacts.s("item.pickaxe")));
-    }
+    static boolean ispickaxe(String res) {return(Felling.ispickaxe(res));}
 
 }

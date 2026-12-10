@@ -43,9 +43,103 @@ public class Navigator {
     }
 
     public boolean go(Loc target, double tol) {
+	return(go(target, tol, null));
+    }
+
+    /*
+     * The same into an area (its tiles, when loaded): arrived, and a waypoint ending a route, only when
+     * the pathfinder can walk to the area's own edge from there, not just near it in a straight line
+     * (owner: a palisade wall between the last waypoint and the area).
+     */
+    public boolean go(Loc target, double tol, java.util.function.Supplier<haven.Area> area) {
+	return(go(target, tol, area, -1));
+    }
+
+    /* arrival: the area's arrival waypoint (Arrival), where the route ends when it can; -1 for none. */
+    public boolean go(Loc target, double tol, java.util.function.Supplier<haven.Area> area, int arrival) {
     	try(Timing.Span t = Timing.begin("travelling")) {
-    	    return(go0(target, tol));
+    	    this.area = area;
+    	    this.arrival = arrival;
+    	    try {
+    		return(go0(target, tol));
+    	    } finally {
+    		this.area = null;
+    		this.arrival = -1;
+    	    }
     	}
+    }
+
+    private int arrival = -1;
+
+    private java.util.function.Supplier<haven.Area> area = null;
+
+    /* Close enough to step from here onto the area's edge: within this of the edge point nearest. */
+    static final double EDGEREACH = MCache.tilesz.x / 2;
+
+    /* The arrival waypoint of the area the character is in or at the edge of (within 2 tiles), the nearest such area. */
+    private NavGraph.Node departure(Coord2d me) {
+	if(me == null)
+	    return(null);
+	NavGraph.Node best = null;
+	double bd = 2 * MCache.tilesz.x;
+	for(Areas.Area z : ctx.areas.all()) {
+	    NavGraph.Node n = graph.node(Arrival.node(z));
+	    if(n == null)
+		continue;
+	    haven.Area t;
+	    try {
+		t = z.tiles(lc);
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if(t == null)
+		continue;
+	    double d = me.dist(edgepoint(t, me));
+	    if(d <= bd) {
+		bd = d;
+		best = n;
+	    }
+	}
+	return(best);
+    }
+
+    /* The point of area a's rectangle nearest p, in world units. */
+    static Coord2d edgepoint(haven.Area a, Coord2d p) {
+	double t = MCache.tilesz.x;
+	return(Coord2d.of(Math.max(a.ul.x * t, Math.min(a.br.x * t, p.x)), Math.max(a.ul.y * t, Math.min(a.br.y * t, p.y))));
+    }
+
+    private haven.Area areanow() {
+	try {
+	    return((area == null) ? null : area.get());
+	} catch(RuntimeException e) {
+	    return(null);
+	}
+    }
+
+    /* Within tol of tc, and, going into an area, with a walk from here to its edge. */
+    /* At the destination area's arrival waypoint (within a tile). */
+    private boolean atarrival(Coord2d me) {
+	NavGraph.Node n = (arrival < 0) ? null : graph.node(arrival);
+	if((n == null) || (me == null))
+	    return(false);
+	try {
+	    Coord2d c = lc.resolve(n.loc);
+	    return((c != null) && (me.dist(c) <= MCache.tilesz.x));
+	} catch(RuntimeException e) {
+	    return(false);
+	}
+    }
+
+    private boolean arrived(Coord2d me, Coord2d tc, double tol) {
+	if(atarrival(me))
+	    return(true);
+	if((tc == null) || (me == null) || (me.dist(tc) > tol))
+	    return(false);
+	haven.Area a = areanow();
+	if(a == null)
+	    return(true);
+	return(!Double.isInfinite(ctx.pf.length(me, edgepoint(a, me), EDGEREACH)));
     }
 
     private boolean go0(Loc target, double tol) {
@@ -55,9 +149,9 @@ public class Navigator {
 	    ctx.check();
 	    Coord2d tc = lc.resolve(target);
 	    Coord2d me = ctx.mypos();
-	    if((tc != null) && (me != null) && (me.dist(tc) <= tol))
+	    if(arrived(me, tc, tol))
 		return(true);
-	    List<NavGraph.Edge> route = plan(target, bad);
+	    List<NavGraph.Edge> route = plan(target, bad, tol);
 	    if(route == null) {
 		if(tc == null) {
 		    ctx.log("Destination is in another area (house, cellar, mine...) and there's no recorded route to it.");
@@ -66,22 +160,27 @@ public class Navigator {
 		return(walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED);
 	    }
 	    NavGraph.Edge failed = follow(route, target, tol);
+	    /* At the end, but with no walk onto the area (a wall between): that last leg is out; plan again. */
+	    if((failed == null) && !arrived(ctx.mypos(), lc.resolve(target), tol))
+		failed = route.get(route.size() - 1);
 	    if(failed == null)
 		return(true);
 	    bad.add(failed);
-	    ctx.log("Route step failed; replanning (%d/%d)", attempt + 1, MAXREPLANS);
+	    if(attempt < MAXREPLANS)
+		ctx.log("Route step failed; replanning (%d/%d)", attempt + 1, MAXREPLANS);
 	}
 	return(false);
     }
 
     /* Edges to follow; the first entry is a pseudo-edge (a = -1) to the first node. Null if none. */
-    private List<NavGraph.Edge> plan(Loc target, Set<NavGraph.Edge> bad) {
+    private List<NavGraph.Edge> plan(Loc target, Set<NavGraph.Edge> bad, double tol) {
 	Loc here;
 	try {
 	    here = lc.here();
 	} catch(Loading l) {
 	    return(null);
 	}
+	Waypoints.joinonce(lc, graph);
 	Collection<NavGraph.Node> nodes = graph.nodes();
 	List<NavGraph.Edge> edges = graph.edges();
 	Map<Integer, List<NavGraph.Edge>> adj = new HashMap<>();
@@ -100,9 +199,24 @@ public class Navigator {
 	 * the pathfinder can really walk to, by that walk's length; one behind a
 	 * fence or wall is passed over. With none loaded, the straight distance.
 	 */
+	/* Leaving an area (inside it or at its edge): its arrival waypoint first, when it can be walked to (owner). */
+	Coord2d me0 = ctx.mypos();
+	NavGraph.Node dep = departure(me0);
+	if(dep != null) {
+	    try {
+		Coord2d rc = lc.resolve(dep.loc);
+		double d = (rc == null) ? Double.POSITIVE_INFINITY : ctx.pathlen(me0, rc);
+		if(!Double.isInfinite(d)) {
+		    dist.put(dep.id, d);
+		    via.put(dep.id, new NavGraph.Edge(-1, dep.id));
+		    q.add(new Object[] {d, dep.id});
+		}
+	    } catch(RuntimeException e) {
+	    }
+	}
 	List<NavGraph.Node> near = new ArrayList<>();
 	Map<Integer, Double> sd = new HashMap<>();
-	for(NavGraph.Node n : nodes) {
+	for(NavGraph.Node n : (q.isEmpty() ? nodes : Collections.<NavGraph.Node>emptyList())) {
 	    double d = lc.dist(here, n.loc);
 	    if(d <= NEAR) {
 		near.add(n);
@@ -142,32 +256,26 @@ public class Navigator {
 	    return(null);
 	}
 	boolean[] walled = {false};
-	Map<Integer, Double> goalcost = ends(lc, nodes, target, ctx.pf, walled);
+	haven.Area ar = areanow();
+	Map<Integer, Double> goalcost = ends(lc, nodes, target, ctx.pf, walled, tol, ar);
+	/* No waypoint walks onto the area's edge (a fenced pen, gates are never opened): as before, near it. */
+	if(goalcost.isEmpty() && (ar != null)) {
+	    walled[0] = false;
+	    goalcost = ends(lc, nodes, target, ctx.pf, walled, tol, null);
+	    area = null;
+	}
+	/* The area's arrival waypoint first, whenever a route reaches it; the others only when none does. */
+	if((arrival >= 0) && (graph.node(arrival) != null)) {
+	    Map<Integer, Double> g2 = new HashMap<>();
+	    for(Map.Entry<Integer, Double> e : goalcost.entrySet())
+		g2.put(e.getKey(), e.getValue() + 100000);
+	    g2.put(arrival, 0.0);
+	    goalcost = g2;
+	}
 	if(goalcost.isEmpty()) {
 	    ctx.log(walled[0] ? "No recorded waypoint near the destination can walk into it (fences or walls in the way). Record a leg that ends inside."
 		    : "No recorded waypoints near the destination. Record a route that ends there.");
 	    return(null);
-	}
-	/*
-	 * Waypoints close together are joined even with no recorded link (routes
-	 * recorded in separate goes, or by different characters, end a step apart);
-	 * the walker finds the way between them.
-	 */
-	List<NavGraph.Node> all = new ArrayList<>(nodes);
-	for(int i = 0; i < all.size(); i++) {
-	    for(int j = i + 1; j < all.size(); j++) {
-		NavGraph.Node a = all.get(i), b = all.get(j);
-		double d;
-		try {
-		    d = lc.dist(a.loc, b.loc);
-		} catch(RuntimeException ex) {
-		    continue;
-		}
-		if(d <= JOIN) {
-		    adj.computeIfAbsent(a.id, k -> new ArrayList<>()).add(new NavGraph.Edge(a.id, b.id));
-		    adj.computeIfAbsent(b.id, k -> new ArrayList<>()).add(new NavGraph.Edge(b.id, a.id));
-		}
-	    }
 	}
 	int bestgoal = -1;
 	double bestcost = Double.MAX_VALUE;
@@ -284,6 +392,16 @@ public class Navigator {
      * is set when some were tried and none could walk there.
      */
     public static Map<Integer, Double> ends(Locator lc, Collection<NavGraph.Node> nodes, Loc target, Pathfinder pf, boolean[] walled) {
+	return(ends(lc, nodes, target, pf, walled, 3 * MCache.tilesz.x));
+    }
+
+    /* The same, a waypoint counting when its walk comes within reach of target (an area's near edge, see BotContext.arrive). */
+    public static Map<Integer, Double> ends(Locator lc, Collection<NavGraph.Node> nodes, Loc target, Pathfinder pf, boolean[] walled, double reach) {
+	return(ends(lc, nodes, target, pf, walled, reach, null));
+    }
+
+    /* With the area's tiles: a waypoint counts only when its walk reaches the area's edge (see go). */
+    public static Map<Integer, Double> ends(Locator lc, Collection<NavGraph.Node> nodes, Loc target, Pathfinder pf, boolean[] walled, double reach, haven.Area area) {
 	Map<Integer, Double> ret = new HashMap<>();
 	List<NavGraph.Node> near = new ArrayList<>();
 	Map<Integer, Double> sd = new HashMap<>();
@@ -318,7 +436,7 @@ public class Navigator {
 		    continue;
 		if(checked++ >= STARTS)
 		    break;
-		double d = pf.length(rc, tc, 3 * MCache.tilesz.x);
+		double d = (area != null) ? pf.length(rc, edgepoint(area, rc), EDGEREACH) : pf.length(rc, tc, Math.max(3 * MCache.tilesz.x, reach));
 		if(!Double.isInfinite(d))
 		    ret.put(n.id, d);
 	    }
@@ -345,6 +463,9 @@ public class Navigator {
 		    return(e);
 	    }
 	}
+	/* The area's arrival waypoint is where travel ends (owner); a fenced pen's middle can't be walked to. */
+	if(atarrival(ctx.mypos()))
+	    return(null);
 	return(walkto(target, tol) ? null : route.get(route.size() - 1));
     }
 

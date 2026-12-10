@@ -16,6 +16,7 @@ import haven.bot.*;
  *   mario.record=0         keep only the result line of successful runs
  *   mario.until=MS         end of the order window (epoch ms): bots stop in time to empty the inventory
  *   mario.order=N          the order an order run works on: its items never go to Overflow
+ *   mario.every=N          the schedule's interval in minutes, for the quality tile records (TileLog)
  */
 public class AutoRun {
     public static final boolean on = Utils.getprop("mario.autorun", null) != null;

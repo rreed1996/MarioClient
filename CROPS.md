@@ -2,6 +2,47 @@
 
 Game facts about crops and how the farming bots use them. Some stage data comes from the Nurgling 2 client. Entries marked "?" are unverified.
 
+## Setting up fields
+
+Everything is set up in the **Areas** window (Bots > Areas).
+- **New area:** the area button at the top, then drag a rectangle on the map.
+- **Roles:** the **+** beside the role list. The x on a role removes it.
+- **Role settings:** the gear at the end of the Color row.
+- **Put and Take:** drop an item on the panel, or type its name. Put is what the area stores, Take what bots may take from it. Clicking a Put item sets its keep amount.
+
+### Once for the whole base
+1. **Swill area:** a trough and cisterns, role **Swill**. In its gear, **Min q** is the lowest quality poured in (e.g. 500).
+2. **Dumping zone:** an empty spot, role **Dumping zone**. What can't be swilled is dropped there.
+3. **Swill list and Dump list** (Options > Custom settings): add the seeds and produce you farm, with a quality cut-off on the Dump list if wanted.
+4. **Extra stock (optional):** an area with role **Storage** (kind in its gear, e.g. Barrels) and the item under Put. What a seed area doesn't keep goes there first, then to swill, then to the Dumping zone.
+
+### A bulk field
+1. Plow the field and draw an area over it. Role **Crop**; in its gear pick the crop from the **Crop** list, e.g. Barley.
+2. Draw a seed area next to it with one or two chests in it. Role **Normal bulk seeds/produce**. Put and Take: the seeds (or the produce for onions, garlic, beetroot).
+   - Room: 1800 barley seeds is about 36 stacks, so one large chest.
+   - Leave the keep amount empty. The field sets it.
+3. In the field's gear, **Seeds from:** pick the seed area.
+4. For straw, fibres and the like: an area whose Put lists them. Click the box badge on the item to allow stockpiles.
+5. Run **Farm a field** (right-click it on the bot bar), choosing the field.
+   - The run counts the plowed tiles. From then on the seed area keeps exactly what the field needs: tiles x 5 seeds, or tiles x 1 produce, in whole stacks.
+   - Two fields can pick the same seed area: their needs add up.
+   - A keep amount typed on the Put item wins over the counted one.
+
+### Several bulk fields of one crop
+1. Set up each field as above, all picking the same seed area under **Seeds from**.
+2. Run **Farm all fields**, choosing the seed area.
+   - Each field is harvested and its harvest stored before the next field.
+   - Then each field is replanted in full, one at a time, with the best seeds of all the harvests.
+   - **Harvest when:** every field fully ripe (the default), only the fully ripe fields, or every ripe plant.
+
+### A quality field
+1. Lay out 1x1 plowed tiles separated by paving (see "Raising quality" below). Draw one area over them, role **Crop**, the crop picked in its gear.
+2. Draw a Quality seeds area with chests. Role **Quality seeds**. Put and Take: the seeds or produce.
+   - In its gear, **Fill %:** how full Manage inventory keeps the chests. Empty means half full.
+3. In the field's gear, **Seeds from:** pick the Quality seeds area. Several quality fields of one plant can each have their own.
+4. Optional: an area with role **Excess quality seeds** for what the quality chests hold over their Fill %. It feeds the bulk fields first.
+5. Run **Farm for quality** from the Scheduler, at the interval you choose.
+
 ## General mechanics
 
 **Plants.** Plants in a field are objects named `gfx/terobjs/plants/<crop>`. Their growth stage is the first byte of the sprite data (the client can show it as a coloured circle: Custom settings > Objects).
@@ -44,7 +85,21 @@ The quality farm bot (`farmq field= seeds= crop= extras=store|leave stage=`) is 
 3. Store everything replantable in the quality seed area's containers, one pile per square, never merged.
 4. Plant **one** empty tile with the best there is: the best seed pile of at least 5 (a best pile under 5 is merged onto the next-best one with room, 50 at most), or the best single produce item, looked for inside stacks too. For carrots, turnips and leeks, whichever of the two is better, seeds on a tie. The rest goes back.
 5. The rest of the harvest is dropped as it comes (leaves, crying onions, slices, radishes) or already lies on the ground (straw, fibres). At the end it is picked up and stored, or with `extras=leave` left to decay.
-6. One line goes to #information: what was harvested, what was planted and the best left in storage.
+6. If anything was harvested, two pictures go to #information for that crop, last 30 days: its quality chart and its rolls chart (the rolls chart once it has harvested tile records, see below). The title names the crop and the field. A run that harvested nothing posts nothing there. The summary line stays in the run log.
+
+### Tile records
+
+Each tile the quality farm bot plants gets a record in `~/.haven-bot/hist-tiles.txt`, one line per tile:
+- When planted: the tile's place, crop, field, character, time, seed quality, the schedule's interval in minutes (empty for a run started by hand), the season, and the distance in tiles to the nearest bee hive and mound bed in view.
+- On each run: the stage of every recorded tile, with the time it was first seen.
+- When harvested: the time and the harvest's quality. The result is `higher`, `lower` or `same` (less than 0.1 apart).
+- A recorded tile found empty or holding another crop before the bot harvests it is closed as `lost`.
+- Plants that were not planted by the bot have no record, and their harvest is not counted.
+- Lettuce, watermelon and pumpkin give their quality when the head is opened. It goes to the recorded tile the head lies on or next to.
+
+Two reports come from these records (`!report rolls`, `!report growth`):
+- Rolls: per crop and interval, how many harvested tiles came out different from their seed, higher, lower, and the same (within 0.1).
+- Growth: per crop and field, hours from planting until each stage was first seen. A run only sees a stage when it looks, so a stage was reached up to one interval earlier.
 
 ## Crop groups
 
@@ -76,15 +131,24 @@ Any onion can come out "crying"; crying onions are never replanted.
 1. Go to the field (an area with a Crop role, or `crop=`).
 2. Harvest the ripe plants, nearest first, storing in trips when 5 inventory squares are left. With "Only harvest when the whole field is ripe" (`whole=yes`, the default) nothing is harvested until every plant is ripe; in a scheduled run the bot posts the field's ripe percentage and asks the Scheduler to check again later (`recheck=` minutes).
 3. Pick up and store (or leave) what dropped on the ground.
+   - Lettuce, watermelon, pumpkin: in trips. As many heads as fit are picked up, all Split or Sliced, the seeds stored, then the leaves, slices or flesh. Back for more until none are left.
+   - With `extras=leave` the leaves, slices or flesh are dropped right after each Split or Slice.
 4. Replant every free plowed tile with the best seeds or produce there are: excess quality seeds first, then the best of all bulk storage (see below), in trips until the field is full.
 5. Store what is left, and post one line to #information: harvest quality and tiles, replanted quality and tiles.
+
+Keeping the best seeds or produce:
+- During the harvest every copy of the replant item goes to bulk storage, also those below their Dump list cut-off, so they can all be compared.
+- A bulk area with chests and a keep amount (the Put entry's keep) holds only the best of the item in its chests, the keep amount in whole stacks. See "Best kept in chests" below.
+- What is not kept leaves: to a Storage area that takes it, else swill (at or above the Swill area's Min q), else the Dumping zone.
+- Storage full mid-harvest: the lowest there are, carried or stored, leave the same way, and the harvest carries on. Chests that keep the best are never taken from.
+- A barrel counts at its average quality, so the lowest are taken out barrel by barrel, lowest barrel first.
 
 A freshly plowed empty field is planted from storage straight away. The item to replant with is learned at the first harvest; before that, it is found in the areas' Put/Take lists by the crop's name.
 
 ### Where replanting seeds/produce come from
 
 1. Areas with the **Excess quality seeds** role that list the item under Take: all of it, best first.
-2. Still short: every area with the **Normal bulk seeds/produce** or **Bulk seed sorting** role that lists it under Take: the highest quality first, wherever it is. Stockpiles (quality unknown) only when containers and barrels don't have enough. Readings of containers and barrels are reused for an hour.
+2. Still short: every area with the **Normal bulk seeds/produce** or **Bulk seed sorting** role that lists it under Take: the highest quality first, wherever it is. Stockpiles (quality unknown) only when containers and barrels don't have enough. Readings of containers and barrels are reused for an hour, unless something was stored in the area since, or the reading found none.
 
 After replanting, unused seeds or produce that came from an Excess area go back into it. The rest goes to bulk storage.
 
@@ -124,16 +188,25 @@ Trellis crops (grapes `wine`, hops, peppercorn `pepper`, peas, cucumber, wild go
 - **Pouring in:** hold one stack and Shift+Ctrl right-click the barrel: every stack of that kind goes in, but only if the barrel already holds that item. Into an empty barrel only the held stack goes; the next pour fills the rest.
 - **Taking out:** Take gives a stack (50 seeds) per press.
 
+### Best kept in chests
+
+A bulk area (**Normal bulk seeds/produce** or **Bulk seed sorting**) with chests and a keep amount, for seeds or produce. The keep amount is the one typed on the item's Put entry, or else what the fields that name the area under **Seeds from** need (see "Setting up fields"):
+- The chests hold the best of the item, the keep amount. Whole stacks, so a little over when the stacks don't add up exactly. Each stack keeps its own quality.
+- At every storing trip the carried copies and the chests are compared: the worse chest stacks come out, the better carried ones go in, and everything not kept leaves the area (Storage area, swill, Dumping zone).
+- Barrels in such an area are not filled. Manage inventory moves their better seeds into the chests and empties the rest out, lowest barrel first.
+- For extra stock, put barrels in a Storage area that lists the item: what leaves goes there first.
+
 ### Quality-sorted seed barrels
 
-An area with the **Bulk seed sorting** role holds one crop's seeds in several barrels kept apart by quality. Each stack goes into the best barrel that is not better than it (raising that barrel, never lowering a better one); better than every barrel: an empty barrel, else the top one; worse than every barrel: the lowest. Stacks of one quality, or all bound for the same barrel, go in with one Shift+Ctrl pour. Replanting takes from the top barrel, swill from the lowest.
+An area with the **Bulk seed sorting** role and no chests holds one crop's seeds in several barrels kept apart by quality. Each stack goes into the best barrel that is not better than it (raising that barrel, never lowering a better one); better than every barrel: an empty barrel, else the top one; worse than every barrel: the lowest. Stacks of one quality, or all bound for the same barrel, go in with one Shift+Ctrl pour. Replanting takes from the top barrel, swill from the lowest.
 
 ## Swill
 
 Farming surplus becomes swill, which feeds animals and compost bins.
-- **Swill list** (Options > Custom settings): only items on it ever go to swill. Each entry can have a minimum quality; copies below it are dumped instead (low-quality feed lowers the animals' quality).
+- **Swill list** (Options > Custom settings): only items on it ever go to swill.
+- **Min q** on each Swill area (role settings, the gear button in Bots > Areas): a copy goes to the Swill area with the highest Min q it meets. Below every one it is dumped instead (low-quality feed lowers the animals' quality).
 - **Keep amounts:** a Put item in an area can carry a keep amount. Manage inventory (`manage`) moves what an area holds above it to a Storage area, then swill, then the Dumping zone (Dump-list items only), else Overflow.
-- **Quality seed chests** are kept at most half full: close piles are merged first, then the lowest piles go to their Excess quality seeds area, else swill.
+- **Quality seed chests** are kept at most half full, or at the Quality seeds area's **Fill %**: close piles are merged first, then the lowest piles go to their Excess quality seeds area, else swill.
 - **The Swill area** holds the trough and the cisterns. Items are poured into the trough (hold one, Shift+Ctrl right-click it). After every trip the trough is lifted, emptied into the cistern with the most room (right-click the cistern while carrying it) and put back where it stood, facing the same way.
 - **Cisterns** (`gfx/terobjs/cistern`, window "Cistern": litres and quality, an Empty button) are full at 2000 l. When every cistern is full, the one with the lowest-quality swill is emptied and used; if the trough's swill is worse than every cistern's, the trough's is thrown away instead.
 - Swill per item: seeds about 0.02 l each (500 wheat seeds make about 10 l), most produce 0.1 l.
@@ -142,7 +215,8 @@ Farming surplus becomes swill, which feeds animals and compost bins.
 
 `feed threshold=LITRES water=yes|no`:
 - Areas with the **Swill consumers** role hold feeding troughs (full at 200 l, window "Food trough") and chicken coops; **Compost** areas hold compost bins.
-- The Swill area's trough is filled from the lowest-quality cistern holding any (right-click the cistern while carrying the trough) and carried to each trough or coop that isn't full; a right-click with the carried trough pours. A trough reads 0 when empty and 7 when full; a compost bin 31 when full.
+- Each consumer and compost area names the Swill area it is fed from (**Swill from** in the area's role settings, the gear button in Bots > Areas). An area with none is not fed, and #information says so.
+- Each Swill area's consumers are fed in turn. The Swill area's trough is filled from the lowest-quality cistern holding any (right-click the cistern while carrying the trough) and carried to each trough or coop that isn't full; a right-click with the carried trough pours. A trough reads 0 when empty and 7 when full; a compost bin 31 when full.
 - A coop's state number is two flags: fodder full adds 2, water full adds 1 (3 = both full). A coop is ticked off only when its own number says so.
 - Compost bins are filled only when every consumer trough is full and the cisterns hold more than the threshold.
 - Leftover swill goes back into the lowest-quality cistern with room. One line goes to #information: swill used and what the cisterns hold.

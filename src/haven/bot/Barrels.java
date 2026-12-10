@@ -37,6 +37,12 @@ public class Barrels {
 	return(null);
     }
 
+    /* Does barrel b hold water? Its contents overlay names it. */
+    public static boolean watery(Gob b) {
+	String c = contents(b);
+	return((c != null) && c.toLowerCase().contains("water"));
+    }
+
     /* Does barrel b hold anything? */
     public static boolean filled(Gob b) {
 	synchronized(b) {

@@ -58,7 +58,7 @@ public class Crops {
 
 	public String gob() {return(GameFacts.s("dir.plants") + plant);}
 	/* Items it takes to plant one tile with seeds (true) or its produce. */
-	public int pertile(boolean seed) {return(seed ? 5 : 1);}
+	public int pertile(boolean seed) {return(pertileof(seed));}
     }
 
     /*
@@ -93,6 +93,9 @@ public class Crops {
     private static String norm(String s) {
 	return(s.toLowerCase().replaceAll("[^a-z]", ""));
     }
+
+    /* Items it takes to plant one tile: 5 seeds, or 1 of the produce. */
+    public static int pertileof(boolean seed) {return(seed ? 5 : 1);}
 
     /* The crop called s ("Red Onion", "redonion", "red onion"...), or null. */
     public static Crop find(String s) {

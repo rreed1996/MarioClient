@@ -166,13 +166,72 @@ public class EquipSets {
      * Returns null when worn, else why not.
      */
     public static String wear(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
-	if(worn(ctx, isit) != null)
+	if((worn(ctx, isit) != null) && others(ctx, isit).isEmpty())
 	    return(null);
+	/* No drinking in the middle of a swap: the tool would be left on the cursor. */
+	try(AutoCloseable h = Needs.hold()) {
+	    return(wear0(ctx, isit, title));
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+    }
+
+    /* The hand slots (Equipory.ecoords 6 and 7); a two-handed tool shows in both. */
+    private static final int[] HANDS = {6, 7};
+
+    /* What the hands hold other than an item isit takes. */
+    private static List<GItem> others(BotContext ctx, java.util.function.Predicate<String> isit) {
+	List<GItem> ret = new ArrayList<>();
+	Equipory equ = own(ctx.gui);
+	if(equ == null)
+	    return(ret);
+	synchronized(ctx.ui) {
+	    for(WItem w : equ.children(WItem.class)) {
+		int ep = equ.epat(w.c);
+		if((ep != HANDS[0]) && (ep != HANDS[1]))
+		    continue;
+		String r = resname(w);
+		if(((r == null) || !isit.test(r)) && !ret.contains(w.item))
+		    ret.add(w.item);
+	    }
+	}
+	return(ret);
+    }
+
+    /*
+     * Takes everything else out of the hands first, into the belt, else the inventory (owner: one tool
+     * in the hands at a time, so a two-handed one always fits).
+     */
+    private static String emptyhands(BotContext ctx, java.util.function.Predicate<String> isit) {
+	for(GItem g : others(ctx, isit)) {
+	    ctx.check();
+	    String nm = Inv.shortname(g.resource().name);
+	    ctx.take(g);
+	    /* On the cursor the item is a new widget: only that something is held can be checked. */
+	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
+		return("couldn't take the " + nm + " out of the hand");
+	    if(!tobelt(ctx)) {
+		ctx.putback();
+		if(!ctx.waitfor(() -> !ctx.holding(), 3000))
+		    return("no room in the belt or the inventory for the " + nm);
+	    }
+	}
+	return(null);
+    }
+
+    private static String wear0(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
 	Equipory equ = own(ctx.gui);
 	if(equ == null)
 	    return("the equipment is not loaded yet");
 	if(ctx.holding())
 	    ctx.putback();
+	String err = emptyhands(ctx, isit);
+	if(err != null)
+	    return(err);
+	if(worn(ctx, isit) != null)
+	    return(null);
 	WItem src = null;
 	Inventory from = null;
 	for(Inventory inv : carried(ctx)) {
@@ -203,12 +262,37 @@ public class EquipSets {
 	    return("the game wouldn't put the " + title + " on");
 	}
 	awaitswapped(ctx, equ, before, h);
+	/* The tool taken off goes into the square the new one left when that was the belt (seen: a swap
+	 * there is one click), into a free belt square when the new one came from the inventory (owner:
+	 * tools always go back to the belt), and only then into the inventory square it left. */
+	if(ctx.holding() && (from != ctx.gui.maininv)) {
+	    ctx.putheld(from, sq);
+	    ctx.waitfor(() -> !ctx.holding(), 3000);
+	}
+	if(ctx.holding())
+	    tobelt(ctx);
 	if(ctx.holding()) {
 	    ctx.putheld(from, sq);
 	    if(!ctx.waitfor(() -> !ctx.holding(), 3000))
 		ctx.putback();
 	}
 	return((worn(ctx, isit) != null) ? null : ("the " + title + " didn't stay on"));
+    }
+
+    /* Puts the held item into a free square of a worn container (the belt). True when it went. */
+    private static boolean tobelt(BotContext ctx) {
+	Inventory main = ctx.gui.maininv;
+	for(Inventory i : carried(ctx)) {
+	    if(i == main)
+		continue;
+	    Coord fs = ctx.freeslot(i);
+	    if(fs == null)
+		continue;
+	    ctx.putheld(i, fs);
+	    if(ctx.waitfor(() -> !ctx.holding(), 3000))
+		return(true);
+	}
+	return(false);
     }
 
     /*

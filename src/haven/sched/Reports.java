@@ -21,9 +21,12 @@ public class Reports {
 	{"quality", "Quality farming", "Per crop: the best quality left in the quality seed storage after each quality farm run, each harvest's low to high, and the quality planted."},
 	{"bulk", "Bulk farming", "Per crop: each bulk farm run's average harvest quality with its low to high, and the average quality replanted."},
 	{"swill", "Swill", "The swill in all the cisterns after each feed or swill run, and the swill each feeding used."},
-	{"milk", "Milk", "The milk in the Milk source area (barrels and cisterns) at each reading: every order run starts with one, and every refill makes one; the line across is what orders need."},
+	{"milk", "Milk", "The milk in the Drinking hub areas (barrels and cisterns) at each reading: every order run starts with one, and every refill makes one; the line across is what orders need."},
 	{"items", "Items owned", "How many of each item you own, day by day (what containers held when last opened, plus what characters carry). `all`: the 12 you have most of."},
 	{"runs", "Scheduled runs", "Runs per day, OK and failed, and per schedule how many ran, failed and how long they took."},
+	{"rolls", "Quality rolls", "Per crop: of the tiles the quality farm bot planted and later harvested, the share whose harvest differed from the seed that planted them, came out higher, or lower (0.1 or more apart), grouped by the schedule interval of the run that planted them."},
+	{"growth", "Growth", "Per crop and field: hours from planting until each stage was first seen on a quality farm run, the median with the fastest and slowest tile, and the seasons and nearby bee hives and mound beds."},
+	{"trees", "Tree growth", "Per tree kind: days from planting until each tree the tree farm bot planted was first seen fully grown, the median with the fastest and slowest tree, how many are growing now, and the seasons they were planted in."},
 	{"herd", "Herds", "Per kind of animal: the average herd score (the KEEP / CULL number) of the living animals after each herd run, for the whole herd, adults, males and females (young in both), and how each stat changed over the span. `all`: every kind. A stat after the kind charts that stat for the same four groups: `sheep quality`, `all milk#` (quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism)."},
     };
 
@@ -38,6 +41,9 @@ public class Reports {
 	case "items": case "item": case "owned": return("items");
 	case "runs": case "run": case "schedules": return("runs");
 	case "herd": case "herds": case "animals": case "animal": return("herd");
+	case "rolls": case "roll": case "rerolls": case "reroll": return("rolls");
+	case "growth": case "grow": case "growing": return("growth");
+	case "trees": case "tree": case "treegrowth": return("trees");
 	}
 	return(null);
     }
@@ -410,11 +416,11 @@ public class Reports {
 	return(r);
     }
 
-    /* Milk: litres in the Milk source at each reading; the line is the orders' setpoint. */
+    /* Milk: litres in the Drinking hubs at each reading; the line is the orders' setpoint. */
     static Series milk(SchedData data) {
 	Series s = new Series();
 	s.name = "Milk"; s.pre = ""; s.suf = " l"; s.dec = 0; s.per = "since the last reading";
-	s.ptitle = "Milk in the Milk source";
+	s.ptitle = "Milk in the Drinking hubs";
 	s.keys.add(new Key(LINE, BLUE, "Litres in its barrels and cisterns"));
 	double min = num(data.settings.getProperty("milkmin", "0"));
 	if(!Double.isNaN(min) && (min > 0)) {
@@ -668,7 +674,7 @@ public class Reports {
     public static Made make(String kind, String what, int days, SchedData data) {
 	String k = kind(kind);
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, swill, milk, items, runs or herd)"));
+	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, rolls, growth, trees, swill, milk, items, runs or herd)"));
 	days = Math.max(1, Math.min(3650, days));
 	long to = System.currentTimeMillis(), from = to - days * 86400000L;
 	String span = "last " + days + " day" + ((days == 1) ? "" : "s");
@@ -744,6 +750,15 @@ public class Reports {
 	    }
 	    break;
 	}
+	case "rolls":
+	    img = TileReports.rolls(what, from, to, span);
+	    break;
+	case "growth":
+	    img = TileReports.growth(what, from, to, span);
+	    break;
+	case "trees":
+	    img = TreeReports.growth(what, from, to, span);
+	    break;
 	case "swill": {
 	    Series[] s = swill();
 	    if(s[0].pts.isEmpty())
@@ -754,7 +769,7 @@ public class Reports {
 	case "milk": {
 	    Series s = milk(data);
 	    if(s.pts.isEmpty())
-		throw(new IllegalArgumentException("Milk: nothing recorded yet; order runs and milk refills read the Milk source"));
+		throw(new IllegalArgumentException("Milk: nothing recorded yet; order runs and milk refills read the Drinking hubs"));
 	    img = bigcard("Milk", "", Collections.singletonList(s), from, to, span, null, null);
 	    break;
 	}
@@ -788,20 +803,53 @@ public class Reports {
 			  new String[] {"Schedule", "Job", "Runs", "Failed", "Average", "Last"});
 	}
 	}
+	String cap = "📈 **" + t + "**" + (((what != null) && !what.trim().isEmpty() && !what.trim().equalsIgnoreCase("all")) ? (": " + what.trim()) : "") + ", " + span;
+	return(save(k, img, to, cap));
+    }
+
+    static Made save(String k, BufferedImage img, long to, String cap) {
 	try {
 	    Path dir = SchedData.dir().resolve("reports");
 	    Files.createDirectories(dir);
-	    /* Pictures older than a day are not needed any more (they are in Discord). */
-	    try(DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.png")) {
-		for(Path p : ds)
-		    if(Files.getLastModifiedTime(p).toMillis() < to - 86400000L) Files.deleteIfExists(p);
-	    }
+	    cleanold(dir, to);
 	    Path png = dir.resolve(k + "-" + to + ".png");
 	    ImageIO.write(img, "png", png.toFile());
-	    String cap = "📈 **" + t + "**" + (((what != null) && !what.trim().isEmpty() && !what.trim().equalsIgnoreCase("all")) ? (": " + what.trim()) : "") + ", " + span;
 	    return(new Made(png, cap));
 	} catch(java.io.IOException e) {
-	    throw(new IllegalArgumentException("Couldn't save the picture: " + e.getMessage()));
+	    throw(new IllegalArgumentException("Couldn't save the picture (" + e.getClass().getSimpleName() + "): " + e.getMessage()));
+	}
+    }
+
+    /*
+     * After a quality harvest: the crop's quality chart, and its rolls chart once
+     * it has harvested tile records. Last 30 days, titled with the crop and field.
+     */
+    public static List<Made> harvestcharts(String crop, String field) {
+	long to = System.currentTimeMillis(), from = to - 30 * 86400000L;
+	String span = "last 30 days";
+	List<Made> ret = new ArrayList<>();
+	Series s = quality().get(crop);
+	if(s != null)
+	    ret.add(save("quality", bigcard(s.name + " quality", field, Collections.singletonList(s), from, to, span, null, null), to, ""));
+	if(!TileReports.rolldata(c -> c.equalsIgnoreCase(crop), from, to).isEmpty())
+	    ret.add(save("rolls", TileReports.rolls(c -> c.equalsIgnoreCase(crop), from, to, span, crop + " rolls", field), to, ""));
+	return(ret);
+    }
+
+    /*
+     * Deletes pictures older than a day (they are in Discord). Reports made at the
+     * same time take turns, and a picture that can't be read or deleted is left for next time.
+     */
+    static synchronized void cleanold(Path dir, long now) {
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.png")) {
+	    for(Path p : ds) {
+		try {
+		    if(Files.getLastModifiedTime(p).toMillis() < now - 86400000L)
+			Files.deleteIfExists(p);
+		} catch(java.io.IOException e) {
+		}
+	    }
+	} catch(java.io.IOException e) {
 	}
     }
 

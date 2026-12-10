@@ -8,24 +8,28 @@ import java.util.function.*;
 /* What areas hold beyond what they should: counting it, taking it out lowest quality first, sending it on. Quality chests. */
 public class Surplus {
 
-    /* Total swill in the Swill area's cisterns, for the Information channel: read from every cistern. */
-    public static void swillinfo(BotContext ctx, String what) {
+    /* Total swill in every Swill area's cisterns, a line for the Manage inventory post: read from every cistern. */
+    public static String swillinfo(BotContext ctx) {
 	try {
-	    Area t = ctx.arrive(Swill.area(ctx));
-	    List<Swill.Cistern> cs = Swill.survey(ctx, t);
+	    List<Swill.Cistern> cs = new ArrayList<>();
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has(Swill.ROLE, null))
+		    cs.addAll(Swill.survey(ctx, ctx.arrive(a)));
+	    }
 	    double sum = 0;
 	    List<String> each = new ArrayList<>();
 	    for(Swill.Cistern c : cs) {
 		sum += c.litres;
 		each.add(c.toString());
 	    }
-	    Notify.info("%s; cisterns %.0f l in %d (%s)", what, sum, cs.size(), String.join(", ", each));
+	    ctx.log("Cisterns %.0f l in %d (%s)", sum, cs.size(), String.join(", ", each));
 	    /* For the swill report (Scheduler). */
 	    History.add(History.CISTERN, "swill", History.num(sum), Integer.toString(cs.size()), History.num(cs.size() * GameFacts.d("num.cistern.litres")), "");
+	    return(String.format("Cisterns: %.0f l in %d", sum, cs.size()));
 	} catch(RuntimeException e) {
 	    if(e instanceof BotContext.Stopped)
 		throw(e);
-	    Notify.info("%s; cisterns not read (%s)", what, e.getMessage());
+	    return("⚠ Cisterns not read (" + e.getMessage() + ")");
 	}
     }
 
@@ -167,7 +171,7 @@ public class Surplus {
     /*
      * Takes need of the item out of area a, in inventory loads, lowest
      * quality first from containers (barrels and piles after), and sends
-     * each load to swill (below the minimum quality: to the Dumping zone).
+     * each load to swill (below every Swill area's cut-off: to the Dumping zone).
      * Returns how many went.
      */
     static int takeout(BotContext ctx, Areas.Area a, Predicate<String> isit, String pat, int need, Map<Long, List<double[]>> seen) {
@@ -311,11 +315,10 @@ public class Surplus {
 	}
     }
 
-    /* Carried items matching want: to swill, or to the Dumping zone if below their minimum quality. */
+    /* Carried items matching want: to swill, or to the Dumping zone if below every Swill area's cut-off. */
     static void send(BotContext ctx, Predicate<WItem> want) {
-	SwillList sl = SwillList.get();
-	Predicate<WItem> low = w -> want.test(w) && sl.toolow(BotContext.itemname(w), BotContext.q(w));
-	Predicate<WItem> ok = w -> want.test(w) && sl.swills(BotContext.itemname(w), BotContext.q(w));
+	Predicate<WItem> low = w -> want.test(w) && Swill.toolow(ctx.areas, BotContext.itemname(w), BotContext.q(w));
+	Predicate<WItem> ok = w -> want.test(w) && Swill.swills(ctx.areas, BotContext.itemname(w), BotContext.q(w));
 	if(Inv.units(ctx, low) > 0) {
 	    Set<Integer> dumps = new LinkedHashSet<>();
 	    for(Areas.Area z : ctx.areas.all()) {
@@ -323,7 +326,7 @@ public class Surplus {
 		    dumps.add(z.id);
 	    }
 	    if(dumps.isEmpty())
-		ctx.log("Swill: items below their minimum quality stay in the inventory (no Dumping zone)");
+		ctx.log("Swill: items below every Swill area's cut-off stay in the inventory (no Dumping zone)");
 	    else
 		Storing.dump(ctx, Storing.nearest(ctx, dumps), low);
 	}
@@ -511,7 +514,7 @@ public class Surplus {
 
     /*
      * Quality seed chests: merge close piles, then move the lowest-quality
-     * Swill-list items out until half full. Returns how many went.
+     * Swill-list items out until the area's fill percentage (half by default). Returns how many went.
      */
     static int halve(BotContext ctx, Areas.Area a, boolean dry) {
 	SwillList sl = SwillList.get();
@@ -521,7 +524,7 @@ public class Surplus {
 	    String nm = BotContext.itemname(w);
 	    return((nm != null) && (sl.listed(nm) || !ctx.areas.excessfor(ctx.lc, nm).isEmpty()));
 	};
-	int sent = 0;
+	int sent = 0, pct = FieldLinks.qpct(a);
 	Area tiles = ctx.arrive(a);
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    for(int round = 0; round < 20; round++) {
@@ -543,9 +546,9 @@ public class Surplus {
 			ctx.log("InvMan: merged %d seed pile(s) in the quality chest at %s into piles of close quality (within %.1f) before counting", m, c.rc, CLOSEQ);
 		}
 		int squares = inv.isz.x * inv.isz.y, items = ctx.items(inv).size();
-		int over = items - squares / 2;
+		int over = items - (squares * pct / 100);
 		if(round == 0)
-		    ctx.log("InvMan: quality chest at %s in %s holds %d item(s) in %d squares%s", c.rc, a.name, items, squares,
+		    ctx.log("InvMan: quality chest at %s in %s holds %d item(s) in %d squares, keeps %d%%%s", c.rc, a.name, items, squares, pct,
 			    (over > 0) ? (": " + over + " lowest to swill") : "");
 		if((over <= 0) || dry) {
 		    if(!dry)
@@ -597,5 +600,174 @@ public class Surplus {
 	    }
 	}
 	return(sent);
+    }
+
+    /* One container stack or barrel of bulk storage: its quality, units and area. chest: never dumped. */
+    private static class Low {
+	final double q;
+	final int n;
+	final Areas.Area a;
+	boolean chest;
+	Low(double q, int n, Areas.Area a) {this.q = q; this.n = n; this.a = a;}
+    }
+
+    /* Chests of a bulk area with a keep amount hold the best: never taken from to make room. */
+    private static boolean keptchests(BotContext ctx, Areas.Area a, String item) {
+	return(KeepBest.keep(ctx.areas, a, item) > 0);
+    }
+
+    /* Every container stack and barrel of item in the bulk storage areas, read now, lowest first. */
+    private static List<Low> bulkstock(BotContext ctx, String item) {
+	List<Low> ret = new ArrayList<>();
+	for(Areas.Area a : BulkSource.areas(ctx, item)) {
+	    BulkSource.Reading r = BulkSource.survey(ctx, a, item);
+	    if(r == null)
+		continue;
+	    boolean kc = keptchests(ctx, a, item);
+	    for(BulkSource.Src s : r.srcs) {
+		for(double[] st : s.stacks) {
+		    Low l = new Low(st[0], (int)st[1], a);
+		    l.chest = kc && "c".equals(s.kind);
+		    ret.add(l);
+		}
+	    }
+	}
+	ret.sort(Comparator.comparingDouble((Low l) -> l.q));
+	return(ret);
+    }
+
+    private static int units(List<Low> ls) {
+	int n = 0;
+	for(Low l : ls)
+	    n += l.n;
+	return(n);
+    }
+
+    private static Areas.Area dumpzone(BotContext ctx) {
+	Set<Integer> dz = new LinkedHashSet<>();
+	for(Areas.Area z : ctx.areas.all()) {
+	    if(z.has("dump", null))
+		dz.add(z.id);
+	}
+	return(dz.isEmpty() ? null : Storing.nearest(ctx, dz));
+    }
+
+    /*
+     * Storage is full and copies of item are still carried: that many units,
+     * the lowest of carried and stored together, leave (Storing.away). Chests
+     * that keep the best are left alone. Returns how many went.
+     */
+    public static int makeroom(BotContext ctx, String item) {
+	try(Timing.Span t = Timing.begin("making room in storage")) {
+	    List<WItem> carried = new ArrayList<>();
+	    int c = 0;
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(item.equals(BotContext.itemname(w))) {
+		    c += Math.max(1, BotContext.units(w));
+		    carried.add(w);
+		}
+	    }
+	    if(c == 0)
+		return(0);
+	    List<Low> st = bulkstock(ctx, item);
+	    /* The lowest c units of carried and stored together. */
+	    carried.sort(Comparator.comparingDouble(BotContext::q));
+	    List<double[]> cq = new ArrayList<>(), sq = new ArrayList<>();
+	    for(WItem w : carried)
+		cq.add(new double[] {BotContext.q(w), Math.max(1, BotContext.units(w))});
+	    for(Low l : st) {
+		if(!l.chest)
+		    sq.add(new double[] {l.q, l.n});
+	    }
+	    int[] pick = lowest(cq, sq, c);
+	    Set<WItem> go = Collections.newSetFromMap(new IdentityHashMap<>());
+	    go.addAll(carried.subList(0, pick[0]));
+	    int fromstore = pick[1];
+	    ctx.log("Storage is full with %d %s still carried: the lowest leave (%d carried stacks, %d units from storage)",
+		    c, Inv.shortname(item), go.size(), fromstore);
+	    int done = 0;
+	    if(!go.isEmpty()) {
+		Predicate<WItem> mine = w -> go.contains(w);
+		int u0 = Inv.units(ctx, mine);
+		Storing.away(ctx, mine, true);
+		done += u0 - Inv.units(ctx, mine);
+	    }
+	    if(fromstore > 0)
+		done += sendlowest(ctx, item, st, fromstore);
+	    return(done);
+	}
+    }
+
+    /*
+     * Of n units, the lowest among carried and stored ({quality, units}, each
+     * lowest first): {carried stacks from the start, stored units}. Ties go to carried.
+     */
+    static int[] lowest(List<double[]> carried, List<double[]> stored, int n) {
+	int ci = 0, si = 0, fromstore = 0, left = n;
+	while(left > 0) {
+	    double[] w = (ci < carried.size()) ? carried.get(ci) : null;
+	    double[] l = (si < stored.size()) ? stored.get(si) : null;
+	    if((w == null) && (l == null))
+		break;
+	    if((l == null) || ((w != null) && (w[0] <= l[0]))) {
+		left -= (int)w[1];
+		ci++;
+	    } else {
+		int k = Math.min(left, (int)l[1]);
+		fromstore += k;
+		left -= k;
+		si++;
+	    }
+	}
+	return(new int[] {ci, fromstore});
+    }
+
+    /* n units of item out of bulk storage, lowest first as read in st, sent away. Returns how many went. */
+    private static int sendlowest(BotContext ctx, String item, List<Low> st, int n) {
+	/* Units per area, lowest first. */
+	Map<Areas.Area, Integer> per = new LinkedHashMap<>();
+	int left = n;
+	for(Low l : st) {
+	    if(l.chest)
+		continue;
+	    if(left <= 0)
+		break;
+	    int k = Math.min(left, l.n);
+	    per.merge(l.a, k, Integer::sum);
+	    left -= k;
+	}
+	/* Copies carried before this aren't storage's. */
+	Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
+	before.addAll(ctx.items(ctx.maininv()));
+	Predicate<String> isit = item::equals;
+	Predicate<WItem> fresh = w -> item.equals(BotContext.itemname(w)) && !before.contains(w);
+	int[] sent = {0};
+	Consumer<Predicate<WItem>> deliver = got -> {
+	    Predicate<WItem> mine = w -> got.test(w) && fresh.test(w);
+	    int u0 = Inv.units(ctx, mine);
+	    Storing.away(ctx, mine, true);
+	    sent[0] += u0 - Inv.units(ctx, mine);
+	};
+	for(Map.Entry<Areas.Area, Integer> e : per.entrySet()) {
+	    ctx.check();
+	    Areas.Area a = e.getKey();
+	    if(keptchests(ctx, a, item)) {
+		/* Barrels only, the lowest first, in inventory loads. */
+		int left2 = e.getValue();
+		for(int load = 0; (load < 100) && (left2 > 0); load++) {
+		    ctx.check();
+		    int got = SeedSort.take(ctx, ctx.arrive(a), fresh, item, left2, false);
+		    if(got <= 0)
+			break;
+		    deliver.accept(fresh);
+		    left2 -= got;
+		}
+		continue;
+	    }
+	    Map<Long, List<double[]>> seen = survey(ctx, ctx.arrive(a), w -> item.equals(BotContext.itemname(w)));
+	    takeout(ctx, a, isit, item, e.getValue(), seen, deliver);
+	}
+	ctx.log("Sent the lowest %d %s out of bulk storage", sent[0], Inv.shortname(item));
+	return(sent[0]);
     }
 }

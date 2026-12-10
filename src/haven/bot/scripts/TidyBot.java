@@ -179,7 +179,7 @@ public class TidyBot extends Bot {
 	List<Areas.Area> as = ctx.areas.putareas(ctx.lc, nm, q);
 	if(!as.isEmpty())
 	    return("-> " + as.get(0).name);
-	if(SwillList.get().swills(nm, q))
+	if(Swill.swills(ctx.areas, nm, q))
 	    return("-> swill");
 	if(!DumpList.get().dumps(nm) && !DumpList.get().dumpslow(nm, q)) {
 	    for(Areas.Area a : ctx.areas.all()) {

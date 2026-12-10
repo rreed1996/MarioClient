@@ -9,14 +9,15 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-stone",
-	"bot-plow", "bot-harvest", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-stone", "bot-clear",
+	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
 	"bot-pig", "bot-pigadd", "bot-pigcull",
 	"bot-horse", "bot-horseadd", "bot-horsecull",
-	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck",
+	"bot-goto", "bot-scenario", "bot-calibrate", "bot-gamecheck", "bot-footprint", "bot-trees",
 	"bot-areas", "bot-log", "bot-cookbook", "bot-running", "bot-stop",
+	"wp-walk", "wp-door",
     };
 
     private static final Color WOOD = new Color(176, 124, 72), WOODDK = new Color(122, 82, 46);
@@ -27,6 +28,8 @@ public class BotIcons {
     static boolean draw(String name, Graphics2D g) {
 	switch(name) {
 	case "cat-storage":   crate(g); return(true);
+	case "wp-walk":       wpwalk(g); return(true);
+	case "wp-door":       wpdoor(g); return(true);
 	case "cat-farming":   sprout(g); return(true);
 	case "cat-travel":    compass(g); return(true);
 	case "cat-tools":     wrench(g); return(true);
@@ -38,10 +41,13 @@ public class BotIcons {
 	case "bot-manage":    crate(g, 0); line(g, RED, 2.2f, 22, 26, 30, 18); line(g, RED, 2.2f, 30, 18, 30, 24); line(g, RED, 2.2f, 30, 18, 24, 18); return(true);
 	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-boards":    planks(g); return(true);
+	case "bot-blocks":    blocks(g); return(true);
 	case "bot-stone":     rocks(g); return(true);
+	case "bot-clear":     clearing(g); return(true);
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
+	case "bot-farmall":   wheat(g); line(g, GREEN, 2.4f, 25, 3, 25, 13); line(g, GREEN, 2.4f, 20, 8, 30, 8); return(true);
 	case "bot-swill":     swill(g); return(true);
 	case "bot-feed":      swill(g); line(g, RED, 2.2f, 27, 18, 31, 12); return(true);
 	case "bot-sheep":     sheep(g); return(true);
@@ -68,6 +74,8 @@ public class BotIcons {
 	case "bot-scenario":  scenario(g); return(true);
 	case "bot-calibrate": gauge(g); return(true);
 	case "bot-gamecheck": checklist(g); return(true);
+	case "bot-footprint": footprint(g); return(true);
+	case "bot-trees":     trees(g); return(true);
 	case "bot-areas":     areas(g); return(true);
 	case "bot-log":       scroll(g); return(true);
 	case "bot-cookbook":  book(g); return(true);
@@ -89,6 +97,82 @@ public class BotIcons {
 	}
     }
 
+    /* Cleared ground: a cut stump and a boulder on a flat line. */
+    private static void clearing(Graphics2D g) {
+	g.setColor(WOODDK);
+	g.setStroke(new BasicStroke(1.6f));
+	g.draw(new Line2D.Double(3, 26, 29, 26));
+	shape(g, new Rectangle2D.Double(6, 17, 9, 9), WOOD);
+	shape(g, new Ellipse2D.Double(6, 15, 9, 4), WOODDK);
+	Ellipse2D r = new Ellipse2D.Double(17, 15, 11, 11);
+	shape(g, r, new Color(150, 152, 158));
+	g.setColor(new Color(96, 98, 104));
+	g.draw(r);
+    }
+
+    /* A round tree on a trunk. */
+    private static void trees(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(14, 18, 4, 10), WOOD);
+	shape(g, new Ellipse2D.Double(6, 3, 20, 18), GREEN);
+	g.setColor(WOODDK);
+	g.draw(new Line2D.Double(9, 28, 23, 28));
+    }
+
+    /* A measured box: a log's outline with a size arrow along it. */
+    private static void footprint(Graphics2D g) {
+	Rectangle2D box = new Rectangle2D.Double(5, 9, 22, 9);
+	shape(g, box, WOOD);
+	g.setColor(GOLD);
+	g.setStroke(new BasicStroke(1.6f));
+	g.draw(box);
+	line(g, BLUE, 2.0f, 5, 25, 27, 25);
+	line(g, BLUE, 2.0f, 5, 22, 5, 28);
+	line(g, BLUE, 2.0f, 27, 22, 27, 28);
+    }
+
+    static final Color WPPINK = new Color(255, 105, 180), WPRIM = new Color(150, 40, 100);
+
+    /* Route waypoint on the map: a pink disc with a running figure. */
+    private static void wpwalk(Graphics2D g) {
+	g.setColor(WPRIM);
+	g.fill(new Ellipse2D.Double(1, 1, 30, 30));
+	g.setColor(WPPINK);
+	g.fill(new Ellipse2D.Double(3, 3, 26, 26));
+	/* Head, body, arms and legs as one figure: the outline drawn first, then the white over it. */
+	double[][] limbs = {
+	    {19, 12, 15, 19}, {18, 13, 13, 14}, {13, 14, 10, 18}, {18, 13, 22, 16}, {22, 16, 25, 13},
+	    {15, 19, 20, 21}, {20, 21, 20, 27}, {15, 19, 12, 23}, {12, 23, 7, 23},
+	};
+	for(int pass = 0; pass < 2; pass++) {
+	    g.setColor((pass == 0) ? OUTLINE : Color.WHITE);
+	    float w = (pass == 0) ? 4.6f : 2.6f;
+	    g.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	    for(double[] l : limbs)
+		g.draw(new Line2D.Double(l[0], l[1], l[2], l[3]));
+	    double r = (pass == 0) ? 3.8 : 2.8;
+	    g.fill(new Ellipse2D.Double(21 - r, 8 - r, 2 * r, 2 * r));
+	}
+    }
+
+    /* Door waypoint (doors, stairs, ladders, mine holes): a red-rimmed disc with a door. */
+    private static void wpdoor(Graphics2D g) {
+	g.setColor(RED);
+	g.fill(new Ellipse2D.Double(1, 1, 30, 30));
+	g.setColor(WPPINK);
+	g.fill(new Ellipse2D.Double(4, 4, 24, 24));
+	Path2D d = new Path2D.Double();
+	d.moveTo(10, 25);
+	d.lineTo(10, 12);
+	d.quadTo(10, 7, 16, 7);
+	d.quadTo(22, 7, 22, 12);
+	d.lineTo(22, 25);
+	d.closePath();
+	shape(g, d, WOOD);
+	line(g, WOODDK, 1.2f, 16, 9, 16, 24);
+	g.setColor(GOLD);
+	g.fill(new Ellipse2D.Double(18, 16, 2.6, 2.6));
+    }
+
     /* Three planks, stacked a little apart. */
     private static void planks(Graphics2D g) {
 	for(int i = 0; i < 3; i++) {
@@ -96,6 +180,17 @@ public class BotIcons {
 	    shape(g, p, WOOD);
 	    g.setColor(WOODDK);
 	    g.draw(new Line2D.Double(8 + i * 2, 10.5 + i * 6, 22 + i * 2, 10.5 + i * 6));
+	}
+    }
+
+    /* Three stacked wooden blocks. */
+    private static void blocks(Graphics2D g) {
+	double[][] b = {{5, 18, 11, 8}, {17, 18, 11, 8}, {11, 9, 11, 8}};
+	for(double[] r : b) {
+	    Rectangle2D p = new Rectangle2D.Double(r[0], r[1], r[2], r[3]);
+	    shape(g, p, WOOD);
+	    g.setColor(WOODDK);
+	    g.draw(new Line2D.Double(r[0] + 2, r[1] + 4, r[0] + r[2] - 2, r[1] + 4));
 	}
     }
 

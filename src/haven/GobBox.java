@@ -22,8 +22,9 @@ public class GobBox extends Sprite {
     public static final Color HIDEFILL = new Color(150, 160, 175, 165);
     public static final Color HIDEEDGE = new Color(235, 240, 250, 240);
 
-    /* Players have no collision shape in their resource: an approximate square footprint. */
-    public static final double PLAYERHALF = 2.0;
+    /* Players have no collision shape in their resource: a square footprint, half its side here. Set from the
+     * character measured with the footprint job (bot.Footprints) when there is one. */
+    public static double PLAYERHALF = 2.0;
 
     /*
      * Approximate footprints for animals, which have no collision shape:
@@ -64,11 +65,23 @@ public class GobBox extends Sprite {
     }
     public static final double PILEHALF = 5.0;
 
+    /* Footprints measured in game for objects with no collision shape (bot.Footprints), by resource name. */
+    public static final Map<String, Coord2d[]> mapped = new java.util.concurrent.ConcurrentHashMap<>();
+
     /*
-     * Approximate footprint of something whose resource has no collision
-     * shape: players, animals and stockpiles; null for anything else.
+     * Footprint of something whose resource has no collision
+     * shape: a measured one, else an estimate for players, animals and stockpiles; null for anything else.
      */
     public static Coord2d[] fallback(String resname) {
+	Coord2d[] m = (resname == null) ? null : mapped.get(resname);
+	if(m != null)
+	    return(m);
+	/* A log lying on the ground has no shape of its own: the measured stand-in log's (logs share one size). */
+	if((resname != null) && islog(resname)) {
+	    m = mapped.get(haven.bot.GameFacts.s("log.standin"));
+	    if(m != null)
+		return(m);
+	}
 	Coord2d[] cr = creature(resname);
 	if(cr != null)
 	    return(cr);
@@ -77,6 +90,12 @@ public class GobBox extends Sprite {
 	    return(rect(-h, -h, h, h));
 	}
 	return(null);
+    }
+
+    /* A log lying on the ground (dir.logs, name ending item.logend), not the old Mirkwood trunk. */
+    private static boolean islog(String res) {
+	String dir = haven.bot.GameFacts.s("dir.logs"), end = haven.bot.GameFacts.s("item.logend");
+	return(res.startsWith(dir) && res.endsWith(end) && !res.equals(haven.bot.GameFacts.s("log.mirk")));
     }
 
     /*
@@ -160,7 +179,7 @@ public class GobBox extends Sprite {
 	return(polys);
     }
 
-    private static Coord2d[] rect(double x1, double y1, double x2, double y2) {
+    public static Coord2d[] rect(double x1, double y1, double x2, double y2) {
 	return(new Coord2d[] {Coord2d.of(x1, y1), Coord2d.of(x2, y1), Coord2d.of(x2, y2), Coord2d.of(x1, y2)});
     }
 

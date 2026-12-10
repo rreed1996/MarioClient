@@ -158,6 +158,18 @@ public class BotForm extends JPanel {
 		    get = () -> {Object o = steps ? cb.getEditor().getItem() : cb.getSelectedItem(); return((o == null) ? "" : o.toString().trim());};
 		    break;
 		}
+		case WOOD: {
+		    haven.bot.Trees.reload();
+		    List<String> ws = new ArrayList<>(Collections.singletonList(p.def));
+		    ws.addAll(haven.bot.Trees.kindnames());
+		    JComboBox<String> cb = new JComboBox<>(ws.toArray(new String[0]));
+		    cb.setEditable(true);
+		    cb.setSelectedItem(v.isEmpty() ? p.def : v);
+		    cb.addActionListener(e -> updjob());
+		    ctl = cb;
+		    get = () -> {Object o = cb.getEditor().getItem(); return((o == null) ? "" : o.toString().trim());};
+		    break;
+		}
 		case AREA:
 		case SCENARIO: {
 		    String[] names = (p.kind == BotParams.Kind.AREA) ? areanames(p.role) : scenarionames();

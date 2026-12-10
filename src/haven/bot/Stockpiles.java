@@ -38,6 +38,14 @@ public class Stockpiles {
 	this.quality = quality;
     }
 
+    /* The area's open side (OpenSide), when it has one. */
+    private Coord2d openside = null;
+
+    public Stockpiles open(Areas.Area z) {
+	openside = (z == null) ? null : OpenSide.dir(z);
+	return(this);
+    }
+
     /*
      * Calibration: places a new pile holding only item w (one item, not
      * Shift+Ctrl) on free ground in this area, opens it to record its look
@@ -204,8 +212,9 @@ public class Stockpiles {
 	    /* Piles that look full (calibrated, see FullLooks) are skipped without
 	     * walking over; after a game update, run the calibrate bot. */
 	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !FullLooks.looksfull(g)).and(ctx::usable));
-	    Gob p = ctx.nearest(piles);
+	    Gob p = OpenSide.first(ctx, piles, openside);
 	    if(p != null) {
+		OpenSide.goentry(ctx, a, openside);
 		if(!fill(p, todo))
 		    skip.add(p.id);
 		continue;
@@ -214,6 +223,7 @@ public class Stockpiles {
 		/* Deterministic: retrying won't make room. */
 		return(todo.size());
 	    }
+	    OpenSide.goentry(ctx, a, openside);
 	    if(!newpile(todo.get(0)))
 		fails++;
 	}
@@ -592,7 +602,7 @@ public class Stockpiles {
      * Walks to a free spot beside box at, clear of it and of other objects,
      * nearest side first.
      */
-    private boolean standby(Packing.Box at, List<Packing.Box> taken) {
+    private boolean standby(Packing.Box at, List<Packing.Box> taken, Coord2d open) {
 	/* Far enough out that the walk's own clearance around the spot (now an
 	 * obstacle) still leaves the stand point reachable. */
 	/* With room to spare: at +3 the character still stood partly in the
@@ -617,6 +627,9 @@ public class Stockpiles {
 	List<Coord2d> sides = new ArrayList<>(), corners = new ArrayList<>();
 	for(Coord2d c : cands)
 	    (((Math.abs(c.x - cx) < 1e-6) || (Math.abs(c.y - cy) < 1e-6)) ? sides : corners).add(c);
+	/* The side facing the open side of the area first, as for logs. */
+	if(open != null)
+	    sides.sort(Comparator.comparingDouble(c -> -((c.x - cx) * open.x + (c.y - cy) * open.y)));
 	cands = new ArrayList<>(sides);
 	cands.addAll(corners);
 	/* The spot itself is an obstacle on the way there. */
@@ -649,10 +662,16 @@ public class Stockpiles {
 	    if(!arrived && ((now == null) || (now.dist(c) > 4.0)))
 		continue;
 	    double m = GobBox.PLAYERHALF + 2.0;
-	    if((now != null) && !overlaps(new Packing.Box(now.x - m, now.y - m, now.x + m, now.y + m), at))
+	    /* Clear of the spot, with nothing between it and the pile's nearest edge. */
+	    if((now != null) && !overlaps(new Packing.Box(now.x - m, now.y - m, now.x + m, now.y + m), at) && ctx.clearpath(now, nearest(at, now)))
 		return(true);
 	}
 	return(false);
+    }
+
+    /* The point of box b nearest p: where the new pile's edge faces the character. */
+    private static Coord2d nearest(Packing.Box b, Coord2d p) {
+	return(Coord2d.of(Math.max(b.x1, Math.min(b.x2, p.x)), Math.max(b.y1, Math.min(b.y2, p.y))));
     }
 
     private static boolean overlaps(Packing.Box a, Packing.Box b) {
@@ -748,7 +767,12 @@ public class Stockpiles {
 	synchronized(lastfp) {lastfp.put(BotContext.itemname(w), fp);}
 	Packing.Box area = areabox();
 	List<Packing.Box> taken = takenboxes();
-	Coord2d spot = Packing.find(area, fp, taken, ctx::plowed);
+	/* Filled back to front from the area's open side, else from where the character comes in, as log stacks are. */
+	Coord2d me = ctx.mypos();
+	Coord2d open = openside;
+	if((open == null) && (me != null))
+	    open = LogStack.cardinal(me.sub(Coord2d.of((area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2)));
+	Coord2d spot = Packing.find(area, fp, taken, ctx::plowed, open);
 	if(spot == null) {
 	    ctx.log("Stockpiles: no room left in the area for another pile");
 	    noroom = true;
@@ -764,12 +788,12 @@ public class Stockpiles {
 	double m0 = GobBox.PLAYERHALF + 2.0;
 	boolean direct = (me0 != null) && (me0.dist(spot) <= 8 * MCache.tilesz.x)
 	    && !overlaps(new Packing.Box(me0.x - m0, me0.y - m0, me0.x + m0, me0.y + m0), at)
-	    && ctx.clearline(spot, Collections.emptySet());
+	    && ctx.clearpath(me0, nearest(at, me0));
 	if(direct)
 	    ctx.note("New pile goes at %s; placing from here", spot);
 	else
 	    ctx.note("New pile goes at %s; walking beside it", spot);
-	boolean beside = direct || standby(at, taken);
+	boolean beside = direct || standby(at, taken, open);
 	if(!beside) {
 	    /* Placing from where it stands, the game walks the character there itself. */
 	    ctx.log("Stockpiles: can't get to a place beside %s; placing from here and letting the game walk there", spot);

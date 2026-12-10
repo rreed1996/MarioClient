@@ -13,7 +13,7 @@ import java.util.*;
  */
 public class Areas {
     /* Every role an area can have, in the order the Areas window offers them. */
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing"};
     public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
 
     /* A role's name as shown to players. */
@@ -273,6 +273,8 @@ public class Areas {
     public static final String LOWTRAFFIC = "lowtraffic";
     /* Herd bot roles, and the Milk source role (its detail: the milk kind, none = any kind). */
     public static final String SHEEPPEN = "sheeppen", GOATPEN = "goatpen", CATTLEPEN = "cattlepen", PIGPEN = "pigpen", HORSEPEN = "horsepen", MILKBARREL = "milkbarrel", BUTCHER = "butcher", MILK = "milk";
+    /* Where bots refill their drinking vessels, and where the order milk check reads. */
+    public static final String DRINKHUB = "drinkhub";
     public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";
     public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES);
 
@@ -399,7 +401,14 @@ public class Areas {
 	if(!p.endsWith("-"))
 	    return(null);
 	String sh = p.substring(p.lastIndexOf('/') + 1);
-	return("Any " + sh.substring(0, sh.length() - 1));
+	sh = sh.substring(0, sh.length() - 1);
+	/* A group with a plainer word (Any wblock -> Any block). */
+	for(String n : GameFacts.list("group.names")) {
+	    int e = n.indexOf('=');
+	    if((e > 0) && n.substring(0, e).trim().equalsIgnoreCase(sh))
+		return("Any " + n.substring(e + 1).trim());
+	}
+	return("Any " + sh);
     }
 
     /* The item a group entry was made from (its pattern), or null. */
@@ -837,7 +846,7 @@ public class Areas {
 
     /* Lookup */
 
-    private Area nearest(Locator lc, List<Area> cands) {
+    public Area nearest(Locator lc, List<Area> cands) {
 	if(cands.isEmpty())
 	    return(null);
 	Loc here;

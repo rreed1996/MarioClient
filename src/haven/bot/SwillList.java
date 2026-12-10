@@ -3,8 +3,8 @@ package haven.bot;
 import java.util.*;
 
 /*
- * Items that may be turned into swill, in swilllist.txt. "pattern|q100"
- * sets a minimum quality; copies below it are dumped.
+ * Items that may be turned into swill, in swilllist.txt. The quality a copy
+ * needs is set on each Swill area (Swill.cutoff).
  */
 public class SwillList {
     private static final String FILE = "swilllist.txt";
@@ -28,7 +28,7 @@ public class SwillList {
 	Store.write(FILE, new ArrayList<>(items));
     }
 
-    /* The entry's minimum quality, or 0 if any quality goes. */
+    /* An old entry's minimum quality ("pattern|q100"), 0 if none. Read once by Swill.migrate. */
     public static int minq(String entry) {
 	return(DumpList.cutoff(entry));
     }
@@ -58,20 +58,4 @@ public class SwillList {
 	return(entry(resname) != null);
     }
 
-    /*
-     * May this copy go to swill: on the list, and not below its minimum
-     * quality. Unknown quality (q < 0) only passes when there is no minimum.
-     */
-    public boolean swills(String resname, double q) {
-	String e = entry(resname);
-	if(e == null)
-	    return(false);
-	int m = minq(e);
-	return((m == 0) || (q >= m));
-    }
-
-    /* On the list but below its minimum quality: dumped instead. */
-    public boolean toolow(String resname, double q) {
-	return(listed(resname) && !swills(resname, q));
-    }
 }

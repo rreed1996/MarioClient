@@ -78,6 +78,15 @@ public class BulkSource {
 	}
     }
 
+    /* Something is being put into area a: every reading of it may now be short, so all are dropped. */
+    static void touched(Areas.Area a) {
+	String pre = a.id + "|";
+	synchronized(BulkSource.class) {
+	    if(recs().keySet().removeIf(k -> k.startsWith(pre)))
+		save();
+	}
+    }
+
     @SuppressWarnings("unchecked")
     static Reading decode(String s) {
 	try {
@@ -232,7 +241,8 @@ public class BulkSource {
 	for(Areas.Area a : as) {
 	    ctx.check();
 	    Reading r = get(a, item);
-	    if((r == null) || (now - r.at > FRESH))
+	    /* A kept reading that holds none of it is never trusted: the area is looked at again. */
+	    if((r == null) || (now - r.at > FRESH) || r.srcs.stream().allMatch(s -> s.stacks.isEmpty()))
 		r = survey(ctx, a, item);
 	    else
 		ctx.note("Using the reading of %s from %d min ago", a.name, (now - r.at) / 60000);

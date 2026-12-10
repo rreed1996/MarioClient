@@ -26,7 +26,7 @@ public class Sync {
 	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.startsWith("schedule")
 	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES) || file.equals(GameFacts.FILE)
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS)
-	       || file.startsWith("hist-") || file.equals(Herds.FILE) || file.equals(Lineage.NAMES));
+	       || file.startsWith("hist-") || file.equals(Herds.FILE) || file.equals(Lineage.NAMES) || file.equals(Footprints.FILE) || file.equals(Trees.FILE));
     }
 
     /* Options never synced: logins and machine-specific things. */
@@ -72,11 +72,11 @@ public class Sync {
 	}
 	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
 	   || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS) || file.startsWith("hist-")
-	   || file.equals(Lineage.NAMES)) {
+	   || file.equals(Lineage.NAMES) || file.equals(Trees.FILE)) {
 	    int i = ln.indexOf('\t');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
-	if(file.equals("hitboxes.txt") || file.startsWith("schedule")) {
+	if(file.equals("hitboxes.txt") || file.equals(Footprints.FILE) || file.startsWith("schedule")) {
 	    int i = ln.indexOf(' ');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
@@ -343,23 +343,37 @@ public class Sync {
 	return("Changes wait on this computer and are sent when it works again");
     }
 
+    /* Queues a row. The caller saves the state once it has queued them all. */
     private static synchronized void send(Row r) {
 	queue.put(r.id(), r);
 	base.put(r.id(), new Base(r.deleted ? null : hash(r.value), r.time));
-	savestate();
     }
 
     /* Start: merge both ways */
 
     /* Fetch and merge at start, before anything reads the files. Never throws. */
     public static void start() {
+	if(start0())
+	    keep();
+    }
+
+    /*
+     * The Scheduler at start: other computers' changes fetched and merged into the files, and this
+     * computer's waiting changes sent, without watching options or retrying afterwards. Never throws.
+     */
+    public static String pull() {
+	start0();
+	return(status);
+    }
+
+    private static boolean start0() {
 	Properties p = settings();
 	url = p.getProperty("url", "").trim();
 	secret = p.getProperty("secret", "").trim();
 	profile = p.getProperty("profile", "").trim();
 	if(url.isEmpty() || secret.isEmpty()) {
 	    status = "not set up";
-	    return;
+	    return(false);
 	}
 	try {
 	    me = java.net.InetAddress.getLocalHost().getHostName();
@@ -379,6 +393,10 @@ public class Sync {
 	    status = "offline (" + e.getMessage() + "); working on this computer's copy";
 	    failed("couldn't read", e);
 	}
+	return(true);
+    }
+
+    private static void keep() {
 	listen();
 	Runtime.getRuntime().addShutdownHook(new Thread(Sync::flush, "Sync at exit"));
 	Thread t = new Thread(() -> {
@@ -422,7 +440,13 @@ public class Sync {
 		continue;
 	    Path fp = Store.dir().resolve(file);
 	    long mtime = Files.exists(fp) ? Files.getLastModifiedTime(fp).toMillis() : 0;
-	    LinkedHashMap<String, String> local = split(file, Store.rawread(file));
+	    List<String> raw = Store.rawread(file);
+	    /* A file cut off by a power loss holds runs of zero bytes: those lines are dropped, and
+	     * records missing from it are taken from the database, never sent as deleted. */
+	    boolean damaged = raw.removeIf(ln -> ln.indexOf('\0') >= 0);
+	    if(damaged)
+		BotManager.filelog("Sync: " + file + " was damaged (zero bytes, e.g. after a power loss); its records are taken from the shared database");
+	    LinkedHashMap<String, String> local = split(file, raw);
 	    LinkedHashMap<String, String> out = new LinkedHashMap<>(local);
 	    Set<String> keys = new LinkedHashSet<>(local.keySet());
 	    for(Row r : rem.values()) {
@@ -434,7 +458,7 @@ public class Sync {
 		if((id.length == 3) && id[0].equals(fscope(file)))
 		    keys.add(id[2]);
 	    }
-	    boolean changed = false;
+	    boolean changed = damaged;
 	    int newroutes = 0;
 	    for(String k : keys) {
 		String id = fscope(file) + "\u0001\u0001" + k;
@@ -445,6 +469,10 @@ public class Sync {
 		String bh = (b == null) ? null : b.hash;
 		boolean lch = !Objects.equals(hash(lv), bh) && !((b == null) && (lv == null));
 		boolean rch = (r != null) && ((b == null) || (r.time > b.time));
+		if(damaged && (lv == null)) {
+		    lch = false;
+		    rch = (rv != null);
+		}
 		if(rch && (!lch || (r.time >= mtime))) {
 		    /* Theirs: newer, or only changed there. */
 		    if(rv == null)
@@ -540,6 +568,7 @@ public class Sync {
 		    continue;
 		send(new Row(fscope(file), "", k, v, v == null, t));
 	    }
+	    savestate();
 	}
 	later();
     }
@@ -578,6 +607,7 @@ public class Sync {
 		    if(Objects.equals(hash(v), (b == null) ? null : b.hash))
 			return;
 		    send(new Row("pref", prof, k, v, v == null, System.currentTimeMillis()));
+		    savestate();
 		}
 		later();
 	    });
@@ -594,6 +624,7 @@ public class Sync {
 	    flush();
 	    Cookbook.reload();
 	    Herds.reload();
+	    Footprints.load();
 	    return("Synced. Areas, routes and lists from other computers show after restarting the client; recipes at once.");
 	} catch(Exception e) {
 	    return("Couldn't sync: " + e.getMessage());

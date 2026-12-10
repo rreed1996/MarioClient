@@ -201,6 +201,14 @@ public class PileRoom {
 	public long least = -1, most = -1;
 
 	/* "120-140 boards in 12 piles (8 full, 1 empty, 3 other)", or the number of piles alone. */
+	/* "400–450 stone in 9 piles (8 full)", for posts. */
+	public String posttext(String word) {
+	    String ps = piles.size() + " pile" + ((piles.size() == 1) ? "" : "s") + ((full > 0) ? (" (" + full + " full)") : "");
+	    if(least < 0)
+		return(ps + ", amount not known yet");
+	    return(((least == most) ? Long.toString(least) : (least + "–" + most)) + " " + word + " in " + ps);
+	}
+
 	public String text(String word) {
 	    String ps = piles.size() + " pile(s) (" + full + " full, " + empty + " empty, " + other + " other)";
 	    if(least < 0)

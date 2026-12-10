@@ -51,16 +51,50 @@ public class FeedBot extends Bot {
 	    throw(new IllegalArgumentException("threshold= must be a number of litres"));
 	}
 	boolean water = !arg(args, "water", "yes").toLowerCase().startsWith("n");
-	sa = Swill.area(ctx);
-	List<Areas.Area> consumers = new ArrayList<>(), composts = new ArrayList<>();
+	/* Each consumer and compost area is fed only from the Swill area it names. */
+	Map<Integer, List<Areas.Area>> cons = new LinkedHashMap<>(), comps = new LinkedHashMap<>();
+	List<String> unlinked = new ArrayList<>();
+	boolean any = false;
 	for(Areas.Area a : ctx.areas.all()) {
-	    if(a.has("consumer", null))
-		consumers.add(a);
-	    if(a.has("compost", null))
-		composts.add(a);
+	    for(String r : new String[] {Swill.CONSUMER, Swill.COMPOST}) {
+		if(!a.has(r, null))
+		    continue;
+		any = true;
+		Areas.Area s = Swill.source(ctx.areas, a, r);
+		if(s == null) {
+		    if(!unlinked.contains(a.name))
+			unlinked.add(a.name);
+		    continue;
+		}
+		(r.equals(Swill.CONSUMER) ? cons : comps).computeIfAbsent(s.id, k -> new ArrayList<>()).add(a);
+		cons.computeIfAbsent(s.id, k -> new ArrayList<>());
+		comps.computeIfAbsent(s.id, k -> new ArrayList<>());
+	    }
 	}
-	if(consumers.isEmpty() && composts.isEmpty())
+	if(!any)
 	    throw(new IllegalStateException("No area has the Swill consumers or Compost role (Bots > Areas)"));
+	if(!unlinked.isEmpty()) {
+	    ctx.log("Feed: not fed, no Swill area chosen in their settings (Bots > Areas): %s", String.join(", ", unlinked));
+	    Notify.post("feed", "🐖 **Feeding: some not fed**", "⚠ No Swill area chosen for " + String.join(", ", unlinked));
+	}
+	if(cons.isEmpty())
+	    throw(new IllegalStateException("No Swill consumers or Compost area names a Swill area to take from (Bots > Areas)"));
+	for(int sid : cons.keySet()) {
+	    ctx.check();
+	    feed(ctx, ctx.areas.get(sid), cons.get(sid), comps.get(sid), threshold, water);
+	}
+    }
+
+    /* Fills consumers, then composts, from Swill area swa. */
+    private void feed(BotContext ctx, Areas.Area swa, List<Areas.Area> consumers, List<Areas.Area> composts, double threshold, boolean water) throws Exception {
+	sa = swa;
+	firstread = null;
+	fedtroughs = fedcoops = fedbins = wateredcoops = 0;
+	full.clear();
+	needed = null;
+	surveyed.clear();
+	coopareas.clear();
+	ctx.log("Feed: from %s: %s", sa.name, consumers.isEmpty() && composts.isEmpty() ? "nothing" : names(consumers, composts));
 
 	/* The Swill area's trough, and where it stands. */
 	Area st = ctx.arrive(sa);
@@ -170,7 +204,11 @@ public class FeedBot extends Bot {
 					   (fedbins > 0) ? String.format(", %d compost bin(s)", fedbins) : "",
 					   (wateredcoops > 0) ? String.format("; %d coop(s) watered", wateredcoops) : "");
 		String used = (firstread == null) ? ("no swill needed (" + done + ")") : String.format("%.0f l of swill used (%s)", Math.max(0, start - end), done);
-		Notify.info("Feed: %s; cisterns now %.0f l (%s)", used, end, String.join(", ", each));
+		ctx.log("Feed: %s from %s; cisterns now %.0f l (%s)", used, sa.name, end, String.join(", ", each));
+		Notify.post("feed", (firstread == null) ? "🐖 **Feeding done: no swill needed**"
+			    : String.format("🐖 **Feeding done: %.0f l swill used**", Math.max(0, start - end)),
+			    Notify.counts(fedtroughs, "troughs filled", fedcoops, "coops filled", fedbins, "compost bins filled", wateredcoops, "coops watered"),
+			    String.format("%s cisterns: %.0f l", sa.name, end));
 		/* For the swill report (Scheduler). */
 		History.add(History.CISTERN, "feed", History.num(end), Integer.toString(now.size()), History.num(now.size() * GameFacts.d("num.cistern.litres")),
 			    (firstread == null) ? "0" : History.num(Math.max(0, start - end)));
@@ -189,6 +227,17 @@ public class FeedBot extends Bot {
 		}
 	    }
 	}
+    }
+
+    private static String names(List<Areas.Area> a, List<Areas.Area> b) {
+	List<String> ret = new ArrayList<>();
+	for(Areas.Area x : a)
+	    ret.add(x.name);
+	for(Areas.Area x : b) {
+	    if(!ret.contains(x.name))
+		ret.add(x.name);
+	}
+	return(String.join(", ", ret));
     }
 
     private static boolean open(List<Target> ts) {
@@ -359,8 +408,7 @@ public class FeedBot extends Bot {
 
     /* Does a barrel hold water? Its contents plaque (overlay) names it. */
     static boolean watery(Gob b) {
-	String c = Barrels.contents(b);
-	return((c != null) && c.toLowerCase().contains("water"));
+	return(Barrels.watery(b));
     }
 
     /*

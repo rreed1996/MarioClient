@@ -173,9 +173,10 @@ public class DiscordHub {
 	return(b.toString().equals("**Orders**\n") ? "No orders. `!order 50 any board` places one." : b.toString());
     }
 
-    /* A finished order's cost, in #information. */
-    public void orderinfo(String text) {
-	post("info", "📦 " + text);
+    /* A finished order and its cost, in #information (kind "orders", !mute orders). */
+    public void orderinfo(String title, String text) {
+	if(!Notify.muted("orders"))
+	    post("info", "✅ **" + title + "**" + (text.isEmpty() ? "" : ("\n" + text)));
     }
 
     /* Orders: said in the notifications. */
@@ -202,33 +203,34 @@ public class DiscordHub {
     public void afterrun() {
 	if(updateafter) {
 	    updateafter = false;
-	    Path beta = betaafter;
-	    betaafter = null;
+	    Path to = switchafter;
+	    switchafter = null;
 	    reply("The run ended; updating now...");
-	    if(beta != null)
-		dobeta(beta);
+	    if(to != null)
+		doswitch(to, switchbeta);
 	    else
 		doupdate();
 	}
     }
 
-    /* !betaupdate waiting for the runs to end: the beta folder. */
-    private volatile Path betaafter = null;
+    /* !betaupdate or !stableupdate waiting for the runs to end: the folder, and which of the two. */
+    private volatile Path switchafter = null;
+    private volatile boolean switchbeta;
 
-    private synchronized void dobeta(Path dir) {
-	Updater.Result r = Updater.betaupdate(dir);
+    private synchronized void doswitch(Path dir, boolean beta) {
+	String name = beta ? "beta" : "stable";
+	Updater.Result r = beta ? Updater.betaupdate(dir) : Updater.stableupdate(dir);
 	if(!r.ok) {
-	    reply("❌ Beta update failed; nothing changed, this Scheduler keeps running.\n```\n" + r.msg.replace("```", "'''") + "\n```");
+	    reply("❌ Update of the " + name + " folder failed; nothing changed, this Scheduler keeps running.\n```\n" + r.msg.replace("```", "'''") + "\n```");
 	    return;
 	}
-	reply("✅ " + r.msg + "\nClosing every Scheduler and starting the beta one from " + dir + "...");
-	String ver;
-	try {
-	    ver = new ProcessBuilder("git", "log", "-1", "--format=%h %s").directory(dir.toFile()).start().inputReader().readLine();
-	} catch(Exception e) {
-	    ver = "?";
-	}
-	if(!Updater.switchto(dir, "Beta Scheduler started after `!betaupdate`, from " + dir + ". Build: " + ver))
+	reply("✅ " + r.msg + "\nClosing every Scheduler and starting the " + name + " one from " + dir + "...");
+	/* Moved here as well, so sign-in follows the switch even to a build without Autostart. */
+	String err = Autostart.pointto(data, dir);
+	if(err != null)
+	    reply("Starting at Windows sign-in couldn't be moved to " + dir + ": " + err);
+	String note = (beta ? "Beta" : "Stable") + " Scheduler started after `!" + name + "update`, from " + dir + ". Build: " + Updater.version(dir);
+	if(!Updater.switchto(dir, note))
 	    reply("❌ Couldn't start the Scheduler in " + dir + "; this one keeps running.");
     }
 
@@ -266,6 +268,21 @@ public class DiscordHub {
     }
 
     /* Reports */
+
+    /* A quality harvest's charts (crop|field) to #information, pictures only. */
+    private void harvestcharts(String spec) {
+	String[] p = spec.split("\\|", 2);
+	String crop = p[0].trim(), field = (p.length > 1) ? p[1].trim() : "";
+	try {
+	    String cap = "📈 **" + crop + (field.isEmpty() ? "" : (": " + field)) + "** harvest charts";
+	    for(Reports.Made m : Reports.harvestcharts(crop, field)) {
+		postfile("info", cap, m.png);
+		cap = "";
+	    }
+	} catch(RuntimeException e) {
+	    post("notify", String.format("⚠ Quality charts for %s (%s) not posted: %s", crop, field, e.getMessage()));
+	}
+    }
 
     /* Channels a report can go to: setting key and name shown. */
     public static final String[][] REPORTCHANS = {{"info", "#information"}, {"commands", "#commands"}, {"notify", "#scheduler-notifications"}};
@@ -312,10 +329,10 @@ public class DiscordHub {
     static Object[] reportspec(String s) {
 	List<String> w = new ArrayList<>(Arrays.asList(s.trim().split("\\s+")));
 	if(w.get(0).isEmpty())
-	    throw(new IllegalArgumentException("Which report? quality, bulk, swill, items or runs (`!report` lists them)"));
+	    throw(new IllegalArgumentException("Which report? quality, bulk, rolls, growth, trees, swill, milk, items, runs or herd (`!report` lists them)"));
 	String k = Reports.kind(w.remove(0));
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + s.trim().split("\\s+")[0] + "\" (quality, bulk, swill, items or runs)"));
+	    throw(new IllegalArgumentException("No report called \"" + s.trim().split("\\s+")[0] + "\" (quality, bulk, rolls, growth, trees, swill, milk, items, runs or herd)"));
 	int days = 30;
 	if(!w.isEmpty() && w.get(w.size() - 1).toLowerCase().matches("\\d+d?")) {
 	    days = Integer.parseInt(w.remove(w.size() - 1).replaceAll("[^0-9]", ""));
@@ -740,8 +757,17 @@ public class DiscordHub {
 		}
 		for(String l : newlines(Notify.ALERTS))
 		    post("notify", "⚠ " + l);
-		for(String l : newlines(Notify.INFO))
-		    post("info", l.replace(Notify.NL, "\n"));
+		for(String l : newlines(Notify.INFO)) {
+		    if(l.startsWith(Notify.CHARTS)) {
+			if(!Notify.muted("charts"))
+			    harvestcharts(l.substring(Notify.CHARTS.length()));
+		    } else {
+			/* "@kind:KIND text": not posted while that kind is muted (!mute). */
+			String[] k = Notify.kindof(l);
+			if(!Notify.muted(k[0]) && !k[1].isEmpty())
+			    post("info", k[1].replace(Notify.NL, "\n"));
+		    }
+		}
 		String at = set("daily");
 		if(at.matches("\\d{1,2}:\\d{2}")) {
 		    LocalTime t = LocalTime.parse((at.length() == 4) ? "0" + at : at);
@@ -894,7 +920,7 @@ public class DiscordHub {
 	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), swill (cisterns and swill used), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
-	{"milk", "!milk", "The milk in the Milk source at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},
+	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
 	{"pause", "!pause N", "Turns schedule N off."},
@@ -905,6 +931,7 @@ public class DiscordHub {
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for the runs going on to end, starting no new ones meanwhile. A failed build changes nothing and says why."},
+	{"stableupdate", "!stableupdate [FOLDER]", "The way back from `!betaupdate`: closes every Scheduler on the PC, updates and builds the stable folder (the client folder made by MarioClient.exe, or a git checkout on the bot branch), and starts the Scheduler from it. Give the folder the first time (`!stableupdate C:\\Games\\Haven\\client`); it is remembered. Waits for the runs going on to end. A failed build changes nothing."},
 	{"betaupdate", "!betaupdate [FOLDER]", "Closes every Scheduler on the PC, pulls and builds the beta folder (a git checkout on the beta branch), and starts the Scheduler from it; the next runs use the beta build. Give the folder the first time (`!betaupdate C:\\MarioClient`); it is remembered. Waits for the runs going on to end, like `!update`. A failed build changes nothing."},
 	{"version", "!version", "Which build is in use (its last change)."},
 	{"bots", "!bots [NAME]", "The bots a JOB can use; with a name, its settings."},
@@ -916,6 +943,12 @@ public class DiscordHub {
 	{"char", "!char [NAME]", "Your characters with health, stamina and energy; with a name, a picture of the character sheet (portrait, attributes and skills, equipment, inventory, belt)."},
 	{"item", "!item NAME", "Items seen whose name has NAME: how many you own and where, the quality range seen, which areas put or take them."},
 	{"area", "!area [NAME] [| CHANGE | CHANGE]", "Areas by folder; with a name, its roles and Put/Take items. Changes, separated by |: `put add ITEM [pile] [keep 500] [min 420] [max 600] [priority 2] [limit 3000] [piles 4]` (min/max: the qualities stored here, either may be left out; priority: higher first when several areas take a copy; limit and piles: Storage areas, the most kept here and the most stockpiles, trimmed by Manage inventory), `put remove ITEM`, `take add ITEM`, `take remove ITEM`, `role add ROLE` (e.g. crop:Flax, storage), `role remove ROLE`, `storage containers|barrels|piles` (a Storage area's kind; barrels and piles hold one item, the same in Put and Take), `rename NEW`, `folder NEW`. Example: `!area Flax storage | put add flax fibres pile keep 500`. Areas are added, deleted and drawn in the game."},
+	{"buffs", "!buffs", "Buffs seen on your characters with their text, and which are muted. #scheduler-notifications is alerted when a buff appears (at login or while playing) that wasn't there before, and when a buff's text changes (numbers ignored, so a percentage ticking doesn't count), e.g. a broken Thingpeace."},
+	{"mutebuff", "!mutebuff NAME [all]", "Stops alerts for a buff appearing (its name or resource, or part of it, as in `!buffs`); its text changes are still alerted. Add `all` to silence those too. `!unmutebuff NAME` turns both back on."},
+	{"unmutebuff", "!unmutebuff NAME", "Alerts a muted buff again when it appears and when its text changes."},
+	{"mute", "!mute KIND", "Stops one kind of #information post, e.g. `!mute ripe`. `!mutes` lists the kinds; `!unmute KIND` turns it back on."},
+	{"unmute", "!unmute KIND", "Posts a muted kind of #information post again."},
+	{"mutes", "!mutes", "The kinds of #information post, with 🔇 by the muted ones (`!mute KIND`, `!unmute KIND`)."},
 	{"facts", "!facts [WORD|all]", "The last game check's changes and the game facts changed from their defaults; with a word, the facts (names, window titles, buttons, menu options, state numbers the bots rely on) whose key, value or note has it; `all` lists every one."},
 	{"fact", "!fact KEY VALUE", "Changes a game fact after a game update, e.g. `!fact win.cistern Water Cistern` or `!fact crop.wheat.stage 4` (the game check suggests these); `!fact KEY default` puts it back. Games use it from their next start."},
 	{"accounts", "!accounts", "The game accounts and their characters. Add one with /login (a private form for the user name and password; also works in a DM with the bot)."},
@@ -937,14 +970,14 @@ public class DiscordHub {
 	case "milk": {
 	    List<String[]> recs = History.read(Milk.HIST);
 	    if(recs.isEmpty())
-		return("No milk reading yet: order runs and milk refills read the Milk source.");
+		return("No milk reading yet: order runs and milk refills read the Drinking hubs.");
 	    String[] r = recs.get(recs.size() - 1);
 	    /* time, litres, containers, area, details */
 	    long t = Long.parseLong(r[0]);
 	    String min = data.settings.getProperty("milkmin", "0").trim();
 	    double l = History.d(r, 1);
 	    boolean low = !min.equals("0") && !Double.isNaN(l) && (l < Double.parseDouble(min));
-	    return(String.format("🥛 **Milk** in %s: %s l%s\n%s\nRead %s%s", (r.length > 3) ? r[3] : "the Milk source",
+	    return(String.format("🥛 **Milk** in %s: %s l%s\n%s\nRead %s%s", (r.length > 3) ? r[3] : "the Drinking hubs",
 				 Double.isNaN(l) ? "?" : String.format("%.0f", l), low ? (" ⚠️ under the " + min + " l orders need") : "",
 				 (r.length > 4) && !r[4].isEmpty() ? r[4] : "no barrels or cisterns of milk",
 				 new SimpleDateFormat("EEE d MMM HH:mm").format(new Date(t)),
@@ -1340,33 +1373,39 @@ public class DiscordHub {
 	case "update": {
 	    List<SchedData.Schedule> rs = app.runs();
 	    if(!rs.isEmpty()) {
-		betaafter = null;
+		switchafter = null;
 		updateafter = true;
 		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll update when they have ended (or `!stop` them first).");
 	    }
 	    new Thread(this::doupdate, "Update").start();
 	    return("Updating: pulling the latest code and building (a minute or two)...");
 	}
-	case "betaupdate": {
+	case "betaupdate":
+	case "stableupdate": {
+	    boolean beta = cmd.equals("betaupdate");
+	    String name = beta ? "beta" : "stable";
+	    String key = name + "client";
 	    String f = rest.trim();
 	    if(!f.isEmpty()) {
-		data.settings.setProperty("betaclient", f);
+		data.settings.setProperty(key, f);
 		data.save();
 	    }
-	    String bc = data.settings.getProperty("betaclient", "");
+	    String bc = data.settings.getProperty(key, "");
 	    if(bc.isEmpty())
-		return("Which folder is the beta one? `!betaupdate FOLDER` (a git checkout on the beta branch); it is remembered.");
+		return(beta ? "Which folder is the beta one? `!betaupdate FOLDER` (a git checkout on the beta branch); it is remembered."
+		       : "Which folder is the stable one? `!stableupdate FOLDER` (the client folder made by MarioClient.exe); it is remembered.");
 	    Path dir = Paths.get(bc);
 	    if(!Files.exists(dir.resolve("Scheduler.bat")))
 		return(dir + " has no Scheduler.bat; is it the client folder?");
 	    List<SchedData.Schedule> rs = app.runs();
 	    if(!rs.isEmpty()) {
-		betaafter = dir;
+		switchafter = dir;
+		switchbeta = beta;
 		updateafter = true;
-		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll switch to beta when they have ended (or `!stop` them first).");
+		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll switch to " + name + " when they have ended (or `!stop` them first).");
 	    }
-	    new Thread(() -> dobeta(dir), "Beta update").start();
-	    return("Updating the beta folder " + dir + ": pulling and building (a minute or two)...");
+	    new Thread(() -> doswitch(dir, beta), beta ? "Beta update" : "Stable update").start();
+	    return("Updating the " + name + " folder " + dir + ": building its latest version (a minute or two)...");
 	}
 	case "version":
 	    return("Build: " + Updater.version(data));
@@ -1405,6 +1444,116 @@ public class DiscordHub {
 	    for(BotParams.Bot b : BotParams.all())
 		sb.append('`').append(b.id).append("` ").append(b.title).append('\n');
 	    return(sb.toString());
+	}
+	case "buffs": {
+	    /* Buffs seen on the characters, and which are muted. */
+	    Set<String> m = BuffWatch.mutes();
+	    Map<String, String[]> byres = new TreeMap<>();
+	    for(String[] r : BuffWatch.seenlines()) {
+		if(r[1].equals("*"))
+		    continue;
+		String[] o = byres.get(r[1]);
+		if((o == null) || (Long.parseLong(r[3]) > Long.parseLong(o[3])))
+		    byres.put(r[1], r);
+	    }
+	    if(byres.isEmpty() && m.isEmpty())
+		return("No buffs seen yet: a game notes them when it logs in.");
+	    StringBuilder sb = new StringBuilder("**Buffs seen** (🔇 not alerted when it appears, 🔕 nor when its text changes; `!mutebuff NAME [all]`, `!unmutebuff NAME`)\n");
+	    SimpleDateFormat df = new SimpleDateFormat("EEE d MMM HH:mm");
+	    for(String[] r : byres.values()) {
+		boolean mu = BuffWatch.muted(r[1], r[2]), tm = BuffWatch.textmuted(r[1], r[2]);
+		sb.append(tm ? "🔕 " : mu ? "🔇 " : "• ").append(r[2]).append(" `").append(r[1]).append("` last on ").append(r[0])
+		    .append(", ").append(df.format(new Date(Long.parseLong(r[3]))));
+		if(!r[4].isEmpty())
+		    sb.append(": ").append((r[4].length() > 120) ? (r[4].substring(0, 117) + "...") : r[4]);
+		sb.append('\n');
+	    }
+	    for(String s2 : m) {
+		String bare = s2.startsWith(BuffWatch.TEXTMUTE) ? s2.substring(BuffWatch.TEXTMUTE.length()) : s2;
+		boolean shown = false;
+		for(String[] r : byres.values())
+		    shown |= bare.equals(r[1].toLowerCase()) || bare.equals(r[2].toLowerCase());
+		if(!shown && !(s2.startsWith(BuffWatch.TEXTMUTE) && m.contains(bare)))
+		    sb.append(s2.startsWith(BuffWatch.TEXTMUTE) ? "🔕 " : "🔇 ").append(bare).append(" (not seen yet)\n");
+	    }
+	    return(sb.toString());
+	}
+	case "mutebuff": case "unmutebuff": {
+	    String q = rest.trim().replaceAll("^`|`$", "").trim();
+	    /* "all": also its text changes. */
+	    boolean all = false;
+	    if(q.toLowerCase().endsWith(" all")) {
+		all = true;
+		q = q.substring(0, q.length() - 4).trim().replaceAll("^`|`$", "").trim();
+	    }
+	    if(q.isEmpty())
+		return("Use: `!" + cmd + " NAME` (a buff name or resource from `!buffs`).");
+	    /* A seen buff whose name or resource is or contains it; several: ask to be more precise. */
+	    String ql = q.toLowerCase();
+	    Set<String> hits = new TreeSet<>();
+	    String exact = null;
+	    for(String[] r : BuffWatch.seenlines()) {
+		if(r[1].equals("*"))
+		    continue;
+		if(r[2].equalsIgnoreCase(q) || r[1].equalsIgnoreCase(q))
+		    exact = r[2];
+		else if(r[2].toLowerCase().contains(ql) || r[1].toLowerCase().contains(ql))
+		    hits.add(r[2]);
+	    }
+	    String name = (exact != null) ? exact : (hits.size() == 1) ? hits.iterator().next() : q;
+	    if((exact == null) && (hits.size() > 1))
+		return("Several buffs match \"" + q + "\": " + String.join(", ", hits) + ". Give the whole name.");
+	    Set<String> m = BuffWatch.mutes();
+	    try {
+		if(cmd.equals("mutebuff")) {
+		    boolean a = m.add(name.toLowerCase());
+		    boolean b = all && m.add(BuffWatch.TEXTMUTE + name.toLowerCase());
+		    if(!a && !b)
+			return("🔇 " + name + " is already muted.");
+		    BuffWatch.setmutes(m);
+		    return((all ? "🔕 Muted **" + name + "**: it won't be alerted when it appears or when its text changes."
+			    : "🔇 Muted **" + name + "**: it won't be alerted when it appears; a change in its text still is (`!mutebuff " + name + " all` silences that too).")
+			   + ((exact == null) && hits.isEmpty() ? " (Not seen yet; muted by that name.)" : ""));
+		} else {
+		    boolean a = m.remove(name.toLowerCase());
+		    boolean b = m.remove(BuffWatch.TEXTMUTE + name.toLowerCase());
+		    if(!a && !b)
+			return(name + " isn't muted (`!buffs` lists the muted ones).");
+		    BuffWatch.setmutes(m);
+		    return("🔔 Unmuted **" + name + "**: it is alerted again when it appears.");
+		}
+	    } catch(java.io.IOException e) {
+		throw(new RuntimeException("Couldn't save the mute list: " + e.getMessage()));
+	    }
+	}
+	case "mutes": {
+	    Set<String> m = Notify.mutes();
+	    StringBuilder sb = new StringBuilder("**#information posts** (🔇 muted; `!mute KIND`, `!unmute KIND`)\n");
+	    for(String[] k : Notify.KINDS)
+		sb.append(m.contains(k[0]) ? "🔇 `" : "🔔 `").append(k[0]).append("` ").append(k[1]).append('\n');
+	    return(sb.toString());
+	}
+	case "mute": case "unmute": {
+	    String k = rest.trim().replaceAll("^`|`$", "").trim().toLowerCase();
+	    if(k.isEmpty() || !Notify.iskind(k))
+		return((k.isEmpty() ? "" : ("No post kind \"" + k + "\". ")) + "Use: `!" + cmd + " KIND`, one of: " +
+		       String.join(", ", Arrays.stream(Notify.KINDS).map(r -> r[0]).toArray(String[]::new)) + " (`!mutes` lists them).");
+	    Set<String> m = Notify.mutes();
+	    try {
+		if(cmd.equals("mute")) {
+		    if(!m.add(k))
+			return("🔇 `" + k + "` posts are already muted.");
+		    Notify.setmutes(m);
+		    return("🔇 Muted `" + k + "` posts in #information. `!unmute " + k + "` brings them back.");
+		} else {
+		    if(!m.remove(k))
+			return("`" + k + "` posts aren't muted.");
+		    Notify.setmutes(m);
+		    return("🔔 `" + k + "` posts are back on in #information.");
+		}
+	    } catch(java.io.IOException e) {
+		throw(new RuntimeException("Couldn't save the mute list: " + e.getMessage()));
+	    }
 	}
 	case "facts": {
 	    /* The game facts the bots rely on, and the last game check. */
@@ -1823,6 +1972,8 @@ public class DiscordHub {
 		s = "scenario " + v.get("name");
 	    else if((bot.equals("farm") || bot.equals("farmq")) && (v.containsKey("area") || v.containsKey("field")))
 		s = (v.containsKey("since") ? "re-check " : (bot + " ")) + (v.containsKey("area") ? v.get("area") : v.get("field"));
+	    else if(bot.equals("farmall") && v.containsKey("seeds"))
+		s = (v.containsKey("since") ? "re-check " : "farmall ") + v.get("seeds");
 	}
 	return((s.length() > n) ? (s.substring(0, n - 1) + "…") : s);
     }
