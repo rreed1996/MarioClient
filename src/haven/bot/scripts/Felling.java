@@ -189,7 +189,10 @@ public class Felling {
 	    }
 	    if(!ctx.interact(t, chop))
 		return(false);
-	    ctx.waitfor(ctx::busy, 4000);
+	    if(!ctx.workstarted(30000)) {
+		ctx.log("Chop: can't get to the %s at %s", Inv.shortname(BotContext.resname(t)), BotContext.tileof(t.rc));
+		return(false);
+	    }
 	    idle(ctx, id);
 	    if(ctx.ui.sess.glob.oc.getgob(id) == null)
 		return(true);
@@ -220,7 +223,10 @@ public class Felling {
 	    ctx.act(GameFacts.s("act.destroy"));
 	    ctx.sleep(300);
 	    ctx.clickgob(t, 1, 0);
-	    ctx.waitfor(ctx::busy, 4000);
+	    if(!ctx.workstarted(30000)) {
+		ctx.log("Destroy: can't get to the %s at %s", Inv.shortname(BotContext.resname(t)), BotContext.tileof(t.rc));
+		break;
+	    }
 	    idle(ctx, id);
 	    if(ctx.ui.sess.glob.oc.getgob(id) == null) {
 		ctx.rclickmap(ctx.mypos());
@@ -386,7 +392,10 @@ public class Felling {
 			ctx.drop(w);
 		}
 	    };
-	    ctx.waitfor(ctx::busy, 4000);
+	    if(!ctx.workstarted(30000)) {
+		ctx.log("Blocks: can't get to the %s at %s", Inv.shortname(BotContext.resname(l)), BotContext.tileof(l.rc));
+		return(false);
+	    }
 	    idle(ctx, id, tick);
 	    if(tick != null) {
 		ctx.sleep(1000);

@@ -67,6 +67,10 @@ public class Sawing {
 		ctx.sleep(1000);
 		continue;
 	    }
+	    if(!ctx.workstarted(30000)) {
+		ctx.log("Sawing: can't get to the %s at %s", Inv.shortname(BotContext.resname(log)), BotContext.tileof(log.rc));
+		break;
+	    }
 	    int got = sawing(ctx, id);
 	    if(got <= 0) {
 		fails++;
@@ -84,7 +88,6 @@ public class Sawing {
      * sawing (owner). Ends when the log is gone or nothing has happened for 5 s. Returns the boards made.
      */
     private static int sawing(BotContext ctx, long id) {
-	ctx.waitfor(ctx::busy, 4000);
 	long last = System.currentTimeMillis();
 	int n = 0;
 	/* Dropped once each: the drop takes a moment to show. */

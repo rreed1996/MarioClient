@@ -1013,6 +1013,41 @@ public class BotContext {
     }
 
     /*
+     * After an action chosen on an object: true once the hourglass shows. False when the character
+     * stopped moving and no hourglass came within 0.25 s (owner: it can't get to the object), or,
+     * never having moved, none came within 1.5 s (seen: up to 0.9 s standing beside it).
+     */
+    public boolean workstarted(long timeout) {
+	long start = System.currentTimeMillis(), still = 0;
+	boolean moved = false;
+	try(AutoCloseable h = Needs.hold()) {
+	    while(System.currentTimeMillis() - start < timeout) {
+		check();
+		long now = System.currentTimeMillis();
+		if(gui.prog != null)
+		    return(true);
+		if(moving()) {
+		    moved = true;
+		    still = 0;
+		} else if(moved) {
+		    if(still == 0)
+			still = now;
+		    else if(now - still >= 250)
+			return(false);
+		} else if(now - start >= 1500) {
+		    return(false);
+		}
+		sleep(50);
+	    }
+	} catch(Stopped e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+	return(gui.prog != null);
+    }
+
+    /*
      * Uses a menu action as its menu button would, by resource name (e.g.
      * "paginae/act/handplow"). False if the character has no such action.
      */

@@ -50,6 +50,9 @@ public class LogWork {
     private long current = 0;
     /* Other items that came in from the logs (a splinter, a woodshaving and the like). */
     private final Set<String> extras = new TreeSet<>();
+    /* Logs the character couldn't get to this run. */
+    private final Set<Long> unreachable = new HashSet<>();
+
     /* Logs used up this run, each counted once for the order's cost. */
     private final Set<Long> usedlogs = new HashSet<>();
 
@@ -130,7 +133,7 @@ public class LogWork {
 	    /* The log being worked is finished first: another one only once it is gone. */
 	    final long cur = current;
 	    Gob log = null;
-	    if(cur != 0) {
+	    if((cur != 0) && !unreachable.contains(cur)) {
 		List<Gob> same = ctx.gobs(g -> g.id == cur);
 		if(!same.isEmpty())
 		    log = same.get(0);
@@ -138,7 +141,7 @@ public class LogWork {
 		    usedup(cur);
 	    }
 	    if(log == null)
-		log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood))));
+		log = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood) && !unreachable.contains(g.id))));
 	    current = (log == null) ? 0 : log.id;
 	    logsleft = logcount(ctx, tiles, wood);
 	    if(log == null) {
@@ -159,6 +162,12 @@ public class LogWork {
 		}
 		ctx.log("%s: no \"%s\" option on the %s yet; trying again", p.title, menu, Inv.shortname(GobView.resname(log)));
 		ctx.sleep(1000);
+		continue;
+	    }
+	    /* The character stopped with no hourglass: it can't get to this log; the next one this run. */
+	    if(!ctx.workstarted(30000)) {
+		ctx.log("%s: can't get to the %s at %s; going on with the next log", p.title, Inv.shortname(GobView.resname(log)), log.rc);
+		unreachable.add(log.id);
 		continue;
 	    }
 	    Map<String, Integer> had = Inv.unitsbyname(ctx);

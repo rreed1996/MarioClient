@@ -245,7 +245,10 @@ public class ClearBot extends Bot {
 	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    if(!ctx.interact(g, opt))
 		return(false);
-	    ctx.waitfor(ctx::busy, 4000);
+	    if(!ctx.workstarted(30000)) {
+		ctx.log("Clearing: can't get to the boulder at %s; trying it next round", BotContext.tileof(g.rc));
+		return(false);
+	    }
 	    chipping(ctx, id, before);
 	    gained(ctx, before, stone);
 	}
