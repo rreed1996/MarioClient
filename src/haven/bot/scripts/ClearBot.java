@@ -325,7 +325,7 @@ public class ClearBot extends Bot {
 	    return(true);
 	Set<Long> lying = ground(ctx, tc);
 	ctx.note("Felling the %s at %s", Inv.shortname(BotContext.resname(tree)), tc);
-	if(!Felling.chop(ctx, tree, BotContext.tilecenter(tc.add(side.fromstep()))))
+	if(!Felling.chop(ctx, tree, Felling.fellspot(tree, side.fromstep())))
 	    return(false);
 	ctx.sleep(1500);
 	for(Gob st : ctx.gobs(g -> Trees.isstump(BotContext.resname(g)) && BotContext.tileof(g.rc).equals(tc))) {

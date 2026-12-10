@@ -144,6 +144,16 @@ public class Felling {
     }
 
     /*
+     * Where to stand to fell tree g from the side step points to: the next tile's middle, or further
+     * out for a thick trunk (king's oak), clear of its footprint by the character's half and a margin.
+     */
+    public static Coord2d fellspot(Gob g, Coord step) {
+	double[] h = Reach.half(g);
+	double d = Math.max(MCache.tilesz.x, Math.max(h[0], h[1]) + GobBox.PLAYERHALF + 2.0);
+	return(g.rc.add(step.x * d, step.y * d));
+    }
+
+    /*
      * Fells tree g, standing at from (null: wherever the game puts the character). The game takes
      * an axe from the belt itself. Low stamina stops it; it is started again after drinking.
      * True once the tree is gone.

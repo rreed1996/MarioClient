@@ -637,7 +637,7 @@ public class TreeBot extends Bot {
 		notes.add("the tree at " + s.tile + " was gone when the bot came back to fell it");
 		continue;
 	    }
-	    Coord2d from = BotContext.tilecenter(s.tile.add(f.fromstep()));
+	    Coord2d from = Felling.fellspot(tree, f.fromstep());
 	    ctx.note("Felling the %s at %s", Inv.shortname(treeres), s.tile);
 	    if(!Felling.chop(ctx, tree, from)) {
 		notes.add("the tree at " + s.tile + " didn't fall (an axe on the belt?)");
