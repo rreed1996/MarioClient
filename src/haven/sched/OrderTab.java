@@ -95,6 +95,7 @@ public class OrderTab extends JPanel {
 		    }
 		    fire();
 		}));
+	ob.add(button("Construction groups...", () -> BuildGroupsDialog.open(this)));
 	ob.add(button("Remove finished", () -> {
 		    synchronized(data) {
 			data.orders.removeIf(o -> !o.status.equals("open"));
