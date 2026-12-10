@@ -56,37 +56,50 @@ public class Reach {
     }
 
     /*
-     * Stands where the box test (ClearPath) to point t finds nothing, within reach tiles of it, before
-     * an action the game walks the rest of (planting, placing). True when such a spot is reached.
+     * Stands where the box test (ClearPath) finds nothing between the character and point t, within
+     * reach of it, before an action the game walks the rest of. For an object about to be placed,
+     * poly is its footprint there and the test ends at its edge nearest the character.
      */
     public static boolean clearto(BotContext ctx, Coord2d t, double reach) {
+	return(clearto(ctx, t, null, reach));
+    }
+
+    public static boolean clearto(BotContext ctx, Coord2d t, Coord2d[] poly, double reach) {
 	try(Timing.Span sp = Timing.begin("walking up to objects")) {
 	    Coord2d me = ctx.mypos();
-	    if((me != null) && (me.dist(t) <= reach) && ctx.clearpath(me, t))
+	    if((me != null) && (me.dist(t) <= reach) && ctx.clearpath(me, ClearPath.edge(me, t, poly)))
 		return(true);
 	    List<Coord2d> tried = new ArrayList<>();
 	    for(int n = 0; n < 4; n++) {
-		Coord2d s = linespot(ctx, t, reach, tried);
+		Coord2d s = linespot(ctx, t, poly, reach, tried);
 		if(s == null)
 		    return(false);
 		tried.add(s);
-		if(ctx.walk(s, SPOTTOL) && ctx.clearpath(ctx.mypos(), t))
-		    return(true);
+		if(ctx.walk(s, SPOTTOL)) {
+		    Coord2d now = ctx.mypos();
+		    if((now != null) && ctx.clearpath(now, ClearPath.edge(now, t, poly)))
+			return(true);
+		}
 	    }
 	    return(false);
 	}
     }
 
-    /* A free spot one or two tiles from t with a clear strip to it, not near one tried; the nearest first. */
-    private static Coord2d linespot(BotContext ctx, Coord2d t, double reach, List<Coord2d> tried) {
+    /* A free spot one or two tiles out from t (beyond poly) with a clear strip to it, not near one tried; the nearest first. */
+    private static Coord2d linespot(BotContext ctx, Coord2d t, Coord2d[] poly, double reach, List<Coord2d> tried) {
 	Coord2d me = ctx.mypos();
+	double out = 0;
+	if(poly != null) {
+	    for(Coord2d p : poly)
+		out = Math.max(out, p.dist(t));
+	}
 	Coord2d best = null;
 	double bd = Double.MAX_VALUE;
-	for(double r = MCache.tilesz.x; r <= Math.min(reach, 2 * MCache.tilesz.x) + 0.01; r += MCache.tilesz.x / 2) {
+	for(double r = out + MCache.tilesz.x; r <= out + Math.min(reach, 2 * MCache.tilesz.x) + 0.01; r += MCache.tilesz.x / 2) {
 	    for(int i = 0; i < 16; i++) {
 		double a = i * Math.PI / 8;
 		Coord2d s = t.add(Math.cos(a) * r, Math.sin(a) * r);
-		if(near(s, tried) || !ctx.spotclear(s) || !ctx.clearpath(s, t))
+		if(near(s, tried) || !ctx.spotclear(s) || !ctx.clearpath(s, ClearPath.edge(s, t, poly)))
 		    continue;
 		double d = (me == null) ? 0 : me.dist(s);
 		if(d < bd) {

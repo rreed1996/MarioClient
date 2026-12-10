@@ -41,6 +41,22 @@ public class ClearPath {
 	return(best);
     }
 
+    /* Where the straight way from a to mid first meets polygon poly (a footprint to be placed); mid without one. */
+    public static Coord2d edge(Coord2d a, Coord2d mid, Coord2d[] poly) {
+	Coord2d best = mid;
+	if(poly == null)
+	    return(best);
+	double bd = a.dist(mid);
+	for(int i = 0; i < poly.length; i++) {
+	    Coord2d hit = meet(a, mid, poly[i], poly[(i + 1) % poly.length]);
+	    if((hit != null) && (a.dist(hit) < bd)) {
+		best = hit;
+		bd = a.dist(hit);
+	    }
+	}
+	return(best);
+    }
+
     /* Where segment a-b crosses segment c-d, or null. */
     private static Coord2d meet(Coord2d a, Coord2d b, Coord2d c, Coord2d d) {
 	double rx = b.x - a.x, ry = b.y - a.y, sx = d.x - c.x, sy = d.y - c.y;
