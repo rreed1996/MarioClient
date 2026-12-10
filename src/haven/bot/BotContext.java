@@ -139,6 +139,15 @@ public class BotContext {
 	}
     }
 
+    /* Is the straight line from a to b clear (objects in ignore aside)? */
+    public boolean clearline(Coord2d a, Coord2d b, Set<Long> ignore) {
+	try {
+	    return(pf.clearline(a, b, ignore, pf.clearance));
+	} catch(Loading l) {
+	    return(false);
+	}
+    }
+
     /* Is the straight line from the character to b clear (objects in ignore aside)? */
     public boolean clearline(Coord2d b, Set<Long> ignore) {
 	Coord2d me = mypos();

@@ -55,6 +55,49 @@ public class Reach {
 	return(best);
     }
 
+    /*
+     * Stands where nothing lies on the straight line to point t, within reach tiles of it, before
+     * an action the game walks the rest of (planting, placing). True when such a spot is reached.
+     */
+    public static boolean clearto(BotContext ctx, Coord2d t, double reach) {
+	try(Timing.Span sp = Timing.begin("walking up to objects")) {
+	    Coord2d me = ctx.mypos();
+	    if((me != null) && (me.dist(t) <= reach) && ctx.clearline(t, Collections.emptySet()))
+		return(true);
+	    List<Coord2d> tried = new ArrayList<>();
+	    for(int n = 0; n < 4; n++) {
+		Coord2d s = linespot(ctx, t, reach, tried);
+		if(s == null)
+		    return(false);
+		tried.add(s);
+		if(ctx.walk(s, SPOTTOL) && ctx.clearline(t, Collections.emptySet()))
+		    return(true);
+	    }
+	    return(false);
+	}
+    }
+
+    /* A free spot one or two tiles from t with a clear line to it, not near one tried; the nearest first. */
+    private static Coord2d linespot(BotContext ctx, Coord2d t, double reach, List<Coord2d> tried) {
+	Coord2d me = ctx.mypos();
+	Coord2d best = null;
+	double bd = Double.MAX_VALUE;
+	for(double r = MCache.tilesz.x; r <= Math.min(reach, 2 * MCache.tilesz.x) + 0.01; r += MCache.tilesz.x / 2) {
+	    for(int i = 0; i < 16; i++) {
+		double a = i * Math.PI / 8;
+		Coord2d s = t.add(Math.cos(a) * r, Math.sin(a) * r);
+		if(near(s, tried) || !ctx.spotclear(s) || !ctx.clearline(s, t, Collections.emptySet()))
+		    continue;
+		double d = (me == null) ? 0 : me.dist(s);
+		if(d < bd) {
+		    best = s;
+		    bd = d;
+		}
+	    }
+	}
+	return(best);
+    }
+
     private static boolean near(Coord2d s, List<Coord2d> tried) {
 	for(Coord2d t : tried) {
 	    if(t.dist(s) < SPOTSAME)

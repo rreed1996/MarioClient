@@ -743,8 +743,9 @@ public class TreeBot extends Bot {
 		break;
 	    }
 	    int[] taken = {0};
+	    int asked = Math.min(room, spots.size());
 	    waiting = 0;
-	    for(Table t : tables(ctx, f.kind, Math.min(room, spots.size()), taken))
+	    for(Table t : tables(ctx, f.kind, asked, taken))
 		waiting += t.planted;
 	    if(taken[0] == 0)
 		break;
@@ -765,6 +766,9 @@ public class TreeBot extends Bot {
 		notes.add("a sprouted pot could not be planted and is still carried");
 		break;
 	    }
+	    /* The tables gave fewer than asked: none left to plant, no need to walk back and look. */
+	    if(taken[0] < asked)
+		break;
 	}
 	return(planted);
     }
@@ -772,11 +776,9 @@ public class TreeBot extends Bot {
     private boolean plantone(BotContext ctx, WItem pot, Coord tc, Trees.Farm f) {
 	Coord2d mc = BotContext.tilecenter(tc);
 	double q = Pots.saplingq(pot.item);
-	Coord2d me = ctx.mypos();
-	if((me == null) || (me.dist(mc) > 5 * MCache.tilesz.x)) {
-	    if(!ctx.walk(mc, 3 * MCache.tilesz.x))
-		return(false);
-	}
+	/* Nothing (a grown tree) may stand between the character and the tile: the game walks straight. */
+	if(!Reach.clearto(ctx, mc, 3 * MCache.tilesz.x))
+	    return(false);
 	if(!ctx.itemmenu(pot, GameFacts.s("menu.planttree")))
 	    return(false);
 	if(!ctx.waitfor(ctx::placing, 4000))
