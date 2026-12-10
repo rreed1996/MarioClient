@@ -106,14 +106,15 @@ public class OpenSide {
 
     /*
      * Every time the character goes into the area it starts from X (owner): with the area filled in
-     * order, nothing lies in its way from there. Nothing when d is null.
+     * order, nothing lies in its way from there. Nothing when d is null, or when it is in the area
+     * already (it just placed a pile there and fills it next).
      */
     public static void goentry(BotContext ctx, haven.Area r, Coord2d d) {
 	if((d == null) || (r == null))
 	    return;
 	Coord2d x = entry(r, d);
 	Coord2d me = ctx.mypos();
-	if((me != null) && (me.dist(x) < 3.0))
+	if((me != null) && ((me.dist(x) < 3.0) || r.contains(BotContext.tileof(me))))
 	    return;
 	if(!ctx.walk(x, 2.0))
 	    ctx.note("Couldn't get to the area's entry tile at %s; going in from here", x);
