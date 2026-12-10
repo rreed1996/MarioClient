@@ -466,7 +466,9 @@ public class Felling {
 		}
 		if(s == null)
 		    break;
-		/* Beside the spot with nothing between (the carried log doesn't count), else its usual stand. */
+		/* In from the area's entry tile (OpenSide), then beside the spot with nothing between
+		 * (the carried log doesn't count), else its usual stand. */
+		OpenSide.goentry(ctx, tiles, OpenSide.dir(z));
 		if(!Reach.clearto(ctx, s.c, s.poly, 2 * MCache.tilesz.x) && !ctx.walk(s.stand, 1.5)) {
 		    ctx.note("Couldn't stand beside the spot at %s; trying the next one", s.c);
 		    continue;

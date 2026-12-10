@@ -66,7 +66,10 @@ public class LogStack {
 	for(int ri = 0; ri < rows; ri++) {
 	    /* ri = 0 is the row farthest from the open side. */
 	    int row = ns ? ((open.y > 0) ? ri : (rows - 1 - ri)) : ((open.x > 0) ? ri : (rows - 1 - ri));
-	    for(int ci = 0; ci < cols; ci++) {
+	    for(int cj = 0; cj < cols; cj++) {
+		/* Along a row: left to right as seen from outside the open side (OpenSide.right). */
+		boolean fwd = ns ? (open.y > 0) : (open.x < 0);
+		int ci = fwd ? cj : (cols - 1 - cj);
 		int ix = ns ? ci : row, iy = ns ? row : ci;
 		double lx = x0 + (ix * (w + GAP)), ly = y0 + (iy * (h + GAP));
 		Coord2d c = Coord2d.of(lx - minx, ly - miny);

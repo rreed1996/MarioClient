@@ -83,10 +83,14 @@ public class Packing {
 	/* Rows along the open axis, the far one first; along each row, low to high. */
 	double r0 = ns ? cy0 : cx0, r1 = ns ? cy1 : cx1, c0 = ns ? cx0 : cy0, c1 = ns ? cx1 : cy1;
 	boolean up = ns ? (open.y > 0) : (open.x > 0);
+	/* Along a row: left to right as seen from outside the open side looking in (OpenSide.right). */
+	boolean fwd = ns ? (open.y > 0) : (open.x < 0);
 	int nrows = (int)Math.floor((r1 - r0) / STEP + 1e-9) + 1;
+	int ncols = (int)Math.floor((c1 - c0) / STEP + 1e-9) + 1;
 	for(int ri = 0; ri < nrows; ri++) {
 	    double r = up ? (r0 + ri * STEP) : (r1 - ri * STEP);
-	    for(double c = c0; c <= c1 + 1e-9; c += STEP) {
+	    for(int ci = 0; ci < ncols; ci++) {
+		double c = fwd ? (c0 + ci * STEP) : (c1 - ci * STEP);
 		double cx = ns ? c : r, cy = ns ? r : c;
 		Box at = new Box(cx + fp.x1, cy + fp.y1, cx + fp.x2, cy + fp.y2);
 		boolean ok = true;
@@ -94,7 +98,9 @@ public class Packing {
 		    if(at.overlaps(t, GAP)) {
 			ok = false;
 			/* Skip past this obstacle along the row. */
-			c = Math.max(c, ns ? (t.x2 + GAP - fp.x1 - STEP) : (t.y2 + GAP - fp.y1 - STEP));
+			double past = fwd ? ((ns ? (t.x2 + GAP - fp.x1) : (t.y2 + GAP - fp.y1)) - c0)
+			                  : (c1 - (ns ? (t.x1 - GAP - fp.x2) : (t.y1 - GAP - fp.y2)));
+			ci = Math.max(ci, (int)Math.ceil(past / STEP - 1e-9) - 1);
 			break;
 		    }
 		}

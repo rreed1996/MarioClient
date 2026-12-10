@@ -212,8 +212,9 @@ public class Stockpiles {
 	    /* Piles that look full (calibrated, see FullLooks) are skipped without
 	     * walking over; after a game update, run the calibrate bot. */
 	    List<Gob> piles = ctx.gobs(BotContext.inarea(a).and(BotContext.named(PILES)).and(g -> !skip.contains(g.id) && !FullLooks.looksfull(g)).and(ctx::usable));
-	    Gob p = ctx.nearest(piles);
+	    Gob p = OpenSide.first(ctx, piles, openside);
 	    if(p != null) {
+		OpenSide.goentry(ctx, a, openside);
 		if(!fill(p, todo))
 		    skip.add(p.id);
 		continue;
@@ -222,6 +223,7 @@ public class Stockpiles {
 		/* Deterministic: retrying won't make room. */
 		return(todo.size());
 	    }
+	    OpenSide.goentry(ctx, a, openside);
 	    if(!newpile(todo.get(0)))
 		fails++;
 	}

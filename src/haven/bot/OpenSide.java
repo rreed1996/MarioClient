@@ -48,41 +48,75 @@ public class OpenSide {
 	return(null);
     }
 
-    /*
-     * The one to take first with open side d (owner): the row nearest the open edge, working back,
-     * the reverse of filling; within a row the nearest to the character. Without d: the nearest.
-     */
-    public static Gob front(BotContext ctx, List<Gob> cands, Coord2d d) {
+    /* Left to right as seen from outside the open side looking in (owner): the right hand of that view. */
+    public static Coord2d right(Coord2d d) {
+	return(Coord2d.of(d.y, -d.x));
+    }
+
+    /* A place's number in the fill order (owner's sketch): far row first, each row left to right. */
+    public static double rank(Coord2d p, Coord2d d) {
+	double row = Math.floor((p.x * d.x + p.y * d.y) / MCache.tilesz.x);
+	Coord2d r = right(d);
+	return((row * 1e6) + (p.x * r.x + p.y * r.y));
+    }
+
+    /* The next to fill: the lowest number. Without d: the nearest. */
+    public static Gob first(BotContext ctx, List<Gob> cands, Coord2d d) {
 	if(d == null)
 	    return(ctx.nearest(cands));
-	Coord2d me = ctx.mypos();
 	Gob best = null;
-	double brow = 0, bd = 0;
 	for(Gob g : cands) {
-	    /* Rows a tile deep along the open direction; a higher row is nearer the open edge. */
-	    double row = Math.floor((g.rc.x * d.x + g.rc.y * d.y) / MCache.tilesz.x);
-	    double dist = (me == null) ? 0 : me.dist(g.rc);
-	    if((best == null) || (row > brow) || ((row == brow) && (dist < bd))) {
+	    if((best == null) || (rank(g.rc, d) < rank(best.rc, d)))
 		best = g;
-		brow = row;
-		bd = dist;
-	    }
 	}
 	return(best);
     }
 
-    /* Walks to the open side of g first, so it is reached from there (owner). Nothing when d is null. */
-    public static void standfront(BotContext ctx, Gob g, Coord2d d) {
+    /* The next to take: the highest number, the reverse of filling (owner). Without d: the nearest. */
+    public static Gob front(BotContext ctx, List<Gob> cands, Coord2d d) {
 	if(d == null)
+	    return(ctx.nearest(cands));
+	Gob best = null;
+	for(Gob g : cands) {
+	    if((best == null) || (rank(g.rc, d) > rank(best.rc, d)))
+		best = g;
+	}
+	return(best);
+    }
+
+    /*
+     * The entry tile X (owner): just outside the open edge of area r, at its right-hand end as seen from
+     * outside looking in (open south: south-east). World coordinates of its middle.
+     */
+    public static Coord2d entry(haven.Area r, Coord2d d) {
+	double t = MCache.tilesz.x;
+	Coord[] corners = {r.ul, Coord.of(r.br.x - 1, r.ul.y), Coord.of(r.ul.x, r.br.y - 1), r.br.sub(1, 1)};
+	Coord2d rt = right(d), best = null;
+	double bk = 0;
+	for(Coord c : corners) {
+	    Coord2d m = Coord2d.of((c.x + 0.5) * t, (c.y + 0.5) * t);
+	    double k = ((m.x * d.x + m.y * d.y) * 1e6) + (m.x * rt.x + m.y * rt.y);
+	    if((best == null) || (k > bk)) {
+		best = m;
+		bk = k;
+	    }
+	}
+	return(best.add(d.mul(t)));
+    }
+
+    /*
+     * Every time the character goes into the area it starts from X (owner): with the area filled in
+     * order, nothing lies in its way from there. Nothing when d is null.
+     */
+    public static void goentry(BotContext ctx, haven.Area r, Coord2d d) {
+	if((d == null) || (r == null))
 	    return;
-	double[] h = Reach.half(g);
-	double out = Math.max(h[0], h[1]) + GobBox.PLAYERHALF + 3.0;
-	Coord2d s = g.rc.add(d.mul(out));
+	Coord2d x = entry(r, d);
 	Coord2d me = ctx.mypos();
-	if((me != null) && (me.dist(s) < 3.0))
+	if((me != null) && (me.dist(x) < 3.0))
 	    return;
-	if(ctx.spotclear(s))
-	    ctx.walk(s, 2.0);
+	if(!ctx.walk(x, 2.0))
+	    ctx.note("Couldn't get to the area's entry tile at %s; going in from here", x);
     }
 
     /* specs with the open side set to side ("" removes it). */

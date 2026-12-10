@@ -902,7 +902,17 @@ public class SelfTestBot extends Bot {
 	    throw(new Fail("coming from the south, a log isn't laid east-west"));
 	if(LogStack.across(log, Coord2d.of(1, 0)) == 0)
 	    throw(new Fail("coming from the east, a log isn't laid north-south"));
-	return("open:s kept; logs across the way in");
+	/* The owner's sketch: a 4 x 13 area open to the south fills 1, 2, 3 along the north row from the
+	 * west, and is entered from the tile below its last column. */
+	double t = MCache.tilesz.x;
+	Packing.Box area = new Packing.Box(0, 0, 4 * t, 13 * t), fp = new Packing.Box(-t / 2 + 0.2, -t / 2 + 0.2, t / 2 - 0.2, t / 2 - 0.2);
+	Coord2d c = Packing.find(area, fp, new ArrayList<>(), null, Coord2d.of(0, 1));
+	if((c == null) || (Math.floor(c.x / t) != 0) || (Math.floor(c.y / t) != 0))
+	    throw(new Fail("open south: the first pile isn't in the north-west tile"));
+	Coord2d e = OpenSide.entry(haven.Area.sized(Coord.of(0, 0), Coord.of(4, 13)), Coord2d.of(0, 1));
+	if((Math.floor(e.x / t) != 3) || (Math.floor(e.y / t) != 13))
+	    throw(new Fail("open south: the entry tile isn't below the last column"));
+	return("open:s kept; logs across the way in; fill order and entry tile as sketched");
     }
 
     /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */

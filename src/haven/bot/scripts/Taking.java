@@ -106,7 +106,7 @@ public class Taking {
 	    if(p == null)
 		return;
 	    done.add(p.id);
-	    OpenSide.standfront(ctx, p, open);
+	    OpenSide.goentry(ctx, a, open);
 	    ISBox box = Reach.openpile(ctx, p, "Taking");
 	    if(box == null) {
 		ctx.log("Taking: the pile at %s not reached", p.rc);
