@@ -76,6 +76,12 @@ public class GobBox extends Sprite {
 	Coord2d[] m = (resname == null) ? null : mapped.get(resname);
 	if(m != null)
 	    return(m);
+	/* A log lying on the ground has no shape of its own: the measured stand-in log's (logs share one size). */
+	if((resname != null) && islog(resname)) {
+	    m = mapped.get(haven.bot.GameFacts.s("log.standin"));
+	    if(m != null)
+		return(m);
+	}
 	Coord2d[] cr = creature(resname);
 	if(cr != null)
 	    return(cr);
@@ -84,6 +90,12 @@ public class GobBox extends Sprite {
 	    return(rect(-h, -h, h, h));
 	}
 	return(null);
+    }
+
+    /* A log lying on the ground (dir.logs, name ending item.logend), not the old Mirkwood trunk. */
+    private static boolean islog(String res) {
+	String dir = haven.bot.GameFacts.s("dir.logs"), end = haven.bot.GameFacts.s("item.logend");
+	return(res.startsWith(dir) && res.endsWith(end) && !res.equals(haven.bot.GameFacts.s("log.mirk")));
     }
 
     /*
