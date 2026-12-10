@@ -41,6 +41,9 @@ public class BotContext {
     /* Marks progress for the watchdog without sending anything (e.g. long waits). */
     public void touch() {lastaction = System.currentTimeMillis();}
 
+    /* When the server last showed or moved the hourglass (GameUI): a short one may come and go between two looks. */
+    public static volatile long progseen = 0;
+
     /* Navigation */
 
     /* Goes to a saved place or the center of an area, from anywhere the route graph reaches. */
@@ -1018,13 +1021,15 @@ public class BotContext {
      * never having moved, none came within 1.5 s (seen: up to 0.9 s standing beside it).
      */
     public boolean workstarted(long timeout) {
-	long start = System.currentTimeMillis(), still = 0;
+	long start = System.currentTimeMillis(), still = 0, sent = lastaction;
 	boolean moved = false;
 	try(AutoCloseable h = Needs.hold()) {
 	    while(System.currentTimeMillis() - start < timeout) {
 		check();
 		long now = System.currentTimeMillis();
-		if(gui.prog != null)
+		/* An hourglass at any moment since the action counts, even one already gone (owner: some
+		 * interactions last less than 0.25 s). */
+		if((gui.prog != null) || (progseen >= sent))
 		    return(true);
 		if(moving()) {
 		    moved = true;
@@ -1033,9 +1038,9 @@ public class BotContext {
 		    if(still == 0)
 			still = now;
 		    else if(now - still >= 250)
-			return(false);
+			return(progseen >= sent);
 		} else if(now - start >= 1500) {
-		    return(false);
+		    return(progseen >= sent);
 		}
 		sleep(50);
 	    }
@@ -1044,7 +1049,7 @@ public class BotContext {
 	} catch(Exception e) {
 	    throw(new RuntimeException(e));
 	}
-	return(gui.prog != null);
+	return((gui.prog != null) || (progseen >= sent));
     }
 
     /*
