@@ -79,7 +79,11 @@ public class Travel {
 		c = Double.parseDouble(m.group(1));
 	}
 	double used = weariness(ctx);
-	Coord2d me = ctx.mypos();
+	/* While the other side is shown the character's place may not be known for a moment: wait for it to click there. */
+	Coord2d[] at = {null};
+	if(!ctx.waitfor(() -> (at[0] = ctx.mypos()) != null, 10000))
+	    throw(new IllegalStateException("The character's place wasn't known after the trip"));
+	Coord2d me = at[0];
 	if((c >= 0) && (used + c >= 100)) {
 	    ctx.rclickmap(me);
 	    throw(new IllegalStateException(String.format("Not enough Travel Weariness left: %.1f%% used, the trip costs %.1f%%", used, c)));
