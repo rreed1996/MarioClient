@@ -8,8 +8,8 @@ import java.util.*;
 /*
  * market market=NETWORK reach=5 via=A;B
  * Reads the barter stands of a market: there already (a waypoint of its network within 10 tiles), or travels there
- * along the chain of networks. Then every waypoint of the market's network, each stand within reach of the route
- * read once (Market). A failure on the way pauses the schedule. The character stays at the market.
+ * along the chain of networks. Then every waypoint of the market's network: each stand is read from the waypoint
+ * closest to it (within reach), once, and the character walks back to that waypoint after each (Market). A failure on the way pauses the schedule. The character stays at the market.
  */
 public class MarketBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
@@ -39,7 +39,13 @@ public class MarketBot extends Bot {
 	Set<String> read = new HashSet<>(), unreach = new LinkedHashSet<>(), gone = new LinkedHashSet<>();
 	int[] offers = {0};
 	Networks.patrol(ctx, net, n -> {
-		for(Gob g : stands(ctx, reach)) {
+		Coord2d wp = ctx.lc.resolve(n.loc);
+		if(wp == null)
+		    return;
+		/* Only the stands whose closest waypoint this is; back to it after each one. */
+		for(Gob g : stands(ctx, wp, reach)) {
+		    if(closest(ctx, net, g.rc) != n.id)
+			continue;
 		    String loc = ctx.lc.loc(g.rc).encode();
 		    String key = known(ctx, net, g);
 		    if(key == null)
@@ -47,6 +53,7 @@ public class MarketBot extends Bot {
 		    if(!read.add(key))
 			continue;
 		    offers[0] += readstand(ctx, net, key, loc, g, unreach);
+		    ctx.walk(wp, MCache.tilesz.x);
 		}
 		vanished(ctx, net, gone);
 	    });
@@ -75,13 +82,31 @@ public class MarketBot extends Bot {
 	return(false);
     }
 
-    /* Barter stands within reach of where the character stands, nearest first. */
-    static List<Gob> stands(BotContext ctx, double reach) {
+    /* Barter stands within reach of the waypoint at wp, nearest first. */
+    static List<Gob> stands(BotContext ctx, Coord2d wp, double reach) {
 	String r = GameFacts.s("obj.barterstand");
-	Coord2d me = ctx.mypos();
-	List<Gob> l = ctx.gobs(g -> r.equals(BotContext.resname(g)) && (me != null) && (g.rc.dist(me) <= reach));
-	l.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
+	List<Gob> l = ctx.gobs(g -> r.equals(BotContext.resname(g)) && (g.rc.dist(wp) <= reach));
+	l.sort(Comparator.comparingDouble(g -> g.rc.dist(wp)));
 	return(l);
+    }
+
+    /* The id of the market network's waypoint closest to c, or -1. */
+    static int closest(BotContext ctx, String net, Coord2d c) {
+	int best = -1;
+	double bd = Double.MAX_VALUE;
+	for(NavGraph.Node n : ctx.graph.nodes(net)) {
+	    Coord2d p;
+	    try {
+		p = ctx.lc.resolve(n.loc);
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if((p != null) && (p.dist(c) < bd)) {
+		bd = p.dist(c);
+		best = n.id;
+	    }
+	}
+	return(best);
     }
 
     /* The stored stand standing at g (within a tile), or null. */
