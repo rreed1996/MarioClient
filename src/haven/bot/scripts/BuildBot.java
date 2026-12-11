@@ -246,7 +246,7 @@ public class BuildBot extends Bot {
 		return(Result.FAILED);
 	    press(ctx, w);
 	    /* Building stopped with materials still carried (a drink steps aside): again, while items go in. */
-	    for(int again = 0; again < 3; again++) {
+	    for(int again = 0; again < 30; again++) {
 		int left = total(carried(ctx, plan.keySet()));
 		if((left == 0) || gone(ctx, g))
 		    break;
