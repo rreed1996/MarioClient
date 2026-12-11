@@ -3,6 +3,6 @@
  * Supabase, the market project, Project Settings, API Keys. Never put the secret key here.
  */
 window.MARKET = {
-    url: "",
-    key: ""
+    url: "https://rraxwodpmovvokrrszvy.supabase.co",
+    key: "sb_publishable_…your publishable key…"
 };
