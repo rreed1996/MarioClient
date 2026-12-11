@@ -112,8 +112,8 @@ public class Needs {
 	/* Not while something is on the cursor, a ghost is up or a menu is open: those are the player's. */
 	if(!gui.hand.isEmpty() || ((gui.map != null) && gui.map.placingready()) || !gui.ui.root.children(FlowerMenu.class).isEmpty())
 	    return;
-	/* Not while walking, nor within a second of a click or key: the player is busy with the mouse. */
-	if((Utils.rtime() - gui.ui.lastevent < 1.0) || walking(gui))
+	/* Not within a second of a click or key. Walking is fine: a drink goes on while walking. */
+	if(Utils.rtime() - gui.ui.lastevent < 1.0)
 	    return;
 	handwait = now + 5000;
 	mgr.quick("Drinking", ctx -> {
@@ -131,9 +131,9 @@ public class Needs {
 	    });
     }
 
-    private static boolean walking(GameUI gui) {
-	Gob pl = (gui.map == null) ? null : gui.map.player();
-	return((pl != null) && (pl.getattr(Moving.class) != null));
+    /* Played by hand: a click or key since t (the player's new click ends a drink). */
+    private static boolean clicked(BotContext ctx, double t) {
+	return(hand.get() && (ctx.ui.lastevent > t));
     }
 
     /*
@@ -530,9 +530,7 @@ public class Needs {
 	    String l = liquid(it);
 	    double sb = ctx.stamina(), eb = ctx.energy();
 	    ctx.log("%s: drinking %s", levels(ctx), (l == null) ? "?" : l.toLowerCase());
-	    /* Played by hand: the player walking off ends it, retried later by handtick. */
-	    if(hand.get() && ctx.moving())
-		break;
+	    double t0 = Utils.rtime();
 	    if(!pick(ctx, it, GameFacts.s("menu.drink"))) {
 		if(hand.get())
 		    break;
@@ -547,7 +545,7 @@ public class Needs {
 	    long still = System.currentTimeMillis(), end = still + 90000;
 	    while(System.currentTimeMillis() < end) {
 		ctx.sleep(300);
-		if(done.getAsBoolean())
+		if(done.getAsBoolean() || clicked(ctx, t0))
 		    break;
 		double s = ctx.stamina(), e = ctx.energy();
 		if((s > ls + 0.001) || (e > le + 0.001)) {
@@ -564,11 +562,17 @@ public class Needs {
 	     * Still short and milk left: the drink ended with the action it was drunk during (an
 	     * hourglass shorter than the drink). Nothing to end then, it is started again at once.
 	     */
-	    boolean cutshort = !done.getAsBoolean() && (liquid(it) != null) && (round < 11);
-	    /* Played by hand and walking: the player's own click ended the drink already. */
-	    boolean walkedoff = hand.get() && ctx.moving();
-	    if(!walkedoff && !cutshort && ((inplace.get()[0] == 0) || !sip(ctx, it)))
+	    boolean took = clicked(ctx, t0);
+	    boolean cutshort = !took && !done.getAsBoolean() && (liquid(it) != null) && (round < 11);
+	    /*
+	     * Played by hand: the player's click ended it already. While walking only a Sip ends it, as
+	     * the ground click would stop the walk.
+	     */
+	    boolean walk = hand.get() && ctx.moving();
+	    if(!took && !cutshort && ((inplace.get()[0] == 0) || !sip(ctx, it)) && !walk)
 		ctx.stopaction();
+	    if(took)
+		break;
 	    ctx.sleep(400);
 	    /* Milk drunk, for an order's cost: what the vessel held before less what it holds now. */
 	    if(milk && (l != null)) {

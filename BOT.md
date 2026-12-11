@@ -470,7 +470,8 @@ Refilling happens only at areas with the **Drinking hub** role, never at a Milk 
 
 Playing by hand, with no bot running, the character drinks the same way at the same levels ("Drink while I play" under Custom settings > Bots, on by default):
 - It drinks where it stands, also while an hourglass is going, and ends with a Sip so the work goes on.
-- It waits while an item is on the cursor, a pile ghost is up or a menu is open, while walking, and for a second after a click.
+- It waits while an item is on the cursor, a pile ghost is up or a menu is open, and for a second after a click.
+- It drinks while walking too: click far off and it drinks on the way. A new click ends the drink, and it tries again after.
 - The drink's own menu is hidden and ignores clicks, so a click meant for the map can't empty the flask.
 - A drink cut short by a short hourglass is started again at once (bots too).
 - It never walks to a Drinking hub. With no milk carried, an alert says so (water is still drunk for stamina if allowed).
