@@ -332,7 +332,15 @@ public class Networks {
 	    while(cur != null) {
 		ctx.check();
 		boolean got;
-		try {
+		/* A waypoint near an animal in sight is passed over without going: the next one past it is
+		 * travelled to, going round the animal on the way. */
+		Gob near = Danger.near(ctx, cur);
+		if(near != null) {
+		    got = false;
+		    blocked.add(cur.id);
+		    ctx.log("Patrol: waypoint %d is within %d tiles of a %s; passed over", cur.id, Danger.tiles(),
+			    Danger.kind(BotContext.resname(near)));
+		} else try {
 		    got = ctx.nav.go(cur.loc, MCache.tilesz.x);
 		} catch(Danger.Blocked b) {
 		    got = false;
