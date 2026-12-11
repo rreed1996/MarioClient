@@ -133,7 +133,6 @@ public class GameFacts {
 	obj("danger.goldeneagle", "gfx/kritter/goldeneagle/goldeneagle", "A dangerous animal: goldeneagle");
 	obj("danger.goat", "gfx/kritter/goat/goat", "A dangerous animal: goat");
 	obj("danger.troll", "gfx/kritter/troll/troll", "A dangerous animal: troll");
-	obj("danger.rat", "gfx/kritter/rat/rat", "A dangerous animal: rat");
 	obj("danger.cavelouse", "gfx/kritter/cavelouse/cavelouse", "A dangerous animal: cavelouse");
 	obj("danger.boreworm", "gfx/kritter/boreworm/boreworm", "A dangerous animal: boreworm");
 	f("dir.invitems", Kind.FOLDER, "gfx/invobjs/", null, null, "Inventory items");
