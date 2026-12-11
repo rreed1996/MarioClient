@@ -330,7 +330,10 @@ public class BuildBot extends Bot {
 		throw(new IllegalStateException("The sign's window has no " + GameFacts.s("btn.build") + " button"));
 	    synchronized(ctx.ui) {b.click();}
 	    ctx.workstarted(3000);
-	    ctx.waitquiet(2500, 15 * 60000L);
+	    /* A drink doesn't stop building: no step aside (the drink's end still does, then it builds again). */
+	    try(Needs.Held h = Needs.inplace()) {
+		ctx.waitquiet(2500, 15 * 60000L);
+	    }
 	}
     }
 

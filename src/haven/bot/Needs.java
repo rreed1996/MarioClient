@@ -38,6 +38,18 @@ public class Needs {
 	return(() -> held.get()[0]--);
     }
 
+    /* Work that goes on while drinking (building at a sign): no step aside first. */
+    private static final ThreadLocal<int[]> inplace = ThreadLocal.withInitial(() -> new int[1]);
+
+    public interface Held extends AutoCloseable {
+	public void close();
+    }
+
+    public static Held inplace() {
+	inplace.get()[0]++;
+	return(() -> inplace.get()[0]--);
+    }
+
     public static void tick(BotContext ctx) {
 	if(!drinkon || busy.get() || (held.get()[0] > 0))
 	    return;
@@ -60,7 +72,10 @@ public class Needs {
 	busy.set(true);
 	try {
 	    /* Stop whatever the character is doing first: drinking doesn't start mid-action. */
-	    stepaside(ctx);
+	    if(inplace.get()[0] == 0)
+		stepaside(ctx);
+	    else
+		ctx.note("Drinking without stopping the work");
 	    if(!drink(ctx, stamlow, enlow))
 		st[1] = now + 60000;
 	} finally {
