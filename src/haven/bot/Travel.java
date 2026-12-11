@@ -83,10 +83,10 @@ public class Travel {
 		c = Double.parseDouble(m.group(1));
 	}
 	double used = weariness(ctx);
-	/* While the other side is shown the character's place may not be known for a moment: wait for it to click there. */
+	/* While the other side is shown the character isn't on the map: the click goes to the middle of the view. */
 	Coord2d[] at = {null};
-	if(!ctx.waitfor(() -> (at[0] = ctx.mypos()) != null, 10000))
-	    throw(new IllegalStateException("The character's place wasn't known after the trip"));
+	if(!ctx.waitfor(() -> (at[0] = (ctx.mypos() != null) ? ctx.mypos() : ctx.gui.map.cc) != null, 10000))
+	    throw(new IllegalStateException("No place on the map to click to confirm the trip"));
 	Coord2d me = at[0];
 	if((c >= 0) && (used + c >= 100)) {
 	    ctx.rclickmap(me);
