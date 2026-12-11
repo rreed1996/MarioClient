@@ -30,6 +30,12 @@ A Haven & Hearth client based on the official one, with a steel UI theme, a mova
 
 Positions are saved as fractions of the screen, so the layout holds when the resolution changes.
 
+**Saved accounts.** The login screen lists every account saved with "Remember me" at the left edge.
+
+- Click a name to log in as that account.
+- The x beside a name forgets that account's saved login.
+- Eight names show, the rest scroll.
+
 **Custom settings** (Options > Custom settings, or `:view`):
 
 | Setting | Key | Notes |
