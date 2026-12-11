@@ -257,6 +257,22 @@ The Waypoints window (bot menu, Waypoints...) holds Record a route, Show routes 
 - **Remove closest**: two clicks. Removes the waypoint closest to you (within 5 tiles) and its links. Doors, stairs and ladders are kept. A route through it comes apart.
 - Only links (white lines) join waypoints. Waypoints close together aren't joined unless linked.
 
+### Route networks
+
+Waypoints are grouped in networks: the main base one, another base another, the wild and the market others again. All routes recorded before networks are in **Home**.
+
+- The drop-down at the top of the Waypoints window picks the network every button works on: recording, Add, Link, Unlink, Remove closest and Clear routes (which empties only that network).
+- **+** makes a network, **Rename** renames it, **Delete** (two clicks) removes it and everything in it. The last network can't be deleted.
+- **Show routes** draws the chosen network. Tick **all** to see the others too, dimmer.
+- **Charter Secret**: the secret a thingwall takes to reach this network (its village's). Set it on the network you travel *to*. Empty: not reached by thingwall.
+- Every job has a **Route network** setting (`net=Home`): it then plans only over that network's routes and uses only its areas. An area belongs to the network of its arrival waypoint, else of the nearest waypoint.
+- Networks are joined by links (through a gate), roads and thingwalls:
+  - **Gates**: a closed gate standing across a route leg is opened with the key the character carries, walked through and closed behind. "You lack the key" stops the job.
+  - **Roads**: while recording, use the milestone's Travel. The road is saved like a door, the way it was travelled.
+  - **Thingwalls**: give the area around a thingwall the **Thingwall** role. From that network a job can travel to any network with a Charter Secret.
+- **Go to** with **Onto network** (`goto network=Market`) travels there: the client works out the way, or list your own in **Networks on the way** (`via=Home;A;B;Market`). Before each road or thingwall trip it reads the cost from the game's window and cancels if it would use up the Travel Weariness. Any failure on the way: the character travels home and #information says what failed.
+- A trip home or a thingwall jump during recording isn't saved as a step: stop recording, pick the next network, and record on from where you landed.
+
 ### Open side of a storage area
 
 Areas that hold piles or set-down things (Storage, Overflow, Dumping zone, Logs, Butcher area) have an "Open side" button in their gear window.
@@ -290,6 +306,7 @@ Builds the building signs it finds, from the materials chosen for them.
 - Before building it puts away what the sign shouldn't take: more of a chosen item than planned, and other items of the same kind (spruce boards when king's oak is chosen). It closes craft windows (an open recipe holds back the items it needs) and container windows, so only the inventory is used.
 - A sign with a material that has nothing chosen is skipped. When storage runs out of an item, what there is goes in and the sign is left unfinished. Both send a message to #information, and so does a finished building.
 - `count=N` stops after N finished buildings. Order "Buildings" with an order script running `build`.
+- `patrol=NETWORK` (Network to patrol) visits every waypoint of that route network, nearest next along the links, and builds the signs it sees at each.
 
 ### stone
 
