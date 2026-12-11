@@ -358,7 +358,7 @@ Visits every waypoint of a route network. It gathers nothing yet: it tests how b
 - If a waypoint of that network is within 10 tiles it starts there, otherwise it travels there first (`via=` for your own way).
 - Waypoints are visited nearest next along the links, as `build patrol=` does.
 - A waypoint the animals keep it from is passed over for this run. The next run tries every waypoint again.
-- A waypoint within the distance of an animal it can see is passed over without going there. It goes on to the next one past the animal, walking a circle round the animal on the way.
+- A waypoint within the distance of an animal, in sight or remembered, is passed over without going there. It goes on to the next one past the animal, round it on the way.
 - When only blocked waypoints are left, it walks away along the route until the animals are out of sight and travels home.
 - Every run ends with the character travelling home (walking away first if an animal is in sight).
 - A stranger cancels the run (see Dangerous animals).
@@ -481,13 +481,16 @@ Jobs in a route network flagged **Dangerous animals here** (Waypoints window) wa
   - **Add by Shift+click**, then Shift+left-click an animal in the world. The x takes one off.
   - **Keep away (tiles)**: one distance for every animal, 20 by default.
 - A dead or knocked-out animal is passed over. Shift+click a dead one to see whether the bots take it for dead.
-- Travelling: an animal comes within the distance of the route. The character walks a circle round it at that distance and joins the route again past it.
-  - It takes the shorter side. A side that would come within the distance of another animal is not used. An animal turning up on it sends the character back round the other side.
-  - The animal moving: the character walks straight away from it whenever it comes nearer than the distance, until it has stood still for 2 seconds. Then it plans the circle again. Each time it moves, the same.
-  - Both sides blocked, or the animal within the distance of where the character is going: it gives up.
-- Working: an animal comes within the distance. The character walks away from it, then gives up.
+- The character keeps the distance from every listed animal at all times. Animals in sight are tracked, with the way they are walking. One out of sight is remembered where it was last seen for about 5 minutes, or until that spot is back in view without it.
+- Travelling: each stretch of route is walked by a way that stays the distance from every animal (and a little more), and no farther than 50 tiles from a waypoint.
+  - An animal standing or walking into the rest of the way: the way is planned again.
+  - Waypoints within the distance of an animal are passed over; the way goes on to the first one past it.
+  - The character is never sent straight away from an animal: it moves sideways, toward where it is going, out of the distance.
+  - No way round yet while an animal is wandering: it waits up to 30 seconds for it to move off.
+  - An animal walking toward the character within 15 tiles: fastest speed out to 30 tiles, then the speed it had, and round again. Over 2 minutes of running in all: home, and the job is cancelled.
+  - Still no way round: the job gives up. `forage` passes over those waypoints for this run and goes on with the rest.
+- Working: an animal comes within the distance. The character steps out of its way and waits up to 30 seconds for it to move off, then goes back and carries on. If it doesn't, the job gives up.
 - Giving up: the character walks back to the route and along it away from the animal until it is out of sight (at most 2 minutes), travels home, and the job is cancelled with a message in #information.
-  - `forage` passes over the waypoint instead and goes on with the rest.
 - A stranger: anyone not on the kin list. The character switches to its fastest speed and runs away until it no longer sees them (at most 2 minutes), travels home, and the job is cancelled.
 - Fighting is not done: gathering characters are not built for it.
 

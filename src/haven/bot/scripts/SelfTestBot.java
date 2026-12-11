@@ -83,7 +83,7 @@ public class SelfTestBot extends Bot {
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
 	test("Item groups and building shares", this::groups);
-	test("Danger: circle sides and rejoin point", this::dangercircle);
+	test("Danger: way round an animal within the band", this::keepaway);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -839,29 +839,31 @@ public class SelfTestBot extends Bot {
     }
 
     /* Seeds from and the plowed count sit beside the Crop role, out of the role list. Fill % on Quality seeds. */
-    /* Pure geometry: an animal at the origin, the character 20 tiles east, the way on 27 tiles north. */
-    private String dangercircle() {
-	double t = MCache.tilesz.x, d = 20 * t, r = d + t;
-	Coord2d a = Coord2d.of(0, 0), me = Coord2d.of(d, 0), to = Coord2d.of(0, 27 * t);
-	List<Coord2d> one = Danger.arc(a, me, to, r, 1, 3 * t), other = Danger.arc(a, me, to, r, -1, 3 * t);
-	for(List<Coord2d> l : Arrays.asList(one, other)) {
-	    for(Coord2d p : l) {
-		if(Math.abs(p.dist(a) - r) > 0.01)
-		    throw(new Fail("a circle point is " + p.dist(a) + " from the animal, not " + r));
+    /* Pure geometry: an animal at the origin, the character 30 tiles west, the way on 30 tiles east. */
+    private String keepaway() {
+	double t = MCache.tilesz.x, d = 20 * t;
+	Coord2d a = Coord2d.of(0, 0), me = Coord2d.of(-30 * t, 0), to = Coord2d.of(30 * t, 0);
+	java.util.function.BiFunction<Double, Double, List<Coord2d>> way = (dd, band) -> Keepaway.plan(me, to, 50 * t,
+		(p, tile) -> (p.dist(a) >= dd) && (Math.abs(p.y) <= band));
+	List<Coord2d> w = way.apply(d, 50 * t);
+	if(w == null)
+	    throw(new Fail("no way round with 50 tiles of room"));
+	if(w.get(w.size() - 1).dist(to) > 0.01)
+	    throw(new Fail("the way doesn't end at the waypoint"));
+	Coord2d p = me;
+	double len = 0;
+	for(Coord2d c : w) {
+	    for(int i = 0; i <= 20; i++) {
+		Coord2d x = p.add(c.sub(p).mul(i / 20.0));
+		if(x.dist(a) < d - t)
+		    throw(new Fail("the way comes " + Math.round(x.dist(a) / t) + " tiles from the animal"));
 	    }
-	    if(l.get(l.size() - 1).dist(Coord2d.of(0, r)) > 0.01)
-		throw(new Fail("the circle doesn't end on the way's side"));
+	    len += p.dist(c);
+	    p = c;
 	}
-	if(Danger.length(one) >= Danger.length(other))
-	    throw(new Fail("the quarter circle is not the shorter side"));
-	List<Coord2d> west = Collections.singletonList(Coord2d.of(-30 * t, 0));
-	if(!Danger.clear(one, west, d) || Danger.clear(other, west, d))
-	    throw(new Fail("an animal 30 tiles west should block only the long side"));
-	int k = Danger.rejoin(Arrays.asList(Coord2d.of(0, 10 * t), to), Collections.singletonList(a), d);
-	if(k != 1)
-	    throw(new Fail("rejoined at point " + k + ", not the one past 20 tiles"));
-	return(String.format("sides %.0f and %.0f tiles, the west animal blocks the long one, rejoins past the distance",
-			     Danger.length(one) / t, Danger.length(other) / t));
+	if(way.apply(d, 15 * t) != null)
+	    throw(new Fail("a way found with only 15 tiles of room each side"));
+	return(String.format("round in %d turns, %.0f tiles long; none with 15 tiles of room", w.size() - 1, len / t));
     }
 
     private String fieldlinks() {
