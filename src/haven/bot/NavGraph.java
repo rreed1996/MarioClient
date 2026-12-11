@@ -6,17 +6,22 @@ import java.util.*;
 
 /*
  * Route graph, shared by every character in nav-shared.txt. WALK edges go both ways, PORTAL edges
- * (doors, stairs, mine holes) one way.
+ * (doors, stairs, mine holes) one way. Waypoints are grouped in networks; one with no M line is in Home.
  *   N <id> <loc> [name]
  *   W <a> <b>
  *   P <a> <b> <gobres> <gobloc> [option]
+ *   K <network>
+ *   M <id> <network>
  */
 public class NavGraph {
     public static class Node {
 	public final int id;
 	public final Loc loc;
 	public String name;
+	/* Its network; null is Home. */
+	public String net;
 	Node(int id, Loc loc, String name) {this.id = id; this.loc = loc; this.name = name;}
+	public String net() {return((net == null) ? HOME : net);}
     }
 
     public static class Edge {
@@ -45,10 +50,16 @@ public class NavGraph {
 
     /* One route graph for every character: they share the world. */
     public static final String SHARED = "nav-shared.txt";
+    /* The network every waypoint belongs to until another is made. */
+    public static final String HOME = "Home";
     private final String file;
     private final Map<Integer, Node> nodes = new LinkedHashMap<>();
     private final List<Edge> edges = new ArrayList<>();
+    private final List<String> nets = new ArrayList<>();
+    private final Set<String> gonenets = new HashSet<>();
     private int nextid = 1;
+    /* The network the Waypoints window works on: new waypoints go into it. */
+    public volatile String cur = HOME;
     /* Taken out this session: not brought back from the file when saving. */
     private final Set<Edge> goneedges = new HashSet<>();
     private final Set<Integer> gonenodes = new HashSet<>();
@@ -59,12 +70,23 @@ public class NavGraph {
 	List<String> lines = Store.read(file);
 	if(lines.isEmpty())
 	    lines = migrate();
-	nextid = parse(lines, nodes, edges) + 1;
+	nextid = parse(lines, nodes, edges, nets) + 1;
+	/* Routes from before networks: all of them are Home. */
+	if(nets.isEmpty())
+	    nets.add(HOME);
+	cur = Utils.getpref("mc-navnet", HOME);
+	if(!networks().contains(cur))
+	    cur = HOME;
     }
 
     /* Reads route lines into nodes and edges; returns the highest node id. */
     static int parse(List<String> lines, Map<Integer, Node> nodes, List<Edge> edges) {
+	return(parse(lines, nodes, edges, new ArrayList<>()));
+    }
+
+    static int parse(List<String> lines, Map<Integer, Node> nodes, List<Edge> edges, List<String> nets) {
 	int max = 0;
+	Map<Integer, String> member = new HashMap<>();
 	for(String ln : lines) {
 	    String[] p = ln.split(" ", -1);
 	    try {
@@ -93,18 +115,42 @@ public class NavGraph {
 		    edges.add(new Edge(Integer.parseInt(p[1]), Integer.parseInt(p[2]), true, p[3], Loc.decode(p[4]),
 				       (p.length > 5) ? String.join(" ", Arrays.copyOfRange(p, 5, p.length)) : null));
 		    break;
+		case "K": {
+		    String nm = String.join(" ", Arrays.copyOfRange(p, 1, p.length)).trim();
+		    if(!nm.isEmpty() && !nets.contains(nm))
+			nets.add(nm);
+		    break;
+		}
+		case "M":
+		    member.put(Integer.parseInt(p[1]), String.join(" ", Arrays.copyOfRange(p, 2, p.length)).trim());
+		    break;
 		}
 	    } catch(RuntimeException e) {
 		/* Skip malformed line. */
 	    }
 	}
+	for(Map.Entry<Integer, String> m : member.entrySet()) {
+	    Node n = nodes.get(m.getKey());
+	    if(n != null)
+		n.net = m.getValue().equals(HOME) ? null : m.getValue();
+	}
 	return(max);
     }
 
     static List<String> lines(Collection<Node> nodes, List<Edge> edges) {
+	return(lines(nodes, edges, Collections.emptyList()));
+    }
+
+    static List<String> lines(Collection<Node> nodes, List<Edge> edges, List<String> nets) {
 	List<String> out = new ArrayList<>();
+	for(String k : nets)
+	    out.add("K " + k);
 	for(Node n : nodes)
 	    out.add("N " + n.id + " " + n.loc.encode() + ((n.name != null) ? (" " + n.name) : ""));
+	for(Node n : nodes) {
+	    if(n.net != null)
+		out.add("M " + n.id + " " + n.net);
+	}
 	for(Edge e : edges) {
 	    if(e.portal && (e.clickoff != null))
 		out.add(String.format(Locale.ROOT, "Q %d %d %s %s %d %d %d %.2f %.2f%s", e.a, e.b, e.gobres, e.gobloc.encode(),
@@ -169,10 +215,15 @@ public class NavGraph {
 	if(!cleared) {
 	    Map<Integer, Node> dn = new LinkedHashMap<>();
 	    List<Edge> de = new ArrayList<>();
-	    parse(Store.read(file), dn, de);
+	    List<String> dk = new ArrayList<>();
+	    parse(Store.read(file), dn, de, dk);
 	    for(Node n : dn.values()) {
-		if(!gonenodes.contains(n.id))
+		if(!gonenodes.contains(n.id) && !gonenets.contains(n.net()))
 		    nodes.putIfAbsent(n.id, n);
+	    }
+	    for(String k : dk) {
+		if(!nets.contains(k) && !gonenets.contains(k))
+		    nets.add(k);
 	    }
 	    for(Edge e : de) {
 		if(!edges.contains(e) && !goneedges.contains(e) && nodes.containsKey(e.a) && nodes.containsKey(e.b))
@@ -181,7 +232,119 @@ public class NavGraph {
 	    for(Node n : nodes.values())
 		nextid = Math.max(nextid, n.id + 1);
 	}
-	Store.write(file, lines(nodes.values(), edges));
+	Store.write(file, lines(nodes.values(), edges, nets));
+    }
+
+    /* Networks */
+
+    /* Every network, in the order made. */
+    public synchronized List<String> networks() {
+	List<String> ret = new ArrayList<>();
+	for(String k : nets) {
+	    if(!ret.contains(k))
+		ret.add(k);
+	}
+	for(Node n : nodes.values()) {
+	    if(!ret.contains(n.net()))
+		ret.add(n.net());
+	}
+	if(ret.isEmpty())
+	    ret.add(HOME);
+	return(ret);
+    }
+
+    public synchronized List<Node> nodes(String net) {
+	List<Node> ret = new ArrayList<>();
+	for(Node n : nodes.values()) {
+	    if(n.net().equals(net))
+		ret.add(n);
+	}
+	return(ret);
+    }
+
+    /* The network the Waypoints window works on, remembered on this computer. */
+    public void setcur(String net) {
+	cur = net;
+	Utils.setpref("mc-navnet", net);
+    }
+
+    /* A new, empty network. Null if made, else why not. */
+    public synchronized String addnet(String name) {
+	name = name.trim();
+	if(name.isEmpty())
+	    return("Type a name for the network");
+	if(networks().contains(name))
+	    return("There is already a network called " + name);
+	nets.add(name);
+	gonenets.remove(name);
+	save();
+	return(null);
+    }
+
+    public synchronized String renamenet(String from, String to) {
+	to = to.trim();
+	if(to.isEmpty())
+	    return("Type the new name");
+	if(networks().contains(to))
+	    return("There is already a network called " + to);
+	for(Node n : nodes.values()) {
+	    if(n.net().equals(from))
+		n.net = to.equals(HOME) ? null : to;
+	}
+	int i = nets.indexOf(from);
+	if(i >= 0)
+	    nets.set(i, to);
+	else
+	    nets.add(to);
+	gonenets.add(from);
+	gonenets.remove(to);
+	if(cur.equals(from))
+	    setcur(to);
+	save();
+	return(null);
+    }
+
+    /* The network and everything in it gone: its waypoints, their links, places and door steps. The last one stays. */
+    public synchronized String deletenet(String name) {
+	if(networks().size() <= 1)
+	    return("The last network can't be deleted");
+	for(Node n : nodes(name)) {
+	    nodes.remove(n.id);
+	    gonenodes.add(n.id);
+	}
+	for(Iterator<Edge> i = edges.iterator(); i.hasNext();) {
+	    Edge e = i.next();
+	    if(!nodes.containsKey(e.a) || !nodes.containsKey(e.b)) {
+		i.remove();
+		goneedges.add(e);
+	    }
+	}
+	nets.remove(name);
+	gonenets.add(name);
+	if(cur.equals(name))
+	    setcur(networks().get(0));
+	save();
+	return(null);
+    }
+
+    /* Empties a network: its waypoints and links go, the network stays. */
+    public synchronized int clearnet(String name) {
+	List<Node> l = nodes(name);
+	for(Node n : l) {
+	    nodes.remove(n.id);
+	    gonenodes.add(n.id);
+	}
+	for(Iterator<Edge> i = edges.iterator(); i.hasNext();) {
+	    Edge e = i.next();
+	    if(!nodes.containsKey(e.a) || !nodes.containsKey(e.b)) {
+		i.remove();
+		goneedges.add(e);
+	    }
+	}
+	if(!nets.contains(name) && !name.equals(HOME))
+	    nets.add(name);
+	save();
+	return(l.size());
     }
 
     public synchronized Collection<Node> nodes() {return(new ArrayList<>(nodes.values()));}
@@ -211,6 +374,8 @@ public class NavGraph {
 	Node best = null;
 	double bd = r;
 	for(Node n : nodes.values()) {
+	    if(!n.net().equals(cur))
+		continue;
 	    double d = lc.dist(n.loc, loc);
 	    if(d < bd) {bd = d; best = n;}
 	}
@@ -219,6 +384,7 @@ public class NavGraph {
 	int nid = nextid + new Random().nextInt(10000);	/* unlikely to clash with another computer's new node (shared setup) */
 	nextid = nid + 1;
 	Node n = new Node(nid, loc, null);
+	n.net = cur.equals(HOME) ? null : cur;
 	nodes.put(n.id, n);
 	return(n);
     }
