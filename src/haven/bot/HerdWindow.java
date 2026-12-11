@@ -8,6 +8,7 @@ public class HerdWindow extends Window {
     private static HerdWindow open = null;
     private final Map<String, TextEntry> nums = new HashMap<>();
     private final Map<String, CheckBox> checks = new HashMap<>();
+    private final Map<String, TextEntry> texts = new HashMap<>();
     private final List<Button> kindbtns = new ArrayList<>();
     private final int top;
     private Widget rows = null, foot = null;
@@ -42,12 +43,19 @@ public class HerdWindow extends Window {
 	    foot.destroy();
 	nums.clear();
 	checks.clear();
+	texts.clear();
 	rows = add(new Widget(Coord.z), 0, top);
 	int lw = UI.scale(210), rx = UI.scale(290), ly = 0, ry = 0;
 	for(Herds.Setting s : Herds.SETTINGS) {
 	    if(!s.applies(k))
 		continue;
-	    if(s.yesno) {
+	    if(s.text) {
+		rows.add(new Label(s.label + ":"), rx, ry + UI.scale(4)).settip(s.tip);
+		TextEntry t = rows.add(new TextEntry(UI.scale(130), Herds.get(k, s.key)), rx + UI.scale(100), ry + UI.scale(1));
+		t.settip(s.tip);
+		texts.put(s.key, t);
+		ry += UI.scale(22);
+	    } else if(s.yesno) {
 		CheckBox c = rows.add(new CheckBox(s.label), rx, ry + UI.scale(2));
 		c.settip(s.tip);
 		c.a = Herds.yes(k, s.key);
@@ -75,6 +83,8 @@ public class HerdWindow extends Window {
 	for(Herds.Setting s : Herds.SETTINGS) {
 	    if(checks.containsKey(s.key))
 		checks.get(s.key).a = s.def.equals("yes");
+	    else if(texts.containsKey(s.key))
+		texts.get(s.key).settext(s.def);
 	    else if(nums.containsKey(s.key))
 		nums.get(s.key).settext(s.def);
 	}
@@ -86,6 +96,8 @@ public class HerdWindow extends Window {
 	for(Herds.Setting s : Herds.SETTINGS) {
 	    if(checks.containsKey(s.key)) {
 		nv.put(s.key, checks.get(s.key).a ? "yes" : "no");
+	    } else if(texts.containsKey(s.key)) {
+		nv.put(s.key, texts.get(s.key).text().trim());
 	    } else if(nums.containsKey(s.key)) {
 		String t = nums.get(s.key).text().trim();
 		try {

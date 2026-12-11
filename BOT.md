@@ -400,6 +400,7 @@ Areas it uses (Bots > Areas):
 - Milking barrel: one barrel, kept empty. Several pens can share one: each uses the Milking barrel nearest it.
 - Milk source with cisterns: set its Milk button to Sheepsmilk (Goatsmilk for goats, Cowsmilk for cattle), or Any kind. Milk goes to cisterns of its own kind first, then Any kind ones; kinds never mix.
 - Butcher area (only if Herd settings say to butcher there).
+- Tool storage: containers of tools, for a tool named in Herd settings that isn't on the character.
 
 Jobs, in the order `do=all` runs them:
 - add: memorizes every sheep and lamb in the pen that isn't in the roster yet. Then every sheep in the pen whose name isn't in the name database gets the next name, typed into its Inspect window: a letter for the kind (S sheep, G goats) and a number counting up from 0 (S0, S1, G0). Names already in the database are left alone; if two living animals ever share one, the newer gets a new name. Each lamb not logged yet is written to the birth log with its parents (see below).
@@ -411,6 +412,15 @@ Jobs, in the order `do=all` runs them:
 - Everything gained is stored where it goes, whenever room runs short and at the end. So are animal products left from earlier runs (hides, organs, meat, bones, wool, and anything a herd job has brought before); your other items stay. If storing finds no room at all (the Overflow is full), from then on the animal products are dropped at the character's feet instead, while shearing, while butchering and at the end of the run, with a line in the run's problems post in #information, so the herd is still looked after; the next run stores again.
 
 Herd settings can leave out milking or shearing from `do=all`, and can send carcasses to the Butcher area.
+
+#### Tools
+Herd settings name a tool for each step: Slaughter tool, Butcher tool and Shearing tool (any part of its name, e.g. stone axe). Empty leaves the hands as they are.
+- Before the step the tool is put on. One on the belt or in the inventory comes first, the best quality if there are several.
+- None on the character: the bot walks to the Tool storage areas, opens every container and takes the best quality one there.
+- Only one hand is freed, so a sack in the other stays on. A tool that takes both hands gets both.
+- A sack that won't come off because its extra squares are full: the products are stored first and the swap is tried again.
+- No such tool anywhere: that step is skipped for the run, with a line in the problems post. A sheep with wool is not slaughtered without its shearing tool.
+- At the end of the run tools from Tool storage go back there. Tools already on the character stay on it. What the hands held at the start is put back on.
 
 ### calibrate
 
@@ -493,6 +503,7 @@ Custom settings > Bots > Herd settings sets, for each kind separately (each page
 - Horses: a weight each for endurance and metabolism.
 - Breeding counted for males only, weights on the % alone, never cull young, or rank only.
 - For the herd bot: skip milking, skip shearing, and butcher at the Butcher area.
+- For the herd bot: the slaughter, butcher and shearing tools (see "Tools" under herd).
 - With every weight at 0 the score is the starting value alone. Saved in `herds.txt`, shared by Shared setup.
 
 ### Birth log

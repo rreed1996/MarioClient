@@ -178,6 +178,115 @@ public class EquipSets {
 	}
     }
 
+    /*
+     * wear, freeing one hand only, so what the other holds (a sack) stays on. The hand freed is one
+     * whose item keep doesn't take, if there is one. The carried one of best quality is put on.
+     * A tool that won't go on beside the other hand's item gets both hands, as wear does.
+     */
+    public static String wearone(BotContext ctx, java.util.function.Predicate<String> isit, java.util.function.Predicate<String> keep, String title) {
+	return(wearone(ctx, isit, keep, title, false));
+    }
+
+    /* wearone; with another, one more is put on even when one is worn (a second sack). */
+    public static String wearone(BotContext ctx, java.util.function.Predicate<String> isit, java.util.function.Predicate<String> keep, String title, boolean another) {
+	if(!another && (worn(ctx, isit) != null))
+	    return(null);
+	try(AutoCloseable h = Needs.hold()) {
+	    String err = wearone0(ctx, isit, keep, title);
+	    if((err != null) || another || (worn(ctx, isit) != null))
+		return(err);
+	    return(wear0(ctx, isit, title));
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+    }
+
+    private static String wearone0(BotContext ctx, java.util.function.Predicate<String> isit, java.util.function.Predicate<String> keep, String title) {
+	Equipory equ = own(ctx.gui);
+	if(equ == null)
+	    return("the equipment is not loaded yet");
+	if(ctx.holding())
+	    ctx.putback();
+	WItem src = null;
+	Inventory from = null;
+	for(Inventory inv : carried(ctx)) {
+	    for(WItem w : ctx.items(inv)) {
+		String r = resname(w);
+		if((r != null) && isit.test(r) && ((src == null) || (BotContext.q(w) > BotContext.q(src)))) {
+		    src = w;
+		    from = inv;
+		}
+	    }
+	}
+	if(src == null)
+	    return("no " + title + " worn, on the belt or in the inventory");
+	List<GItem> in = others(ctx, isit);
+	if(handsfull(ctx, equ)) {
+	    GItem off = in.get(in.size() - 1);
+	    for(GItem g : in) {
+		String r = resname(g);
+		if((r != null) && !keep.test(r)) {
+		    off = g;
+		    break;
+		}
+	    }
+	    String err = takeoff(ctx, off);
+	    if(err != null)
+		return(err);
+	}
+	return(puton(ctx, equ, src, from, isit, title));
+    }
+
+    private static String resname(GItem g) {
+	try {
+	    return(g.resource().name);
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    /* Both hand slots hold something. */
+    private static boolean handsfull(BotContext ctx, Equipory equ) {
+	int n = 0;
+	synchronized(ctx.ui) {
+	    for(WItem w : equ.children(WItem.class)) {
+		int ep = equ.epat(w.c);
+		if((ep == HANDS[0]) || (ep == HANDS[1]))
+		    n++;
+	    }
+	}
+	return(n >= 2);
+    }
+
+    /* Resource names of what the hands hold, one entry per item (a two-handed one once). */
+    public static List<String> inhands(BotContext ctx) {
+	List<String> ret = new ArrayList<>();
+	for(GItem g : others(ctx, r -> false)) {
+	    String r = resname(g);
+	    if(r != null)
+		ret.add(r);
+	}
+	return(ret);
+    }
+
+    /* Takes g out of the hand, into the belt, else the inventory. */
+    private static String takeoff(BotContext ctx, GItem g) {
+	ctx.check();
+	String nm = Inv.shortname(resname(g));
+	ctx.take(g);
+	/* On the cursor the item is a new widget: only that something is held can be checked. */
+	if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
+	    return("couldn't take the " + nm + " out of the hand");
+	if(!tobelt(ctx)) {
+	    ctx.putback();
+	    if(!ctx.waitfor(() -> !ctx.holding(), 3000))
+		return("no room in the belt or the inventory for the " + nm);
+	}
+	return(null);
+    }
+
     /* The hand slots (Equipory.ecoords 6 and 7); a two-handed tool shows in both. */
     private static final int[] HANDS = {6, 7};
 
@@ -206,17 +315,9 @@ public class EquipSets {
      */
     private static String emptyhands(BotContext ctx, java.util.function.Predicate<String> isit) {
 	for(GItem g : others(ctx, isit)) {
-	    ctx.check();
-	    String nm = Inv.shortname(g.resource().name);
-	    ctx.take(g);
-	    /* On the cursor the item is a new widget: only that something is held can be checked. */
-	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
-		return("couldn't take the " + nm + " out of the hand");
-	    if(!tobelt(ctx)) {
-		ctx.putback();
-		if(!ctx.waitfor(() -> !ctx.holding(), 3000))
-		    return("no room in the belt or the inventory for the " + nm);
-	    }
+	    String err = takeoff(ctx, g);
+	    if(err != null)
+		return(err);
 	}
 	return(null);
     }
@@ -248,6 +349,11 @@ public class EquipSets {
 	}
 	if(src == null)
 	    return("no " + title + " worn, on the belt or in the inventory");
+	return(puton(ctx, equ, src, from, isit, title));
+    }
+
+    /* Puts carried item src (from inventory from) on. What it replaces goes back as wear0 says. */
+    private static String puton(BotContext ctx, Equipory equ, WItem src, Inventory from, java.util.function.Predicate<String> isit, String title) {
 	Coord sq = src.c.sub(1, 1).div(Inventory.sqsz);
 	ctx.note("Putting on the %s", title);
 	ctx.take(src);
