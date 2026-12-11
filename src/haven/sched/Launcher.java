@@ -18,6 +18,8 @@ public class Launcher {
 	public int made = -1;
 	/* What the run used up ("USED: logs=9 milk=12.40"), for an order's cost. */
 	public final Map<String, Double> used = new TreeMap<>();
+	/* The bot asked for its schedule to be paused ("PAUSE: why"), else null. */
+	public String pause = null;
 	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
     }
 
@@ -143,6 +145,9 @@ public class Launcher {
 	    java.util.regex.Matcher mm = java.util.regex.Pattern.compile("(?m)^MADE: (\\d+)\\s*$").matcher(log);
 	    if(mm.find())
 		r.made = Integer.parseInt(mm.group(1));
+	    java.util.regex.Matcher pm = java.util.regex.Pattern.compile("(?m)^PAUSE: (.*)$").matcher(log);
+	    if(pm.find())
+		r.pause = pm.group(1).trim();
 	    java.util.regex.Matcher um = java.util.regex.Pattern.compile("(?m)^USED: (.*)$").matcher(log);
 	    if(um.find())
 		SchedData.Order.parseused(um.group(1), r.used);

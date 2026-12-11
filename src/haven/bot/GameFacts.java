@@ -255,6 +255,13 @@ public class GameFacts {
 	f("win.travel", Kind.WINDOW, "Travel", null, null, "Shown with the other side after a trip: its weariness cost; left-click goes, right-click stays");
 	f("buff.travelwear", Kind.INFO, "travelwear", "gfx/hud/buffs/travelwear", null, "The Travel Weariness buff (hover: used/maximum (percent))");
 	f("act.home", Kind.ACTION, "travel,hearth", null, null, "The action that travels home to the hearth fire");
+	obj("obj.barterstand", "gfx/terobjs/barterstand", "A barter stand (the market bot reads its offers)");
+	f("win.barter", Kind.WINDOW, "Barter Stand", null, "obj.barterstand", "A barter stand's window: 5 slots");
+	f("widget.shopbox", Kind.INFO, "Shopbox", null, null, "The slot widget of a barter stand (code the server sends): fields res, num, price, pnum, pq, info, cinfo");
+	f("info.written", Kind.INFO, "ui/tt/cn,ui/tt/name", null, null, "Item info lines holding a seller's own text: a present's label, a bill's line");
+	f("info.coin", Kind.INFO, "ui/tt/coin", null, null, "A coin's mint line in its info (Leaf)");
+	f("info.attrmod", Kind.INFO, "ui/tt/attrmod", null, null, "An item's attribute changes: pairs of attribute and value");
+	f("market.names", Kind.INFO, "gfx/invobjs/gametime=Token", null, null, "Items shown by the name players use (RES=NAME)");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }
 

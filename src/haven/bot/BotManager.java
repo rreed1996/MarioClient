@@ -33,6 +33,7 @@ public class BotManager {
 	registry.put("boards", SawBot::new);
 	registry.put("blocks", BlockBot::new);
 	registry.put("build", BuildBot::new);
+	registry.put("market", MarketBot::new);
 	registry.put("stone", StoneBot::new);
 	registry.put("clear", ClearBot::new);
 	registry.put("feed", FeedBot::new);

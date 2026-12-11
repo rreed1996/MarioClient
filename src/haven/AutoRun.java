@@ -30,6 +30,9 @@ public class AutoRun {
     private static final int maxmin = Integer.parseInt(Utils.getprop("mario.maxmin", "120"));
     /* End of the order window (epoch ms), 0 for none. */
     public static final long until = Long.parseLong(Utils.getprop("mario.until", "0"));
+    /* Why the bot asks for its schedule to be paused until looked into (any failure on the market's way); null if not. */
+    public static volatile String pause = null;
+
     /* How many items the run gathered and stored, for an order; -1 if the bot doesn't say. */
     public static volatile int made = -1;
     /* The order an order run works on (mario.order), "" otherwise. */
@@ -523,6 +526,8 @@ public class AutoRun {
 		    sb.append("MADE: ").append(made).append('\n');
 		if(!used.isEmpty())
 		    sb.append("USED: ").append(usedtext()).append('\n');
+		if(pause != null)
+		    sb.append("PAUSE: ").append(pause.replace('\n', ' ')).append('\n');
 		if((gui != null) && (!ok || record || beta)) {
 		    try {
 			sb.append(BotManager.get(gui).recentlog());
