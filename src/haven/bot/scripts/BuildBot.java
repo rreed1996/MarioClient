@@ -6,9 +6,9 @@ import java.util.*;
 import java.util.function.*;
 
 /*
- * build count=N stops=AREA;AREA
- * Builds building signs: the ones found before, then those seen on the way to each area
- * named. Materials come from storage as chosen in the construction groups (BuildGroups),
+ * build count=N stops=AREA;AREA patrol=NETWORK
+ * Builds building signs: the ones found before, then those seen at every waypoint of the patrolled
+ * network, and those seen on arriving at each area named. Materials come from storage as chosen in the construction groups (BuildGroups),
  * each item in its share, fetched one bag at a time. File buildsigns.txt, one sign a
  * line: LOC<TAB>ITEM=N,ITEM=N (what this bot has put in so far).
  */
@@ -66,6 +66,20 @@ public class BuildBot extends Bot {
 	    if(work(ctx, g, l) == Result.DONE)
 		AutoRun.setmade(++done);
 	}
+	/* The patrol: every waypoint of the network, the signs seen at each. */
+	String pnet = arg(args, "patrol", "").trim();
+	if(!pnet.isEmpty()) {
+	    if(!ctx.graph.networks().contains(pnet))
+		throw(new IllegalArgumentException("No route network called " + pnet + " (patrol=)"));
+	    final int want0 = want;
+	    int[] d = {done};
+	    Networks.patrol(ctx, pnet, n -> {
+		    if((want0 > 0) && (d[0] >= want0))
+			return;
+		    d[0] += buildvisible(ctx, tried, want0, d[0]);
+		});
+	    done = d[0];
+	}
 	/* The areas: signs seen on arriving at each. */
 	for(Areas.Area a : stops) {
 	    if((want > 0) && (done >= want))
@@ -98,6 +112,30 @@ public class BuildBot extends Bot {
 	}
 	AutoRun.setmade(done);
 	ctx.log("Build: %d building(s) finished this run", done);
+    }
+
+    /* Builds the signs in view not tried yet this run; returns how many it finished. */
+    private int buildvisible(BotContext ctx, Set<String> tried, int want, int done) {
+	int n = 0;
+	for(Gob g : visible(ctx)) {
+	    if((want > 0) && (done + n >= want))
+		break;
+	    String l = ctx.lc.loc(g.rc).encode();
+	    if(known(ctx, g) != null)
+		l = known(ctx, g);
+	    if(!tried.add(l))
+		continue;
+	    if(!signs.containsKey(l)) {
+		ctx.log("Build: found a building sign at %s", l);
+		signs.put(l, new LinkedHashMap<>());
+		savesigns();
+	    }
+	    if(work(ctx, g, l) == Result.DONE) {
+		n++;
+		AutoRun.setmade(done + n);
+	    }
+	}
+	return(n);
     }
 
     /* Building signs in view, nearest first. */

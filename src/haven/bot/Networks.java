@@ -277,4 +277,107 @@ public class Networks {
 	    throw(e);
 	}
     }
+
+    /*
+     * Patrol: every waypoint of network net, from the nearest, each time on to the nearest one not yet
+     * visited by route length (going back over dead ends), calling at(node) at each. Waypoints that can't be
+     * reached are passed over. Returns how many were visited.
+     */
+    public static int patrol(BotContext ctx, String net, java.util.function.Consumer<NavGraph.Node> at) {
+	NavGraph g = ctx.graph;
+	List<NavGraph.Node> all = g.nodes(net);
+	Map<Integer, List<int[]>> adj = new HashMap<>();
+	Map<Integer, NavGraph.Node> byid = new HashMap<>();
+	for(NavGraph.Node n : all)
+	    byid.put(n.id, n);
+	for(NavGraph.Edge e : g.edges()) {
+	    if(!byid.containsKey(e.a) || !byid.containsKey(e.b))
+		continue;
+	    adj.computeIfAbsent(e.a, k -> new ArrayList<>()).add(new int[] {e.b});
+	    if(!e.portal)
+		adj.computeIfAbsent(e.b, k -> new ArrayList<>()).add(new int[] {e.a});
+	}
+	Set<Integer> done = new HashSet<>(), failed = new HashSet<>();
+	Set<String> keep = new LinkedHashSet<>(ctx.nets);
+	ctx.nets.clear();
+	ctx.nets.add(net);
+	int visited = 0;
+	try(Timing.Span t = Timing.begin("patrolling")) {
+	    NavGraph.Node cur = null;
+	    {
+		double bd = Double.MAX_VALUE;
+		Locator.Loc me = ctx.lc.here();
+		for(NavGraph.Node n : all) {
+		    double d;
+		    try {
+			d = ctx.lc.dist(me, n.loc);
+		    } catch(RuntimeException e) {
+			continue;
+		    }
+		    if(d < bd) {
+			bd = d;
+			cur = n;
+		    }
+		}
+	    }
+	    while(cur != null) {
+		ctx.check();
+		if(ctx.nav.go(cur.loc, MCache.tilesz.x)) {
+		    done.add(cur.id);
+		    visited++;
+		    at.accept(cur);
+		} else {
+		    failed.add(cur.id);
+		    ctx.log("Patrol: couldn't get to waypoint %d; passed over", cur.id);
+		}
+		/* The nearest waypoint not yet visited, by length along the links. */
+		Map<Integer, Double> dist = new HashMap<>();
+		PriorityQueue<Object[]> q = new PriorityQueue<>(Comparator.comparingDouble(o -> (Double)o[0]));
+		dist.put(cur.id, 0.0);
+		q.add(new Object[] {0.0, cur.id});
+		NavGraph.Node next = null;
+		while(!q.isEmpty()) {
+		    Object[] o = q.poll();
+		    double d = (Double)o[0];
+		    int id = (Integer)o[1];
+		    if(d > dist.getOrDefault(id, Double.MAX_VALUE))
+			continue;
+		    if(!done.contains(id) && !failed.contains(id)) {
+			next = byid.get(id);
+			break;
+		    }
+		    for(int[] nb : adj.getOrDefault(id, Collections.emptyList())) {
+			double l;
+			try {
+			    l = ctx.lc.dist(byid.get(id).loc, byid.get(nb[0]).loc);
+			} catch(RuntimeException e) {
+			    l = 10 * MCache.tilesz.x;
+			}
+			if(Double.isInfinite(l))
+			    l = 10 * MCache.tilesz.x;
+			double nd = d + l;
+			if(nd < dist.getOrDefault(nb[0], Double.MAX_VALUE)) {
+			    dist.put(nb[0], nd);
+			    q.add(new Object[] {nd, nb[0]});
+			}
+		    }
+		}
+		/* None linked: an unlinked waypoint left, by straight distance. */
+		if(next == null) {
+		    for(NavGraph.Node n : all) {
+			if(!done.contains(n.id) && !failed.contains(n.id)) {
+			    next = n;
+			    break;
+			}
+		    }
+		}
+		cur = next;
+	    }
+	} finally {
+	    ctx.nets.clear();
+	    ctx.nets.addAll(keep);
+	}
+	ctx.log("Patrol: %d of %d waypoints of %s visited", visited, all.size(), net);
+	return(visited);
+    }
 }

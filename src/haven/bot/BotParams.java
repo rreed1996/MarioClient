@@ -128,7 +128,8 @@ public class BotParams {
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
 	bot("build", "Build signs", "Builds building signs: those found before, then the ones seen at each area named. Materials are fetched as chosen in the Scheduler's Orders tab, Construction groups.",
 	    number("count", "Buildings to finish", "", false, "Empty or 0: every sign found"),
-	    text("stops", "Areas to visit", "", false, "Area names separated by ; (signs seen on arriving are built). Empty: only the signs found before"));
+	    text("stops", "Areas to visit", "", false, "Area names separated by ; (signs seen on arriving are built)"),
+	    text("patrol", "Network to patrol", "", false, "Visits every waypoint of this route network and builds the signs seen there"));
 	bot("trees", "Tree farm", "Tree farming in the Tree farm areas: gathers from fully grown trees and fells them, removes stumps, stores blocks, stacks logs; plants sprouted pots on the empty spots; fills new pots, puts them in the herbalist tables and sets a planting run for when they sprout.",
 	    area("area", "Tree farm area", Trees.FARM, false, "The Tree farm area. Empty: every area with the Tree farm role"),
 	    choice("do", "Job", "all", "all: harvest, plant, then prepare new pots; or one of them. plan: only report what stands on the grid", "all", "harvest", "plant", "prepare", "plan"));
