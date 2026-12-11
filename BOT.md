@@ -308,6 +308,19 @@ Builds the building signs it finds, from the materials chosen for them.
 - `count=N` stops after N finished buildings. Order "Buildings" with an order script running `build`.
 - `patrol=NETWORK` (Network to patrol) visits every waypoint of that route network, nearest next along the links, and builds the signs it sees at each.
 
+### market
+
+Reads every barter stand of a market and saves its offers.
+
+- Set up the market's route network first (Waypoints window): waypoints along every row of stands, and the Charter Secret if it is reached by thingwall. See Route networks.
+- `market=NETWORK` (Market network): if a waypoint of that network is within 10 tiles, the character is already there. Otherwise it travels there through gates, roads and thingwalls (`via=` for your own way).
+- It visits every waypoint of the market's network and reads each stand within `reach` tiles (default 5) once a run.
+- Each slot saved: the item, its quality, stats, the seller's written lines (a present's label, a bill's line), how many are left, and the price: payment item with its mint, how many, and the lowest quality accepted. A sold-out slot keeps its price and when it was last in stock. The Token is shown as Token.
+- A stand it can't get to keeps its last offers with "Not able to reach for updated information" and goes on the list of stands not reachable. A stand gone from its spot is deleted with its offers.
+- Any failure on the way: the character travels home, #information says what failed, and the schedule is paused (`!resume N` turns it back on).
+- The character stays at the market: schedule it in the Scheduler, and the next run starts there.
+- Results: `!market ITEM` in Discord, `!market unreachable`, and Bots tab of Custom settings, Market... Offers are kept in `market.txt`, part of the shared setup.
+
 ### stone
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
