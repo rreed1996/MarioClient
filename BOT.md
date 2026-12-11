@@ -321,6 +321,26 @@ Reads every barter stand of a market and saves its offers.
 - The character stays at the market: schedule it in the Scheduler, and the next run starts there.
 - Results: `!market ITEM` in Discord, `!market unreachable`, and Bots tab of Custom settings, Market... Offers are kept in `market.txt`, part of the shared setup.
 
+#### The market website
+
+A public page listing the offers, served free by GitHub Pages from this repo's `docs/market` folder. Its data comes from a second, separate Supabase project (not the shared-setup one), which anyone can read and only your client can write.
+
+1. Make a new free Supabase project for the market. In its SQL editor run:
+   ```sql
+   create table public.stands (key text primary key, market text not null, loc text, read_at timestamptz,
+                               unreachable boolean default false, slots jsonb);
+   alter table public.stands enable row level security;
+   create policy "anyone can read" on public.stands for select to anon using (true);
+   grant usage on schema public to anon, service_role;
+   grant select on public.stands to anon;
+   grant all on public.stands to service_role;
+   ```
+2. In the client: Bots tab of Custom settings, Market..., Website: paste the project URL and its **secret** key (sb_secret_...), then Save and send all. The key stays on this computer. From then on every stand the bot reads is sent, and a stand gone from its spot is taken off.
+3. On GitHub, edit `docs/market/config.js`: put in the project URL and its **publishable** key (sb_publishable_..., read-only). Never the secret key.
+4. On GitHub: Settings, Pages, Deploy from a branch, the branch and the `/docs` folder. The page is then at `https://USER.github.io/MarioClient/market/`.
+
+The page lists the offers with search on the item, the payment and the quality, and a market choice, in stock first and cheapest first. Sold-out slots show when they were last in stock; stands the bot couldn't reach keep their offers with "Not able to reach for updated information", and are listed on their own page.
+
 ### stone
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.

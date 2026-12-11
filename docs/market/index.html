@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market offers</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="plate"><span class="rv"></span>
+  <h1>Market offers</h1>
+  <nav><a href="index.html" class="on">Offers</a><a href="unreachable.html">Stands not reachable</a></nav>
+</header>
+<main>
+  <section class="plate"><span class="rv"></span>
+    <form class="filters" id="filters" onsubmit="return false">
+      <label>Item<input id="f-item" type="search" placeholder="e.g. turnip"></label>
+      <label>Paid in<input id="f-pay" type="search" placeholder="e.g. gold, token"></label>
+      <label>Min quality<input id="f-q" type="number" min="0" step="1"></label>
+      <label>Market<select id="f-market"><option value="">All markets</option></select></label>
+      <label class="check"><input id="f-out" type="checkbox" checked> Show sold out</label>
+    </form>
+    <div class="status" id="status">Loading...</div>
+    <table>
+      <thead><tr>
+        <th>Item</th><th class="num">Quality</th><th class="num">Left</th><th>Price</th>
+        <th class="hide-sm">Market</th><th class="hide-sm">Read</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <footer>Recorded by the MarioClient market bot. In stock first, cheapest first.</footer>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>Market.offers();</script>
+</body>
+</html>

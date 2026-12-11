@@ -30,16 +30,25 @@ public class Market {
 	return(ret);
     }
 
-    public static synchronized void put(String key, Map<String, Object> rec) {
-	LinkedHashMap<String, Map<String, Object>> m = all();
-	m.put(key, rec);
-	write(m);
+    /* Saves a stand, and sends it to the website when one is set up. */
+    public static void put(String key, Map<String, Object> rec) {
+	synchronized(Market.class) {
+	    LinkedHashMap<String, Map<String, Object>> m = all();
+	    m.put(key, rec);
+	    write(m);
+	}
+	MarketSite.put(key, rec);
     }
 
-    public static synchronized void remove(String key) {
-	LinkedHashMap<String, Map<String, Object>> m = all();
-	if(m.remove(key) != null)
-	    write(m);
+    public static void remove(String key) {
+	boolean had;
+	synchronized(Market.class) {
+	    LinkedHashMap<String, Map<String, Object>> m = all();
+	    had = (m.remove(key) != null);
+	    if(had)
+		write(m);
+	}
+	MarketSite.remove(key);
     }
 
     private static void write(LinkedHashMap<String, Map<String, Object>> m) {

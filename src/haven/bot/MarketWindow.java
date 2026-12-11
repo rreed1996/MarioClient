@@ -14,6 +14,8 @@ public class MarketWindow extends Window {
     private final TextEntry item, pay, minq;
     private final Widget list;
     private int top = 0;
+    private TextEntry surl, skey;
+    private Label sstat;
 
     public static void open(Widget from) {
 	if((open != null) && (open.parent != null)) {
@@ -35,6 +37,21 @@ public class MarketWindow extends Window {
 	add(new Button(UI.scale(60), "Search", false).action(() -> {top = 0; fill();}), x + UI.scale(475), y - UI.scale(1));
 	y += UI.scale(28);
 	list = add(new Widget(UI.scale(700, 20 * (ROWS + 8))), 0, y);
+	y += list.sz.y + UI.scale(6);
+	/* The public website: its own database, entered here and kept on this computer only. */
+	add(new Label("Website", Theme.capf), 0, y);
+	y += UI.scale(22);
+	java.util.Properties p = MarketSite.settings();
+	add(new Label("Project URL:"), 0, y + UI.scale(3));
+	surl = add(new TextEntry(UI.scale(300), p.getProperty("url", "")), UI.scale(90), y);
+	y += UI.scale(26);
+	add(new Label("Secret key:"), 0, y + UI.scale(3));
+	skey = add(new TextEntry(UI.scale(300), ""), UI.scale(90), y);
+	skey.pw = true;
+	add(new Button(UI.scale(150), "Save and send all", false).action(this::site), UI.scale(400), y - UI.scale(1));
+	y += UI.scale(26);
+	sstat = add(new Label((p.getProperty("key", "").isEmpty() ? "Paste the website project's sb_secret_ key; it stays on this computer. " : "A key is saved; leave it empty to keep it. ") + "Status: " + MarketSite.status()), 0, y);
+	sstat.setcolor(Theme.TEXTDIM);
 	fill();
 	pack();
     }
@@ -98,6 +115,20 @@ public class MarketWindow extends Window {
 	    list.add(new Label(unreach.get(i)), 0, y);
 	    y += rh;
 	}
+    }
+
+    private void site() {
+	if(!surl.text().trim().startsWith("https://")) {
+	    sstat.settext("The project URL starts with https:// (e.g. https://abcd.supabase.co).");
+	    return;
+	}
+	MarketSite.setup(surl.text(), skey.text());
+	skey.settext("");
+	sstat.settext("Sending every stand...");
+	new HackThread(() -> {
+		String why = MarketSite.all();
+		sstat.settext((why == null) ? ("Status: " + MarketSite.status()) : ("Failed: " + (why.length() > 90 ? why.substring(0, 90) + "..." : why)));
+	    }, "Market website").start();
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {
