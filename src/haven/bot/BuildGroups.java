@@ -29,6 +29,15 @@ public class BuildGroups {
 	public boolean ready() {return(!items.isEmpty() && (total() == 100));}
     }
 
+    /* What "Any" takes for material res (an item group pattern), or null when none is known. */
+    public static String any(String res) {
+	String k = "build.any." + res.substring(res.lastIndexOf('/') + 1);
+	if(GameFacts.get(k) == null)
+	    return(null);
+	String v = GameFacts.s(k).trim();
+	return(v.isEmpty() ? null : v);
+    }
+
     public static synchronized List<Group> all() {
 	List<Group> ret = new ArrayList<>();
 	for(String ln : read()) {

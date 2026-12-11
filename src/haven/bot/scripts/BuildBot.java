@@ -331,7 +331,7 @@ public class BuildBot extends Bot {
     private static void short_(BotContext ctx, String bname, List<String> out) {
 	List<String> nm = new ArrayList<>();
 	for(String o : out)
-	    nm.add(Inv.shortname(o));
+	    nm.add(Areas.isgroup(o) ? Areas.grouplabel(o) : Inv.shortname(o));
 	ctx.log("Build: the %s is not finished, storage has no more %s", bname, String.join(", ", nm));
 	Notify.info("Build: the %s is not finished. Storage ran out of %s.", bname, String.join(", ", nm));
     }
@@ -339,7 +339,7 @@ public class BuildBot extends Bot {
     private static Map<String, Integer> carried(BotContext ctx, Collection<String> items) {
 	Map<String, Integer> ret = new LinkedHashMap<>();
 	for(String it : items)
-	    ret.put(it, Inv.units(ctx, w -> it.equals(BotContext.itemname(w))));
+	    ret.put(it, Inv.units(ctx, w -> match(it, BotContext.itemname(w))));
 	return(ret);
     }
 
@@ -367,8 +367,10 @@ public class BuildBot extends Bot {
 	    String nm = BotContext.itemname(w);
 	    if(nm == null)
 		return(false);
-	    if(plan.containsKey(nm))
-		return(have.get(nm) > plan.get(nm));
+	    for(String k : plan.keySet()) {
+		if(match(k, nm))
+		    return(have.get(k) > plan.get(k));
+	    }
 	    for(String k : kinds) {
 		if(Areas.matchpat(k, nm))
 		    return(true);
@@ -389,8 +391,8 @@ public class BuildBot extends Bot {
 	List<String> out = new ArrayList<>();
 	for(Map.Entry<String, Integer> e : plan.entrySet()) {
 	    String it = e.getKey();
-	    Predicate<WItem> want = w -> it.equals(BotContext.itemname(w));
-	    Predicate<String> wantname = it::equals;
+	    Predicate<WItem> want = w -> match(it, BotContext.itemname(w));
+	    Predicate<String> wantname = nm -> match(it, nm);
 	    IntSupplier need = () -> e.getValue() - Inv.units(ctx, want);
 	    if(need.getAsInt() <= 0)
 		continue;
@@ -419,6 +421,23 @@ public class BuildBot extends Bot {
 	return(out);
     }
 
+    /* Does a plan entry take the item: the item itself, or any of a group's (Any board, Any stone). */
+    static boolean match(String key, String item) {
+	if(item == null)
+	    return(false);
+	return(Areas.isgroup(key) ? Areas.matchpat(key, item) : key.equals(item));
+    }
+
+    /* Do an area's entries hold key: for a group, the group itself or any item of it. */
+    static boolean lists(List<String> entries, String key) {
+	for(String e : entries) {
+	    String p = Areas.itempat(e);
+	    if(!Areas.isgroup(key) ? Areas.matchpat(p, key) : (p.equals(key) || key.equals(Areas.groupof(p))))
+		return(true);
+	}
+	return(false);
+    }
+
     /* Areas holding the item, nearest first: those listing it under Take, then under Put. */
     private static List<Areas.Area> sources(BotContext ctx, String item) {
 	List<Areas.Area> ret = new ArrayList<>();
@@ -434,7 +453,7 @@ public class BuildBot extends Bot {
 	    for(Areas.Area a : ctx.areas.all()) {
 		if(a.has(Areas.EXCESS, null) || a.has(Areas.QSEEDS, null) || ret.contains(a))
 		    continue;
-		if((pass == 0) ? a.takes(item) : a.puts(item))
+		if(lists((pass == 0) ? a.take : a.put, item))
 		    l.add(a);
 	    }
 	    if(h != null)

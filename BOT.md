@@ -300,6 +300,7 @@ Builds the building signs it finds, from the materials chosen for them.
 
 - Choose the materials first: Scheduler, Orders tab, **Construction groups...**. Every material a building sign has asked for when opened (Board, Block of Wood, Thatching Material...) is listed on the left. On the right, add the items to use for it, each with a share. The shares must add up to 100%.
 - 50% straw and 50% tarsticks on a sign needing 50 thatching gives 25 of each. An odd one goes to the item listed first. The shares set the building's colours.
+- **Add Any** instead takes any kind of that material storage has: Any board, Any block, Any stone, and straw for thatching. The colours then come from whatever kinds it finds. Metal bars have no Any yet.
 - The bot goes to the signs it found before, then to each area in `stops=` (names separated by `;`) and builds the signs it sees there. New signs are remembered (`buildsigns.txt`) with what it has put in.
 - Signs are placed by hand. The bot only builds signs it finds.
 - For each sign it fetches what is still missing, in the sign's order of materials, as much as one bag holds, from the nearest areas listing each item (Take, then Put). Then it presses Build and waits until the bag holds nothing more the sign takes, and goes for more.

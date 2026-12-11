@@ -68,6 +68,22 @@ public class BuildGroupsDialog extends JDialog {
 		    im.fireTableDataChanged();
 		    showtotal();
 		}));
+	ib.add(button("Add Any", () -> {
+		    if(cur == null)
+			return;
+		    String r = BuildGroups.any(cur.res);
+		    if(r == null) {
+			JOptionPane.showMessageDialog(this, "No \"Any\" is known for " + cur.name + " yet: choose the items.");
+			return;
+		    }
+		    for(String[] x : rows) {
+			if(x[0].equals(r))
+			    return;
+		    }
+		    rows.add(new String[] {r, rows.isEmpty() ? "100" : "0"});
+		    im.fireTableDataChanged();
+		    showtotal();
+		}));
 	ib.add(button("Remove item", () -> {
 		    int r = it.getSelectedRow();
 		    if(r >= 0) {
@@ -108,6 +124,7 @@ public class BuildGroupsDialog extends JDialog {
 	sp.setResizeWeight(0.4);
 	JLabel help = new JLabel("<html>A material shows up here the first time a building sign asking for it is opened in the game. "
 				 + "Shares must add up to 100%: 50 straw and 50 tarsticks on 50 thatching gives 25 of each (an odd one goes to the item listed first). "
+				 + "Add Any: any kind of the material, whatever storage has (Any board, Any stone). "
 				 + "A sign is skipped while one of its materials has nothing chosen.</html>");
 	help.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
 	getContentPane().add(sp, BorderLayout.CENTER);

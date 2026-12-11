@@ -267,6 +267,11 @@ public class GameFacts {
 	obj("obj.consobj", "gfx/terobjs/consobj", "A building sign (its window is titled with the building's name)");
 	f("win.keep", Kind.WINDOW, "Inventory,Belt,Equipment", null, null, "Windows with items that stay open while building (container and craft windows are closed)");
 	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");
+	/* "Any" for a sign's material (build.any. and the material's short name): the item group it takes. */
+	f("build.any.board", Kind.OBJECT, "gfx/invobjs/board-", null, null, "Any board on a sign: every board's name starts with this (board-kingsoak went into Board)");
+	f("build.any.wblock", Kind.OBJECT, "gfx/invobjs/wblock-", null, null, "Any block on a sign: every block's name starts with this (wblock-kingsoak went into Block of Wood)");
+	f("build.any.stone", Kind.OBJECT, "@stockpile-stone", null, null, "Any stone on a sign: the stones known to go into stone piles");
+	f("build.any.thatching", Kind.OBJECT, "gfx/invobjs/straw", null, null, "Any thatching on a sign: straw is the only one seen going in");
 	obj("obj.thingwall", "gfx/terobjs/thingwall", "A thingwall: fast travel to any village by its Charter Secret");
 	f("dir.milestone", Kind.FOLDER, "gfx/terobjs/road/milestone", "gfx/terobjs/road/milestone-stone-e", null, "Road milestones (Travel goes to the road's other end)");
 	f("win.milestone", Kind.WINDOW, "Milestone", null, null, "A milestone's window");
