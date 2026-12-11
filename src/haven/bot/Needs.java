@@ -182,16 +182,38 @@ public class Needs {
 	return(System.currentTimeMillis() < guarduntil);
     }
 
-    /* Opens the item's menu and picks opt, guarded. */
+    /* Opens the item's menu and picks opt, guarded. A miss logs the options the menu had. */
     static boolean pick(BotContext ctx, GItem it, String opt) {
 	guarduntil = System.currentTimeMillis() + 3000;
 	try {
 	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
-	    return(ctx.choose(opt, 2500));
+	    String[] seen = {null};
+	    ctx.waitfor(() -> {
+		    FlowerMenu m = ctx.flowermenu();
+		    if((m == null) || (m.opts == null))
+			return(false);
+		    List<String> nm = new ArrayList<>();
+		    for(FlowerMenu.Petal p : m.opts)
+			nm.add(p.name);
+		    seen[0] = String.join(", ", nm);
+		    return(true);
+		}, 2500);
+	    if(ctx.choose(opt, 100))
+		return(true);
+	    ctx.log("No \"%s\" on %s: %s", opt, name(it), (seen[0] == null) ? "no menu came" : ("menu had " + seen[0]));
+	    return(false);
 	} finally {
 	    guarduntil = 0;
 	}
     }
+
+    private static String name(GItem it) {
+	String nm = resname(it);
+	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
+    }
+
+    /* Played by hand: containers that gave no Drink lately, tried again after 10 minutes. */
+    private static final Map<GItem, Long> nodrink = Collections.synchronizedMap(new WeakHashMap<>());
 
     /* Sip from it: the drink going on ends with one mouthful. False when Sip wasn't offered. */
     static boolean sip(BotContext ctx, GItem it) {
@@ -549,6 +571,9 @@ public class Needs {
 	    boolean waterok = forstam && !stamok(ctx);
 	    GItem it = null;
 	    for(GItem c : drinks(ctx)) {
+		Long nd = hand.get() ? nodrink.get(c) : null;
+		if((nd != null) && (System.currentTimeMillis() < nd))
+		    continue;
 		if(!spent.contains(c) && (waterok || ismilk(liquid(c)))) {
 		    it = c;
 		    break;
@@ -568,8 +593,11 @@ public class Needs {
 	    ctx.log("%s: drinking %s", levels(ctx), (l == null) ? "?" : l.toLowerCase());
 	    double t0 = Utils.rtime();
 	    if(!pick(ctx, it, GameFacts.s("menu.drink"))) {
-		if(hand.get())
+		/* The player's click closed it: stop. Else the next container. */
+		if(clicked(ctx, t0))
 		    break;
+		if(hand.get())
+		    nodrink.put(it, System.currentTimeMillis() + 600000);
 		spent.add(it);
 		continue;
 	    }
