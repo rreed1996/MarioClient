@@ -213,6 +213,33 @@ public class Needs {
 	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
     }
 
+    private static double amount(GItem it) {
+	String l = liquid(it);
+	return((l == null) ? 0 : Swill.number(l));
+    }
+
+    /*
+     * Ends a drink and checks it ended: the container still going down 1.5 s on means it didn't,
+     * and it is ended again. Working on: Sip first. Walking by hand: a click on the spot walked to,
+     * which keeps the walk. Else a ground click where the character stands.
+     */
+    static void enddrink(BotContext ctx, GItem it) {
+	for(int i = 0; i < 3; i++) {
+	    Coord2d to = walkto;
+	    boolean sipped = (i == 0) && (inplace.get()[0] > 0) && sip(ctx, it);
+	    if(!sipped && hand.get() && ctx.moving() && (to != null))
+		ctx.clickmap(to);
+	    else if(!sipped)
+		ctx.stopaction();
+	    ctx.sleep(1500);
+	    double a = amount(it);
+	    ctx.sleep(1500);
+	    if(amount(it) >= a - 0.001)
+		return;
+	    ctx.log("Still drinking at %s; ending it again", levels(ctx));
+	}
+    }
+
     /* Sip from it: the drink going on ends with one mouthful. False when Sip wasn't offered. */
     static boolean sip(BotContext ctx, GItem it) {
 	return(pick(ctx, it, GameFacts.s("menu.sip")));
@@ -622,12 +649,10 @@ public class Needs {
 	    boolean took = clicked(ctx, t0);
 	    boolean cutshort = !took && !done.getAsBoolean() && (liquid(it) != null) && (round < 11);
 	    /*
-	     * Played by hand: the player's click ended it already. While walking only a Sip ends it, as
-	     * the ground click would stop the walk.
+	     * Played by hand: the player's click ended it already.
 	     */
-	    boolean walk = hand.get() && ctx.moving();
-	    if(!took && !cutshort && ((inplace.get()[0] == 0) || !sip(ctx, it)) && !walk)
-		ctx.stopaction();
+	    if(!took && !cutshort)
+		enddrink(ctx, it);
 	    if(took)
 		break;
 	    ctx.sleep(400);
