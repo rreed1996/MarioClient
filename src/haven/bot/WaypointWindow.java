@@ -33,7 +33,7 @@ public class WaypointWindow extends Window {
 		    mgr.graph.setcur(item);
 		    if(mgr.recorder.running())
 			mgr.recorder.stop();
-		    Waypoints.picked = -1;
+		    /* The blue waypoint stays picked: Link to here in another network joins the two (across a gate). */
 		}
 	    }, 0, y);
 	netbox.settip("The network every button below works on");
