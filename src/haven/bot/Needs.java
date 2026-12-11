@@ -124,8 +124,9 @@ public class Needs {
 		busy.set(true);
 		inplace.get()[0]++;
 		try {
+		    /* The same flask can offer Drink a moment later: soon again, not a minute. */
 		    if(!drink(ctx, stamlow, enlow))
-			handwait = System.currentTimeMillis() + 60000;
+			handwait = System.currentTimeMillis() + 10000;
 		} finally {
 		    inplace.get()[0]--;
 		    busy.set(false);
@@ -211,9 +212,6 @@ public class Needs {
 	String nm = resname(it);
 	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
     }
-
-    /* Played by hand: containers that gave no Drink lately, tried again after 10 minutes. */
-    private static final Map<GItem, Long> nodrink = Collections.synchronizedMap(new WeakHashMap<>());
 
     /* Sip from it: the drink going on ends with one mouthful. False when Sip wasn't offered. */
     static boolean sip(BotContext ctx, GItem it) {
@@ -571,9 +569,6 @@ public class Needs {
 	    boolean waterok = forstam && !stamok(ctx);
 	    GItem it = null;
 	    for(GItem c : drinks(ctx)) {
-		Long nd = hand.get() ? nodrink.get(c) : null;
-		if((nd != null) && (System.currentTimeMillis() < nd))
-		    continue;
 		if(!spent.contains(c) && (waterok || ismilk(liquid(c)))) {
 		    it = c;
 		    break;
@@ -596,8 +591,6 @@ public class Needs {
 		/* The player's click closed it: stop. Else the next container. */
 		if(clicked(ctx, t0))
 		    break;
-		if(hand.get())
-		    nodrink.put(it, System.currentTimeMillis() + 600000);
 		spent.add(it);
 		continue;
 	    }
