@@ -10,9 +10,10 @@ import java.util.*;
  */
 public class GotoBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
-	String net = arg(args, "network", "").trim();
+	/* Words after network=... without '=' are the rest of a name with spaces, as for to=. */
+	String net = rest(args, "network").trim();
 	if(!net.isEmpty()) {
-	    Networks.go(ctx, net, arg(args, "via", ""));
+	    Networks.go(ctx, net, rest(args, "via"));
 	    return;
 	}
 	if(args.containsKey("area")) {

@@ -465,15 +465,6 @@ public class Navigator {
 		    return(e);
 	    } else {
 		NavGraph.Node n = graph.node(e.b);
-		/* A closed gate across the leg: opened, walked through and closed behind. */
-		Coord2d to = lc.resolve(n.loc), me = ctx.mypos();
-		if((to != null) && (me != null)) {
-		    String why = Gates.through(ctx, me, to);
-		    if(why != null) {
-			ctx.log("Route: %s", why);
-			return(e);
-		    }
-		}
 		if(!walkto(n.loc, MCache.tilesz.x))
 		    return(e);
 	    }
@@ -489,6 +480,15 @@ public class Navigator {
 	if(c == null) {
 	    ctx.log("Waypoint not in current area");
 	    return(false);
+	}
+	/* A closed gate across the leg (also the last bit to the destination): opened, walked through, closed behind. */
+	Coord2d me = ctx.mypos();
+	if(me != null) {
+	    String why = Gates.through(ctx, me, c);
+	    if(why != null) {
+		ctx.log("Route: %s", why);
+		return(false);
+	    }
 	}
 	return(walker.walk(c, tol, Collections.emptySet(), 300000) == Walker.Outcome.ARRIVED);
     }

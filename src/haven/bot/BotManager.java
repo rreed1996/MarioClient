@@ -350,7 +350,7 @@ public class BotManager {
 	long prevstart = stepstart;
 	/* net=NAME keeps the step to that network's routes and areas; a step inside a scenario keeps the scenario's. */
 	java.util.function.Predicate<Areas.Area> prevscope = areas.scope();
-	String net = st.args.getOrDefault("net", "").trim();
+	String net = Bot.rest(st.args, "net").trim();
 	if(!net.isEmpty()) {
 	    if(!graph.networks().contains(net))
 		throw(new IllegalArgumentException("No route network called " + net + " (Waypoints window)"));
