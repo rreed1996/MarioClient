@@ -348,6 +348,17 @@ public class BotManager {
 	BotContext ctx = new BotContext(gui, this);
 	BotContext prev = curctx;
 	long prevstart = stepstart;
+	/* net=NAME keeps the step to that network's routes and areas; a step inside a scenario keeps the scenario's. */
+	java.util.function.Predicate<Areas.Area> prevscope = areas.scope();
+	String net = st.args.getOrDefault("net", "").trim();
+	if(!net.isEmpty()) {
+	    if(!graph.networks().contains(net))
+		throw(new IllegalArgumentException("No route network called " + net + " (Waypoints window)"));
+	    ctx.nets.add(net);
+	    areas.scope(Networks.scope(ctx.nets, graph, lc));
+	} else if(prev != null) {
+	    ctx.nets.addAll(prev.nets);
+	}
 	curctx = ctx;
 	stepstart = System.currentTimeMillis();
 	if(prev == null)
@@ -366,6 +377,8 @@ public class BotManager {
 	    try {ctx.reset();} catch(Throwable t2) {}
 	    throw(e);
 	} finally {
+	    if(!net.isEmpty())
+		areas.scope(prevscope);
 	    curctx = prev;
 	    stepstart = (prev != null) ? System.currentTimeMillis() : prevstart;
 	    /* Where the job's time went, once the outermost step ends. */

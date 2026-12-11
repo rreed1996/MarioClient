@@ -835,7 +835,24 @@ public class Areas {
     /* Bumped on every change, so displays know to refresh. */
     public synchronized int version() {return(version);}
 
-    public synchronized List<Area> all() {return(new ArrayList<>(areas.values()));}
+    public synchronized List<Area> all() {
+	List<Area> ret = new ArrayList<>(areas.values());
+	java.util.function.Predicate<Area> sc = scope;
+	if((sc != null) && (Thread.currentThread() == scopet))
+	    ret.removeIf(x -> !sc.test(x));
+	return(ret);
+    }
+
+    /* A job kept to its networks sees only their areas, on its own thread only (windows see every area). */
+    private volatile java.util.function.Predicate<Area> scope = null;
+    private volatile Thread scopet = null;
+
+    public void scope(java.util.function.Predicate<Area> sc) {
+	scope = sc;
+	scopet = (sc == null) ? null : Thread.currentThread();
+    }
+
+    public java.util.function.Predicate<Area> scope() {return(scope);}
     public synchronized Area get(int id) {return(areas.get(id));}
 
     public synchronized Area byname(String name) {

@@ -181,11 +181,17 @@ public class Navigator {
 	    return(null);
 	}
 	Waypoints.joinonce(lc, graph);
-	Collection<NavGraph.Node> nodes = graph.nodes();
+	Collection<NavGraph.Node> nodes = ctx.navnodes();
+	Set<Integer> usable = new HashSet<>();
+	for(NavGraph.Node n : nodes)
+	    usable.add(n.id);
 	List<NavGraph.Edge> edges = graph.edges();
 	Map<Integer, List<NavGraph.Edge>> adj = new HashMap<>();
 	for(NavGraph.Edge e : edges) {
 	    if(bad.contains(e) || distrusted.contains(e))
+		continue;
+	    /* A job kept to its networks walks only their waypoints. */
+	    if(!usable.contains(e.a) || !usable.contains(e.b))
 		continue;
 	    adj.computeIfAbsent(e.a, k -> new ArrayList<>()).add(e);
 	    if(!e.portal)

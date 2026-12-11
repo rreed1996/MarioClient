@@ -18,6 +18,20 @@ public class BotContext {
     public final Pathfinder pf;
     public final Walker walker;
     public final Navigator nav;
+    /* The route networks this job keeps to (net=NAME); empty for every network. */
+    public final Set<String> nets = new LinkedHashSet<>();
+
+    /* The waypoints this job may plan over. */
+    public Collection<NavGraph.Node> navnodes() {
+	if(nets.isEmpty())
+	    return(graph.nodes());
+	List<NavGraph.Node> ret = new ArrayList<>();
+	for(NavGraph.Node n : graph.nodes()) {
+	    if(nets.contains(n.net()))
+		ret.add(n);
+	}
+	return(ret);
+    }
     private volatile long lastaction = System.currentTimeMillis();
 
     /* The bot manager running this bot (to run further steps, e.g. scenarios). */
@@ -100,7 +114,7 @@ public class BotContext {
 
     private void learnarrival(Areas.Area z, Area a) {
 	try {
-	    Map<Integer, Double> ends = Navigator.ends(lc, graph.nodes(), z.center(), pf, null, reach(a), a);
+	    Map<Integer, Double> ends = Navigator.ends(lc, navnodes(), z.center(), pf, null, reach(a), a);
 	    int best = -1;
 	    double bd = Double.MAX_VALUE;
 	    for(Map.Entry<Integer, Double> e : ends.entrySet()) {

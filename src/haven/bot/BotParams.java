@@ -33,7 +33,11 @@ public class BotParams {
 	public final String id, title, desc;
 	public final List<P> params;
 	Bot(String id, String title, String desc, P... params) {
-	    this.id = id; this.title = title; this.desc = desc; this.params = Arrays.asList(params);
+	    this.id = id; this.title = title; this.desc = desc;
+	    /* Every job can be kept to one route network. */
+	    List<P> l = new ArrayList<>(Arrays.asList(params));
+	    l.add(new P("net", Kind.TEXT, "Route network", "", false, null, "Keep to this network's routes and areas (Waypoints window). Empty: every network"));
+	    this.params = Collections.unmodifiableList(l);
 	}
     }
 
