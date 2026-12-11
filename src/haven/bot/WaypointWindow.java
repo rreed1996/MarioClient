@@ -30,9 +30,8 @@ public class WaypointWindow extends Window {
 		protected Widget makeitem(String item, int idx, Coord sz) {return(SListWidget.TextItem.of(sz, Text.std, () -> item));}
 		public void change(String item) {
 		    super.change(item);
+		    /* Recording goes on: what is recorded from here goes into the new network (the far side of a road). */
 		    mgr.graph.setcur(item);
-		    if(mgr.recorder.running())
-			mgr.recorder.stop();
 		    /* The blue waypoint stays picked: Link to here in another network joins the two (across a gate). */
 		}
 	    }, 0, y);
