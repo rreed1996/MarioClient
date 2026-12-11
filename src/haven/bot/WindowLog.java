@@ -127,7 +127,10 @@ public class WindowLog {
 		    continue;
 		try {
 		    f.setAccessible(true);
-		    String v = fieldtext(f.get(c), 0);
+		    Object o = f.get(c);
+		    String v = fieldtext(o, 0);
+		    if((v == null) && (o != null))
+			v = inner(o);
 		    if(v != null)
 			vals.add(f.getName() + "=" + v);
 		} catch(Exception e) {
@@ -135,7 +138,27 @@ public class WindowLog {
 	    }
 	}
 	String r = vals.toString();
-	return(" " + ((r.length() > 600) ? (r.substring(0, 600) + "...") : r));
+	return(" " + ((r.length() > 900) ? (r.substring(0, 900) + "...") : r));
+    }
+
+    /* An object of another kind: its class, and the resources and texts in its own fields ("Spec{res=...}"). */
+    private static String inner(Object o) {
+	List<String> l = new ArrayList<>();
+	for(Class<?> cl = o.getClass(); (cl != null) && (cl != Object.class) && (cl != Widget.class); cl = cl.getSuperclass()) {
+	    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
+		if(java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+		    continue;
+		try {
+		    f.setAccessible(true);
+		    String v = fieldtext(f.get(o), 1);
+		    if(v != null)
+			l.add(f.getName() + "=" + v);
+		} catch(Exception e) {
+		}
+	    }
+	}
+	String cn = o.getClass().getName();
+	return(cn.substring(cn.lastIndexOf('.') + 1) + "{" + String.join(", ", l) + "}");
     }
 
     /* A field's value for the log: numbers and texts as they are, resources by name, items by name and quality. */
