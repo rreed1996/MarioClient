@@ -169,6 +169,12 @@ public class Taking {
 	    }
 	    ctx.closewindow(box);
 	    ctx.sleep(300);
+	    /* None came through the window: the bag has no space this item fits in. */
+	    if(got == 0) {
+		ctx.log("Taking: the pile at %s gave nothing; no room left for it", p.rc);
+		noroom.set(true);
+		return;
+	    }
 	}
     }
 }
