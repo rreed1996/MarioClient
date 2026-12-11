@@ -177,16 +177,30 @@ public class Market {
 		List<String> written = new ArrayList<>();
 		Object raw = field(b, "info");
 		s.put("res", res);
-		s.put("name", shown(res, names.isEmpty() ? res.substring(res.lastIndexOf('/') + 1) : names.get(0)));
+		List<String> rl = rawlines(sess, (raw instanceof Object[]) ? (Object[])raw : null, written);
+		/* The name: as the slot shows it, else the item's own name from its resource (the slot's may still be building). */
+		String nm = names.isEmpty() ? itemname(res) : names.get(0);
+		s.put("name", shown(res, nm));
+		/* The quality straight from what the game sent (ui/tt/q/quality N), else as the slot shows it. */
 		double q = -1;
-		for(List<ItemInfo> inf : BotContext.infolists(b)) {
-		    double x = Quality.find(inf);
-		    if(x >= 0)
-			q = x;
+		for(String l : rl) {
+		    if(l.startsWith(GameFacts.s("info.qline") + " ")) {
+			try {
+			    q = Double.parseDouble(l.substring(l.lastIndexOf(' ') + 1));
+			} catch(NumberFormatException e) {
+			}
+		    }
+		}
+		if(q < 0) {
+		    for(List<ItemInfo> inf : BotContext.infolists(b)) {
+			double x = Quality.find(inf);
+			if(x >= 0)
+			    q = x;
+		    }
 		}
 		if(q >= 0)
 		    s.put("q", q);
-		s.put("stats", rawlines(sess, (raw instanceof Object[]) ? (Object[])raw : null, written));
+		s.put("stats", rl);
 		s.put("lines", written);
 	    }
 	    if(price instanceof ItemSpec) {
@@ -215,6 +229,13 @@ public class Market {
 	    ret.add(s);
 	}
 	return(ret);
+    }
+
+    /* An item's name from its resource's tooltip ("Stone Axe"); waits for the resource. */
+    static String itemname(String res) {
+	Resource r = Resource.remote().load(res).get();
+	Resource.Tooltip tt = r.layer(Resource.tooltip);
+	return((tt != null) ? tt.t : res.substring(res.lastIndexOf('/') + 1));
     }
 
     private static void collect(Widget c, String cls, List<Widget> into) {

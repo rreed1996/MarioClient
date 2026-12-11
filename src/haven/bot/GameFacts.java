@@ -259,6 +259,7 @@ public class GameFacts {
 	f("win.barter", Kind.WINDOW, "Barter Stand", null, "obj.barterstand", "A barter stand's window: 5 slots");
 	f("widget.shopbox", Kind.INFO, "Shopbox", null, null, "The slot widget of a barter stand (code the server sends): fields res, num, price, pnum, pq, info, cinfo");
 	f("info.written", Kind.INFO, "ui/tt/cn,ui/tt/name", null, null, "Item info lines holding a seller's own text: a present's label, a bill's line");
+	f("info.qline", Kind.INFO, "ui/tt/q/quality", null, null, "The item info line holding an item's quality, as the game sends it");
 	f("info.coin", Kind.INFO, "ui/tt/coin", null, null, "A coin's mint line in its info (Leaf)");
 	f("info.attrmod", Kind.INFO, "ui/tt/attrmod", null, null, "An item's attribute changes: pairs of attribute and value");
 	f("market.names", Kind.INFO, "gfx/invobjs/gametime=Token", null, null, "Items shown by the name players use (RES=NAME)");
