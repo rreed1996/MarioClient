@@ -7,7 +7,7 @@ import java.util.*;
 /*
  * forage network=NAME [via=A;B]
  * Visits every waypoint of a network. Gathers nothing yet: a test of the danger watch (Danger). Waypoints
- * animals keep it from are passed over for this run; none left to reach, it backs off and travels home.
+ * animals keep it from are passed over for this run; none left to reach, it backs off. It ends at home.
  */
 public class ForageBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
@@ -33,6 +33,9 @@ public class ForageBot extends Bot {
 		ctx.log("Forage: no waypoint left to reach; backing off and travelling home");
 		Danger.backoff(ctx);
 		end = " Went home: the rest were blocked by animals.";
+	    } else {
+		ctx.log("Forage: every waypoint tried; travelling home");
+		Danger.backoff(ctx);
 	    }
 	} catch(Danger.Cancelled e) {
 	    end = " " + e.getMessage();

@@ -350,6 +350,7 @@ Visits every waypoint of a route network. It gathers nothing yet: it tests how b
 - Waypoints are visited nearest next along the links, as `build patrol=` does.
 - A waypoint the animals keep it from is passed over for this run. The next run tries every waypoint again.
 - When only blocked waypoints are left, it walks away along the route until the animals are out of sight and travels home.
+- Every run ends with the character travelling home (walking away first if an animal is in sight).
 - A stranger cancels the run (see Dangerous animals).
 - #information: the share of waypoints visited, how many were blocked, and the dangerous animals seen, counted once each, by kind.
 
