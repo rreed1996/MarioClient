@@ -20,6 +20,8 @@ public class BotContext {
     public final Navigator nav;
     /* The route networks this job keeps to (net=NAME); empty for every network. */
     public final Set<String> nets = new LinkedHashSet<>();
+    /* Travelling between networks: a route that doesn't connect fails rather than walking straight across the map. */
+    public boolean routesonly = false;
 
     /* The waypoints this job may plan over. */
     public Collection<NavGraph.Node> navnodes() {

@@ -12,6 +12,11 @@ public class GotoBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
 	/* Words after network=... without '=' are the rest of a name with spaces, as for to=. */
 	String net = rest(args, "network").trim();
+	/* Only the networks on the way given: the last one is where to go. */
+	if(net.isEmpty() && !rest(args, "via").trim().isEmpty()) {
+	    String[] v = rest(args, "via").split(";");
+	    net = v[v.length - 1].trim();
+	}
 	if(!net.isEmpty()) {
 	    Networks.go(ctx, net, rest(args, "via"));
 	    return;

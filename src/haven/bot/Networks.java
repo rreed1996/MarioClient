@@ -137,6 +137,8 @@ public class Networks {
      * each thingwall, the trip by the destination's Charter Secret, and on. Afterwards the job keeps to to.
      */
     public static void travel(BotContext ctx, String to, List<Hop> chain) {
+	boolean was = ctx.routesonly;
+	ctx.routesonly = true;
 	try(Timing.Span t = Timing.begin("travelling between networks")) {
 	    Set<String> run = new LinkedHashSet<>();
 	    String start = chain.isEmpty() ? to : chain.get(0).from;
@@ -188,10 +190,12 @@ public class Networks {
 		if(best == null)
 		    throw(new IllegalStateException("Network " + to + " has no waypoints"));
 		if(!ctx.nav.go(best.loc, MCache.tilesz.x))
-		    throw(new IllegalStateException("Couldn't get onto network " + to));
+		    throw(new IllegalStateException("Couldn't get onto network " + to + " (are its routes linked to the way there? Show routes with all)"));
 	    }
 	    ctx.nets.clear();
 	    ctx.nets.add(to);
+	} finally {
+	    ctx.routesonly = was;
 	}
     }
 

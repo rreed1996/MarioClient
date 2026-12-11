@@ -157,6 +157,10 @@ public class Navigator {
 		    ctx.log("Destination is in another area (house, cellar, mine...) and there's no recorded route to it.");
 		    return(false);
 		}
+		if(ctx.routesonly) {
+		    ctx.log("Route: the recorded routes don't connect to the destination; not walking straight there");
+		    return(false);
+		}
 		return(walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED);
 	    }
 	    NavGraph.Edge failed = follow(route, target, tol);
