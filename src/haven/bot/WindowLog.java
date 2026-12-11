@@ -117,9 +117,12 @@ public class WindowLog {
      * A barter stand slot (Shopbox, code the server sends): each field with its value, resources by name,
      * so the item asked in payment (shown only as a picture) is in the log.
      */
+    private static Session cursess = null;
+
     private static String shop(Widget c) {
 	if(!c.getClass().getName().endsWith("Shopbox"))
 	    return("");
+	cursess = (c.ui == null) ? null : c.ui.sess;
 	List<String> vals = new ArrayList<>();
 	for(Class<?> cl = c.getClass(); (cl != null) && (cl != Widget.class); cl = cl.getSuperclass()) {
 	    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
@@ -188,11 +191,7 @@ public class WindowLog {
 		    else if(inf instanceof ItemInfo.AdHoc)
 			tx.add(((ItemInfo.AdHoc)inf).str.text);
 		}
-		for(Object x : sp.info) {
-		    if(x instanceof String)
-			tx.add((String)x);
-		}
-		return(fieldtext(sp.res, depth) + (tx.isEmpty() ? "" : (" " + tx)));
+		return(fieldtext(sp.res, depth) + (tx.isEmpty() ? "" : (" " + tx)) + " raw " + ActionLog.rawdesc(cursess, sp.info));
 	    }
 	    if(o instanceof GItem)
 		return(fieldtext(((GItem)o).res, depth));

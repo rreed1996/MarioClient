@@ -130,6 +130,28 @@ public class ActionLog {
 	return(ret);
     }
 
+    /* Raw item info (an item asked in payment) as text, each entry's resource by name. */
+    public static String rawdesc(Session sess, Object[] data) {
+	StringBuilder sb = new StringBuilder("[");
+	for(int i = 0; i < data.length; i++) {
+	    if(i > 0)
+		sb.append(" ");
+	    Object o = data[i];
+	    if((o instanceof Object[]) && (((Object[])o).length > 0) && (((Object[])o)[0] instanceof Integer) && (sess != null)) {
+		Object[] e = (Object[])o;
+		sb.append("[").append(resname(sess, (Integer)e[0]));
+		for(int j = 1; j < e.length; j++) {
+		    sb.append(" ");
+		    rawtext(e[j], sb);
+		}
+		sb.append("]");
+	    } else {
+		rawtext(o, sb);
+	    }
+	}
+	return(sb.append("]").toString());
+    }
+
     /* The resource name behind a session resource number, or the number while it loads. */
     private static String resname(Session sess, int id) {
 	try {
