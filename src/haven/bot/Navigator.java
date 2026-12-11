@@ -515,7 +515,17 @@ public class Navigator {
 		return(false);
 	    }
 	}
-	/* Bots never open or close a gate (base security); an open one is simply walked through. */
+	/* A road: the milestone's Travel, then the cost check (Travel.road). */
+	if(e.gobres.startsWith(GameFacts.s("dir.milestone"))) {
+	    walker.walk(door.rc, 2.5 * MCache.tilesz.x, Collections.emptySet(), 120000);
+	    Travel.road(ctx, door);
+	    if(!arrived(e)) {
+		ctx.log("Route: the road from %s did not lead to waypoint %d", e.gobloc, e.b);
+		return(false);
+	    }
+	    return(true);
+	}
+	/* A gate clicked while recording: gates across a leg are handled by Gates, not as steps. */
 	if(Pathfinder.isgate(e.gobres)) {
 	    ctx.log("Route: %s is a gate; bots never open or close gates (re-record this route without clicking it)", e.gobres);
 	    return(false);

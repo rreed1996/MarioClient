@@ -59,6 +59,10 @@ public class Sync {
 	if(file.startsWith("nav-")) {
 	    String[] p = ln.split(" ", -1);
 	    if(p[0].equals("N") && (p.length > 1)) return("N:" + p[1]);
+	    if(ln.startsWith("S\t")) {
+		String[] f = ln.split("\t", -1);
+		return("S:" + ((f.length > 1) ? f[1] : ""));
+	    }
 	    if(p[0].equals("M") && (p.length > 1)) return("M:" + p[1]);
 	    if(p[0].equals("K") && (p.length > 1)) return("K:" + ln.substring(2));
 	    if((p[0].equals("W") || p[0].equals("P") || p[0].equals("Q")) && (p.length > 2)) return("E:" + p[1] + ":" + p[2] + ":" + (p[0].equals("W") ? "w" : "p"));

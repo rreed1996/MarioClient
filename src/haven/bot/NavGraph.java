@@ -12,6 +12,7 @@ import java.util.*;
  *   P <a> <b> <gobres> <gobloc> [option]
  *   K <network>
  *   M <id> <network>
+ *   S<TAB><network><TAB><Charter Secret>    (the secret a thingwall takes to reach that network)
  */
 public class NavGraph {
     public static class Node {
@@ -57,6 +58,7 @@ public class NavGraph {
     private final List<Edge> edges = new ArrayList<>();
     private final List<String> nets = new ArrayList<>();
     private final Set<String> gonenets = new HashSet<>();
+    private final Map<String, String> secrets = new LinkedHashMap<>();
     private int nextid = 1;
     /* The network the Waypoints window works on: new waypoints go into it. */
     public volatile String cur = HOME;
@@ -71,6 +73,7 @@ public class NavGraph {
 	if(lines.isEmpty())
 	    lines = migrate();
 	nextid = parse(lines, nodes, edges, nets) + 1;
+	readsecrets(lines, secrets);
 	/* Routes from before networks: all of them are Home. */
 	if(nets.isEmpty())
 	    nets.add(HOME);
@@ -139,6 +142,16 @@ public class NavGraph {
 
     static List<String> lines(Collection<Node> nodes, List<Edge> edges) {
 	return(lines(nodes, edges, Collections.emptyList()));
+    }
+
+    static void readsecrets(List<String> lines, Map<String, String> into) {
+	for(String ln : lines) {
+	    if(!ln.startsWith("S\t"))
+		continue;
+	    String[] f = ln.split("\t", -1);
+	    if((f.length >= 3) && !f[1].isEmpty())
+		into.put(f[1], f[2]);
+	}
     }
 
     static List<String> lines(Collection<Node> nodes, List<Edge> edges, List<String> nets) {
@@ -232,7 +245,35 @@ public class NavGraph {
 	    for(Node n : nodes.values())
 		nextid = Math.max(nextid, n.id + 1);
 	}
-	Store.write(file, lines(nodes.values(), edges, nets));
+	if(!cleared) {
+	    Map<String, String> ds = new LinkedHashMap<>();
+	    readsecrets(Store.read(file), ds);
+	    for(Map.Entry<String, String> e : ds.entrySet()) {
+		if(!gonenets.contains(e.getKey()) && !gonesecrets.contains(e.getKey()))
+		    secrets.putIfAbsent(e.getKey(), e.getValue());
+	    }
+	}
+	List<String> out = lines(nodes.values(), edges, nets);
+	for(Map.Entry<String, String> e : secrets.entrySet())
+	    out.add("S\t" + e.getKey() + "\t" + e.getValue());
+	Store.write(file, out);
+    }
+
+    private final Set<String> gonesecrets = new HashSet<>();
+
+    /* The Charter Secret a thingwall takes to reach net, or null. */
+    public synchronized String secret(String net) {return(secrets.get(net));}
+
+    public synchronized void setsecret(String net, String secret) {
+	secret = (secret == null) ? "" : secret.trim();
+	if(secret.isEmpty()) {
+	    secrets.remove(net);
+	    gonesecrets.add(net);
+	} else {
+	    secrets.put(net, secret);
+	    gonesecrets.remove(net);
+	}
+	save();
     }
 
     /* Networks */
@@ -298,6 +339,10 @@ public class NavGraph {
 	    nets.add(to);
 	gonenets.add(from);
 	gonenets.remove(to);
+	String sc = secrets.remove(from);
+	if(sc != null)
+	    secrets.put(to, sc);
+	gonesecrets.add(from);
 	if(cur.equals(from))
 	    setcur(to);
 	save();
@@ -321,6 +366,8 @@ public class NavGraph {
 	}
 	nets.remove(name);
 	gonenets.add(name);
+	secrets.remove(name);
+	gonesecrets.add(name);
 	if(cur.equals(name))
 	    setcur(networks().get(0));
 	save();

@@ -105,6 +105,19 @@ public class Recorder {
 		    seen.clear();
 		    NavGraph.Node to = node(loc, rc);
 		    Cand portal = (last != null) ? portalgob(prevrc, prevcands) : null;
+		    /* A thingwall goes anywhere (the Charter Secret decides) and a trip home starts afresh: not a step. */
+		    if((portal != null) && portal.res.equals(GameFacts.s("obj.thingwall")))
+			portal = null;
+		    if((portal == null) && (last != null)) {
+			mgr.log("Jumped with no door or road clicked (a thingwall, a trip home): not recorded as a step. " +
+				"A door entered by hotkey: right-click it instead and record again.");
+			last = to;
+			graph.save();
+			prevrc = rc;
+			prevseg = seg;
+			prevcands = candidates(rc);
+			continue;
+		    }
 		    if(portal != null) {
 			String opt = null;
 			if(Utils.rtime() - FlowerMenu.lastchoicetime < 8)
@@ -118,9 +131,6 @@ public class Recorder {
 			    e.clickoff = cl.mc.sub(portal.rc).rot(-portal.a);
 			}
 			mgr.log("Recorded portal: " + shortname(portal.res) + ((opt != null) ? (" (" + opt + ")") : ""));
-		    } else if(last != null) {
-			mgr.log("You went through something but I couldn't tell what. " +
-				"Right-click the door/stairs yourself (don't use a hotkey) and try again.");
 		    }
 		    last = to;
 		    graph.save();

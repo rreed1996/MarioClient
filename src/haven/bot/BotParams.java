@@ -152,8 +152,10 @@ public class BotParams {
 	    choice("do", "Job", "all", "all: every job in order (Herd settings can leave out milking or shearing); or one job", "all", "add", "milk", "shear", "cull"),
 	    area("pen", "Pen", "sheeppen", false, "The pen. Empty: the nearest area with the pen role of the kind (Sheep pen, Goat pen, Cattle pen, Pig pen, Horse pen)"));
 	bot("plants", "Scan plants", "Lists every plant around you and what the crop data is missing for each kind.");
-	bot("goto", "Go to", "Travels to a saved place or area.",
-	    text("to", "Place or area", "", true, "Name of a saved place or area"));
+	bot("goto", "Go to", "Travels to a saved place or area, or onto another route network (through gates, roads and thingwalls).",
+	    text("to", "Place or area", "", false, "Name of a saved place or area"),
+	    text("network", "Onto network", "", false, "A route network to travel to; the client works out the way"),
+	    text("via", "Networks on the way", "", false, "Your own way, network names separated by ; (empty: the client decides)"));
 	bot("selftest", "Self test", "Tests the client's own features on a test character (settings, HUD, sorting, quick slots, equip sets, drop protection, overlays) and says PASS, FAIL or SKIP for each; for recorded runs.",
 	    text("only", "Only these checks", "", false, "Words from the checks' names, comma separated (e.g. sort, equip); empty: all of them"),
 	    number("pause", "Seconds to show each thing", "3", false, "How long things that are judged by eye stay on screen for the video (0-30)"),

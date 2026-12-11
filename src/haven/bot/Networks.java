@@ -1,5 +1,6 @@
 package haven.bot;
 
+import haven.*;
 import java.util.*;
 
 /*
@@ -37,5 +38,243 @@ public class Networks {
 			String n = of(a, g, lc);
 			return((n == null) ? "" : n);
 		    })));
+    }
+
+    public static final String THINGWALL = "thingwall";
+
+    /* One step between two networks: a walk link or a door or road across, or a thingwall trip. */
+    public static class Hop {
+	public final String from, to;
+	public final boolean thingwall;
+	Hop(String from, String to, boolean thingwall) {this.from = from; this.to = to; this.thingwall = thingwall;}
+	public String toString() {return(from + (thingwall ? " -(thingwall)-> " : " -> ") + to);}
+    }
+
+    /* Networks holding a Thingwall area. */
+    static Set<String> withthingwall(Areas areas, NavGraph g, Locator lc) {
+	Set<String> ret = new HashSet<>();
+	for(Areas.Area a : areas.allunscoped()) {
+	    if(a.has(THINGWALL, null)) {
+		String n = of(a, g, lc);
+		if(n != null)
+		    ret.add(n);
+	    }
+	}
+	return(ret);
+    }
+
+    /*
+     * The recommended way from network from to network to, fewest hops: links, doors and roads whose
+     * two ends are in different networks, and thingwall trips from a network with a Thingwall area to any
+     * network with a Charter Secret (walking is preferred). Empty when from == to; null when none.
+     */
+    public static List<Hop> chain(String from, String to, NavGraph g, Areas areas, Locator lc) {
+	if(from.equals(to))
+	    return(new ArrayList<>());
+	Map<String, Set<String>> walk = new HashMap<>();
+	for(NavGraph.Edge e : g.edges()) {
+	    NavGraph.Node a = g.node(e.a), b = g.node(e.b);
+	    if((a == null) || (b == null) || a.net().equals(b.net()))
+		continue;
+	    walk.computeIfAbsent(a.net(), k -> new HashSet<>()).add(b.net());
+	    if(!e.portal)
+		walk.computeIfAbsent(b.net(), k -> new HashSet<>()).add(a.net());
+	}
+	Set<String> tw = withthingwall(areas, g, lc);
+	Map<String, Hop> via = new HashMap<>();
+	Deque<String> q = new ArrayDeque<>();
+	q.add(from);
+	via.put(from, null);
+	while(!q.isEmpty()) {
+	    String n = q.poll();
+	    if(n.equals(to))
+		break;
+	    for(String m : walk.getOrDefault(n, Collections.emptySet())) {
+		if(!via.containsKey(m)) {
+		    via.put(m, new Hop(n, m, false));
+		    q.add(m);
+		}
+	    }
+	    if(tw.contains(n)) {
+		for(String m : g.networks()) {
+		    if(!via.containsKey(m) && (g.secret(m) != null)) {
+			via.put(m, new Hop(n, m, true));
+			q.add(m);
+		    }
+		}
+	    }
+	}
+	if(!via.containsKey(to))
+	    return(null);
+	LinkedList<Hop> ret = new LinkedList<>();
+	for(String n = to; via.get(n) != null; n = via.get(n).from)
+	    ret.addFirst(via.get(n));
+	return(ret);
+    }
+
+    /* The network of the waypoint nearest the character, within r; null if none. */
+    public static String here(BotContext ctx, double r) {
+	NavGraph.Node best = null;
+	double bd = r;
+	Locator.Loc me = ctx.lc.here();
+	for(NavGraph.Node n : ctx.graph.nodes()) {
+	    double d;
+	    try {
+		d = ctx.lc.dist(me, n.loc);
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if(d < bd) {
+		bd = d;
+		best = n;
+	    }
+	}
+	return((best == null) ? null : best.net());
+    }
+
+    /*
+     * Travels from where the character is to network to along the chain: walking over the networks up to
+     * each thingwall, the trip by the destination's Charter Secret, and on. Afterwards the job keeps to to.
+     */
+    public static void travel(BotContext ctx, String to, List<Hop> chain) {
+	try(Timing.Span t = Timing.begin("travelling between networks")) {
+	    Set<String> run = new LinkedHashSet<>();
+	    String start = chain.isEmpty() ? to : chain.get(0).from;
+	    run.add(start);
+	    for(Hop h : chain) {
+		if(!h.thingwall) {
+		    run.add(h.to);
+		    continue;
+		}
+		/* Walk to this network's thingwall, then the trip. */
+		ctx.nets.clear();
+		ctx.nets.addAll(run);
+		Areas.Area twa = null;
+		for(Areas.Area a : ctx.areas.allunscoped()) {
+		    if(a.has(THINGWALL, null) && h.from.equals(of(a, ctx.graph, ctx.lc)))
+			twa = a;
+		}
+		if(twa == null)
+		    throw(new IllegalStateException("No Thingwall area in network " + h.from));
+		haven.Area tiles = ctx.arrive(twa);
+		Gob g = ctx.nearest(ctx.gobs(BotContext.named(GameFacts.s("obj.thingwall")).and(BotContext.inarea(tiles))));
+		if(g == null)
+		    throw(new IllegalStateException("No thingwall in the area " + twa.name));
+		String sc = ctx.graph.secret(h.to);
+		Travel.thingwall(ctx, g, sc);
+		ctx.log("Travel: arrived by thingwall in %s", h.to);
+		run.clear();
+		run.add(h.to);
+	    }
+	    ctx.nets.clear();
+	    ctx.nets.addAll(run);
+	    /* Onto the destination network: its nearest waypoint. */
+	    if(!run.contains(to) || !to.equals(here(ctx, 10 * MCache.tilesz.x))) {
+		NavGraph.Node best = null;
+		double bd = Double.MAX_VALUE;
+		Locator.Loc me = ctx.lc.here();
+		for(NavGraph.Node n : ctx.graph.nodes(to)) {
+		    double d;
+		    try {
+			d = ctx.lc.dist(me, n.loc);
+		    } catch(RuntimeException e) {
+			continue;
+		    }
+		    if(d < bd) {
+			bd = d;
+			best = n;
+		    }
+		}
+		if(best == null)
+		    throw(new IllegalStateException("Network " + to + " has no waypoints"));
+		if(!ctx.nav.go(best.loc, MCache.tilesz.x))
+		    throw(new IllegalStateException("Couldn't get onto network " + to));
+	    }
+	    ctx.nets.clear();
+	    ctx.nets.add(to);
+	}
+    }
+
+    /* A hand-made way (via=A;B;C) as hops: a thingwall trip where two networks have no link between them. */
+    public static List<Hop> hops(List<String> nets, NavGraph g) {
+	List<Hop> ret = new ArrayList<>();
+	Set<String> linked = new HashSet<>();
+	for(NavGraph.Edge e : g.edges()) {
+	    NavGraph.Node a = g.node(e.a), b = g.node(e.b);
+	    if((a != null) && (b != null) && !a.net().equals(b.net())) {
+		linked.add(a.net() + "\0" + b.net());
+		if(!e.portal)
+		    linked.add(b.net() + "\0" + a.net());
+	    }
+	}
+	for(int i = 0; i + 1 < nets.size(); i++)
+	    ret.add(new Hop(nets.get(i), nets.get(i + 1), !linked.contains(nets.get(i) + "\0" + nets.get(i + 1))));
+	return(ret);
+    }
+
+    /*
+     * Goes onto network to from wherever the character is: the client's chain, or via (A;B;C, the owner's
+     * list, starting with the network the character is in). Any failure on the way: the character travels
+     * home, #information says what failed, and the job ends.
+     */
+    public static void go(BotContext ctx, String to, String via) {
+	NavGraph g = ctx.graph;
+	if(!g.networks().contains(to))
+	    throw(new IllegalArgumentException("No route network called " + to));
+	if(to.equals(here(ctx, 10 * MCache.tilesz.x))) {
+	    ctx.log("Travel: already in %s", to);
+	    ctx.nets.clear();
+	    ctx.nets.add(to);
+	    return;
+	}
+	try {
+	    String from = here(ctx, 30 * MCache.tilesz.x);
+	    List<Hop> chain;
+	    if(!via.trim().isEmpty()) {
+		List<String> l = new ArrayList<>();
+		for(String n : via.split(";")) {
+		    if(!n.trim().isEmpty())
+			l.add(n.trim());
+		}
+		if(l.isEmpty() || !l.get(l.size() - 1).equals(to))
+		    l.add(to);
+		chain = hops(l, g);
+	    } else {
+		if(from == null) {
+		    /* Lost (not near any route): home first, then the way from there. */
+		    ctx.log("Travel: no route near; travelling home first");
+		    Travel.home(ctx);
+		    from = here(ctx, 30 * MCache.tilesz.x);
+		    if(from == null)
+			throw(new IllegalStateException("No route near home either"));
+		}
+		chain = chain(from, to, g, ctx.areas, ctx.lc);
+		if(chain == null)
+		    throw(new IllegalStateException("No way from " + from + " to " + to + " (no link, road or thingwall joins them)"));
+	    }
+	    ctx.log("Travel: %s", chain.isEmpty() ? to : chain.toString());
+	    double need = 0, used = Travel.weariness(ctx);
+	    for(Hop h : chain) {
+		if(h.thingwall) {
+		    double c = Travel.cost("thingwall " + g.secret(h.to));
+		    need += Math.max(0, c);
+		}
+	    }
+	    if(used + need >= 100)
+		throw(new IllegalStateException(String.format("Not enough Travel Weariness left for the way to %s: %.1f%% used, about %.1f%% needed", to, used, need)));
+	    travel(ctx, to, chain);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    ctx.log("Travel to %s failed: %s; travelling home", to, e.getMessage());
+	    Notify.info("Travel to %s failed: %s. The character travelled home.", to, e.getMessage());
+	    try {
+		Travel.home(ctx);
+	    } catch(RuntimeException e2) {
+		if(e2 instanceof BotContext.Stopped)
+		    throw(e2);
+	    }
+	    throw(e);
+	}
     }
 }

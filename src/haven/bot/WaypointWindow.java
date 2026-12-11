@@ -15,6 +15,8 @@ public class WaypointWindow extends Window {
     private final Label count, msg;
     private long clearask = 0, removeask = 0, delask = 0;
     private final SDropBox<String, Widget> netbox;
+    private TextEntry secret;
+    private String secretfor = null;
     private List<String> netlist;
 
     private WaypointWindow(BotManager mgr) {
@@ -55,6 +57,13 @@ public class WaypointWindow extends Window {
 		    refresh();
 	    }), bw + UI.scale(106), y);
 	del.settip("Two clicks: deletes this network and everything in it (waypoints, links, places)");
+	y += UI.scale(30);
+	add(new Label("Charter Secret:"), 0, y + UI.scale(4));
+	secret = add(new TextEntry(UI.scale(170), "") {
+		public void activate(String text) {savesecret(text);}
+	    }, UI.scale(100), y);
+	secret.settip("What a thingwall takes to reach this network (its village's Charter Secret). Empty: not reached by thingwall");
+	add(new Button(UI.scale(50), "Set", () -> savesecret(secret.text())), UI.scale(276), y - UI.scale(1));
 	y += UI.scale(30);
 	rec = add(new CheckBox("Record a route") {
 		public void set(boolean on) {
@@ -170,9 +179,20 @@ public class WaypointWindow extends Window {
 	    del.change("Delete");
 	}
 	all.a = RouteView.all;
+	if(!mgr.graph.cur.equals(secretfor)) {
+	    secretfor = mgr.graph.cur;
+	    String sc = mgr.graph.secret(secretfor);
+	    secret.settext((sc == null) ? "" : sc);
+	}
 	if(!netlist.equals(mgr.graph.networks()))
 	    refresh();
 	count.settext(String.format("%d waypoints in %s", mgr.graph.nodes(mgr.graph.cur).size(), mgr.graph.cur));
+    }
+
+    private void savesecret(String text) {
+	mgr.graph.setsecret(mgr.graph.cur, text);
+	String sc = mgr.graph.secret(mgr.graph.cur);
+	say((sc == null) ? (mgr.graph.cur + " has no Charter Secret: not reached by thingwall") : (mgr.graph.cur + " is reached by thingwall with \"" + sc + "\""));
     }
 
     /* The drop-down shows the networks as they are now, the chosen one selected. */

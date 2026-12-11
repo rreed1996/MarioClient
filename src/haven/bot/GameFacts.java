@@ -245,6 +245,16 @@ public class GameFacts {
 	obj("obj.consobj", "gfx/terobjs/consobj", "A building sign (its window is titled with the building's name)");
 	f("win.keep", Kind.WINDOW, "Inventory,Belt,Equipment", null, null, "Windows with items that stay open while building (container and craft windows are closed)");
 	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");
+	obj("obj.thingwall", "gfx/terobjs/thingwall", "A thingwall: fast travel to any village by its Charter Secret");
+	f("dir.milestone", Kind.FOLDER, "gfx/terobjs/road/milestone", "gfx/terobjs/road/milestone-stone-e", null, "Road milestones (Travel goes to the road's other end)");
+	f("win.milestone", Kind.WINDOW, "Milestone", null, null, "A milestone's window");
+	f("btn.travel", Kind.BUTTON, "Travel", null, null, "The milestone window's button that teleports to the road's other end");
+	f("win.charter", Kind.WINDOW, "Charter Stone", null, "obj.thingwall", "A thingwall's window: a box for the destination and known destinations");
+	f("btn.charter", Kind.BUTTON, "Travel!", null, "obj.thingwall", "The thingwall window's button");
+	f("msg.inactive", Kind.INFO, "The destination is inactive", null, null, "The game's message for a wrong Charter Secret");
+	f("win.travel", Kind.WINDOW, "Travel", null, null, "Shown with the other side after a trip: its weariness cost; left-click goes, right-click stays");
+	f("buff.travelwear", Kind.INFO, "travelwear", "gfx/hud/buffs/travelwear", null, "The Travel Weariness buff (hover: used/maximum (percent))");
+	f("act.home", Kind.ACTION, "travel,hearth", null, null, "The action that travels home to the hearth fire");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }
 
