@@ -160,10 +160,13 @@ public class BuildBot extends Bot {
 	return(null);
     }
 
+    /* A sign covers its whole building, which can't be walked into: travel ends this near its middle. */
+    static final double SIGNNEAR = 8 * MCache.tilesz.x;
+
     /* Travels to a remembered sign; the sign there, or null if it is gone. */
     private static Gob gotosign(BotContext ctx, Locator.Loc at) {
 	try(Timing.Span t = Timing.begin("travelling")) {
-	    ctx.nav.go(at, 3 * MCache.tilesz.x);
+	    ctx.nav.go(at, SIGNNEAR);
 	}
 	Coord2d c = ctx.lc.resolve(at);
 	if(c == null)
@@ -288,7 +291,9 @@ public class BuildBot extends Bot {
     /* The sign's window, opened by right-clicking it. */
     private static Window open(BotContext ctx, Gob g) {
 	try(Timing.Span t = Timing.begin("opening the sign")) {
-	    Window w = Reach.openwnd(ctx, g, GroupWatch::issign, "building sign");
+	    /* The game walks round the site to the sign itself; spots near its middle are inside the site. */
+	    Window c = Reach.clickopen(ctx, g, GroupWatch::issign, 30000);
+	    Window w = (c != null) ? c : Reach.openwnd(ctx, g, GroupWatch::issign, "building sign");
 	    if(w != null)
 		ctx.waitfor(() -> GroupWatch.slots(w) != null, 3000);
 	    return(w);

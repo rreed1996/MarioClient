@@ -507,6 +507,19 @@ public class Reach {
 	return(null);
     }
 
+    /*
+     * A right-click on g from wherever the character stands, the game walking there itself, and its
+     * new window picked by which. For objects too big to approach by spots (a building sign covers its
+     * whole site). Null if none opened within timeout.
+     */
+    public static Window clickopen(BotContext ctx, Gob g, java.util.function.Predicate<Window> which, long timeout) {
+	Set<Window> before = windows(ctx, which);
+	ctx.rclick(g);
+	Window[] got = {null};
+	ctx.waitfor(() -> (got[0] = newwnd(ctx, which, before)) != null, timeout);
+	return(got[0]);
+    }
+
     private static Set<Window> windows(BotContext ctx, java.util.function.Predicate<Window> which) {
 	Set<Window> ret = Collections.newSetFromMap(new IdentityHashMap<>());
 	synchronized(ctx.ui) {
