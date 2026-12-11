@@ -112,8 +112,11 @@ public class Needs {
 	/* Not while something is on the cursor, a ghost is up or a menu is open: those are the player's. */
 	if(!gui.hand.isEmpty() || ((gui.map != null) && gui.map.placingready()) || !gui.ui.root.children(FlowerMenu.class).isEmpty())
 	    return;
-	/* Not within a second of a click or key. Walking is fine: a drink goes on while walking. */
+	/* Not within a second of a click or key. Walking is fine if the walk is long enough to drink on. */
 	if(Utils.rtime() - gui.ui.lastevent < 1.0)
+	    return;
+	double left = walkleft(gui);
+	if((left >= 0) && (left <= WALKTILES * MCache.tilesz.x))
 	    return;
 	handwait = now + 5000;
 	mgr.quick("Drinking", ctx -> {
@@ -129,6 +132,28 @@ public class Needs {
 		    hand.set(false);
 		}
 	    });
+    }
+
+    /* A walk shorter than this (to the clicked spot) ends too soon to drink on. */
+    public static final double WALKTILES = 10;
+
+    /* How far the character still has to walk to where it was sent. -1 standing, 0 unknown. */
+    static double walkleft(GameUI gui) {
+	Gob pl = (gui.map == null) ? null : gui.map.player();
+	if(pl == null)
+	    return(-1);
+	Moving m = pl.getattr(Moving.class);
+	if(m == null)
+	    return(-1);
+	if(m instanceof LinMove) {
+	    LinMove lm = (LinMove)m;
+	    if(Double.isNaN(lm.e) || (lm.e < 0))
+		return(0);
+	    return(lm.v.abs() * Math.max(0, lm.e - lm.t));
+	}
+	if(m instanceof Homing)
+	    return(pl.rc.dist(((Homing)m).tc));
+	return(0);
     }
 
     /* Played by hand: a click or key since t (the player's new click ends a drink). */
