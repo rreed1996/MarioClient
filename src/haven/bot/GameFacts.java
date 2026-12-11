@@ -150,7 +150,9 @@ public class GameFacts {
 	f("mark.bin.full", Kind.MARKER, "31", null, "obj.compostbin", "A full compost bin (used until its looks are learned)");
 	f("mark.well.ready", Kind.MARKER, "2", null, "obj.well", "A well ready to fill a barrel");
 	f("mark.well.filling", Kind.MARKER, "1", null, "obj.well", "A well filling a barrel");
-	f("mark.gate.open", Kind.MARKER, "1", null, null, "An open gate (2 = closed)");
+	f("mark.gate.open", Kind.MARKER, "1", null, null, "An open gate");
+	f("mark.gate.closed", Kind.MARKER, "2", null, null, "A closed gate (route legs open it with the key carried, then close it)");
+	f("msg.nokey", Kind.INFO, "You lack the key", null, null, "The game's message at a gate the character has no key for");
 	f("mark.pile.full", Kind.MARKER, "31", null, null, "A full stockpile (old rule; full looks are learned now)");
 	/* Amounts. */
 	f("num.cistern.litres", Kind.NUMBER, "2000", null, "obj.cistern", "Litres a cistern holds");
