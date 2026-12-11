@@ -4,26 +4,38 @@ import haven.*;
 import java.util.*;
 
 /*
- * Gates on a route leg: a closed gate between two waypoints is opened with the key the character
- * carries, walked through and closed behind. Only a gate standing across the leg, with no way past it, is touched.
+ * Gates on a route leg: each closed gate between two waypoints is opened with the key the character
+ * carries, walked through and closed behind, in order along the leg (two for an airlock).
+ * Only gates near the leg are touched, and only while there is no way past them.
  */
 public class Gates {
-    /* How far a gate may stand from the straight leg and still be across it. */
-    static final double NEAR = 1.5 * MCache.tilesz.x;
+    /* How far a gate may stand from the straight leg and still be across it (a leg recorded before the gate was built). */
+    static final double NEAR = 2.5 * MCache.tilesz.x;
     /* Where the character stands on either side of the gate. */
     static final double SIDE = 1.5 * MCache.tilesz.x;
+    /* Most gates passed on one leg. */
+    static final int MAX = 4;
 
-    /* The closed gate across the leg a -> b nearest a, or null. */
+    /* The closed gate ahead on the leg a -> b nearest a, or null. */
     public static Gob across(BotContext ctx, Coord2d a, Coord2d b) {
 	long closed = GameFacts.i("mark.gate.closed");
+	Coord2d ab = b.sub(a);
+	double len = Math.hypot(ab.x, ab.y);
+	if(len == 0)
+	    return(null);
+	Coord2d dir = ab.div(len);
 	Gob best = null;
-	double bd = Double.MAX_VALUE;
+	double bt = Double.MAX_VALUE;
 	for(Gob g : ctx.gobs(g -> Pathfinder.isgate(BotContext.resname(g)) && (BotContext.marker(g) == closed))) {
+	    Coord2d ag = g.rc.sub(a);
+	    double t = ag.x * dir.x + ag.y * dir.y;
+	    /* A gate behind (the one just closed) or past the end is not on this leg. */
+	    if((t <= 0) || (t > len + NEAR))
+		continue;
 	    if(segdist(g.rc, a, b) > NEAR)
 		continue;
-	    double d = g.rc.dist(a);
-	    if(d < bd) {
-		bd = d;
+	    if(t < bt) {
+		bt = t;
 		best = g;
 	    }
 	}
@@ -38,20 +50,46 @@ public class Gates {
     }
 
     /*
-     * Opens the closed gate across a -> b, walks through and closes it behind. Null when done or when
-     * no gate is in the way, else why not ("You lack the key" stops the job: retrying can't help).
+     * The way through a gate, pointing from a's side to b's: its facing or square to it, whichever lies
+     * closer to the leg, so the standing spots are in the gateway and not in the wall beside it.
+     */
+    static Coord2d passage(double ga, Coord2d a, Coord2d b) {
+	Coord2d ab = b.sub(a);
+	double len = Math.hypot(ab.x, ab.y);
+	Coord2d dir = (len == 0) ? Coord2d.of(1, 0) : ab.div(len);
+	Coord2d f = Coord2d.sc(ga, 1), s = Coord2d.sc(ga + Math.PI / 2, 1);
+	double df = f.x * dir.x + f.y * dir.y, ds = s.x * dir.x + s.y * dir.y;
+	Coord2d ax = (Math.abs(df) >= Math.abs(ds)) ? f : s;
+	double d = (ax == f) ? df : ds;
+	return((d < 0) ? ax.inv() : ax);
+    }
+
+    /*
+     * Opens each closed gate across a -> b in turn, walks through and closes it behind. Null when done or
+     * when no gate is in the way, else why not ("You lack the key" stops the job: retrying can't help).
      */
     public static String through(BotContext ctx, Coord2d a, Coord2d b) {
-	Gob g = across(ctx, a, b);
-	if(g == null)
-	    return(null);
-	/* Only when there is no way past without it: a leg along the wall near a gate leaves it shut. */
-	if(!Double.isInfinite(ctx.pf.length(a, b, MCache.tilesz.x)))
-	    return(null);
+	Coord2d from = a;
+	for(int n = 0; n < MAX; n++) {
+	    Gob g = across(ctx, from, b);
+	    if(g == null)
+		return(null);
+	    /* Only when there is no way past without it: a leg along the wall near a gate leaves it shut. */
+	    if(!Double.isInfinite(ctx.pf.length(from, b, MCache.tilesz.x)))
+		return(null);
+	    String why = pass(ctx, g, from, b);
+	    if(why != null)
+		return(why);
+	    Coord2d me = ctx.mypos();
+	    if(me != null)
+		from = me;
+	}
+	return(null);
+    }
+
+    static String pass(BotContext ctx, Gob g, Coord2d a, Coord2d b) {
 	try(Timing.Span t = Timing.begin("gates")) {
-	    Coord2d dir = b.sub(a);
-	    double len = Math.hypot(dir.x, dir.y);
-	    dir = (len == 0) ? Coord2d.of(1, 0) : dir.div(len);
+	    Coord2d dir = passage(g.a, a, b);
 	    Coord2d near = g.rc.sub(dir.mul(SIDE)), far = g.rc.add(dir.mul(SIDE));
 	    if(!ctx.walk(near, 3.0))
 		return("couldn't get to the gate at " + g.rc);

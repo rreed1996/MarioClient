@@ -274,6 +274,8 @@ Waypoints are grouped in networks: the main base one, another base another, the 
 - Every job has a **Route network** setting (`net=Home`): it then plans only over that network's routes and uses only its areas. An area belongs to the network of its arrival waypoint, else of the nearest waypoint.
 - Networks are joined by links (through a gate), roads and thingwalls:
   - **Gates**: a closed gate standing across a route leg is opened with the key the character carries, walked through and closed behind. "You lack the key" stops the job.
+    - A gate up to 2.5 tiles off the leg counts, so a gate built after the route was recorded is used without recording it again.
+    - Two gates on one leg (an airlock) are passed one after the other.
   - **Roads**: while recording, use the milestone's Travel. The road is saved like a door, the way it was travelled.
   - **Thingwalls**: give the area around a thingwall the **Thingwall** role. From that network a job can travel to any network with a Charter Secret.
 - **Go to** with **Onto network** (`goto network=Market`) travels there: the client works out the way, or list your own in **Networks on the way** (`via=Home;A;B;Market`). Before each road or thingwall trip it reads the cost from the game's window and cancels if it would use up the Travel Weariness. Any failure on the way: the character travels home and #information says what failed.
@@ -570,7 +572,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - When stuck, the spot is blocked, the walker sidesteps and replans, then tries less clearance.
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
 - Moving animals and players are projected about 1.5 s ahead.
-- Gates are never opened or closed. An open gate is passable.
+- An open gate is passable. A closed gate is opened only on a route leg (see Gates under networks).
 - In a network flagged for dangerous animals, a route leg goes round an animal near it (see Dangerous animals).
 - Areas with the Low traffic role (pens, busy yards) are walked around unless the walk starts or ends inside one. Any way around is taken, however long; with no way around, the walk goes through.
 - Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.
