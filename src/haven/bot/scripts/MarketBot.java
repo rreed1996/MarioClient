@@ -131,6 +131,12 @@ public class MarketBot extends Bot {
 	try(Timing.Span t = Timing.begin("reading stands")) {
 	    w = Reach.openwnd(ctx, g, GameFacts.s("win.barter"));
 	}
+	if((w == null) && Reach.menuinstead) {
+	    /* Unclaimed: a menu instead of offers. Kept as such so it isn't listed, and isn't counted as unreachable. */
+	    Market.put(key, Json.map("market", net, "loc", loc, "read", (double)System.currentTimeMillis(), "unclaimed", true, "unreachable", false, "slots", new ArrayList<>()));
+	    ctx.log("Market: the stand at %s is unclaimed; passed over", loc);
+	    return(0);
+	}
 	if(w == null) {
 	    unreach.add(key);
 	    Map<String, Object> rec = (old != null) ? new LinkedHashMap<>(old) : Json.map("market", net, "loc", loc, "slots", new ArrayList<>());

@@ -513,8 +513,12 @@ public class Reach {
     }
 
     /* The same for a window picked by which (a building sign's, titled with the building); what names it in the log. */
+    /* The last openwnd found a flower menu where the window should be (set until the next call). */
+    public static boolean menuinstead = false;
+
     public static Window openwnd(BotContext ctx, Gob g, java.util.function.Predicate<Window> which, String cap) {
 	ctx.setside(null);
+	menuinstead = false;
 	long end = System.currentTimeMillis() + TIMEOUT;
 	double w = width(g);
 	List<Coord2d> tried = new ArrayList<>();
@@ -524,7 +528,16 @@ public class Reach {
 		return(null);
 	    Set<Window> before = windows(ctx, which);
 	    ctx.rclick(g);
-	    settle(ctx, () -> newwnd(ctx, which, before) != null);
+	    settle(ctx, () -> (newwnd(ctx, which, before) != null) || (ctx.flowermenu() != null));
+	    /* A menu instead of the window (an unclaimed barter stand): closed, and no window to wait for. */
+	    FlowerMenu fm = ctx.flowermenu();
+	    if((fm != null) && (newwnd(ctx, which, before) == null)) {
+		synchronized(ctx.ui) {fm.wdgmsg("cl", -1);}
+		ctx.sleep(300);
+		menuinstead = true;
+		ctx.log("A menu came up instead of the \"%s\" window (object at %s); closed it", cap, g.rc);
+		return(null);
+	    }
 	    Window[] got = {null};
 	    ctx.waitfor(() -> {
 		    for(Window x : windows(ctx, which)) {
