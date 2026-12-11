@@ -232,7 +232,12 @@ public class BuildBot extends Bot {
 	    List<String> out = fetch(ctx, plan);
 	    Map<String, Integer> before = carried(ctx, plan.keySet());
 	    if(total(before) == 0) {
-		short_(ctx, bname, out);
+		if(out.isEmpty()) {
+		    ctx.log("Build: no room in the bag for the %s's materials", bname);
+		    Notify.info("Build: the %s is not finished. The bag has no room for its materials; make room in it.", bname);
+		} else {
+		    short_(ctx, bname, out);
+		}
 		return(Result.SHORT);
 	    }
 	    /* Back at the sign: build from the inventory only. */
@@ -437,7 +442,12 @@ public class BuildBot extends Bot {
 		Taking.fromcontainers(ctx, tiles, want, need, false);
 		if(need.getAsInt() > 0)
 		    Taking.frompiles(ctx, tiles, wantname, need);
+		if(Taking.noroom())
+		    break;
 	    }
+	    /* No room for it: not short; built with what is carried, fetched again next round. */
+	    if(Taking.noroom())
+		break;
 	    if(ctx.freeslots(ctx.maininv()) == 0)
 		break;
 	    if(need.getAsInt() > 0)

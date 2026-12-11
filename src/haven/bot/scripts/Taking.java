@@ -84,6 +84,11 @@ public class Taking {
 	}
     }
 
+    /* The last frompiles stopped because a pile with the item gave nothing: no room left for it. */
+    private static final ThreadLocal<Boolean> noroom = ThreadLocal.withInitial(() -> false);
+
+    public static boolean noroom() {return(noroom.get());}
+
     public static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need) {
 	frompiles(ctx, a, wantname, need, g -> true);
     }
@@ -96,6 +101,7 @@ public class Taking {
     }
 
     private static void frompiles0(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only) {
+	noroom.set(false);
 	Set<Long> done = new HashSet<>();
 	/* An area with an open side is taken from front to back, from that side (OpenSide). */
 	Coord2d open = OpenSide.dir(ctx, a);
@@ -136,8 +142,14 @@ public class Taking {
 		ctx.sleep(200);
 		int c0 = carried(ctx, wantname);
 		ctx.clickgob(p, 3, UI.MOD_SHIFT);
-		if(ctx.waitfor(() -> carried(ctx, wantname) > c0, 4000))
+		if(ctx.waitfor(() -> carried(ctx, wantname) > c0, 4000)) {
 		    settle(ctx, wantname);
+		} else {
+		    /* A pile with the item gave nothing: the bag has no space this item fits in. */
+		    ctx.log("Taking: the pile at %s gave nothing; no room left for it", p.rc);
+		    noroom.set(true);
+		    return;
+		}
 		continue;
 	    }
 	    /* Part of a pile (e.g. down to a keep amount): exactly n through
