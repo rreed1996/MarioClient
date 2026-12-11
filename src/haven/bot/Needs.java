@@ -83,6 +83,12 @@ public class Needs {
 	}
     }
 
+    /* Sip from it: the drink going on ends with one mouthful. False when Sip wasn't offered. */
+    static boolean sip(BotContext ctx, GItem it) {
+	synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
+	return(ctx.choose(GameFacts.s("menu.sip"), 2500));
+    }
+
     /* Ends the current action with a short step to a clear spot beside the character. */
     static void stepaside(BotContext ctx) {
 	Coord2d me = ctx.mypos();
@@ -472,8 +478,10 @@ public class Needs {
 		    break;
 		}
 	    }
-	    /* Milk can be drunk on and on: always end the drinking here. */
-	    ctx.stopaction();
+	    /* Milk can be drunk on and on: always end the drinking here. While working on, by a Sip,
+	     * which takes the drink's place and ends by itself; else a click where the character stands. */
+	    if((inplace.get()[0] == 0) || !sip(ctx, it))
+		ctx.stopaction();
 	    ctx.sleep(400);
 	    /* Milk drunk, for an order's cost: what the vessel held before less what it holds now. */
 	    if(milk && (l != null)) {

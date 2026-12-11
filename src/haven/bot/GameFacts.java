@@ -160,6 +160,7 @@ public class GameFacts {
 	/* Menu options. */
 	f("menu.harvest", Kind.MENU, "Harvest", null, null, "Right-clicking a ripe crop");
 	f("menu.drink", Kind.MENU, "Drink", null, null, "Right-clicking a drink container");
+	f("menu.sip", Kind.MENU, "Sip", null, null, "Right-clicking a drink: one mouthful; chosen while drinking it ends the drink without stopping other work");
 	f("menu.split", Kind.MENU, "Split", null, null, "Right-clicking a head of lettuce");
 	f("menu.slice", Kind.MENU, "Slice", null, null, "Right-clicking a watermelon or pumpkin");
 	/* Window bars (part of the bar's name). */
