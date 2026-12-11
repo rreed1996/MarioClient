@@ -131,6 +131,11 @@ public class WindowLog {
 		try {
 		    f.setAccessible(true);
 		    Object o = f.get(c);
+		    /* The sold item's info as the game sent it: every line of its hover (a note's text, what a present holds). */
+		    if((o instanceof Object[]) && f.getName().equals("info")) {
+			vals.add("info=" + ActionLog.rawdesc(cursess, (Object[])o));
+			continue;
+		    }
 		    String v = fieldtext(o, 0);
 		    if((v == null) && (o != null))
 			v = inner(o);
@@ -141,7 +146,7 @@ public class WindowLog {
 	    }
 	}
 	String r = vals.toString();
-	return(" " + ((r.length() > 900) ? (r.substring(0, 900) + "...") : r));
+	return(" " + ((r.length() > 1500) ? (r.substring(0, 1500) + "...") : r));
     }
 
     /* An object of another kind: its class, and the resources and texts in its own fields ("Spec{res=...}"). */
