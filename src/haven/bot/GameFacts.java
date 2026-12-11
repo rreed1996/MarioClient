@@ -86,6 +86,7 @@ public class GameFacts {
 	f("info.pot.sprouted", Kind.INFO, "Sprouted ", null, null, "A pot's info once it has sprouted: Sprouted Plane");
 	f("info.pot.dead", Kind.INFO, "Dead", null, null, "A pot's info when its sapling has died");
 	f("num.pot.soil", Kind.NUMBER, "4", null, null, "Soil or mulch a pot takes");
+	f("num.fall.logs", Kind.NUMBER, "4", null, null, "Logs a felled tree gives at most (owner), for its landing strip until the kind is seen falling");
 	f("num.pot.water", Kind.NUMBER, "1", null, null, "Litres of water a pot takes");
 	f("num.pot.sprout", Kind.NUMBER, "85", null, null, "Minutes after seeding a pot was found sprouted in a herbalist table");
 	f("item.earthworm", Kind.OBJECT, "gfx/invobjs/earthworm", null, null, "An earthworm, made in compost bins");

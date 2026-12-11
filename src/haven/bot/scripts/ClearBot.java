@@ -48,6 +48,8 @@ public class ClearBot extends Bot {
 		ctx.check();
 		ctx.note("Clearing %s: round %d", z.name, round);
 		thisround.clear();
+		waiting.clear();
+		int before = progress();
 		caches(ctx, z);
 		boulders(ctx, z);
 		trees(ctx, z, side, true);
@@ -60,6 +62,9 @@ public class ClearBot extends Bot {
 		    done = true;
 		    break;
 		}
+		/* Nothing moved and nothing failed: only trees with no clear strip are left. */
+		if((progress() == before) && thisround.isEmpty())
+		    break;
 	    }
 	} finally {
 	    /* Its own areas go whenever the job stops. */
@@ -67,7 +72,8 @@ public class ClearBot extends Bot {
 	    ctx.areas.remove(z);
 	    String s = String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
 				     z.name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
-				     givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup)),
+				     (givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup))) +
+				     (blocked.isEmpty() ? "" : ("; not felled, landing strip blocked: " + String.join(", ", blocked.values()))),
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
 	    ctx.log("%s", s);
 	    Notify.info("%s", s);
@@ -76,15 +82,25 @@ public class ClearBot extends Bot {
 
     /* Skipping */
 
+    private int progress() {
+	return(ncaches + nboulders + nbushes + ntrees + nstumps + nstacked + nsawn + nblocked);
+    }
+
     /* Objects that failed this round: left until the next round (owner), given up after GIVEUP rounds. */
     private final Set<Long> thisround = new HashSet<>();
+    /* Trees with no clear landing strip this round: tried next round, not counted as failures. */
+    private final Set<Long> waiting = new HashSet<>();
+    /* The last blocked reason of each tree still waiting, for the summary. */
+    private final Map<Long, String> blocked = new LinkedHashMap<>();
+    /* Logs that fell from trees this job felled, wherever they came to lie. */
+    private final Set<Long> felledlogs = new HashSet<>();
 
     private boolean gaveup(Gob g) {
 	return(fails.getOrDefault(g.id, 0) >= GIVEUP);
     }
 
     private boolean skipped(Gob g) {
-	return(gaveup(g) || thisround.contains(g.id));
+	return(gaveup(g) || thisround.contains(g.id) || waiting.contains(g.id));
     }
 
     private void failed(Gob g) {
@@ -307,23 +323,38 @@ public class ClearBot extends Bot {
 		    return(Integer.compare((tb.x * fall.x) + (tb.y * fall.y), (ta.x * fall.x) + (ta.y * fall.y)));
 		});
 	    Gob t = ts.get(0);
-	    if(fell(ctx, z, t, side)) {
+	    Felling.Fell r = fell(ctx, z, t, side, bushes);
+	    if(r == Felling.Fell.FELLED) {
+		blocked.remove(t.id);
 		if(bushes)
 		    nbushes++;
 		else
 		    ntrees++;
+	    } else if(r == Felling.Fell.BLOCKED) {
+		waiting.add(t.id);
 	    } else {
 		failed(t);
 	    }
 	}
     }
 
-    private boolean fell(BotContext ctx, Areas.Area z, Gob t, Trees.Farm side) throws Exception {
+    /*
+     * A tree falls the first way, from the area's set side on, whose landing strip is clear; with none it
+     * waits for the next round. A bush is chopped from the set side.
+     */
+    private Felling.Fell fell(BotContext ctx, Areas.Area z, Gob t, Trees.Farm side, boolean bush) throws Exception {
 	long id = t.id;
 	Coord tc = BotContext.tileof(t.rc);
 	roomfor(ctx, 6);
+	if(!bush) {
+	    /* Checked before gathering too, so a blocked tree isn't walked to for nothing. */
+	    if(!anyclear(ctx, t, side)) {
+		blocked.put(id, String.format("%s at %s", Inv.shortname(BotContext.resname(t)), BotContext.tileof(t.rc)));
+		return(Felling.Fell.BLOCKED);
+	    }
+	}
 	if(!ctx.approach(t, 1.5 * MCache.tilesz.x))
-	    return(false);
+	    return(Felling.Fell.FAILED);
 	Felling.Gathered got = Felling.gather(ctx, t, Collections.emptySet());
 	mine.addAll(got.got.keySet());
 	mine.removeAll(atstart);
@@ -340,18 +371,51 @@ public class ClearBot extends Bot {
 	ctx.arrive(z);
 	Gob tree = ctx.ui.sess.glob.oc.getgob(id);
 	if(tree == null)
-	    return(true);
+	    return(Felling.Fell.FELLED);
 	Set<Long> lying = ground(ctx, tc);
 	ctx.note("Felling the %s at %s", Inv.shortname(BotContext.resname(tree)), tc);
-	if(!Felling.chop(ctx, tree, Felling.fellspot(tree, side.fromstep())))
-	    return(false);
-	ctx.sleep(1500);
+	if(bush) {
+	    if(!Felling.chop(ctx, tree, Felling.fellspot(tree, side.fromstep())))
+		return(Felling.Fell.FAILED);
+	    ctx.sleep(1500);
+	} else {
+	    Set<Long> logs0 = logids(ctx);
+	    List<String> why = new ArrayList<>();
+	    Felling.Fell r = Felling.fellsafe(ctx, tree, Felling.sides(side.fromstep()), null, why);
+	    if(r != Felling.Fell.FELLED) {
+		if(r == Felling.Fell.BLOCKED) {
+		    ctx.note("The %s at %s waits: %s", Inv.shortname(BotContext.resname(tree)), tc, String.join("; ", why));
+		    blocked.put(id, String.format("%s at %s", Inv.shortname(BotContext.resname(tree)), tc));
+		}
+		return(r);
+	    }
+	    for(long l : logids(ctx)) {
+		if(!logs0.contains(l))
+		    felledlogs.add(l);
+	    }
+	}
 	for(Gob st : ctx.gobs(g -> Trees.isstump(BotContext.resname(g)) && BotContext.tileof(g.rc).equals(tc))) {
 	    if(Felling.destroy(ctx, st))
 		nstumps++;
 	}
 	pickup(ctx, tc, lying);
-	return(true);
+	return(Felling.Fell.FELLED);
+    }
+
+    /* Is any side's landing strip of tree t clear now (nothing walked or chopped). */
+    private static boolean anyclear(BotContext ctx, Gob t, Trees.Farm side) {
+	for(Coord step : Felling.sides(side.fromstep())) {
+	    if(TreeFall.blockers(ctx, t, step.inv(), null).isEmpty())
+		return(true);
+	}
+	return(false);
+    }
+
+    private static Set<Long> logids(BotContext ctx) {
+	Set<Long> ret = new HashSet<>();
+	for(Gob g : ctx.gobs(o -> Trees.islog(BotContext.resname(o))))
+	    ret.add(g.id);
+	return(ret);
     }
 
     /* Ground items within 3 tiles of tile tc. */
@@ -435,33 +499,49 @@ public class ClearBot extends Bot {
 		    })));
 		if(l == null)
 		    break;
-		if(!drop && stack(ctx, l, from)) {
-		    nstacked++;
-		    continue;
-		}
-		Gob still = ctx.ui.sess.glob.oc.getgob(l.id);
-		if(still == null)
-		    continue;
-		roomfor(ctx, 8);
-		/* A Mirkwood log can't be sawn: it is chopped into blocks, as is any log that gave no boards. */
-		Map<String, Integer> had = Inv.unitsbyname(ctx);
-		int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
-		/* What else came in while sawing (a woodshaving) is put away like the rest. */
-		gained(ctx, had, null);
-		/* Still there after sawing stopped (out of reach, a log in the way): next round. */
-		if((b >= 0) && (ctx.ui.sess.glob.oc.getgob(still.id) != null)) {
-		    nboards += b;
-		    ctx.log("Clearing: the %s at %s couldn't be sawn up; trying it next round", Inv.shortname(BotContext.resname(still)), BotContext.tileof(still.rc));
-		    failed(still);
-		} else if(b >= 0) {
-		    nsawn++;
-		    nboards += b;
-		} else if(blocks(ctx, still)) {
-		    nblocked++;
-		} else {
-		    failed(still);
-		}
+		onelog(ctx, l, from);
 	    }
+	}
+	/* Logs of felled trees that came to lie outside both areas. */
+	while(true) {
+	    ctx.check();
+	    felledlogs.removeIf(id -> ctx.ui.sess.glob.oc.getgob(id) == null);
+	    Gob l = ctx.nearest(ctx.gobs(g -> felledlogs.contains(g.id) && !BotContext.carried(g) && !skipped(g)));
+	    if(l == null)
+		break;
+	    onelog(ctx, l, from);
+	}
+    }
+
+    /* Log l carried to a Logs area for its wood, else sawn into boards or chopped into blocks where it lies. */
+    private void onelog(BotContext ctx, Gob l, Coord2d from) throws Exception {
+	if(!drop && stack(ctx, l, from)) {
+	    /* Stacked in a Logs area: never taken out again. */
+	    felledlogs.remove(l.id);
+	    nstacked++;
+	    return;
+	}
+	Gob still = ctx.ui.sess.glob.oc.getgob(l.id);
+	if(still == null)
+	    return;
+	roomfor(ctx, 8);
+	/* A Mirkwood log can't be sawn: it is chopped into blocks, as is any log that gave no boards. */
+	Map<String, Integer> had = Inv.unitsbyname(ctx);
+	int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
+	/* What else came in while sawing (a woodshaving) is put away like the rest. */
+	gained(ctx, had, null);
+	/* Still there after sawing stopped (out of reach, a log in the way): next round. */
+	if((b >= 0) && (ctx.ui.sess.glob.oc.getgob(still.id) != null)) {
+	    nboards += b;
+	    ctx.log("Clearing: the %s at %s couldn't be sawn up; trying it next round", Inv.shortname(BotContext.resname(still)), BotContext.tileof(still.rc));
+	    failed(still);
+	} else if(b >= 0) {
+	    nsawn++;
+	    nboards += b;
+	} else if(blocks(ctx, still)) {
+	    nblocked++;
+	} else {
+	    failed(still);
 	}
     }
 

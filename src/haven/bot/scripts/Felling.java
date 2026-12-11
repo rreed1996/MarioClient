@@ -148,13 +148,71 @@ public class Felling {
     }
 
     /*
-     * Where to stand to fell tree g from the side step points to: the next tile's middle, or further
-     * out for a thick trunk (king's oak), clear of its footprint by the character's half and a margin.
+     * Where to stand to fell tree g from the side step points to: touching its trunk, in line with its
+     * middle, so Chop starts without the game walking the character round to another side.
      */
     public static Coord2d fellspot(Gob g, Coord step) {
-	double[] h = Reach.half(g);
-	double d = Math.max(MCache.tilesz.x, Math.max(h[0], h[1]) + GobBox.PLAYERHALF + 2.0);
-	return(g.rc.add(step.x * d, step.y * d));
+	Coord2d d = TreeFall.unit(step);
+	return(g.rc.add(d.mul(TreeFall.extent(g, d) + GobBox.PLAYERHALF + 1.0)));
+    }
+
+    public enum Fell {FELLED, BLOCKED, FAILED}
+
+    /*
+     * Fells tree g from the first side in sides (steps from the trunk to the chopping side) whose landing
+     * strip is clear (TreeFall, what ignore accepts left out) and whose spot can be reached. Never chops
+     * from anywhere else. why gets what blocked each side. Where the logs lay is learned after the fall.
+     */
+    public static Fell fellsafe(BotContext ctx, Gob g, List<Coord> sides, Predicate<Gob> ignore, List<String> why) {
+	String res = BotContext.resname(g);
+	Coord2d trunk = g.rc;
+	for(Coord step : sides) {
+	    ctx.check();
+	    Coord fall = step.inv();
+	    List<Gob> bl = TreeFall.blockers(ctx, g, fall, ignore);
+	    if(!bl.isEmpty()) {
+		why.add(String.format("%s side: %s in the way", sidename(fall), Inv.shortname(BotContext.resname(bl.get(0)))));
+		continue;
+	    }
+	    Coord2d from = fellspot(g, step);
+	    if(!ctx.walk(from, 1.5)) {
+		why.add(String.format("%s side: couldn't stand at the trunk", sidename(fall)));
+		continue;
+	    }
+	    double r = TreeFall.size(g, fall)[0] + MCache.tilesz.x;
+	    Set<Long> lying = new HashSet<>();
+	    for(Gob l : ctx.gobs(o -> Trees.islog(BotContext.resname(o)) && (o.rc.dist(trunk) <= r)))
+		lying.add(l.id);
+	    if(!chop(ctx, g, from, true))
+		return(Fell.FAILED);
+	    ctx.sleep(2500);
+	    List<Gob> fresh = ctx.gobs(o -> Trees.islog(BotContext.resname(o)) && (o.rc.dist(trunk) <= r) && !lying.contains(o.id));
+	    if(!TreeFall.learn(res, trunk, fall, fresh))
+		ctx.log("Felling: the %s's logs didn't fall %s", Inv.shortname(res), sidename(fall));
+	    return(Fell.FELLED);
+	}
+	return(Fell.BLOCKED);
+    }
+
+    /* The compass name of a step: north, east, south, west. */
+    public static String sidename(Coord step) {
+	if(step.y < 0)
+	    return("north");
+	if(step.x > 0)
+	    return("east");
+	if(step.y > 0)
+	    return("south");
+	return("west");
+    }
+
+    /* The four sides, first the one given, then the rest clockwise. */
+    public static List<Coord> sides(Coord first) {
+	Coord[] all = {Coord.of(0, -1), Coord.of(1, 0), Coord.of(0, 1), Coord.of(-1, 0)};
+	List<Coord> ret = new ArrayList<>();
+	int i = Arrays.asList(all).indexOf(first);
+	for(int k = 0; k < 4; k++)
+	    ret.add(all[(Math.max(i, 0) + k) % 4]);
+	return(ret);
     }
 
     /*
@@ -163,6 +221,11 @@ public class Felling {
      * True once the tree is gone.
      */
     public static boolean chop(BotContext ctx, Gob g, Coord2d from) {
+	return(chop(ctx, g, from, false));
+    }
+
+    /* strict: when the spot from can't be reached, no chop at all (the fall side would not hold). */
+    public static boolean chop(BotContext ctx, Gob g, Coord2d from, boolean strict) {
 	long id = g.id;
 	String chop = GameFacts.s("menu.chop");
 	long end = System.currentTimeMillis() + 10 * 60000;
@@ -183,8 +246,13 @@ public class Felling {
 	    if(from != null) {
 		Coord2d me = ctx.mypos();
 		if((me == null) || (me.dist(from) > 2.0)) {
-		    if(!ctx.walk(from, 1.5))
+		    if(!ctx.walk(from, 1.5)) {
+			if(strict) {
+			    ctx.note("Couldn't stand at %s to chop; not chopping from elsewhere", from);
+			    return(false);
+			}
 			ctx.note("Couldn't stand at %s to chop; chopping from where I am", from);
+		    }
 		}
 	    }
 	    if(!ctx.interact(t, chop))

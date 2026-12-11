@@ -1,0 +1,141 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+import java.util.function.*;
+
+/*
+ * Where a felled tree's logs land: a strip from the trunk's middle, away from the chopping side.
+ * The furthest a tree kind's logs were seen is kept in treefall.txt, one line per tree:
+ * "resname far lateral logs" (far and lateral in world units from the trunk's middle).
+ */
+public class TreeFall {
+    private static final String FILE = "treefall.txt";
+    /* Kept beyond the furthest seen, along and across the strip. */
+    private static final double MARGIN = 2.0;
+    private static Map<String, double[]> seen = null;
+
+    private static synchronized Map<String, double[]> seen() {
+	if(seen == null) {
+	    seen = new TreeMap<>();
+	    for(String ln : Store.read(FILE)) {
+		String[] p = ln.trim().split("\\s+");
+		if(p.length < 4)
+		    continue;
+		try {
+		    seen.put(p[0], new double[] {Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3])});
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+	return(seen);
+    }
+
+    /* The measured stand-in log's length and width (log.standin); two tiles by one unit when not measured. */
+    public static double[] logsize() {
+	Coord2d[] m = GobBox.mapped.get(GameFacts.s("log.standin"));
+	if(m == null)
+	    return(new double[] {2 * MCache.tilesz.x, 4.0});
+	double lx = Double.MAX_VALUE, ly = Double.MAX_VALUE, hx = -Double.MAX_VALUE, hy = -Double.MAX_VALUE;
+	for(Coord2d c : m) {
+	    lx = Math.min(lx, c.x); ly = Math.min(ly, c.y);
+	    hx = Math.max(hx, c.x); hy = Math.max(hy, c.y);
+	}
+	return(new double[] {Math.max(hx - lx, hy - ly), Math.min(hx - lx, hy - ly)});
+    }
+
+    /* How far g's hitbox reaches from its middle along unit direction d (half a tile when it has none). */
+    public static double extent(Gob g, Coord2d d) {
+	double ret = 0;
+	for(Coord2d[] p : ClearPath.hitboxes(g)) {
+	    for(Coord2d c : p)
+		ret = Math.max(ret, dot(c.sub(g.rc), d));
+	}
+	return((ret > 0) ? ret : MCache.tilesz.x / 2);
+    }
+
+    private static double dot(Coord2d a, Coord2d b) {
+	return((a.x * b.x) + (a.y * b.y));
+    }
+
+    public static Coord2d unit(Coord step) {
+	return(Coord2d.of(step.x, step.y).norm());
+    }
+
+    /* Length and half width of tree g's landing strip: the furthest seen for its kind, else num.fall.logs logs. */
+    public static double[] size(Gob g, Coord fallstep) {
+	double[] s = seen().get(BotContext.resname(g));
+	double[] log = logsize();
+	if(s != null)
+	    return(new double[] {s[0] + MARGIN, Math.max(s[1], log[1] / 2) + MARGIN});
+	double len = extent(g, unit(fallstep)) + (GameFacts.i("num.fall.logs") * log[0]) + MARGIN;
+	return(new double[] {len, Math.max(ClearPath.WIDTH / 2, (log[1] / 2) + MARGIN)});
+    }
+
+    public static Coord2d[] strip(Gob g, Coord fallstep) {
+	double[] sz = size(g, fallstep);
+	return(ClearPath.rect(g.rc, g.rc.add(unit(fallstep).mul(sz[0])), 2 * sz[1]));
+    }
+
+    /*
+     * What stands in tree g's landing strip when it falls the way fallstep points: anything with a hitbox,
+     * but the tree itself, people and animals (they move off), and what ignore accepts.
+     */
+    public static List<Gob> blockers(BotContext ctx, Gob g, Coord fallstep, Predicate<Gob> ignore) {
+	Set<Long> skip = new HashSet<>();
+	skip.add(g.id);
+	Gob pl = ctx.player();
+	if(pl != null)
+	    skip.add(pl.id);
+	List<Gob> ret = new ArrayList<>();
+	for(Gob b : ClearPath.blockers(ctx.ui.sess.glob.oc, strip(g, fallstep), skip)) {
+	    if(Pathfinder.creature(BotContext.resname(b)))
+		continue;
+	    if((ignore != null) && ignore.test(b))
+		continue;
+	    ret.add(b);
+	}
+	return(ret);
+    }
+
+    /*
+     * Notes where the logs of tree res, felled from trunk to fall the way fallstep points, came to lie.
+     * False when they lie mostly another way (the fall side didn't hold); nothing is noted then.
+     */
+    public static boolean learn(String res, Coord2d trunk, Coord fallstep, Collection<Gob> logs) {
+	if(logs.isEmpty())
+	    return(true);
+	Coord2d d = unit(fallstep), n = Coord2d.of(-d.y, d.x);
+	double far = 0, lat = 0, along = 0, across = 0;
+	for(Gob l : logs) {
+	    along += dot(l.rc.sub(trunk), d);
+	    across += Math.abs(dot(l.rc.sub(trunk), n));
+	    List<Coord2d[]> hb = ClearPath.hitboxes(l);
+	    if(hb.isEmpty())
+		hb = Collections.singletonList(new Coord2d[] {l.rc});
+	    for(Coord2d[] p : hb) {
+		for(Coord2d c : p) {
+		    Coord2d r = c.sub(trunk);
+		    far = Math.max(far, dot(r, d));
+		    lat = Math.max(lat, Math.abs(dot(r, n)));
+		}
+	    }
+	}
+	/* Logs that went another way say nothing about this side's strip. */
+	if(along <= across)
+	    return(false);
+	synchronized(TreeFall.class) {
+	    double[] s = seen().get(res);
+	    double[] nw = (s == null) ? new double[] {far, lat, logs.size()} :
+		new double[] {Math.max(s[0], far), Math.max(s[1], lat), Math.max(s[2], logs.size())};
+	    if((s == null) || !Arrays.equals(s, nw)) {
+		seen().put(res, nw);
+		List<String> out = new ArrayList<>();
+		for(Map.Entry<String, double[]> e : seen().entrySet())
+		    out.add(String.format(Locale.ROOT, "%s %.2f %.2f %d", e.getKey(), e.getValue()[0], e.getValue()[1], (int)e.getValue()[2]));
+		Store.write(FILE, out);
+	    }
+	}
+	return(true);
+    }
+}

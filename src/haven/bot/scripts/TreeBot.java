@@ -637,9 +637,18 @@ public class TreeBot extends Bot {
 		notes.add("the tree at " + s.tile + " was gone when the bot came back to fell it");
 		continue;
 	    }
-	    Coord2d from = Felling.fellspot(tree, f.fromstep());
 	    ctx.note("Felling the %s at %s", Inv.shortname(treeres), s.tile);
-	    if(!Felling.chop(ctx, tree, from)) {
+	    /* Only from the farm's side: its rows are spaced for that. The farm's own trees don't block the strip. */
+	    haven.Area farmtiles = tiles;
+	    List<String> why = new ArrayList<>();
+	    Felling.Fell fr = Felling.fellsafe(ctx, tree, Collections.singletonList(f.fromstep()),
+					       g2 -> Trees.istree(BotContext.resname(g2)) && BotContext.inarea(farmtiles).test(g2), why);
+	    if(fr == Felling.Fell.BLOCKED) {
+		notes.add("the tree at " + s.tile + " wasn't felled: " + String.join("; ", why));
+		TreeLog.put(rec);
+		continue;
+	    }
+	    if(fr == Felling.Fell.FAILED) {
 		notes.add("the tree at " + s.tile + " didn't fall (an axe on the belt?)");
 		TreeLog.put(rec);
 		continue;

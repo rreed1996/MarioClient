@@ -147,7 +147,7 @@ public class ClearPath {
 	return(blockers(oc, rect(a, b, WIDTH), skip));
     }
 
-    private static List<Gob> blockers(OCache oc, Coord2d[] r, Set<Long> skip) {
+    public static List<Gob> blockers(OCache oc, Coord2d[] r, Set<Long> skip) {
 	List<Gob> ret = new ArrayList<>();
 	double lox = Double.MAX_VALUE, loy = Double.MAX_VALUE, hix = -Double.MAX_VALUE, hiy = -Double.MAX_VALUE;
 	for(Coord2d c : r) {

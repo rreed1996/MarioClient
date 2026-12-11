@@ -221,7 +221,7 @@ Tree farming in areas with the Tree farm role.
 - `trees` (the same as `do=all`) harvests, plants, then prepares:
   - Harvest: every fully grown tree of the kind, nearest the falling side first. Every option on its menu but Chop is taken (branches, bark, seeds...). Seeds go to the Quality seeds areas that list them, the rest is stored like `deposit`. What no area takes, Overflow included, is dropped where the character stands, except seeds: the run stops instead. Seeds are the items the bot learned to plant a tree with, winter fruit, and items named like seeds.
   - A tree is felled only when it has given at least one seed, seeds of its kind are in the Quality seeds storage, and a Logs area has room for its logs. Otherwise it is only gathered from.
-  - It is felled from the tile on the farm's felling side, so it falls the other way. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
+  - It is felled from the farm's felling side, the character touching the trunk, so it falls the other way. A tree whose landing line holds something solid other than the farm's own trees (a wall, a pile, a container, a log) is not felled, and the summary says why. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
   - Logs: in a Logs area set to the kind, else one set to any wood. They are laid touching, in rows from the side away from the farm, facing whichever way fits more. A log kind not measured with `footprint` takes the plane log's size (logs are all one size), except the Mirkwood log, which needs its own.
   - The farm makes its own Log recovery area where its trees fall: "NAME - fallen logs", beside the farm on the falling side, as wide as the farm and 10 tiles out. It is moved if the farm or its felling side changes.
   - Logs and blocks of the kind are also collected from the other Log recovery areas (set to the kind, or any).
@@ -385,7 +385,9 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
 - Each round, in this order:
   - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
   - Boulders: "Chip stone" until each is gone.
-  - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
+  - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled.
+  - A tree falls from the set side if its landing line is clear of anything solid (walls, fences, buildings, piles, containers, trees, stumps, boulders, logs, bushes; crops don't count). Otherwise it uses the first other side that is clear. With no clear side it waits for a later round; one still blocked at the end is named in the summary.
+  - The bot learns how far each kind of tree's logs land and checks that far next time. Until a kind is seen, it checks four logs' length.
   - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
   - Stumps standing alone.
   - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
