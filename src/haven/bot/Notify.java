@@ -67,6 +67,8 @@ public class Notify {
 	{"herd", "Herd run"},
 	{"herdwarn", "Herd problems (storage full, animal or carcass skipped)"},
 	{"trees", "Tree farm run and survey"},
+	{"forage", "Forage run (waypoints visited, dangerous animals seen)"},
+	{"danger", "A job cancelled for a dangerous animal or a stranger"},
 	{"orders", "Order done"},
 	{"tests", "Tests and setup tools (game check, self test, footprint, pathing, storage)"},
     };

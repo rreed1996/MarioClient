@@ -341,6 +341,18 @@ A public page listing the offers, served free by GitHub Pages from this repo's `
 
 The page lists the offers with search on the item, the payment and the quality, and a market choice, in stock first and cheapest first. Sold-out slots show when they were last in stock; stands the bot couldn't reach keep their offers with "Not able to reach for updated information", and are listed on their own page.
 
+### forage
+
+Visits every waypoint of a route network. It gathers nothing yet: it tests how bots keep away from dangerous animals and strangers (see Dangerous animals).
+
+- `network=NETWORK`: the network to walk. Flag it **Dangerous animals here** in the Waypoints window, or nothing is watched for.
+- If a waypoint of that network is within 10 tiles it starts there, otherwise it travels there first (`via=` for your own way).
+- Waypoints are visited nearest next along the links, as `build patrol=` does.
+- A waypoint the animals keep it from is passed over for this run. The next run tries every waypoint again.
+- When only blocked waypoints are left, it walks away along the route until the animals are out of sight and travels home.
+- A stranger cancels the run (see Dangerous animals).
+- #information: the share of waypoints visited, how many were blocked, and the dangerous animals seen, counted once each, by kind.
+
 ### stone
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
@@ -445,6 +457,23 @@ Refilling happens only at areas with the **Drinking hub** role, never at a Milk 
 - Low stamina: it drinks until stamina is back to its level, even if energy is not full.
 - Low energy: it drinks milk until energy is back to its level.
 
+## Dangerous animals
+
+Jobs in a route network flagged **Dangerous animals here** (Waypoints window) watch for the animals on the Dangerous animals list and for strangers.
+
+- The list: Bots menu or Bots tab of Custom settings, **Dangerous animals...**. It starts with about 20 wild animals (bear, boar, wolf, lynx, badger, adder, moose, troll and others).
+  - **Add by Shift+click**, then Shift+left-click an animal in the world. The x takes one off.
+  - **Keep away (tiles)**: one distance for every animal, 20 by default.
+- A dead or knocked-out animal is passed over. Shift+click a dead one to see whether the bots take it for dead.
+- Travelling: an animal comes within the distance of the route. The character walks a circle round it at that distance and joins the route again past it.
+  - It takes the shorter side. A side that would come within the distance of another animal is not used. An animal turning up on it sends the character back round the other side.
+  - Both sides blocked, or the animal within the distance of where the character is going: it gives up.
+- Working: an animal comes within the distance. The character walks away from it, then gives up.
+- Giving up: the character walks back to the route and along it away from the animal until it is out of sight (at most 2 minutes), travels home, and the job is cancelled with a message in #information.
+  - `forage` passes over the waypoint instead and goes on with the rest.
+- A stranger: anyone not on the kin list. The character switches to its fastest speed and runs away until it no longer sees them (at most 2 minutes), travels home, and the job is cancelled.
+- Fighting is not done: gathering characters are not built for it.
+
 ## Herd scores
 
 With the Cattle Roster open, every sheep, goat, cow, pig and horse gets a score worked out from its roster stats. Each roster row shows the score and a tag at the right of the name column, and the same text is written under the animal's name in the world.
@@ -498,7 +527,7 @@ Runs of different accounts can go on at the same time (Settings, default 2). The
 
 Reports: charts made from the runs, posted to Discord on a schedule (Reports tab, or `!report`). Kinds: quality, bulk, rolls, growth, trees, swill, milk, items, runs, herd. Trees comes from the tree farm records (`!report trees plane 60`). Rolls and growth come from the quality tile records (CROPS.md, "Tile records"): `!report rolls flax 14`. The herd report shows the average herd score of the living animals after each herd run (whole herd, adults, males, females) and how each stat changed over the span. Subject a kind (`sheep`) or `all`, with a stat after it to chart that stat for the same four groups (`!report herd sheep quality 30`). Stats: quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism. The charted stat is boxed in the changes above the chart.
 
-#information posts: each kind of post can be muted from Discord. `!mutes` lists the kinds (farm, ripe, charts, stone, boards, feed, manage, herd, herdwarn, trees, orders, tests) with 🔇 by the muted ones; `!mute KIND` stops that kind, `!unmute KIND` brings it back. The Scheduler keeps the list in postmute.txt, so it covers every character. Every post starts with an emoji and a bold title, then one short line per fact; zero counts are left out. Scheduled reports are not muted this way: pause them with `!pause N`.
+#information posts: each kind of post can be muted from Discord. `!mutes` lists the kinds (farm, ripe, charts, stone, boards, feed, manage, herd, herdwarn, trees, forage, danger, orders, tests) with 🔇 by the muted ones; `!mute KIND` stops that kind, `!unmute KIND` brings it back. The Scheduler keeps the list in postmute.txt, so it covers every character. Every post starts with an emoji and a bold title, then one short line per fact; zero counts are left out. Scheduled reports are not muted this way: pause them with `!pause N`.
 
 Buff alerts: when a buff appears on a character that it didn't have at the end of its last session, or that it lost and got back while playing (a realm buff such as a broken Thingpeace, a disease, a wound), #scheduler-notifications gets an alert with the buff's name, description and resource. Buffs that appear within 5 seconds of each other share one alert. A character's first login alerts every buff it has. A buff whose text changes is alerted too, with the old and new text, also when it changed between sessions (a realm buff such as A Fair Realm, whose text says what is going on in the realm). Numbers are ignored when comparing, so a percentage or timer ticking doesn't count. `!buffs` lists the buffs seen with their text and the muted ones. `!mutebuff NAME` stops alerts for one appearing (a name, a resource or part of one) but still alerts its text changes; `!mutebuff NAME all` silences both. `!unmutebuff NAME` turns them back on.
 
@@ -529,6 +558,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
 - Moving animals and players are projected about 1.5 s ahead.
 - Gates are never opened or closed. An open gate is passable.
+- In a network flagged for dangerous animals, a route leg goes round an animal near it (see Dangerous animals).
 - Areas with the Low traffic role (pens, busy yards) are walked around unless the walk starts or ends inside one. Any way around is taken, however long; with no way around, the walk goes through.
 - Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.
 - Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Only links join waypoints: legs recorded separately are joined with Link in the Waypoints window.
@@ -553,6 +583,7 @@ Under `~/.haven-bot/`:
 - `treelog.txt`: every tree the tree farm planted, with when and its quality
 - `treehistory.txt`: the records of trees the tree farm planted and later felled, for `!report trees`
 - `buffs.txt`: every buff seen per character with when it was last there and its text, for buff alerts
+- `danger.txt`: the dangerous animal list and the distance kept (shared by Shared setup)
 - `postmute.txt`: kinds of #information post not posted (`!mute`)
 - `buffmute.txt`: buffs not alerted (`!mutebuff`; `text:NAME` lines silence text changes)
 - `botlog.txt`: bot log

@@ -134,6 +134,9 @@ public class BotParams {
 	    text("market", "Market network", "", true, "The market's route network (Waypoints window)"),
 	    number("reach", "Stand distance (tiles)", "5", false, "Stands this close to the route are read"),
 	    text("via", "Networks on the way", "", false, "Your own way there, network names separated by ; (empty: the client decides)"));
+	bot("forage", "Forage (danger test)", "Visits every waypoint of a route network, keeping away from dangerous animals (flag the network in the Waypoints window). Gathers nothing yet.",
+	    text("network", "Network", "", true, "The route network to walk (Waypoints window)"),
+	    text("via", "Networks on the way", "", false, "Your own way there, network names separated by ; (empty: the client decides)"));
 	bot("trees", "Tree farm", "Tree farming in the Tree farm areas: gathers from fully grown trees and fells them, removes stumps, stores blocks, stacks logs; plants sprouted pots on the empty spots; fills new pots, puts them in the herbalist tables and sets a planting run for when they sprout.",
 	    area("area", "Tree farm area", Trees.FARM, false, "The Tree farm area. Empty: every area with the Tree farm role"),
 	    choice("do", "Job", "all", "all: harvest, plant, then prepare new pots; or one of them. plan: only report what stands on the grid", "all", "harvest", "plant", "prepare", "plan"));

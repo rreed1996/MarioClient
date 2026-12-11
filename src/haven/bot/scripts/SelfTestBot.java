@@ -83,6 +83,7 @@ public class SelfTestBot extends Bot {
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
 	test("Item groups and building shares", this::groups);
+	test("Danger: circle sides and rejoin point", this::dangercircle);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -838,6 +839,31 @@ public class SelfTestBot extends Bot {
     }
 
     /* Seeds from and the plowed count sit beside the Crop role, out of the role list. Fill % on Quality seeds. */
+    /* Pure geometry: an animal at the origin, the character 20 tiles east, the way on 27 tiles north. */
+    private String dangercircle() {
+	double t = MCache.tilesz.x, d = 20 * t, r = d + t;
+	Coord2d a = Coord2d.of(0, 0), me = Coord2d.of(d, 0), to = Coord2d.of(0, 27 * t);
+	List<Coord2d> one = Danger.arc(a, me, to, r, 1, 3 * t), other = Danger.arc(a, me, to, r, -1, 3 * t);
+	for(List<Coord2d> l : Arrays.asList(one, other)) {
+	    for(Coord2d p : l) {
+		if(Math.abs(p.dist(a) - r) > 0.01)
+		    throw(new Fail("a circle point is " + p.dist(a) + " from the animal, not " + r));
+	    }
+	    if(l.get(l.size() - 1).dist(Coord2d.of(0, r)) > 0.01)
+		throw(new Fail("the circle doesn't end on the way's side"));
+	}
+	if(Danger.length(one) >= Danger.length(other))
+	    throw(new Fail("the quarter circle is not the shorter side"));
+	List<Coord2d> west = Collections.singletonList(Coord2d.of(-30 * t, 0));
+	if(!Danger.clear(one, west, d) || Danger.clear(other, west, d))
+	    throw(new Fail("an animal 30 tiles west should block only the long side"));
+	int k = Danger.rejoin(Arrays.asList(Coord2d.of(0, 10 * t), to), Collections.singletonList(a), d);
+	if(k != 1)
+	    throw(new Fail("rejoined at point " + k + ", not the one past 20 tiles"));
+	return(String.format("sides %.0f and %.0f tiles, the west animal blocks the long one, rejoins past the distance",
+			     Danger.length(one) / t, Danger.length(other) / t));
+    }
+
     private String fieldlinks() {
 	List<String> sp = FieldLinks.withsource(new ArrayList<>(Arrays.asList("crop:Barley")), 12);
 	if(!sp.contains("crop:Barley") || !sp.contains("seedsfrom:12"))

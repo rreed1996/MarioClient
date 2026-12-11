@@ -116,6 +116,28 @@ public class GameFacts {
 	f("dir.arch", Kind.FOLDER, "gfx/terobjs/arch/", "gfx/terobjs/arch/stonemansion-door", null, "Buildings, walls, gates, doors");
 	f("dir.players", Kind.FOLDER, "gfx/borka/", null, null, "Players");
 	f("dir.animals", Kind.FOLDER, "gfx/kritter/", null, null, "Animals");
+	/* The dangerous animal list's defaults (Danger), until it is changed in its window. */
+	obj("danger.bat", "gfx/kritter/bat/bat", "A dangerous animal: bat");
+	obj("danger.boar", "gfx/kritter/boar/boar", "A dangerous animal: boar");
+	obj("danger.bear", "gfx/kritter/bear/bear", "A dangerous animal: bear");
+	obj("danger.adder", "gfx/kritter/adder/adder", "A dangerous animal: adder");
+	obj("danger.wildgoat", "gfx/kritter/wildgoat/wildgoat", "A dangerous animal: wildgoat");
+	obj("danger.badger", "gfx/kritter/badger/badger", "A dangerous animal: badger");
+	obj("danger.lynx", "gfx/kritter/lynx/lynx", "A dangerous animal: lynx");
+	obj("danger.mammoth", "gfx/kritter/mammoth/mammoth", "A dangerous animal: mammoth");
+	obj("danger.moose", "gfx/kritter/moose/moose", "A dangerous animal: moose");
+	obj("danger.wolf", "gfx/kritter/wolf/wolf", "A dangerous animal: wolf");
+	obj("danger.walrus", "gfx/kritter/walrus/walrus", "A dangerous animal: walrus");
+	obj("danger.orca", "gfx/kritter/orca/orca", "A dangerous animal: orca");
+	obj("danger.wolverine", "gfx/kritter/wolverine/wolverine", "A dangerous animal: wolverine");
+	obj("danger.eagleowl", "gfx/kritter/eagleowl/eagleowl", "A dangerous animal: eagleowl");
+	obj("danger.goldeneagle", "gfx/kritter/goldeneagle/goldeneagle", "A dangerous animal: goldeneagle");
+	obj("danger.goat", "gfx/kritter/goat/goat", "A dangerous animal: goat");
+	obj("danger.troll", "gfx/kritter/troll/troll", "A dangerous animal: troll");
+	obj("danger.rat", "gfx/kritter/rat/rat", "A dangerous animal: rat");
+	obj("danger.eagle", "gfx/kritter/eagle/eagle", "A dangerous animal: eagle");
+	obj("danger.cavelouse", "gfx/kritter/cavelouse/cavelouse", "A dangerous animal: cavelouse");
+	obj("danger.boreworm", "gfx/kritter/boreworm/boreworm", "A dangerous animal: boreworm");
 	f("dir.invitems", Kind.FOLDER, "gfx/invobjs/", null, null, "Inventory items");
 	/* Ground. */
 	f("tile.field", Kind.TILE, "gfx/tiles/field", "gfx/tiles/field", null, "Plowed ground");

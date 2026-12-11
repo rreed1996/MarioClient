@@ -34,6 +34,7 @@ public class BotManager {
 	registry.put("blocks", BlockBot::new);
 	registry.put("build", BuildBot::new);
 	registry.put("market", MarketBot::new);
+	registry.put("forage", ForageBot::new);
 	registry.put("stone", StoneBot::new);
 	registry.put("clear", ClearBot::new);
 	registry.put("feed", FeedBot::new);
@@ -347,6 +348,7 @@ public class BotManager {
     public void runstep(Step st) throws Exception {
 	Bot bot = registry.get(st.bot).get();
 	BotContext ctx = new BotContext(gui, this);
+	ctx.watch = new Danger.Watch();
 	BotContext prev = curctx;
 	long prevstart = stepstart;
 	/* net=NAME keeps the step to that network's routes and areas; a step inside a scenario keeps the scenario's. */

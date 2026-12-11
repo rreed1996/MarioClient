@@ -27,7 +27,8 @@ public class Sync {
 	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES) || file.equals(GameFacts.FILE)
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS)
 	       || file.startsWith("hist-") || file.equals(Herds.FILE) || file.equals(Lineage.NAMES) || file.equals(Footprints.FILE) || file.equals(Trees.FILE)
-	       || file.equals(RecipeGroups.FILE) || file.equals(BuildGroups.FILE) || file.equals(Market.FILE));
+	       || file.equals(RecipeGroups.FILE) || file.equals(BuildGroups.FILE) || file.equals(Market.FILE)
+	       || file.equals(Danger.FILE));
     }
 
     /* Options never synced: logins and machine-specific things. */
@@ -63,6 +64,7 @@ public class Sync {
 		String[] f = ln.split("\t", -1);
 		return("S:" + ((f.length > 1) ? f[1] : ""));
 	    }
+	    if(ln.startsWith("D\t")) return("D:" + ln.substring(2));
 	    if(p[0].equals("M") && (p.length > 1)) return("M:" + p[1]);
 	    if(p[0].equals("K") && (p.length > 1)) return("K:" + ln.substring(2));
 	    if((p[0].equals("W") || p[0].equals("P") || p[0].equals("Q")) && (p.length > 2)) return("E:" + p[1] + ":" + p[2] + ":" + (p[0].equals("W") ? "w" : "p"));
@@ -631,6 +633,7 @@ public class Sync {
 	    flush();
 	    Cookbook.reload();
 	    Herds.reload();
+	    Danger.reload();
 	    Footprints.load();
 	    return("Synced. Areas, routes and lists from other computers show after restarting the client; recipes at once.");
 	} catch(Exception e) {

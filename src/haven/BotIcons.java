@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-build", "bot-market", "bot-stone", "bot-clear",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-build", "bot-market", "bot-forage", "bot-stone", "bot-clear",
 	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
@@ -44,6 +44,7 @@ public class BotIcons {
 	case "bot-blocks":    blocks(g); return(true);
 	case "bot-build":     house(g); return(true);
 	case "bot-market":    stall(g); return(true);
+	case "bot-forage":    forage(g); return(true);
 	case "bot-stone":     rocks(g); return(true);
 	case "bot-clear":     clearing(g); return(true);
 	case "bot-plow":      plow(g); return(true);
@@ -207,6 +208,17 @@ public class BotIcons {
 	g.setColor(WOODDK);
 	g.draw(new Line2D.Double(7, 14, 7, 18));
 	g.draw(new Line2D.Double(25, 14, 25, 18));
+    }
+
+    /* A mushroom with a red warning mark beside it. */
+    private static void forage(Graphics2D g) {
+	shape(g, new Rectangle2D.Double(10, 16, 6, 12), new Color(222, 210, 168));
+	Arc2D cap = new Arc2D.Double(3, 6, 20, 18, 0, 180, Arc2D.CHORD);
+	shape(g, cap, WOOD);
+	g.setColor(WOODDK);
+	g.draw(cap);
+	shape(g, poly(26, 4, 31, 14, 21, 14), RED);
+	line(g, WHEAT, 1.6f, 26, 7, 26, 11);
     }
 
     /* A log house: a thatched roof over a wall of logs. */

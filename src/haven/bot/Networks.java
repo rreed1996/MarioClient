@@ -267,7 +267,7 @@ public class Networks {
 	    if(used + need >= 100)
 		throw(new IllegalStateException(String.format("Not enough Travel Weariness left for the way to %s: %.1f%% used, about %.1f%% needed", to, used, need)));
 	    travel(ctx, to, chain);
-	} catch(BotContext.Stopped e) {
+	} catch(BotContext.Stopped | Danger.Cancelled | Danger.Blocked e) {
 	    throw(e);
 	} catch(RuntimeException e) {
 	    ctx.log("Travel to %s failed: %s; travelling home", to, e.getMessage());
@@ -288,6 +288,11 @@ public class Networks {
      * reached are passed over. Returns how many were visited.
      */
     public static int patrol(BotContext ctx, String net, java.util.function.Consumer<NavGraph.Node> at) {
+	return(patrol(ctx, net, at, new HashSet<>()));
+    }
+
+    /* The same; waypoints dangerous animals kept the character from (Danger.Blocked) are added to blocked. */
+    public static int patrol(BotContext ctx, String net, java.util.function.Consumer<NavGraph.Node> at, Set<Integer> blocked) {
 	NavGraph g = ctx.graph;
 	List<NavGraph.Node> all = g.nodes(net);
 	Map<Integer, List<int[]>> adj = new HashMap<>();
@@ -326,13 +331,22 @@ public class Networks {
 	    }
 	    while(cur != null) {
 		ctx.check();
-		if(ctx.nav.go(cur.loc, MCache.tilesz.x)) {
+		boolean got;
+		try {
+		    got = ctx.nav.go(cur.loc, MCache.tilesz.x);
+		} catch(Danger.Blocked b) {
+		    got = false;
+		    blocked.add(cur.id);
+		    ctx.log("Patrol: waypoint %d blocked by animals (%s); passed over", cur.id, b.getMessage());
+		}
+		if(got) {
 		    done.add(cur.id);
 		    visited++;
 		    at.accept(cur);
 		} else {
 		    failed.add(cur.id);
-		    ctx.log("Patrol: couldn't get to waypoint %d; passed over", cur.id);
+		    if(!blocked.contains(cur.id))
+			ctx.log("Patrol: couldn't get to waypoint %d; passed over", cur.id);
 		}
 		/* The nearest waypoint not yet visited, by length along the links. */
 		Map<Integer, Double> dist = new HashMap<>();

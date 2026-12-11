@@ -22,6 +22,8 @@ public class BotContext {
     public final Set<String> nets = new LinkedHashSet<>();
     /* Travelling between networks: a route that doesn't connect fails rather than walking straight across the map. */
     public boolean routesonly = false;
+    /* Set for job steps: what the danger watch saw and is doing. */
+    public Danger.Watch watch = null;
 
     /* The waypoints this job may plan over. */
     public Collection<NavGraph.Node> navnodes() {
@@ -472,6 +474,8 @@ public class BotContext {
     public void check() {
 	if(Thread.currentThread().isInterrupted())
 	    throw(new Stopped());
+	/* A job step in a flagged network: dangerous animals and strangers (Danger). */
+	Danger.tick(this);
 	/* Any bot, at any step: pause to drink when stamina is low (Needs). */
 	Needs.tick(this);
     }
@@ -524,6 +528,20 @@ public class BotContext {
     }
 
     /* Resource name of a gob, e.g. "gfx/terobjs/plants/carrot", or null if unknown/loading. */
+    /* An animal is dead or knocked out when its pose ends in pose.dead. */
+    public static boolean dead(Gob g) {
+	Drawable d = g.getattr(Drawable.class);
+	if(!(d instanceof Composite))
+	    return(false);
+	String p = GameFacts.s("pose.dead");
+	for(ResData r : new ArrayList<>(((Composite)d).seenposes)) {
+	    String nm = resname(r.res);
+	    if((nm != null) && nm.endsWith(p))
+		return(true);
+	}
+	return(false);
+    }
+
     public static String resname(Gob gob) {
 	try {
 	    Drawable d = gob.getattr(Drawable.class);

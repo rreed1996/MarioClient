@@ -60,9 +60,14 @@ public class Navigator {
     	try(Timing.Span t = Timing.begin("travelling")) {
     	    this.area = area;
     	    this.arrival = arrival;
+	    Danger.Watch w = ctx.watch;
+	    if(w != null)
+		w.travel++;
     	    try {
     		return(go0(target, tol));
     	    } finally {
+		if(w != null)
+		    w.travel--;
     		this.area = null;
     		this.arrival = -1;
     	    }
@@ -460,23 +465,89 @@ public class Navigator {
 	return(ret);
     }
 
-    /* Follows a route; returns the edge that failed, or null on success. */
+    /*
+     * Follows a route; returns the edge that failed, or null on success. A dangerous animal close to a
+     * walked leg (Danger): round it, and on from the waypoint where the circle rejoined the route.
+     */
     private NavGraph.Edge follow(List<NavGraph.Edge> route, Loc target, double tol) {
-	for(NavGraph.Edge e : route) {
+	for(int i = 0; i < route.size(); i++) {
+	    NavGraph.Edge e = route.get(i);
 	    ctx.check();
 	    if(e.portal) {
 		if(!portal(e))
 		    return(e);
-	    } else {
-		NavGraph.Node n = graph.node(e.b);
-		if(!walkto(n.loc, MCache.tilesz.x))
+		continue;
+	    }
+	    NavGraph.Node n = graph.node(e.b);
+	    try {
+		if(!leg(() -> walkto(n.loc, MCache.tilesz.x)))
 		    return(e);
+	    } catch(Danger.Spotted s) {
+		List<Coord2d> ahead = ahead(route, i, target);
+		int k = Danger.around(ctx, s.gob, ahead);
+		if(k < 0)
+		    i--;		/* gone: the same leg again */
+		else if(k >= ahead.size() - 1 && last(route, i, ahead))
+		    return(null);	/* the circle ended at the destination */
+		else
+		    i += k;
 	    }
 	}
 	/* The area's arrival waypoint is where travel ends (owner); a fenced pen's middle can't be walked to. */
 	if(atarrival(ctx.mypos()))
 	    return(null);
-	return(walkto(target, tol) ? null : route.get(route.size() - 1));
+	while(true) {
+	    try {
+		return(leg(() -> walkto(target, tol)) ? null : route.get(route.size() - 1));
+	    } catch(Danger.Spotted s) {
+		Coord2d tc = lc.resolve(target);
+		if(tc == null)
+		    return(route.get(route.size() - 1));
+		if(Danger.around(ctx, s.gob, Collections.singletonList(tc)) >= 0)
+		    return(null);
+	    }
+	}
+    }
+
+    /* A leg walked with the danger watch on (Danger.Spotted is thrown when an animal comes close). */
+    private boolean leg(java.util.function.BooleanSupplier walk) {
+	Danger.Watch w = ctx.watch;
+	if(w == null)
+	    return(walk.getAsBoolean());
+	boolean was = w.leg;
+	w.leg = true;
+	try {
+	    return(walk.getAsBoolean());
+	} finally {
+	    w.leg = was;
+	}
+    }
+
+    /*
+     * Where a circle may rejoin the route from leg i: the waypoints of the walked legs from i on, up to a
+     * door or stairs step, then the destination when no such step comes first.
+     */
+    private List<Coord2d> ahead(List<NavGraph.Edge> route, int i, Loc target) {
+	List<Coord2d> ret = new ArrayList<>();
+	for(int j = i; j < route.size(); j++) {
+	    NavGraph.Edge e = route.get(j);
+	    if(e.portal)
+		return(ret);
+	    NavGraph.Node n = graph.node(e.b);
+	    Coord2d c = (n == null) ? null : lc.resolve(n.loc);
+	    if(c == null)
+		return(ret);
+	    ret.add(c);
+	}
+	Coord2d tc = lc.resolve(target);
+	if(tc != null)
+	    ret.add(tc);
+	return(ret);
+    }
+
+    /* Is the last point of ahead the destination (no door step or unloaded waypoint cut it short)? */
+    private boolean last(List<NavGraph.Edge> route, int i, List<Coord2d> ahead) {
+	return(ahead.size() == route.size() - i + 1);
     }
 
     private boolean walkto(Loc l, double tol) {
