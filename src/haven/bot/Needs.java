@@ -137,6 +137,14 @@ public class Needs {
     /* A walk shorter than this (to the clicked spot) ends too soon to drink on. */
     public static final double WALKTILES = 10;
 
+    /* The player's last left click on the map: the walk's end, as the server rarely sends one. */
+    private static volatile Coord2d walkto = null;
+
+    public static void mapclick(Coord2d mc, int button) {
+	if(button == 1)
+	    walkto = mc;
+    }
+
     /* How far the character still has to walk to where it was sent. -1 standing, 0 unknown. */
     static double walkleft(GameUI gui) {
 	Gob pl = (gui.map == null) ? null : gui.map.player();
@@ -145,6 +153,9 @@ public class Needs {
 	Moving m = pl.getattr(Moving.class);
 	if(m == null)
 	    return(-1);
+	Coord2d to = walkto;
+	if(to != null)
+	    return(pl.rc.dist(to));
 	if(m instanceof LinMove) {
 	    LinMove lm = (LinMove)m;
 	    if(Double.isNaN(lm.e) || (lm.e < 0))

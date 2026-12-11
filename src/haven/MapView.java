@@ -2066,6 +2066,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	protected void hit(Coord pc, Coord2d mc, ClickData inf) {
 	    if(haven.bot.ApproachTest.click(MapView.this, inf, clickb))	/* MarioClient: approach test */
 		return;
+	    haven.bot.Needs.mapclick(mc, clickb);	/* MarioClient: walk length for drinking */
 	    if((inf != null) && (inf.ci instanceof Gob.GobClick))
 		lastclick = new GobClickRec(((Gob.GobClick)inf.ci).gob, clickb, mc, inf.clickargs());
 	    Object[] args = {pc, mc.floor(posres), clickb, ui.modflags()};
