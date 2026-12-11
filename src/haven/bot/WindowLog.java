@@ -104,13 +104,82 @@ public class WindowLog {
 		if(x >= 0)
 		    q = x;
 	    }
-	    String vals = roster ? fieldvals(c) : "";
+	    String vals = roster ? fieldvals(c) : shop(c);
 	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)) + ((q >= 0) ? String.format(" (quality %.1f)", q) : "") + vals + slot(c));
 	}
 	sb.append(": parts ").append(parts);
 	if(!buttons.isEmpty())
 	    sb.append("; buttons ").append(buttons);
 	return(sb.toString());
+    }
+
+    /*
+     * A barter stand slot (Shopbox, code the server sends): each field with its value, resources by name,
+     * so the item asked in payment (shown only as a picture) is in the log.
+     */
+    private static String shop(Widget c) {
+	if(!c.getClass().getName().endsWith("Shopbox"))
+	    return("");
+	List<String> vals = new ArrayList<>();
+	for(Class<?> cl = c.getClass(); (cl != null) && (cl != Widget.class); cl = cl.getSuperclass()) {
+	    for(java.lang.reflect.Field f : cl.getDeclaredFields()) {
+		if(java.lang.reflect.Modifier.isStatic(f.getModifiers()))
+		    continue;
+		try {
+		    f.setAccessible(true);
+		    String v = fieldtext(f.get(c), 0);
+		    if(v != null)
+			vals.add(f.getName() + "=" + v);
+		} catch(Exception e) {
+		}
+	    }
+	}
+	String r = vals.toString();
+	return(" " + ((r.length() > 600) ? (r.substring(0, 600) + "...") : r));
+    }
+
+    /* A field's value for the log: numbers and texts as they are, resources by name, items by name and quality. */
+    private static String fieldtext(Object o, int depth) {
+	try {
+	    if(o == null)
+		return(null);
+	    if((o instanceof Number) || (o instanceof Boolean) || (o instanceof String))
+		return(o.toString());
+	    if(o instanceof Text)
+		return(((Text)o).text);
+	    if(o instanceof Resource)
+		return(((Resource)o).name);
+	    if(o instanceof Indir) {
+		Object x = ((Indir<?>)o).get();
+		return((x instanceof Resource) ? ((Resource)x).name : null);
+	    }
+	    if(o instanceof ResData)
+		return(fieldtext(((ResData)o).res, depth));
+	    if(o instanceof GItem)
+		return(fieldtext(((GItem)o).res, depth));
+	    if((o instanceof List) && (depth == 0)) {
+		List<String> l = new ArrayList<>();
+		for(Object x : (List<?>)o) {
+		    String t = (x instanceof ItemInfo.Name) ? ((ItemInfo.Name)x).str.text : fieldtext(x, depth + 1);
+		    if(t != null)
+			l.add(t);
+		}
+		return(l.isEmpty() ? null : l.toString());
+	    }
+	    if((o instanceof Object[]) && (depth == 0)) {
+		List<String> l = new ArrayList<>();
+		for(Object x : (Object[])o) {
+		    String t = fieldtext(x, depth + 1);
+		    if(t != null)
+			l.add(t);
+		}
+		return(l.isEmpty() ? null : l.toString());
+	    }
+	} catch(Loading l) {
+	    return("loading");
+	} catch(RuntimeException e) {
+	}
+	return(null);
     }
 
     /* A craft input or a construction slot: its place, name and resource ("" for other parts). */
