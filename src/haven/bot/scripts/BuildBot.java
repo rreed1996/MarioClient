@@ -245,6 +245,20 @@ public class BuildBot extends Bot {
 	    if(w == null)
 		return(Result.FAILED);
 	    press(ctx, w);
+	    /* Building stopped with materials still carried (a drink steps aside): again, while items go in. */
+	    for(int again = 0; again < 3; again++) {
+		int left = total(carried(ctx, plan.keySet()));
+		if((left == 0) || gone(ctx, g))
+		    break;
+		ctx.log("Build: building stopped with %d item(s) still carried; building again", left);
+		ctx.closewindow(w);
+		w = open(ctx, g);
+		if(w == null)
+		    break;
+		press(ctx, w);
+		if(total(carried(ctx, plan.keySet())) >= left)
+		    break;
+	    }
 	    Map<String, Integer> after = carried(ctx, plan.keySet());
 	    for(String k : before.keySet())
 		putin.merge(k, before.get(k) - after.getOrDefault(k, 0), Integer::sum);
@@ -252,6 +266,8 @@ public class BuildBot extends Bot {
 	    ctx.log("Build: put %d item(s) into the %s", total(before) - total(after), bname);
 	    if(gone(ctx, g))
 		return(finished(ctx, l, bname));
+	    if(w == null)
+		return(Result.FAILED);
 	    if(!out.isEmpty()) {
 		ctx.closewindow(w);
 		short_(ctx, bname, out);
