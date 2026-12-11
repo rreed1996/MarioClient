@@ -4,5 +4,5 @@
  */
 window.MARKET = {
     url: "https://rraxwodpmovvokrrszvy.supabase.co",
-    key: "sb_publishable_…your publishable key…"
+    key: "sb_publishable_Rhxl4FjZnTz1ZdfTve9Rgw_Bz2nQ2JI"
 };
