@@ -145,6 +145,14 @@ public class MarketBot extends Bot {
 	    ctx.log("Market: the stand at %s couldn't be reached", loc);
 	    return(0);
 	}
+	/* Everything the stand sends first: every item's name, quality and price. */
+	final Window fw = w;
+	boolean all;
+	try(Timing.Span t = Timing.begin("reading stands")) {
+	    all = ctx.waitfor(() -> {synchronized(ctx.ui) {return(Market.ready(fw));}}, 10000);
+	}
+	if(!all)
+	    ctx.log("Market: the stand at %s didn't send everything within 10 s; read with what came", loc);
 	List<Map<String, Object>> slots = null;
 	for(int i = 0; (i < 20) && (slots == null); i++) {
 	    try {

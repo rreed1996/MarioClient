@@ -152,6 +152,48 @@ public class Market {
 	return(name);
     }
 
+    /*
+     * Has the stand sent everything: each filled slot's item with its name as the slot shows it, and each
+     * price with its name built? Read only then, so no offer is saved half known.
+     */
+    public static boolean ready(Window w) {
+	String sb = GameFacts.s("widget.shopbox");
+	List<Widget> boxes = new ArrayList<>();
+	for(Widget c = w.child; c != null; c = c.next)
+	    collect(c, sb, boxes);
+	if(boxes.isEmpty())
+	    return(false);
+	try {
+	    for(Widget b : boxes) {
+		String res = resof(field(b, "res"));
+		if(res != null) {
+		    Object ci = field(b, "cinfo");
+		    boolean named = false;
+		    if(ci instanceof List) {
+			for(Object x : (List<?>)ci)
+			    named |= (x instanceof ItemInfo.Name);
+		    }
+		    if(!named)
+			return(false);
+		    itemname(res);
+		}
+		Object price = field(b, "price");
+		if(price instanceof ItemSpec) {
+		    boolean pn = false;
+		    for(ItemInfo inf : ((ItemSpec)price).info())
+			pn |= (inf instanceof ItemInfo.Name);
+		    if(!pn)
+			return(false);
+		}
+	    }
+	} catch(Loading l) {
+	    return(false);
+	} catch(RuntimeException e) {
+	    return(false);
+	}
+	return(true);
+    }
+
     /* A barter stand window's slots as records; throws Loading while something loads. */
     public static List<Map<String, Object>> slots(Window w, Session sess) {
 	List<Map<String, Object>> ret = new ArrayList<>();
