@@ -112,6 +112,9 @@ public class Needs {
 	/* Not while something is on the cursor, a ghost is up or a menu is open: those are the player's. */
 	if(!gui.hand.isEmpty() || ((gui.map != null) && gui.map.placingready()) || !gui.ui.root.children(FlowerMenu.class).isEmpty())
 	    return;
+	/* Not while walking, nor within a second of a click or key: the player is busy with the mouse. */
+	if((Utils.rtime() - gui.ui.lastevent < 1.0) || walking(gui))
+	    return;
 	handwait = now + 5000;
 	mgr.quick("Drinking", ctx -> {
 		hand.set(true);
@@ -128,10 +131,35 @@ public class Needs {
 	    });
     }
 
+    private static boolean walking(GameUI gui) {
+	Gob pl = (gui.map == null) ? null : gui.map.player();
+	return((pl != null) && (pl.getattr(Moving.class) != null));
+    }
+
+    /*
+     * While a drink's own menu is on its way and picked, it is not drawn and takes no clicks
+     * (FlowerMenu hook), so a click meant for the map can't land on Empty.
+     */
+    private static volatile long guarduntil = 0;
+
+    public static boolean menuguard() {
+	return(System.currentTimeMillis() < guarduntil);
+    }
+
+    /* Opens the item's menu and picks opt, guarded. */
+    static boolean pick(BotContext ctx, GItem it, String opt) {
+	guarduntil = System.currentTimeMillis() + 3000;
+	try {
+	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
+	    return(ctx.choose(opt, 2500));
+	} finally {
+	    guarduntil = 0;
+	}
+    }
+
     /* Sip from it: the drink going on ends with one mouthful. False when Sip wasn't offered. */
     static boolean sip(BotContext ctx, GItem it) {
-	synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
-	return(ctx.choose(GameFacts.s("menu.sip"), 2500));
+	return(pick(ctx, it, GameFacts.s("menu.sip")));
     }
 
     /* Ends the current action with a short step to a clear spot beside the character. */
@@ -502,8 +530,12 @@ public class Needs {
 	    String l = liquid(it);
 	    double sb = ctx.stamina(), eb = ctx.energy();
 	    ctx.log("%s: drinking %s", levels(ctx), (l == null) ? "?" : l.toLowerCase());
-	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
-	    if(!ctx.choose(GameFacts.s("menu.drink"), 2500)) {
+	    /* Played by hand: the player walking off ends it, retried later by handtick. */
+	    if(hand.get() && ctx.moving())
+		break;
+	    if(!pick(ctx, it, GameFacts.s("menu.drink"))) {
+		if(hand.get())
+		    break;
 		spent.add(it);
 		continue;
 	    }
@@ -522,15 +554,20 @@ public class Needs {
 		    ls = Math.max(ls, s);
 		    le = Math.max(le, e);
 		    still = System.currentTimeMillis();
-		} else if(System.currentTimeMillis() - still > 3000) {
+		} else if(System.currentTimeMillis() - still > 2000) {
 		    break;
 		}
 	    }
 	    /* Milk can be drunk on and on: always end the drinking here. While working on, by a Sip,
 	     * which takes the drink's place and ends by itself; else a click where the character stands. */
+	    /*
+	     * Still short and milk left: the drink ended with the action it was drunk during (an
+	     * hourglass shorter than the drink). Nothing to end then, it is started again at once.
+	     */
+	    boolean cutshort = !done.getAsBoolean() && (liquid(it) != null) && (round < 11);
 	    /* Played by hand and walking: the player's own click ended the drink already. */
 	    boolean walkedoff = hand.get() && ctx.moving();
-	    if(!walkedoff && ((inplace.get()[0] == 0) || !sip(ctx, it)))
+	    if(!walkedoff && !cutshort && ((inplace.get()[0] == 0) || !sip(ctx, it)))
 		ctx.stopaction();
 	    ctx.sleep(400);
 	    /* Milk drunk, for an order's cost: what the vessel held before less what it holds now. */
@@ -542,6 +579,8 @@ public class Needs {
 	    }
 	    if((ctx.stamina() <= sb + 0.005) && (ctx.energy() <= eb + 0.005))
 		spent.add(it);	/* Gave nothing: don't keep trying it. */
+	    else if(cutshort)
+		ctx.note("The drink was cut short; drinking again");
 	    else if(liquid(it) == null)
 		ctx.log("That one is empty; moving on to the next");
 	}
