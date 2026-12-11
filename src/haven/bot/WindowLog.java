@@ -178,6 +178,22 @@ public class WindowLog {
 	    }
 	    if(o instanceof ResData)
 		return(fieldtext(((ResData)o).res, depth));
+	    if(o instanceof ItemSpec) {
+		/* An item asked in payment: its resource and the texts of its info (name, mint). */
+		ItemSpec sp = (ItemSpec)o;
+		List<String> tx = new ArrayList<>();
+		for(ItemInfo inf : sp.info()) {
+		    if(inf instanceof ItemInfo.Name)
+			tx.add(((ItemInfo.Name)inf).str.text);
+		    else if(inf instanceof ItemInfo.AdHoc)
+			tx.add(((ItemInfo.AdHoc)inf).str.text);
+		}
+		for(Object x : sp.info) {
+		    if(x instanceof String)
+			tx.add((String)x);
+		}
+		return(fieldtext(sp.res, depth) + (tx.isEmpty() ? "" : (" " + tx)));
+	    }
 	    if(o instanceof GItem)
 		return(fieldtext(((GItem)o).res, depth));
 	    if((o instanceof List) && (depth == 0)) {
