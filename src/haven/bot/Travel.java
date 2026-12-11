@@ -70,8 +70,12 @@ public class Travel {
     static void confirm(BotContext ctx, String key) {
 	String cap = GameFacts.s("win.travel");
 	Window[] w = {null};
+	/* The trip's hourglass first: the other side and its cost come only once it is gone. */
+	ctx.workstarted(3000);
+	ctx.waitquiet(1000, 30000);
 	if(!ctx.waitfor(() -> (w[0] = ctx.window(cap)) != null, 30000))
 	    throw(new IllegalStateException("The \"" + cap + "\" window with the trip's cost didn't come up"));
+	ctx.waitquiet(800, 15000);
 	double c = -1;
 	for(String t : ctx.texts(w[0])) {
 	    Matcher m = COST.matcher(t);
