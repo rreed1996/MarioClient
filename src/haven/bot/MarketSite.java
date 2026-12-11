@@ -82,9 +82,23 @@ public class MarketSite {
 		return(fail("the website database said " + r.statusCode() + ": " + r.body()));
 	    last = "sent " + rows.size() + " stand(s) at " + new java.text.SimpleDateFormat("HH:mm").format(new Date());
 	    return(null);
+	} catch(InterruptedException e) {
+	    /* The job was stopped mid-send: not a failure; the next read or Save and send all sends it. */
+	    Thread.currentThread().interrupt();
+	    return(null);
 	} catch(Exception e) {
-	    return(fail("couldn't reach the website database: " + e.getMessage()));
+	    return(fail("couldn't send to the website database: " + why(e)));
 	}
+    }
+
+    /* An error with its kind and cause, as some carry no message of their own. */
+    static String why(Throwable e) {
+	StringBuilder b = new StringBuilder(e.getClass().getSimpleName());
+	if(e.getMessage() != null)
+	    b.append(": ").append(e.getMessage());
+	if((e.getCause() != null) && (e.getCause() != e))
+	    b.append(" (").append(why(e.getCause())).append(")");
+	return(b.toString());
     }
 
     public static String put(String key, Map<String, Object> rec) {
@@ -100,8 +114,11 @@ public class MarketSite {
 	    if(r.statusCode() / 100 != 2)
 		return(fail("the website database said " + r.statusCode() + ": " + r.body()));
 	    return(null);
+	} catch(InterruptedException e) {
+	    Thread.currentThread().interrupt();
+	    return(null);
 	} catch(Exception e) {
-	    return(fail("couldn't reach the website database: " + e.getMessage()));
+	    return(fail("couldn't reach the website database: " + why(e)));
 	}
     }
 
