@@ -5,7 +5,7 @@ import java.util.*;
 
 /*
  * Gates on a route leg: a closed gate between two waypoints is opened with the key the character
- * carries, walked through and closed behind. Only gates standing across the leg are touched.
+ * carries, walked through and closed behind. Only a gate standing across the leg, with no way past it, is touched.
  */
 public class Gates {
     /* How far a gate may stand from the straight leg and still be across it. */
@@ -44,6 +44,9 @@ public class Gates {
     public static String through(BotContext ctx, Coord2d a, Coord2d b) {
 	Gob g = across(ctx, a, b);
 	if(g == null)
+	    return(null);
+	/* Only when there is no way past without it: a leg along the wall near a gate leaves it shut. */
+	if(!Double.isInfinite(ctx.pf.length(a, b, MCache.tilesz.x)))
 	    return(null);
 	try(Timing.Span t = Timing.begin("gates")) {
 	    Coord2d dir = b.sub(a);
