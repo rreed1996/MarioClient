@@ -121,7 +121,6 @@ public class GameFacts {
 	obj("danger.boar", "gfx/kritter/boar/boar", "A dangerous animal: boar");
 	obj("danger.bear", "gfx/kritter/bear/bear", "A dangerous animal: bear");
 	obj("danger.adder", "gfx/kritter/adder/adder", "A dangerous animal: adder");
-	obj("danger.wildgoat", "gfx/kritter/wildgoat/wildgoat", "A dangerous animal: wildgoat");
 	obj("danger.badger", "gfx/kritter/badger/badger", "A dangerous animal: badger");
 	obj("danger.lynx", "gfx/kritter/lynx/lynx", "A dangerous animal: lynx");
 	obj("danger.mammoth", "gfx/kritter/mammoth/mammoth", "A dangerous animal: mammoth");
@@ -135,7 +134,6 @@ public class GameFacts {
 	obj("danger.goat", "gfx/kritter/goat/goat", "A dangerous animal: goat");
 	obj("danger.troll", "gfx/kritter/troll/troll", "A dangerous animal: troll");
 	obj("danger.rat", "gfx/kritter/rat/rat", "A dangerous animal: rat");
-	obj("danger.eagle", "gfx/kritter/eagle/eagle", "A dangerous animal: eagle");
 	obj("danger.cavelouse", "gfx/kritter/cavelouse/cavelouse", "A dangerous animal: cavelouse");
 	obj("danger.boreworm", "gfx/kritter/boreworm/boreworm", "A dangerous animal: boreworm");
 	f("dir.invitems", Kind.FOLDER, "gfx/invobjs/", null, null, "Inventory items");
