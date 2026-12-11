@@ -65,8 +65,12 @@ public class MarketSite {
 
     /* Sends stands (upsert). Returns null when done or not set up, else why it failed. */
     public static String put(Map<String, Map<String, Object>> recs) {
-	if(!on() || recs.isEmpty())
+	if(!on())
 	    return(null);
+	if(recs.isEmpty()) {
+	    last = "set up; no offers recorded yet (run Read a market)";
+	    return(null);
+	}
 	List<Object> rows = new ArrayList<>();
 	for(Map.Entry<String, Map<String, Object>> e : recs.entrySet())
 	    rows.add(row(e.getKey(), e.getValue()));
