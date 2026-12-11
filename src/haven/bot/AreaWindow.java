@@ -51,6 +51,8 @@ public class AreaWindow extends Window {
 	"Herbalist tables: where filled pots sprout, 4 pots to a table",
 	"Log recovery: ground where felled trees land outside the Tree farm; logs and blocks of its wood (or any) are collected here too",
 	"Clearing: an area the clearing job empties of boulders, bushes, trees, stumps and logs, without replanting; set the side trees are felled from. The job deletes the area when it stops",
+	"", "",
+	"Tool storage: containers of tools. A bot needing a tool that isn't on the character takes the best one here and puts it back after the job",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */

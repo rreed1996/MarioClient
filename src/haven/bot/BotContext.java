@@ -1442,6 +1442,27 @@ public class BotContext {
 	return(n);
     }
 
+    /* The first free rectangle of size sz in an inventory (its top-left square), or null. */
+    public Coord fitslot(Inventory inv, Coord sz) {
+	boolean[][] used = occupancy(inv);
+	for(int y = 0; y + sz.y <= inv.isz.y; y++) {
+	    for(int x = 0; x + sz.x <= inv.isz.x; x++) {
+		boolean free = true;
+		for(int i = x; free && (i < x + sz.x); i++) {
+		    for(int j = y; j < y + sz.y; j++) {
+			if(used[i][j]) {
+			    free = false;
+			    break;
+			}
+		    }
+		}
+		if(free)
+		    return(Coord.of(x, y));
+	    }
+	}
+	return(null);
+    }
+
     /* First free slot in an inventory, or null. */
     public Coord freeslot(Inventory inv) {
 	boolean[][] used = occupancy(inv);

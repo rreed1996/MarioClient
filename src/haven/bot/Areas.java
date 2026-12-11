@@ -13,7 +13,7 @@ import java.util.*;
  */
 public class Areas {
     /* Every role an area can have, in the order the Areas window offers them. */
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "tools"};
     public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
 
     /* A role's name as shown to players. */
@@ -80,6 +80,8 @@ public class Areas {
 	    return("Milking barrel");
 	if(s.equals("butcher"))
 	    return("Butcher area");
+	if(s.equals("tools"))
+	    return("Tool storage");
 	if(s.equals("lowtraffic"))
 	    return("Low traffic");
 	if(s.equals("selftest"))
@@ -272,7 +274,7 @@ public class Areas {
     /* Walks keep out of these areas unless they start or end in one (Pathfinder). */
     public static final String LOWTRAFFIC = "lowtraffic";
     /* Herd bot roles, and the Milk source role (its detail: the milk kind, none = any kind). */
-    public static final String SHEEPPEN = "sheeppen", GOATPEN = "goatpen", CATTLEPEN = "cattlepen", PIGPEN = "pigpen", HORSEPEN = "horsepen", MILKBARREL = "milkbarrel", BUTCHER = "butcher", MILK = "milk";
+    public static final String SHEEPPEN = "sheeppen", GOATPEN = "goatpen", CATTLEPEN = "cattlepen", PIGPEN = "pigpen", HORSEPEN = "horsepen", MILKBARREL = "milkbarrel", BUTCHER = "butcher", MILK = "milk", TOOLS = "tools";
     /* Where bots refill their drinking vessels, and where the order milk check reads. */
     public static final String DRINKHUB = "drinkhub";
     public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";

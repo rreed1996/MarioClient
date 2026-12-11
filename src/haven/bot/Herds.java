@@ -30,13 +30,18 @@ public class Herds {
     public static class Setting {
 	public final String key, label, def, tip;
 	public final boolean yesno;
+	/* Free text (a tool's name), not a number. */
+	public final boolean text;
 	/* The stat it belongs to (milk, wool, truf, stam, end, meta), or null for every kind. */
 	public final String stat;
 	Setting(String key, String label, String def, boolean yesno, String tip) {
 	    this(key, label, def, yesno, tip, null);
 	}
 	Setting(String key, String label, String def, boolean yesno, String tip, String stat) {
-	    this.key = key; this.label = label; this.def = def; this.yesno = yesno; this.tip = tip; this.stat = stat;
+	    this(key, label, def, yesno, false, tip, stat);
+	}
+	Setting(String key, String label, String def, boolean yesno, boolean text, String tip, String stat) {
+	    this.key = key; this.label = label; this.def = def; this.yesno = yesno; this.text = text; this.tip = tip; this.stat = stat;
 	}
 	public boolean applies(String kind) {return(uses(kind, stat));}
     }
@@ -74,7 +79,15 @@ public class Herds {
 	new Setting("nocull", "Rank only, never cull", "no", true, "Scores are shown, nothing is marked to cull"),
 	new Setting("skipmilk", "Skip milking", "no", true, "The herd bot leaves milking out", "milk"),
 	new Setting("skipshear", "Skip shearing", "no", true, "The herd bot leaves shearing out (animals to cull are still shorn first)", "wool"),
-	new Setting("atbutcher", "Butcher at the Butcher area", "no", true, "Carry each carcass to the nearest Butcher area; else butcher it where it fell"));
+	new Setting("atbutcher", "Butcher at the Butcher area", "no", true, "Carry each carcass to the nearest Butcher area; else butcher it where it fell"),
+	tool("tslaughter", "Slaughter tool", "Put on to slaughter", null),
+	tool("tbutcher", "Butcher tool", "Put on to skin, clean, butcher and collect bones", null),
+	tool("tshear", "Shearing tool", "Put on to shear", "wool"));
+
+    private static Setting tool(String key, String label, String tip, String stat) {
+	return(new Setting(key, label, "", false, true,
+			   tip + ": part of the tool's name (e.g. stone axe). Empty: the hands are left as they are", stat));
+    }
 
     private static Map<String, String> vals = null;
 

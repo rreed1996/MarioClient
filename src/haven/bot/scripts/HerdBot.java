@@ -53,7 +53,11 @@ public class HerdBot extends Bot {
 	    if(all || job.equals("cull"))
 		Animals.cull(ctx, h);
 	} finally {
-	    Animals.endrun(ctx, h);
+	    try {
+		Animals.endrun(ctx, h);
+	    } finally {
+		Tools.finish(ctx, h.tools);
+	    }
 	}
 	/* The living herd's averages, for the Herds report. */
 	String herd = Animals.record(ctx, h);
