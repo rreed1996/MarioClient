@@ -167,6 +167,21 @@ public class Reach {
     }
 
     /* Distance from the character to where the straight way first meets g's footprint. */
+    /*
+     * Is the window just opened g's: the character within OPENREACH of its edge. A building sign's
+     * edge isn't known (it covers the whole building), so for one: no other sign nearer the character.
+     */
+    static boolean own(BotContext ctx, Gob g) {
+	if(edgedist(ctx, g) <= OPENREACH)
+	    return(true);
+	String sign = GameFacts.s("obj.consobj");
+	Gob pl = ctx.player();
+	if((pl == null) || !sign.equals(BotContext.resname(g)))
+	    return(false);
+	double d = pl.rc.dist(g.rc);
+	return(ctx.gobs(o -> (o.id != g.id) && sign.equals(BotContext.resname(o)) && (pl.rc.dist(o.rc) < d)).isEmpty());
+    }
+
     public static double edgedist(BotContext ctx, Gob g) {
 	Gob pl = ctx.player();
 	if(pl == null)
@@ -549,7 +564,7 @@ public class Reach {
 		    return(false);
 		}, 1500);
 	    Window wnd = got[0];
-	    if((wnd != null) && (edgedist(ctx, g) > OPENREACH)) {
+	    if((wnd != null) && !own(ctx, g)) {
 		ctx.log("A \"%s\" window opened %.0f units from the object at %s; not its own", cap, edgedist(ctx, g), g.rc);
 		ctx.closewindow(wnd);
 		ctx.sleep(300);
