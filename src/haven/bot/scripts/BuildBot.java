@@ -416,7 +416,8 @@ public class BuildBot extends Bot {
 	for(Map.Entry<String, Integer> e : plan.entrySet()) {
 	    String it = e.getKey();
 	    Predicate<WItem> want = w -> match(it, BotContext.itemname(w));
-	    Predicate<String> wantname = nm -> match(it, nm);
+	    /* A pile's window shows the material (Board), not the kind: under Any, that matches too. */
+	    Predicate<String> wantname = nm -> match(it, nm) || (Areas.isgroup(it) && it.equals(BuildGroups.any(nm)));
 	    IntSupplier need = () -> e.getValue() - Inv.units(ctx, want);
 	    if(need.getAsInt() <= 0)
 		continue;
