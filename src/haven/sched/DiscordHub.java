@@ -431,6 +431,53 @@ public class DiscordHub {
 	}
     }
 
+    /* !market ITEM: matching offers, in stock first, then by price amount. */
+    static String marketlist(String q) {
+	Map<String, Map<String, Object>> all = haven.bot.Market.all();
+	if(q.equalsIgnoreCase("unreachable")) {
+	    List<String> l = new ArrayList<>();
+	    for(Map<String, Object> st : all.values()) {
+		if(Boolean.TRUE.equals(st.get("unreachable")))
+		    l.add(Json.str(st.get("market")) + " - stand at " + Json.str(st.get("loc")));
+	    }
+	    return(l.isEmpty() ? "Every stand could be reached on the last runs." : ("🏪 **Stands not reachable**\n" + String.join("\n", l)));
+	}
+	if(q.isEmpty())
+	    return("Usage: !market ITEM (part of the name), or !market unreachable");
+	String lq = q.toLowerCase();
+	List<Object[]> hits = new ArrayList<>();
+	for(Map<String, Object> st : all.values()) {
+	    Object sl = st.get("slots");
+	    if(!(sl instanceof List))
+		continue;
+	    for(Object o : (List<?>)sl) {
+		Map<String, Object> s = Json.obj(o);
+		String name = Json.str(s.get("name"));
+		if(name == null)
+		    continue;
+		String hay = (name + " " + s.get("lines") + " " + s.get("res")).toLowerCase();
+		if(!hay.contains(lq))
+		    continue;
+		boolean out = Boolean.TRUE.equals(s.get("soldout"));
+		String line = Json.str(st.get("market")) + ": " + haven.bot.Market.offer(s) + (Boolean.TRUE.equals(st.get("unreachable")) ? " (Not able to reach for updated information)" : "");
+		hits.add(new Object[] {out ? 1 : 0, haven.bot.Market.num(s.get("pnum")), line});
+	    }
+	}
+	if(hits.isEmpty())
+	    return("No offer for \"" + q + "\" at the markets read so far.");
+	hits.sort(Comparator.comparingInt((Object[] h) -> (Integer)h[0]).thenComparingInt(h -> (Integer)h[1]));
+	StringBuilder b = new StringBuilder("🏪 **Market: " + q + "**");
+	int n = 0;
+	for(Object[] h : hits) {
+	    if(++n > 15) {
+		b.append("\n... and ").append(hits.size() - 15).append(" more");
+		break;
+	    }
+	    b.append("\n").append(h[2]);
+	}
+	return(b.toString());
+    }
+
     /* Notifications */
 
     public void runstarted(SchedData.Schedule s) {
@@ -921,6 +968,7 @@ public class DiscordHub {
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
 	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},
+	{"market", "!market ITEM", "Offers at the markets read by the market bot for items whose name holds ITEM, in stock first, cheapest first. `!market unreachable` lists the stands it couldn't get to."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
 	{"pause", "!pause N", "Turns schedule N off."},
@@ -983,6 +1031,8 @@ public class DiscordHub {
 				 new SimpleDateFormat("EEE d MMM HH:mm").format(new Date(t)),
 				 min.equals("0") ? "" : (". Orders need " + min + " l (Scheduler, Orders tab)")));
 	}
+	case "market":
+	    return(marketlist(rest.trim()));
 	case "orders":
 	    return(orderlist());
 	case "order": {
