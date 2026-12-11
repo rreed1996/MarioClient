@@ -1635,7 +1635,11 @@ public class BotContext {
 
     /* Fill (0..1) of the HUD meter whose resource name contains key, or -1. */
     public double meter(String key) {
-	synchronized(ui) {
+	return(meter(gui, key));
+    }
+
+    public static double meter(GameUI gui, String key) {
+	synchronized(gui.ui) {
 	    for(IMeter m : gui.children(IMeter.class)) {
 		try {
 		    if(m.bg.get().name.contains(key))

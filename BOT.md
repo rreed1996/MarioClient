@@ -459,6 +459,11 @@ Refilling happens only at areas with the **Drinking hub** role, never at a Milk 
 - Low stamina: it drinks until stamina is back to its level, even if energy is not full.
 - Low energy: it drinks milk until energy is back to its level.
 
+Playing by hand, with no bot running, the character drinks the same way at the same levels ("Drink while I play" under Custom settings > Bots, on by default):
+- It drinks where it stands, also while an hourglass is going, and ends with a Sip so the work goes on.
+- It waits while an item is on the cursor, a pile ghost is up or a menu is open.
+- It never walks to a Drinking hub. With no milk carried, an alert says so (water is still drunk for stamina if allowed).
+
 ## Dangerous animals
 
 Jobs in a route network flagged **Dangerous animals here** (Waypoints window) watch for the animals on the Dangerous animals list and for strangers.

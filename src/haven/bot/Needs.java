@@ -5,8 +5,8 @@ import java.util.*;
 import java.util.function.*;
 
 /*
- * Drinking while a bot runs. Called from BotContext.check(); skipped while
- * an item is held or a ghost is up. Milk first, water only for stamina.
+ * Drinking while a bot runs (from BotContext.check()) and while the character is played by hand
+ * (handtick). Skipped while an item is held or a ghost is up. Milk first, water only for stamina.
  */
 public class Needs {
     public static boolean drinkon = Utils.getprefb("mc-drink-on", true);
@@ -24,6 +24,9 @@ public class Needs {
     public static void setdrinkto(int pct) {drinkto = Utils.clip(pct, 10, 100); Utils.setprefi("mc-drink-to", drinkto);}
     public static void setenergyat(int pct) {energyat = Utils.clip(pct, 5, 95); Utils.setprefi("mc-energy-at", energyat);}
     public static void setenergyto(int pct) {energyto = Utils.clip(pct, 10, 100); Utils.setprefi("mc-energy-to", energyto);}
+    /* Drinking with no job running, at the same levels. */
+    public static boolean handon = Utils.getprefb("mc-drink-hand", true);
+    public static void sethandon(boolean on) {handon = on; Utils.setprefb("mc-drink-hand", on);}
 
     /* Per bot context: busy (re-entry from checks inside drinking), and timing. */
     private static final Map<BotContext, long[]> state = Collections.synchronizedMap(new WeakHashMap<>());
@@ -81,6 +84,48 @@ public class Needs {
 	} finally {
 	    busy.set(false);
 	}
+    }
+
+    /* Set on the thread of a hand-play drink: no refill trip, and the drink is left alone once the character walks. */
+    private static final ThreadLocal<Boolean> hand = ThreadLocal.withInitial(() -> false);
+    private static double handt = 0;
+    private static volatile long handwait = 0;
+
+    /*
+     * From BotManager.tick on the UI thread. With no job or quick action running, a low meter starts
+     * a drink in place on a quick thread, also while an hourglass runs. Looks once a second.
+     */
+    public static void handtick(BotManager mgr, double dt) {
+	handt += dt;
+	if(handt < 1)
+	    return;
+	handt = 0;
+	long now = System.currentTimeMillis();
+	if(!drinkon || !handon || (now < handwait) || !mgr.idle())
+	    return;
+	GameUI gui = mgr.gui;
+	double stam = BotContext.meter(gui, "stam"), en = BotContext.meter(gui, "nrj");
+	boolean stamlow = (stam >= 0) && (stam * 100 < drinkat);
+	boolean enlow = (en >= 0) && (en * 100 < energyat);
+	if(!stamlow && !enlow)
+	    return;
+	/* Not while something is on the cursor, a ghost is up or a menu is open: those are the player's. */
+	if(!gui.hand.isEmpty() || ((gui.map != null) && gui.map.placingready()) || !gui.ui.root.children(FlowerMenu.class).isEmpty())
+	    return;
+	handwait = now + 5000;
+	mgr.quick("Drinking", ctx -> {
+		hand.set(true);
+		busy.set(true);
+		inplace.get()[0]++;
+		try {
+		    if(!drink(ctx, stamlow, enlow))
+			handwait = System.currentTimeMillis() + 60000;
+		} finally {
+		    inplace.get()[0]--;
+		    busy.set(false);
+		    hand.set(false);
+		}
+	    });
     }
 
     /* Sip from it: the drink going on ends with one mouthful. False when Sip wasn't offered. */
@@ -414,8 +459,11 @@ public class Needs {
 	boolean anymilk = false;
 	for(GItem it : drinks(ctx))
 	    anymilk |= ismilk(liquid(it));
-	boolean refilled = false;
-	if(!anymilk) {
+	/* Played by hand: never a trip to a hub, an alert instead. */
+	boolean refilled = hand.get();
+	if(!anymilk && refilled)
+	    Notify.alert("drinkhand", "%s and no milk on the character: refill at a Drinking hub", start);
+	if(!anymilk && !refilled) {
 	    refill(ctx);
 	    refilled = true;
 	}
@@ -480,7 +528,9 @@ public class Needs {
 	    }
 	    /* Milk can be drunk on and on: always end the drinking here. While working on, by a Sip,
 	     * which takes the drink's place and ends by itself; else a click where the character stands. */
-	    if((inplace.get()[0] == 0) || !sip(ctx, it))
+	    /* Played by hand and walking: the player's own click ended the drink already. */
+	    boolean walkedoff = hand.get() && ctx.moving();
+	    if(!walkedoff && ((inplace.get()[0] == 0) || !sip(ctx, it)))
 		ctx.stopaction();
 	    ctx.sleep(400);
 	    /* Milk drunk, for an order's cost: what the vessel held before less what it holds now. */

@@ -317,6 +317,12 @@ public class BotManager {
      * job runs, so two things never use the cursor at once.
      */
     private Thread quickthread = null;
+
+    /* No job and no quick action running. */
+    public synchronized boolean idle() {
+	return(!running() && ((quickthread == null) || !quickthread.isAlive()));
+    }
+
     public synchronized boolean quick(String what, java.util.function.Consumer<BotContext> act) {
 	if(running()) {
 	    gui.ui.msg(what + ": a bot is running; stop it first.");
@@ -475,6 +481,7 @@ public class BotManager {
 	    LookWatch.tick(this, dt);
 	    TreeWatch.tick(this, dt);
 	    GroupWatch.tick(this, dt);
+	    Needs.handtick(this, dt);
 	    areatick(dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */
