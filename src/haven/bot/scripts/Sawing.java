@@ -88,6 +88,13 @@ public class Sawing {
      * sawing (owner). Ends when the log is gone or nothing has happened for 5 s. Returns the boards made.
      */
     private static int sawing(BotContext ctx, long id) {
+	/* Drinking doesn't stop this work: no step aside first. */
+	try(Needs.Held h = Needs.inplace()) {
+	    return(sawing0(ctx, id));
+	}
+    }
+
+    private static int sawing0(BotContext ctx, long id) {
 	long last = System.currentTimeMillis();
 	int n = 0;
 	/* Dropped once each: the drop takes a moment to show. */

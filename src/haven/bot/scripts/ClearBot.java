@@ -292,6 +292,13 @@ public class ClearBot extends Bot {
      * falls to the ground, and the caller stores it before chipping on. Ends 1.5 s after the work stops.
      */
     private void chipping(BotContext ctx, long id, Map<String, Integer> before) {
+	/* Drinking doesn't stop this work: no step aside first. */
+	try(Needs.Held h = Needs.inplace()) {
+	    chipping0(ctx, id, before);
+	}
+    }
+
+    private void chipping0(BotContext ctx, long id, Map<String, Integer> before) {
 	long quiet = System.currentTimeMillis();
 	while(true) {
 	    ctx.check();

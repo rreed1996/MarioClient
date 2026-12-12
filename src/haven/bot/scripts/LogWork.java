@@ -314,6 +314,13 @@ public class LogWork {
      * when the log is gone or nothing has come for a while. Returns how many arrived.
      */
     public static int made(BotContext ctx, Gob log, Set<WItem> before, int trip, Predicate<String> is) {
+	/* Drinking doesn't stop this work: no step aside first. */
+	try(Needs.Held h = Needs.inplace()) {
+	    return(made0(ctx, log, before, trip, is));
+	}
+    }
+
+    private static int made0(BotContext ctx, Gob log, Set<WItem> before, int trip, Predicate<String> is) {
 	long start = System.currentTimeMillis(), last = start;
 	int n = 0;
 	while(System.currentTimeMillis() - start < 15 * 60000L) {

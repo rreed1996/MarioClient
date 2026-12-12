@@ -127,7 +127,7 @@ public class Felling {
 
     /*
      * Waits until the character has stayed idle for 1.5 s or object id is gone. The walk up and the
-     * action's hourglass can leave a short gap. Drinking is left to Needs, which steps aside on its own.
+     * action's hourglass can leave a short gap. Drinking is left to Needs, in place.
      */
     public static void idle(BotContext ctx, long id) {
 	idle(ctx, id, null);
@@ -135,6 +135,13 @@ public class Felling {
 
     /* The same, running tick (if given) every round, e.g. to drop what comes in. */
     public static void idle(BotContext ctx, long id, Runnable tick) {
+	/* Drinking doesn't stop this work: no step aside first. */
+	try(Needs.Held h = Needs.inplace()) {
+	    idle0(ctx, id, tick);
+	}
+    }
+
+    private static void idle0(BotContext ctx, long id, Runnable tick) {
 	long end = System.currentTimeMillis() + 5 * 60000, quiet = 0;
 	while((System.currentTimeMillis() < end) && (ctx.ui.sess.glob.oc.getgob(id) != null)) {
 	    /* Drinking at its stamina level during long work, not only between steps (Needs). */
