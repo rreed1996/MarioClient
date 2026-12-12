@@ -143,6 +143,29 @@ public class Paving {
 	return(new ArrayList<>(ret));
     }
 
+    /* The menu entry that opens the list of stones to forget. */
+    public static final String REMOVE = "- remove a stone added by mistake";
+
+    /* Stones learned (added from the inventory or stockpiled), not the seeded ones: those can be forgotten. */
+    public static List<String> learnedstones() {
+	String pile = GameFacts.s("obj.stonepile");
+	Set<String> seeded = new HashSet<>();
+	for(String s : GameFacts.list("pilegroup." + Inv.shortname(pile)))
+	    seeded.add(s.trim().toLowerCase());
+	Set<String> ret = new TreeSet<>();
+	for(String it : FullLooks.itemsin(pile)) {
+	    String sh = Inv.shortname(it).toLowerCase();
+	    if(!seeded.contains(sh))
+		ret.add(sh);
+	}
+	return(new ArrayList<>(ret));
+    }
+
+    /* Forgets a learned stone; a bot storing it into a stone pile teaches it again. */
+    public static void forgetstone(String sh) {
+	FullLooks.forgetpile(sh);
+    }
+
     /* A menu pick: the stone's name, teaching it as a stone first when it was an inventory offer. */
     public static String picked(GameUI gui, String pick) {
 	if(!pick.startsWith(ADD) || !pick.endsWith(ADDEND))

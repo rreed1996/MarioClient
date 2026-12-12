@@ -843,6 +843,10 @@ public class AreaWindow extends Window {
 			names.add(n);
 			tips.add("A stone in your inventory the bots don't know yet: adds it to the stone lists and picks it");
 		    }
+		    if(!Paving.learnedstones().isEmpty()) {
+			names.add(Paving.REMOVE);
+			tips.add("Take a stone that was added by mistake out of the stone lists");
+		    }
 		    if(names.isEmpty() && !dig) {
 			mgr.log("No stone known yet: carry one in your inventory and pick it here");
 			return;
@@ -852,6 +856,16 @@ public class AreaWindow extends Window {
 			tips.add(0, "Dig any stone here");
 		    }
 		    menuunder(this, b, b.sz.x, names, tips, pick -> {
+			    if(pick.equals(Paving.REMOVE)) {
+				List<String> ls = Paving.learnedstones(), lt = new ArrayList<>();
+				for(String s : ls)
+				    lt.add("Forget " + s + " as a stone");
+				menuunder(this, b, b.sz.x, ls, lt, gone -> {
+					Paving.forgetstone(gone);
+					mgr.log(gone + " taken out of the stone lists");
+				    });
+				return;
+			    }
 			    String n = Paving.picked(mgr.gui, pick);
 			    List<String> nsp = Trees.withdetail(a.specs, role, n.equals(NONE) ? "" : n);
 			    a.specs.clear();
