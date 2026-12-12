@@ -143,10 +143,13 @@ public class BotRunWnd extends Window {
 	    names.addAll(haven.bot.Trees.kindnames());
 	} else if(p.kind == BotParams.Kind.STONE) {
 	    names.addAll(haven.bot.Paving.stonenames(mgr.areas.all()));
+	    names.addAll(haven.bot.Paving.inventoryoffers(mgr.gui, new ArrayList<>(names)));
 	    if(names.isEmpty()) {
-		mgr.log("No stone known yet: name the stone under Take in its storage area");
+		mgr.log("No stone known yet: carry one in your inventory and pick it here");
 		return;
 	    }
+	    list(bt, names, n -> {String k = haven.bot.Paving.picked(mgr.gui, n); bt.change(k); set(p.name, k);});
+	    return;
 	} else {
 	    for(Areas.Area a : mgr.areas.all()) {
 		if((p.role == null) || a.has(p.role, null))

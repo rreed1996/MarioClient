@@ -116,6 +116,50 @@ public class Paving {
 	return(new ArrayList<>(ret));
     }
 
+    /* How an inventory item is offered in a stone menu, to be added as a stone. */
+    public static final String ADD = "+ add ", ADDEND = " (from inventory)";
+
+    /*
+     * Items carried that aren't known stones and aren't known to go into another kind of pile: offered as
+     * "+ add kyanite (from inventory)" in the stone menus. Picking one teaches it as a stone (addstone).
+     */
+    public static List<String> inventoryoffers(GameUI gui, List<String> known) {
+	Set<String> ret = new TreeSet<>();
+	if((gui == null) || (gui.maininv == null))
+	    return(new ArrayList<>());
+	String pile = GameFacts.s("obj.stonepile");
+	for(Widget w = gui.maininv.child; w != null; w = w.next) {
+	    if(!(w instanceof WItem))
+		continue;
+	    String res = BotContext.itemname((WItem)w);
+	    if(res == null)
+		continue;
+	    String sh = Inv.shortname(res).toLowerCase();
+	    String pr = FullLooks.pileres(res);
+	    if(known.contains(sh) || ((pr != null) && !pr.equals(pile)))
+		continue;
+	    ret.add(ADD + sh + ADDEND);
+	}
+	return(new ArrayList<>(ret));
+    }
+
+    /* A menu pick: the stone's name, teaching it as a stone first when it was an inventory offer. */
+    public static String picked(GameUI gui, String pick) {
+	if(!pick.startsWith(ADD) || !pick.endsWith(ADDEND))
+	    return(pick);
+	String sh = pick.substring(ADD.length(), pick.length() - ADDEND.length());
+	if((gui != null) && (gui.maininv != null)) {
+	    for(Widget w = gui.maininv.child; w != null; w = w.next) {
+		String res = (w instanceof WItem) ? BotContext.itemname((WItem)w) : null;
+		if((res != null) && Inv.shortname(res).equalsIgnoreCase(sh)) {
+		    FullLooks.learnpile(res, GameFacts.s("obj.stonepile"));
+		    break;
+		}
+	    }
+	}
+	return(sh);
+    }
+
     /* Starts laying stone paving over tiles t (br exclusive). */
     public static void lay(BotContext ctx, haven.Area t) {
 	ctx.touch();

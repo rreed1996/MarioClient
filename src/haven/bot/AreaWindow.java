@@ -837,17 +837,22 @@ public class AreaWindow extends Window {
 	    Button b = p.add(new Button(cw - LX, cur.isEmpty() ? NONE : cur, (Runnable)null), LX, y - UI.scale(2));
 	    b.action(() -> {
 		    List<String> names = new ArrayList<>(Paving.stonenames(areas.all())), tips = new ArrayList<>();
-		    if(names.isEmpty() && !dig) {
-			mgr.log("No stone known yet: name the stone under Take in its storage area");
-			return;
-		    }
 		    for(String n : names)
 			tips.add(dig ? ("Dig only " + n + " here") : ("Pave this area with " + n));
+		    for(String n : Paving.inventoryoffers(mgr.gui, names)) {
+			names.add(n);
+			tips.add("A stone in your inventory the bots don't know yet: adds it to the stone lists and picks it");
+		    }
+		    if(names.isEmpty() && !dig) {
+			mgr.log("No stone known yet: carry one in your inventory and pick it here");
+			return;
+		    }
 		    if(dig) {
 			names.add(0, NONE);
 			tips.add(0, "Dig any stone here");
 		    }
-		    menuunder(this, b, b.sz.x, names, tips, n -> {
+		    menuunder(this, b, b.sz.x, names, tips, pick -> {
+			    String n = Paving.picked(mgr.gui, pick);
 			    List<String> nsp = Trees.withdetail(a.specs, role, n.equals(NONE) ? "" : n);
 			    a.specs.clear();
 			    a.specs.addAll(nsp);
