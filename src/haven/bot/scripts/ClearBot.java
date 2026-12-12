@@ -43,6 +43,12 @@ public class ClearBot extends Bot {
 	 * The axe, saw, pickaxe and shovel are swapped through the belt or the inventory: with no room for the
 	 * one in the hands every chop fails, so the run doesn't start. What was carried at the start is never dropped.
 	 */
+	/* Something left on the cursor (a run closed mid-work) blocks every tool swap. */
+	if(ctx.holding()) {
+	    ctx.putback();
+	    if(ctx.holding())
+		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
+	}
 	if(!EquipSets.swaproom(ctx))
 	    throw(new IllegalStateException("No room to swap tools (axe, saw, shovel): free a belt slot or some inventory space and start again"));
 	haven.Area tiles = ctx.arrive(z);
