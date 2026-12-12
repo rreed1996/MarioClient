@@ -42,10 +42,17 @@ public class Sections {
      * so all its objects are loaded. Returns s. Within a quarter of the section from its middle counts.
      */
     public static haven.Area enter(BotContext ctx, Areas.Area z, haven.Area s) {
+	return(enter(ctx, z, s, true));
+    }
+
+    /* mid false: anywhere in the section or within 2 tiles of it will do (its objects are known already). */
+    public static haven.Area enter(BotContext ctx, Areas.Area z, haven.Area s, boolean mid0) {
 	Coord2d mid = BotContext.tilecenter(s.ul.add(s.sz().div(2)));
 	double tol = Math.max(2.0, Math.min(s.sz().x, s.sz().y) / 4.0) * MCache.tilesz.x;
 	Coord2d me = ctx.mypos();
 	if((me != null) && (me.dist(mid) <= tol))
+	    return(s);
+	if(!mid0 && (me != null) && haven.Area.corn(s.ul.sub(2, 2), s.br.add(2, 2)).contains(BotContext.tileof(me)))
 	    return(s);
 	if((me == null) || (me.dist(mid) > 40 * MCache.tilesz.x))
 	    ctx.arrive(z);

@@ -54,6 +54,7 @@ public class ClearBot extends Bot {
 		/* Section by section: each is judged from inside it, where all its objects are loaded. */
 		for(int i = 0; i < secs.size(); i++) {
 		    sec = secs.get(i);
+		    seen = false;
 		    if(secs.size() > 1)
 			ctx.note("Clearing %s: section %d of %d", z.name, i + 1, secs.size());
 		    gatherall(ctx);
@@ -121,13 +122,22 @@ public class ClearBot extends Bot {
     private Areas.Area area;
     private haven.Area sec;
 
-    /* The character inside the section worked now; its tiles. */
+    /* The section's middle has been reached since it became the one worked (its objects loaded). */
+    private boolean seen;
+
+    /*
+     * The character in the section worked now; its tiles. Its middle the first time, and for judging it
+     * done (left); after that anywhere in it, so the next object is walked to straight.
+     */
     private haven.Area here(BotContext ctx) {
-	return(Sections.enter(ctx, area, sec));
+	haven.Area ret = Sections.enter(ctx, area, sec, !seen);
+	seen = true;
+	return(ret);
     }
 
     /* What is still to clear in the section, given-up objects not counted. */
     private int left(BotContext ctx, Areas.Area z) {
+	seen = false;
 	haven.Area tiles = here(ctx);
 	return(ctx.gobs(BotContext.inarea(tiles).and(g -> !gaveup(g) && clearable(BotContext.resname(g)))).size());
     }
