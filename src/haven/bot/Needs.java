@@ -197,12 +197,16 @@ public class Needs {
     static boolean pick(BotContext ctx, GItem it, String opt) {
 	guarduntil = System.currentTimeMillis() + 3000;
 	try {
+	    /* A menu still closing from the last container would be read as this one's. */
+	    FlowerMenu stale = ctx.flowermenu();
+	    if(stale != null)
+		ctx.closemenu();
 	    ctx.touch();
 	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
 	    String[] seen = {null};
 	    ctx.waitfor(() -> {
 		    FlowerMenu m = ctx.flowermenu();
-		    if((m == null) || (m.opts == null))
+		    if((m == null) || (m == stale) || (m.opts == null))
 			return(false);
 		    List<String> nm = new ArrayList<>();
 		    for(FlowerMenu.Petal p : m.opts)
