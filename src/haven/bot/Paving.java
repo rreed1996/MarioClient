@@ -33,19 +33,24 @@ public class Paving {
     /*
      * The next rectangle of tiles to pave: from the first tile to do (row by row from the north-west), as
      * far east as tiles to do go, then as far south as whole rows of those columns are to do. At most max
-     * tiles a side. todo is within's width wide, row by row. Null when nothing is left to do.
+     * tiles a side and most tiles in all. todo is within's width wide, row by row. Null when nothing is left to do.
      */
     public static haven.Area nextrect(boolean[] todo, haven.Area within, int max) {
+	return(nextrect(todo, within, max, Integer.MAX_VALUE));
+    }
+
+    public static haven.Area nextrect(boolean[] todo, haven.Area within, int max, int most) {
+	most = Math.max(1, most);
 	int w = within.sz().x, h = within.sz().y;
 	for(int y = 0; y < h; y++) {
 	    for(int x = 0; x < w; x++) {
 		if(!todo[(y * w) + x])
 		    continue;
 		int x1 = x + 1;
-		while((x1 < w) && (x1 - x < max) && todo[(y * w) + x1])
+		while((x1 < w) && (x1 - x < max) && (x1 - x < most) && todo[(y * w) + x1])
 		    x1++;
 		int y1 = y + 1;
-		grow: while((y1 < h) && (y1 - y < max)) {
+		grow: while((y1 < h) && (y1 - y < max) && ((x1 - x) * (y1 + 1 - y) <= most)) {
 		    for(int i = x; i < x1; i++) {
 			if(!todo[(y1 * w) + i])
 			    break grow;

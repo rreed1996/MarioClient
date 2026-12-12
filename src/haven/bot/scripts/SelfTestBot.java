@@ -1056,6 +1056,10 @@ public class SelfTestBot extends Bot {
 	Arrays.fill(t, false);
 	if(Paving.nextrect(t, in, 31) != null)
 	    throw(new Fail("a paved patch gave a rectangle"));
+	Arrays.fill(t, true);
+	r = Paving.nextrect(t, in, 31, 7);
+	if((r == null) || (r.sz().x * r.sz().y > 7) || !r.sz().equals(Coord.of(5, 1)))
+	    throw(new Fail("7 tiles at most gave " + r + ", wanted one row of 5"));
 	return("rectangles " + Coord.of(100, 200) + " and " + r.ul + ", none once paved");
     }
 

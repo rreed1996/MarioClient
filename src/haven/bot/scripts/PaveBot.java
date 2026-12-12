@@ -18,6 +18,8 @@ public class PaveBot extends Bot {
     private Areas.Area area;
     private final Set<Coord> skip = new HashSet<>();
     private int laid = 0, fetched = 0;
+    /* Stamina (0-1) a tile costs, learned from each rectangle; laying never stops for a drink, so a rectangle is sized to it. */
+    private double cost = 0.02;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	kind = StoneBot.stonename(arg(args, "stone", ""));
@@ -43,7 +45,13 @@ public class PaveBot extends Bot {
 		    tiles = ctx.arrive(area);
 		boolean[] todo = todo(ctx, tiles);
 		left = count(todo);
-		haven.Area r = Paving.nextrect(todo, tiles, Sections.SIZE);
+		/* Stepping aside doesn't stop the paving and drinking while paving doesn't take (owner): drink first, then lay only what the stamina left pays for. */
+		double st = ctx.stamina();
+		if((st >= 0) && (st < Needs.drinkto / 100.0) && (st < 0.9))
+		    Needs.drink(ctx);
+		st = ctx.stamina();
+		int most = (st < 0) ? 25 : (int)Math.floor((st - GameFacts.i("num.pave.floor") / 100.0) / cost);
+		haven.Area r = Paving.nextrect(todo, tiles, Sections.SIZE, Math.max(1, most));
 		if(r == null) {
 		    haven.Area u = unloaded(ctx, tiles);
 		    if(u == null)
@@ -143,14 +151,15 @@ public class PaveBot extends Bot {
 		want++;
 	}
 	int c0 = StoneBot.carried(ctx, kind);
+	double s0 = ctx.stamina();
 	long start = System.currentTimeMillis(), quiet = 0;
 	String tired = GameFacts.s("msg.tired");
 	boolean wastired = false;
 	ctx.note("Paving %s: %dx%d tiles at %s", area.name, r.sz().x, r.sz().y, r.ul);
 	Paving.lay(ctx, r);
-	try(Timing.Span t = Timing.begin("paving")) {
+	try(Timing.Span t = Timing.begin("paving"); AutoCloseable nodrink = Needs.hold()) {
 	    while(true) {
-		/* A drink here stops the paving first: drinking while paving doesn't take (owner). */
+		/* Drinks are held off: the rectangle was sized to the stamina left. */
 		ctx.check();
 		int n = c0 - StoneBot.carried(ctx, kind);
 		if(n >= want) {
@@ -172,9 +181,18 @@ public class PaveBot extends Bot {
 		    break;
 		ctx.sleep(200);
 	    }
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
 	}
 	ctx.sleep(600);
 	int n = Math.max(0, c0 - StoneBot.carried(ctx, kind));
+	double s1 = ctx.stamina();
+	if((n >= 3) && (s0 >= 0) && (s1 >= 0) && (s0 > s1)) {
+	    cost = Math.max(0.002, (s0 - s1) / n);
+	    ctx.log("Paving: %.1f%% stamina a tile", cost * 100);
+	}
 	laid += n;
 	learn(ctx, before);
 	if(wastired) {
