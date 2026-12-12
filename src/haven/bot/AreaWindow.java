@@ -463,6 +463,7 @@ public class AreaWindow extends Window {
 	if(settings != null) {
 	    if((popup != null) && (popup.parent == settings))
 		popup = null;
+	    FallPreview.hide(settings.a);
 	    settings.reqdestroy();
 	    settings = null;
 	}
@@ -753,6 +754,19 @@ public class AreaWindow extends Window {
 		    save.run();
 		});
 	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way. A side with a clear landing line is tried first, this one first; else this side over the farm's own trees");
+	    y += UI.scale(30);
+	    /* Where each planting spot's tree would lie once felled; gone when these settings close. */
+	    Button fb = p.add(new Button(cw - LX, FallPreview.shown(a) ? "Hide fallen logs" : "Show fallen logs", (Runnable)null), LX, y - UI.scale(2));
+	    fb.action(() -> {
+		    if(FallPreview.shown(a)) {
+			FallPreview.hide(a);
+			fb.change("Show fallen logs");
+		    } else {
+			FallPreview.show(a);
+			fb.change("Hide fallen logs");
+		    }
+		});
+	    fb.settip("Draws on the map where the logs would land from each planting spot when felled from this side (orange: as seen falling for this kind; grey: a guess until one is felled), inside the strip the bots keep clear. Closing these settings hides it");
 	    return(y + UI.scale(30));
 	}
 
@@ -870,6 +884,11 @@ public class AreaWindow extends Window {
 		});
 	    b.settip("The Swill area the feeding bot takes swill from for this area. None: it isn't fed");
 	    return(y + UI.scale(30));
+	}
+
+	public void destroy() {
+	    FallPreview.hide(a);
+	    super.destroy();
 	}
 
 	public void wdgmsg(Widget sender, String msg, Object... args) {

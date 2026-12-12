@@ -13,7 +13,7 @@ import java.util.function.*;
 public class TreeFall {
     private static final String FILE = "treefall.txt";
     /* Kept beyond the furthest seen, along and across the strip. */
-    private static final double MARGIN = 2.0;
+    static final double MARGIN = 2.0;
     private static Map<String, double[]> seen = null;
 
     private static synchronized Map<String, double[]> seen() {
@@ -71,6 +71,31 @@ public class TreeFall {
 	    return(new double[] {s[0] + MARGIN, Math.max(s[1], log[1] / 2) + MARGIN});
 	double len = extent(g, unit(fallstep)) + (GameFacts.i("num.fall.logs") * log[0]) + MARGIN;
 	return(new double[] {len, Math.max(ClearPath.WIDTH / 2, (log[1] / 2) + MARGIN)});
+    }
+
+    /*
+     * For a tree kind not yet standing (a farm's planting spots): {furthest along, half width, logs, 1 if
+     * learned from a fall of that kind else 0}, from the trunk's middle. Unlearned kinds get
+     * num.fall.logs logs from a half-tile trunk.
+     */
+    public static double[] forkind(String kind) {
+	double[] log = logsize();
+	double[] s = null;
+	if(!Trees.norm(kind).isEmpty()) {
+	    synchronized(TreeFall.class) {
+		for(Map.Entry<String, double[]> e : seen().entrySet()) {
+		    if(Trees.iskind(e.getKey(), kind)) {
+			s = e.getValue();
+			break;
+		    }
+		}
+	    }
+	}
+	if(s != null)
+	    return(new double[] {s[0] + MARGIN, Math.max(s[1], log[1] / 2) + MARGIN, Math.max(1, s[2]), 1});
+	int n = GameFacts.i("num.fall.logs");
+	double len = (MCache.tilesz.x / 2) + (n * log[0]) + MARGIN;
+	return(new double[] {len, Math.max(ClearPath.WIDTH / 2, (log[1] / 2) + MARGIN), n, 0});
     }
 
     public static Coord2d[] strip(Gob g, Coord fallstep) {
