@@ -12,9 +12,14 @@ public class Paving {
 
     /* The stone chosen in a Paving area's role settings ("paving:granite"), or "" when none is. */
     public static String stoneof(Areas.Area a) {
+	return(stoneof(a, ROLE));
+    }
+
+    /* The stone set on role's settings of a (Paving, Stone digging), or "". */
+    public static String stoneof(Areas.Area a, String role) {
 	for(String s : a.specs) {
 	    int c = s.indexOf(':');
-	    if((c > 0) && s.substring(0, c).equalsIgnoreCase(ROLE))
+	    if((c > 0) && s.substring(0, c).equalsIgnoreCase(role))
 		return(s.substring(c + 1).trim().toLowerCase());
 	}
 	return("");

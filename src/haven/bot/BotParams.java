@@ -154,7 +154,7 @@ public class BotParams {
 	    new P("stone", Kind.STONE, "Stone", "", false, null, "Pave with this stone instead of the one chosen in the area's settings"));
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),
-	    text("stone", "Stone", "any", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug"),
+	    text("stone", "Stone", "", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug. Empty: the stone set on the Stone digging area (any if none); with a kind and no area, the nearest area set to it"),
 	    area("area", "Stone digging area", "stonedig", false, "The area to dig in. Empty: the nearest area with the Stone digging role"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",

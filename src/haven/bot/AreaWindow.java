@@ -34,7 +34,7 @@ public class AreaWindow extends Window {
 	"Container testing: containers the container test bot (conttest) takes an item from and puts it back into, timed",
 	"Self test: the test character's fenced area; the self test bot uses the containers here (anything in it may be lost)",
 	"Logs: logs lying here are sawn into boards by the board sawing bot",
-	"Stone digging: ground the stone digging bot digs stone from (it learns which tile gives which stone)",
+	"Stone digging: ground the stone digging bot digs stone from (it learns which tile gives which stone). Set the stone dug here in its settings (any by default)",
 	"Low traffic: walks keep out of this area unless the job starts or ends inside it. Any way around is taken, however long; only with no way around does a walk go through. For pens and other busy places",
 	"Sheep pen: the sheep the herd bot looks after (memorizing, milking, shearing, culling); give it Low traffic too so other walks go around",
 	"Milking barrel: one barrel, kept empty, that the herd bot carries to milk the animals",
@@ -62,6 +62,7 @@ public class AreaWindow extends Window {
 	return(((i >= 0) && (i < ROLETIPS.length)) ? ROLETIPS[i] : "");
     }
 
+    private static final String STONEDIG = "stonedig";
     private final BotManager mgr;
     private final Areas areas;
     private final int W = UI.scale(700), LW = UI.scale(230), GAP = UI.scale(10);
@@ -399,7 +400,7 @@ public class AreaWindow extends Window {
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
-	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE))
+	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -410,6 +411,10 @@ public class AreaWindow extends Window {
 	if(r.equals(Paving.ROLE)) {
 	    String st = Paving.stoneof(a);
 	    return(st.isEmpty() ? "no stone chosen" : st);
+	}
+	if(r.equals(STONEDIG)) {
+	    String st = Paving.stoneof(a, STONEDIG);
+	    return(st.isEmpty() ? "any stone" : st);
 	}
 	if(r.equals(Landscape.ROLE)) {
 	    Areas.Area ref = Landscape.ref(areas, a);
@@ -623,7 +628,10 @@ public class AreaWindow extends Window {
 		    y = heightref(p, cw, y);
 		} else if(r.equals(Paving.ROLE)) {
 		    y = head(p, pretty(r), y);
-		    y = pavestone(p, cw, y);
+		    y = stonebtn(p, cw, y, Paving.ROLE);
+		} else if(r.equals(STONEDIG)) {
+		    y = head(p, pretty(r), y);
+		    y = stonebtn(p, cw, y, STONEDIG);
 		} else if(r.equals("dump")) {
 		    y = head(p, pretty(r), y);
 		    CheckBox sb = new CheckBox("For soil from landscaping");
@@ -817,29 +825,38 @@ public class AreaWindow extends Window {
 	    return(y + UI.scale(30));
 	}
 
-	/* The "Stone" button of a Paving area: a menu of the stones known (named under Take, or seen in stone piles). */
-	private int pavestone(Widget p, int cw, int y) {
-	    final String NONE = "(choose)";
+	/*
+	 * The "Stone" button of a Paving or Stone digging area: a menu of the stones known (named under Take,
+	 * or seen in stone piles). Stone digging also offers any stone.
+	 */
+	private int stonebtn(Widget p, int cw, int y, String role) {
+	    boolean dig = role.equals(STONEDIG);
+	    final String NONE = dig ? "any" : "(choose)";
 	    p.add(new Label("Stone:"), 0, y + UI.scale(3));
-	    String cur = Paving.stoneof(a);
+	    String cur = Paving.stoneof(a, role);
 	    Button b = p.add(new Button(cw - LX, cur.isEmpty() ? NONE : cur, (Runnable)null), LX, y - UI.scale(2));
 	    b.action(() -> {
-		    List<String> names = Paving.stonenames(areas.all()), tips = new ArrayList<>();
-		    if(names.isEmpty()) {
+		    List<String> names = new ArrayList<>(Paving.stonenames(areas.all())), tips = new ArrayList<>();
+		    if(names.isEmpty() && !dig) {
 			mgr.log("No stone known yet: name the stone under Take in its storage area");
 			return;
 		    }
 		    for(String n : names)
-			tips.add("Pave this area with " + n);
+			tips.add(dig ? ("Dig only " + n + " here") : ("Pave this area with " + n));
+		    if(dig) {
+			names.add(0, NONE);
+			tips.add(0, "Dig any stone here");
+		    }
 		    menuunder(this, b, b.sz.x, names, tips, n -> {
-			    List<String> nsp = Trees.withdetail(a.specs, Paving.ROLE, n);
+			    List<String> nsp = Trees.withdetail(a.specs, role, n.equals(NONE) ? "" : n);
 			    a.specs.clear();
 			    a.specs.addAll(nsp);
 			    b.change(n);
 			    touch();
 			});
 		});
-	    b.settip("The stone this area is paved with. The paving job fetches it from areas naming it under Take, and orders it when there is none");
+	    b.settip(dig ? "The stone dug here when the digging job names none; a job naming a stone goes to the area set to it"
+		     : "The stone this area is paved with. The paving job fetches it from areas naming it under Take, and orders it when there is none");
 	    return(y + UI.scale(30));
 	}
 
