@@ -41,6 +41,8 @@ public class ClearBot extends Bot {
 	}
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
+	area = z;
+	List<haven.Area> secs = Sections.snake(tiles, Sections.SIZE);
 	boolean done = false;
 	try {
 	    for(int round = 1; round <= ROUNDS; round++) {
@@ -48,16 +50,25 @@ public class ClearBot extends Bot {
 		ctx.note("Clearing %s: round %d", z.name, round);
 		thisround.clear();
 		waiting.clear();
-		int before = progress();
-		caches(ctx, z);
-		boulders(ctx, z);
-		trees(ctx, z, side, true);
-		logs(ctx, z, mid);
-		trees(ctx, z, side, false);
-		stumps(ctx, z);
-		logs(ctx, z, mid);
-		putaway(ctx);
-		if(left(ctx, z) == 0) {
+		int before = progress(), left = 0;
+		/* Section by section: each is judged from inside it, where all its objects are loaded. */
+		for(int i = 0; i < secs.size(); i++) {
+		    sec = secs.get(i);
+		    if(secs.size() > 1)
+			ctx.note("Clearing %s: section %d of %d", z.name, i + 1, secs.size());
+		    caches(ctx, z);
+		    boulders(ctx, z);
+		    trees(ctx, z, side, true);
+		    logs(ctx, z, mid);
+		    trees(ctx, z, side, false);
+		    stumps(ctx, z);
+		    logs(ctx, z, mid);
+		    putaway(ctx);
+		    left += left(ctx, z);
+		}
+		/* The snake runs back the other way next round, starting where this one ended. */
+		Collections.reverse(secs);
+		if(left == 0) {
 		    done = true;
 		    break;
 		}
@@ -107,9 +118,18 @@ public class ClearBot extends Bot {
 	    givenup.add(Inv.shortname(BotContext.resname(g)) + " at " + BotContext.tileof(g.rc));
     }
 
-    /* What is still to clear in the area, given-up objects not counted. */
+    /* The area, and the section worked now. */
+    private Areas.Area area;
+    private haven.Area sec;
+
+    /* The character inside the section worked now; its tiles. */
+    private haven.Area here(BotContext ctx) {
+	return(Sections.enter(ctx, area, sec));
+    }
+
+    /* What is still to clear in the section, given-up objects not counted. */
     private int left(BotContext ctx, Areas.Area z) {
-	haven.Area tiles = ctx.arrive(z);
+	haven.Area tiles = here(ctx);
 	return(ctx.gobs(BotContext.inarea(tiles).and(g -> !gaveup(g) && clearable(BotContext.resname(g)))).size());
     }
 
@@ -166,7 +186,7 @@ public class ClearBot extends Bot {
     private void caches(BotContext ctx, Areas.Area z) throws Exception {
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> iscache(BotContext.resname(g)) && !skipped(g))));
 	    if(c == null)
 		return;
@@ -216,7 +236,7 @@ public class ClearBot extends Bot {
     private void boulders(BotContext ctx, Areas.Area z) throws Exception {
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    Gob b = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> isboulder(BotContext.resname(g)) && !skipped(g))));
 	    if(b == null)
 		return;
@@ -307,7 +327,7 @@ public class ClearBot extends Bot {
 	Coord fall = side.fallstep();
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    List<Gob> ts = ctx.gobs(BotContext.inarea(tiles).and(g -> {
 		    String r = BotContext.resname(g);
 		    return(Trees.istree(r) && (isbush(r) == bushes) && !skipped(g));
@@ -364,7 +384,7 @@ public class ClearBot extends Bot {
 	    }
 	}
 	putaway(ctx);
-	ctx.arrive(z);
+	here(ctx);
 	Gob tree = ctx.ui.sess.glob.oc.getgob(id);
 	if(tree == null)
 	    return(Felling.Fell.FELLED);
@@ -443,7 +463,7 @@ public class ClearBot extends Bot {
     private void stumps(BotContext ctx, Areas.Area z) throws Exception {
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    Gob s = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> Trees.isstump(BotContext.resname(g)) && !skipped(g))));
 	    if(s == null)
 		return;
@@ -468,7 +488,7 @@ public class ClearBot extends Bot {
     private void logs(BotContext ctx, Areas.Area z, Coord2d from) throws Exception {
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    Gob l = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> {
 		    String r = BotContext.resname(g);
 		    return((Trees.islog(r) || Trees.mirk(r)) && !BotContext.carried(g) && !skipped(g));
@@ -479,7 +499,9 @@ public class ClearBot extends Bot {
 	}
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = z.tiles(ctx.lc);
+	    if(tiles == null)
+		break;
 	    Set<Long> skip = new HashSet<>(thisround);
 	    for(Map.Entry<Long, Integer> e : fails.entrySet()) {
 		if(e.getValue() >= GIVEUP)

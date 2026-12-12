@@ -381,6 +381,7 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
 
 - Give an area the Clearing role. In its gear window, set the side trees are felled from (N/E/S/W; north if not set).
 - When it stops, finished or not, it deletes the Clearing area.
+- A large area is worked in sections of 31x31 tiles, one at a time. The character walks into each section first, so everything in it is loaded, and the job is done only when every section is clear.
 - Each round, in this order:
   - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
   - Boulders: "Chip stone" until each is gone.

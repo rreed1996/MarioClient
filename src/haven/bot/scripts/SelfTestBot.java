@@ -75,6 +75,7 @@ public class SelfTestBot extends Bot {
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
 	test("Clearing side and the sides tried", this::clearside);
+	test("Large areas in sections", this::sections);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
 	test("Open side and logs across", this::openside);
@@ -994,6 +995,25 @@ public class SelfTestBot extends Bot {
 	if(Trees.clearing(Arrays.asList("treefarm")) != null)
 	    throw(new Fail("an area without the Clearing role has a felling side"));
 	return("north by default, east set, east first then south, west and north; falls west");
+    }
+
+    /* A 70x40 area: 31-tile sections, smaller at the far edges, walked as a snake with no gaps or overlaps. */
+    private String sections() {
+	haven.Area a = haven.Area.sized(Coord.of(100, 200), Coord.of(70, 40));
+	List<haven.Area> sn = Sections.snake(a, 31);
+	if(sn.size() != 6)
+	    throw(new Fail("70x40 gave " + sn.size() + " sections, wanted 6"));
+	int tiles = 0;
+	for(haven.Area s : sn) {
+	    tiles += s.area();
+	    if((s.sz().x > 31) || (s.sz().y > 31) || !a.contains(s.ul) || !a.contains(s.br.sub(1, 1)))
+		throw(new Fail("section " + s.ul + " " + s.sz() + " is too big or outside the area"));
+	}
+	if(tiles != a.area())
+	    throw(new Fail("the sections cover " + tiles + " tiles, the area " + a.area()));
+	if(!sn.get(2).ul.equals(Coord.of(162, 200)) || !sn.get(3).ul.equals(Coord.of(162, 231)))
+	    throw(new Fail("the snake doesn't turn at the east edge: " + sn.get(2).ul + " then " + sn.get(3).ul));
+	return("6 sections, edges 8 and 9 tiles, the second row walked back west");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */
