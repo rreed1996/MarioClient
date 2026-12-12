@@ -382,18 +382,18 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
 - Give an area the Clearing role. In its gear window, set the side trees are felled from (N/E/S/W; north if not set).
 - When it stops, finished or not, it deletes the Clearing area.
 - A large area is worked in sections of 31x31 tiles, one at a time. The character walks into each section first, so everything in it is loaded, and the job is done only when every section is clear.
-- Each round, in this order:
-  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
-  - Boulders: "Chip stone" until each is gone.
-  - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled.
+- Each round, section by section, in this order, so it makes fewer trips to storage:
+  - Gathering: every option but Chop is taken from all trees and bushes. It stores what it carries when only a 2x2 space is left, then comes back.
+  - Trees of any kind and size, the ones nearest the falling side first: each is felled and its logs are taken away before the next tree. The stumps are left for later.
   - A tree falls from the set side if its landing line is clear of anything solid (walls, fences, buildings, piles, containers, trees, stumps, boulders, logs, bushes; crops don't count). Otherwise it uses the first other side that is clear. With no clear side it waits for a later round; one still blocked at the end is named in the summary.
   - The bot learns how far each kind of tree's logs land and checks that far next time. Until a kind is seen, it checks four logs' length.
-  - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
-  - Stumps standing alone.
+  - Stumps and bushes: removed one after another with the shovel and the axe, and what they drop (blocks, branches) is picked up. It stores when only a 2x2 space is left, and on coming back it first picks up what it couldn't carry.
+  - Boulders: "Chip stone" until each is gone.
+  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
   - Logs in the area, and the logs its trees dropped outside it (the bot remembers where they fell): carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
 - There is no one-seed rule: every tree is felled.
 - What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
-- `drop=yes`: trees and bushes are chopped straight away, without taking anything from them first. Everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
+- `drop=yes`: no gathering: trees and bushes are chopped straight away. Everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
 - Something it can't reach or remove is tried again next round. After 5 tries it is given up and named in the summary. Up to 12 rounds.
 - Items carried when the job starts are never stored or dropped.
 - Needs a pickaxe, an axe, a shovel and a saw on the belt.

@@ -60,6 +60,11 @@ public class Felling {
      * that count as seeds.
      */
     public static Gathered gather(BotContext ctx, Gob g, Set<String> plants) {
+	return(gather(ctx, g, plants, () -> ctx.freeslots(ctx.maininv()) == 0));
+    }
+
+    /* The same, stopping (full set) once low says the inventory has too little room left. */
+    public static Gathered gather(BotContext ctx, Gob g, Set<String> plants, BooleanSupplier low) {
 	Gathered ret = new Gathered();
 	String chop = GameFacts.s("menu.chop");
 	Set<String> skip = new HashSet<>();
@@ -67,7 +72,7 @@ public class Felling {
 	    ctx.check();
 	    if(ctx.ui.sess.glob.oc.getgob(g.id) == null)
 		break;
-	    if(ctx.freeslots(ctx.maininv()) == 0) {
+	    if(low.getAsBoolean()) {
 		ret.full = true;
 		break;
 	    }
