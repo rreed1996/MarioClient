@@ -8,6 +8,7 @@ import java.util.function.*;
  * Where a felled tree's logs land: a strip from the trunk's middle, away from the chopping side.
  * The furthest a tree kind's logs were seen is kept in treefall.txt, one line per tree:
  * "resname far lateral logs" (far and lateral in world units from the trunk's middle).
+ * Where felled logs came to lie is kept in fallenlogs.txt, "x y resname", until each is taken.
  */
 public class TreeFall {
     private static final String FILE = "treefall.txt";
@@ -137,5 +138,118 @@ public class TreeFall {
 	    }
 	}
 	return(true);
+    }
+
+    /* Fallen logs */
+
+    private static final String LOGFILE = "fallenlogs.txt";
+    /* A remembered log is the log of its name lying within this of its spot. */
+    private static final double SAME = MCache.tilesz.x;
+    private static List<Object[]> fallen = null;
+
+    private static List<Object[]> fallen() {
+	if(fallen == null) {
+	    fallen = new ArrayList<>();
+	    for(String ln : Store.read(LOGFILE)) {
+		String[] p = ln.trim().split("\\s+");
+		if(p.length < 3)
+		    continue;
+		try {
+		    fallen.add(new Object[] {Coord2d.of(Double.parseDouble(p[0]), Double.parseDouble(p[1])), p[2]});
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+	return(fallen);
+    }
+
+    private static void savefallen() {
+	List<String> out = new ArrayList<>();
+	for(Object[] e : fallen()) {
+	    Coord2d c = (Coord2d)e[0];
+	    out.add(String.format(Locale.ROOT, "%.1f %.1f %s", c.x, c.y, e[1]));
+	}
+	Store.write(LOGFILE, out);
+    }
+
+    /* Notes where the logs of a fall lie. */
+    public static synchronized void remember(Collection<Gob> logs) {
+	if(logs.isEmpty())
+	    return;
+	for(Gob l : logs)
+	    fallen().add(new Object[] {l.rc, BotContext.resname(l)});
+	savefallen();
+    }
+
+    /* Forgets the remembered log lying at rc (taken, stacked). */
+    public static synchronized void forget(Coord2d rc) {
+	if(fallen().removeIf(e -> ((Coord2d)e[0]).dist(rc) <= SAME))
+	    savefallen();
+    }
+
+    private static Gob at(BotContext ctx, Object[] e, Set<Long> skip) {
+	Coord2d c = (Coord2d)e[0];
+	for(Gob g : ctx.gobs(o -> e[1].equals(BotContext.resname(o)) && (o.rc.dist(c) <= SAME) && !skip.contains(o.id) && !BotContext.carried(o)))
+	    return(g);
+	return(null);
+    }
+
+    /* How far around a job's area its trees' logs are looked for, in tiles. */
+    public static final int AROUND = 15;
+
+    /*
+     * The nearest remembered log whose name wanted accepts, lying within AROUND tiles of area tiles, walking
+     * to remembered spots out of view. Spots seen with no log on them are forgotten. Null when none is left.
+     */
+    public static Gob nextlog(BotContext ctx, Predicate<String> wanted, haven.Area tiles, Set<Long> skip) {
+	haven.Area near = haven.Area.corn(tiles.ul.sub(AROUND, AROUND), tiles.br.add(AROUND, AROUND));
+	for(int tries = 0; tries < 20; tries++) {
+	    ctx.check();
+	    Gob pl = ctx.player();
+	    if(pl == null)
+		return(null);
+	    List<Object[]> mine = new ArrayList<>();
+	    synchronized(TreeFall.class) {
+		for(Object[] e : fallen()) {
+		    if(wanted.test((String)e[1]) && near.contains(BotContext.tileof((Coord2d)e[0])))
+			mine.add(e);
+		}
+	    }
+	    if(mine.isEmpty())
+		return(null);
+	    Gob best = null;
+	    Object[] far = null;
+	    boolean gone = false;
+	    for(Object[] e : mine) {
+		Coord2d c = (Coord2d)e[0];
+		Gob g = at(ctx, e, skip);
+		if(g != null) {
+		    if((best == null) || (pl.rc.dist(g.rc) < pl.rc.dist(best.rc)))
+			best = g;
+		} else if(pl.rc.dist(c) <= 10 * MCache.tilesz.x) {
+		    /* In plain view and not there: taken by someone, or sawn. */
+		    synchronized(TreeFall.class) {
+			fallen().remove(e);
+		    }
+		    gone = true;
+		} else if((far == null) || (pl.rc.dist(c) < pl.rc.dist((Coord2d)far[0]))) {
+		    far = e;
+		}
+	    }
+	    if(gone) {
+		synchronized(TreeFall.class) {
+		    savefallen();
+		}
+	    }
+	    if(best != null)
+		return(best);
+	    if(far == null)
+		return(null);
+	    if(!ctx.walk((Coord2d)far[0], 5 * MCache.tilesz.x)) {
+		/* Out of reach: left for a later run. */
+		return(null);
+	    }
+	}
+	return(null);
     }
 }

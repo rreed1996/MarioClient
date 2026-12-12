@@ -7,7 +7,7 @@ import java.util.*;
 /*
  * clear area=NAME drop=no
  * Empties a Clearing area of boulders, bushes, logs, trees and stumps, without replanting. When it
- * stops, finished or not, the area and the fallen logs area it made for itself are deleted.
+ * stops, finished or not, the area is deleted.
  */
 public class ClearBot extends Bot {
     /* Tries before an object is given up, and rounds at most. */
@@ -41,7 +41,6 @@ public class ClearBot extends Bot {
 	}
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
-	fall = Trees.fallarea(ctx, z, tiles, side, "");
 	boolean done = false;
 	try {
 	    for(int round = 1; round <= ROUNDS; round++) {
@@ -67,8 +66,7 @@ public class ClearBot extends Bot {
 		    break;
 	    }
 	} finally {
-	    /* Its own areas go whenever the job stops. */
-	    ctx.areas.remove(fall);
+	    /* Its area goes whenever the job stops. */
 	    ctx.areas.remove(z);
 	    String s = String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
 				     z.name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
@@ -92,8 +90,6 @@ public class ClearBot extends Bot {
     private final Set<Long> waiting = new HashSet<>();
     /* The last blocked reason of each tree still waiting, for the summary. */
     private final Map<Long, String> blocked = new LinkedHashMap<>();
-    /* Logs that fell from trees this job felled, wherever they came to lie. */
-    private final Set<Long> felledlogs = new HashSet<>();
 
     private boolean gaveup(Gob g) {
 	return(fails.getOrDefault(g.id, 0) >= GIVEUP);
@@ -379,7 +375,6 @@ public class ClearBot extends Bot {
 		return(Felling.Fell.FAILED);
 	    ctx.sleep(1500);
 	} else {
-	    Set<Long> logs0 = logids(ctx);
 	    List<String> why = new ArrayList<>();
 	    Felling.Fell r = Felling.fellsafe(ctx, tree, Felling.sides(side.fromstep()), null, why);
 	    if(r != Felling.Fell.FELLED) {
@@ -388,10 +383,6 @@ public class ClearBot extends Bot {
 		    blocked.put(id, String.format("%s at %s", Inv.shortname(BotContext.resname(tree)), tc));
 		}
 		return(r);
-	    }
-	    for(long l : logids(ctx)) {
-		if(!logs0.contains(l))
-		    felledlogs.add(l);
 	    }
 	}
 	for(Gob st : ctx.gobs(g -> Trees.isstump(BotContext.resname(g)) && BotContext.tileof(g.rc).equals(tc))) {
@@ -409,13 +400,6 @@ public class ClearBot extends Bot {
 		return(true);
 	}
 	return(false);
-    }
-
-    private static Set<Long> logids(BotContext ctx) {
-	Set<Long> ret = new HashSet<>();
-	for(Gob g : ctx.gobs(o -> Trees.islog(BotContext.resname(o))))
-	    ret.add(g.id);
-	return(ret);
     }
 
     /* Ground items within 3 tiles of tile tc. */
@@ -480,33 +464,28 @@ public class ClearBot extends Bot {
      * The logs lying in the area and in the Log recovery areas whose wood takes them: each carried
      * to a Logs area for its wood, else sawn into boards where it lies (always with drop=yes).
      */
-    /* The fallen logs area this job made for itself. */
-    private Areas.Area fall;
-
-    /* Logs in the area and in its own fallen logs area only: other Log recovery areas belong to other jobs. */
+    /* Logs in the area, then the logs its trees dropped outside it (TreeFall remembers where). */
     private void logs(BotContext ctx, Areas.Area z, Coord2d from) throws Exception {
-	List<Areas.Area> srcs = new ArrayList<>(Collections.singletonList(z));
-	if(fall != null)
-	    srcs.add(fall);
-	for(Areas.Area a : srcs) {
-	    String wood = (a == z) ? "" : Trees.wood(a, Trees.RECOVERY);
-	    while(true) {
-		ctx.check();
-		haven.Area tiles = ctx.arrive(a);
-		Gob l = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> {
-			String r = BotContext.resname(g);
-			return((Trees.islog(r) || (Trees.mirk(r) && wood.isEmpty())) && Trees.iskind(r, wood) && !BotContext.carried(g) && !skipped(g));
-		    })));
-		if(l == null)
-		    break;
-		onelog(ctx, l, from);
-	    }
-	}
-	/* Logs of felled trees that came to lie outside both areas. */
 	while(true) {
 	    ctx.check();
-	    felledlogs.removeIf(id -> ctx.ui.sess.glob.oc.getgob(id) == null);
-	    Gob l = ctx.nearest(ctx.gobs(g -> felledlogs.contains(g.id) && !BotContext.carried(g) && !skipped(g)));
+	    haven.Area tiles = ctx.arrive(z);
+	    Gob l = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> {
+		    String r = BotContext.resname(g);
+		    return((Trees.islog(r) || Trees.mirk(r)) && !BotContext.carried(g) && !skipped(g));
+		})));
+	    if(l == null)
+		break;
+	    onelog(ctx, l, from);
+	}
+	while(true) {
+	    ctx.check();
+	    haven.Area tiles = ctx.arrive(z);
+	    Set<Long> skip = new HashSet<>(thisround);
+	    for(Map.Entry<Long, Integer> e : fails.entrySet()) {
+		if(e.getValue() >= GIVEUP)
+		    skip.add(e.getKey());
+	    }
+	    Gob l = TreeFall.nextlog(ctx, Trees::islog, tiles, skip);
 	    if(l == null)
 		break;
 	    onelog(ctx, l, from);
@@ -516,8 +495,6 @@ public class ClearBot extends Bot {
     /* Log l carried to a Logs area for its wood, else sawn into boards or chopped into blocks where it lies. */
     private void onelog(BotContext ctx, Gob l, Coord2d from) throws Exception {
 	if(!drop && stack(ctx, l, from)) {
-	    /* Stacked in a Logs area: never taken out again. */
-	    felledlogs.remove(l.id);
 	    nstacked++;
 	    return;
 	}

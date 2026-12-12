@@ -161,7 +161,8 @@ public class Felling {
     /*
      * Fells tree g from the first side in sides (steps from the trunk to the chopping side) whose landing
      * strip is clear (TreeFall, what ignore accepts left out) and whose spot can be reached. Never chops
-     * from anywhere else. why gets what blocked each side. Where the logs lay is learned after the fall.
+     * from anywhere else. why gets what blocked each side. After the fall, how far the logs went is learned
+     * and where they lie is remembered (TreeFall).
      */
     public static Fell fellsafe(BotContext ctx, Gob g, List<Coord> sides, Predicate<Gob> ignore, List<String> why) {
 	String res = BotContext.resname(g);
@@ -189,6 +190,7 @@ public class Felling {
 	    List<Gob> fresh = ctx.gobs(o -> Trees.islog(BotContext.resname(o)) && (o.rc.dist(trunk) <= r) && !lying.contains(o.id));
 	    if(!TreeFall.learn(res, trunk, fall, fresh))
 		ctx.log("Felling: the %s's logs didn't fall %s", Inv.shortname(res), sidename(fall));
+	    TreeFall.remember(fresh);
 	    return(Fell.FELLED);
 	}
 	return(Fell.BLOCKED);
@@ -508,6 +510,7 @@ public class Felling {
 	if(fp == null)
 	    throw(new IllegalStateException(Inv.shortname(res) + " has no measured footprint: map one with the footprint job first"));
 	long id = g.id;
+	Coord2d was = g.rc;
 	if(!ctx.approach(g, 1.0 * MCache.tilesz.x))
 	    return(false);
 	ctx.act(GameFacts.s("act.carry"));
@@ -517,6 +520,7 @@ public class Felling {
 	    ctx.rclickmap(ctx.mypos());
 	    return(false);
 	}
+	TreeFall.forget(was);
 	for(Areas.Area z : zs) {
 	    ctx.check();
 	    haven.Area tiles = ctx.arrive(z);

@@ -520,8 +520,6 @@ public class TreeBot extends Bot {
 	Set<String> carriednames = new TreeSet<>();
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d farmmid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
-	/* Where its trees fall: the farm keeps its own Log recovery area there. */
-	Trees.fallarea(ctx, z, tiles);
 	/* Stumps on the grid first: the spots are replanted. */
 	for(Spot s : grid(ctx, tiles, f)) {
 	    if((s.stump != null) && (s.tree == null)) {
@@ -638,11 +636,16 @@ public class TreeBot extends Bot {
 		continue;
 	    }
 	    ctx.note("Felling the %s at %s", Inv.shortname(treeres), s.tile);
-	    /* Only from the farm's side: its rows are spaced for that. The farm's own trees don't block the strip. */
+	    /*
+	     * A side whose strip is clear of everything first, the farm's side first. Else the farm's side with
+	     * the farm's own trees not counted, as its rows are spaced for that side.
+	     */
 	    haven.Area farmtiles = tiles;
 	    List<String> why = new ArrayList<>();
-	    Felling.Fell fr = Felling.fellsafe(ctx, tree, Collections.singletonList(f.fromstep()),
-					       g2 -> Trees.istree(BotContext.resname(g2)) && BotContext.inarea(farmtiles).test(g2), why);
+	    Felling.Fell fr = Felling.fellsafe(ctx, tree, Felling.sides(f.fromstep()), null, why);
+	    if(fr == Felling.Fell.BLOCKED)
+		fr = Felling.fellsafe(ctx, tree, Collections.singletonList(f.fromstep()),
+				      g2 -> Trees.istree(BotContext.resname(g2)) && BotContext.inarea(farmtiles).test(g2), why);
 	    if(fr == Felling.Fell.BLOCKED) {
 		notes.add("the tree at " + s.tile + " wasn't felled: " + String.join("; ", why));
 		TreeLog.put(rec);
@@ -730,6 +733,25 @@ public class TreeBot extends Bot {
 		    notes.add("a log couldn't be stacked (no room in the Logs areas?)");
 		    return(n);
 		}
+	    }
+	}
+	/* Then the logs its trees dropped outside those areas (TreeFall remembers where). */
+	while(true) {
+	    ctx.check();
+	    haven.Area tiles = ctx.arrive(z);
+	    Gob l = TreeFall.nextlog(ctx, r -> Trees.islog(r) && Trees.iskind(r, kind), tiles, failed);
+	    if(l == null)
+		break;
+	    if(Felling.footprint(ctx, BotContext.resname(l)) == null) {
+		notes.add(Inv.shortname(BotContext.resname(l)) + " has no measured footprint: logs left where they are");
+		return(n);
+	    }
+	    if(Felling.stack(ctx, l, logzs, from)) {
+		n++;
+	    } else {
+		failed.add(l.id);
+		notes.add("a log couldn't be stacked (no room in the Logs areas?)");
+		return(n);
 	    }
 	}
 	return(n);

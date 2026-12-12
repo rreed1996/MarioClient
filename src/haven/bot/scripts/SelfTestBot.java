@@ -74,7 +74,7 @@ public class SelfTestBot extends Bot {
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
-	test("Clearing side and fallen logs", this::clearside);
+	test("Clearing side and the sides tried", this::clearside);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
 	test("Open side and logs across", this::openside);
@@ -978,7 +978,7 @@ public class SelfTestBot extends Bot {
 	return("open:s kept; logs across the way in; fill order and entry tile as sketched");
     }
 
-    /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */
+    /* The Clearing role's felling side, north until set, and the sides a tree is tried from. */
     private String clearside() {
 	if((Trees.clearing(Arrays.asList("clearing")) == null) || !Trees.clearing(Arrays.asList("clearing")).from.equals("n"))
 	    throw(new Fail("a Clearing area with no side isn't felled from the north"));
@@ -986,13 +986,14 @@ public class SelfTestBot extends Bot {
 	Trees.Farm f = Trees.clearing(sp);
 	if((f == null) || !f.from.equals("e") || !sp.contains("storage"))
 	    throw(new Fail("clearing:e read as " + ((f == null) ? "nothing" : f.from) + ", roles " + sp));
-	haven.Area a = haven.Area.sized(Coord.of(0, 0), Coord.of(5, 3));
-	haven.Area z = Trees.fallzone(a, f);
-	if(!z.ul.equals(Coord.of(-10, 0)) || !z.sz().equals(Coord.of(10, 3)))
-	    throw(new Fail("felled from the east, the fallen logs zone is " + z.ul + " " + z.sz() + ", wanted west of it, 10x3"));
+	List<Coord> sides = Felling.sides(f.fromstep());
+	if((sides.size() != 4) || !sides.get(0).equals(Coord.of(1, 0)) || !sides.get(1).equals(Coord.of(0, 1)) || (new HashSet<>(sides).size() != 4))
+	    throw(new Fail("felled from the east, the sides tried are " + sides));
+	if(!Felling.sidename(f.fallstep()).equals("west"))
+	    throw(new Fail("felled from the east, it falls " + Felling.sidename(f.fallstep())));
 	if(Trees.clearing(Arrays.asList("treefarm")) != null)
 	    throw(new Fail("an area without the Clearing role has a felling side"));
-	return("north by default, east set, fallen logs to the west");
+	return("north by default, east set, east first then south, west and north; falls west");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */
