@@ -166,6 +166,50 @@ public class Notify {
 	append(INFO, CHARTS + crop.replace('|', ' ') + "|" + field.replace('|', ' '));
     }
 
+    /*
+     * Questions a run asks in Discord, in the folder questions: q-N.txt (the text), q-N.png (a picture,
+     * optional), q-N.sent (posted by the Scheduler), q-N.ans ("yes" or "no", from !yes N / !no N).
+     */
+    public static final String QUESTIONS = "questions";
+
+    /* Asks text in Discord, with the picture png if not null. Its number, or -1. */
+    public static synchronized int ask(String text, Path png) {
+	try {
+	    Path d = Store.dir().resolve(QUESTIONS);
+	    Files.createDirectories(d);
+	    int n = 1;
+	    while(Files.exists(d.resolve("q-" + n + ".txt")))
+		n++;
+	    if(png != null)
+		Files.move(png, d.resolve("q-" + n + ".png"), StandardCopyOption.REPLACE_EXISTING);
+	    Files.write(d.resolve("q-" + n + ".txt"), text.getBytes(StandardCharsets.UTF_8));
+	    return(n);
+	} catch(Exception e) {
+	    return(-1);
+	}
+    }
+
+    /* The answer to question n, "yes" or "no", or null while none came. */
+    public static String answer(int n) {
+	try {
+	    Path a = Store.dir().resolve(QUESTIONS).resolve("q-" + n + ".ans");
+	    return(Files.exists(a) ? new String(Files.readAllBytes(a), StandardCharsets.UTF_8).trim().toLowerCase() : null);
+	} catch(Exception e) {
+	    return(null);
+	}
+    }
+
+    /* Deletes question n's files. */
+    public static void forget(int n) {
+	Path d = Store.dir().resolve(QUESTIONS);
+	for(String ext : new String[] {".txt", ".png", ".sent", ".ans"}) {
+	    try {
+		Files.deleteIfExists(d.resolve("q-" + n + ext));
+	    } catch(Exception e) {
+	    }
+	}
+    }
+
     private static final Map<String, Long> lastalert = new HashMap<>();
 
     /* Alert for the notifications channel. The same key at most once per 30 minutes. */

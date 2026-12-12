@@ -804,6 +804,7 @@ public class DiscordHub {
 		}
 		for(String l : newlines(Notify.ALERTS))
 		    post("notify", "⚠ " + l);
+		questions();
 		for(String l : newlines(Notify.INFO)) {
 		    if(l.startsWith(Notify.CHARTS)) {
 			if(!Notify.muted("charts"))
@@ -831,6 +832,43 @@ public class DiscordHub {
 		e.printStackTrace();
 	    }
 	}
+    }
+
+    /* Questions from a run not posted yet: to #scheduler-notifications, with their picture. */
+    private void questions() {
+	Path d = Store.dir().resolve(Notify.QUESTIONS);
+	if(!Files.isDirectory(d) || (dc == null) || !dc.state().startsWith("connected"))
+	    return;
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(d, "q-*.txt")) {
+	    for(Path f : ds) {
+		String nm = f.getFileName().toString();
+		String n = nm.substring(2, nm.length() - 4);
+		Path sent = d.resolve("q-" + n + ".sent"), png = d.resolve("q-" + n + ".png");
+		if(Files.exists(sent))
+		    continue;
+		String text = "❓ **#" + n + "** " + new String(Files.readAllBytes(f), StandardCharsets.UTF_8).trim() + "\nAnswer `!yes " + n + "` or `!no " + n + "`";
+		if(Files.exists(png))
+		    postfile("notify", text, png);
+		else
+		    post("notify", text);
+		Files.write(sent, new byte[0]);
+	    }
+	} catch(Exception e) {
+	}
+    }
+
+    /* !yes N / !no N: the answer to a run's question N. */
+    private String answer(String rest, String yn) {
+	String n = rest.trim().replace("#", "");
+	Path d = Store.dir().resolve(Notify.QUESTIONS);
+	if(!n.matches("\\d+") || !Files.exists(d.resolve("q-" + n + ".txt")))
+	    return("No open question #" + n + ".");
+	try {
+	    Files.write(d.resolve("q-" + n + ".ans"), yn.getBytes(StandardCharsets.UTF_8));
+	} catch(Exception e) {
+	    return("Couldn't save the answer: " + e.getMessage());
+	}
+	return("#" + n + ": " + yn + ". The run picks it up within a few seconds.");
     }
 
     private List<String> newlines(String file) {
@@ -974,6 +1012,8 @@ public class DiscordHub {
 	{"pause", "!pause N", "Turns schedule N off."},
 	{"resume", "!resume N", "Turns schedule N on again."},
 	{"run", "!run N", "Runs schedule N now, if its account is free and there is a free slot (Settings: most runs at once)."},
+	{"yes", "!yes N", "Answers yes to a run's question N (posted in #scheduler-notifications), e.g. whether the clearing job may destroy a kind of object."},
+	{"no", "!no N", "Answers no to a run's question N."},
 	{"close", "!close [N|CHARACTER]", "Lists the games open on this PC, numbered; `!close 2` or `!close Mario` closes that game's program at once, also one opened by hand, with no log out first. One still open after 10 s is ended by force."},
 	{"stop", "!stop N", "Stops run N (`!stop` alone when only one is going on); it ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
@@ -1462,6 +1502,9 @@ public class DiscordHub {
 	    return("Build: " + Updater.version(data));
 	case "close":
 	    return(close(rest.trim()));
+	case "yes":
+	case "no":
+	    return(answer(rest, cmd));
 	case "stop": {
 	    /* !stop N for one run; plain !stop when only one is running. */
 	    List<SchedData.Schedule> rs = app.runs();

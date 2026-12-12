@@ -39,16 +39,16 @@ public class ClearBot extends Bot {
 	    if(nm != null)
 		atstart.add(nm);
 	}
-	/*
-	 * The axe, saw, pickaxe and shovel are swapped through the belt or the inventory: with no room for the
-	 * one in the hands every chop fails, so the run doesn't start. What was carried at the start is never dropped.
-	 */
 	/* Something left on the cursor (a run closed mid-work) blocks every tool swap. */
 	if(ctx.holding()) {
 	    ctx.putback();
 	    if(ctx.holding())
 		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
 	}
+	/*
+	 * The axe, saw, pickaxe and shovel are swapped through the belt or the inventory: with no room for the
+	 * one in the hands every chop fails, so the run doesn't start. What was carried at the start is never dropped.
+	 */
 	if(!EquipSets.swaproom(ctx))
 	    throw(new IllegalStateException("No room to swap tools (axe, saw, shovel): free a belt slot or some inventory space and start again"));
 	haven.Area tiles = ctx.arrive(z);
@@ -87,6 +87,7 @@ public class ClearBot extends Bot {
 		    }
 		    boulders(ctx, z);
 		    caches(ctx, z);
+		    unhandled(ctx);
 		    logs(ctx, z, mid);
 		    putaway(ctx);
 		    left += left(ctx, z);
@@ -101,6 +102,14 @@ public class ClearBot extends Bot {
 		if((progress() == before) && thisround.isEmpty())
 		    break;
 	    }
+	    /* Questions still open: up to 15 minutes for the answers, then the kinds answered yes are destroyed. */
+	    if(waitanswers(ctx)) {
+		for(haven.Area rel : secs) {
+		    sec = rel;
+		    seen = false;
+		    unhandled(ctx);
+		}
+	    }
 	} finally {
 	    /* Its area goes only once everything is cleared; a run stopped early leaves it for the next. */
 	    if(done)
@@ -108,11 +117,114 @@ public class ClearBot extends Bot {
 	    String s = String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
 				     z.name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
 				     (givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup))) +
-				     (blocked.isEmpty() ? "" : ("; not felled, landing strip blocked: " + String.join(", ", blocked.values()))),
+				     (blocked.isEmpty() ? "" : ("; not felled, landing strip blocked: " + String.join(", ", blocked.values()))) +
+				     ((ndestroyed == 0) ? "" : ("; " + ndestroyed + " other objects destroyed")) +
+				     (no.isEmpty() ? "" : ("; left as answered: " + String.join(", ", shortnames(no)))) +
+				     (unanswered().isEmpty() ? "" : ("; no answer, left: " + String.join(", ", unanswered()))),
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
 	    ctx.log("%s", s);
 	    Notify.info("%s", s);
+	    for(int n : asked.values())
+		Notify.forget(n);
 	}
+    }
+
+    /* Objects it doesn't handle: asked about in Discord, one question per kind and run */
+
+    /* Kinds asked about (resource name -> question number), and the answers come in. */
+    private final Map<String, Integer> asked = new LinkedHashMap<>();
+    private final Set<String> yes = new LinkedHashSet<>(), no = new LinkedHashSet<>();
+    private int ndestroyed;
+
+    private static List<String> shortnames(Collection<String> res) {
+	List<String> ret = new ArrayList<>();
+	for(String r : res)
+	    ret.add(Inv.shortname(r));
+	return(ret);
+    }
+
+    private List<String> unanswered() {
+	List<String> ret = new ArrayList<>();
+	for(String k : asked.keySet()) {
+	    if(!yes.contains(k) && !no.contains(k))
+		ret.add(Inv.shortname(k));
+	}
+	return(ret);
+    }
+
+    private void answers() {
+	for(Map.Entry<String, Integer> e : asked.entrySet()) {
+	    if(yes.contains(e.getKey()) || no.contains(e.getKey()))
+		continue;
+	    String a = Notify.answer(e.getValue());
+	    if("yes".equals(a))
+		yes.add(e.getKey());
+	    else if("no".equals(a))
+		no.add(e.getKey());
+	}
+    }
+
+    /* Something solid the job has no step for: not a creature, a carried thing, a survey flag or the character. */
+    private boolean other(BotContext ctx, Gob g) {
+	String r = BotContext.resname(g);
+	if((r == null) || clearable(r) || (GobBox.creature(r) != null) || BotContext.carried(g))
+	    return(false);
+	if(r.equals(GameFacts.s("obj.survobj")))
+	    return(false);
+	Gob pl = ctx.player();
+	if((pl != null) && (pl.id == g.id))
+	    return(false);
+	return(!ClearPath.hitboxes(g).isEmpty());
+    }
+
+    /*
+     * In the section: kinds answered yes are destroyed (Destroy, the shovel worn); a kind not asked
+     * about yet gets its question with a picture, taken standing near one of them. The job goes on meanwhile.
+     */
+    private void unhandled(BotContext ctx) throws Exception {
+	answers();
+	haven.Area tiles = here(ctx);
+	Map<String, List<Gob>> kinds = new LinkedHashMap<>();
+	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(g -> other(ctx, g) && !skipped(g))))
+	    kinds.computeIfAbsent(BotContext.resname(g), k -> new ArrayList<>()).add(g);
+	for(Map.Entry<String, List<Gob>> e : kinds.entrySet()) {
+	    ctx.check();
+	    String k = e.getKey();
+	    if(yes.contains(k)) {
+		for(Gob g : e.getValue()) {
+		    if(Felling.destroyobj(ctx, g, Felling::isshovel, "shovel"))
+			ndestroyed++;
+		    else
+			failed(g);
+		}
+	    } else if(!asked.containsKey(k) && !no.contains(k)) {
+		Gob g = ctx.nearest(e.getValue());
+		ctx.approach(g, 3 * MCache.tilesz.x);
+		ctx.sleep(1000);
+		java.nio.file.Path png = Store.dir().resolve("question.png");
+		AutoRun.grab(ctx.ui, png);
+		String name = Inv.shortname(k);
+		int n = Notify.ask(String.format("Clearing %s: should this object be destroyed? **%s** (%d here, at %s). A yes destroys this kind for the rest of the run.",
+						   area.name, name, e.getValue().size(), BotContext.tileof(g.rc)),
+				   java.nio.file.Files.exists(png) ? png : null);
+		if(n > 0) {
+		    asked.put(k, n);
+		    ctx.note("Asked in Discord (#%d) whether to destroy %s", n, name);
+		}
+	    }
+	}
+    }
+
+    /* Up to 15 minutes for the questions still open. True when a kind was answered yes. */
+    private boolean waitanswers(BotContext ctx) {
+	long end = System.currentTimeMillis() + 15 * 60000L;
+	answers();
+	while(!unanswered().isEmpty() && (System.currentTimeMillis() < end)) {
+	    ctx.check();
+	    ctx.sleep(5000);
+	    answers();
+	}
+	return(!yes.isEmpty());
     }
 
     /* Skipping */
