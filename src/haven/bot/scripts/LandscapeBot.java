@@ -97,6 +97,21 @@ public class LandscapeBot extends Bot {
 		c.folder = z.folder;
 	    ctx.areas.save();
 	}
+	/* Routes end where they end for the Landscaping area: its arrival waypoint, not one learned for the copy. */
+	List<String> sp = new ArrayList<>();
+	for(String x : c.specs) {
+	    if(!Arrival.isspec(x))
+		sp.add(x);
+	}
+	for(String x : z.specs) {
+	    if(Arrival.isspec(x))
+		sp.add(x);
+	}
+	if(!sp.equals(c.specs)) {
+	    c.specs.clear();
+	    c.specs.addAll(sp);
+	    ctx.areas.save();
+	}
 	ctx.note("Clearing %s first", z.name);
 	Map<String, String> ca = new LinkedHashMap<>();
 	ca.put("area", nm);
