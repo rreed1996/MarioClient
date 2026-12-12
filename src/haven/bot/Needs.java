@@ -187,6 +187,7 @@ public class Needs {
     static boolean pick(BotContext ctx, GItem it, String opt) {
 	guarduntil = System.currentTimeMillis() + 3000;
 	try {
+	    ctx.touch();
 	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
 	    String[] seen = {null};
 	    ctx.waitfor(() -> {

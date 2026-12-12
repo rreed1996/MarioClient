@@ -57,7 +57,12 @@ public class BotContext {
     public long lastaction() {return(lastaction);}
 
     /* Marks progress for the watchdog without sending anything (e.g. long waits). */
-    public void touch() {lastaction = System.currentTimeMillis();}
+    public void touch() {
+	lastaction = System.currentTimeMillis();
+	/* Menus the game opens for a bot's click show where the last click was: the middle of the window, not its corner. */
+	if((ui != null) && (ui.root != null))
+	    ui.lcc = ui.root.sz.div(2);
+    }
 
     /* When the server last showed or moved the hourglass (GameUI): a short one may come and go between two looks. */
     public static volatile long progseen = 0;
