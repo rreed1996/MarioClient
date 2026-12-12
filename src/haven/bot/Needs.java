@@ -412,6 +412,14 @@ public class Needs {
 	} catch(Loading l) {
 	    back = null;
 	}
+	/* Working in an area: back by its arrival waypoint, which the routes reach, then on to the spot. */
+	int arr = -1;
+	Coord2d me = ctx.mypos();
+	if((ctx.workarea != null) && (ctx.worktiles != null) && (me != null)) {
+	    haven.Area w = ctx.worktiles;
+	    if(haven.Area.corn(w.ul.sub(10, 10), w.br.add(10, 10)).contains(BotContext.tileof(me)))
+		arr = Arrival.node(ctx.workarea);
+	}
 	int milk = 0, wat = 0;
 	List<GItem> todo = vessels(ctx, true);
 	for(Areas.Area hub : hubs) {
@@ -442,7 +450,7 @@ public class Needs {
 	    Notify.alert("drinkhub", "The Drinking hubs have no milk%s left to refill with", water ? " or water" : "");
 	if(back != null) {
 	    ctx.note("Going back to where the bot was");
-	    ctx.nav.go(back, 2 * MCache.tilesz.x);
+	    ctx.nav.go(back, 2 * MCache.tilesz.x, null, arr);
 	}
 	return((milk + wat) > 0);
     }

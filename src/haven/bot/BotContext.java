@@ -80,6 +80,10 @@ public class BotContext {
      * is far away or in another map area (house, cellar...). Throws if it
      * can't be reached.
      */
+    /* The area last arrived at and its tiles then: a trip away (a refill) comes back through its arrival waypoint. */
+    public Areas.Area workarea;
+    public Area worktiles;
+
     public Area arrive(Areas.Area z) {
     	try(Timing.Span t = Timing.begin("travelling")) {
     	    return(arrive0(z));
@@ -113,6 +117,10 @@ public class BotContext {
 	/* Loaded now: the yellow line's waypoint becomes the area's arrival waypoint, once (Arrival). */
 	if((a != null) && (graph.node(Arrival.node(z)) == null))
 	    learnarrival(z, a);
+	if(a != null) {
+	    workarea = z;
+	    worktiles = a;
+	}
 	return(a);
     }
 
