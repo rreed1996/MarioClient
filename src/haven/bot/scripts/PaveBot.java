@@ -166,14 +166,11 @@ public class PaveBot extends Bot {
 		/* Drinks are held off: the rectangle was sized to the stamina left. */
 		ctx.check();
 		int n = c0 - StoneBot.carried(ctx, kind);
-		if(n >= want) {
-		    ctx.stopaction();
+		if(n >= want)
 		    break;
-		}
 		String m = ctx.gui.lastmsgtext;
 		if((ctx.gui.lastmsgat > start) && (m != null) && m.contains(tired)) {
 		    wastired = true;
-		    ctx.stopaction();
 		    break;
 		}
 		long now = System.currentTimeMillis();
@@ -190,6 +187,10 @@ public class PaveBot extends Bot {
 	} catch(Exception e) {
 	    throw(new RuntimeException(e));
 	}
+	/* The paving cursor stays after the rectangle: a right-click drops it, or the next walk's clicks start a new rectangle. */
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    ctx.rclickmap(me);
 	ctx.sleep(600);
 	int n = Math.max(0, c0 - StoneBot.carried(ctx, kind));
 	double s1 = ctx.stamina();
