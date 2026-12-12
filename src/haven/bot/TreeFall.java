@@ -93,7 +93,7 @@ public class TreeFall {
 	}
 	if(s != null)
 	    return(new double[] {s[0] + MARGIN, Math.max(s[1], log[1] / 2) + MARGIN, Math.max(1, s[2]), 1});
-	int n = GameFacts.i("num.fall.logs");
+	long n = GameFacts.i("num.fall.logs");
 	double len = (MCache.tilesz.x / 2) + (n * log[0]) + MARGIN;
 	return(new double[] {len, Math.max(ClearPath.WIDTH / 2, (log[1] / 2) + MARGIN), n, 0});
     }
