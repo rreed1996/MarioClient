@@ -61,6 +61,18 @@ public class ClearBot extends Bot {
 		    gatherall(ctx);
 		    felltrees(ctx, z, side, mid);
 		    stumpsandbushes(ctx, side);
+		    /*
+		     * Trees whose landing strip was blocked by a stump, bush or log that is gone now: tried again
+		     * here, while something still comes down, rather than a whole round later.
+		     */
+		    for(int again = 0; (again < 5) && !waiting.isEmpty(); again++) {
+			int was = progress();
+			waiting.clear();
+			felltrees(ctx, z, side, mid);
+			stumpsandbushes(ctx, side);
+			if(progress() == was)
+			    break;
+		    }
 		    boulders(ctx, z);
 		    caches(ctx, z);
 		    logs(ctx, z, mid);
@@ -426,6 +438,13 @@ public class ClearBot extends Bot {
 	    String name = Inv.shortname(BotContext.resname(t));
 	    Coord tc = BotContext.tileof(t.rc);
 	    if(!anyclear(ctx, t, side)) {
+		List<String> why = new ArrayList<>();
+		for(Coord step : Felling.sides(side.fromstep())) {
+		    List<Gob> bl = TreeFall.blockers(ctx, t, step.inv(), null);
+		    if(!bl.isEmpty())
+			why.add(Felling.sidename(step.inv()) + ": " + Inv.shortname(BotContext.resname(bl.get(0))));
+		}
+		ctx.note("The %s at %s waits, every landing strip blocked (%s)", name, tc, String.join(", ", why));
 		waiting.add(t.id);
 		blocked.put(t.id, String.format("%s at %s", name, tc));
 		continue;
