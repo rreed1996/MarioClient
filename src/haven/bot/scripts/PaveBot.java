@@ -45,13 +45,7 @@ public class PaveBot extends Bot {
 		    tiles = ctx.arrive(area);
 		boolean[] todo = todo(ctx, tiles);
 		left = count(todo);
-		/* Stepping aside doesn't stop the paving and drinking while paving doesn't take (owner): drink first, then lay only what the stamina left pays for. */
-		double st = ctx.stamina();
-		if((st >= 0) && (st < Needs.drinkto / 100.0) && (st < 0.9))
-		    Needs.drink(ctx);
-		st = ctx.stamina();
-		int most = (st < 0) ? 25 : (int)Math.floor((st - GameFacts.i("num.pave.floor") / 100.0) / cost);
-		haven.Area r = Paving.nextrect(todo, tiles, Sections.SIZE, Math.max(1, most));
+		haven.Area r = Paving.nextrect(todo, tiles, Sections.SIZE);
 		if(r == null) {
 		    haven.Area u = unloaded(ctx, tiles);
 		    if(u == null)
@@ -70,6 +64,16 @@ public class PaveBot extends Bot {
 		    }
 		    continue;
 		}
+		/*
+		 * Stepping aside doesn't stop the paving and drinking while paving doesn't take (owner): with
+		 * stone in hand, drink up right before laying, then lay only what the stamina left pays for.
+		 */
+		double st = ctx.stamina();
+		if((st >= 0) && (st < Needs.drinkto / 100.0) && (st < 0.9))
+		    Needs.drink(ctx);
+		st = ctx.stamina();
+		int most = (st < 0) ? 25 : (int)Math.floor((st - GameFacts.i("num.pave.floor") / 100.0) / cost);
+		r = Paving.nextrect(todo, tiles, Sections.SIZE, Math.max(1, most));
 		int n = lay(ctx, r, todo, tiles);
 		if(n > 0) {
 		    stuck = 0;
