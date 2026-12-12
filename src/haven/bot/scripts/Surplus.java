@@ -25,11 +25,11 @@ public class Surplus {
 	    ctx.log("Cisterns %.0f l in %d (%s)", sum, cs.size(), String.join(", ", each));
 	    /* For the swill report (Scheduler). */
 	    History.add(History.CISTERN, "swill", History.num(sum), Integer.toString(cs.size()), History.num(cs.size() * GameFacts.d("num.cistern.litres")), "");
-	    return(String.format("Cisterns: %.0f l in %d", sum, cs.size()));
+	    return(String.format("🪣 Swill: %.0f l in %d cistern%s", sum, cs.size(), (cs.size() == 1) ? "" : "s"));
 	} catch(RuntimeException e) {
 	    if(e instanceof BotContext.Stopped)
 		throw(e);
-	    return("⚠ Cisterns not read (" + e.getMessage() + ")");
+	    return("⚠ Swill cisterns not read (" + e.getMessage() + ")");
 	}
     }
 

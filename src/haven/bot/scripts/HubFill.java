@@ -32,7 +32,8 @@ public class HubFill {
 	if(hubs.isEmpty())
 	    return(0);
 	List<Src> srcs = null;
-	int filled = 0, skipped = 0, joined = 0;
+	int filled = 0, skipped = 0, joined = 0, nbar = 0;
+	double milk = 0;
 	for(Areas.Area hub : hubs) {
 	    ctx.check();
 	    if(!dry)
@@ -44,24 +45,20 @@ public class HubFill {
 		    empty.add(b.id);
 	    }
 	    ctx.log("HubFill: %s has %d empty barrel(s)", hub.name, empty.size());
-	    if(empty.isEmpty())
-		continue;
-	    if(srcs == null) {
+	    if(!empty.isEmpty() && (srcs == null)) {
 		srcs = sources(ctx);
-		if(srcs.isEmpty()) {
+		if(srcs.isEmpty())
 		    ctx.log("HubFill: no Milk source cistern holds milk; nothing to fill with");
-		    return(filled);
-		}
 		ctx.arrive(hub);
 	    }
 	    if(dry) {
-		ctx.log("HubFill: would fill %d barrel(s) in %s", empty.size(), hub.name);
+		if(!empty.isEmpty())
+		    ctx.log("HubFill: would fill %d barrel(s) in %s", empty.size(), hub.name);
 		continue;
 	    }
 	    for(long id : empty) {
 		ctx.check();
-		Src from = fullest(ctx, srcs);
-		if(from == null) {
+		if(fullest(ctx, srcs) == null) {
 		    ctx.log("HubFill: the Milk source cisterns are empty; stopping");
 		    break;
 		}
@@ -71,12 +68,26 @@ public class HubFill {
 		else if(r < 0)
 		    skipped++;
 	    }
-	    Milk.read(ctx, hub);
+	    /* What the hub holds now, for the post. */
+	    for(Milk.Src s : Milk.read(ctx, hub)) {
+		milk += Math.max(0, s.l);
+		nbar++;
+	    }
 	}
-	if((filled > 0) || (skipped > 0) || (joined > 0))
-	    ManageBot.notes.add(String.format("🥛 Drinking hubs: %d barrel(s) filled with milk%s%s", filled,
-					      (joined > 0) ? String.format(", %d emptied into others first", joined) : "",
-					      (skipped > 0) ? String.format(", %d skipped (not empty)", skipped) : ""));
+	if(!dry) {
+	    String line = String.format("🥛 Milk: %.0f l in %d barrel%s and cistern%s in the Drinking hub%s", milk, nbar,
+					(nbar == 1) ? "" : "s", (nbar == 1) ? "" : "s", (hubs.size() == 1) ? "" : "s");
+	    List<String> did = new ArrayList<>();
+	    if(joined > 0)
+		did.add(String.format("%d emptied into others", joined));
+	    if(filled > 0)
+		did.add(String.format("%d filled from the Milk sources", filled));
+	    if(skipped > 0)
+		did.add(String.format("%d skipped (not empty)", skipped));
+	    if(!did.isEmpty())
+		line += " (" + String.join(", ", did) + ")";
+	    ManageBot.notes.add(line);
+	}
 	return(filled);
     }
 
