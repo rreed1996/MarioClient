@@ -136,6 +136,12 @@ public class Launcher {
 		p.destroyForcibly();
 		return(new Result(false, "the client didn't close in time and was ended", readlog(result)));
 	    }
+	    Path closed = runs.resolve("closed-" + s.id + ".txt");
+	    if(!Files.exists(result) && Files.exists(closed)) {
+		Files.deleteIfExists(closed);
+		return(new Result(false, "closed from Discord (!close)", ""));
+	    }
+	    Files.deleteIfExists(closed);
 	    if(!Files.exists(result))
 		return(new Result(false, "the client closed without a result (exit code " + p.exitValue() + "; see runs/client-err-" + s.id + ".txt)", ""));
 	    String log = readlog(result);

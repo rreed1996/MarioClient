@@ -974,6 +974,7 @@ public class DiscordHub {
 	{"pause", "!pause N", "Turns schedule N off."},
 	{"resume", "!resume N", "Turns schedule N on again."},
 	{"run", "!run N", "Runs schedule N now, if its account is free and there is a free slot (Settings: most runs at once)."},
+	{"close", "!close [N|CHARACTER]", "Lists the games open on this PC, numbered; `!close 2` or `!close Mario` closes that game's program at once, also one opened by hand, with no log out first. One still open after 10 s is ended by force."},
 	{"stop", "!stop N", "Stops run N (`!stop` alone when only one is going on); it ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
@@ -1459,6 +1460,8 @@ public class DiscordHub {
 	}
 	case "version":
 	    return("Build: " + Updater.version(data));
+	case "close":
+	    return(close(rest.trim()));
 	case "stop": {
 	    /* !stop N for one run; plain !stop when only one is running. */
 	    List<SchedData.Schedule> rs = app.runs();
@@ -2030,6 +2033,102 @@ public class DiscordHub {
 		s = (v.containsKey("since") ? "re-check " : "farmall ") + v.get("seeds");
 	}
 	return((s.length() > n) ? (s.substring(0, n - 1) + "…") : s);
+    }
+
+    /* A game open on this PC: its process, character ("" at the login screen), run number ("" by hand), last heartbeat. */
+    private static class Game {
+	long pid, seen;
+	String chr, run;
+	Path file;
+	String desc() {
+	    return((chr.isEmpty() ? "at the login screen" : chr) + (run.isEmpty() ? " (played by hand)" : (" (run #" + run + ")")));
+	}
+    }
+
+    private static List<Game> gamelist() {
+	List<Game> ret = new ArrayList<>();
+	Path d = Store.dir().resolve(Notify.CLIENTS);
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(d, "alive-*.txt")) {
+	    for(Path f : ds) {
+		try {
+		    String nm = f.getFileName().toString();
+		    Game g = new Game();
+		    g.pid = Long.parseLong(nm.substring(6, nm.length() - 4));
+		    g.file = f;
+		    g.seen = Files.getLastModifiedTime(f).toMillis();
+		    String[] p = new String(Files.readAllBytes(f), StandardCharsets.UTF_8).split("\t", -1);
+		    g.chr = p[0];
+		    g.run = (p.length > 1) ? p[1] : "";
+		    ret.add(g);
+		} catch(Exception e) {
+		}
+	    }
+	} catch(Exception e) {
+	}
+	ret.sort(Comparator.comparingLong(g -> g.pid));
+	return(ret);
+    }
+
+    /*
+     * !close: lists the open games; with a number or character name, ends that game's process at once
+     * (no log out), by force after 10 s. A Scheduler run closed so is logged as closed from Discord.
+     */
+    private String close(String which) {
+	List<Game> gs = new ArrayList<>();
+	for(Game g : gamelist()) {
+	    if(ProcessHandle.of(g.pid).map(ProcessHandle::isAlive).orElse(false))
+		gs.add(g);
+	    else
+		try {Files.deleteIfExists(g.file);} catch(Exception e) {}
+	}
+	if(gs.isEmpty())
+	    return("No game is open on this PC.");
+	if(which.isEmpty()) {
+	    StringBuilder sb = new StringBuilder("**Games open** (`!close N` closes one)\n");
+	    for(int i = 0; i < gs.size(); i++)
+		sb.append(i + 1).append(". ").append(gs.get(i).desc())
+		    .append(String.format(", seen %d s ago", (System.currentTimeMillis() - gs.get(i).seen) / 1000)).append('\n');
+	    return(sb.toString());
+	}
+	Game g = null;
+	if(which.matches("\\d+")) {
+	    int n = Integer.parseInt(which);
+	    if((n < 1) || (n > gs.size()))
+		return("There are " + gs.size() + " games open. `!close` lists them.");
+	    g = gs.get(n - 1);
+	} else {
+	    for(Game c : gs) {
+		if(c.chr.equalsIgnoreCase(which))
+		    g = c;
+	    }
+	    if(g == null)
+		return("No open game plays " + which + ". `!close` lists them.");
+	}
+	Game t = g;
+	if(!t.run.isEmpty()) {
+	    try {
+		Path runs = SchedData.dir().resolve("runs");
+		Files.createDirectories(runs);
+		Files.write(runs.resolve("closed-" + t.run + ".txt"), new byte[0]);
+	    } catch(Exception e) {
+	    }
+	}
+	ProcessHandle ph = ProcessHandle.of(t.pid).orElse(null);
+	if(ph == null)
+	    return(t.desc() + " is already closed.");
+	ph.destroy();
+	boolean forced = false;
+	try {
+	    ph.onExit().get(10, java.util.concurrent.TimeUnit.SECONDS);
+	} catch(Exception e) {
+	    ph.destroyForcibly();
+	    forced = true;
+	    try {ph.onExit().get(5, java.util.concurrent.TimeUnit.SECONDS);} catch(Exception e2) {}
+	}
+	try {Files.deleteIfExists(t.file);} catch(Exception e) {}
+	if(ph.isAlive())
+	    return("Couldn't close " + t.desc() + ": it is still running.");
+	return("Closed " + t.desc() + (forced ? " (it didn't close by itself, so it was ended by force)." : "."));
     }
 
     /* Games open on this PC, from their heartbeat files (Notify.heartbeat). */
