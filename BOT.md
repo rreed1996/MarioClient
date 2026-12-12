@@ -171,6 +171,10 @@ Storage upkeep. `swill` is an alias.
    - A bulk area with chests keeps the best of the item in its chests instead, the barrels included, and empties the barrels (see "Best kept in chests" in CROPS.md).
 2. Storage areas over an item's limit are trimmed the same way. Barrel areas empty their lowest-quality barrel; stockpile areas are cut down to their pile limit.
 3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full (or the area's Fill %) and packed.
+4. Empty barrels in the Drinking hubs are filled with milk, nearest hub first.
+   - Each barrel is carried to the Milk source cistern holding the most milk, filled there and put back where it stood. The next barrel goes to whichever cistern holds the most then, so they go down evenly.
+   - Only an empty barrel is ever taken to a cistern. It is checked before lifting and again just before the cistern, so nothing pours into the cistern's milk. A barrel holding anything is left alone.
+   - Water barrels and barrels already holding milk are not touched.
 
 `dry=yes` reports without moving anything.
 
@@ -461,6 +465,7 @@ A running bot pauses to drink when stamina or energy is low. It drinks milk firs
 
 Refilling happens only at areas with the **Drinking hub** role, never at a Milk source:
 - With no milk left, the bot goes to the nearest Drinking hub and fills its waterskins, jugs and buckets from barrels or cisterns of milk there.
+- It takes from the one holding the least milk first, so a barrel is emptied before the next is started. `manage` fills the empty barrels again.
 - When that hub runs out, it moves on to the next nearest.
 - Only when no hub has milk, and water is allowed, it fills them from barrels of water in the hubs.
 - Each refill also reads how much milk is left in the hub.

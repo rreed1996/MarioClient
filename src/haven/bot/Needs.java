@@ -485,10 +485,15 @@ public class Needs {
 	List<GItem> left = new ArrayList<>(todo);
 	try {
 	    List<Gob> full = new ArrayList<>();
+	    Map<Gob, Double> litres = new HashMap<>();
 	    if(milk) {
 		/* Every barrel and cistern of milk there, read (also recorded for !milk and the setpoint). */
-		for(Milk.Src s : Milk.read(ctx, hub))
-		    if(s.l > 0.5) full.add(s.g);
+		for(Milk.Src s : Milk.read(ctx, hub)) {
+		    if(s.l > 0.5) {
+			full.add(s.g);
+			litres.put(s.g, s.l);
+		    }
+		}
 		if(full.isEmpty())
 		    ctx.log("No barrel or cistern with milk in %s", hub.name);
 	    } else {
@@ -499,7 +504,7 @@ public class Needs {
 	    }
 	    for(GItem v : todo) {
 		ctx.check();
-		Gob b = ctx.nearest(full);
+		Gob b = milk ? lowest(ctx, full, litres) : ctx.nearest(full);
 		if(b == null)
 		    break;
 		if(!ctx.approach(b, 1.5 * MCache.tilesz.x)) {
@@ -510,7 +515,7 @@ public class Needs {
 		boolean ok = fill(ctx, v, b, milk);
 		if(!ok) {
 		    full.remove(b);	/* Ran dry, or won't fill from it: the next one. */
-		    Gob nb = ctx.nearest(full);
+		    Gob nb = milk ? lowest(ctx, full, litres) : ctx.nearest(full);
 		    if((nb != null) && ctx.approach(nb, 1.5 * MCache.tilesz.x))
 			ok = fill(ctx, v, nb, milk);
 		}
@@ -527,6 +532,22 @@ public class Needs {
 	    unreached.set(true);
 	}
 	return(left);
+    }
+
+    /* The milk barrel or cistern holding the least, so one is emptied before the next; on a tie, the nearest. */
+    private static Gob lowest(BotContext ctx, List<Gob> full, Map<Gob, Double> litres) {
+	Coord2d me = ctx.mypos();
+	Gob best = null;
+	for(Gob g : full) {
+	    if(best == null) {
+		best = g;
+		continue;
+	    }
+	    double l = litres.get(g), bl = litres.get(best);
+	    if((l < bl - 0.5) || ((Math.abs(l - bl) <= 0.5) && (me != null) && (g.rc.dist(me) < best.rc.dist(me))))
+		best = g;
+	}
+	return(best);
     }
 
     /* Fills container v from barrel or cistern b (player next to it) and puts it back where it was. */

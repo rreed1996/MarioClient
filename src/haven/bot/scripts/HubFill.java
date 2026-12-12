@@ -1,0 +1,220 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/*
+ * Fills the empty barrels of the Drinking hubs with milk, nearest hub first.
+ * Each barrel is carried to the fullest Milk source cistern and filled there.
+ * A barrel holding anything is never taken to a cistern, as it would pour in.
+ */
+public class HubFill {
+    static final double BARREL_L = 100;
+
+    static class Src {
+	final Areas.Area area;
+	final long id;
+	final Coord2d rc;
+	double l;
+	Src(Areas.Area area, Gob g, double l) {this.area = area; this.id = g.id; this.rc = g.rc; this.l = l;}
+    }
+
+    /* Returns how many barrels were filled. dry: the plan only. */
+    public static int run(BotContext ctx, boolean dry) {
+	try(Timing.Span t = Timing.begin("filling hub barrels")) {
+	    return(run0(ctx, dry));
+	}
+    }
+
+    private static int run0(BotContext ctx, boolean dry) {
+	List<Areas.Area> hubs = Needs.hubs(ctx);
+	if(hubs.isEmpty())
+	    return(0);
+	List<Src> srcs = null;
+	int filled = 0, skipped = 0;
+	for(Areas.Area hub : hubs) {
+	    ctx.check();
+	    Area tiles = ctx.arrive(hub);
+	    List<Long> empty = new ArrayList<>();
+	    for(Gob b : Barrels.inarea(ctx, tiles)) {
+		if(!Barrels.filled(b))
+		    empty.add(b.id);
+	    }
+	    ctx.log("HubFill: %s has %d empty barrel(s)", hub.name, empty.size());
+	    if(empty.isEmpty())
+		continue;
+	    if(srcs == null) {
+		srcs = sources(ctx);
+		if(srcs.isEmpty()) {
+		    ctx.log("HubFill: no Milk source cistern holds milk; nothing to fill with");
+		    return(filled);
+		}
+		ctx.arrive(hub);
+	    }
+	    if(dry) {
+		ctx.log("HubFill: would fill %d barrel(s) in %s", empty.size(), hub.name);
+		continue;
+	    }
+	    for(long id : empty) {
+		ctx.check();
+		Src from = fullest(ctx, srcs);
+		if(from == null) {
+		    ctx.log("HubFill: the Milk source cisterns are empty; stopping");
+		    break;
+		}
+		int r = fillone(ctx, hub, id, srcs);
+		if(r > 0)
+		    filled++;
+		else if(r < 0)
+		    skipped++;
+	    }
+	    Milk.read(ctx, hub);
+	}
+	if((filled > 0) || (skipped > 0))
+	    ManageBot.notes.add(String.format("🥛 Drinking hubs: %d barrel(s) filled with milk%s", filled,
+					      (skipped > 0) ? String.format(", %d skipped (not empty)", skipped) : ""));
+	return(filled);
+    }
+
+    /* Every Milk source cistern holding milk, with its litres. */
+    static List<Src> sources(BotContext ctx) {
+	List<Src> ret = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(!a.has(Areas.MILK, null))
+		continue;
+	    Area tiles = ctx.arrive(a);
+	    for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Swill.CISTERN)))) {
+		ctx.check();
+		double l = readmilk(ctx, c);
+		if(l < 0) {
+		    ctx.log("HubFill: the cistern at %s in %s didn't open; passed over", c.rc, a.name);
+		    continue;
+		}
+		ctx.log("HubFill: Milk source cistern at %s in %s: %.0f l", c.rc, a.name, l);
+		if(l > 0.5)
+		    ret.add(new Src(a, c, l));
+	    }
+	}
+	return(ret);
+    }
+
+    /* Litres of milk in cistern c from its window: 0 if it holds something else, -1 if it won't open. */
+    static double readmilk(BotContext ctx, Gob c) {
+	Window w = Swill.openwnd(ctx, c, Swill.CISTERNWND);
+	if(w == null)
+	    return(-1);
+	List<String> tx = ctx.texts(w);
+	boolean milk = false;
+	for(String s : tx)
+	    milk |= Needs.ismilk(s);
+	double l = Swill.readcistern(tx)[0];
+	ctx.closewindow(w);
+	ctx.sleep(300);
+	return(milk ? l : 0);
+    }
+
+    /* The cistern holding the most milk; on a tie, the nearest. */
+    static Src fullest(BotContext ctx, List<Src> srcs) {
+	Coord2d me = ctx.mypos();
+	Src best = null;
+	for(Src s : srcs) {
+	    if(s.l <= 0.5)
+		continue;
+	    if((best == null) || (s.l > best.l + 0.5) ||
+	       ((Math.abs(s.l - best.l) <= 0.5) && (me != null) && (s.rc.dist(me) < best.rc.dist(me))))
+		best = s;
+	}
+	return(best);
+    }
+
+    /* Litres in the barrel from its window: 0 if empty, -1 if it won't open. */
+    static double readbarrel(BotContext ctx, Gob b) {
+	Window w = Swill.openwnd(ctx, b, GameFacts.s("win.barrel"));
+	if(w == null)
+	    return(-1);
+	double l = Swill.readcistern(ctx.texts(w))[0];
+	ctx.closewindow(w);
+	ctx.sleep(300);
+	return(l);
+    }
+
+    /*
+     * One barrel: checked empty, lifted, checked again, filled at the fullest cistern,
+     * put back where it stood. 1 filled, 0 not, -1 skipped as not empty.
+     */
+    static int fillone(BotContext ctx, Areas.Area hub, long id, List<Src> srcs) {
+	Gob b = Animals.byid(ctx, id);
+	if(b == null)
+	    return(0);
+	if(Barrels.filled(b) || (readbarrel(ctx, b) != 0)) {
+	    ctx.log("HubFill: the barrel at %s isn't empty (or wouldn't open); left alone", b.rc);
+	    return(-1);
+	}
+	Coord2d pos = b.rc;
+	double ang = b.a;
+	if(!Swill.lift(ctx, b)) {
+	    ctx.log("HubFill: couldn't lift the barrel at %s", pos);
+	    return(0);
+	}
+	boolean ok = false;
+	try {
+	    while(true) {
+		ctx.check();
+		Src from = fullest(ctx, srcs);
+		if(from == null)
+		    break;
+		Gob cb = Animals.byid(ctx, id);
+		if((cb == null) || !BotContext.carried(cb))
+		    throw(new IllegalStateException("The hub barrel is no longer carried"));
+		/* Never at a cistern with anything in the barrel: it would pour in. */
+		if(Barrels.filled(cb)) {
+		    ctx.log("HubFill: the carried barrel holds %s; not taking it to a cistern", Barrels.contents(cb));
+		    break;
+		}
+		ctx.log("HubFill: filling the barrel from %s at %s (%.0f l)", from.area.name, from.rc, from.l);
+		ok = fillat(ctx, from, cb);
+		if(ok) {
+		    /* A cistern window can't be opened while carrying: a barrel takes up to 100 l. */
+		    from.l = Math.max(0, from.l - BARREL_L);
+		    ctx.log("HubFill: filled; the cistern at %s holds about %.0f l now", from.rc, from.l);
+		    break;
+		}
+		ctx.log("HubFill: the cistern at %s gave nothing; trying the next", from.rc);
+		from.l = 0;
+	    }
+	} finally {
+	    ctx.arrive(hub);
+	    Gob back = Animals.byid(ctx, id);
+	    if((back != null) && BotContext.carried(back) && !Swill.putdown(ctx, back, pos, ang))
+		ctx.log("HubFill: couldn't put the barrel back where it stood at %s", pos);
+	}
+	return(ok ? 1 : 0);
+    }
+
+    /* At cistern src with the carried empty barrel: right-click it until the barrel holds milk. */
+    private static boolean fillat(BotContext ctx, Src src, Gob barrel) {
+	ctx.arrive(src.area);
+	long end = System.currentTimeMillis() + Animals.CHASE;
+	List<Coord2d> tried = new ArrayList<>();
+	while(System.currentTimeMillis() < end) {
+	    if(!Animals.near(ctx, src.id, end, tried, null))
+		break;
+	    Gob cg = Animals.byid(ctx, src.id);
+	    if(cg == null)
+		break;
+	    if(Barrels.filled(barrel))
+		return(true);
+	    ctx.rclick(cg);
+	    if(Animals.began(ctx, () -> Barrels.filled(barrel), 8000)) {
+		ctx.waitidle(5000);
+		return(true);
+	    }
+	    Coord2d me = ctx.mypos();
+	    if((me != null) && (Animals.edgedist(cg, me) <= MCache.tilesz.x / 2))
+		return(false);
+	    ctx.note("Filling from the cistern at %s didn't start; another spot", cg.rc);
+	}
+	return(false);
+    }
+}
