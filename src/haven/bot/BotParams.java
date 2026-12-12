@@ -15,6 +15,7 @@ public class BotParams {
 	TEXT,	/* free text, e.g. an item name */
 	SCENARIO, /* a saved scenario's name */
 	WOOD,	/* "any" or a kind of tree seen in the game (Trees.kindnames) */
+	STONE,	/* a kind of stone (Paving.stonenames) */
     }
 
     public static class P {
@@ -149,7 +150,7 @@ public class BotParams {
 	    yesno("clear", "Clear area first?", "yes", "Run the clearing job on the area first (trees, stumps, bushes, boulders, logs)"),
 	    yesno("drop", "Clearing drops at once", "yes", "For the clearing first: everything it gathers is dropped where it comes in and every log sawn on the spot"));
 	bot("pave", "Lay stone paving", "Lays stone paving of one kind over a Paving area, fetching the stone from storage.",
-	    text("stone", "Stone", "", true, "The kind of stone to pave with (granite, basalt...)"),
+	    new P("stone", Kind.STONE, "Stone", "", true, null, "The kind of stone to pave with: those named under Take in an area, or known to go into stone piles"),
 	    area("area", "Paving area", Paving.ROLE, false, "The area to pave. Empty: the nearest area with the Paving role"));
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),

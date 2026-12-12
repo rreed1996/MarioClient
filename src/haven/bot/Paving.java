@@ -58,6 +58,30 @@ public class Paving {
 	return(null);
     }
 
+    /*
+     * Stone kinds to choose from: those named under Take in any area (where the job fetches), those
+     * known to go into stone piles, and the pile group fact. Short names, sorted.
+     */
+    public static List<String> stonenames(Iterable<Areas.Area> areas) {
+	String pile = GameFacts.s("obj.stonepile");
+	String grp = Inv.shortname(pile);
+	Set<String> ret = new TreeSet<>();
+	for(String s : GameFacts.list("pilegroup." + grp))
+	    if(!s.trim().isEmpty()) ret.add(s.trim().toLowerCase());
+	for(String it : FullLooks.itemsin(pile))
+	    ret.add(Inv.shortname(it).toLowerCase());
+	if(areas != null) {
+	    for(Areas.Area a : areas) {
+		for(String e : a.take) {
+		    String p = Areas.itempat(e);
+		    if(!Areas.isgroup(e) && !p.isEmpty() && Areas.inpilegroup(grp, p))
+			ret.add(Inv.shortname(p).toLowerCase());
+		}
+	    }
+	}
+	return(new ArrayList<>(ret));
+    }
+
     /* Starts laying stone paving over tiles t (br exclusive). */
     public static void lay(BotContext ctx, haven.Area t) {
 	ctx.touch();
