@@ -172,6 +172,7 @@ Storage upkeep. `swill` is an alias.
 2. Storage areas over an item's limit are trimmed the same way. Barrel areas empty their lowest-quality barrel; stockpile areas are cut down to their pile limit.
 3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full (or the area's Fill %) and packed.
 4. Empty barrels in the Drinking hubs are filled with milk, nearest hub first.
+   - First the hub's milk is put into as few barrels as possible, any kind together: the barrel holding least is carried to the fullest one with room and poured, the rest into the next one. A carried barrel is never clicked on another once empty, as it would take that barrel's milk.
    - Each barrel is carried to the Milk source cistern holding the most milk, filled there and put back where it stood. The next barrel goes to whichever cistern holds the most then, so they go down evenly.
    - Only an empty barrel is ever taken to a cistern. It is checked before lifting and again just before the cistern, so nothing pours into the cistern's milk. A barrel holding anything is left alone.
    - Water barrels and barrels already holding milk are not touched.

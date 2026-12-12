@@ -32,9 +32,11 @@ public class HubFill {
 	if(hubs.isEmpty())
 	    return(0);
 	List<Src> srcs = null;
-	int filled = 0, skipped = 0;
+	int filled = 0, skipped = 0, joined = 0;
 	for(Areas.Area hub : hubs) {
 	    ctx.check();
+	    if(!dry)
+		joined += consolidate(ctx, hub);
 	    Area tiles = ctx.arrive(hub);
 	    List<Long> empty = new ArrayList<>();
 	    for(Gob b : Barrels.inarea(ctx, tiles)) {
@@ -71,8 +73,9 @@ public class HubFill {
 	    }
 	    Milk.read(ctx, hub);
 	}
-	if((filled > 0) || (skipped > 0))
-	    ManageBot.notes.add(String.format("🥛 Drinking hubs: %d barrel(s) filled with milk%s", filled,
+	if((filled > 0) || (skipped > 0) || (joined > 0))
+	    ManageBot.notes.add(String.format("🥛 Drinking hubs: %d barrel(s) filled with milk%s%s", filled,
+					      (joined > 0) ? String.format(", %d emptied into others first", joined) : "",
 					      (skipped > 0) ? String.format(", %d skipped (not empty)", skipped) : ""));
 	return(filled);
     }
@@ -216,5 +219,115 @@ public class HubFill {
 	    ctx.note("Filling from the cistern at %s didn't start; another spot", cg.rc);
 	}
 	return(false);
+    }
+
+    static class Bar {
+	final long id;
+	final Coord2d rc;
+	final double a;
+	double l;
+	Bar(Gob g, double l) {this.id = g.id; this.rc = g.rc; this.a = g.a; this.l = l;}
+    }
+
+    /*
+     * Puts the hub's milk into as few barrels as possible, any kind together. The
+     * barrel holding least is carried to the fullest one with room and poured, the
+     * rest into the next. Returns how many barrels ended empty.
+     */
+    static int consolidate(BotContext ctx, Areas.Area hub) {
+	try(Timing.Span t = Timing.begin("joining hub milk")) {
+	    List<Bar> bars = new ArrayList<>();
+	    for(Milk.Src s : Milk.read(ctx, hub)) {
+		if(!s.cistern && (s.l > 0.5))
+		    bars.add(new Bar(s.g, s.l));
+	    }
+	    int emptied = 0;
+	    for(int round = 0; round < 20; round++) {
+		ctx.check();
+		List<Bar> room = new ArrayList<>();
+		for(Bar b : bars) {
+		    if((b.l > 0.5) && (b.l < BARREL_L - 0.5))
+			room.add(b);
+		}
+		if(room.size() < 2)
+		    break;
+		room.sort(Comparator.comparingDouble(b -> b.l));
+		Bar src = room.get(0);
+		List<Bar> to = new ArrayList<>(room.subList(1, room.size()));
+		to.sort(Comparator.comparingDouble(b -> -b.l));
+		ctx.log("HubFill: joining the %.0f l barrel at %s into the fullest with room in %s", src.l, src.rc, hub.name);
+		if(!pourout(ctx, hub, src, to))
+		    break;
+		if(src.l <= 0.5)
+		    emptied++;
+	    }
+	    if(emptied > 0)
+		ctx.log("HubFill: %d barrel(s) in %s emptied into the others", emptied, hub.name);
+	    return(emptied);
+	}
+    }
+
+    /*
+     * Lifts src and pours it into the barrels in to, in order, until it is empty, then
+     * puts it back. A carried barrel is never clicked on another once empty: it would
+     * take that one's milk. Litres are read again after. False if nothing moved.
+     */
+    private static boolean pourout(BotContext ctx, Areas.Area hub, Bar src, List<Bar> to) {
+	Gob b = Animals.byid(ctx, src.id);
+	if((b == null) || !Barrels.filled(b))
+	    return(false);
+	if(!Swill.lift(ctx, b)) {
+	    ctx.log("HubFill: couldn't lift the barrel at %s", src.rc);
+	    return(false);
+	}
+	double start = src.l;
+	List<Bar> touched = new ArrayList<>();
+	try {
+	    for(Bar d : to) {
+		ctx.check();
+		Gob cb = Animals.byid(ctx, src.id);
+		if((cb == null) || !BotContext.carried(cb))
+		    throw(new IllegalStateException("The hub barrel is no longer carried"));
+		if(!Barrels.filled(cb))
+		    break;
+		Gob dg = Animals.byid(ctx, d.id);
+		if((dg == null) || !ctx.approach(dg, 1.5 * MCache.tilesz.x))
+		    continue;
+		ctx.rclick(dg);
+		ctx.sleep(1500);
+		ctx.waitidle(5000);
+		touched.add(d);
+		/* As the game pours: up to 100 l in the other, the rest stays carried. */
+		double moved = Math.min(src.l, BARREL_L - d.l);
+		d.l += moved;
+		src.l -= moved;
+		if(src.l <= 0.5)
+		    break;
+	    }
+	} finally {
+	    ctx.arrive(hub);
+	    Gob back = Animals.byid(ctx, src.id);
+	    if((back != null) && BotContext.carried(back) && !Swill.putdown(ctx, back, src.rc, src.a))
+		ctx.log("HubFill: couldn't put the barrel back where it stood at %s", src.rc);
+	}
+	if(touched.isEmpty())
+	    return(false);
+	/* The real litres, from the windows. */
+	Gob sg = Animals.byid(ctx, src.id);
+	double sl = (sg == null) ? -1 : readbarrel(ctx, sg);
+	if(sl >= 0)
+	    src.l = sl;
+	for(Bar d : touched) {
+	    Gob dg = Animals.byid(ctx, d.id);
+	    double dl = (dg == null) ? -1 : readbarrel(ctx, dg);
+	    if(dl >= 0)
+		d.l = dl;
+	}
+	ctx.log("HubFill: the barrel at %s now holds %.0f l", src.rc, src.l);
+	if((sl >= 0) && (sl >= start - 0.5)) {
+	    ctx.log("HubFill: nothing poured out of it; joining stops here");
+	    return(false);
+	}
+	return(true);
     }
 }
