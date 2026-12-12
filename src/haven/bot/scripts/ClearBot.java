@@ -42,7 +42,8 @@ public class ClearBot extends Bot {
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	area = z;
-	List<haven.Area> secs = Sections.snake(tiles, Sections.SIZE);
+	/* Sections kept relative to the area's corner: its tiles are read again each time (here). */
+	List<haven.Area> secs = Sections.snake(haven.Area.sized(Coord.z, tiles.sz()), Sections.SIZE);
 	boolean done = false;
 	try {
 	    for(int round = 1; round <= ROUNDS; round++) {
@@ -119,7 +120,7 @@ public class ClearBot extends Bot {
 	    givenup.add(Inv.shortname(BotContext.resname(g)) + " at " + BotContext.tileof(g.rc));
     }
 
-    /* The area, and the section worked now. */
+    /* The area, and the section worked now, relative to the area's north-west corner. */
     private Areas.Area area;
     private haven.Area sec;
 
@@ -131,7 +132,19 @@ public class ClearBot extends Bot {
      * done (left); after that anywhere in it, so the next object is walked to straight.
      */
     private haven.Area here(BotContext ctx) {
-	haven.Area ret = Sections.enter(ctx, area, sec, !seen);
+	/*
+	 * Where the area lies is read again every time: read while its map wasn't loaded yet it can be a
+	 * whole map grid off, and a section kept from then would send the character there.
+	 */
+	haven.Area tiles = area.tiles(ctx.lc);
+	if(tiles == null)
+	    tiles = ctx.arrive(area);
+	haven.Area abs = haven.Area.corn(sec.ul.add(tiles.ul), sec.br.add(tiles.ul));
+	haven.Area ret = Sections.enter(ctx, area, abs, !seen);
+	/* Read again once there, now that its map is loaded. */
+	haven.Area now = area.tiles(ctx.lc);
+	if((now != null) && !now.ul.equals(tiles.ul))
+	    ret = haven.Area.corn(sec.ul.add(now.ul), sec.br.add(now.ul));
 	seen = true;
 	return(ret);
     }
