@@ -551,7 +551,7 @@ public class AreaWindow extends Window {
 			    a.specs.addAll(nsp);
 			    touch();
 			});
-		    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the clearing job makes there");
+		    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way. Tried first; another side is used when its landing line is blocked");
 		    y += UI.scale(30);
 		} else if(r.equals(Trees.COMPOST)) {
 		    y = head(p, pretty(r), y);
@@ -726,7 +726,7 @@ public class AreaWindow extends Window {
 		    sb.change(side[0].toUpperCase());
 		    save.run();
 		});
-	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
+	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way. A side with a clear landing line is tried first, this one first; else this side over the farm's own trees");
 	    return(y + UI.scale(30));
 	}
 
