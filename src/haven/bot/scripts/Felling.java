@@ -231,6 +231,18 @@ public class Felling {
 	return(chop(ctx, g, from, false));
     }
 
+    /*
+     * Is me as good as from for the fall: on the same line from the trunk within 10 degrees, and no more
+     * than 4 units nearer or farther. Saves a walk of a step or two that the pathfinder often refuses.
+     */
+    private static boolean inline(Coord2d trunk, Coord2d from, Coord2d me) {
+	Coord2d a = from.sub(trunk), b = me.sub(trunk);
+	if((a.abs() == 0) || (b.abs() == 0) || (Math.abs(a.abs() - b.abs()) > 4.0))
+	    return(false);
+	double cos = ((a.x * b.x) + (a.y * b.y)) / (a.abs() * b.abs());
+	return(cos >= Math.cos(Math.toRadians(10)));
+    }
+
     /* strict: when the spot from can't be reached, no chop at all (the fall side would not hold). */
     public static boolean chop(BotContext ctx, Gob g, Coord2d from, boolean strict) {
 	long id = g.id;
@@ -252,7 +264,7 @@ public class Felling {
 	    /* Back on the felling side each time: drinking steps the character aside. */
 	    if(from != null) {
 		Coord2d me = ctx.mypos();
-		if((me == null) || (me.dist(from) > 2.0)) {
+		if((me == null) || ((me.dist(from) > 2.0) && !inline(t.rc, from, me))) {
 		    if(!ctx.walk(from, 1.5)) {
 			if(strict) {
 			    ctx.note("Couldn't stand at %s to chop; not chopping from elsewhere", from);
