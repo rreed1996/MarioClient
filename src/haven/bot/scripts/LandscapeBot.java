@@ -206,11 +206,20 @@ public class LandscapeBot extends Bot {
 	/* Drinking doesn't stop the survey's digging: no step aside. */
 	Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
 	before.addAll(ctx.items(ctx.maininv()));
-	try(Needs.Held h = Needs.inplace()) {
+	/* While a drink goes on the room is still watched: the dig is stopped there, which ends the drink too. */
+	boolean[] full = {false};
+	Runnable during = () -> {
+	    dropextras(ctx, before);
+	    if(!full[0] && (ctx.freeslots(ctx.maininv()) <= free)) {
+		full[0] = true;
+		ctx.stopaction();
+	    }
+	};
+	try(Needs.Held h = Needs.inplace(during)) {
 	    while(true) {
 		ctx.check();
 		dropextras(ctx, before);
-		if(ctx.freeslots(ctx.maininv()) <= free) {
+		if(full[0] || (ctx.freeslots(ctx.maininv()) <= free)) {
 		    ctx.stopaction();
 		    ctx.sleep(600);
 		    return(Stop.FULL);

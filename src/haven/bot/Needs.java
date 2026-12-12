@@ -48,6 +48,16 @@ public class Needs {
 	public void close();
     }
 
+    /* Run while a drink goes on in place, for work that must keep watching (the room left while a survey digs). */
+    private static final ThreadLocal<Runnable> during = new ThreadLocal<>();
+
+    public static Held inplace(Runnable watch) {
+	Runnable was = during.get();
+	during.set(watch);
+	Held h = inplace();
+	return(() -> {h.close(); during.set(was);});
+    }
+
     public static Held inplace() {
 	inplace.get()[0]++;
 	return(() -> inplace.get()[0]--);
@@ -687,6 +697,9 @@ public class Needs {
 	    long still = System.currentTimeMillis(), end = still + 90000;
 	    while(System.currentTimeMillis() < end) {
 		ctx.sleep(300);
+		Runnable w = during.get();
+		if(w != null)
+		    w.run();
 		if(done.getAsBoolean() || clicked(ctx, t0))
 		    break;
 		double s = ctx.stamina(), e = ctx.energy();
