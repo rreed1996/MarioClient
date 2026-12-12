@@ -226,6 +226,9 @@ public class Needs {
     static void enddrink(BotContext ctx, GItem it) {
 	/* A bot's own clicks don't cancel a drink by surprise: ended once, not checked. */
 	if(!hand.get()) {
+	    /* An emptied container has ended the drink itself, and offers no Sip: nothing to end. */
+	    if((liquid(it) == null) || (amount(it) <= 0.001))
+		return;
 	    if((inplace.get()[0] == 0) || !sip(ctx, it))
 		ctx.stopaction();
 	    return;

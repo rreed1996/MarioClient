@@ -198,8 +198,19 @@ public class Felling {
 		lying.add(l.id);
 	    if(!chop(ctx, g, from, true))
 		return(Fell.FAILED);
-	    ctx.sleep(2500);
-	    List<Gob> fresh = ctx.gobs(o -> Trees.islog(BotContext.resname(o)) && (o.rc.dist(trunk) <= r) && !lying.contains(o.id));
+	    /* The logs land a moment after the tree goes: until their count holds for 0.6 s, 3 s at most. */
+	    List<Gob> fresh = Collections.emptyList();
+	    long end = System.currentTimeMillis() + 3000, still = System.currentTimeMillis();
+	    while(System.currentTimeMillis() < end) {
+		ctx.sleep(200);
+		List<Gob> now = ctx.gobs(o -> Trees.islog(BotContext.resname(o)) && (o.rc.dist(trunk) <= r) && !lying.contains(o.id));
+		if(now.size() != fresh.size()) {
+		    fresh = now;
+		    still = System.currentTimeMillis();
+		} else if(!fresh.isEmpty() && (System.currentTimeMillis() - still >= 600)) {
+		    break;
+		}
+	    }
 	    if(!TreeFall.learn(res, trunk, fall, fresh))
 		ctx.log("Felling: the %s's logs didn't fall %s", Inv.shortname(res), sidename(fall));
 	    TreeFall.remember(fresh);
