@@ -429,6 +429,9 @@ public class SchedulerApp extends JFrame {
 	s.account = m.account;
 	s.chr = m.chr;
 	s.job = SchedData.withcount(m.job, o.left());
+	/* An order for one stone made by a Dig stone script that names none (Any stone): dig that stone, at the area set to it. */
+	if(s.job.trim().matches("stone(\\s.*)?") && !s.job.matches("(?s).*\\bstone=(?!any\\b)\\S.*") && !haven.bot.Areas.isgroup(o.item))
+	    s.job = s.job.replaceFirst("\\s*\\bstone=\\S*", "").trim() + " stone=" + o.item.substring(o.item.lastIndexOf('/') + 1);
 	s.record = m.record;
 	s.waitbusy = true;
 	s.temp = true;
