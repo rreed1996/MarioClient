@@ -380,7 +380,7 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 Empties a Clearing area (the nearest, or `area=`) of everything, without replanting, then deletes the area.
 
 - Give an area the Clearing role. In its gear window, set the side trees are felled from (N/E/S/W; north if not set).
-- When it stops, finished or not, it deletes the Clearing area.
+- When everything is cleared it deletes the Clearing area. A run that stops early (time limit, stopped) keeps it, so the next run carries on.
 - A large area is worked in sections of 31x31 tiles, one at a time. The character walks into each section first, so everything in it is loaded, and the job is done only when every section is clear.
 - Each round, section by section, in this order, so it makes fewer trips to storage:
   - Gathering: every option but Chop is taken from all trees and bushes. It stores what it carries when only a 2x2 space is left, then comes back.

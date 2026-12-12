@@ -7,7 +7,7 @@ import java.util.*;
 /*
  * clear area=NAME drop=no
  * Empties a Clearing area of boulders, bushes, logs, trees and stumps, without replanting. When it
- * stops, finished or not, the area is deleted.
+ * has cleared everything, the area is deleted; stopped early, it is kept.
  */
 public class ClearBot extends Bot {
     /* Tries before an object is given up, and rounds at most. */
@@ -77,8 +77,9 @@ public class ClearBot extends Bot {
 		    break;
 	    }
 	} finally {
-	    /* Its area goes whenever the job stops. */
-	    ctx.areas.remove(z);
+	    /* Its area goes only once everything is cleared; a run stopped early leaves it for the next. */
+	    if(done)
+		ctx.areas.remove(z);
 	    String s = String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
 				     z.name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
 				     (givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup))) +
