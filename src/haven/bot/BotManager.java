@@ -448,7 +448,8 @@ public class BotManager {
 	if((ctx == null) || !running())
 	    return;
 	long now = System.currentTimeMillis();
-	if(now - stepstart > steplimit) {
+	/* Started by hand (no schedule): no time limit, only the check for a step that stopped acting. */
+	if(!Notify.RUN.isEmpty() && (now - stepstart > steplimit)) {
 	    log("Step exceeded time limit; stopping it");
 	    stop();
 	} else if(now - ctx.lastaction() > stalllimit) {
