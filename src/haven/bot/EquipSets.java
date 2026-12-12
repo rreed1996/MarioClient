@@ -206,11 +206,7 @@ public class EquipSets {
      */
     private static String emptyhands(BotContext ctx, java.util.function.Predicate<String> isit) {
 	/* A menu left open (a right-click that got no answer) makes the game ignore clicks on items. */
-	FlowerMenu m = ctx.flowermenu();
-	if(m != null) {
-	    synchronized(ctx.ui) {m.wdgmsg("cl", -1);}
-	    ctx.waitfor(() -> ctx.flowermenu() == null, 1500);
-	}
+	ctx.closemenu();
 	for(GItem g : others(ctx, isit)) {
 	    ctx.check();
 	    String nm = Inv.shortname(g.resource().name);

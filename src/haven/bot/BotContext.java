@@ -486,6 +486,33 @@ public class BotContext {
 	Danger.tick(this);
 	/* Any bot, at any step: pause to drink when stamina is low (Needs). */
 	Needs.tick(this);
+	straymenu();
+    }
+
+    /* A menu open this long was never answered (it came after its wait ended): the game ignores item clicks while it is. */
+    private static final long STRAY = 4000;
+    private FlowerMenu menuseen = null;
+    private long menuat = 0;
+
+    private void straymenu() {
+	FlowerMenu m = flowermenu();
+	long now = System.currentTimeMillis();
+	if(m != menuseen) {
+	    menuseen = m;
+	    menuat = now;
+	} else if((m != null) && (now - menuat > STRAY)) {
+	    log("Closing a menu left open");
+	    closemenu();
+	}
+    }
+
+    /* Closes the open menu, if any. */
+    public void closemenu() {
+	FlowerMenu m = flowermenu();
+	if(m == null)
+	    return;
+	synchronized(ui) {m.wdgmsg("cl", -1);}
+	waitfor(() -> flowermenu() == null, 1500);
     }
 
     public void sleep(long ms) {
@@ -1212,7 +1239,8 @@ public class BotContext {
 
     /* Waits for a flower menu and picks the option named opt. Closes the menu if it is missing. */
     public boolean choose(String opt, long timeout) {
-	if(!waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, timeout))
+	/* A late menu is still taken: 2 s more before giving up, so none is left open behind. */
+	if(!waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, timeout + 2000))
 	    return(false);
 	FlowerMenu m = flowermenu();
 	synchronized(ui) {
@@ -1286,6 +1314,8 @@ public class BotContext {
     /* Right-clicks a gob and picks a flower-menu option, e.g. ("Harvest"). */
     public boolean interact(Gob gob, String opt) {
 	approach(gob, 1.5 * MCache.tilesz.x);
+	/* A menu still open from before would take this click's place. */
+	closemenu();
 	rclick(gob);
 	return(choose(opt, 3000));
     }

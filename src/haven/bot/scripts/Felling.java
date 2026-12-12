@@ -27,6 +27,7 @@ public class Felling {
     private static List<String> options(BotContext ctx, Gob g) {
 	if(ctx.holding())
 	    ctx.putback();
+	ctx.closemenu();
 	ctx.rclick(g);
 	if(!ctx.waitfor(() -> {FlowerMenu m = ctx.flowermenu(); return((m != null) && (m.opts != null));}, 6000))
 	    return(null);
