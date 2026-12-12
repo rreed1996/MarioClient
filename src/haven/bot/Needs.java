@@ -219,11 +219,17 @@ public class Needs {
     }
 
     /*
-     * Ends a drink and checks it ended: the container still going down 1.5 s on means it didn't,
-     * and it is ended again. Working on: Sip first. Walking by hand: a click on the spot walked to,
+     * Ends a drink and, played by hand, checks it ended: the container still going down 1.5 s on
+     * means it didn't, and it is ended again. Working on: Sip first. Walking by hand: a click on the spot walked to,
      * which keeps the walk. Else a ground click where the character stands.
      */
     static void enddrink(BotContext ctx, GItem it) {
+	/* A bot's own clicks don't cancel a drink by surprise: ended once, not checked. */
+	if(!hand.get()) {
+	    if((inplace.get()[0] == 0) || !sip(ctx, it))
+		ctx.stopaction();
+	    return;
+	}
 	for(int i = 0; i < 3; i++) {
 	    Coord2d to = walkto;
 	    boolean sipped = (i == 0) && (inplace.get()[0] > 0) && sip(ctx, it);
