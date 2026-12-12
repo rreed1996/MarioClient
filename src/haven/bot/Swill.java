@@ -577,12 +577,31 @@ public class Swill {
     private static boolean lift0(BotContext ctx, Gob trough) {
 	if(ctx.holding())
 	    ctx.putback();
-	if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
-	    return(false);
-	ctx.act(GameFacts.s("act.carry"));
-	ctx.sleep(300);
-	ctx.clickgob(trough, 1, 0);
-	return(ctx.waitfor(() -> BotContext.carried(trough), 5000));
+	/* The game walks the rest after the click. A walk cut short (an animal in the way) is tried again. */
+	for(int i = 0; i < 3; i++) {
+	    ctx.check();
+	    if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
+		return(false);
+	    ctx.act(GameFacts.s("act.carry"));
+	    ctx.sleep(300);
+	    ctx.clickgob(trough, 1, 0);
+	    if(ctx.waitfor(() -> BotContext.carried(trough), 5000))
+		return(true);
+	    /* Still walking there: wait for it to stop. */
+	    long end = System.currentTimeMillis() + 60000;
+	    while(ctx.moving() && !BotContext.carried(trough) && (System.currentTimeMillis() < end))
+		ctx.waitfor(() -> BotContext.carried(trough) || !ctx.moving(), 5000);
+	    if(ctx.waitfor(() -> BotContext.carried(trough), 1000))
+		return(true);
+	    Coord2d me = ctx.mypos();
+	    ctx.note("Couldn't lift the object at %s%s; trying again", trough.rc,
+		     (me == null) ? "" : String.format(" from %.0f tiles away", me.dist(trough.rc) / MCache.tilesz.x));
+	    if(ctx.placing() || ctx.holding())
+		break;
+	    ctx.stopaction();
+	    ctx.sleep(300);
+	}
+	return(BotContext.carried(trough));
     }
 
     /* Puts the carried trough back at pos facing a. */
