@@ -148,6 +148,9 @@ public class BotParams {
 	    area("area", "Landscaping area", Landscape.ROLE, false, "The area to level. Empty: the nearest area with the Landscaping role"),
 	    yesno("clear", "Clear area first?", "yes", "Run the clearing job on the area first (trees, stumps, bushes, boulders, logs)"),
 	    yesno("drop", "Clearing drops at once", "yes", "For the clearing first: everything it gathers is dropped where it comes in and every log sawn on the spot"));
+	bot("pave", "Lay stone paving", "Lays stone paving of one kind over a Paving area, fetching the stone from storage.",
+	    text("stone", "Stone", "", true, "The kind of stone to pave with (granite, basalt...)"),
+	    area("area", "Paving area", Paving.ROLE, false, "The area to pave. Empty: the nearest area with the Paving role"));
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),
 	    text("stone", "Stone", "any", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug"),

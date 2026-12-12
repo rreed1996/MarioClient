@@ -54,6 +54,7 @@ public class AreaWindow extends Window {
 	"", "",
 	"Landscaping: ground the landscaping job levels to the height of its Height reference (chosen in its settings), clearing it first",
 	"Height reference: flat ground whose height Landscaping areas are levelled to (a village centre, say)",
+	"Paving: ground the paving job lays stone paving over, of the stone kind given to the job. Tiles already paved with that stone are left; other paving is replaced",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */

@@ -1,0 +1,71 @@
+package haven.bot;
+
+import haven.*;
+import java.util.*;
+
+/*
+ * Laying stone paving: the Lay Stone Paving action and a rectangle selected on the map; the game walks
+ * the character over it and lays one stone a tile. Role "paving" marks the ground to pave.
+ */
+public class Paving {
+    public static final String ROLE = "paving";
+
+    /* The tile a kind of stone paves to, as learned in an earlier run, or null. */
+    public static String learned(String kind) {
+	String s = Utils.getpref("mc-pave-tile-" + kind, "");
+	return(s.isEmpty() ? null : s);
+    }
+
+    public static void learn(String kind, String tile) {
+	Utils.setpref("mc-pave-tile-" + kind, tile);
+    }
+
+    /* Is tile (a tile resource name) paved with stone kind? Learned name first, else the paving folder and the kind. */
+    public static boolean paved(String tile, String kind) {
+	if(tile == null)
+	    return(false);
+	String l = learned(kind);
+	if(l != null)
+	    return(tile.equals(l));
+	return(tile.startsWith(GameFacts.s("dir.paving")) && Inv.shortname(tile).equalsIgnoreCase(kind));
+    }
+
+    /*
+     * The next rectangle of tiles to pave: from the first tile to do (row by row from the north-west), as
+     * far east as tiles to do go, then as far south as whole rows of those columns are to do. At most max
+     * tiles a side. todo is within's width wide, row by row. Null when nothing is left to do.
+     */
+    public static haven.Area nextrect(boolean[] todo, haven.Area within, int max) {
+	int w = within.sz().x, h = within.sz().y;
+	for(int y = 0; y < h; y++) {
+	    for(int x = 0; x < w; x++) {
+		if(!todo[(y * w) + x])
+		    continue;
+		int x1 = x + 1;
+		while((x1 < w) && (x1 - x < max) && todo[(y * w) + x1])
+		    x1++;
+		int y1 = y + 1;
+		grow: while((y1 < h) && (y1 - y < max)) {
+		    for(int i = x; i < x1; i++) {
+			if(!todo[(y1 * w) + i])
+			    break grow;
+		    }
+		    y1++;
+		}
+		return(haven.Area.corn(within.ul.add(x, y), within.ul.add(x1, y1)));
+	    }
+	}
+	return(null);
+    }
+
+    /* Starts laying stone paving over tiles t (br exclusive). */
+    public static void lay(BotContext ctx, haven.Area t) {
+	ctx.touch();
+	Object[] act = GameFacts.s("act.pave").split(",");
+	Object[] args = Arrays.copyOf(act, act.length + 1);
+	args[act.length] = 0;
+	synchronized(ctx.ui) {ctx.gui.wdgmsg("act", args);}
+	ctx.sleep(500);
+	synchronized(ctx.ui) {ctx.gui.map.wdgmsg("sel", t.ul, t.br.sub(1, 1), 0);}
+    }
+}

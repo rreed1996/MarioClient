@@ -77,6 +77,7 @@ public class SelfTestBot extends Bot {
 	test("Clearing side and the sides tried", this::clearside);
 	test("Large areas in sections", this::sections);
 	test("Landscaping: ground to fill", this::lowground);
+	test("Paving: rectangles of tiles to do", this::paverects);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
 	test("Open side and logs across", this::openside);
@@ -1035,6 +1036,27 @@ public class SelfTestBot extends Bot {
 	if(Landscape.fillrect(g, in, 10, 31) != null)
 	    throw(new Fail("level ground gave ground to fill"));
 	return("fill survey " + r.ul + " to " + r.br + ", nothing on level ground");
+    }
+
+    /* A 5x3 patch, its middle column already paved: the first rectangle stops at it, the next starts past it. */
+    private String paverects() {
+	haven.Area in = haven.Area.sized(Coord.of(100, 200), Coord.of(5, 3));
+	boolean[] t = new boolean[15];
+	Arrays.fill(t, true);
+	for(int y = 0; y < 3; y++)
+	    t[(y * 5) + 2] = false;
+	haven.Area r = Paving.nextrect(t, in, 31);
+	if((r == null) || !r.ul.equals(Coord.of(100, 200)) || !r.br.equals(Coord.of(102, 203)))
+	    throw(new Fail("first rectangle " + r + ", wanted (100, 200) to (102, 203)"));
+	for(int y = 0; y < 3; y++)
+	    t[y * 5] = t[(y * 5) + 1] = false;
+	r = Paving.nextrect(t, in, 31);
+	if((r == null) || !r.ul.equals(Coord.of(103, 200)) || !r.br.equals(Coord.of(105, 203)))
+	    throw(new Fail("second rectangle " + r + ", wanted (103, 200) to (105, 203)"));
+	Arrays.fill(t, false);
+	if(Paving.nextrect(t, in, 31) != null)
+	    throw(new Fail("a paved patch gave a rectangle"));
+	return("rectangles " + Coord.of(100, 200) + " and " + r.ul + ", none once paved");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */
