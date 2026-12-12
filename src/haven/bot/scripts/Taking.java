@@ -95,12 +95,24 @@ public class Taking {
 
     /* frompiles, only from the piles only accepts (the inventory bot: one chosen pile). */
     public static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only) {
+	frompiles(ctx, a, wantname, need, only, null);
+    }
+
+    /*
+     * trust: the wanted item, when the area's Take (or Put) list names it itself rather than an Any group:
+     * a pile there whose window only shows the item's material (Stone, Board) holds it (owner). Null: no trust.
+     */
+    public static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, String trust) {
+	frompiles(ctx, a, wantname, need, g -> true, trust);
+    }
+
+    public static void frompiles(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only, String trust) {
     	try(Timing.Span t = Timing.begin("taking from stockpiles")) {
-    	    frompiles0(ctx, a, wantname, need, only);
+    	    frompiles0(ctx, a, wantname, need, only, trust);
     	}
     }
 
-    private static void frompiles0(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only) {
+    private static void frompiles0(BotContext ctx, Area a, Predicate<String> wantname, IntSupplier need, Predicate<Gob> only, String trust) {
 	noroom.set(false);
 	Set<Long> done = new HashSet<>();
 	/* An area with an open side is taken from front to back, from that side (OpenSide). */
@@ -126,7 +138,7 @@ public class Taking {
 		continue;
 	    }
 	    /* Only piles of the wanted item. */
-	    boolean ok = wantname.test(kind);
+	    boolean ok = wantname.test(kind) || ((trust != null) && (BuildGroups.any(kind) != null) && Areas.matchpat(BuildGroups.any(kind), trust));
 	    if(!ok || (box.count <= 0)) {
 		ctx.closewindow(box);
 		continue;

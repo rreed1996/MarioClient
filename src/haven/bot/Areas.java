@@ -572,6 +572,15 @@ public class Areas {
 	public String putentry(String item) {return(entryfor(put, item));}
 	public boolean takes(String item) {return(matches(take, item));}
 
+	/* Is item itself on the Take list (an entry that isn't an Any group)? Only such areas are searched for one kind (owner). */
+	public boolean takesexact(String item) {
+	    for(String e : take) {
+		if(!isgroup(e) && matchpat(itempat(e), item))
+		    return(true);
+	    }
+	    return(false);
+	}
+
 	/* Is a copy of item at quality q stored here (listed under Put, its range takes q)? */
 	public boolean putsq(String item, double q) {
 	    String e = entryfor(put, item);
