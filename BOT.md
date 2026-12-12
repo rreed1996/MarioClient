@@ -393,7 +393,7 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
   - Logs in the area, and the logs its trees dropped outside it (the bot remembers where they fell): carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
 - There is no one-seed rule: every tree is felled.
 - What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
-- `drop=yes`: everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
+- `drop=yes`: trees and bushes are chopped straight away, without taking anything from them first. Everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
 - Something it can't reach or remove is tried again next round. After 5 tries it is given up and named in the summary. Up to 12 rounds.
 - Items carried when the job starts are never stored or dropped.
 - Needs a pickaxe, an axe, a shovel and a saw on the belt.

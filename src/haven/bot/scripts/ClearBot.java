@@ -369,21 +369,24 @@ public class ClearBot extends Bot {
 		return(Felling.Fell.BLOCKED);
 	    }
 	}
-	if(!ctx.approach(t, 1.5 * MCache.tilesz.x))
-	    return(Felling.Fell.FAILED);
-	Felling.Gathered got = Felling.gather(ctx, t, Collections.emptySet());
-	mine.addAll(got.got.keySet());
-	mine.removeAll(atstart);
-	if(got.full) {
-	    putaway(ctx);
-	    Gob again = ctx.ui.sess.glob.oc.getgob(id);
-	    if(again != null) {
-		got = Felling.gather(ctx, again, Collections.emptySet());
-		mine.addAll(got.got.keySet());
-		mine.removeAll(atstart);
+	/* With drop=yes nothing is kept, so nothing is gathered: straight to chopping. */
+	if(!drop) {
+	    if(!ctx.approach(t, 1.5 * MCache.tilesz.x))
+		return(Felling.Fell.FAILED);
+	    Felling.Gathered got = Felling.gather(ctx, t, Collections.emptySet());
+	    mine.addAll(got.got.keySet());
+	    mine.removeAll(atstart);
+	    if(got.full) {
+		putaway(ctx);
+		Gob again = ctx.ui.sess.glob.oc.getgob(id);
+		if(again != null) {
+		    got = Felling.gather(ctx, again, Collections.emptySet());
+		    mine.addAll(got.got.keySet());
+		    mine.removeAll(atstart);
+		}
 	    }
+	    putaway(ctx);
 	}
-	putaway(ctx);
 	here(ctx);
 	Gob tree = ctx.ui.sess.glob.oc.getgob(id);
 	if(tree == null)
