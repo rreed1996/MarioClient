@@ -13,7 +13,7 @@ import java.util.*;
  */
 public class Areas {
     /* Every role an area can have, in the order the Areas window offers them. */
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "landscape", "heightref"};
     public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
 
     /* A role's name as shown to players. */
@@ -84,6 +84,10 @@ public class Areas {
 	    return("Low traffic");
 	if(s.equals("selftest"))
 	    return("Self test");
+	if(s.equals("landscape"))
+	    return("Landscaping");
+	if(s.equals("heightref"))
+	    return("Height reference");
 	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
     }
 

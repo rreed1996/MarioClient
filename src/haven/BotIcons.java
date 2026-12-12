@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-build", "bot-market", "bot-forage", "bot-stone", "bot-clear",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-build", "bot-market", "bot-forage", "bot-stone", "bot-clear", "bot-landscape",
 	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
@@ -47,6 +47,7 @@ public class BotIcons {
 	case "bot-forage":    forage(g); return(true);
 	case "bot-stone":     rocks(g); return(true);
 	case "bot-clear":     clearing(g); return(true);
+	case "bot-landscape": landscape(g); return(true);
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
@@ -111,6 +112,16 @@ public class BotIcons {
 	shape(g, r, new Color(150, 152, 158));
 	g.setColor(new Color(96, 98, 104));
 	g.draw(r);
+    }
+
+    /* Levelled ground: a hill cut down to a flat line, a shovel standing in it. */
+    private static void landscape(Graphics2D g) {
+	shape(g, poly(3, 26, 10, 14, 17, 20, 22, 12, 29, 26), SOIL);
+	g.setColor(GOLD);
+	g.setStroke(new BasicStroke(1.8f));
+	g.draw(new Line2D.Double(3, 20, 29, 20));
+	line(g, WOODDK, 2.0f, 24, 4, 24, 16);
+	shape(g, poly(21, 15, 27, 15, 24, 21), new Color(150, 152, 158));
     }
 
     /* A round tree on a trunk. */

@@ -66,6 +66,12 @@ public class GameFacts {
 	f("group.names", Kind.INFO, "wblock=block", null, null, "Item groups shown by another word: Any wblock reads Any block");
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
 	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");
+	obj("obj.survobj", "gfx/terobjs/survobj", "A land survey's flag; a right-click opens its window");
+	f("act.survey", Kind.ACTION, "survey", null, null, "The Survey Land action (menu), then a rectangle selected on the map");
+	f("win.survey", Kind.WINDOW, "Land survey", null, "obj.survobj", "A land survey's window: target height, Dig, Remove");
+	f("item.soil", Kind.OBJECT, "gfx/invobjs/soil", null, null, "Soil, as dug (1x1, stacks)");
+	f("msg.needsoil", Kind.INFO, "You need soil to fill this up", null, null, "How the game's message begins when a survey has no soil left to fill with");
+	f("num.land.free", Kind.NUMBER, "10", null, null, "Free inventory squares at which landscaping stops digging to take the soil away (owner)");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
 	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (put on to dig and to chip stone)");
 	f("item.dig.drop", Kind.INFO, "snow", null, null, "What digging gives that isn't stone (short item names): dropped where it was dug");

@@ -403,6 +403,22 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
 - Items carried when the job starts are never stored or dropped.
 - Needs a pickaxe, an axe, a shovel and a saw on the belt.
 
+### landscape
+
+Levels a Landscaping area (the nearest, or `area=`) to the height of a Height reference area, with land surveys.
+
+- Give the ground to level the Landscaping role, and a flat patch (a village centre, say) the Height reference role. With several Height reference areas, choose one in the Landscaping area's role settings (gear button). The reference must be flat: if its corners are not all at one height, the job stops and says so.
+- Tick "For soil from landscaping" on a Dumping zone: soil nothing low is left to take goes there.
+- `clear=yes` (the default) runs the clearing job on the area first; `drop=` is passed to it.
+- The area is worked in pieces of up to 31x31 tiles. For each piece: the best shovel is put on, a survey is placed over it at the target height, and Dig is pressed. The survey digs the high corners and moves that soil straight into its low corners.
+- Anything dug up but soil (earthworms, odd tubers, strange roots) is dropped where the character stands at once.
+- At 10 free squares the digging stops and the soil is carried into a survey over ground in the area that is only low, which fills from it. With no such ground left, it goes to the soil Dumping zone. Then the piece is dug on.
+- Drinking does not stop the survey's digging.
+- A piece is done when every corner is at the target height; its survey is removed. A piece whose high corners stop going down (under something, out of reach) is given up after 3 tries and named in the summary.
+- Pieces that are only low are filled at the end, from the soil carried, then from Storage areas whose Take list has soil. Out of soil: named in the summary.
+- The summary in #information: pieces level, fill surveys, soil dumped.
+- Needs a shovel on the belt (and what the clearing job needs, when it clears first).
+
 ### feed
 
 Fills feeding troughs and chicken coops in Swill consumers areas from the cisterns of the Swill area each one names (Swill from, in the area's role settings: the gear button in Bots > Areas), using that area's trough. An area with no Swill area chosen is not fed. If more than `threshold` litres remain (default 1000), compost bins are filled too. Coops are also watered from a Water source area (`water=no` to skip).

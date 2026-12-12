@@ -76,6 +76,7 @@ public class SelfTestBot extends Bot {
 	test("Compost worm setting", this::wormsetting);
 	test("Clearing side and the sides tried", this::clearside);
 	test("Large areas in sections", this::sections);
+	test("Landscaping: ground to fill", this::lowground);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
 	test("Open side and logs across", this::openside);
@@ -1014,6 +1015,26 @@ public class SelfTestBot extends Bot {
 	if(!sn.get(2).ul.equals(Coord.of(162, 200)) || !sn.get(3).ul.equals(Coord.of(162, 231)))
 	    throw(new Fail("the snake doesn't turn at the east edge: " + sn.get(2).ul + " then " + sn.get(3).ul));
 	return("6 sections, edges 8 and 9 tiles, the second row walked back west");
+    }
+
+    /* A 4x4-tile patch at target 10 with one high corner: the fill survey keeps off it and covers the low corners. */
+    private String lowground() {
+	int w = 5;
+	int[] g = new int[w * w];
+	Arrays.fill(g, 10);
+	g[4] = 12;
+	g[(3 * w) + 1] = 7;
+	g[(4 * w) + 1] = 9;
+	haven.Area in = haven.Area.sized(Coord.of(100, 200), Coord.of(4, 4));
+	haven.Area r = Landscape.fillrect(g, in, 10, 31);
+	if(r == null)
+	    throw(new Fail("no ground to fill found"));
+	if(r.contains(Coord.of(103, 200)) || !r.contains(Coord.of(101, 203)))
+	    throw(new Fail("the fill survey " + r + " takes in the high corner or misses the low ones"));
+	Arrays.fill(g, 10);
+	if(Landscape.fillrect(g, in, 10, 31) != null)
+	    throw(new Fail("level ground gave ground to fill"));
+	return("fill survey " + r.ul + " to " + r.br + ", nothing on level ground");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */

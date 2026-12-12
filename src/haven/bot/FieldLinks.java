@@ -15,7 +15,7 @@ public class FieldLinks {
     /* Specs that are settings, not roles. */
     public static boolean hidden(String spec) {
 	String r = name(spec);
-	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || OpenSide.isspec(spec) || Arrival.isspec(spec));
+	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec));
     }
 
     private static String name(String spec) {
