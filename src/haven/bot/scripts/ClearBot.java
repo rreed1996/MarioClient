@@ -178,7 +178,7 @@ public class ClearBot extends Bot {
     }
 
     /*
-     * In the section: kinds answered yes are destroyed (Destroy, the shovel worn); a kind not asked
+     * In the section: kinds answered yes are destroyed (Destroy, the pickaxe worn); a kind not asked
      * about yet gets its question with a picture, taken standing near one of them. The job goes on meanwhile.
      */
     private void unhandled(BotContext ctx) throws Exception {
@@ -192,7 +192,7 @@ public class ClearBot extends Bot {
 	    String k = e.getKey();
 	    if(yes.contains(k)) {
 		for(Gob g : e.getValue()) {
-		    if(Felling.destroyobj(ctx, g, Felling::isshovel, "shovel"))
+		    if(Felling.destroyobj(ctx, g, Felling::ispickaxe, "pickaxe"))
 			ndestroyed++;
 		    else
 			failed(g);
