@@ -280,6 +280,16 @@ public class EquipSets {
     }
 
     /* Puts the held item into a free square of a worn container (the belt). True when it went. */
+    /* Room to take a tool out of the hands: a free slot in the belt (or another worn container), else room in the inventory. */
+    public static boolean swaproom(BotContext ctx) {
+	Inventory main = ctx.gui.maininv;
+	for(Inventory i : carried(ctx)) {
+	    if((i != main) && (ctx.freeslot(i) != null))
+		return(true);
+	}
+	return((ctx.fitcount(main, Coord.of(1, 4)) > 0) || (ctx.fitcount(main, Coord.of(2, 2)) > 0));
+    }
+
     private static boolean tobelt(BotContext ctx) {
 	Inventory main = ctx.gui.maininv;
 	for(Inventory i : carried(ctx)) {

@@ -39,6 +39,12 @@ public class ClearBot extends Bot {
 	    if(nm != null)
 		atstart.add(nm);
 	}
+	/*
+	 * The axe, saw, pickaxe and shovel are swapped through the belt or the inventory: with no room for the
+	 * one in the hands every chop fails, so the run doesn't start. What was carried at the start is never dropped.
+	 */
+	if(!EquipSets.swaproom(ctx))
+	    throw(new IllegalStateException("No room to swap tools (axe, saw, shovel): free a belt slot or some inventory space and start again"));
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	area = z;
