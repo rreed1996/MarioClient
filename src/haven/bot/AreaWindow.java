@@ -54,7 +54,7 @@ public class AreaWindow extends Window {
 	"", "",
 	"Landscaping: ground the landscaping job levels to the height of its Height reference (chosen in its settings), clearing it first",
 	"Height reference: flat ground whose height Landscaping areas are levelled to (a village centre, say)",
-	"Paving: ground the paving job lays stone paving over, of the stone kind given to the job. Tiles already paved with that stone are left; other paving is replaced",
+	"Paving: ground the paving job lays stone paving over, with the stone chosen in its settings. Tiles already paved with that stone are left; other paving is replaced",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -399,7 +399,7 @@ public class AreaWindow extends Window {
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
-	       role.equals(Landscape.ROLE))
+	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -407,6 +407,10 @@ public class AreaWindow extends Window {
     /* A role's detail as shown in the role list: Swill links by area name. */
     private String detailtext(Areas.Area a, String spec) {
 	String r = rolename(spec);
+	if(r.equals(Paving.ROLE)) {
+	    String st = Paving.stoneof(a);
+	    return(st.isEmpty() ? "no stone chosen" : st);
+	}
 	if(r.equals(Landscape.ROLE)) {
 	    Areas.Area ref = Landscape.ref(areas, a);
 	    return((ref != null) ? ("to " + ref.name) : "no Height reference");
@@ -617,6 +621,9 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Landscape.ROLE)) {
 		    y = head(p, pretty(r), y);
 		    y = heightref(p, cw, y);
+		} else if(r.equals(Paving.ROLE)) {
+		    y = head(p, pretty(r), y);
+		    y = pavestone(p, cw, y);
 		} else if(r.equals("dump")) {
 		    y = head(p, pretty(r), y);
 		    CheckBox sb = new CheckBox("For soil from landscaping");
@@ -807,6 +814,32 @@ public class AreaWindow extends Window {
 			});
 		});
 	    b.settip("The seed area this field replants from. A bulk area without a typed keep amount keeps what its fields take (plowed tiles x 5 seeds or 1 produce)");
+	    return(y + UI.scale(30));
+	}
+
+	/* The "Stone" button of a Paving area: a menu of the stones known (named under Take, or seen in stone piles). */
+	private int pavestone(Widget p, int cw, int y) {
+	    final String NONE = "(choose)";
+	    p.add(new Label("Stone:"), 0, y + UI.scale(3));
+	    String cur = Paving.stoneof(a);
+	    Button b = p.add(new Button(cw - LX, cur.isEmpty() ? NONE : cur, (Runnable)null), LX, y - UI.scale(2));
+	    b.action(() -> {
+		    List<String> names = Paving.stonenames(areas.all()), tips = new ArrayList<>();
+		    if(names.isEmpty()) {
+			mgr.log("No stone known yet: name the stone under Take in its storage area");
+			return;
+		    }
+		    for(String n : names)
+			tips.add("Pave this area with " + n);
+		    menuunder(this, b, b.sz.x, names, tips, n -> {
+			    List<String> nsp = Trees.withdetail(a.specs, Paving.ROLE, n);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    b.change(n);
+			    touch();
+			});
+		});
+	    b.settip("The stone this area is paved with. The paving job fetches it from areas naming it under Take, and orders it when there is none");
 	    return(y + UI.scale(30));
 	}
 

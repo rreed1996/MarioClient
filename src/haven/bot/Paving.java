@@ -10,6 +10,30 @@ import java.util.*;
 public class Paving {
     public static final String ROLE = "paving";
 
+    /* The stone chosen in a Paving area's role settings ("paving:granite"), or "" when none is. */
+    public static String stoneof(Areas.Area a) {
+	for(String s : a.specs) {
+	    int c = s.indexOf(':');
+	    if((c > 0) && s.substring(0, c).equalsIgnoreCase(ROLE))
+		return(s.substring(c + 1).trim().toLowerCase());
+	}
+	return("");
+    }
+
+    /* Order requests for the Scheduler: item TAB amount TAB why, one a line. It turns them into orders. */
+    public static final String ORDERREQ = "orderreq.txt";
+
+    public static void requestorder(String item, int amount, String why) {
+	try {
+	    java.nio.file.Path f = Store.dir().resolve(ORDERREQ);
+	    String ln = item + "\t" + amount + "\t" + why.replace('\t', ' ').replace('\n', ' ') + "\n";
+	    java.nio.file.Files.write(f, ln.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+				      java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+	} catch(java.io.IOException e) {
+	    throw(new RuntimeException(e));
+	}
+    }
+
     /* The tile a kind of stone paves to, as learned in an earlier run, or null. */
     public static String learned(String kind) {
 	String s = Utils.getpref("mc-pave-tile-" + kind, "");
