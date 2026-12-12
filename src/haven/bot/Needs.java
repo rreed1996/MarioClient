@@ -409,6 +409,11 @@ public class Needs {
 	    ctx.log("Out of milk, but no waterskin, jug or bucket to fill at %s", hubs.get(0).name);
 	    return(false);
 	}
+	/* Drinking in place leaves the work going: it would hold the character where it stands. */
+	if(inplace.get()[0] > 0) {
+	    ctx.stopaction();
+	    ctx.waitfor(() -> !ctx.busy(), 2000);
+	}
 	Locator.Loc back;
 	try {
 	    back = ctx.lc.here();
@@ -424,6 +429,7 @@ public class Needs {
 		arr = Arrival.node(ctx.workarea);
 	}
 	int milk = 0, wat = 0;
+	unreached.set(false);
 	List<GItem> todo = vessels(ctx, true);
 	for(Areas.Area hub : hubs) {
 	    if(todo.isEmpty())
@@ -432,6 +438,15 @@ public class Needs {
 	    int n = todo.size();
 	    todo = fillat(ctx, hub, todo, true);
 	    milk += n - todo.size();
+	}
+	/* Not reached: whether it has milk isn't known, so no water instead and no "no milk" alert. */
+	if((milk == 0) && unreached.get()) {
+	    ctx.log("Couldn't reach the Drinking hub%s; trying again in a minute", (hubs.size() == 1) ? "" : "s");
+	    if(back != null) {
+		ctx.note("Going back to where the bot was");
+		ctx.nav.go(back, 2 * MCache.tilesz.x, null, arr);
+	    }
+	    return(false);
 	}
 	if((milk == 0) && water) {
 	    todo = vessels(ctx, false);
@@ -462,6 +477,9 @@ public class Needs {
      * Fills the vessels in todo at hub: milk from its barrels and cisterns
      * (read first), or water from its water barrels. Returns those not filled.
      */
+    /* Set when a hub couldn't be reached during the refill going on. */
+    private static final ThreadLocal<Boolean> unreached = ThreadLocal.withInitial(() -> false);
+
     private static List<GItem> fillat(BotContext ctx, Areas.Area hub, List<GItem> todo, boolean milk) {
 	List<GItem> left = new ArrayList<>(todo);
 	try {
@@ -505,6 +523,7 @@ public class Needs {
 	    if(e instanceof BotContext.Stopped)
 		throw(e);
 	    ctx.log("Couldn't get %s from %s: %s", milk ? "milk" : "water", hub.name, e.getMessage());
+	    unreached.set(true);
 	}
 	return(left);
     }
