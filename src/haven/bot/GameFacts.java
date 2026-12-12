@@ -73,6 +73,7 @@ public class GameFacts {
 	f("msg.needsoil", Kind.INFO, "You need soil to fill this up", null, null, "How the game's message begins when a survey has no soil left to fill with");
 	f("num.land.free", Kind.NUMBER, "10", null, null, "Free inventory squares at which landscaping stops digging to take the soil away (owner)");
 	f("act.pave", Kind.ACTION, "pave,stone", null, null, "The Lay Stone Paving action (menu), then a rectangle selected on the map; the game walks it laying one stone a tile");
+	f("item.pilestone", Kind.OBJECT, "gfx/invobjs/stone", null, null, "What a stone pile's window says it holds, whatever the kind of stone (seen 2026-12-12)");
 	f("dir.paving", Kind.FOLDER, "gfx/tiles/paving/", null, null, "Stone paving tiles: a name in this folder ending in the stone's name (a run learns the real one)");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
 	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (put on to dig and to chip stone)");

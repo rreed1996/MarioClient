@@ -204,6 +204,91 @@ public class PaveBot extends Bot {
 	}
     }
 
+    /* What each stone pile was found to hold (pile id to stone kind), for the client's session. */
+    private static final Map<Long, String> pilekind = Collections.synchronizedMap(new HashMap<>());
+
+    /*
+     * Stone piles only say "Stone" (gfx/invobjs/stone), not the kind. A pile not known yet gives one stone
+     * to see its kind; the wrong kind goes straight back. Piles known to hold the kind are taken from first,
+     * piles known to hold another kind are passed by.
+     */
+    private void frompiles(BotContext ctx, haven.Area a, java.util.function.IntSupplier need) {
+	Set<Long> done = new HashSet<>();
+	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
+	    ctx.check();
+	    List<Gob> cands = ctx.gobs(BotContext.inarea(a).and(BotContext.named(Stockpiles.PILES)).and(g -> !done.contains(g.id)).and(ctx::usable)
+					.and(g -> {String k = pilekind.get(g.id); return((k == null) || k.equals(kind));}));
+	    List<Gob> known = new ArrayList<>();
+	    for(Gob g : cands) {
+		if(kind.equals(pilekind.get(g.id)))
+		    known.add(g);
+	    }
+	    Gob p = ctx.nearest(known.isEmpty() ? cands : known);
+	    if(p == null)
+		return;
+	    done.add(p.id);
+	    ISBox box = Reach.openpile(ctx, p, "Taking");
+	    if(box == null)
+		continue;
+	    String res;
+	    try {
+		res = box.itemres().get().name;
+	    } catch(Loading l) {
+		ctx.closewindow(box);
+		continue;
+	    }
+	    if(StoneBot.isstone(res, kind)) {
+		pilekind.put(p.id, kind);
+	    } else if(!(StoneBot.isstone(res, "") || res.equals(GameFacts.s("item.pilestone"))) || (box.count <= 0)) {
+		ctx.closewindow(box);
+		continue;
+	    } else if(!kind.equals(pilekind.get(p.id))) {
+		/* One stone to see the kind. */
+		Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
+		before.addAll(ctx.items(ctx.maininv()));
+		synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
+		ctx.waitfor(() -> ctx.items(ctx.maininv()).stream().anyMatch(w -> !before.contains(w) && (BotContext.itemname(w) != null)), 3000);
+		ctx.sleep(300);
+		WItem got = null;
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    if(!before.contains(w) && (BotContext.itemname(w) != null))
+			got = w;
+		}
+		String gk = (got == null) ? null : Inv.shortname(BotContext.itemname(got)).toLowerCase();
+		if(gk == null) {
+		    /* Taken onto a carried stack: count it if it is the kind, else nothing is known. */
+		    ctx.closewindow(box);
+		    continue;
+		}
+		pilekind.put(p.id, gk);
+		if(!gk.equals(kind)) {
+		    ctx.log("Paving: the pile at %s holds %s", p.rc, gk);
+		    ctx.transfer(got);
+		    ctx.sleep(500);
+		    ctx.closewindow(box);
+		    ctx.sleep(300);
+		    continue;
+		}
+		ctx.log("Paving: the pile at %s holds %s", p.rc, gk);
+	    }
+	    int got = 0, n = Math.min(box.count, need.getAsInt());
+	    while((got < n) && (ctx.freeslots(ctx.maininv()) > 0) && (box.parent != null)) {
+		ctx.check();
+		int c0 = StoneBot.carried(ctx, kind), k = Math.min(20, n - got);
+		for(int i = 0; i < k; i++) {
+		    synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
+		    ctx.sleep(30);
+		}
+		if(!ctx.waitfor(() -> StoneBot.carried(ctx, kind) > c0, 3000))
+		    break;
+		Taking.settle(ctx, nm -> StoneBot.isstone(nm, kind));
+		got += StoneBot.carried(ctx, kind) - c0;
+	    }
+	    ctx.closewindow(box);
+	    ctx.sleep(300);
+	}
+    }
+
     /* Stone of the kind from the Storage areas whose Take list has it, up to what is left to pave. False when none came. */
     private boolean fetch(BotContext ctx, int left) {
 	String sn = "gfx/invobjs/" + kind;
@@ -214,7 +299,7 @@ public class PaveBot extends Bot {
 	    haven.Area t = ctx.arrive(a);
 	    java.util.function.IntSupplier need = () -> left - StoneBot.carried(ctx, kind);
 	    Taking.fromcontainers(ctx, t, w -> StoneBot.isstone(BotContext.itemname(w), kind), need, false);
-	    Taking.frompiles(ctx, t, nm -> StoneBot.isstone(nm, kind), need);
+	    frompiles(ctx, t, need);
 	    Taking.settle(ctx, nm -> StoneBot.isstone(nm, kind));
 	    fetched += Math.max(0, StoneBot.carried(ctx, kind) - c0);
 	    if(StoneBot.carried(ctx, kind) > 0) {
