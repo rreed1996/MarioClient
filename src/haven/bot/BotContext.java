@@ -499,7 +499,12 @@ public class BotContext {
     private FlowerMenu menuseen = null;
     private long menuat = 0;
 
+    private boolean closing = false;
+
     private void straymenu() {
+	/* closemenu waits through check: not again from inside it. */
+	if(closing)
+	    return;
 	FlowerMenu m = flowermenu();
 	long now = System.currentTimeMillis();
 	if(m != menuseen) {
@@ -507,7 +512,14 @@ public class BotContext {
 	    menuat = now;
 	} else if((m != null) && (now - menuat > STRAY)) {
 	    log("Closing a menu left open");
-	    closemenu();
+	    /* Once per STRAY at most, also when the game is slow to close it. */
+	    menuat = now;
+	    closing = true;
+	    try {
+		closemenu();
+	    } finally {
+		closing = false;
+	    }
 	}
     }
 
