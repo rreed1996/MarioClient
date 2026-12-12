@@ -61,8 +61,10 @@ public class Paving {
     /* Starts laying stone paving over tiles t (br exclusive). */
     public static void lay(BotContext ctx, haven.Area t) {
 	ctx.touch();
-	Object[] act = GameFacts.s("act.pave").split(",");
-	Object[] args = Arrays.copyOf(act, act.length + 1);
+	/* A plain Object[]: a copy of split's String[] would refuse the 0. */
+	String[] act = GameFacts.s("act.pave").split(",");
+	Object[] args = new Object[act.length + 1];
+	System.arraycopy(act, 0, args, 0, act.length);
 	args[act.length] = 0;
 	synchronized(ctx.ui) {ctx.gui.wdgmsg("act", args);}
 	ctx.sleep(500);
