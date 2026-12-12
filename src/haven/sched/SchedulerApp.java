@@ -80,6 +80,15 @@ public class SchedulerApp extends JFrame {
     private static final SimpleDateFormat DF = new SimpleDateFormat("EEE d MMM HH:mm");
 
     public static void main(String[] args) {
+	/* javaw has no console: errors go to scheduler-err.txt, so a Scheduler that ends at once can be traced. */
+	try {
+	    Files.createDirectories(SchedData.dir());
+	    java.io.PrintStream err = new java.io.PrintStream(new java.io.FileOutputStream(SchedData.dir().resolve("scheduler-err.txt").toFile()), true, "UTF-8");
+	    System.setErr(err);
+	    System.setOut(err);
+	    Thread.setDefaultUncaughtExceptionHandler((t, e) -> {e.printStackTrace(err);});
+	} catch(Exception e) {
+	}
 	try {
 	    SteelLaf.install();	/* the client's steel look */
 	} catch(Exception e) {
