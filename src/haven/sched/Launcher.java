@@ -37,6 +37,11 @@ public class Launcher {
 	}
     }
 
+    /* Setting "hidden" (on unless "off"): background games open no window and play no sound. */
+    public static boolean hidden(SchedData d) {
+	return(!"off".equals(d.settings.getProperty("hidden", "on").trim()));
+    }
+
     /* The Java to start the client with: setting "java", else the one running the Scheduler. */
     public static String java(SchedData d) {
 	String s = d.settings.getProperty("java", "");
@@ -124,6 +129,7 @@ public class Launcher {
 							     /* The schedule's interval in minutes, kept with each quality tile record (TileLog). */
 							     "-Dmario.every=" + ((s.temp || (SchedData.everymin(s.when) <= 0)) ? "" : Long.toString(SchedData.everymin(s.when))),
 							     "-Dmario.record=" + (s.record ? "1" : "0"),
+							     "-Dmario.hidden=" + (hidden(d) ? "1" : "0"),
 							     /* Recorded runs: the client records its window with ffmpeg (AutoRun.startrec). */
 							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),
 							     "-jar", jar.toString()));
@@ -207,7 +213,8 @@ public class Launcher {
 	    lf = Files.createTempFile(runs, "l", ".tmp");
 	    Files.write(lf, lines);
 	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx1g", "-Dsun.java2d.uiScale.enabled=false", "-Dmario.autorun=1",
-							     fileprop + lf, "-Dmario.result=" + result, "-Dmario.record=0", "-Dmario.maxmin=5"));
+							     fileprop + lf, "-Dmario.result=" + result, "-Dmario.record=0", "-Dmario.maxmin=5",
+							     "-Dmario.hidden=" + (hidden(d) ? "1" : "0")));
 	    if(list)
 		cmd.add("-Dmario.list=1");
 	    cmd.addAll(Arrays.asList("-jar", jar.toString()));

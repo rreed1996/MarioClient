@@ -148,6 +148,12 @@ public class AutoRun {
 	return(c);
     }
 
+    /* The login screen of a hidden run, so a failed login still gets a screenshot. */
+    static void loginui(UI ui) {
+	if(on && (lastui == null))
+	    lastui = ui;
+    }
+
     public static void pickchar(Charlist cl) {
 	if(on)
 	    lastui = cl.ui;

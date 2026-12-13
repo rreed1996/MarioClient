@@ -1278,6 +1278,8 @@ public class SchedulerApp extends JFrame {
 	p.add(mr);
 	JCheckBox auto = new JCheckBox("Start the Scheduler when signing in to Windows (in the tray)", Autostart.wanted(data));
 	p.add(auto);
+	JCheckBox hidden = new JCheckBox("Hidden runs: scheduled runs open no game window and play no sound (videos still recorded)", Launcher.hidden(data));
+	p.add(hidden);
 	p.add(button("Save settings", () -> {
 		    String err;
 		    synchronized(data) {
@@ -1285,6 +1287,7 @@ public class SchedulerApp extends JFrame {
 			data.settings.setProperty("java", java.getText().trim());
 			data.settings.setProperty("maxruns", maxruns.getValue().toString());
 			data.settings.setProperty("autostart", auto.isSelected() ? "on" : "off");
+			data.settings.setProperty("hidden", hidden.isSelected() ? "on" : "off");
 			data.save();
 			err = Autostart.apply(data);
 		    }

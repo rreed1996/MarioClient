@@ -566,6 +566,7 @@ For working out how stats pass from parents to young.
 
 `Scheduler.bat` starts a separate program that launches the game at set times, logs in, runs a job and closes the game. `--minimized` starts it in the tray.
 It starts itself in the tray when signing in to Windows (Settings tab, "Start the Scheduler when signing in to Windows"). Only one Scheduler runs at a time.
+Runs are hidden: no game window and no sound (Settings tab, "Hidden runs", on by default). Videos and screenshots still show the game. Launch game always opens the normal window.
 
 1. Accounts: add an account with a login token. The easiest way is to log in once in the game with the login saved, then use "Use a login saved in the client".
 2. Schedules: account, character, bot or scenario, when (daily, days, every N hours, once) and a time limit.
