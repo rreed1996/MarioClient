@@ -439,7 +439,7 @@ public abstract class UILoop implements Console.Directory {
 		ui.gtick(out);
 		ui.mousehover(ui.mc);
 		Coord sz = loop.wnd.size();
-		if(!ui.root.sz.equals(sz))
+		if(!ui.root.sz.equals(sz) && haven.bot.Fit.usable(sz))
 		    ui.root.resize(sz);
 	    }
 	}
