@@ -547,10 +547,8 @@ For working out how stats pass from parents to young.
 - Every time the herd bot reads the roster, each animal's stats are saved in `herdstats.txt`, so a parent culled later is still known.
 - The add job logs each young animal once in `herdbirths.txt`: its stats, its father's and its mother's, one line per young animal, with column names on the first line (opens in a spreadsheet).
 - Parents come from the "Born to" line of the young's Inspect window, father first. The "found by" column says how each was found:
-  - name: the parent has a name from the name database.
-  - only male: the name is not in the database (a default one such as Dolly); the only grown male seen in the roster lately.
-  - pregnant flag: the name is not in the database; the only female whose pregnant flag went off within 2 days before the young was first seen.
-  - unknown: none of these; the name from the Born to line is kept.
+  - name: the parent has a name from the name database. Its stats are logged.
+  - unknown: the name is not in the database (a default one such as Dolly). Only that name is kept, with no stats.
 - Young born after their parents got their names are always found by name.
 - The name database, `herdnames.txt`, is shared by Shared setup, so every computer counts on from the same number. Run the add job on one computer at a time. The stats and the birth log stay on the computer that ran the bot.
 

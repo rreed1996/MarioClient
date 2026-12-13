@@ -15,10 +15,6 @@ public class Lineage {
     public static final String STATS = "herdstats.txt", BIRTHS = "herdbirths.txt", NAMES = "herdnames.txt";
     /* Name letters, in Herds.KINDS order. */
     static final String[] LETTERS = {"S", "G", "C", "P", "H"};
-    /* A mother found by her pregnant flag went off at most this long before her young was first seen. */
-    static final long BIRTHWIN = 2L * 24 * 3600 * 1000;
-    /* A male seen in the roster this recently counts as still in the herd. */
-    static final long ALIVE = 24L * 3600 * 1000;
     static final String[] COLS = {"q", "seedq", "meat", "milk", "wool", "meatq", "milkq", "woolq", "hideq",
 				  "prc", "stam", "end", "mb", "male", "young", "dead", "pregnant"};
 
@@ -200,35 +196,19 @@ public class Lineage {
 
     /*
      * The parent named name: the animal of the kind that has that name from the name database
-     * (the latest seen, if its roster id changed). Failing that, the father is the only grown male
-     * seen lately, the mother the only female whose pregnant flag went off shortly before the
-     * young was first seen.
+     * (the latest seen, if its roster id changed). Any other name leaves the parent unknown.
      */
     static Found parent(Rec young, String name, boolean male) {
-	List<Rec> cands = new ArrayList<>();
-	for(Rec r : recs().values()) {
-	    if(r.kind.equals(young.kind) && !r.id.equals(young.id) && (r.flag("male") == male))
-		cands.add(r);
-	}
 	if((name != null) && known(young.kind, name)) {
 	    Rec best = null;
-	    for(Rec r : cands) {
-		if(r.name.equals(name) && ((best == null) || (r.last > best.last)))
+	    for(Rec r : recs().values()) {
+		if(r.kind.equals(young.kind) && !r.id.equals(young.id) && (r.flag("male") == male) &&
+		   r.name.equals(name) && ((best == null) || (r.last > best.last)))
 		    best = r;
 	    }
 	    if(best != null)
 		return(new Found(best, "name"));
 	}
-	List<Rec> back = new ArrayList<>();
-	for(Rec r : cands) {
-	    if(r.flag("young"))
-		continue;
-	    if(male ? (!r.flag("dead") && (young.first - r.last < ALIVE))
-	       : ((r.birth > 0) && (r.birth >= young.first - BIRTHWIN) && (r.birth <= young.first + 60000)))
-		back.add(r);
-	}
-	if(back.size() == 1)
-	    return(new Found(back.get(0), male ? "only male" : "pregnant flag"));
 	return(new Found(null, "unknown"));
     }
 
