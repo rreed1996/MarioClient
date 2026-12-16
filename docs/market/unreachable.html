@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market stands not reachable</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="plate"><span class="rv"></span>
+  <h1>Market offers</h1>
+  <nav><a href="index.html">Offers</a><a href="unreachable.html" class="on">Stands not reachable</a></nav>
+</header>
+<main>
+  <section class="plate"><span class="rv"></span>
+    <p class="status">Stands the bot could see but not get to on its last visits. Their offers stay listed from the last
+      time they were read, marked "Not able to reach for updated information".</p>
+    <div class="status" id="status">Loading...</div>
+    <table>
+      <thead><tr><th>Market</th><th>Stand</th><th class="num">Offers kept</th><th>Last read</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </section>
+  <footer>Recorded by the MarioClient market bot.</footer>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script>Market.unreachable();</script>
+</body>
+</html>

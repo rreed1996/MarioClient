@@ -219,7 +219,7 @@ public class FlowerMenu extends Widget {
     }
 
     public boolean mousedown(MouseDownEvent ev) {
-	if(!anims.isEmpty())
+	if(!anims.isEmpty() || haven.bot.Needs.menuguard())
 	    return(true);
 	if(!ev.propagate(this))
 	    choose(null);
@@ -239,6 +239,8 @@ public class FlowerMenu extends Widget {
     }
 
     public void draw(GOut g) {
+	if(haven.bot.Needs.menuguard())
+	    return;
 	super.draw(g, false);
     }
 

@@ -13,7 +13,7 @@ import java.util.*;
  */
 public class Areas {
     /* Every role an area can have, in the order the Areas window offers them. */
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "landscape", "heightref"};
     public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
 
     /* A role's name as shown to players. */
@@ -84,6 +84,10 @@ public class Areas {
 	    return("Low traffic");
 	if(s.equals("selftest"))
 	    return("Self test");
+	if(s.equals("landscape"))
+	    return("Landscaping");
+	if(s.equals("heightref"))
+	    return("Height reference");
 	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
     }
 
@@ -795,7 +799,27 @@ public class Areas {
     /* Bumped on every change, so displays know to refresh. */
     public synchronized int version() {return(version);}
 
-    public synchronized List<Area> all() {return(new ArrayList<>(areas.values()));}
+    public synchronized List<Area> all() {
+	List<Area> ret = new ArrayList<>(areas.values());
+	java.util.function.Predicate<Area> sc = scope;
+	if((sc != null) && (Thread.currentThread() == scopet))
+	    ret.removeIf(x -> !sc.test(x));
+	return(ret);
+    }
+
+    /* A job kept to its networks sees only their areas, on its own thread only (windows see every area). */
+    private volatile java.util.function.Predicate<Area> scope = null;
+    private volatile Thread scopet = null;
+
+    public void scope(java.util.function.Predicate<Area> sc) {
+	scope = sc;
+	scopet = (sc == null) ? null : Thread.currentThread();
+    }
+
+    public java.util.function.Predicate<Area> scope() {return(scope);}
+
+    /* Every area, whatever network the job keeps to (finding a thingwall to leave by). */
+    public synchronized List<Area> allunscoped() {return(new ArrayList<>(areas.values()));}
     public synchronized Area get(int id) {return(areas.get(id));}
 
     public synchronized Area byname(String name) {

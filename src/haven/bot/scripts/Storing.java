@@ -276,7 +276,7 @@ public class Storing {
 
     /*
      * Drops the junk items on the ground inside dumping zone z: walk onto
-     * the zone's tile nearest the player, then drop them at the feet.
+     * the zone's middle tile, then drop them at the feet.
      */
     public static void dump(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
     	try(Timing.Span t = Timing.begin("dumping")) {
@@ -294,19 +294,22 @@ public class Storing {
 	    ctx.log("Can't reach dumping zone %s: %s", z.name, e.getMessage());
 	    return;
 	}
-	Coord2d here = ctx.mypos(), spot = null;
-	double bd = Double.MAX_VALUE;
+	/* The zone's middle tile (owner), else the free tile nearest it. */
+	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
+	List<Coord2d> spots = new ArrayList<>();
 	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
-	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
-		Coord2d c = BotContext.tilecenter(Coord.of(x, y));
-		double d = (here == null) ? 0 : here.dist(c);
-		if(d < bd) {
-		    bd = d;
-		    spot = c;
-		}
+	    for(int x = tiles.ul.x; x < tiles.br.x; x++)
+		spots.add(BotContext.tilecenter(Coord.of(x, y)));
+	}
+	spots.sort(Comparator.comparingDouble(c -> c.dist(mid)));
+	boolean in = false;
+	for(int i = 0; (i < spots.size()) && (i < 5); i++) {
+	    if(ctx.walk(spots.get(i), MCache.tilesz.x * 0.4)) {
+		in = true;
+		break;
 	    }
 	}
-	if((spot == null) || !ctx.walk(spot, MCache.tilesz.x * 0.4)) {
+	if(!in) {
 	    ctx.log("Can't get into dumping zone %s", z.name);
 	    return;
 	}

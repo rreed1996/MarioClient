@@ -38,6 +38,28 @@ public class Needs {
 	return(() -> held.get()[0]--);
     }
 
+    /* Work that goes on while drinking (building at a sign): no step aside first. */
+    private static final ThreadLocal<int[]> inplace = ThreadLocal.withInitial(() -> new int[1]);
+
+    public interface Held extends AutoCloseable {
+	public void close();
+    }
+
+    /* Run while a drink goes on in place, for work that must keep watching (the room left while a survey digs). */
+    private static final ThreadLocal<Runnable> during = new ThreadLocal<>();
+
+    public static Held inplace(Runnable watch) {
+	Runnable was = during.get();
+	during.set(watch);
+	Held h = inplace();
+	return(() -> {h.close(); during.set(was);});
+    }
+
+    public static Held inplace() {
+	inplace.get()[0]++;
+	return(() -> inplace.get()[0]--);
+    }
+
     public static void tick(BotContext ctx) {
 	if(!drinkon || busy.get() || (held.get()[0] > 0))
 	    return;
@@ -60,12 +82,79 @@ public class Needs {
 	busy.set(true);
 	try {
 	    /* Stop whatever the character is doing first: drinking doesn't start mid-action. */
-	    stepaside(ctx);
+	    if(inplace.get()[0] == 0)
+		stepaside(ctx);
+	    else
+		ctx.note("Drinking without stopping the work");
 	    if(!drink(ctx, stamlow, enlow))
 		st[1] = now + 60000;
 	} finally {
 	    busy.set(false);
 	}
+    }
+
+    /*
+     * While a drink's own menu is on its way and picked, it is not drawn and takes no clicks
+     * (FlowerMenu hook), so a click meant for the map can't land on Empty.
+     */
+    private static volatile long guarduntil = 0;
+
+    public static boolean menuguard() {
+	return(System.currentTimeMillis() < guarduntil);
+    }
+
+    /* Opens the item's menu and picks opt, guarded. A miss logs the options the menu had. */
+    static boolean pick(BotContext ctx, GItem it, String opt) {
+	guarduntil = System.currentTimeMillis() + 3000;
+	try {
+	    /* A menu still closing from the last container would be read as this one's. */
+	    FlowerMenu stale = ctx.flowermenu();
+	    if(stale != null)
+		ctx.closemenu();
+	    ctx.touch();
+	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
+	    String[] seen = {null};
+	    ctx.waitfor(() -> {
+		    FlowerMenu m = ctx.flowermenu();
+		    if((m == null) || (m == stale) || (m.opts == null))
+			return(false);
+		    List<String> nm = new ArrayList<>();
+		    for(FlowerMenu.Petal p : m.opts)
+			nm.add(p.name);
+		    seen[0] = String.join(", ", nm);
+		    return(true);
+		}, 2500);
+	    if(ctx.choose(opt, 100))
+		return(true);
+	    ctx.log("No \"%s\" on %s: %s", opt, name(it), (seen[0] == null) ? "no menu came" : ("menu had " + seen[0]));
+	    return(false);
+	} finally {
+	    guarduntil = 0;
+	}
+    }
+
+    private static String name(GItem it) {
+	String nm = resname(it);
+	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
+    }
+
+    private static double amount(GItem it) {
+	String l = liquid(it);
+	return((l == null) ? 0 : Swill.number(l));
+    }
+
+    /* Ends a drink. Working on: by a Sip. Else a ground click where the character stands. */
+    static void enddrink(BotContext ctx, GItem it) {
+	/* An emptied container has ended the drink itself, and offers no Sip: nothing to end. */
+	if((liquid(it) == null) || (amount(it) <= 0.001))
+	    return;
+	if((inplace.get()[0] == 0) || !sip(ctx, it))
+	    ctx.stopaction();
+    }
+
+    /* Sip from it: the drink going on ends with one mouthful. False when Sip wasn't offered. */
+    static boolean sip(BotContext ctx, GItem it) {
+	return(pick(ctx, it, GameFacts.s("menu.sip")));
     }
 
     /* Ends the current action with a short step to a clear spot beside the character. */
@@ -223,13 +312,27 @@ public class Needs {
 	    ctx.log("Out of milk, but no waterskin, jug or bucket to fill at %s", hubs.get(0).name);
 	    return(false);
 	}
+	/* Drinking in place leaves the work going: it would hold the character where it stands. */
+	if(inplace.get()[0] > 0) {
+	    ctx.stopaction();
+	    ctx.waitfor(() -> !ctx.busy(), 2000);
+	}
 	Locator.Loc back;
 	try {
 	    back = ctx.lc.here();
 	} catch(Loading l) {
 	    back = null;
 	}
+	/* Working in an area: back by its arrival waypoint, which the routes reach, then on to the spot. */
+	int arr = -1;
+	Coord2d me = ctx.mypos();
+	if((ctx.workarea != null) && (ctx.worktiles != null) && (me != null)) {
+	    haven.Area w = ctx.worktiles;
+	    if(haven.Area.corn(w.ul.sub(10, 10), w.br.add(10, 10)).contains(BotContext.tileof(me)))
+		arr = Arrival.node(ctx.workarea);
+	}
 	int milk = 0, wat = 0;
+	unreached.set(false);
 	List<GItem> todo = vessels(ctx, true);
 	for(Areas.Area hub : hubs) {
 	    if(todo.isEmpty())
@@ -238,6 +341,15 @@ public class Needs {
 	    int n = todo.size();
 	    todo = fillat(ctx, hub, todo, true);
 	    milk += n - todo.size();
+	}
+	/* Not reached: whether it has milk isn't known, so no water instead and no "no milk" alert. */
+	if((milk == 0) && unreached.get()) {
+	    ctx.log("Couldn't reach the Drinking hub%s; trying again in a minute", (hubs.size() == 1) ? "" : "s");
+	    if(back != null) {
+		ctx.note("Going back to where the bot was");
+		ctx.nav.go(back, 2 * MCache.tilesz.x, null, arr);
+	    }
+	    return(false);
 	}
 	if((milk == 0) && water) {
 	    todo = vessels(ctx, false);
@@ -259,7 +371,7 @@ public class Needs {
 	    Notify.alert("drinkhub", "The Drinking hubs have no milk%s left to refill with", water ? " or water" : "");
 	if(back != null) {
 	    ctx.note("Going back to where the bot was");
-	    ctx.nav.go(back, 2 * MCache.tilesz.x);
+	    ctx.nav.go(back, 2 * MCache.tilesz.x, null, arr);
 	}
 	return((milk + wat) > 0);
     }
@@ -268,6 +380,9 @@ public class Needs {
      * Fills the vessels in todo at hub: milk from its barrels and cisterns
      * (read first), or water from its water barrels. Returns those not filled.
      */
+    /* Set when a hub couldn't be reached during the refill going on. */
+    private static final ThreadLocal<Boolean> unreached = ThreadLocal.withInitial(() -> false);
+
     private static List<GItem> fillat(BotContext ctx, Areas.Area hub, List<GItem> todo, boolean milk) {
 	List<GItem> left = new ArrayList<>(todo);
 	try {
@@ -311,6 +426,7 @@ public class Needs {
 	    if(e instanceof BotContext.Stopped)
 		throw(e);
 	    ctx.log("Couldn't get %s from %s: %s", milk ? "milk" : "water", hub.name, e.getMessage());
+	    unreached.set(true);
 	}
 	return(left);
     }
@@ -433,8 +549,7 @@ public class Needs {
 	    String l = liquid(it);
 	    double sb = ctx.stamina(), eb = ctx.energy();
 	    ctx.log("%s: drinking %s", levels(ctx), (l == null) ? "?" : l.toLowerCase());
-	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
-	    if(!ctx.choose(GameFacts.s("menu.drink"), 2500)) {
+	    if(!pick(ctx, it, GameFacts.s("menu.drink"))) {
 		spent.add(it);
 		continue;
 	    }
@@ -446,6 +561,9 @@ public class Needs {
 	    long still = System.currentTimeMillis(), end = still + 90000;
 	    while(System.currentTimeMillis() < end) {
 		ctx.sleep(300);
+		Runnable w = during.get();
+		if(w != null)
+		    w.run();
 		if(done.getAsBoolean())
 		    break;
 		double s = ctx.stamina(), e = ctx.energy();
@@ -453,12 +571,19 @@ public class Needs {
 		    ls = Math.max(ls, s);
 		    le = Math.max(le, e);
 		    still = System.currentTimeMillis();
-		} else if(System.currentTimeMillis() - still > 3000) {
+		} else if(System.currentTimeMillis() - still > 2000) {
 		    break;
 		}
 	    }
-	    /* Milk can be drunk on and on: always end the drinking here. */
-	    ctx.stopaction();
+	    /* Milk can be drunk on and on: always end the drinking here. While working on, by a Sip,
+	     * which takes the drink's place and ends by itself; else a click where the character stands. */
+	    /*
+	     * Still short and milk left: the drink ended with the action it was drunk during (an
+	     * hourglass shorter than the drink). Nothing to end then, it is started again at once.
+	     */
+	    boolean cutshort = !done.getAsBoolean() && (liquid(it) != null) && (round < 11);
+	    if(!cutshort)
+		enddrink(ctx, it);
 	    ctx.sleep(400);
 	    /* Milk drunk, for an order's cost: what the vessel held before less what it holds now. */
 	    if(milk && (l != null)) {
@@ -469,6 +594,8 @@ public class Needs {
 	    }
 	    if((ctx.stamina() <= sb + 0.005) && (ctx.energy() <= eb + 0.005))
 		spent.add(it);	/* Gave nothing: don't keep trying it. */
+	    else if(cutshort)
+		ctx.note("The drink was cut short; drinking again");
 	    else if(liquid(it) == null)
 		ctx.log("That one is empty; moving on to the next");
 	}

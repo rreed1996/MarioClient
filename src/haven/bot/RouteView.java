@@ -11,6 +11,7 @@ import java.util.*;
  * in blue, and for each area a yellow line to the waypoint its
  * routes end at, or a red cross when none is near enough. Drawn over the map
  * view each frame from positions worked out once a second (areas: every 10 s).
+ * Only the network chosen in the Waypoints window, or with "all" (pref mc-showallnets) the others dimmer.
  */
 public class RouteView {
     public static boolean on = Utils.getprefb("mc-showroutes", false);
@@ -18,6 +19,15 @@ public class RouteView {
     static final Color ALINE = new Color(255, 220, 40, 220);
     /* Only waypoints this close to the character are shown. */
     static final double RANGE = 60 * MCache.tilesz.x;
+
+    public static boolean all = Utils.getprefb("mc-showallnets", false);
+    static final Color DIM = new Color(255, 255, 255, 70);
+
+    public static void setall(boolean v) {
+	all = v;
+	Utils.setprefb("mc-showallnets", v);
+	last = 0;
+    }
 
     public static void seton(boolean v) {
 	on = v;
@@ -30,6 +40,8 @@ public class RouteView {
     private static List<Coord3f> dots = new ArrayList<>();
     private static List<Coord3f> portals = new ArrayList<>();
     private static List<Coord3f[]> lines = new ArrayList<>();
+    private static List<Coord3f> dimdots = new ArrayList<>(), dimportals = new ArrayList<>();
+    private static List<Coord3f[]> dimlines = new ArrayList<>();
     private static volatile Coord3f pick = null;
     private static Tex walkicon, dooricon;
 
@@ -57,6 +69,22 @@ public class RouteView {
 		refresh(BotManager.get(gui), map);
 	    } catch(RuntimeException e) {
 		/* Map or graph not ready: try again next second. */
+	    }
+	}
+	/* The other networks first, faint, so the chosen one draws over them. */
+	g.chcolor(DIM);
+	for(Coord3f[] l : dimlines) {
+	    Coord3f a = map.screenxf(l[0]), b = map.screenxf(l[1]);
+	    if((a != null) && (b != null))
+		g.line(a.round2(), b.round2(), 1);
+	}
+	int dsz = UI.scale(20);
+	Coord dhalf = Coord.of(dsz / 2, dsz / 2);
+	for(int k = 0; k < 2; k++) {
+	    for(Coord3f d : (k == 0) ? dimdots : dimportals) {
+		Coord3f s = map.screenxf(d);
+		if(s != null)
+		    g.image(icon(k == 1), s.round2().sub(dhalf), Coord.of(dsz, dsz));
 	    }
 	}
 	g.chcolor(LINE);
@@ -144,7 +172,14 @@ public class RouteView {
 	Waypoints.joinonce(lc, mgr.graph);
 	Map<Integer, Coord3f> pos = new HashMap<>();
 	Map<Integer, Coord2d> flat = new HashMap<>();
+	Set<Integer> mine = new HashSet<>();
+	String cur = mgr.graph.cur;
 	for(NavGraph.Node n : mgr.graph.nodes()) {
+	    boolean own = n.net().equals(cur);
+	    if(!own && !all)
+		continue;
+	    if(own)
+		mine.add(n.id);
 	    Coord2d c;
 	    try {
 		c = lc.resolve(n.loc);
@@ -159,14 +194,14 @@ public class RouteView {
 	    } catch(Loading l) {
 	    }
 	}
-	List<Coord3f[]> ls = new ArrayList<>();
+	List<Coord3f[]> ls = new ArrayList<>(), dls = new ArrayList<>();
 	Set<Long> seen = new HashSet<>();
 	for(NavGraph.Edge e : mgr.graph.edges()) {
 	    if(e.portal)
 		continue;
 	    Coord3f a = pos.get(e.a), b = pos.get(e.b);
 	    if((a != null) && (b != null) && seen.add(key(e.a, e.b)))
-		ls.add(new Coord3f[] {a, b});
+		((mine.contains(e.a) && mine.contains(e.b)) ? ls : dls).add(new Coord3f[] {a, b});
 	}
 	List<Coord3f> ps = new ArrayList<>();
 	Set<Integer> pid = new HashSet<>();
@@ -176,12 +211,20 @@ public class RouteView {
 		pid.add(e.b);
 	    }
 	}
-	List<Coord3f> ds = new ArrayList<>();
-	for(Map.Entry<Integer, Coord3f> e : pos.entrySet())
-	    (pid.contains(e.getKey()) ? ps : ds).add(e.getValue());
+	List<Coord3f> ds = new ArrayList<>(), dds = new ArrayList<>(), dps = new ArrayList<>();
+	for(Map.Entry<Integer, Coord3f> e : pos.entrySet()) {
+	    boolean own = mine.contains(e.getKey());
+	    if(pid.contains(e.getKey()))
+		(own ? ps : dps).add(e.getValue());
+	    else
+		(own ? ds : dds).add(e.getValue());
+	}
 	dots = ds;
 	portals = ps;
 	lines = ls;
+	dimdots = dds;
+	dimportals = dps;
+	dimlines = dls;
 	pick = pos.get(Waypoints.picked);
     }
 

@@ -539,6 +539,15 @@ public class SchedulerApp extends JFrame {
 	    long end = System.currentTimeMillis();
 	    SchedData.history(start, end, s, r.ok, r.msg, r.file);
 	    hub.runended(s, start, end, r);
+	    /* The bot asked to be paused until looked into: the schedule is turned off. */
+	    if(r.pause != null) {
+		synchronized(data) {
+		    if(data.schedules.contains(s))
+			s.on = false;
+		    data.save();
+		}
+		hub.ordernote(String.format("Schedule #%d (%s) paused until looked into: %s. Turn it back on with !resume %d.", s.id, s.job, r.pause, s.id));
+	    }
 	    if(s.tag.startsWith("order:"))
 		orderended(s, r, end - start);
 	    SwingUtilities.invokeLater(() -> {

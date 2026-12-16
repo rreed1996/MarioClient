@@ -245,8 +245,8 @@ public class Pathfinder {
     }
 
     /*
-     * Gates: marker 1 is open, 2 closed. Bots do not operate gates; an open
-     * one is passable, a closed one is a wall.
+     * Gates: marker 1 is open, 2 closed. An open one is passable, a closed one is a wall
+     * (route legs open one across them first, Gates).
      */
     public static final long GATEOPEN = GameFacts.i("mark.gate.open");
 

@@ -18,6 +18,22 @@ public class BotContext {
     public final Pathfinder pf;
     public final Walker walker;
     public final Navigator nav;
+    /* The route networks this job keeps to (net=NAME); empty for every network. */
+    public final Set<String> nets = new LinkedHashSet<>();
+    /* Travelling between networks: a route that doesn't connect fails rather than walking straight across the map. */
+    public boolean routesonly = false;
+
+    /* The waypoints this job may plan over. */
+    public Collection<NavGraph.Node> navnodes() {
+	if(nets.isEmpty())
+	    return(graph.nodes());
+	List<NavGraph.Node> ret = new ArrayList<>();
+	for(NavGraph.Node n : graph.nodes()) {
+	    if(nets.contains(n.net()))
+		ret.add(n);
+	}
+	return(ret);
+    }
     private volatile long lastaction = System.currentTimeMillis();
 
     /* The bot manager running this bot (to run further steps, e.g. scenarios). */
@@ -39,7 +55,12 @@ public class BotContext {
     public long lastaction() {return(lastaction);}
 
     /* Marks progress for the watchdog without sending anything (e.g. long waits). */
-    public void touch() {lastaction = System.currentTimeMillis();}
+    public void touch() {
+	lastaction = System.currentTimeMillis();
+	/* Menus the game opens for a bot's click show where the last click was: the middle of the window, not its corner. */
+	if((ui != null) && (ui.root != null))
+	    ui.lcc = ui.root.sz.div(2);
+    }
 
     /* When the server last showed or moved the hourglass (GameUI): a short one may come and go between two looks. */
     public static volatile long progseen = 0;
@@ -62,6 +83,10 @@ public class BotContext {
      * is far away or in another map area (house, cellar...). Throws if it
      * can't be reached.
      */
+    /* The area last arrived at and its tiles then: a trip away (a refill) comes back through its arrival waypoint. */
+    public Areas.Area workarea;
+    public Area worktiles;
+
     public Area arrive(Areas.Area z) {
     	try(Timing.Span t = Timing.begin("travelling")) {
     	    return(arrive0(z));
@@ -95,12 +120,16 @@ public class BotContext {
 	/* Loaded now: the yellow line's waypoint becomes the area's arrival waypoint, once (Arrival). */
 	if((a != null) && (graph.node(Arrival.node(z)) == null))
 	    learnarrival(z, a);
+	if(a != null) {
+	    workarea = z;
+	    worktiles = a;
+	}
 	return(a);
     }
 
     private void learnarrival(Areas.Area z, Area a) {
 	try {
-	    Map<Integer, Double> ends = Navigator.ends(lc, graph.nodes(), z.center(), pf, null, reach(a), a);
+	    Map<Integer, Double> ends = Navigator.ends(lc, navnodes(), z.center(), pf, null, reach(a), a);
 	    int best = -1;
 	    double bd = Double.MAX_VALUE;
 	    for(Map.Entry<Integer, Double> e : ends.entrySet()) {
@@ -458,6 +487,45 @@ public class BotContext {
 	    throw(new Stopped());
 	/* Any bot, at any step: pause to drink when stamina is low (Needs). */
 	Needs.tick(this);
+	straymenu();
+    }
+
+    /* A menu open this long was never answered (it came after its wait ended): the game ignores item clicks while it is. */
+    private static final long STRAY = 4000;
+    private FlowerMenu menuseen = null;
+    private long menuat = 0;
+
+    private boolean closing = false;
+
+    private void straymenu() {
+	/* closemenu waits through check: not again from inside it. */
+	if(closing)
+	    return;
+	FlowerMenu m = flowermenu();
+	long now = System.currentTimeMillis();
+	if(m != menuseen) {
+	    menuseen = m;
+	    menuat = now;
+	} else if((m != null) && (now - menuat > STRAY)) {
+	    log("Closing a menu left open");
+	    /* Once per STRAY at most, also when the game is slow to close it. */
+	    menuat = now;
+	    closing = true;
+	    try {
+		closemenu();
+	    } finally {
+		closing = false;
+	    }
+	}
+    }
+
+    /* Closes the open menu, if any. */
+    public void closemenu() {
+	FlowerMenu m = flowermenu();
+	if(m == null)
+	    return;
+	synchronized(ui) {m.wdgmsg("cl", -1);}
+	waitfor(() -> flowermenu() == null, 1500);
     }
 
     public void sleep(long ms) {
@@ -1170,7 +1238,8 @@ public class BotContext {
 
     /* Waits for a flower menu and picks the option named opt. Closes the menu if it is missing. */
     public boolean choose(String opt, long timeout) {
-	if(!waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, timeout))
+	/* A late menu is still taken: 2 s more before giving up, so none is left open behind. */
+	if(!waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, timeout + 2000))
 	    return(false);
 	FlowerMenu m = flowermenu();
 	synchronized(ui) {
@@ -1244,6 +1313,8 @@ public class BotContext {
     /* Right-clicks a gob and picks a flower-menu option, e.g. ("Harvest"). */
     public boolean interact(Gob gob, String opt) {
 	approach(gob, 1.5 * MCache.tilesz.x);
+	/* A menu still open from before would take this click's place. */
+	closemenu();
 	rclick(gob);
 	return(choose(opt, 3000));
     }

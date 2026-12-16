@@ -74,7 +74,9 @@ public class SelfTestBot extends Bot {
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
-	test("Clearing side and fallen logs", this::clearside);
+	test("Clearing side and the sides tried", this::clearside);
+	test("Large areas in sections", this::sections);
+	test("Landscaping: ground to fill", this::lowground);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
 	test("Open side and logs across", this::openside);
@@ -924,7 +926,7 @@ public class SelfTestBot extends Bot {
 	return("open:s kept; logs across the way in; fill order and entry tile as sketched");
     }
 
-    /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */
+    /* The Clearing role's felling side, north until set, and the sides a tree is tried from. */
     private String clearside() {
 	if((Trees.clearing(Arrays.asList("clearing")) == null) || !Trees.clearing(Arrays.asList("clearing")).from.equals("n"))
 	    throw(new Fail("a Clearing area with no side isn't felled from the north"));
@@ -932,13 +934,53 @@ public class SelfTestBot extends Bot {
 	Trees.Farm f = Trees.clearing(sp);
 	if((f == null) || !f.from.equals("e") || !sp.contains("storage"))
 	    throw(new Fail("clearing:e read as " + ((f == null) ? "nothing" : f.from) + ", roles " + sp));
-	haven.Area a = haven.Area.sized(Coord.of(0, 0), Coord.of(5, 3));
-	haven.Area z = Trees.fallzone(a, f);
-	if(!z.ul.equals(Coord.of(-10, 0)) || !z.sz().equals(Coord.of(10, 3)))
-	    throw(new Fail("felled from the east, the fallen logs zone is " + z.ul + " " + z.sz() + ", wanted west of it, 10x3"));
+	List<Coord> sides = Felling.sides(f.fromstep());
+	if((sides.size() != 4) || !sides.get(0).equals(Coord.of(1, 0)) || !sides.get(1).equals(Coord.of(0, 1)) || (new HashSet<>(sides).size() != 4))
+	    throw(new Fail("felled from the east, the sides tried are " + sides));
+	if(!Felling.sidename(f.fallstep()).equals("west"))
+	    throw(new Fail("felled from the east, it falls " + Felling.sidename(f.fallstep())));
 	if(Trees.clearing(Arrays.asList("treefarm")) != null)
 	    throw(new Fail("an area without the Clearing role has a felling side"));
-	return("north by default, east set, fallen logs to the west");
+	return("north by default, east set, east first then south, west and north; falls west");
+    }
+
+    /* A 70x40 area: 31-tile sections, smaller at the far edges, walked as a snake with no gaps or overlaps. */
+    private String sections() {
+	haven.Area a = haven.Area.sized(Coord.of(100, 200), Coord.of(70, 40));
+	List<haven.Area> sn = Sections.snake(a, 31);
+	if(sn.size() != 6)
+	    throw(new Fail("70x40 gave " + sn.size() + " sections, wanted 6"));
+	int tiles = 0;
+	for(haven.Area s : sn) {
+	    tiles += s.area();
+	    if((s.sz().x > 31) || (s.sz().y > 31) || !a.contains(s.ul) || !a.contains(s.br.sub(1, 1)))
+		throw(new Fail("section " + s.ul + " " + s.sz() + " is too big or outside the area"));
+	}
+	if(tiles != a.area())
+	    throw(new Fail("the sections cover " + tiles + " tiles, the area " + a.area()));
+	if(!sn.get(2).ul.equals(Coord.of(162, 200)) || !sn.get(3).ul.equals(Coord.of(162, 231)))
+	    throw(new Fail("the snake doesn't turn at the east edge: " + sn.get(2).ul + " then " + sn.get(3).ul));
+	return("6 sections, edges 8 and 9 tiles, the second row walked back west");
+    }
+
+    /* A 4x4-tile patch at target 10 with one high corner: the fill survey keeps off it and covers the low corners. */
+    private String lowground() {
+	int w = 5;
+	int[] g = new int[w * w];
+	Arrays.fill(g, 10);
+	g[4] = 12;
+	g[(3 * w) + 1] = 7;
+	g[(4 * w) + 1] = 9;
+	haven.Area in = haven.Area.sized(Coord.of(100, 200), Coord.of(4, 4));
+	haven.Area r = Landscape.fillrect(g, in, 10, 31);
+	if(r == null)
+	    throw(new Fail("no ground to fill found"));
+	if(r.contains(Coord.of(103, 200)) || !r.contains(Coord.of(101, 203)))
+	    throw(new Fail("the fill survey " + r + " takes in the high corner or misses the low ones"));
+	Arrays.fill(g, 10);
+	if(Landscape.fillrect(g, in, 10, 31) != null)
+	    throw(new Fail("level ground gave ground to fill"));
+	return("fill survey " + r.ul + " to " + r.br + ", nothing on level ground");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */

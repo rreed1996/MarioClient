@@ -26,7 +26,8 @@ public class Sync {
 	       || file.equals("botbar.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.startsWith("schedule")
 	       || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES) || file.equals(GameFacts.FILE)
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS)
-	       || file.startsWith("hist-") || file.equals(Herds.FILE) || file.equals(Lineage.NAMES) || file.equals(Footprints.FILE) || file.equals(Trees.FILE));
+	       || file.startsWith("hist-") || file.equals(Herds.FILE) || file.equals(Lineage.NAMES) || file.equals(Footprints.FILE) || file.equals(Trees.FILE)
+	       || file.equals(Market.FILE));
     }
 
     /* Options never synced: logins and machine-specific things. */
@@ -58,6 +59,12 @@ public class Sync {
 	if(file.startsWith("nav-")) {
 	    String[] p = ln.split(" ", -1);
 	    if(p[0].equals("N") && (p.length > 1)) return("N:" + p[1]);
+	    if(ln.startsWith("S\t")) {
+		String[] f = ln.split("\t", -1);
+		return("S:" + ((f.length > 1) ? f[1] : ""));
+	    }
+	    if(p[0].equals("M") && (p.length > 1)) return("M:" + p[1]);
+	    if(p[0].equals("K") && (p.length > 1)) return("K:" + ln.substring(2));
 	    if((p[0].equals("W") || p[0].equals("P") || p[0].equals("Q")) && (p.length > 2)) return("E:" + p[1] + ":" + p[2] + ":" + (p[0].equals("W") ? "w" : "p"));
 	    return("L:" + ln);
 	}
@@ -72,7 +79,7 @@ public class Sync {
 	}
 	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
 	   || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS) || file.startsWith("hist-")
-	   || file.equals(Lineage.NAMES) || file.equals(Trees.FILE)) {
+	   || file.equals(Lineage.NAMES) || file.equals(Trees.FILE) || file.equals(Market.FILE)) {
 	    int i = ln.indexOf('\t');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}

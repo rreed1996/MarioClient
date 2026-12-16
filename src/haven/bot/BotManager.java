@@ -32,8 +32,10 @@ public class BotManager {
 	registry.put("tidy", TidyBot::new);
 	registry.put("boards", SawBot::new);
 	registry.put("blocks", BlockBot::new);
+	registry.put("market", MarketBot::new);
 	registry.put("stone", StoneBot::new);
 	registry.put("clear", ClearBot::new);
+	registry.put("landscape", LandscapeBot::new);
 	registry.put("feed", FeedBot::new);
 	registry.put("herd", HerdBot::new);
 	registry.put("plants", PlantScanBot::new);
@@ -347,6 +349,17 @@ public class BotManager {
 	BotContext ctx = new BotContext(gui, this);
 	BotContext prev = curctx;
 	long prevstart = stepstart;
+	/* net=NAME keeps the step to that network's routes and areas; a step inside a scenario keeps the scenario's. */
+	java.util.function.Predicate<Areas.Area> prevscope = areas.scope();
+	String net = Bot.rest(st.args, "net").trim();
+	if(!net.isEmpty()) {
+	    if(!graph.networks().contains(net))
+		throw(new IllegalArgumentException("No route network called " + net + " (Waypoints window)"));
+	    ctx.nets.add(net);
+	    areas.scope(Networks.scope(ctx.nets, graph, lc));
+	} else if(prev != null) {
+	    ctx.nets.addAll(prev.nets);
+	}
 	curctx = ctx;
 	stepstart = System.currentTimeMillis();
 	if(prev == null)
@@ -365,6 +378,8 @@ public class BotManager {
 	    try {ctx.reset();} catch(Throwable t2) {}
 	    throw(e);
 	} finally {
+	    if(!net.isEmpty())
+		areas.scope(prevscope);
 	    curctx = prev;
 	    stepstart = (prev != null) ? System.currentTimeMillis() : prevstart;
 	    /* Where the job's time went, once the outermost step ends. */
@@ -424,7 +439,8 @@ public class BotManager {
 	if((ctx == null) || !running())
 	    return;
 	long now = System.currentTimeMillis();
-	if(now - stepstart > steplimit) {
+	/* Started by hand (no schedule): no time limit, only the check for a step that stopped acting. */
+	if(!Notify.RUN.isEmpty() && (now - stepstart > steplimit)) {
 	    log("Step exceeded time limit; stopping it");
 	    stop();
 	} else if(now - ctx.lastaction() > stalllimit) {

@@ -15,11 +15,12 @@ public class Waypoints {
     public static volatile int picked = -1;
     public static volatile boolean unlinking = false;
 
+    /* The chosen network's waypoint closest to the character, within RANGE. */
     public static NavGraph.Node closest(BotManager mgr) {
 	Locator.Loc here = mgr.lc.here();
 	NavGraph.Node best = null;
 	double bd = RANGE;
-	for(NavGraph.Node n : mgr.graph.nodes()) {
+	for(NavGraph.Node n : mgr.graph.nodes(mgr.graph.cur)) {
 	    double d;
 	    try {
 		d = mgr.lc.dist(here, n.loc);

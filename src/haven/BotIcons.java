@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-stone", "bot-clear",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-market", "bot-stone", "bot-clear", "bot-landscape",
 	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
@@ -42,8 +42,10 @@ public class BotIcons {
 	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-boards":    planks(g); return(true);
 	case "bot-blocks":    blocks(g); return(true);
+	case "bot-market":    stall(g); return(true);
 	case "bot-stone":     rocks(g); return(true);
 	case "bot-clear":     clearing(g); return(true);
+	case "bot-landscape": landscape(g); return(true);
 	case "bot-plow":      plow(g); return(true);
 	case "bot-harvest":   wheat(g); return(true);
 	case "bot-farmq":     wheat(g); star(g, 24, 8, 6); return(true);
@@ -108,6 +110,16 @@ public class BotIcons {
 	shape(g, r, new Color(150, 152, 158));
 	g.setColor(new Color(96, 98, 104));
 	g.draw(r);
+    }
+
+    /* Levelled ground: a hill cut down to a flat line, a shovel standing in it. */
+    private static void landscape(Graphics2D g) {
+	shape(g, poly(3, 26, 10, 14, 17, 20, 22, 12, 29, 26), SOIL);
+	g.setColor(GOLD);
+	g.setStroke(new BasicStroke(1.8f));
+	g.draw(new Line2D.Double(3, 20, 29, 20));
+	line(g, WOODDK, 2.0f, 24, 4, 24, 16);
+	shape(g, poly(21, 15, 27, 15, 24, 21), new Color(150, 152, 158));
     }
 
     /* A round tree on a trunk. */
@@ -192,6 +204,19 @@ public class BotIcons {
 	    g.setColor(WOODDK);
 	    g.draw(new Line2D.Double(r[0] + 2, r[1] + 4, r[0] + r[2] - 2, r[1] + 4));
 	}
+    }
+
+    /* A market stall: a striped awning over a counter. */
+    private static void stall(Graphics2D g) {
+	Rectangle2D counter = new Rectangle2D.Double(6, 18, 20, 9);
+	shape(g, counter, WOOD);
+	for(int i = 0; i < 4; i++) {
+	    Rectangle2D st = new Rectangle2D.Double(4 + i * 6, 7, 6, 7);
+	    shape(g, st, (i % 2 == 0) ? RED : WHEAT);
+	}
+	g.setColor(WOODDK);
+	g.draw(new Line2D.Double(7, 14, 7, 18));
+	g.draw(new Line2D.Double(25, 14, 25, 18));
     }
 
     /* A wooden crate. */

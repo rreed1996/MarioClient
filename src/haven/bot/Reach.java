@@ -503,6 +503,9 @@ public class Reach {
 	return(ret);
     }
 
+    /* The last openwnd found a flower menu where the window should be (set until the next call). */
+    public static boolean menuinstead = false;
+
     /*
      * Opens g's window titled cap (barrel, cistern, trough, coop): near(), right-click, wait until
      * the character stands still; the window must be new and the character within OPENREACH.
@@ -510,6 +513,7 @@ public class Reach {
      */
     public static Window openwnd(BotContext ctx, Gob g, String cap) {
 	ctx.setside(null);
+	menuinstead = false;
 	long end = System.currentTimeMillis() + TIMEOUT;
 	double w = width(g);
 	List<Coord2d> tried = new ArrayList<>();
@@ -519,7 +523,16 @@ public class Reach {
 		return(null);
 	    Set<Window> before = windows(ctx, cap);
 	    ctx.rclick(g);
-	    settle(ctx, () -> newwnd(ctx, cap, before) != null);
+	    settle(ctx, () -> (newwnd(ctx, cap, before) != null) || (ctx.flowermenu() != null));
+	    /* A menu instead of the window (an unclaimed barter stand): closed, and no window to wait for. */
+	    FlowerMenu fm = ctx.flowermenu();
+	    if((fm != null) && (newwnd(ctx, cap, before) == null)) {
+		synchronized(ctx.ui) {fm.wdgmsg("cl", -1);}
+		ctx.sleep(300);
+		menuinstead = true;
+		ctx.log("A menu came up instead of the \"%s\" window (object at %s); closed it", cap, g.rc);
+		return(null);
+	    }
 	    Window[] got = {null};
 	    ctx.waitfor(() -> {
 		    for(Window x : windows(ctx, cap)) {

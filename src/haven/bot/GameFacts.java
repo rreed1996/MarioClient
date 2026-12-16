@@ -66,6 +66,12 @@ public class GameFacts {
 	f("group.names", Kind.INFO, "wblock=block", null, null, "Item groups shown by another word: Any wblock reads Any block");
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
 	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");
+	obj("obj.survobj", "gfx/terobjs/survobj", "A land survey's flag; a right-click opens its window");
+	f("act.survey", Kind.ACTION, "survey", null, null, "The Survey Land action (menu), then a rectangle selected on the map");
+	f("win.survey", Kind.WINDOW, "Land survey", null, "obj.survobj", "A land survey's window: target height, Dig, Remove");
+	f("item.soil", Kind.OBJECT, "gfx/invobjs/soil", null, null, "Soil, as dug (1x1, stacks)");
+	f("msg.needsoil", Kind.INFO, "You need soil to fill this up", null, null, "How the game's message begins when a survey has no soil left to fill with");
+	f("num.land.free", Kind.NUMBER, "10", null, null, "Free inventory squares at which landscaping stops digging to take the soil away (owner)");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
 	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (put on to dig and to chip stone)");
 	f("item.dig.drop", Kind.INFO, "snow", null, null, "What digging gives that isn't stone (short item names): dropped where it was dug");
@@ -86,6 +92,7 @@ public class GameFacts {
 	f("info.pot.sprouted", Kind.INFO, "Sprouted ", null, null, "A pot's info once it has sprouted: Sprouted Plane");
 	f("info.pot.dead", Kind.INFO, "Dead", null, null, "A pot's info when its sapling has died");
 	f("num.pot.soil", Kind.NUMBER, "4", null, null, "Soil or mulch a pot takes");
+	f("num.fall.logs", Kind.NUMBER, "4", null, null, "Logs a felled tree gives at most (owner), for its landing strip until the kind is seen falling");
 	f("num.pot.water", Kind.NUMBER, "1", null, null, "Litres of water a pot takes");
 	f("num.pot.sprout", Kind.NUMBER, "85", null, null, "Minutes after seeding a pot was found sprouted in a herbalist table");
 	f("item.earthworm", Kind.OBJECT, "gfx/invobjs/earthworm", null, null, "An earthworm, made in compost bins");
@@ -138,6 +145,7 @@ public class GameFacts {
 	/* Menu options. */
 	f("menu.harvest", Kind.MENU, "Harvest", null, null, "Right-clicking a ripe crop");
 	f("menu.drink", Kind.MENU, "Drink", null, null, "Right-clicking a drink container");
+	f("menu.sip", Kind.MENU, "Sip", null, null, "Right-clicking a drink: one mouthful; chosen while drinking it ends the drink without stopping other work");
 	f("menu.split", Kind.MENU, "Split", null, null, "Right-clicking a head of lettuce");
 	f("menu.slice", Kind.MENU, "Slice", null, null, "Right-clicking a watermelon or pumpkin");
 	/* Window bars (part of the bar's name). */
@@ -150,7 +158,9 @@ public class GameFacts {
 	f("mark.bin.full", Kind.MARKER, "31", null, "obj.compostbin", "A full compost bin (used until its looks are learned)");
 	f("mark.well.ready", Kind.MARKER, "2", null, "obj.well", "A well ready to fill a barrel");
 	f("mark.well.filling", Kind.MARKER, "1", null, "obj.well", "A well filling a barrel");
-	f("mark.gate.open", Kind.MARKER, "1", null, null, "An open gate (2 = closed)");
+	f("mark.gate.open", Kind.MARKER, "1", null, null, "An open gate");
+	f("mark.gate.closed", Kind.MARKER, "2", null, null, "A closed gate (route legs open it with the key carried, then close it)");
+	f("msg.nokey", Kind.INFO, "You lack the key", null, null, "The game's message at a gate the character has no key for");
 	f("mark.pile.full", Kind.MARKER, "31", null, null, "A full stockpile (old rule; full looks are learned now)");
 	/* Amounts. */
 	f("num.cistern.litres", Kind.NUMBER, "2000", null, "obj.cistern", "Litres a cistern holds");
@@ -238,6 +248,24 @@ public class GameFacts {
 	f("milk.sheep", Kind.INFO, "Sheepsmilk", null, null, "Sheep milk in a cistern or barrel window");
 	f("milk.goat", Kind.INFO, "Goatsmilk", null, null, "Goat milk in a cistern or barrel window");
 	f("milk.cattle", Kind.INFO, "Cowsmilk", null, null, "Cow milk in a cistern or barrel window");
+	obj("obj.thingwall", "gfx/terobjs/thingwall", "A thingwall: fast travel to any village by its Charter Secret");
+	f("dir.milestone", Kind.FOLDER, "gfx/terobjs/road/milestone", "gfx/terobjs/road/milestone-stone-e", null, "Road milestones (Travel goes to the road's other end)");
+	f("win.milestone", Kind.WINDOW, "Milestone", null, null, "A milestone's window");
+	f("btn.travel", Kind.BUTTON, "Travel", null, null, "The milestone window's button that teleports to the road's other end");
+	f("win.charter", Kind.WINDOW, "Charter Stone", null, "obj.thingwall", "A thingwall's window: a box for the destination and known destinations");
+	f("btn.charter", Kind.BUTTON, "Travel!", null, "obj.thingwall", "The thingwall window's button");
+	f("msg.inactive", Kind.INFO, "The destination is inactive", null, null, "The game's message for a wrong Charter Secret");
+	f("win.travel", Kind.WINDOW, "Travel", null, null, "Shown with the other side after a trip: its weariness cost; left-click goes, right-click stays");
+	f("buff.travelwear", Kind.INFO, "travelwear", "gfx/hud/buffs/travelwear", null, "The Travel Weariness buff (hover: used/maximum (percent))");
+	f("act.home", Kind.ACTION, "travel,hearth", null, null, "The action that travels home to the hearth fire");
+	obj("obj.barterstand", "gfx/terobjs/barterstand", "A barter stand (the market bot reads its offers)");
+	f("win.barter", Kind.WINDOW, "Barter Stand", null, "obj.barterstand", "A barter stand's window: 5 slots");
+	f("widget.shopbox", Kind.INFO, "Shopbox", null, null, "The slot widget of a barter stand (code the server sends): fields res, num, price, pnum, pq, info, cinfo");
+	f("info.written", Kind.INFO, "ui/tt/cn,ui/tt/name", null, null, "Item info lines holding a seller's own text: a present's label, a bill's line");
+	f("info.qline", Kind.INFO, "ui/tt/q/quality", null, null, "The item info line holding an item's quality, as the game sends it");
+	f("info.coin", Kind.INFO, "ui/tt/coin", null, null, "A coin's mint line in its info (Leaf)");
+	f("info.attrmod", Kind.INFO, "ui/tt/attrmod", null, null, "An item's attribute changes: pairs of attribute and value");
+	f("market.names", Kind.INFO, "gfx/invobjs/gametime=Token", null, null, "Items shown by the name players use (RES=NAME)");
 	f("milk.kinds", Kind.INFO, "Sheepsmilk,Goatsmilk,Cowsmilk", null, null, "Milk kinds a Milk source area can be set to");
     }
 

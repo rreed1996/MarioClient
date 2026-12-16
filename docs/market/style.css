@@ -1,0 +1,137 @@
+/* Black and steel grey, machined: straight lines, bevels, rivets. */
+:root {
+    --bg: #0b0d0f;
+    --plate: #171a1e;
+    --plate2: #1f2328;
+    --edge: #3b424b;
+    --hi: #5a636e;
+    --lo: #050607;
+    --text: #d6dbe0;
+    --dim: #8a939c;
+    --steel: #a9b4bf;
+    --ok: #7fae7a;
+    --warn: #c8893f;
+    --bad: #c4574c;
+    --mono: "Cascadia Mono", "Consolas", "Menlo", monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: var(--bg) repeating-linear-gradient(90deg, #0d1013 0 2px, #0b0d0f 2px 4px);
+    color: var(--text);
+    font: 15px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+
+a { color: var(--steel); }
+
+/* A plate: bevelled edge and a rivet in each corner. */
+.plate {
+    position: relative;
+    background: linear-gradient(180deg, var(--plate2), var(--plate));
+    border: 1px solid var(--edge);
+    box-shadow: inset 1px 1px 0 var(--hi), inset -1px -1px 0 var(--lo), 0 2px 6px rgba(0,0,0,.6);
+    padding: 16px 20px;
+}
+.plate::before, .plate::after, .plate > .rv::before, .plate > .rv::after {
+    content: "";
+    position: absolute;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #9aa3ad, #3a4048 60%, #111 100%);
+}
+.plate::before { top: 5px; left: 5px; }
+.plate::after { top: 5px; right: 5px; }
+.plate > .rv::before { bottom: 5px; left: 5px; }
+.plate > .rv::after { bottom: 5px; right: 5px; }
+
+header.plate {
+    margin: 0;
+    border-width: 0 0 1px 0;
+    display: flex;
+    align-items: baseline;
+    gap: 24px;
+    padding: 14px 28px;
+}
+header h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--steel);
+}
+header nav a {
+    margin-right: 16px;
+    text-decoration: none;
+    text-transform: uppercase;
+    font-size: 13px;
+    letter-spacing: .08em;
+}
+header nav a.on { color: var(--text); border-bottom: 2px solid var(--steel); }
+
+main { max-width: 1180px; margin: 20px auto; padding: 0 16px; }
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    align-items: end;
+    margin-bottom: 16px;
+}
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; }
+.filters input, .filters select {
+    margin-top: 4px;
+    background: #0c0e10;
+    color: var(--text);
+    border: 1px solid var(--edge);
+    box-shadow: inset 1px 1px 0 var(--lo), inset -1px -1px 0 #2a3036;
+    padding: 6px 8px;
+    font: inherit;
+    min-width: 150px;
+}
+.filters input[type=number] { min-width: 80px; width: 90px; }
+.filters .check { flex-direction: row; align-items: center; gap: 6px; text-transform: none; font-size: 14px; color: var(--text); }
+.filters .check input { min-width: 0; margin: 0; }
+
+.status { color: var(--dim); font-size: 13px; margin: 8px 2px 12px; }
+
+table { width: 100%; border-collapse: collapse; }
+th {
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--dim);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--edge);
+    background: linear-gradient(180deg, #23282e, #1a1d21);
+}
+td { padding: 9px 10px; border-bottom: 1px solid #22272d; vertical-align: top; }
+tr:hover td { background: #1b1f24; }
+td.num { font-family: var(--mono); text-align: right; white-space: nowrap; }
+.item { font-weight: 600; }
+.written { color: var(--steel); font-style: italic; }
+.stats { color: var(--dim); font-size: 13px; }
+.mint { color: var(--dim); }
+.soldout td { opacity: .55; }
+.tag {
+    display: inline-block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    padding: 1px 6px;
+    border: 1px solid var(--edge);
+    margin-left: 6px;
+}
+.tag.out { color: var(--warn); border-color: #5a4326; }
+.tag.unreach { color: var(--bad); border-color: #5a2a26; }
+.note { color: var(--bad); font-size: 13px; }
+.market { color: var(--dim); font-size: 13px; white-space: nowrap; }
+footer { color: var(--dim); font-size: 12px; text-align: center; margin: 28px 0; }
+
+@media (max-width: 760px) {
+    .hide-sm { display: none; }
+    header.plate { flex-direction: column; gap: 6px; }
+}

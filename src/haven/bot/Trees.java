@@ -344,63 +344,6 @@ public class Trees {
     }
 
     /*
-     * The tiles where a farm's felled trees land: beside the farm on the side they fall to, as wide as
-     * the farm on that side and 10 tiles out.
-     */
-    public static haven.Area fallzone(haven.Area farm, Farm f) {
-	int d = 10;
-	Coord sz = farm.sz();
-	switch(f.from) {
-	case "n": return(haven.Area.sized(Coord.of(farm.ul.x, farm.br.y), Coord.of(sz.x, d)));
-	case "s": return(haven.Area.sized(Coord.of(farm.ul.x, farm.ul.y - d), Coord.of(sz.x, d)));
-	case "w": return(haven.Area.sized(Coord.of(farm.br.x, farm.ul.y), Coord.of(d, sz.y)));
-	default:  return(haven.Area.sized(Coord.of(farm.ul.x - d, farm.ul.y), Coord.of(d, sz.y)));
-	}
-    }
-
-    /* The name of the Log recovery area a farm makes for itself. */
-    public static String fallname(Areas.Area farm) {
-	return(farm.name + " - fallen logs");
-    }
-
-    /*
-     * Makes or moves the farm's own Log recovery area to its fall zone, for the farm's wood. The farm
-     * must be in view. Returns it.
-     */
-    public static Areas.Area fallarea(BotContext ctx, Areas.Area farm, haven.Area tiles) {
-	Farm f = farm(farm);
-	return(fallarea(ctx, farm, tiles, f, f.kind));
-    }
-
-    /* The same for any area felled from side f.from (a Clearing area), its logs of wood ("" any). */
-    public static Areas.Area fallarea(BotContext ctx, Areas.Area farm, haven.Area tiles, Farm f, String wood) {
-	haven.Area want = fallzone(tiles, f);
-	String nm = fallname(farm);
-	Areas.Area a = ctx.areas.byname(nm);
-	if(a == null) {
-	    a = ctx.areas.create(ctx.lc, nm, want);
-	    ctx.log("Made the area %s (Log recovery, %s) %s of %s, where its trees fall", nm, wood.isEmpty() ? "any wood" : wood, f.fallname(), farm.name);
-	} else {
-	    haven.Area now = a.tiles(ctx.lc);
-	    if((now == null) || !now.equals(want)) {
-		ctx.areas.redraw(ctx.lc, a, want);
-		ctx.log("Moved the area %s %s of %s, where its trees fall now", nm, f.fallname(), farm.name);
-	    }
-	}
-	List<String> sp = withdetail(a.specs, RECOVERY, wood);
-	if(!sp.equals(a.specs)) {
-	    a.specs.clear();
-	    a.specs.addAll(sp);
-	    ctx.areas.save();
-	}
-	if(!farm.folder.isEmpty() && a.folder.isEmpty()) {
-	    a.folder = farm.folder;
-	    ctx.areas.save();
-	}
-	return(a);
-    }
-
-    /*
      * Is item res a seed of a tree or bush: one learned to plant a tree (plants: the kind's own), any
      * tree's winter fruit ("-yester"), or named like a seed ("seed-"). Seeds are never dropped.
      */

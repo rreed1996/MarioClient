@@ -50,7 +50,10 @@ public class AreaWindow extends Window {
 	"Tree water: water for the pots (1 l each): barrels first, then a well",
 	"Herbalist tables: where filled pots sprout, 4 pots to a table",
 	"Log recovery: ground where felled trees land outside the Tree farm; logs and blocks of its wood (or any) are collected here too",
-	"Clearing: an area the clearing job empties of boulders, bushes, trees, stumps and logs, without replanting; set the side trees are felled from. The job deletes the area when it stops",
+	"Clearing: an area the clearing job empties of boulders, bushes, trees, stumps and logs, without replanting; set the side trees are felled from. The job deletes the area once everything is cleared",
+	"", "",
+	"Landscaping: ground the landscaping job levels to the height of its Height reference (chosen in its settings), clearing it first",
+	"Height reference: flat ground whose height Landscaping areas are levelled to (a village centre, say)",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -394,7 +397,8 @@ public class AreaWindow extends Window {
 	    a.specs.add(spec(role, croptype(a)));
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
-	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING))
+	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
+	       role.equals(Landscape.ROLE))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -402,6 +406,12 @@ public class AreaWindow extends Window {
     /* A role's detail as shown in the role list: Swill links by area name. */
     private String detailtext(Areas.Area a, String spec) {
 	String r = rolename(spec);
+	if(r.equals(Landscape.ROLE)) {
+	    Areas.Area ref = Landscape.ref(areas, a);
+	    return((ref != null) ? ("to " + ref.name) : "no Height reference");
+	}
+	if(r.equals("dump") && Landscape.soildump(a))
+	    return("soil from landscaping");
 	if(r.equals(Swill.ROLE)) {
 	    int c = Swill.cutoff(a);
 	    return((c > 0) ? ("Min q " + c) : null);
@@ -453,6 +463,7 @@ public class AreaWindow extends Window {
 	if(settings != null) {
 	    if((popup != null) && (popup.parent == settings))
 		popup = null;
+	    FallPreview.hide(settings.a);
 	    settings.reqdestroy();
 	    settings = null;
 	}
@@ -551,7 +562,7 @@ public class AreaWindow extends Window {
 			    a.specs.addAll(nsp);
 			    touch();
 			});
-		    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the clearing job makes there");
+		    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way. Tried first; another side is used when its landing line is blocked");
 		    y += UI.scale(30);
 		} else if(r.equals(Trees.COMPOST)) {
 		    y = head(p, pretty(r), y);
@@ -602,6 +613,22 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Swill.CONSUMER)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.CONSUMER, y);
+		} else if(r.equals(Landscape.ROLE)) {
+		    y = head(p, pretty(r), y);
+		    y = heightref(p, cw, y);
+		} else if(r.equals("dump")) {
+		    y = head(p, pretty(r), y);
+		    CheckBox sb = new CheckBox("For soil from landscaping");
+		    sb.a = Landscape.soildump(a);
+		    sb.changed(on -> {
+			    List<String> nsp = Landscape.withsoildump(a.specs, on);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    touch();
+			});
+		    p.add(sb, 0, y);
+		    sb.settip("The landscaping job drops the soil it has left over here, once no low ground is left to fill");
+		    y += UI.scale(30);
 		} else if(r.equals(Areas.QSEEDS)) {
 		    y = head(p, pretty(r), y);
 		    p.add(new Label("Fill %:"), 0, y + UI.scale(3));
@@ -726,7 +753,20 @@ public class AreaWindow extends Window {
 		    sb.change(side[0].toUpperCase());
 		    save.run();
 		});
-	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way, into the area of fallen logs the farm makes there");
+	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way. A side with a clear landing line is tried first, this one first; else this side over the farm's own trees");
+	    y += UI.scale(30);
+	    /* Where each planting spot's tree would lie once felled; gone when these settings close. */
+	    Button fb = p.add(new Button(cw - LX, FallPreview.shown(a) ? "Hide fallen logs" : "Show fallen logs", (Runnable)null), LX, y - UI.scale(2));
+	    fb.action(() -> {
+		    if(FallPreview.shown(a)) {
+			FallPreview.hide(a);
+			fb.change("Show fallen logs");
+		    } else {
+			FallPreview.show(a);
+			fb.change("Hide fallen logs");
+		    }
+		});
+	    fb.settip("Draws on the map where the logs would land from each planting spot when felled from this side (orange: as seen falling for this kind; grey: a guess until one is felled), inside the strip the bots keep clear. Closing these settings hides it");
 	    return(y + UI.scale(30));
 	}
 
@@ -769,6 +809,44 @@ public class AreaWindow extends Window {
 	    return(y + UI.scale(30));
 	}
 
+	/* The "Height reference" button of a Landscaping area: a menu of the Height reference areas. */
+	private int heightref(Widget p, int cw, int y) {
+	    final String NONE = "(the only one)";
+	    p.add(new Label("Level to:"), 0, y + UI.scale(3));
+	    Areas.Area cur = (Landscape.refid(a) > 0) ? areas.get(Landscape.refid(a)) : null;
+	    Button b = p.add(new Button(cw - LX, (cur == null) ? NONE : cur.name, (Runnable)null), LX, y - UI.scale(2));
+	    b.action(() -> {
+		    List<Areas.Area> refs = new ArrayList<>();
+		    for(Areas.Area s : areas.all()) {
+			if(s.has(Landscape.REF, null))
+			    refs.add(s);
+		    }
+		    List<String> names = new ArrayList<>(), tips = new ArrayList<>();
+		    for(Areas.Area s : refs) {
+			names.add(s.name);
+			tips.add("Level to the height of " + s.name);
+		    }
+		    names.add(NONE);
+		    tips.add("The only Height reference area there is (with several, the job stops and asks)");
+		    menuunder(this, b, b.sz.x, names, tips, n -> {
+			    int id = 0;
+			    for(Areas.Area s : refs) {
+				if(s.name.equals(n)) {
+				    id = s.id;
+				    break;
+				}
+			    }
+			    List<String> nsp = Trees.withdetail(a.specs, Landscape.ROLE, (id > 0) ? Integer.toString(id) : "");
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    b.change(n);
+			    touch();
+			});
+		});
+	    b.settip("The Height reference area this ground is levelled to");
+	    return(y + UI.scale(30));
+	}
+
 	/* The "Swill from" button for role: a menu of the Swill areas, or none. */
 	private int swillfrom(Widget p, int cw, String role, int y) {
 	    final String NONE = "(none)";
@@ -806,6 +884,11 @@ public class AreaWindow extends Window {
 		});
 	    b.settip("The Swill area the feeding bot takes swill from for this area. None: it isn't fed");
 	    return(y + UI.scale(30));
+	}
+
+	public void destroy() {
+	    FallPreview.hide(a);
+	    super.destroy();
 	}
 
 	public void wdgmsg(Widget sender, String msg, Object... args) {

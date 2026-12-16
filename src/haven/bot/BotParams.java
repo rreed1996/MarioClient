@@ -33,7 +33,11 @@ public class BotParams {
 	public final String id, title, desc;
 	public final List<P> params;
 	Bot(String id, String title, String desc, P... params) {
-	    this.id = id; this.title = title; this.desc = desc; this.params = Arrays.asList(params);
+	    this.id = id; this.title = title; this.desc = desc;
+	    /* Every job can be kept to one route network. */
+	    List<P> l = new ArrayList<>(Arrays.asList(params));
+	    l.add(new P("net", Kind.TEXT, "Route network", "", false, null, "Keep to this network's routes and areas (Waypoints window). Empty: every network"));
+	    this.params = Collections.unmodifiableList(l);
 	}
     }
 
@@ -122,6 +126,10 @@ public class BotParams {
 	    number("count", "Blocks to chop", "", true, "How many new blocks to chop and store this run"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, maple...): only those logs are chopped"),
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
+	bot("market", "Read a market", "Reads the barter stands of a market: travels there if not already in it, then visits every waypoint of the market's route network and records each stand within reach once.",
+	    text("market", "Market network", "", true, "The market's route network (Waypoints window)"),
+	    number("reach", "Stand distance (tiles)", "5", false, "Stands this close to the route are read"),
+	    text("via", "Networks on the way", "", false, "Your own way there, network names separated by ; (empty: the client decides)"));
 	bot("trees", "Tree farm", "Tree farming in the Tree farm areas: gathers from fully grown trees and fells them, removes stumps, stores blocks, stacks logs; plants sprouted pots on the empty spots; fills new pots, puts them in the herbalist tables and sets a planting run for when they sprout.",
 	    area("area", "Tree farm area", Trees.FARM, false, "The Tree farm area. Empty: every area with the Tree farm role"),
 	    choice("do", "Job", "all", "all: harvest, plant, then prepare new pots; or one of them. plan: only report what stands on the grid", "all", "harvest", "plant", "prepare", "plan"));
@@ -129,6 +137,10 @@ public class BotParams {
 	bot("clear", "Clear an area", "Empties a Clearing area of boulders, bushes, logs, trees and stumps, then deletes the area.",
 	    area("area", "Clearing area", Trees.CLEARING, false, "The area to clear. Empty: the nearest area with the Clearing role"),
 	    yesno("drop", "Drop at once", "no", "Everything gathered, chipped or chopped is dropped where it comes in, never stored; what falls is left lying, and every log is sawn into boards on the spot"));
+	bot("landscape", "Level ground", "Levels a Landscaping area to the height of its Height reference with land surveys, clearing it first.",
+	    area("area", "Landscaping area", Landscape.ROLE, false, "The area to level. Empty: the nearest area with the Landscaping role"),
+	    yesno("clear", "Clear area first?", "yes", "Run the clearing job on the area first (trees, stumps, bushes, boulders, logs)"),
+	    yesno("drop", "Clearing drops at once", "yes", "For the clearing first: everything it gathers is dropped where it comes in and every log sawn on the spot"));
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),
 	    text("stone", "Stone", "any", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug"),
@@ -145,8 +157,10 @@ public class BotParams {
 	    choice("do", "Job", "all", "all: every job in order (Herd settings can leave out milking or shearing); or one job", "all", "add", "milk", "shear", "cull"),
 	    area("pen", "Pen", "sheeppen", false, "The pen. Empty: the nearest area with the pen role of the kind (Sheep pen, Goat pen, Cattle pen, Pig pen, Horse pen)"));
 	bot("plants", "Scan plants", "Lists every plant around you and what the crop data is missing for each kind.");
-	bot("goto", "Go to", "Travels to a saved place or area.",
-	    text("to", "Place or area", "", true, "Name of a saved place or area"));
+	bot("goto", "Go to", "Travels to a saved place or area, or onto another route network (through gates, roads and thingwalls).",
+	    text("to", "Place or area", "", false, "Name of a saved place or area"),
+	    text("network", "Onto network", "", false, "A route network to travel to; the client works out the way"),
+	    text("via", "Networks on the way", "", false, "Your own way, network names separated by ; (empty: the client decides)"));
 	bot("selftest", "Self test", "Tests the client's own features on a test character (settings, HUD, sorting, quick slots, equip sets, drop protection, overlays) and says PASS, FAIL or SKIP for each; for recorded runs.",
 	    text("only", "Only these checks", "", false, "Words from the checks' names, comma separated (e.g. sort, equip); empty: all of them"),
 	    number("pause", "Seconds to show each thing", "3", false, "How long things that are judged by eye stay on screen for the video (0-30)"),

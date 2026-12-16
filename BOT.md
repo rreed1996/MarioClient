@@ -212,9 +212,9 @@ Tree farming in areas with the Tree farm role.
 - `trees` (the same as `do=all`) harvests, plants, then prepares:
   - Harvest: every fully grown tree of the kind, nearest the falling side first. Every option on its menu but Chop is taken (branches, bark, seeds...). Seeds go to the Quality seeds areas that list them, the rest is stored like `deposit`. What no area takes, Overflow included, is dropped where the character stands, except seeds: the run stops instead. Seeds are the items the bot learned to plant a tree with, winter fruit, and items named like seeds.
   - A tree is felled only when it has given at least one seed, seeds of its kind are in the Quality seeds storage, and a Logs area has room for its logs. Otherwise it is only gathered from.
-  - It is felled from the tile on the farm's felling side, so it falls the other way. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
+  - It is felled with the character touching the trunk, so it falls the other way. First a side whose landing line is clear of anything solid, the farm's felling side first. With wide gaps (5x5) most trees fall clear. If none is clear, it is felled from the farm's side as before, the farm's own trees not counted. A tree whose line still holds something solid (a wall, a pile, a container, a log) is not felled, and the summary says why. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
   - Logs: in a Logs area set to the kind, else one set to any wood. They are laid touching, in rows from the side away from the farm, facing whichever way fits more. A log kind not measured with `footprint` takes the plane log's size (logs are all one size), except the Mirkwood log, which needs its own.
-  - The farm makes its own Log recovery area where its trees fall: "NAME - fallen logs", beside the farm on the falling side, as wide as the farm and 10 tiles out. It is moved if the farm or its felling side changes.
+  - The bot remembers where each felled tree's logs came to lie, and collects them from there. No fallen logs area is needed.
   - Logs and blocks of the kind are also collected from the other Log recovery areas (set to the kind, or any).
   - Stumps on the grid are removed even without felling, so the spot can be replanted.
   - A grown tree that gives no seed for two weeks outside winter is reported on Discord.
@@ -254,6 +254,24 @@ The Waypoints window (bot menu, Waypoints...) holds Record a route, Show routes 
 - **Remove closest**: two clicks. Removes the waypoint closest to you (within 5 tiles) and its links. Doors, stairs and ladders are kept. A route through it comes apart.
 - Only links (white lines) join waypoints. Waypoints close together aren't joined unless linked.
 
+### Route networks
+
+Waypoints are grouped in networks: the main base one, another base another, the wild and the market others again. All routes recorded before networks are in **Home**.
+
+- The drop-down at the top of the Waypoints window picks the network every button works on: recording, Add, Link, Unlink, Remove closest and Clear routes (which empties only that network).
+- **+** makes a network, **Rename** renames it, **Delete** (two clicks) removes it and everything in it. The last network can't be deleted.
+- **Show routes** draws the chosen network. Tick **all** to see the others too, dimmer.
+- **Charter Secret**: the secret a thingwall takes to reach this network (its village's). Set it on the network you travel *to*. Empty: not reached by thingwall.
+- Every job has a **Route network** setting (`net=Home`): it then plans only over that network's routes and uses only its areas. An area belongs to the network of its arrival waypoint, else of the nearest waypoint.
+- Networks are joined by links (through a gate), roads and thingwalls:
+  - **Gates**: a closed gate standing across a route leg is opened with the key the character carries, walked through and closed behind. "You lack the key" stops the job.
+    - A gate up to 2.5 tiles off the leg counts, so a gate built after the route was recorded is used without recording it again.
+    - Two gates on one leg (an airlock) are passed one after the other.
+  - **Roads**: while recording, use the milestone's Travel. The road is saved like a door, the way it was travelled.
+  - **Thingwalls**: give the area around a thingwall the **Thingwall** role. From that network a job can travel to any network with a Charter Secret.
+- **Go to** with **Onto network** (`goto network=Market`) travels there: the client works out the way, or list your own in **Networks on the way** (`via=Home;A;B;Market`). Before each road or thingwall trip it reads the cost from the game's window and cancels if it would use up the Travel Weariness. Any failure on the way: the character travels home and #information says what failed.
+- A trip home or a thingwall jump during recording isn't saved as a step: stop recording, pick the next network, and record on from where you landed.
+
 ### Open side of a storage area
 
 Areas that hold piles or set-down things (Storage, Overflow, Dumping zone, Logs, Butcher area) have an "Open side" button in their gear window.
@@ -275,6 +293,39 @@ Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `l
 - A Cruel Splinter or anything else that comes in while chopping is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
 - Stops at `count`, or when the logs run out; a summary goes to #information with the logs left.
 
+### market
+
+Reads every barter stand of a market and saves its offers.
+
+- Set up the market's route network first (Waypoints window): waypoints along every row of stands, and the Charter Secret if it is reached by thingwall. See Route networks.
+- `market=NETWORK` (Market network): if a waypoint of that network is within 10 tiles, the character is already there. Otherwise it travels there through gates, roads and thingwalls (`via=` for your own way).
+- It visits every waypoint of the market's network and reads each stand within `reach` tiles (default 5) once a run.
+- Each slot saved: the item, its quality, stats, the seller's written lines (a present's label, a bill's line), how many are left, and the price: payment item with its mint, how many, and the lowest quality accepted. A sold-out slot keeps its price and when it was last in stock. The Token is shown as Token.
+- A stand it can't get to keeps its last offers with "Not able to reach for updated information" and goes on the list of stands not reachable. A stand gone from its spot is deleted with its offers.
+- Any failure on the way: the character travels home, #information says what failed, and the schedule is paused (`!resume N` turns it back on).
+- The character stays at the market: schedule it in the Scheduler, and the next run starts there.
+- Results: `!market ITEM` in Discord, `!market unreachable`, and Bots tab of Custom settings, Market... Offers are kept in `market.txt`, part of the shared setup.
+
+#### The market website
+
+A public page listing the offers, served free by GitHub Pages from this repo's `docs/market` folder. Its data comes from a second, separate Supabase project (not the shared-setup one), which anyone can read and only your client can write.
+
+1. Make a new free Supabase project for the market. In its SQL editor run:
+   ```sql
+   create table public.stands (key text primary key, market text not null, loc text, read_at timestamptz,
+                               unreachable boolean default false, slots jsonb);
+   alter table public.stands enable row level security;
+   create policy "anyone can read" on public.stands for select to anon using (true);
+   grant usage on schema public to anon, service_role;
+   grant select on public.stands to anon;
+   grant all on public.stands to service_role;
+   ```
+2. In the client: Bots tab of Custom settings, Market..., Website: paste the project URL and its **secret** key (sb_secret_...), then Save and send all. The key stays on this computer. From then on every stand the bot reads is sent, and a stand gone from its spot is taken off.
+3. On GitHub, edit `docs/market/config.js`: put in the project URL and its **publishable** key (sb_publishable_..., read-only). Never the secret key.
+4. On GitHub: Settings, Pages, Deploy from a branch, the branch and the `/docs` folder. The page is then at `https://USER.github.io/MarioClient/market/`.
+
+The page lists the offers with search on the item, the payment and the quality, and a market choice, in stock first and cheapest first. Sold-out slots show when they were last in stock; stands the bot couldn't reach keep their offers with "Not able to reach for updated information", and are listed on their own page.
+
 ### stone
 
 Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores them.
@@ -291,21 +342,40 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 Empties a Clearing area (the nearest, or `area=`) of everything, without replanting, then deletes the area.
 
 - Give an area the Clearing role. In its gear window, set the side trees are felled from (N/E/S/W; north if not set).
-- The job makes its own fallen logs area on the falling side ("NAME - fallen logs", any wood).
-- When it stops, finished or not, it deletes the Clearing area and that fallen logs area.
-- Each round, in this order:
-  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
+- When everything is cleared it deletes the Clearing area. A run that stops early (time limit, stopped) keeps it, so the next run carries on.
+- A large area is worked in sections of 31x31 tiles, one at a time. The character walks into each section first, so everything in it is loaded, and the job is done only when every section is clear.
+- Each round, section by section, in this order, so it makes fewer trips to storage:
+  - Gathering: every option but Chop is taken from all trees and bushes. It stores what it carries when only a 2x2 space is left, then comes back.
+  - Trees of any kind and size, the ones nearest the falling side first: each is felled and its logs are taken away before the next tree. The stumps are left for later.
+  - A tree falls from the set side if its landing line is clear of anything solid (walls, fences, buildings, piles, containers, trees, stumps, boulders, logs, bushes; crops don't count). Otherwise it uses the first other side that is clear. With no clear side it waits for a later round; one still blocked at the end is named in the summary.
+  - The bot learns how far each kind of tree's logs land and checks that far next time. Until a kind is seen, it checks four logs' length.
+  - Stumps and bushes: removed one after another with the shovel and the axe, and what they drop (blocks, branches) is picked up. It stores when only a 2x2 space is left, and on coming back it first picks up what it couldn't carry.
   - Boulders: "Chip stone" until each is gone.
-  - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
-  - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
-  - Stumps standing alone.
-  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
+  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
+  - Logs in the area, and the logs its trees dropped outside it (the bot remembers where they fell): carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
 - There is no one-seed rule: every tree is felled.
+- Anything else solid in the area that the job has no step for (an anthill, a fence, a chest...) is asked about in #scheduler-notifications, once per kind and run, with a picture: "should this object be destroyed?". Answer `!yes N` or `!no N` in #commands. Yes: every object of that kind in the area is destroyed for the rest of the run. No: that kind is left and named in the summary. The job goes on meanwhile; with questions still open at the end it waits up to 15 minutes for the answers.
 - What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
-- `drop=yes`: everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
+- `drop=yes`: no gathering: trees and bushes are chopped straight away. Everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
 - Something it can't reach or remove is tried again next round. After 5 tries it is given up and named in the summary. Up to 12 rounds.
 - Items carried when the job starts are never stored or dropped.
 - Needs a pickaxe, an axe, a shovel and a saw on the belt.
+
+### landscape
+
+Levels a Landscaping area (the nearest, or `area=`) to the height of a Height reference area, with land surveys.
+
+- Give the ground to level the Landscaping role, and a flat patch (a village centre, say) the Height reference role. With several Height reference areas, choose one in the Landscaping area's role settings (gear button). The reference must be flat: if its corners are not all at one height, the job stops and says so.
+- Tick "For soil from landscaping" on a Dumping zone: soil nothing low is left to take goes there.
+- `clear=yes` (the default) runs the clearing job on the area first; `drop=` is passed to it.
+- The area is worked in pieces of up to 31x31 tiles. For each piece: the best shovel is put on, a survey is placed over it at the target height, and Dig is pressed. The survey digs the high corners and moves that soil straight into its low corners.
+- Anything dug up but soil (earthworms, odd tubers, strange roots) is dropped where the character stands at once.
+- At 10 free squares the digging stops and the soil is carried into a survey over ground in the area that is only low, which fills from it. With no such ground left, it goes to the soil Dumping zone. Then the piece is dug on.
+- Drinking does not stop the survey's digging.
+- A piece is done when every corner is at the target height; its survey is removed. A piece whose high corners stop going down (under something, out of reach) is given up after 3 tries and named in the summary.
+- Pieces that are only low are filled at the end, from the soil carried, then from Storage areas whose Take list has soil. Out of soil: named in the summary.
+- The summary in #information: pieces level, fill surveys, soil dumped.
+- Needs a shovel on the belt (and what the clearing job needs, when it clears first).
 
 ### feed
 
@@ -460,7 +530,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - When stuck, the spot is blocked, the walker sidesteps and replans, then tries less clearance.
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
 - Moving animals and players are projected about 1.5 s ahead.
-- Gates are never opened or closed. An open gate is passable.
+- An open gate is passable. A closed gate is opened only on a route leg (see Gates under networks).
 - Areas with the Low traffic role (pens, busy yards) are walked around unless the walk starts or ends inside one. Any way around is taken, however long; with no way around, the walk goes through.
 - Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.
 - Routes: the way onto the recorded routes is the nearest loaded waypoint (of up to 8 tried) the pathfinder can really walk to, by that walk's length, so one behind a fence or wall is passed over. Only links join waypoints: legs recorded separately are joined with Link in the Waypoints window.

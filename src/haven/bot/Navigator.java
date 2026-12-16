@@ -157,6 +157,10 @@ public class Navigator {
 		    ctx.log("Destination is in another area (house, cellar, mine...) and there's no recorded route to it.");
 		    return(false);
 		}
+		if(ctx.routesonly) {
+		    ctx.log("Route: the recorded routes don't connect to the destination; not walking straight there");
+		    return(false);
+		}
 		return(walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED);
 	    }
 	    NavGraph.Edge failed = follow(route, target, tol);
@@ -181,11 +185,17 @@ public class Navigator {
 	    return(null);
 	}
 	Waypoints.joinonce(lc, graph);
-	Collection<NavGraph.Node> nodes = graph.nodes();
+	Collection<NavGraph.Node> nodes = ctx.navnodes();
+	Set<Integer> usable = new HashSet<>();
+	for(NavGraph.Node n : nodes)
+	    usable.add(n.id);
 	List<NavGraph.Edge> edges = graph.edges();
 	Map<Integer, List<NavGraph.Edge>> adj = new HashMap<>();
 	for(NavGraph.Edge e : edges) {
 	    if(bad.contains(e) || distrusted.contains(e))
+		continue;
+	    /* A job kept to its networks walks only their waypoints. */
+	    if(!usable.contains(e.a) || !usable.contains(e.b))
 		continue;
 	    adj.computeIfAbsent(e.a, k -> new ArrayList<>()).add(e);
 	    if(!e.portal)
@@ -475,6 +485,15 @@ public class Navigator {
 	    ctx.log("Waypoint not in current area");
 	    return(false);
 	}
+	/* A closed gate across the leg (also the last bit to the destination): opened, walked through, closed behind. */
+	Coord2d me = ctx.mypos();
+	if(me != null) {
+	    String why = Gates.through(ctx, me, c);
+	    if(why != null) {
+		ctx.log("Route: %s", why);
+		return(false);
+	    }
+	}
 	return(walker.walk(c, tol, Collections.emptySet(), 300000) == Walker.Outcome.ARRIVED);
     }
 
@@ -500,7 +519,17 @@ public class Navigator {
 		return(false);
 	    }
 	}
-	/* Bots never open or close a gate (base security); an open one is simply walked through. */
+	/* A road: the milestone's Travel, then the cost check (Travel.road). */
+	if(e.gobres.startsWith(GameFacts.s("dir.milestone"))) {
+	    walker.walk(door.rc, 2.5 * MCache.tilesz.x, Collections.emptySet(), 120000);
+	    Travel.road(ctx, door);
+	    if(!arrived(e)) {
+		ctx.log("Route: the road from %s did not lead to waypoint %d", e.gobloc, e.b);
+		return(false);
+	    }
+	    return(true);
+	}
+	/* A gate clicked while recording: gates across a leg are handled by Gates, not as steps. */
 	if(Pathfinder.isgate(e.gobres)) {
 	    ctx.log("Route: %s is a gate; bots never open or close gates (re-record this route without clicking it)", e.gobres);
 	    return(false);

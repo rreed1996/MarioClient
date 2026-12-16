@@ -431,6 +431,53 @@ public class DiscordHub {
 	}
     }
 
+    /* !market ITEM: matching offers, in stock first, then by price amount. */
+    static String marketlist(String q) {
+	Map<String, Map<String, Object>> all = haven.bot.Market.all();
+	if(q.equalsIgnoreCase("unreachable")) {
+	    List<String> l = new ArrayList<>();
+	    for(Map<String, Object> st : all.values()) {
+		if(Boolean.TRUE.equals(st.get("unreachable")))
+		    l.add(Json.str(st.get("market")) + " - stand at " + Json.str(st.get("loc")));
+	    }
+	    return(l.isEmpty() ? "Every stand could be reached on the last runs." : ("🏪 **Stands not reachable**\n" + String.join("\n", l)));
+	}
+	if(q.isEmpty())
+	    return("Usage: !market ITEM (part of the name), or !market unreachable");
+	String lq = q.toLowerCase();
+	List<Object[]> hits = new ArrayList<>();
+	for(Map<String, Object> st : all.values()) {
+	    Object sl = st.get("slots");
+	    if(!(sl instanceof List))
+		continue;
+	    for(Object o : (List<?>)sl) {
+		Map<String, Object> s = Json.obj(o);
+		String name = Json.str(s.get("name"));
+		if(name == null)
+		    continue;
+		String hay = (name + " " + s.get("lines") + " " + s.get("res")).toLowerCase();
+		if(!hay.contains(lq))
+		    continue;
+		boolean out = Boolean.TRUE.equals(s.get("soldout"));
+		String line = Json.str(st.get("market")) + ": " + haven.bot.Market.offer(s) + (Boolean.TRUE.equals(st.get("unreachable")) ? " (Not able to reach for updated information)" : "");
+		hits.add(new Object[] {out ? 1 : 0, haven.bot.Market.num(s.get("pnum")), line});
+	    }
+	}
+	if(hits.isEmpty())
+	    return("No offer for \"" + q + "\" at the markets read so far.");
+	hits.sort(Comparator.comparingInt((Object[] h) -> (Integer)h[0]).thenComparingInt(h -> (Integer)h[1]));
+	StringBuilder b = new StringBuilder("🏪 **Market: " + q + "**");
+	int n = 0;
+	for(Object[] h : hits) {
+	    if(++n > 15) {
+		b.append("\n... and ").append(hits.size() - 15).append(" more");
+		break;
+	    }
+	    b.append("\n").append(h[2]);
+	}
+	return(b.toString());
+    }
+
     /* Notifications */
 
     public void runstarted(SchedData.Schedule s) {
@@ -757,6 +804,7 @@ public class DiscordHub {
 		}
 		for(String l : newlines(Notify.ALERTS))
 		    post("notify", "⚠ " + l);
+		questions();
 		for(String l : newlines(Notify.INFO)) {
 		    if(l.startsWith(Notify.CHARTS)) {
 			if(!Notify.muted("charts"))
@@ -784,6 +832,43 @@ public class DiscordHub {
 		e.printStackTrace();
 	    }
 	}
+    }
+
+    /* Questions from a run not posted yet: to #scheduler-notifications, with their picture. */
+    private void questions() {
+	Path d = Store.dir().resolve(Notify.QUESTIONS);
+	if(!Files.isDirectory(d) || (dc == null) || !dc.state().startsWith("connected"))
+	    return;
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(d, "q-*.txt")) {
+	    for(Path f : ds) {
+		String nm = f.getFileName().toString();
+		String n = nm.substring(2, nm.length() - 4);
+		Path sent = d.resolve("q-" + n + ".sent"), png = d.resolve("q-" + n + ".png");
+		if(Files.exists(sent))
+		    continue;
+		String text = "❓ **#" + n + "** " + new String(Files.readAllBytes(f), StandardCharsets.UTF_8).trim() + "\nAnswer `!yes " + n + "` or `!no " + n + "`";
+		if(Files.exists(png))
+		    postfile("notify", text, png);
+		else
+		    post("notify", text);
+		Files.write(sent, new byte[0]);
+	    }
+	} catch(Exception e) {
+	}
+    }
+
+    /* !yes N / !no N: the answer to a run's question N. */
+    private String answer(String rest, String yn) {
+	String n = rest.trim().replace("#", "");
+	Path d = Store.dir().resolve(Notify.QUESTIONS);
+	if(!n.matches("\\d+") || !Files.exists(d.resolve("q-" + n + ".txt")))
+	    return("No open question #" + n + ".");
+	try {
+	    Files.write(d.resolve("q-" + n + ".ans"), yn.getBytes(StandardCharsets.UTF_8));
+	} catch(Exception e) {
+	    return("Couldn't save the answer: " + e.getMessage());
+	}
+	return("#" + n + ": " + yn + ". The run picks it up within a few seconds.");
     }
 
     private List<String> newlines(String file) {
@@ -921,11 +1006,14 @@ public class DiscordHub {
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
 	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},
+	{"market", "!market ITEM", "Offers at the markets read by the market bot for items whose name holds ITEM, in stock first, cheapest first. `!market unreachable` lists the stands it couldn't get to."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
 	{"pause", "!pause N", "Turns schedule N off."},
 	{"resume", "!resume N", "Turns schedule N on again."},
 	{"run", "!run N", "Runs schedule N now, if its account is free and there is a free slot (Settings: most runs at once)."},
+	{"yes", "!yes N", "Answers yes to a run's question N (posted in #scheduler-notifications), e.g. whether the clearing job may destroy a kind of object."},
+	{"no", "!no N", "Answers no to a run's question N."},
 	{"stop", "!stop N", "Stops run N (`!stop` alone when only one is going on); it ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
@@ -983,6 +1071,8 @@ public class DiscordHub {
 				 new SimpleDateFormat("EEE d MMM HH:mm").format(new Date(t)),
 				 min.equals("0") ? "" : (". Orders need " + min + " l (Scheduler, Orders tab)")));
 	}
+	case "market":
+	    return(marketlist(rest.trim()));
 	case "orders":
 	    return(orderlist());
 	case "order": {
@@ -1409,6 +1499,9 @@ public class DiscordHub {
 	}
 	case "version":
 	    return("Build: " + Updater.version(data));
+	case "yes":
+	case "no":
+	    return(answer(rest, cmd));
 	case "stop": {
 	    /* !stop N for one run; plain !stop when only one is running. */
 	    List<SchedData.Schedule> rs = app.runs();
