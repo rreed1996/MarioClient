@@ -1677,6 +1677,18 @@ public class BotContext {
 	backout();
     }
 
+    /* As closewindow, but returns once the game has taken the window away (false if still there after timeout). */
+    public boolean closewait(Widget w, long timeout) {
+	Window wnd = (w instanceof Window) ? (Window)w : w.getparent(Window.class);
+	boolean gone = true;
+	if(wnd != null) {
+	    synchronized(ui) {wnd.wdgmsg("close");}
+	    gone = waitfor(() -> wnd.parent == null, timeout);
+	}
+	backout();
+	return(gone);
+    }
+
     /*
      * The side spot an approach reached is remembered, and after the window
      * closes the character steps back to it if the game's walk moved it. Only
