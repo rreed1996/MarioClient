@@ -26,8 +26,10 @@ public class StoneBot extends Bot {
 	}
 	if(want <= 0)
 	    throw(new IllegalArgumentException("count= must be 1 or more"));
-	String kind = stonename(arg(args, "stone", "any"));
-	Areas.Area da = digarea(ctx, arg(args, "area", ""));
+	String sarg = arg(args, "stone", "").trim();
+	Areas.Area da = digarea(ctx, arg(args, "area", ""), stonename(sarg));
+	/* No stone given: the one set on the area (any when none is). */
+	String kind = stonename(sarg.isEmpty() ? Paving.stoneof(da, ROLE) : sarg);
 	/* Put on, never left to the game's own swap (owner). */
 	String err = EquipSets.wear(ctx, StoneBot::ispickaxe, "pickaxe");
 	if(err != null)
@@ -341,6 +343,23 @@ public class StoneBot extends Bot {
     }
 
     /* The named Stone digging area, else the nearest one. */
+    /* With a kind and no name: the nearest area set to that stone, else the nearest set to none. */
+    static Areas.Area digarea(BotContext ctx, String name, String kind) {
+	if(name.isEmpty() && !kind.isEmpty()) {
+	    for(boolean exact : new boolean[] {true, false}) {
+		Set<Integer> ids = new LinkedHashSet<>();
+		for(Areas.Area a : ctx.areas.all()) {
+		    String k = a.has(ROLE, null) ? Paving.stoneof(a, ROLE) : null;
+		    if((k != null) && (exact ? k.equals(kind) : k.isEmpty()))
+			ids.add(a.id);
+		}
+		if(!ids.isEmpty())
+		    return(Storing.nearest(ctx, ids));
+	    }
+	}
+	return(digarea(ctx, name));
+    }
+
     static Areas.Area digarea(BotContext ctx, String name) {
 	if(!name.isEmpty()) {
 	    Areas.Area a = ctx.areas.byname(name);

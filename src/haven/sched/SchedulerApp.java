@@ -80,6 +80,15 @@ public class SchedulerApp extends JFrame {
     private static final SimpleDateFormat DF = new SimpleDateFormat("EEE d MMM HH:mm");
 
     public static void main(String[] args) {
+	/* javaw has no console: errors go to scheduler-err.txt, so a Scheduler that ends at once can be traced. */
+	try {
+	    Files.createDirectories(SchedData.dir());
+	    java.io.PrintStream err = new java.io.PrintStream(new java.io.FileOutputStream(SchedData.dir().resolve("scheduler-err.txt").toFile()), true, "UTF-8");
+	    System.setErr(err);
+	    System.setOut(err);
+	    Thread.setDefaultUncaughtExceptionHandler((t, e) -> {e.printStackTrace(err);});
+	} catch(Exception e) {
+	}
 	try {
 	    SteelLaf.install();	/* the client's steel look */
 	} catch(Exception e) {
@@ -163,7 +172,67 @@ public class SchedulerApp extends JFrame {
 	Thread t = new Thread(this::loop, "Scheduler");
 	t.setDaemon(true);
 	t.start();
-	new javax.swing.Timer(15000, e -> {stable.fire(); updstatus();}).start();
+	new javax.swing.Timer(15000, e -> {stable.fire(); updstatus(); orderrequests();}).start();
+    }
+
+    /*
+     * Orders the bots ask for (Paving.ORDERREQ: item TAB amount TAB why). An open order for the item is
+     * raised to cover the amount instead of a second one being placed.
+     */
+    private void orderrequests() {
+	Path f = Store.dir().resolve(Paving.ORDERREQ), tk = Store.dir().resolve(Paving.ORDERREQ + ".taking");
+	List<String> lines;
+	try {
+	    if(!Files.exists(f))
+		return;
+	    Files.move(f, tk, StandardCopyOption.REPLACE_EXISTING);
+	    lines = Files.readAllLines(tk, java.nio.charset.StandardCharsets.UTF_8);
+	    Files.deleteIfExists(tk);
+	} catch(java.io.IOException e) {
+	    return;
+	}
+	for(String ln : lines) {
+	    String[] p = ln.split("\t", -1);
+	    if(p.length < 2)
+		continue;
+	    int amt;
+	    try {
+		amt = Integer.parseInt(p[1].trim());
+	    } catch(NumberFormatException e) {
+		continue;
+	    }
+	    if(amt <= 0)
+		continue;
+	    String item = p[0].trim(), why = (p.length > 2) ? p[2].trim() : "";
+	    String note;
+	    synchronized(data) {
+		SchedData.Order o = null;
+		for(SchedData.Order x : data.orders) {
+		    if(x.status.equals("open") && x.item.equals(item))
+			o = x;
+		}
+		if(o != null) {
+		    if(o.left() >= amt)
+			continue;
+		    o.amount = o.got + amt;
+		    note = String.format("Order #%d raised to %d %s (%s ran short)", o.id, o.amount, o.label, why);
+		} else {
+		    o = new SchedData.Order();
+		    o.id = data.neworderid();
+		    o.item = item;
+		    o.label = LedgerTabs.itemname(item);
+		    o.amount = amt;
+		    o.placed = System.currentTimeMillis();
+		    data.orders.add(o);
+		    SchedData.Maker m = data.makerfor(item);
+		    note = String.format("Order #%d placed: %d %s (%s ran short). %s", o.id, amt, o.label, why,
+					 (m == null) ? "No order script makes it yet (Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window."));
+		}
+		data.save();
+	    }
+	    hub.ordernote(note);
+	    changed();
+	}
     }
 
     /* Running */
@@ -360,6 +429,9 @@ public class SchedulerApp extends JFrame {
 	s.account = m.account;
 	s.chr = m.chr;
 	s.job = SchedData.withcount(m.job, o.left());
+	/* An order for one stone made by a Dig stone script that names none (Any stone): dig that stone, at the area set to it. */
+	if(s.job.trim().matches("stone(\\s.*)?") && !s.job.matches("(?s).*\\bstone=(?!any\\b)\\S.*") && !haven.bot.Areas.isgroup(o.item))
+	    s.job = s.job.replaceFirst("\\s*\\bstone=\\S*", "").trim() + " stone=" + o.item.substring(o.item.lastIndexOf('/') + 1);
 	s.record = m.record;
 	s.waitbusy = true;
 	s.temp = true;
@@ -1206,6 +1278,8 @@ public class SchedulerApp extends JFrame {
 	p.add(mr);
 	JCheckBox auto = new JCheckBox("Start the Scheduler when signing in to Windows (in the tray)", Autostart.wanted(data));
 	p.add(auto);
+	JCheckBox hidden = new JCheckBox("Hidden runs: scheduled runs open no game window and play no sound (videos still recorded)", Launcher.hidden(data));
+	p.add(hidden);
 	p.add(button("Save settings", () -> {
 		    String err;
 		    synchronized(data) {
@@ -1213,6 +1287,7 @@ public class SchedulerApp extends JFrame {
 			data.settings.setProperty("java", java.getText().trim());
 			data.settings.setProperty("maxruns", maxruns.getValue().toString());
 			data.settings.setProperty("autostart", auto.isSelected() ? "on" : "off");
+			data.settings.setProperty("hidden", hidden.isSelected() ? "on" : "off");
 			data.save();
 			err = Autostart.apply(data);
 		    }

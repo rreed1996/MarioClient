@@ -37,6 +37,8 @@ public class BotManager {
 	registry.put("forage", ForageBot::new);
 	registry.put("stone", StoneBot::new);
 	registry.put("clear", ClearBot::new);
+	registry.put("landscape", LandscapeBot::new);
+	registry.put("pave", PaveBot::new);
 	registry.put("feed", FeedBot::new);
 	registry.put("herd", HerdBot::new);
 	registry.put("plants", PlantScanBot::new);
@@ -317,6 +319,12 @@ public class BotManager {
      * job runs, so two things never use the cursor at once.
      */
     private Thread quickthread = null;
+
+    /* No job and no quick action running. */
+    public synchronized boolean idle() {
+	return(!running() && ((quickthread == null) || !quickthread.isAlive()));
+    }
+
     public synchronized boolean quick(String what, java.util.function.Consumer<BotContext> act) {
 	if(running()) {
 	    gui.ui.msg(what + ": a bot is running; stop it first.");
@@ -441,7 +449,8 @@ public class BotManager {
 	if((ctx == null) || !running())
 	    return;
 	long now = System.currentTimeMillis();
-	if(now - stepstart > steplimit) {
+	/* Started by hand (no schedule): no time limit, only the check for a step that stopped acting. */
+	if(!Notify.RUN.isEmpty() && (now - stepstart > steplimit)) {
 	    log("Step exceeded time limit; stopping it");
 	    stop();
 	} else if(now - ctx.lastaction() > stalllimit) {
@@ -475,6 +484,7 @@ public class BotManager {
 	    LookWatch.tick(this, dt);
 	    TreeWatch.tick(this, dt);
 	    GroupWatch.tick(this, dt);
+	    Needs.handtick(this, dt);
 	    areatick(dt);
 	} catch(RuntimeException e) {
 	    /* Never let bot drawing break the game UI. */

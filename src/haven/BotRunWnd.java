@@ -111,7 +111,8 @@ public class BotRunWnd extends Window {
 	}
 	case AREA:
 	case SCENARIO:
-	case WOOD: {
+	case WOOD:
+	case STONE: {
 	    Button bt = new Button(Math.min(w, UI.scale(220)), v.isEmpty() ? ((p.kind == BotParams.Kind.WOOD) ? p.def : "(choose)") : v, false);
 	    bt.action(() -> pick(bt, p));
 	    bt.settip(p.desc);
@@ -140,6 +141,15 @@ public class BotRunWnd extends Window {
 	} else if(p.kind == BotParams.Kind.WOOD) {
 	    names.add(p.def);
 	    names.addAll(haven.bot.Trees.kindnames());
+	} else if(p.kind == BotParams.Kind.STONE) {
+	    names.addAll(haven.bot.Paving.stonenames(mgr.areas.all()));
+	    names.addAll(haven.bot.Paving.inventoryoffers(mgr.gui, new ArrayList<>(names)));
+	    if(names.isEmpty()) {
+		mgr.log("No stone known yet: carry one in your inventory and pick it here");
+		return;
+	    }
+	    list(bt, names, n -> {String k = haven.bot.Paving.picked(mgr.gui, n); bt.change(k); set(p.name, k);});
+	    return;
 	} else {
 	    for(Areas.Area a : mgr.areas.all()) {
 		if((p.role == null) || a.has(p.role, null))

@@ -15,6 +15,7 @@ public class BotParams {
 	TEXT,	/* free text, e.g. an item name */
 	SCENARIO, /* a saved scenario's name */
 	WOOD,	/* "any" or a kind of tree seen in the game (Trees.kindnames) */
+	STONE,	/* a kind of stone (Paving.stonenames) */
     }
 
     public static class P {
@@ -144,9 +145,16 @@ public class BotParams {
 	bot("clear", "Clear an area", "Empties a Clearing area of boulders, bushes, logs, trees and stumps, then deletes the area.",
 	    area("area", "Clearing area", Trees.CLEARING, false, "The area to clear. Empty: the nearest area with the Clearing role"),
 	    yesno("drop", "Drop at once", "no", "Everything gathered, chipped or chopped is dropped where it comes in, never stored; what falls is left lying, and every log is sawn into boards on the spot"));
+	bot("landscape", "Level ground", "Levels a Landscaping area to the height of its Height reference with land surveys, clearing it first.",
+	    area("area", "Landscaping area", Landscape.ROLE, false, "The area to level. Empty: the nearest area with the Landscaping role"),
+	    yesno("clear", "Clear area first?", "yes", "Run the clearing job on the area first (trees, stumps, bushes, boulders, logs)"),
+	    yesno("drop", "Clearing drops at once", "yes", "For the clearing first: everything it gathers is dropped where it comes in and every log sawn on the spot"));
+	bot("pave", "Lay stone paving", "Paves every Paving area with the stone chosen in its settings, fetching it from storage and ordering it when there is none.",
+	    area("area", "Paving area", Paving.ROLE, false, "One area to pave. Empty: every area with the Paving role"),
+	    new P("stone", Kind.STONE, "Stone", "", false, null, "Pave with this stone instead of the one chosen in the area's settings"));
 	bot("stone", "Dig stone", "Digs stone in a Stone digging area and stores it where stone goes.",
 	    number("count", "Stones to dig", "", true, "How many stones to dig and store this run"),
-	    text("stone", "Stone", "any", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug"),
+	    text("stone", "Stone", "", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug. Empty: the stone set on the Stone digging area (any if none); with a kind and no area, the nearest area set to it"),
 	    area("area", "Stone digging area", "stonedig", false, "The area to dig in. Empty: the nearest area with the Stone digging role"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",

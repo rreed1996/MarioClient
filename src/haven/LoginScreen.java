@@ -410,6 +410,7 @@ public class LoginScreen extends Widget {
     protected void added() {
 	presize();
 	parent.setfocus(this);
+	LoginAccounts.attach(this);
     }
 
     public void draw(GOut g) {

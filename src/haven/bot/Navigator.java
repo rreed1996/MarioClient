@@ -147,26 +147,47 @@ public class Navigator {
 	return(!Double.isInfinite(ctx.pf.length(me, edgepoint(a, me), EDGEREACH)));
     }
 
+    /* Set by plan: waypoints were near, but none could be walked to. */
+    private boolean walledin = false;
+
     private boolean go0(Loc target, double tol) {
 	ctx.note("Travelling to %s over the route graph", target);
 	Set<NavGraph.Edge> bad = new HashSet<>();
+	boolean homed = false;
 	for(int attempt = 0; attempt <= MAXREPLANS; attempt++) {
 	    ctx.check();
 	    Coord2d tc = lc.resolve(target);
 	    Coord2d me = ctx.mypos();
 	    if(arrived(me, tc, tol))
 		return(true);
+	    walledin = false;
 	    List<NavGraph.Edge> route = plan(target, bad, tol);
 	    if(route == null) {
+		boolean ok;
 		if(tc == null) {
 		    ctx.log("Destination is in another area (house, cellar, mine...) and there's no recorded route to it.");
-		    return(false);
-		}
-		if(ctx.routesonly) {
+		    ok = false;
+		} else if(ctx.routesonly) {
 		    ctx.log("Route: the recorded routes don't connect to the destination; not walking straight there");
-		    return(false);
+		    ok = false;
+		} else {
+		    ok = walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED;
 		}
-		return(walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED);
+		/*
+		 * Walled in: waypoints were near but none could be walked to (a wall going on past what
+		 * is loaded). Travel home, where waypoints ring the hearth fire, and plan again from there,
+		 * once (owner, 2026-12-11).
+		 */
+		if(!ok && walledin && !homed) {
+		    homed = true;
+		    ctx.log("No waypoint can be walked to from here; travelling home to plan again from there");
+		    if(Travel.home(ctx)) {
+			attempt--;
+			continue;
+		    }
+		    ctx.log("Travelling home didn't move the character");
+		}
+		return(ok);
 	    }
 	    NavGraph.Edge failed = follow(route, target, tol);
 	    /* At the end, but with no walk onto the area (a wall between): that last leg is out; plan again. */
@@ -255,6 +276,7 @@ public class Navigator {
 	    q.add(new Object[] {d, n.id});
 	}
 	if(q.isEmpty() && (checked > 0)) {
+	    walledin = true;
 	    ctx.log("No recorded waypoint can be walked to from here (fences or walls in the way)");
 	    return(null);
 	}
@@ -466,8 +488,8 @@ public class Navigator {
     }
 
     /*
-     * Follows a route; returns the edge that failed, or null on success. A dangerous animal close to a
-     * walked leg (Danger): round it, and on from the waypoint where the circle rejoined the route.
+     * Follows a route; returns the edge that failed, or null on success. In a network flagged for dangerous
+     * animals each leg keeps away from them (Keepaway.leg), and goes on from the waypoint it got to.
      */
     private NavGraph.Edge follow(List<NavGraph.Edge> route, Loc target, double tol) {
 	for(int i = 0; i < route.size(); i++) {
@@ -479,48 +501,32 @@ public class Navigator {
 		continue;
 	    }
 	    NavGraph.Node n = graph.node(e.b);
-	    try {
-		if(!leg(() -> walkto(n.loc, MCache.tilesz.x)))
-		    return(e);
-	    } catch(Danger.Spotted s) {
+	    if(Danger.active(ctx)) {
 		List<Coord2d> ahead = ahead(route, i, target);
-		int k = Danger.around(ctx, s.gob, ahead);
-		if(k < 0)
-		    i--;		/* gone: the same leg again */
-		else if(k >= ahead.size() - 1 && last(route, i, ahead))
-		    return(null);	/* the circle ended at the destination */
-		else
+		if(!ahead.isEmpty()) {
+		    boolean end = last(route, i, ahead);
+		    int k = Keepaway.leg(ctx, ahead, end ? tol : MCache.tilesz.x);
+		    if(k < 0)
+			return(e);
+		    if((k >= ahead.size() - 1) && end)
+			return(null);	/* past the animals at the destination itself */
 		    i += k;
+		    continue;
+		}
 	    }
+	    if(!walkto(n.loc, MCache.tilesz.x))
+		return(e);
 	}
 	/* The area's arrival waypoint is where travel ends (owner); a fenced pen's middle can't be walked to. */
 	if(atarrival(ctx.mypos()))
 	    return(null);
-	while(true) {
-	    try {
-		return(leg(() -> walkto(target, tol)) ? null : route.get(route.size() - 1));
-	    } catch(Danger.Spotted s) {
-		Coord2d tc = lc.resolve(target);
-		if(tc == null)
-		    return(route.get(route.size() - 1));
-		if(Danger.around(ctx, s.gob, Collections.singletonList(tc)) >= 0)
-		    return(null);
-	    }
+	if(Danger.active(ctx)) {
+	    Coord2d tc = lc.resolve(target);
+	    if(tc == null)
+		return(route.get(route.size() - 1));
+	    return((Keepaway.leg(ctx, Collections.singletonList(tc), tol) >= 0) ? null : route.get(route.size() - 1));
 	}
-    }
-
-    /* A leg walked with the danger watch on (Danger.Spotted is thrown when an animal comes close). */
-    private boolean leg(java.util.function.BooleanSupplier walk) {
-	Danger.Watch w = ctx.watch;
-	if(w == null)
-	    return(walk.getAsBoolean());
-	boolean was = w.leg;
-	w.leg = true;
-	try {
-	    return(walk.getAsBoolean());
-	} finally {
-	    w.leg = was;
-	}
+	return(walkto(target, tol) ? null : route.get(route.size() - 1));
     }
 
     /*

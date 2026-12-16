@@ -110,6 +110,8 @@ public class AutoRun {
 		return;
 	    }
 	}
+	/* A scheduled run's own limit covers its steps too: one long step (clearing a large area) isn't cut at the default. */
+	BotManager.steplimit = Math.max(BotManager.steplimit, maxmin * 60000L);
 	Thread wd = new HackThread(() -> {
 		try {
 		    long start = System.currentTimeMillis();
@@ -144,6 +146,12 @@ public class AutoRun {
 	AuthClient.Credentials c = login;
 	login = null;
 	return(c);
+    }
+
+    /* The login screen of a hidden run, so a failed login still gets a screenshot. */
+    static void loginui(UI ui) {
+	if(on && (lastui == null))
+	    lastui = ui;
     }
 
     public static void pickchar(Charlist cl) {

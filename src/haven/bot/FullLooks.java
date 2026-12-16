@@ -295,6 +295,17 @@ public class FullLooks {
     }
 
     /* The pile objects of the items item matches, as learned. */
+    /* Items learned to go into piles named res. */
+    public static synchronized Set<String> itemsin(String res) {
+	load();
+	Set<String> ret = new TreeSet<>();
+	for(Map.Entry<String, String> e : piles.entrySet()) {
+	    if(e.getValue().equals(res))
+		ret.add(e.getKey());
+	}
+	return(ret);
+    }
+
     public static synchronized Set<String> pilesof(java.util.function.Predicate<String> item) {
 	load();
 	Set<String> ret = new TreeSet<>();

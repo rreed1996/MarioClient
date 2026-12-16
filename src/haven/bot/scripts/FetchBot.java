@@ -83,7 +83,7 @@ public class FetchBot extends Bot {
 	if(best && !sorted && !Barrels.inarea(ctx, tiles).isEmpty() && (need.getAsInt() > 0))
 	    Barrels.take(ctx, tiles, want, (count > 0) ? need.getAsInt() : 0);
 	if(need.getAsInt() > 0)
-	    frompiles(ctx, tiles, wantname, need);
+	    frompiles(ctx, tiles, wantname, need, Areas.isgroup(pat) ? null : pat);
 
 	int got = n(ctx, want) - start;
 	if((count > 0) && (got < count))

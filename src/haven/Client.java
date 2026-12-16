@@ -361,6 +361,9 @@ public class Client implements Console.Directory {
 	AutoRun.init();
 	haven.error.ErrorHandler.addiprops(Utils.useragent);
 	setupres();
+	/* MarioClient: hidden scheduled runs, no window and no sound. */
+	if(Hidden.run())
+	    System.exit(0);
 	Client cl = new Client(Toolkit.instance());
 	try {
 	    UI.Runner main = null;

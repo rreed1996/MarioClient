@@ -309,7 +309,7 @@ public class CustomSettings extends Widget {
 		    haven.bot.ScenarioWindow.open(haven.bot.BotManager.get(gui));
 	    }, ind);
 
-	/* While any bot runs: pause it to drink when stamina is low (haven.bot.Needs). */
+	/* While any bot runs, and while playing by hand: drink when stamina is low (haven.bot.Needs). */
 	p.check("Bots drink when stamina or energy is low", haven.bot.Needs.drinkon, haven.bot.Needs::setdrinkon, 0);
 	p.slider("Drink below stamina:", 5, 95, haven.bot.Needs.drinkat, haven.bot.Needs::setdrinkat, v -> v + "%", ind);
 	/* Milk can be drunk on and on, so drinking is stopped at this level. */
@@ -318,6 +318,7 @@ public class CustomSettings extends Widget {
 	p.slider("Drink milk below energy:", 5, 95, haven.bot.Needs.energyat, haven.bot.Needs::setenergyat, v -> v + "%", ind);
 	p.slider("Drink milk up to energy:", 10, 100, haven.bot.Needs.energyto, haven.bot.Needs::setenergyto, v -> v + "%", ind);
 	p.check("Drink water when there is no milk", haven.bot.Needs.water, haven.bot.Needs::setwater, ind);
+	p.check("Drink while I play (no bot running)", haven.bot.Needs.handon, haven.bot.Needs::sethandon, ind);
 	p.note("Milk first, from the inventory, belt or hands.", ind);
 
 	p.head("Scheduled runs");

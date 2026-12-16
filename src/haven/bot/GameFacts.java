@@ -66,6 +66,15 @@ public class GameFacts {
 	f("group.names", Kind.INFO, "wblock=block", null, null, "Item groups shown by another word: Any wblock reads Any block");
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
 	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");
+	obj("obj.survobj", "gfx/terobjs/survobj", "A land survey's flag; a right-click opens its window");
+	f("act.survey", Kind.ACTION, "survey", null, null, "The Survey Land action (menu), then a rectangle selected on the map");
+	f("win.survey", Kind.WINDOW, "Land survey", null, "obj.survobj", "A land survey's window: target height, Dig, Remove");
+	f("item.soil", Kind.OBJECT, "gfx/invobjs/soil", null, null, "Soil, as dug (1x1, stacks)");
+	f("msg.needsoil", Kind.INFO, "You need soil to fill this up", null, null, "How the game's message begins when a survey has no soil left to fill with");
+	f("num.land.free", Kind.NUMBER, "10", null, null, "Free inventory squares at which landscaping stops digging to take the soil away (owner)");
+	f("act.pave", Kind.ACTION, "pave,stone", null, null, "The Lay Stone Paving action (menu), then a rectangle selected on the map; the game walks it laying one stone a tile");
+	f("num.pave.floor", Kind.NUMBER, "25", null, null, "Stamina % paving is sized to stop at: the game stops it with too tired near 20% (owner, 2026-12-12)");
+	f("dir.paving", Kind.FOLDER, "gfx/tiles/paving/", null, null, "Stone paving tiles: a name in this folder ending in the stone's name (a run learns the real one)");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
 	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (put on to dig and to chip stone)");
 	f("item.dig.drop", Kind.INFO, "snow", null, null, "What digging gives that isn't stone (short item names): dropped where it was dug");
@@ -86,6 +95,7 @@ public class GameFacts {
 	f("info.pot.sprouted", Kind.INFO, "Sprouted ", null, null, "A pot's info once it has sprouted: Sprouted Plane");
 	f("info.pot.dead", Kind.INFO, "Dead", null, null, "A pot's info when its sapling has died");
 	f("num.pot.soil", Kind.NUMBER, "4", null, null, "Soil or mulch a pot takes");
+	f("num.fall.logs", Kind.NUMBER, "4", null, null, "Logs a felled tree gives at most (owner), for its landing strip until the kind is seen falling");
 	f("num.pot.water", Kind.NUMBER, "1", null, null, "Litres of water a pot takes");
 	f("num.pot.sprout", Kind.NUMBER, "85", null, null, "Minutes after seeding a pot was found sprouted in a herbalist table");
 	f("item.earthworm", Kind.OBJECT, "gfx/invobjs/earthworm", null, null, "An earthworm, made in compost bins");
@@ -133,7 +143,6 @@ public class GameFacts {
 	obj("danger.goldeneagle", "gfx/kritter/goldeneagle/goldeneagle", "A dangerous animal: goldeneagle");
 	obj("danger.goat", "gfx/kritter/goat/goat", "A dangerous animal: goat");
 	obj("danger.troll", "gfx/kritter/troll/troll", "A dangerous animal: troll");
-	obj("danger.rat", "gfx/kritter/rat/rat", "A dangerous animal: rat");
 	obj("danger.cavelouse", "gfx/kritter/cavelouse/cavelouse", "A dangerous animal: cavelouse");
 	obj("danger.boreworm", "gfx/kritter/boreworm/boreworm", "A dangerous animal: boreworm");
 	f("dir.invitems", Kind.FOLDER, "gfx/invobjs/", null, null, "Inventory items");

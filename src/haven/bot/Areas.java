@@ -13,7 +13,7 @@ import java.util.*;
  */
 public class Areas {
     /* Every role an area can have, in the order the Areas window offers them. */
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "tools"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "landscape", "heightref", "paving", "tools"};
     public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
 
     /* A role's name as shown to players. */
@@ -86,6 +86,12 @@ public class Areas {
 	    return("Low traffic");
 	if(s.equals("selftest"))
 	    return("Self test");
+	if(s.equals("landscape"))
+	    return("Landscaping");
+	if(s.equals("heightref"))
+	    return("Height reference");
+	if(s.equals("paving"))
+	    return("Paving");
 	return(s.isEmpty() ? s : (Character.toUpperCase(s.charAt(0)) + s.substring(1)));
     }
 
@@ -567,6 +573,15 @@ public class Areas {
 	/* The Put entry that takes item, or null. */
 	public String putentry(String item) {return(entryfor(put, item));}
 	public boolean takes(String item) {return(matches(take, item));}
+
+	/* Is item itself on the Take list (an entry that isn't an Any group)? Only such areas are searched for one kind (owner). */
+	public boolean takesexact(String item) {
+	    for(String e : take) {
+		if(!isgroup(e) && matchpat(itempat(e), item))
+		    return(true);
+	    }
+	    return(false);
+	}
 
 	/* Is a copy of item at quality q stored here (listed under Put, its range takes q)? */
 	public boolean putsq(String item, double q) {

@@ -74,7 +74,10 @@ public class SelfTestBot extends Bot {
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
-	test("Clearing side and fallen logs", this::clearside);
+	test("Clearing side and the sides tried", this::clearside);
+	test("Large areas in sections", this::sections);
+	test("Landscaping: ground to fill", this::lowground);
+	test("Paving: rectangles of tiles to do", this::paverects);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
 	test("Open side and logs across", this::openside);
@@ -83,7 +86,7 @@ public class SelfTestBot extends Bot {
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
 	test("Item groups and building shares", this::groups);
-	test("Danger: circle sides and rejoin point", this::dangercircle);
+	test("Danger: way round an animal within the band", this::keepaway);
 	test("Nothing lost from the inventory", () -> {
 		Map<String, Integer> now = count(gui.maininv);
 		if(!now.equals(carried))
@@ -839,29 +842,31 @@ public class SelfTestBot extends Bot {
     }
 
     /* Seeds from and the plowed count sit beside the Crop role, out of the role list. Fill % on Quality seeds. */
-    /* Pure geometry: an animal at the origin, the character 20 tiles east, the way on 27 tiles north. */
-    private String dangercircle() {
-	double t = MCache.tilesz.x, d = 20 * t, r = d + t;
-	Coord2d a = Coord2d.of(0, 0), me = Coord2d.of(d, 0), to = Coord2d.of(0, 27 * t);
-	List<Coord2d> one = Danger.arc(a, me, to, r, 1, 3 * t), other = Danger.arc(a, me, to, r, -1, 3 * t);
-	for(List<Coord2d> l : Arrays.asList(one, other)) {
-	    for(Coord2d p : l) {
-		if(Math.abs(p.dist(a) - r) > 0.01)
-		    throw(new Fail("a circle point is " + p.dist(a) + " from the animal, not " + r));
+    /* Pure geometry: an animal at the origin, the character 30 tiles west, the way on 30 tiles east. */
+    private String keepaway() {
+	double t = MCache.tilesz.x, d = 20 * t;
+	Coord2d a = Coord2d.of(0, 0), me = Coord2d.of(-30 * t, 0), to = Coord2d.of(30 * t, 0);
+	java.util.function.BiFunction<Double, Double, List<Coord2d>> way = (dd, band) -> Keepaway.plan(me, to, 50 * t,
+		(p, tile) -> (p.dist(a) >= dd) && (Math.abs(p.y) <= band));
+	List<Coord2d> w = way.apply(d, 50 * t);
+	if(w == null)
+	    throw(new Fail("no way round with 50 tiles of room"));
+	if(w.get(w.size() - 1).dist(to) > 0.01)
+	    throw(new Fail("the way doesn't end at the waypoint"));
+	Coord2d p = me;
+	double len = 0;
+	for(Coord2d c : w) {
+	    for(int i = 0; i <= 20; i++) {
+		Coord2d x = p.add(c.sub(p).mul(i / 20.0));
+		if(x.dist(a) < d - t)
+		    throw(new Fail("the way comes " + Math.round(x.dist(a) / t) + " tiles from the animal"));
 	    }
-	    if(l.get(l.size() - 1).dist(Coord2d.of(0, r)) > 0.01)
-		throw(new Fail("the circle doesn't end on the way's side"));
+	    len += p.dist(c);
+	    p = c;
 	}
-	if(Danger.length(one) >= Danger.length(other))
-	    throw(new Fail("the quarter circle is not the shorter side"));
-	List<Coord2d> west = Collections.singletonList(Coord2d.of(-30 * t, 0));
-	if(!Danger.clear(one, west, d) || Danger.clear(other, west, d))
-	    throw(new Fail("an animal 30 tiles west should block only the long side"));
-	int k = Danger.rejoin(Arrays.asList(Coord2d.of(0, 10 * t), to), Collections.singletonList(a), d);
-	if(k != 1)
-	    throw(new Fail("rejoined at point " + k + ", not the one past 20 tiles"));
-	return(String.format("sides %.0f and %.0f tiles, the west animal blocks the long one, rejoins past the distance",
-			     Danger.length(one) / t, Danger.length(other) / t));
+	if(way.apply(d, 15 * t) != null)
+	    throw(new Fail("a way found with only 15 tiles of room each side"));
+	return(String.format("round in %d turns, %.0f tiles long; none with 15 tiles of room", w.size() - 1, len / t));
     }
 
     private String fieldlinks() {
@@ -976,7 +981,7 @@ public class SelfTestBot extends Bot {
 	return("open:s kept; logs across the way in; fill order and entry tile as sketched");
     }
 
-    /* The Clearing role's felling side, north until set, and the fallen logs zone on the far side. */
+    /* The Clearing role's felling side, north until set, and the sides a tree is tried from. */
     private String clearside() {
 	if((Trees.clearing(Arrays.asList("clearing")) == null) || !Trees.clearing(Arrays.asList("clearing")).from.equals("n"))
 	    throw(new Fail("a Clearing area with no side isn't felled from the north"));
@@ -984,13 +989,78 @@ public class SelfTestBot extends Bot {
 	Trees.Farm f = Trees.clearing(sp);
 	if((f == null) || !f.from.equals("e") || !sp.contains("storage"))
 	    throw(new Fail("clearing:e read as " + ((f == null) ? "nothing" : f.from) + ", roles " + sp));
-	haven.Area a = haven.Area.sized(Coord.of(0, 0), Coord.of(5, 3));
-	haven.Area z = Trees.fallzone(a, f);
-	if(!z.ul.equals(Coord.of(-10, 0)) || !z.sz().equals(Coord.of(10, 3)))
-	    throw(new Fail("felled from the east, the fallen logs zone is " + z.ul + " " + z.sz() + ", wanted west of it, 10x3"));
+	List<Coord> sides = Felling.sides(f.fromstep());
+	if((sides.size() != 4) || !sides.get(0).equals(Coord.of(1, 0)) || !sides.get(1).equals(Coord.of(0, 1)) || (new HashSet<>(sides).size() != 4))
+	    throw(new Fail("felled from the east, the sides tried are " + sides));
+	if(!Felling.sidename(f.fallstep()).equals("west"))
+	    throw(new Fail("felled from the east, it falls " + Felling.sidename(f.fallstep())));
 	if(Trees.clearing(Arrays.asList("treefarm")) != null)
 	    throw(new Fail("an area without the Clearing role has a felling side"));
-	return("north by default, east set, fallen logs to the west");
+	return("north by default, east set, east first then south, west and north; falls west");
+    }
+
+    /* A 70x40 area: 31-tile sections, smaller at the far edges, walked as a snake with no gaps or overlaps. */
+    private String sections() {
+	haven.Area a = haven.Area.sized(Coord.of(100, 200), Coord.of(70, 40));
+	List<haven.Area> sn = Sections.snake(a, 31);
+	if(sn.size() != 6)
+	    throw(new Fail("70x40 gave " + sn.size() + " sections, wanted 6"));
+	int tiles = 0;
+	for(haven.Area s : sn) {
+	    tiles += s.area();
+	    if((s.sz().x > 31) || (s.sz().y > 31) || !a.contains(s.ul) || !a.contains(s.br.sub(1, 1)))
+		throw(new Fail("section " + s.ul + " " + s.sz() + " is too big or outside the area"));
+	}
+	if(tiles != a.area())
+	    throw(new Fail("the sections cover " + tiles + " tiles, the area " + a.area()));
+	if(!sn.get(2).ul.equals(Coord.of(162, 200)) || !sn.get(3).ul.equals(Coord.of(162, 231)))
+	    throw(new Fail("the snake doesn't turn at the east edge: " + sn.get(2).ul + " then " + sn.get(3).ul));
+	return("6 sections, edges 8 and 9 tiles, the second row walked back west");
+    }
+
+    /* A 4x4-tile patch at target 10 with one high corner: the fill survey keeps off it and covers the low corners. */
+    private String lowground() {
+	int w = 5;
+	int[] g = new int[w * w];
+	Arrays.fill(g, 10);
+	g[4] = 12;
+	g[(3 * w) + 1] = 7;
+	g[(4 * w) + 1] = 9;
+	haven.Area in = haven.Area.sized(Coord.of(100, 200), Coord.of(4, 4));
+	haven.Area r = Landscape.fillrect(g, in, 10, 31);
+	if(r == null)
+	    throw(new Fail("no ground to fill found"));
+	if(r.contains(Coord.of(103, 200)) || !r.contains(Coord.of(101, 203)))
+	    throw(new Fail("the fill survey " + r + " takes in the high corner or misses the low ones"));
+	Arrays.fill(g, 10);
+	if(Landscape.fillrect(g, in, 10, 31) != null)
+	    throw(new Fail("level ground gave ground to fill"));
+	return("fill survey " + r.ul + " to " + r.br + ", nothing on level ground");
+    }
+
+    /* A 5x3 patch, its middle column already paved: the first rectangle stops at it, the next starts past it. */
+    private String paverects() {
+	haven.Area in = haven.Area.sized(Coord.of(100, 200), Coord.of(5, 3));
+	boolean[] t = new boolean[15];
+	Arrays.fill(t, true);
+	for(int y = 0; y < 3; y++)
+	    t[(y * 5) + 2] = false;
+	haven.Area r = Paving.nextrect(t, in, 31);
+	if((r == null) || !r.ul.equals(Coord.of(100, 200)) || !r.br.equals(Coord.of(102, 203)))
+	    throw(new Fail("first rectangle " + r + ", wanted (100, 200) to (102, 203)"));
+	for(int y = 0; y < 3; y++)
+	    t[y * 5] = t[(y * 5) + 1] = false;
+	r = Paving.nextrect(t, in, 31);
+	if((r == null) || !r.ul.equals(Coord.of(103, 200)) || !r.br.equals(Coord.of(105, 203)))
+	    throw(new Fail("second rectangle " + r + ", wanted (103, 200) to (105, 203)"));
+	Arrays.fill(t, false);
+	if(Paving.nextrect(t, in, 31) != null)
+	    throw(new Fail("a paved patch gave a rectangle"));
+	Arrays.fill(t, true);
+	r = Paving.nextrect(t, in, 31, 7);
+	if((r == null) || (r.sz().x * r.sz().y > 7) || !r.sz().equals(Coord.of(5, 1)))
+	    throw(new Fail("7 tiles at most gave " + r + ", wanted one row of 5"));
+	return("rectangles " + Coord.of(100, 200) + " and " + r.ul + ", none once paved");
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */

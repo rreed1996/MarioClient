@@ -441,7 +441,7 @@ public class BuildBot extends Bot {
 		}
 		Taking.fromcontainers(ctx, tiles, want, need, false);
 		if(need.getAsInt() > 0)
-		    Taking.frompiles(ctx, tiles, wantname, need);
+		    Taking.frompiles(ctx, tiles, wantname, need, Areas.isgroup(it) ? null : it);
 		if(Taking.noroom())
 		    break;
 	    }
@@ -467,7 +467,8 @@ public class BuildBot extends Bot {
     static boolean lists(List<String> entries, String key) {
 	for(String e : entries) {
 	    String p = Areas.itempat(e);
-	    if(!Areas.isgroup(key) ? Areas.matchpat(p, key) : (p.equals(key) || key.equals(Areas.groupof(p))))
+	    /* One kind is only looked for where it is named itself, never under Any (owner). */
+	    if(!Areas.isgroup(key) ? (!Areas.isgroup(e) && Areas.matchpat(p, key)) : (p.equals(key) || key.equals(Areas.groupof(p))))
 		return(true);
 	}
 	return(false);

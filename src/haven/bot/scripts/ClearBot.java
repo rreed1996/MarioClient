@@ -7,7 +7,7 @@ import java.util.*;
 /*
  * clear area=NAME drop=no
  * Empties a Clearing area of boulders, bushes, logs, trees and stumps, without replanting. When it
- * stops, finished or not, the area and the fallen logs area it made for itself are deleted.
+ * has cleared everything, the area is deleted; stopped early, it is kept.
  */
 public class ClearBot extends Bot {
     /* Tries before an object is given up, and rounds at most. */
@@ -39,52 +39,213 @@ public class ClearBot extends Bot {
 	    if(nm != null)
 		atstart.add(nm);
 	}
+	/* Something left on the cursor (a run closed mid-work) blocks every tool swap. */
+	if(ctx.holding()) {
+	    ctx.putback();
+	    if(ctx.holding())
+		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
+	}
+	/*
+	 * The axe, saw, pickaxe and shovel are swapped through the belt or the inventory: with no room for the
+	 * one in the hands every chop fails, so the run doesn't start. What was carried at the start is never dropped.
+	 */
+	if(!EquipSets.swaproom(ctx))
+	    throw(new IllegalStateException("No room to swap tools (axe, saw, shovel): free a belt slot or some inventory space and start again"));
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
-	fall = Trees.fallarea(ctx, z, tiles, side, "");
+	area = z;
+	/* Sections kept relative to the area's corner: its tiles are read again each time (here). */
+	List<haven.Area> secs = Sections.snake(haven.Area.sized(Coord.z, tiles.sz()), Sections.SIZE);
 	boolean done = false;
 	try {
 	    for(int round = 1; round <= ROUNDS; round++) {
 		ctx.check();
 		ctx.note("Clearing %s: round %d", z.name, round);
 		thisround.clear();
-		caches(ctx, z);
-		boulders(ctx, z);
-		trees(ctx, z, side, true);
-		logs(ctx, z, mid);
-		trees(ctx, z, side, false);
-		stumps(ctx, z);
-		logs(ctx, z, mid);
-		putaway(ctx);
-		if(left(ctx, z) == 0) {
+		waiting.clear();
+		int before = progress(), left = 0;
+		/* Section by section: each is judged from inside it, where all its objects are loaded. */
+		for(int i = 0; i < secs.size(); i++) {
+		    sec = secs.get(i);
+		    seen = false;
+		    if(secs.size() > 1)
+			ctx.note("Clearing %s: section %d of %d", z.name, i + 1, secs.size());
+		    gatherall(ctx);
+		    felltrees(ctx, z, side, mid);
+		    stumpsandbushes(ctx, side);
+		    /*
+		     * Trees whose landing strip was blocked by a stump, bush or log that is gone now: tried again
+		     * here, while something still comes down, rather than a whole round later.
+		     */
+		    for(int again = 0; (again < 5) && !waiting.isEmpty(); again++) {
+			int was = progress();
+			waiting.clear();
+			felltrees(ctx, z, side, mid);
+			stumpsandbushes(ctx, side);
+			if(progress() == was)
+			    break;
+		    }
+		    boulders(ctx, z);
+		    caches(ctx, z);
+		    unhandled(ctx);
+		    logs(ctx, z, mid);
+		    putaway(ctx);
+		    left += left(ctx, z);
+		}
+		/* The snake runs back the other way next round, starting where this one ended. */
+		Collections.reverse(secs);
+		if(left == 0) {
 		    done = true;
 		    break;
 		}
+		/* Nothing moved and nothing failed: only trees with no clear strip are left. */
+		if((progress() == before) && thisround.isEmpty())
+		    break;
+	    }
+	    /* Questions still open: up to 15 minutes for the answers, then the kinds answered yes are destroyed. */
+	    if(waitanswers(ctx)) {
+		for(haven.Area rel : secs) {
+		    sec = rel;
+		    seen = false;
+		    unhandled(ctx);
+		}
 	    }
 	} finally {
-	    /* Its own areas go whenever the job stops. */
-	    ctx.areas.remove(fall);
-	    ctx.areas.remove(z);
+	    /* Its area goes only once everything is cleared; a run stopped early leaves it for the next. */
+	    if(done)
+		ctx.areas.remove(z);
 	    String s = String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
 				     z.name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
-				     givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup)),
+				     (givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup))) +
+				     (blocked.isEmpty() ? "" : ("; not felled, landing strip blocked: " + String.join(", ", blocked.values()))) +
+				     ((ndestroyed == 0) ? "" : ("; " + ndestroyed + " other objects destroyed")) +
+				     (no.isEmpty() ? "" : ("; left as answered: " + String.join(", ", shortnames(no)))) +
+				     (unanswered().isEmpty() ? "" : ("; no answer, left: " + String.join(", ", unanswered()))),
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
 	    ctx.log("%s", s);
 	    Notify.info("%s", s);
+	    for(int n : asked.values())
+		Notify.forget(n);
 	}
+    }
+
+    /* Objects it doesn't handle: asked about in Discord, one question per kind and run */
+
+    /* Kinds asked about (resource name -> question number), and the answers come in. */
+    private final Map<String, Integer> asked = new LinkedHashMap<>();
+    private final Set<String> yes = new LinkedHashSet<>(), no = new LinkedHashSet<>();
+    private int ndestroyed;
+
+    private static List<String> shortnames(Collection<String> res) {
+	List<String> ret = new ArrayList<>();
+	for(String r : res)
+	    ret.add(Inv.shortname(r));
+	return(ret);
+    }
+
+    private List<String> unanswered() {
+	List<String> ret = new ArrayList<>();
+	for(String k : asked.keySet()) {
+	    if(!yes.contains(k) && !no.contains(k))
+		ret.add(Inv.shortname(k));
+	}
+	return(ret);
+    }
+
+    private void answers() {
+	for(Map.Entry<String, Integer> e : asked.entrySet()) {
+	    if(yes.contains(e.getKey()) || no.contains(e.getKey()))
+		continue;
+	    String a = Notify.answer(e.getValue());
+	    if("yes".equals(a))
+		yes.add(e.getKey());
+	    else if("no".equals(a))
+		no.add(e.getKey());
+	}
+    }
+
+    /* Something solid the job has no step for: not a creature, a carried thing, a survey flag or the character. */
+    private boolean other(BotContext ctx, Gob g) {
+	String r = BotContext.resname(g);
+	if((r == null) || clearable(r) || (GobBox.creature(r) != null) || BotContext.carried(g))
+	    return(false);
+	if(r.equals(GameFacts.s("obj.survobj")))
+	    return(false);
+	Gob pl = ctx.player();
+	if((pl != null) && (pl.id == g.id))
+	    return(false);
+	return(!ClearPath.hitboxes(g).isEmpty());
+    }
+
+    /*
+     * In the section: kinds answered yes are destroyed (Destroy, the pickaxe worn); a kind not asked
+     * about yet gets its question with a picture, taken standing near one of them. The job goes on meanwhile.
+     */
+    private void unhandled(BotContext ctx) throws Exception {
+	answers();
+	haven.Area tiles = here(ctx);
+	Map<String, List<Gob>> kinds = new LinkedHashMap<>();
+	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(g -> other(ctx, g) && !skipped(g))))
+	    kinds.computeIfAbsent(BotContext.resname(g), k -> new ArrayList<>()).add(g);
+	for(Map.Entry<String, List<Gob>> e : kinds.entrySet()) {
+	    ctx.check();
+	    String k = e.getKey();
+	    if(yes.contains(k)) {
+		for(Gob g : e.getValue()) {
+		    if(Felling.destroyobj(ctx, g, Felling::ispickaxe, "pickaxe"))
+			ndestroyed++;
+		    else
+			failed(g);
+		}
+	    } else if(!asked.containsKey(k) && !no.contains(k)) {
+		Gob g = ctx.nearest(e.getValue());
+		ctx.approach(g, 3 * MCache.tilesz.x);
+		ctx.sleep(1000);
+		java.nio.file.Path png = Store.dir().resolve("question.png");
+		AutoRun.grab(ctx.ui, png);
+		String name = Inv.shortname(k);
+		int n = Notify.ask(String.format("Clearing %s: should this object be destroyed? **%s** (%d here, at %s). A yes destroys this kind for the rest of the run.",
+						   area.name, name, e.getValue().size(), BotContext.tileof(g.rc)),
+				   java.nio.file.Files.exists(png) ? png : null);
+		if(n > 0) {
+		    asked.put(k, n);
+		    ctx.note("Asked in Discord (#%d) whether to destroy %s", n, name);
+		}
+	    }
+	}
+    }
+
+    /* Up to 15 minutes for the questions still open. True when a kind was answered yes. */
+    private boolean waitanswers(BotContext ctx) {
+	long end = System.currentTimeMillis() + 15 * 60000L;
+	answers();
+	while(!unanswered().isEmpty() && (System.currentTimeMillis() < end)) {
+	    ctx.check();
+	    ctx.sleep(5000);
+	    answers();
+	}
+	return(!yes.isEmpty());
     }
 
     /* Skipping */
 
+    private int progress() {
+	return(ncaches + nboulders + nbushes + ntrees + nstumps + nstacked + nsawn + nblocked);
+    }
+
     /* Objects that failed this round: left until the next round (owner), given up after GIVEUP rounds. */
     private final Set<Long> thisround = new HashSet<>();
+    /* Trees with no clear landing strip this round: tried next round, not counted as failures. */
+    private final Set<Long> waiting = new HashSet<>();
+    /* The last blocked reason of each tree still waiting, for the summary. */
+    private final Map<Long, String> blocked = new LinkedHashMap<>();
 
     private boolean gaveup(Gob g) {
 	return(fails.getOrDefault(g.id, 0) >= GIVEUP);
     }
 
     private boolean skipped(Gob g) {
-	return(gaveup(g) || thisround.contains(g.id));
+	return(gaveup(g) || thisround.contains(g.id) || waiting.contains(g.id));
     }
 
     private void failed(Gob g) {
@@ -95,9 +256,39 @@ public class ClearBot extends Bot {
 	    givenup.add(Inv.shortname(BotContext.resname(g)) + " at " + BotContext.tileof(g.rc));
     }
 
-    /* What is still to clear in the area, given-up objects not counted. */
+    /* The area, and the section worked now, relative to the area's north-west corner. */
+    private Areas.Area area;
+    private haven.Area sec;
+
+    /* The section's middle has been reached since it became the one worked (its objects loaded). */
+    private boolean seen;
+
+    /*
+     * The character in the section worked now; its tiles. Its middle the first time, and for judging it
+     * done (left); after that anywhere in it, so the next object is walked to straight.
+     */
+    private haven.Area here(BotContext ctx) {
+	/*
+	 * Where the area lies is read again every time: read while its map wasn't loaded yet it can be a
+	 * whole map grid off, and a section kept from then would send the character there.
+	 */
+	haven.Area tiles = area.tiles(ctx.lc);
+	if(tiles == null)
+	    tiles = ctx.arrive(area);
+	haven.Area abs = haven.Area.corn(sec.ul.add(tiles.ul), sec.br.add(tiles.ul));
+	haven.Area ret = Sections.enter(ctx, area, abs, !seen);
+	/* Read again once there, now that its map is loaded. */
+	haven.Area now = area.tiles(ctx.lc);
+	if((now != null) && !now.ul.equals(tiles.ul))
+	    ret = haven.Area.corn(sec.ul.add(now.ul), sec.br.add(now.ul));
+	seen = true;
+	return(ret);
+    }
+
+    /* What is still to clear in the section, given-up objects not counted. */
     private int left(BotContext ctx, Areas.Area z) {
-	haven.Area tiles = ctx.arrive(z);
+	seen = false;
+	haven.Area tiles = here(ctx);
 	return(ctx.gobs(BotContext.inarea(tiles).and(g -> !gaveup(g) && clearable(BotContext.resname(g)))).size());
     }
 
@@ -154,7 +345,7 @@ public class ClearBot extends Bot {
     private void caches(BotContext ctx, Areas.Area z) throws Exception {
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    Gob c = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> iscache(BotContext.resname(g)) && !skipped(g))));
 	    if(c == null)
 		return;
@@ -204,7 +395,7 @@ public class ClearBot extends Bot {
     private void boulders(BotContext ctx, Areas.Area z) throws Exception {
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    Gob b = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> isboulder(BotContext.resname(g)) && !skipped(g))));
 	    if(b == null)
 		return;
@@ -261,6 +452,13 @@ public class ClearBot extends Bot {
      * falls to the ground, and the caller stores it before chipping on. Ends 1.5 s after the work stops.
      */
     private void chipping(BotContext ctx, long id, Map<String, Integer> before) {
+	/* Drinking doesn't stop this work: no step aside first. */
+	try(Needs.Held h = Needs.inplace()) {
+	    chipping0(ctx, id, before);
+	}
+    }
+
+    private void chipping0(BotContext ctx, long id, Map<String, Integer> before) {
 	long quiet = System.currentTimeMillis();
 	while(true) {
 	    ctx.check();
@@ -286,19 +484,73 @@ public class ClearBot extends Bot {
 
     /* Trees and bushes */
 
+    /* Too little room left to go on: one 2x2 space or less. */
+    private static boolean low(BotContext ctx) {
+	return(ctx.fitcount(ctx.maininv(), Coord.of(2, 2)) <= 1);
+    }
+
     /*
-     * Every bush (bushes=true) or tree in the area, the ones nearest the falling side first: every
-     * option but Chop taken, then felled from the area's side, its stump removed and what it dropped
-     * picked up.
+     * Stores everything when the room is low and comes back. False when storing made no room (the
+     * inventory full of what was carried at the start): the phase stops.
      */
-    private void trees(BotContext ctx, Areas.Area z, Trees.Farm side, boolean bushes) throws Exception {
+    private boolean room(BotContext ctx) throws Exception {
+	if(!low(ctx))
+	    return(true);
+	putaway(ctx);
+	here(ctx);
+	if(low(ctx)) {
+	    notes.add("no room left in the inventory after storing");
+	    return(false);
+	}
+	return(true);
+    }
+
+    /* Trees and bushes whose menu has been emptied (all but Chop). */
+    private final Set<Long> gathered = new HashSet<>();
+
+    /*
+     * Phase 1: every option but Chop from all trees and bushes in the section. Stores when the room is low,
+     * then comes back to the same one. Nothing with drop=yes: it would only be dropped.
+     */
+    private void gatherall(BotContext ctx) throws Exception {
+	if(drop)
+	    return;
+	while(true) {
+	    ctx.check();
+	    haven.Area tiles = here(ctx);
+	    Gob t = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> Trees.istree(BotContext.resname(g)) && !gathered.contains(g.id) && !skipped(g))));
+	    if(t == null)
+		break;
+	    if(!room(ctx))
+		return;
+	    if(!ctx.approach(t, 1.5 * MCache.tilesz.x)) {
+		failed(t);
+		continue;
+	    }
+	    Felling.Gathered got = Felling.gather(ctx, t, Collections.emptySet(), () -> low(ctx));
+	    mine.addAll(got.got.keySet());
+	    mine.removeAll(atstart);
+	    if(got.full)
+		putaway(ctx);
+	    else
+		gathered.add(t.id);
+	}
+	putaway(ctx);
+    }
+
+    /*
+     * Phase 2: every tree (not bush) in the section, the ones nearest the falling side first. Each falls the
+     * first way, from the area's set side on, whose landing strip is clear; with none it waits for the next
+     * round. Its logs are taken to storage before the next tree. Stumps are left for phase 3.
+     */
+    private void felltrees(BotContext ctx, Areas.Area z, Trees.Farm side, Coord2d from) throws Exception {
 	Coord fall = side.fallstep();
 	while(true) {
 	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
+	    haven.Area tiles = here(ctx);
 	    List<Gob> ts = ctx.gobs(BotContext.inarea(tiles).and(g -> {
 		    String r = BotContext.resname(g);
-		    return(Trees.istree(r) && (isbush(r) == bushes) && !skipped(g));
+		    return(Trees.istree(r) && !isbush(r) && !skipped(g));
 		}));
 	    if(ts.isEmpty())
 		return;
@@ -307,51 +559,154 @@ public class ClearBot extends Bot {
 		    return(Integer.compare((tb.x * fall.x) + (tb.y * fall.y), (ta.x * fall.x) + (ta.y * fall.y)));
 		});
 	    Gob t = ts.get(0);
-	    if(fell(ctx, z, t, side)) {
-		if(bushes)
-		    nbushes++;
-		else
-		    ntrees++;
+	    String name = Inv.shortname(BotContext.resname(t));
+	    Coord tc = BotContext.tileof(t.rc);
+	    if(!anyclear(ctx, t, side)) {
+		List<String> why = new ArrayList<>();
+		for(Coord step : Felling.sides(side.fromstep())) {
+		    List<Gob> bl = TreeFall.blockers(ctx, t, step.inv(), null);
+		    if(!bl.isEmpty())
+			why.add(Felling.sidename(step.inv()) + ": " + Inv.shortname(BotContext.resname(bl.get(0))));
+		}
+		ctx.note("The %s at %s waits, every landing strip blocked (%s)", name, tc, String.join(", ", why));
+		waiting.add(t.id);
+		blocked.put(t.id, String.format("%s at %s", name, tc));
+		continue;
+	    }
+	    Set<Long> lying = ground(ctx, tc);
+	    ctx.note("Felling the %s at %s", name, tc);
+	    List<String> why = new ArrayList<>();
+	    Felling.Fell r = Felling.fellsafe(ctx, t, Felling.sides(side.fromstep()), null, why);
+	    if(r == Felling.Fell.FELLED) {
+		blocked.remove(t.id);
+		ntrees++;
+		dropsat(ctx, tc, lying);
+		fallenlogs(ctx, from);
+	    } else if(r == Felling.Fell.BLOCKED) {
+		ctx.note("The %s at %s waits: %s", name, tc, String.join("; ", why));
+		waiting.add(t.id);
+		blocked.put(t.id, String.format("%s at %s", name, tc));
 	    } else {
 		failed(t);
 	    }
 	}
     }
 
-    private boolean fell(BotContext ctx, Areas.Area z, Gob t, Trees.Farm side) throws Exception {
-	long id = t.id;
-	Coord tc = BotContext.tileof(t.rc);
-	roomfor(ctx, 6);
-	if(!ctx.approach(t, 1.5 * MCache.tilesz.x))
-	    return(false);
-	Felling.Gathered got = Felling.gather(ctx, t, Collections.emptySet());
-	mine.addAll(got.got.keySet());
-	mine.removeAll(atstart);
-	if(got.full) {
-	    putaway(ctx);
-	    Gob again = ctx.ui.sess.glob.oc.getgob(id);
-	    if(again != null) {
-		got = Felling.gather(ctx, again, Collections.emptySet());
-		mine.addAll(got.got.keySet());
-		mine.removeAll(atstart);
+    /* Spots where something dropped that is still to be picked up, with the names that dropped there. */
+    private final Map<Coord, Set<String>> drops = new LinkedHashMap<>();
+
+    /* Notes what dropped near tile tc since lying was noted. Nothing with drop=yes: it is left lying. */
+    private void dropsat(BotContext ctx, Coord tc, Set<Long> lying) {
+	if(drop)
+	    return;
+	Set<Long> now = ground(ctx, tc);
+	now.removeAll(lying);
+	Set<String> names = new HashSet<>();
+	for(Gob g : ctx.gobs(g -> now.contains(g.id)))
+	    names.add(BotContext.resname(g));
+	if(!names.isEmpty())
+	    drops.computeIfAbsent(tc, k -> new HashSet<>()).addAll(names);
+    }
+
+    /* Picks up what is noted as dropped, spot by spot, until the room is low. A spot left empty is forgotten. */
+    private void pickdrops(BotContext ctx) throws Exception {
+	for(Iterator<Map.Entry<Coord, Set<String>>> it = drops.entrySet().iterator(); it.hasNext();) {
+	    ctx.check();
+	    if(low(ctx))
+		return;
+	    Map.Entry<Coord, Set<String>> e = it.next();
+	    Coord tc = e.getKey();
+	    Set<String> names = e.getValue();
+	    haven.Area near = haven.Area.corn(tc.sub(3, 3), tc.add(4, 4));
+	    Map<String, Integer> before = Inv.unitsbyname(ctx);
+	    Felling.pickground(ctx, near, names::contains, Coord.of(2, 1));
+	    gained(ctx, before, null);
+	    boolean left = false;
+	    for(Gob g : ctx.gobs(BotContext.inarea(near))) {
+		if(names.contains(BotContext.resname(g)))
+		    left = true;
 	    }
+	    if(!left)
+		it.remove();
+	}
+    }
+
+    /*
+     * Phase 3: stumps and bushes, one after another, without storing in between. A bush has no stump: it
+     * drops items like one. What drops is picked up; when the room is low everything is stored, and back
+     * here what couldn't be carried is picked up first.
+     */
+    private void stumpsandbushes(BotContext ctx, Trees.Farm side) throws Exception {
+	while(true) {
+	    ctx.check();
+	    if(!room(ctx))
+		return;
+	    pickdrops(ctx);
+	    if(low(ctx))
+		continue;
+	    haven.Area tiles = here(ctx);
+	    Gob s = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> {
+		    String r = BotContext.resname(g);
+		    return((Trees.isstump(r) || isbush(r)) && !skipped(g));
+		})));
+	    if(s == null)
+		break;
+	    Coord tc = BotContext.tileof(s.rc);
+	    Set<Long> lying = ground(ctx, tc);
+	    if(Trees.isstump(BotContext.resname(s))) {
+		if(Felling.destroy(ctx, s))
+		    nstumps++;
+		else
+		    failed(s);
+	    } else {
+		ctx.note("Chopping the %s at %s", Inv.shortname(BotContext.resname(s)), tc);
+		if(Felling.chop(ctx, s, Felling.fellspot(s, side.fromstep()))) {
+		    nbushes++;
+		    ctx.sleep(1500);
+		} else {
+		    failed(s);
+		}
+	    }
+	    dropsat(ctx, tc, lying);
+	}
+	/* What still lies about, then everything carried is stored. */
+	for(int i = 0; (i < 10) && !drops.isEmpty(); i++) {
+	    int had = drops.size();
+	    pickdrops(ctx);
+	    putaway(ctx);
+	    if(!drops.isEmpty() && (drops.size() == had) && !low(ctx))
+		break;
+	    here(ctx);
 	}
 	putaway(ctx);
-	ctx.arrive(z);
-	Gob tree = ctx.ui.sess.glob.oc.getgob(id);
-	if(tree == null)
-	    return(true);
-	Set<Long> lying = ground(ctx, tc);
-	ctx.note("Felling the %s at %s", Inv.shortname(BotContext.resname(tree)), tc);
-	if(!Felling.chop(ctx, tree, Felling.fellspot(tree, side.fromstep())))
-	    return(false);
-	ctx.sleep(1500);
-	for(Gob st : ctx.gobs(g -> Trees.isstump(BotContext.resname(g)) && BotContext.tileof(g.rc).equals(tc))) {
-	    if(Felling.destroy(ctx, st))
-		nstumps++;
+    }
+
+    /* The logs of felled trees (TreeFall remembers where they lie), each stored or sawn. */
+    private void fallenlogs(BotContext ctx, Coord2d from) throws Exception {
+	while(true) {
+	    ctx.check();
+	    haven.Area tiles = area.tiles(ctx.lc);
+	    if(tiles == null)
+		break;
+	    Set<Long> skip = new HashSet<>(thisround);
+	    for(Map.Entry<Long, Integer> e : fails.entrySet()) {
+		if(e.getValue() >= GIVEUP)
+		    skip.add(e.getKey());
+	    }
+	    Gob l = TreeFall.nextlog(ctx, Trees::islog, tiles, skip);
+	    if(l == null)
+		break;
+	    onelog(ctx, l, from);
 	}
-	pickup(ctx, tc, lying);
-	return(true);
+    }
+
+    /* Is any side's landing strip of tree t clear now (nothing walked or chopped). */
+    private static boolean anyclear(BotContext ctx, Gob t, Trees.Farm side) {
+	for(Coord step : Felling.sides(side.fromstep())) {
+	    if(TreeFall.blockers(ctx, t, step.inv(), null).isEmpty())
+		return(true);
+	}
+	return(false);
     }
 
     /* Ground items within 3 tiles of tile tc. */
@@ -391,77 +746,51 @@ public class ClearBot extends Bot {
 	}
     }
 
-    /* Stumps standing alone in the area. */
-    private void stumps(BotContext ctx, Areas.Area z) throws Exception {
-	while(true) {
-	    ctx.check();
-	    haven.Area tiles = ctx.arrive(z);
-	    Gob s = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> Trees.isstump(BotContext.resname(g)) && !skipped(g))));
-	    if(s == null)
-		return;
-	    Coord tc = BotContext.tileof(s.rc);
-	    Set<Long> lying = ground(ctx, tc);
-	    if(Felling.destroy(ctx, s)) {
-		nstumps++;
-		pickup(ctx, tc, lying);
-	    } else {
-		failed(s);
-	    }
-	}
-    }
-
     /* Logs */
 
-    /*
-     * The logs lying in the area and in the Log recovery areas whose wood takes them: each carried
-     * to a Logs area for its wood, else sawn into boards where it lies (always with drop=yes).
-     */
-    /* The fallen logs area this job made for itself. */
-    private Areas.Area fall;
-
-    /* Logs in the area and in its own fallen logs area only: other Log recovery areas belong to other jobs. */
+    /* Logs in the area, then the logs its trees dropped outside it (TreeFall remembers where). */
     private void logs(BotContext ctx, Areas.Area z, Coord2d from) throws Exception {
-	List<Areas.Area> srcs = new ArrayList<>(Collections.singletonList(z));
-	if(fall != null)
-	    srcs.add(fall);
-	for(Areas.Area a : srcs) {
-	    String wood = (a == z) ? "" : Trees.wood(a, Trees.RECOVERY);
-	    while(true) {
-		ctx.check();
-		haven.Area tiles = ctx.arrive(a);
-		Gob l = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> {
-			String r = BotContext.resname(g);
-			return((Trees.islog(r) || (Trees.mirk(r) && wood.isEmpty())) && Trees.iskind(r, wood) && !BotContext.carried(g) && !skipped(g));
-		    })));
-		if(l == null)
-		    break;
-		if(!drop && stack(ctx, l, from)) {
-		    nstacked++;
-		    continue;
-		}
-		Gob still = ctx.ui.sess.glob.oc.getgob(l.id);
-		if(still == null)
-		    continue;
-		roomfor(ctx, 8);
-		/* A Mirkwood log can't be sawn: it is chopped into blocks, as is any log that gave no boards. */
-		Map<String, Integer> had = Inv.unitsbyname(ctx);
-		int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
-		/* What else came in while sawing (a woodshaving) is put away like the rest. */
-		gained(ctx, had, null);
-		/* Still there after sawing stopped (out of reach, a log in the way): next round. */
-		if((b >= 0) && (ctx.ui.sess.glob.oc.getgob(still.id) != null)) {
-		    nboards += b;
-		    ctx.log("Clearing: the %s at %s couldn't be sawn up; trying it next round", Inv.shortname(BotContext.resname(still)), BotContext.tileof(still.rc));
-		    failed(still);
-		} else if(b >= 0) {
-		    nsawn++;
-		    nboards += b;
-		} else if(blocks(ctx, still)) {
-		    nblocked++;
-		} else {
-		    failed(still);
-		}
-	    }
+	while(true) {
+	    ctx.check();
+	    haven.Area tiles = here(ctx);
+	    Gob l = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> {
+		    String r = BotContext.resname(g);
+		    return((Trees.islog(r) || Trees.mirk(r)) && !BotContext.carried(g) && !skipped(g));
+		})));
+	    if(l == null)
+		break;
+	    onelog(ctx, l, from);
+	}
+	fallenlogs(ctx, from);
+    }
+
+    /* Log l carried to a Logs area for its wood, else sawn into boards or chopped into blocks where it lies. */
+    private void onelog(BotContext ctx, Gob l, Coord2d from) throws Exception {
+	if(!drop && stack(ctx, l, from)) {
+	    nstacked++;
+	    return;
+	}
+	Gob still = ctx.ui.sess.glob.oc.getgob(l.id);
+	if(still == null)
+	    return;
+	roomfor(ctx, 8);
+	/* A Mirkwood log can't be sawn: it is chopped into blocks, as is any log that gave no boards. */
+	Map<String, Integer> had = Inv.unitsbyname(ctx);
+	int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
+	/* What else came in while sawing (a woodshaving) is put away like the rest. */
+	gained(ctx, had, null);
+	/* Still there after sawing stopped (out of reach, a log in the way): next round. */
+	if((b >= 0) && (ctx.ui.sess.glob.oc.getgob(still.id) != null)) {
+	    nboards += b;
+	    ctx.log("Clearing: the %s at %s couldn't be sawn up; trying it next round", Inv.shortname(BotContext.resname(still)), BotContext.tileof(still.rc));
+	    failed(still);
+	} else if(b >= 0) {
+	    nsawn++;
+	    nboards += b;
+	} else if(blocks(ctx, still)) {
+	    nblocked++;
+	} else {
+	    failed(still);
 	}
     }
 

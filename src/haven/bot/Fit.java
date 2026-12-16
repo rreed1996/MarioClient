@@ -11,6 +11,12 @@ public class Fit {
     /* Room left around a window on each side. */
     private static final int MARGIN = UI.scale(20);
 
+    /* A minimized window reports 0x0. The game keeps its last size then, as views
+     * of zero size can't be drawn and stop the client. */
+    public static boolean usable(Coord sz) {
+	return((sz.x > 0) && (sz.y > 0));
+    }
+
     /* Fits w, already added, to the screen it is on. Returns w. */
     public static <T extends Window> T fit(T w) {
 	if((w == null) || (w.parent == null))

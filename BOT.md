@@ -30,6 +30,12 @@ A Haven & Hearth client based on the official one, with a steel UI theme, a mova
 
 Positions are saved as fractions of the screen, so the layout holds when the resolution changes.
 
+**Saved accounts.** The login screen lists every account saved with "Remember me" at the left edge.
+
+- Click a name to log in as that account.
+- The x beside a name forgets that account's saved login.
+- Eight names show, the rest scroll.
+
 **Custom settings** (Options > Custom settings, or `:view`):
 
 | Setting | Key | Notes |
@@ -165,6 +171,11 @@ Storage upkeep. `swill` is an alias.
    - A bulk area with chests keeps the best of the item in its chests instead, the barrels included, and empties the barrels (see "Best kept in chests" in CROPS.md).
 2. Storage areas over an item's limit are trimmed the same way. Barrel areas empty their lowest-quality barrel; stockpile areas are cut down to their pile limit.
 3. Quality seed chests (`quality=`, default all): close piles are merged, each chest is brought down to half full (or the area's Fill %) and packed.
+4. Empty barrels in the Drinking hubs are filled with milk, nearest hub first.
+   - First the hub's milk is put into as few barrels as possible, any kind together: the barrel holding least is carried to the fullest one with room and poured, the rest into the next one. A carried barrel is never clicked on another once empty, as it would take that barrel's milk.
+   - Each barrel is carried to the Milk source cistern holding the most milk, filled there and put back where it stood. The next barrel goes to whichever cistern holds the most then, so they go down evenly.
+   - Only an empty barrel is ever taken to a cistern. It is checked before lifting and again just before the cistern, so nothing pours into the cistern's milk. A barrel holding anything is left alone.
+   - Water barrels and barrels already holding milk are not touched.
 
 `dry=yes` reports without moving anything.
 
@@ -215,9 +226,9 @@ Tree farming in areas with the Tree farm role.
 - `trees` (the same as `do=all`) harvests, plants, then prepares:
   - Harvest: every fully grown tree of the kind, nearest the falling side first. Every option on its menu but Chop is taken (branches, bark, seeds...). Seeds go to the Quality seeds areas that list them, the rest is stored like `deposit`. What no area takes, Overflow included, is dropped where the character stands, except seeds: the run stops instead. Seeds are the items the bot learned to plant a tree with, winter fruit, and items named like seeds.
   - A tree is felled only when it has given at least one seed, seeds of its kind are in the Quality seeds storage, and a Logs area has room for its logs. Otherwise it is only gathered from.
-  - It is felled from the tile on the farm's felling side, so it falls the other way. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
+  - It is felled with the character touching the trunk, so it falls the other way. First a side whose landing line is clear of anything solid, the farm's felling side first. With wide gaps (5x5) most trees fall clear. If none is clear, it is felled from the farm's side as before, the farm's own trees not counted. A tree whose line still holds something solid (a wall, a pile, a container, a log) is not felled, and the summary says why. The trees nearest the falling side go first. The stump is removed with a shovel (put on from the belt), the blocks are picked up and stored, and the logs are stacked in a Logs area.
   - Logs: in a Logs area set to the kind, else one set to any wood. They are laid touching, in rows from the side away from the farm, facing whichever way fits more. A log kind not measured with `footprint` takes the plane log's size (logs are all one size), except the Mirkwood log, which needs its own.
-  - The farm makes its own Log recovery area where its trees fall: "NAME - fallen logs", beside the farm on the falling side, as wide as the farm and 10 tiles out. It is moved if the farm or its felling side changes.
+  - The bot remembers where each felled tree's logs came to lie, and collects them from there. No fallen logs area is needed.
   - Logs and blocks of the kind are also collected from the other Log recovery areas (set to the kind, or any).
   - Stumps on the grid are removed even without felling, so the spot can be replanted.
   - A grown tree that gives no seed for two weeks outside winter is reported on Discord.
@@ -234,7 +245,8 @@ Tree farming in areas with the Tree farm role.
 - Water: barrels of water in the Tree water areas first. When they run dry and a Tree water area has a well, a barrel there (empty or holding water) is carried to the well, filled and put back.
 - Compost bins: an area with both the Compost and the Tree soil role is a mulch source. The pots take mulch straight from its bins.
   - The Compost role has a Worms field in the role settings (gear button in the Areas window): the earthworms left in each bin. The rest are taken out and stored like `deposit`, or dropped if nothing has room. Empty: worms are left alone.
-  - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares. Mulch can't go back into a bin.
+  - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares, in as many trips as it takes. Mulch can't go back into a bin.
+    - To keep the bins producing, make an area over containers with the Tree soil role (not Compost) and mulch in Put. The pots take from it too.
 - `!report trees` charts the days from planting until each tree was first seen fully grown, per kind. A tree is seen grown on a `trees` run (harvest or plan).
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
 - Needs an axe and a shovel on the belt. The bot puts the right tool in the hand itself before each job (axe to chop, shovel for stumps) and puts the other back in the belt.
@@ -268,6 +280,8 @@ Waypoints are grouped in networks: the main base one, another base another, the 
 - Every job has a **Route network** setting (`net=Home`): it then plans only over that network's routes and uses only its areas. An area belongs to the network of its arrival waypoint, else of the nearest waypoint.
 - Networks are joined by links (through a gate), roads and thingwalls:
   - **Gates**: a closed gate standing across a route leg is opened with the key the character carries, walked through and closed behind. "You lack the key" stops the job.
+    - A gate up to 2.5 tiles off the leg counts, so a gate built after the route was recorded is used without recording it again.
+    - Two gates on one leg (an airlock) are passed one after the other.
   - **Roads**: while recording, use the milestone's Travel. The road is saved like a door, the way it was travelled.
   - **Thingwalls**: give the area around a thingwall the **Thingwall** role. From that network a job can travel to any network with a Charter Secret.
 - **Go to** with **Onto network** (`goto network=Market`) travels there: the client works out the way, or list your own in **Networks on the way** (`via=Home;A;B;Market`). Before each road or thingwall trip it reads the cost from the game's window and cancels if it would use up the Travel Weariness. Any failure on the way: the character travels home and #information says what failed.
@@ -350,6 +364,7 @@ Visits every waypoint of a route network. It gathers nothing yet: it tests how b
 - If a waypoint of that network is within 10 tiles it starts there, otherwise it travels there first (`via=` for your own way).
 - Waypoints are visited nearest next along the links, as `build patrol=` does.
 - A waypoint the animals keep it from is passed over for this run. The next run tries every waypoint again.
+- A waypoint within the distance of an animal, in sight or remembered, is passed over without going there. It goes on to the next one past the animal, round it on the way.
 - When only blocked waypoints are left, it walks away along the route until the animals are out of sight and travels home.
 - Every run ends with the character travelling home (walking away first if an animal is in sight).
 - A stranger cancels the run (see Dangerous animals).
@@ -371,21 +386,40 @@ Digs `count` stones in a Stone digging area (the nearest, or `area=`) and stores
 Empties a Clearing area (the nearest, or `area=`) of everything, without replanting, then deletes the area.
 
 - Give an area the Clearing role. In its gear window, set the side trees are felled from (N/E/S/W; north if not set).
-- The job makes its own fallen logs area on the falling side ("NAME - fallen logs", any wood).
-- When it stops, finished or not, it deletes the Clearing area and that fallen logs area.
-- Each round, in this order:
-  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
+- When everything is cleared it deletes the Clearing area. A run that stops early (time limit, stopped) keeps it, so the next run carries on.
+- A large area is worked in sections of 31x31 tiles, one at a time. The character walks into each section first, so everything in it is loaded, and the job is done only when every section is clear.
+- Each round, section by section, in this order, so it makes fewer trips to storage:
+  - Gathering: every option but Chop is taken from all trees and bushes. It stores what it carries when only a 2x2 space is left, then comes back.
+  - Trees of any kind and size, the ones nearest the falling side first: each is felled and its logs are taken away before the next tree. The stumps are left for later.
+  - A tree falls from the set side if its landing line is clear of anything solid (walls, fences, buildings, piles, containers, trees, stumps, boulders, logs, bushes; crops don't count). Otherwise it uses the first other side that is clear. With no clear side it waits for a later round; one still blocked at the end is named in the summary.
+  - The bot learns how far each kind of tree's logs land and checks that far next time. Until a kind is seen, it checks four logs' length.
+  - Stumps and bushes: removed one after another with the shovel and the axe, and what they drop (blocks, branches) is picked up. It stores when only a 2x2 space is left, and on coming back it first picks up what it couldn't carry.
   - Boulders: "Chip stone" until each is gone.
-  - Bushes, then trees of any kind and size, the ones nearest the falling side first: every option but Chop is taken, then each is felled from the set side.
-  - A stump left behind is removed with the shovel, and what fell nearby (blocks, branches) is picked up.
-  - Stumps standing alone.
-  - Logs in the area, in its fallen logs area, and in Log recovery areas for their wood: carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
+  - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
+  - Logs in the area, and the logs its trees dropped outside it (the bot remembers where they fell): carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
 - There is no one-seed rule: every tree is felled.
+- Anything else solid in the area that the job has no step for (an anthill, a fence, a chest...) is asked about in #scheduler-notifications, once per kind and run, with a picture: "should this object be destroyed?". Answer `!yes N` or `!no N` in #commands. Yes: every object of that kind in the area is destroyed for the rest of the run. No: that kind is left and named in the summary. The job goes on meanwhile; with questions still open at the end it waits up to 15 minutes for the answers.
 - What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
-- `drop=yes`: everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
+- `drop=yes`: no gathering: trees and bushes are chopped straight away. Everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
 - Something it can't reach or remove is tried again next round. After 5 tries it is given up and named in the summary. Up to 12 rounds.
 - Items carried when the job starts are never stored or dropped.
 - Needs a pickaxe, an axe, a shovel and a saw on the belt.
+
+### landscape
+
+Levels a Landscaping area (the nearest, or `area=`) to the height of a Height reference area, with land surveys.
+
+- Give the ground to level the Landscaping role, and a flat patch (a village centre, say) the Height reference role. With several Height reference areas, choose one in the Landscaping area's role settings (gear button). The reference must be flat: if its corners are not all at one height, the job stops and says so.
+- Tick "For soil from landscaping" on a Dumping zone: soil nothing low is left to take goes there.
+- `clear=yes` (the default) runs the clearing job on the area first; `drop=` is passed to it.
+- The area is worked in pieces of up to 31x31 tiles. For each piece: the best shovel is put on, a survey is placed over it at the target height, and Dig is pressed. The survey digs the high corners and moves that soil straight into its low corners.
+- Anything dug up but soil (earthworms, odd tubers, strange roots) is dropped where the character stands at once.
+- At 10 free squares the digging stops and the soil is carried into a survey over ground in the area that is only low, which fills from it. With no such ground left, it goes to the soil Dumping zone. Then the piece is dug on.
+- Drinking does not stop the survey's digging.
+- A piece is done when every corner is at the target height; its survey is removed. A piece whose high corners stop going down (under something, out of reach) is given up after 3 tries and named in the summary.
+- Pieces that are only low are filled at the end, from the soil carried, then from Storage areas whose Take list has soil. Out of soil: named in the summary.
+- The summary in #information: pieces level, fill surveys, soil dumped.
+- Needs a shovel on the belt (and what the clearing job needs, when it clears first).
 
 ### feed
 
@@ -460,6 +494,7 @@ A running bot pauses to drink when stamina or energy is low. It drinks milk firs
 
 Refilling happens only at areas with the **Drinking hub** role, never at a Milk source:
 - With no milk left, the bot goes to the nearest Drinking hub and fills its waterskins, jugs and buckets from barrels or cisterns of milk there.
+- It takes from the one holding the least milk first, so a barrel is emptied before the next is started. `manage` fills the empty barrels again.
 - When that hub runs out, it moves on to the next nearest.
 - Only when no hub has milk, and water is allowed, it fills them from barrels of water in the hubs.
 - Each refill also reads how much milk is left in the hub.
@@ -469,6 +504,14 @@ Refilling happens only at areas with the **Drinking hub** role, never at a Milk 
 - Low stamina: it drinks until stamina is back to its level, even if energy is not full.
 - Low energy: it drinks milk until energy is back to its level.
 
+Playing by hand, with no bot running, the character drinks the same way at the same levels ("Drink while I play" under Custom settings > Bots, on by default):
+- It drinks where it stands, also while an hourglass is going, and ends with a Sip so the work goes on.
+- It waits while an item is on the cursor, a pile ghost is up or a menu is open, and for a second after a click.
+- It drinks while walking too, when the spot clicked is more than 10 tiles away: click far off and it drinks on the way. A new click ends the drink, and it tries again after.
+- The drink's own menu is hidden and ignores clicks, so a click meant for the map can't empty the flask.
+- A drink cut short by a short hourglass is started again at once (bots too).
+- It never walks to a Drinking hub. With no milk carried, an alert says so (water is still drunk for stamina if allowed).
+
 ## Dangerous animals
 
 Jobs in a route network flagged **Dangerous animals here** (Waypoints window) watch for the animals on the Dangerous animals list and for strangers.
@@ -477,12 +520,16 @@ Jobs in a route network flagged **Dangerous animals here** (Waypoints window) wa
   - **Add by Shift+click**, then Shift+left-click an animal in the world. The x takes one off.
   - **Keep away (tiles)**: one distance for every animal, 20 by default.
 - A dead or knocked-out animal is passed over. Shift+click a dead one to see whether the bots take it for dead.
-- Travelling: an animal comes within the distance of the route. The character walks a circle round it at that distance and joins the route again past it.
-  - It takes the shorter side. A side that would come within the distance of another animal is not used. An animal turning up on it sends the character back round the other side.
-  - Both sides blocked, or the animal within the distance of where the character is going: it gives up.
-- Working: an animal comes within the distance. The character walks away from it, then gives up.
+- The character keeps the distance from every listed animal at all times. Animals in sight are tracked, with the way they are walking. One out of sight is remembered where it was last seen for about 5 minutes, or until that spot is back in view without it.
+- Travelling: each stretch of route is walked by a way that stays the distance from every animal (and a little more), and no farther than 50 tiles from a waypoint.
+  - An animal standing or walking into the rest of the way: the way is planned again.
+  - Waypoints within the distance of an animal are passed over; the way goes on to the first one past it.
+  - The character is never sent straight away from an animal: it moves sideways, toward where it is going, out of the distance.
+  - No way round yet while an animal is wandering: it waits up to 30 seconds for it to move off.
+  - An animal walking toward the character within 15 tiles: fastest speed out to 30 tiles, then the speed it had, and round again. Over 2 minutes of running in all: home, and the job is cancelled.
+  - Still no way round: the job gives up. `forage` passes over those waypoints for this run and goes on with the rest.
+- Working: an animal comes within the distance. The character steps out of its way and waits up to 30 seconds for it to move off, then goes back and carries on. If it doesn't, the job gives up.
 - Giving up: the character walks back to the route and along it away from the animal until it is out of sight (at most 2 minutes), travels home, and the job is cancelled with a message in #information.
-  - `forage` passes over the waypoint instead and goes on with the rest.
 - A stranger: anyone not on the kin list. The character switches to its fastest speed and runs away until it no longer sees them (at most 2 minutes), travels home, and the job is cancelled.
 - Fighting is not done: gathering characters are not built for it.
 
@@ -512,10 +559,8 @@ For working out how stats pass from parents to young.
 - Every time the herd bot reads the roster, each animal's stats are saved in `herdstats.txt`, so a parent culled later is still known.
 - The add job logs each young animal once in `herdbirths.txt`: its stats, its father's and its mother's, one line per young animal, with column names on the first line (opens in a spreadsheet).
 - Parents come from the "Born to" line of the young's Inspect window, father first. The "found by" column says how each was found:
-  - name: the parent has a name from the name database.
-  - only male: the name is not in the database (a default one such as Dolly); the only grown male seen in the roster lately.
-  - pregnant flag: the name is not in the database; the only female whose pregnant flag went off within 2 days before the young was first seen.
-  - unknown: none of these; the name from the Born to line is kept.
+  - name: the parent has a name from the name database. Its stats are logged.
+  - unknown: the name is not in the database (a default one such as Dolly). Only that name is kept, with no stats.
 - Young born after their parents got their names are always found by name.
 - The name database, `herdnames.txt`, is shared by Shared setup, so every computer counts on from the same number. Run the add job on one computer at a time. The stats and the birth log stay on the computer that ran the bot.
 
@@ -531,6 +576,7 @@ For working out how stats pass from parents to young.
 
 `Scheduler.bat` starts a separate program that launches the game at set times, logs in, runs a job and closes the game. `--minimized` starts it in the tray.
 It starts itself in the tray when signing in to Windows (Settings tab, "Start the Scheduler when signing in to Windows"). Only one Scheduler runs at a time.
+Runs are hidden: no game window and no sound (Settings tab, "Hidden runs", on by default). Videos and screenshots still show the game. Launch game always opens the normal window.
 
 1. Accounts: add an account with a login token. The easiest way is to log in once in the game with the login saved, then use "Use a login saved in the client".
 2. Schedules: account, character, bot or scenario, when (daily, days, every N hours, once) and a time limit.
@@ -570,7 +616,7 @@ In a window, the character takes the oldest open order it has a script for. The 
 - When stuck, the spot is blocked, the walker sidesteps and replans, then tries less clearance.
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
 - Moving animals and players are projected about 1.5 s ahead.
-- Gates are never opened or closed. An open gate is passable.
+- An open gate is passable. A closed gate is opened only on a route leg (see Gates under networks).
 - In a network flagged for dangerous animals, a route leg goes round an animal near it (see Dangerous animals).
 - Areas with the Low traffic role (pens, busy yards) are walked around unless the walk starts or ends inside one. Any way around is taken, however long; with no way around, the walk goes through.
 - Routes end, for a destination that is loaded, at the nearest waypoint (of up to 8 within 30 tiles) the pathfinder can walk from into it; otherwise any within 30 tiles by the straight distance.

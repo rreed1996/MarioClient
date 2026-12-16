@@ -27,6 +27,7 @@ public class Felling {
     private static List<String> options(BotContext ctx, Gob g) {
 	if(ctx.holding())
 	    ctx.putback();
+	ctx.closemenu();
 	ctx.rclick(g);
 	if(!ctx.waitfor(() -> {FlowerMenu m = ctx.flowermenu(); return((m != null) && (m.opts != null));}, 6000))
 	    return(null);
@@ -60,6 +61,11 @@ public class Felling {
      * that count as seeds.
      */
     public static Gathered gather(BotContext ctx, Gob g, Set<String> plants) {
+	return(gather(ctx, g, plants, () -> ctx.freeslots(ctx.maininv()) == 0));
+    }
+
+    /* The same, stopping (full set) once low says the inventory has too little room left. */
+    public static Gathered gather(BotContext ctx, Gob g, Set<String> plants, BooleanSupplier low) {
 	Gathered ret = new Gathered();
 	String chop = GameFacts.s("menu.chop");
 	Set<String> skip = new HashSet<>();
@@ -67,7 +73,7 @@ public class Felling {
 	    ctx.check();
 	    if(ctx.ui.sess.glob.oc.getgob(g.id) == null)
 		break;
-	    if(ctx.freeslots(ctx.maininv()) == 0) {
+	    if(low.getAsBoolean()) {
 		ret.full = true;
 		break;
 	    }
@@ -122,7 +128,7 @@ public class Felling {
 
     /*
      * Waits until the character has stayed idle for 1.5 s or object id is gone. The walk up and the
-     * action's hourglass can leave a short gap. Drinking is left to Needs, which steps aside on its own.
+     * action's hourglass can leave a short gap. Drinking is left to Needs, in place.
      */
     public static void idle(BotContext ctx, long id) {
 	idle(ctx, id, null);
@@ -130,6 +136,13 @@ public class Felling {
 
     /* The same, running tick (if given) every round, e.g. to drop what comes in. */
     public static void idle(BotContext ctx, long id, Runnable tick) {
+	/* Drinking doesn't stop this work: no step aside first. */
+	try(Needs.Held h = Needs.inplace()) {
+	    idle0(ctx, id, tick);
+	}
+    }
+
+    private static void idle0(BotContext ctx, long id, Runnable tick) {
 	long end = System.currentTimeMillis() + 5 * 60000, quiet = 0;
 	while((System.currentTimeMillis() < end) && (ctx.ui.sess.glob.oc.getgob(id) != null)) {
 	    /* Drinking at its stamina level during long work, not only between steps (Needs). */
@@ -148,13 +161,84 @@ public class Felling {
     }
 
     /*
-     * Where to stand to fell tree g from the side step points to: the next tile's middle, or further
-     * out for a thick trunk (king's oak), clear of its footprint by the character's half and a margin.
+     * Where to stand to fell tree g from the side step points to: touching its trunk, in line with its
+     * middle, so Chop starts without the game walking the character round to another side.
      */
     public static Coord2d fellspot(Gob g, Coord step) {
-	double[] h = Reach.half(g);
-	double d = Math.max(MCache.tilesz.x, Math.max(h[0], h[1]) + GobBox.PLAYERHALF + 2.0);
-	return(g.rc.add(step.x * d, step.y * d));
+	Coord2d d = TreeFall.unit(step);
+	return(g.rc.add(d.mul(TreeFall.extent(g, d) + GobBox.PLAYERHALF + 1.0)));
+    }
+
+    public enum Fell {FELLED, BLOCKED, FAILED}
+
+    /*
+     * Fells tree g from the first side in sides (steps from the trunk to the chopping side) whose landing
+     * strip is clear (TreeFall, what ignore accepts left out) and whose spot can be reached. Never chops
+     * from anywhere else. why gets what blocked each side. After the fall, how far the logs went is learned
+     * and where they lie is remembered (TreeFall).
+     */
+    public static Fell fellsafe(BotContext ctx, Gob g, List<Coord> sides, Predicate<Gob> ignore, List<String> why) {
+	String res = BotContext.resname(g);
+	Coord2d trunk = g.rc;
+	for(Coord step : sides) {
+	    ctx.check();
+	    Coord fall = step.inv();
+	    List<Gob> bl = TreeFall.blockers(ctx, g, fall, ignore);
+	    if(!bl.isEmpty()) {
+		why.add(String.format("%s side: %s in the way", sidename(fall), Inv.shortname(BotContext.resname(bl.get(0)))));
+		continue;
+	    }
+	    Coord2d from = fellspot(g, step);
+	    if(!ctx.walk(from, 1.5)) {
+		why.add(String.format("%s side: couldn't stand at the trunk", sidename(fall)));
+		continue;
+	    }
+	    double r = TreeFall.size(g, fall)[0] + MCache.tilesz.x;
+	    Set<Long> lying = new HashSet<>();
+	    for(Gob l : ctx.gobs(o -> Trees.islog(BotContext.resname(o)) && (o.rc.dist(trunk) <= r)))
+		lying.add(l.id);
+	    if(!chop(ctx, g, from, true))
+		return(Fell.FAILED);
+	    /* The logs land a moment after the tree goes: until their count holds for 0.6 s, 3 s at most. */
+	    List<Gob> fresh = Collections.emptyList();
+	    long end = System.currentTimeMillis() + 3000, still = System.currentTimeMillis();
+	    while(System.currentTimeMillis() < end) {
+		ctx.sleep(200);
+		List<Gob> now = ctx.gobs(o -> Trees.islog(BotContext.resname(o)) && (o.rc.dist(trunk) <= r) && !lying.contains(o.id));
+		if(now.size() != fresh.size()) {
+		    fresh = now;
+		    still = System.currentTimeMillis();
+		} else if(!fresh.isEmpty() && (System.currentTimeMillis() - still >= 600)) {
+		    break;
+		}
+	    }
+	    if(!TreeFall.learn(res, trunk, fall, fresh))
+		ctx.log("Felling: the %s's logs didn't fall %s", Inv.shortname(res), sidename(fall));
+	    TreeFall.remember(fresh);
+	    return(Fell.FELLED);
+	}
+	return(Fell.BLOCKED);
+    }
+
+    /* The compass name of a step: north, east, south, west. */
+    public static String sidename(Coord step) {
+	if(step.y < 0)
+	    return("north");
+	if(step.x > 0)
+	    return("east");
+	if(step.y > 0)
+	    return("south");
+	return("west");
+    }
+
+    /* The four sides, first the one given, then the rest clockwise. */
+    public static List<Coord> sides(Coord first) {
+	Coord[] all = {Coord.of(0, -1), Coord.of(1, 0), Coord.of(0, 1), Coord.of(-1, 0)};
+	List<Coord> ret = new ArrayList<>();
+	int i = Arrays.asList(all).indexOf(first);
+	for(int k = 0; k < 4; k++)
+	    ret.add(all[(Math.max(i, 0) + k) % 4]);
+	return(ret);
     }
 
     /*
@@ -163,6 +247,23 @@ public class Felling {
      * True once the tree is gone.
      */
     public static boolean chop(BotContext ctx, Gob g, Coord2d from) {
+	return(chop(ctx, g, from, false));
+    }
+
+    /*
+     * Is me as good as from for the fall: on the same line from the trunk within 10 degrees, and no more
+     * than 4 units nearer or farther. Saves a walk of a step or two that the pathfinder often refuses.
+     */
+    private static boolean inline(Coord2d trunk, Coord2d from, Coord2d me) {
+	Coord2d a = from.sub(trunk), b = me.sub(trunk);
+	if((a.abs() == 0) || (b.abs() == 0) || (Math.abs(a.abs() - b.abs()) > 4.0))
+	    return(false);
+	double cos = ((a.x * b.x) + (a.y * b.y)) / (a.abs() * b.abs());
+	return(cos >= Math.cos(Math.toRadians(10)));
+    }
+
+    /* strict: when the spot from can't be reached, no chop at all (the fall side would not hold). */
+    public static boolean chop(BotContext ctx, Gob g, Coord2d from, boolean strict) {
 	long id = g.id;
 	String chop = GameFacts.s("menu.chop");
 	long end = System.currentTimeMillis() + 10 * 60000;
@@ -182,9 +283,14 @@ public class Felling {
 	    /* Back on the felling side each time: drinking steps the character aside. */
 	    if(from != null) {
 		Coord2d me = ctx.mypos();
-		if((me == null) || (me.dist(from) > 2.0)) {
-		    if(!ctx.walk(from, 1.5))
+		if((me == null) || ((me.dist(from) > 2.0) && !inline(t.rc, from, me))) {
+		    if(!ctx.walk(from, 1.5)) {
+			if(strict) {
+			    ctx.note("Couldn't stand at %s to chop; not chopping from elsewhere", from);
+			    return(false);
+			}
 			ctx.note("Couldn't stand at %s to chop; chopping from where I am", from);
+		    }
 		}
 	    }
 	    if(!ctx.interact(t, chop))
@@ -440,6 +546,7 @@ public class Felling {
 	if(fp == null)
 	    throw(new IllegalStateException(Inv.shortname(res) + " has no measured footprint: map one with the footprint job first"));
 	long id = g.id;
+	Coord2d was = g.rc;
 	if(!ctx.approach(g, 1.0 * MCache.tilesz.x))
 	    return(false);
 	ctx.act(GameFacts.s("act.carry"));
@@ -449,6 +556,7 @@ public class Felling {
 	    ctx.rclickmap(ctx.mypos());
 	    return(false);
 	}
+	TreeFall.forget(was);
 	for(Areas.Area z : zs) {
 	    ctx.check();
 	    haven.Area tiles = ctx.arrive(z);

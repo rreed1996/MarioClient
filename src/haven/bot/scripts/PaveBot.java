@@ -1,0 +1,291 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/*
+ * pave [area=NAME] [stone=KIND]
+ * Paves every Paving area (or one) with the stone chosen in its role settings: every tile not already paved
+ * with it, unpaved ground first, then paving of other stone. Stone comes from Storage areas whose Take list
+ * names that stone (not Any stone); what they lack is ordered from the Scheduler at the end.
+ * Tiles the game won't pave (forest, under objects) are left alone without a word.
+ */
+public class PaveBot extends Bot {
+    /* Selections in a row that laid nothing before the run gives up. */
+    static final int STUCK = 3;
+
+    private String kind;
+    private Areas.Area area;
+    private final Set<Coord> skip = new HashSet<>();
+    private int laid = 0, fetched = 0;
+    /* Stamina (0-1) a tile costs, learned from each rectangle; laying never stops for a drink, so a rectangle is sized to it. */
+    private double cost = 0.02;
+
+    /* Stone still needed per kind, after storage ran out: ordered at the end of the run. */
+    private final Map<String, Integer> short_ = new TreeMap<>();
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	String over = StoneBot.stonename(arg(args, "stone", ""));
+	String an = rest(args, "area");
+	List<Areas.Area> zs = new ArrayList<>();
+	if(an.isEmpty()) {
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has(Paving.ROLE, null))
+		    zs.add(a);
+	    }
+	    if(zs.isEmpty())
+		throw(new IllegalStateException("No area has the Paving role: give one that role in Bots > Areas"));
+	} else {
+	    Areas.Area z = ctx.areas.byname(an);
+	    if((z == null) || !z.has(Paving.ROLE, null))
+		throw(new IllegalStateException("No Paving area named " + an));
+	    zs.add(z);
+	}
+	List<String> lines = new ArrayList<>();
+	try {
+	    for(Areas.Area z : zs) {
+		ctx.check();
+		String k = over.isEmpty() ? Paving.stoneof(z) : over;
+		if(k.isEmpty()) {
+		    lines.add(z.name + ": no stone chosen in its role settings");
+		    continue;
+		}
+		lines.add(pave(ctx, z, k));
+	    }
+	    if(StoneBot.carried(ctx, "") > 0) {
+		try {
+		    StoneBot.store(ctx, "");
+		} catch(IllegalStateException e) {
+		    ctx.note("The stone left over couldn't be stored: %s", e.getMessage());
+		}
+	    }
+	    /* What storage didn't have becomes an order (the Scheduler raises an open one instead of adding another). */
+	    for(Map.Entry<String, Integer> e : short_.entrySet()) {
+		Paving.requestorder("gfx/invobjs/" + e.getKey(), e.getValue(), "paving");
+		lines.add(String.format("Ordered %d %s", e.getValue(), e.getKey()));
+	    }
+	} finally {
+	    for(String l : lines)
+		ctx.log("%s", l);
+	    if(!lines.isEmpty())
+		Notify.infoblock(lines);
+	}
+    }
+
+    /* Paves one area with stone k. The summary line. */
+    private String pave(BotContext ctx, Areas.Area z, String k) throws Exception {
+	kind = k;
+	area = z;
+	skip.clear();
+	laid = fetched = 0;
+	ctx.log("Paving %s with %s", z.name, kind);
+	/* Only the chosen stone is carried, so the game can't lay another kind. */
+	if(StoneBot.carried(ctx, "") > StoneBot.carried(ctx, kind))
+	    StoneBot.store(ctx, "");
+	String why = null;
+	int left = -1, stuck = 0;
+	{
+	    ctx.arrive(z);
+	    for(int round = 0; round < 500; round++) {
+		ctx.check();
+		haven.Area tiles = area.tiles(ctx.lc);
+		if(tiles == null)
+		    tiles = ctx.arrive(area);
+		boolean[] todo = todo(ctx, tiles);
+		left = count(todo);
+		haven.Area r = Paving.nextrect(todo, tiles, Sections.SIZE);
+		if(r == null) {
+		    haven.Area u = unloaded(ctx, tiles);
+		    if(u == null)
+			break;
+		    Sections.enter(ctx, area, u);
+		    if(unloaded(ctx, u) != null) {
+			for(Coord c : u)
+			    skip.add(c);
+		    }
+		    continue;
+		}
+		if(StoneBot.carried(ctx, kind) == 0) {
+		    if(!fetch(ctx, left)) {
+			why = "out of " + kind;
+			short_.merge(kind, left, Integer::sum);
+			break;
+		    }
+		    continue;
+		}
+		/*
+		 * Stepping aside doesn't stop the paving and drinking while paving doesn't take (owner): with
+		 * stone in hand, drink up right before laying, then lay only what the stamina left pays for.
+		 */
+		double st = ctx.stamina();
+		if((st >= 0) && (st < Needs.drinkto / 100.0) && (st < 0.9))
+		    Needs.drink(ctx);
+		st = ctx.stamina();
+		int most = (st < 0) ? 25 : (int)Math.floor((st - GameFacts.i("num.pave.floor") / 100.0) / cost);
+		r = Paving.nextrect(todo, tiles, Sections.SIZE, Math.max(1, most));
+		int n = lay(ctx, r, todo, tiles);
+		if(n > 0) {
+		    stuck = 0;
+		} else if(n == 0) {
+		    /* Nothing laid with stone carried: the game won't pave these. */
+		    for(Coord c : r) {
+			if(todo[idx(tiles, c)])
+			    skip.add(c);
+		    }
+		} else if(++stuck >= STUCK) {
+		    why = "too tired to go on, and drinking didn't help";
+		    break;
+		}
+	    }
+	    haven.Area ft = area.tiles(ctx.lc);
+	    if(ft != null)
+		left = count(todo(ctx, ft));
+	}
+	return(String.format("Paving %s with %s: %d tiles laid, %d stone fetched, %s", z.name, kind, laid, fetched,
+			     (left == 0) ? "all done" : (((left < 0) ? "?" : Integer.toString(left)) + " tiles left" + ((why == null) ? "" : (" (" + why + ")")))));
+    }
+
+    private static int idx(haven.Area tiles, Coord c) {
+	return(((c.y - tiles.ul.y) * tiles.sz().x) + (c.x - tiles.ul.x));
+    }
+
+    private static int count(boolean[] todo) {
+	int n = 0;
+	for(boolean b : todo)
+	    if(b) n++;
+	return(n);
+    }
+
+    /* Tiles still to pave: loaded, not paved with the chosen stone, not given up on. */
+    private boolean[] todo(BotContext ctx, haven.Area tiles) {
+	if(tiles == null)
+	    return(new boolean[0]);
+	boolean[] ret = new boolean[tiles.sz().x * tiles.sz().y];
+	for(Coord c : tiles) {
+	    String t = ctx.tilename(c);
+	    ret[idx(tiles, c)] = (t != null) && !skip.contains(c) && !Paving.paved(t, kind);
+	}
+	return(ret);
+    }
+
+    /* A section of up to 31x31 holding a tile whose map isn't loaded yet (not given up on), or null. */
+    private haven.Area unloaded(BotContext ctx, haven.Area tiles) {
+	for(Coord c : tiles) {
+	    if(!skip.contains(c) && (ctx.tilename(c) == null)) {
+		Coord ul = c.sub(c.sub(tiles.ul).x % Sections.SIZE, c.sub(tiles.ul).y % Sections.SIZE);
+		Coord br = Coord.of(Math.min(ul.x + Sections.SIZE, tiles.br.x), Math.min(ul.y + Sections.SIZE, tiles.br.y));
+		return(haven.Area.corn(ul, br));
+	    }
+	}
+	return(null);
+    }
+
+    /*
+     * Lays stone over r and watches until the character stops. Stone laid, or -1 when the game said
+     * too tired (a drink is had before the next try). Stops the game once every tile to do in r is laid,
+     * so it never starts over on tiles just paved. What the laid tiles turned into is learned.
+     */
+    private int lay(BotContext ctx, haven.Area r, boolean[] todo, haven.Area tiles) {
+	int want = 0;
+	Map<Coord, String> before = new HashMap<>();
+	for(Coord c : r) {
+	    before.put(c, ctx.tilename(c));
+	    if(todo[idx(tiles, c)])
+		want++;
+	}
+	int c0 = StoneBot.carried(ctx, kind);
+	double s0 = ctx.stamina();
+	long start = System.currentTimeMillis(), quiet = 0;
+	String tired = GameFacts.s("msg.tired");
+	boolean wastired = false;
+	ctx.note("Paving %s: %dx%d tiles at %s", area.name, r.sz().x, r.sz().y, r.ul);
+	Paving.lay(ctx, r);
+	try(Timing.Span t = Timing.begin("paving"); AutoCloseable nodrink = Needs.hold()) {
+	    while(true) {
+		/* Drinks are held off: the rectangle was sized to the stamina left. */
+		ctx.check();
+		int n = c0 - StoneBot.carried(ctx, kind);
+		if(n >= want)
+		    break;
+		String m = ctx.gui.lastmsgtext;
+		if((ctx.gui.lastmsgat > start) && (m != null) && m.contains(tired)) {
+		    wastired = true;
+		    break;
+		}
+		long now = System.currentTimeMillis();
+		if(ctx.busy())
+		    quiet = 0;
+		else if(quiet == 0)
+		    quiet = now;
+		else if(now - quiet >= 3000)
+		    break;
+		ctx.sleep(200);
+	    }
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+	/* The paving cursor stays after the rectangle: a right-click drops it, or the next walk's clicks start a new rectangle. */
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    ctx.rclickmap(me);
+	ctx.sleep(600);
+	int n = Math.max(0, c0 - StoneBot.carried(ctx, kind));
+	double s1 = ctx.stamina();
+	if((n >= 3) && (s0 >= 0) && (s1 >= 0) && (s0 > s1)) {
+	    cost = Math.max(0.002, (s0 - s1) / n);
+	    ctx.log("Paving: %.1f%% stamina a tile", cost * 100);
+	}
+	laid += n;
+	learn(ctx, before);
+	if(wastired) {
+	    Needs.drink(ctx);
+	    if(n == 0)
+		return(-1);
+	}
+	return(n);
+    }
+
+    /* The tile most of the laid tiles turned into is what this stone paves to. */
+    private void learn(BotContext ctx, Map<Coord, String> before) {
+	Map<String, Integer> to = new HashMap<>();
+	for(Map.Entry<Coord, String> e : before.entrySet()) {
+	    String now = ctx.tilename(e.getKey());
+	    if((now != null) && !now.equals(e.getValue()))
+		to.merge(now, 1, Integer::sum);
+	}
+	String best = null;
+	for(Map.Entry<String, Integer> e : to.entrySet()) {
+	    if((best == null) || (e.getValue() > to.get(best)))
+		best = e.getKey();
+	}
+	if((best != null) && !best.equals(Paving.learned(kind))) {
+	    Paving.learn(kind, best);
+	    ctx.log("Paving: %s paves to %s", kind, best);
+	}
+    }
+
+    /* Stone of the kind from the Storage areas whose Take list has it, up to what is left to pave. False when none came. */
+    private boolean fetch(BotContext ctx, int left) {
+	String sn = "gfx/invobjs/" + kind;
+	for(Areas.Area a : ctx.areas.all()) {
+	    /* Only areas naming this stone under Take, never Any stone; their piles are trusted to hold it (owner). */
+	    if(!a.takesexact(sn))
+		continue;
+	    int c0 = StoneBot.carried(ctx, kind);
+	    haven.Area t = ctx.arrive(a);
+	    java.util.function.IntSupplier need = () -> left - StoneBot.carried(ctx, kind);
+	    Taking.fromcontainers(ctx, t, w -> StoneBot.isstone(BotContext.itemname(w), kind), need, false);
+	    Taking.frompiles(ctx, t, nm -> StoneBot.isstone(nm, kind), need, sn);
+	    Taking.settle(ctx, nm -> StoneBot.isstone(nm, kind));
+	    fetched += Math.max(0, StoneBot.carried(ctx, kind) - c0);
+	    if(StoneBot.carried(ctx, kind) > 0) {
+		ctx.arrive(area);
+		return(true);
+	    }
+	}
+	return(false);
+    }
+}
