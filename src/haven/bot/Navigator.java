@@ -147,26 +147,47 @@ public class Navigator {
 	return(!Double.isInfinite(ctx.pf.length(me, edgepoint(a, me), EDGEREACH)));
     }
 
+    /* Set by plan: waypoints were near, but none could be walked to. */
+    private boolean walledin = false;
+
     private boolean go0(Loc target, double tol) {
 	ctx.note("Travelling to %s over the route graph", target);
 	Set<NavGraph.Edge> bad = new HashSet<>();
+	boolean homed = false;
 	for(int attempt = 0; attempt <= MAXREPLANS; attempt++) {
 	    ctx.check();
 	    Coord2d tc = lc.resolve(target);
 	    Coord2d me = ctx.mypos();
 	    if(arrived(me, tc, tol))
 		return(true);
+	    walledin = false;
 	    List<NavGraph.Edge> route = plan(target, bad, tol);
 	    if(route == null) {
+		boolean ok;
 		if(tc == null) {
 		    ctx.log("Destination is in another area (house, cellar, mine...) and there's no recorded route to it.");
-		    return(false);
-		}
-		if(ctx.routesonly) {
+		    ok = false;
+		} else if(ctx.routesonly) {
 		    ctx.log("Route: the recorded routes don't connect to the destination; not walking straight there");
-		    return(false);
+		    ok = false;
+		} else {
+		    ok = walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED;
 		}
-		return(walker.walk(tc, tol, Collections.emptySet(), 600000) == Walker.Outcome.ARRIVED);
+		/*
+		 * Walled in: waypoints were near but none could be walked to (a wall going on past what
+		 * is loaded). Travel home, where waypoints ring the hearth fire, and plan again from there,
+		 * once (owner, 2026-12-11).
+		 */
+		if(!ok && walledin && !homed) {
+		    homed = true;
+		    ctx.log("No waypoint can be walked to from here; travelling home to plan again from there");
+		    if(Travel.home(ctx)) {
+			attempt--;
+			continue;
+		    }
+		    ctx.log("Travelling home didn't move the character");
+		}
+		return(ok);
 	    }
 	    NavGraph.Edge failed = follow(route, target, tol);
 	    /* At the end, but with no walk onto the area (a wall between): that last leg is out; plan again. */
@@ -255,6 +276,7 @@ public class Navigator {
 	    q.add(new Object[] {d, n.id});
 	}
 	if(q.isEmpty() && (checked > 0)) {
+	    walledin = true;
 	    ctx.log("No recorded waypoint can be walked to from here (fences or walls in the way)");
 	    return(null);
 	}
