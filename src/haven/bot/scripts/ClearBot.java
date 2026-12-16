@@ -428,7 +428,7 @@ public class ClearBot extends Bot {
 	    roomfor(ctx, 3);
 	    if(ctx.freeslots(ctx.maininv()) < 1)
 		return(false);
-	    String err = EquipSets.wear(ctx, Felling::ispickaxe, "pickaxe");
+	    String err = Tools.put(ctx, Felling::ispickaxe, "pickaxe");
 	    if(err != null) {
 		ctx.log("Boulder: %s", err);
 		return(false);

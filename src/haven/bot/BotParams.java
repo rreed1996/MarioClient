@@ -38,12 +38,34 @@ public class BotParams {
 	    this.id = id; this.title = title; this.desc = desc;
 	    /* Every job can be kept to one route network. */
 	    List<P> l = new ArrayList<>(Arrays.asList(params));
+	    /* Bots that put tools on: a switch, off by default, and a tool for each kind they use. */
+	    String[] kinds = TOOLKINDS.get(id);
+	    if(kinds != null) {
+		l.add(new P("tools", Kind.YESNO, "Choose tools", "no", false, null,
+			    "Off: the bot uses the tools it always has. On: the tools picked here, the best one if several are carried"));
+		for(String k : kinds) {
+		    l.add(new P("t" + k, Kind.TOOL, Character.toUpperCase(k.charAt(0)) + k.substring(1) + " to use", "", false, null,
+				"With Choose tools on: the kind used wherever the bot puts on a " + k + ". Empty: any " + k));
+		}
+	    }
 	    l.add(new P("net", Kind.TEXT, "Route network", "", false, null, "Keep to this network's routes and areas (Waypoints window). Empty: every network"));
 	    this.params = Collections.unmodifiableList(l);
 	}
     }
 
     private static final Map<String, Bot> bots = new LinkedHashMap<>();
+
+    /* The kinds of tool each bot puts on (EquipSets titles); herd picks its own per step. */
+    public static final Map<String, String[]> TOOLKINDS = new HashMap<>();
+    static {
+	TOOLKINDS.put("boards", new String[] {"saw"});
+	TOOLKINDS.put("blocks", new String[] {"axe"});
+	TOOLKINDS.put("stone", new String[] {"pickaxe"});
+	TOOLKINDS.put("clear", new String[] {"axe", "shovel", "pickaxe", "saw"});
+	TOOLKINDS.put("landscape", new String[] {"shovel", "axe", "pickaxe", "saw"});
+	TOOLKINDS.put("trees", new String[] {"axe", "shovel"});
+	TOOLKINDS.put("herd", new String[0]);
+    }
 
     private static void bot(String id, String title, String desc, P... ps) {
 	bots.put(id, new Bot(id, title, desc, ps));
@@ -65,7 +87,7 @@ public class BotParams {
 	return(new P(name, Kind.WOOD, label, def, false, null, desc));
     }
     private static P tool(String name, String label, String desc) {
-	return(new P(name, Kind.TOOL, label, "", false, null, desc + ". Empty: the hands are left as they are"));
+	return(new P(name, Kind.TOOL, label, "", false, null, "With Choose tools on: " + desc + ". Empty: the hands are left as they are"));
     }
     private static P text(String name, String label, String def, boolean req, String desc) {
 	return(new P(name, Kind.TEXT, label, def, req, null, desc));

@@ -275,7 +275,7 @@ public class Felling {
 		return(true);
 	    if(tries++ >= 8)
 		return(false);
-	    String err = EquipSets.wear(ctx, Felling::isaxe, "axe");
+	    String err = Tools.put(ctx, Felling::isaxe, "axe");
 	    if(err != null) {
 		ctx.log("Chop: %s", err);
 		return(false);
@@ -316,7 +316,7 @@ public class Felling {
 	long id = s.id;
 	for(int i = 0; i < 4; i++) {
 	    ctx.check();
-	    String err = EquipSets.wear(ctx, istool, title);
+	    String err = Tools.put(ctx, istool, title);
 	    if(err != null) {
 		ctx.log("Destroy: %s", err);
 		return(false);
@@ -477,7 +477,7 @@ public class Felling {
     public static boolean chopblocks(BotContext ctx, Gob g, boolean drop) {
 	try(Timing.Span t = Timing.begin("chopping blocks")) {
 	    long id = g.id;
-	    String err = EquipSets.wear(ctx, Felling::isaxe, "axe");
+	    String err = Tools.put(ctx, Felling::isaxe, "axe");
 	    if(err != null) {
 		ctx.log("Blocks: %s", err);
 		return(false);

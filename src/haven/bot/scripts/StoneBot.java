@@ -31,7 +31,7 @@ public class StoneBot extends Bot {
 	/* No stone given: the one set on the area (any when none is). */
 	String kind = stonename(sarg.isEmpty() ? Paving.stoneof(da, ROLE) : sarg);
 	/* Put on, never left to the game's own swap (owner). */
-	String err = EquipSets.wear(ctx, StoneBot::ispickaxe, "pickaxe");
+	String err = Tools.put(ctx, StoneBot::ispickaxe, "pickaxe");
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig: " + err));
 	/* Order runs: enough milk in the Drinking hubs first, or the order waits. */
