@@ -245,7 +245,8 @@ Tree farming in areas with the Tree farm role.
 - Water: barrels of water in the Tree water areas first. When they run dry and a Tree water area has a well, a barrel there (empty or holding water) is carried to the well, filled and put back.
 - Compost bins: an area with both the Compost and the Tree soil role is a mulch source. The pots take mulch straight from its bins.
   - The Compost role has a Worms field in the role settings (gear button in the Areas window): the earthworms left in each bin. The rest are taken out and stored like `deposit`, or dropped if nothing has room. Empty: worms are left alone.
-  - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares. Mulch can't go back into a bin.
+  - After the pots, more mulch is taken out of the bins only as far as an area (not Overflow) whose Put takes mulch has free squares, in as many trips as it takes. Mulch can't go back into a bin.
+    - To keep the bins producing, make an area over containers with the Tree soil role (not Compost) and mulch in Put. The pots take from it too.
 - `!report trees` charts the days from planting until each tree was first seen fully grown, per kind. A tree is seen grown on a `trees` run (harvest or plan).
 - It learns which item plants which tree from the pots themselves. For a new kind, fill and plant one pot by hand first.
 - Needs an axe and a shovel on the belt. The bot puts the right tool in the hand itself before each job (axe to chop, shovel for stumps) and puts the other back in the belt.

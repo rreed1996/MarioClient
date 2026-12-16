@@ -894,9 +894,9 @@ public class TreeBot extends Bot {
     }
 
     /*
-     * Tends the bins of the mulch areas: worms over the area's worm setting are taken out, stored like
-     * deposit or else dropped. Mulch left after the pots is taken out only as far as a mulch storage
-     * area has room: mulch can't go back into a bin. Once a run.
+     * Tends the bins of the mulch areas, once a run: worms over the area's setting are stored like deposit
+     * or dropped. Mulch left after the pots goes to the mulch storage, trip after trip, until the bins are
+     * empty or the storage is full: mulch can't go back into a bin.
      */
     private void tendbins(BotContext ctx, List<String> notes) throws Exception {
 	if(tended)
@@ -907,57 +907,98 @@ public class TreeBot extends Bot {
 	    return;
 	String worm = GameFacts.s("item.earthworm");
 	Set<String> soilnames = new HashSet<>(GameFacts.list("tree.soil"));
+	Predicate<WItem> ismulch = w -> soilnames.contains(BotContext.itemname(w));
 	List<Areas.Area> into = new ArrayList<>();
 	int room = mulchroom(ctx, into);
-	int worms = 0, mulch = 0;
-	for(Areas.Area z : zs) {
-	    int keep = Trees.wormkeep(z);
-	    haven.Area tiles = ctx.arrive(z);
-	    for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(BINS)))) {
-		ctx.check();
+	int worms = 0, mulch = 0, dropped = 0, trips = 0, left = 0;
+	Set<Long> done = new HashSet<>();
+	boolean more = true;
+	while(more) {
+	    more = false;
+	    int tw = 0, tm = 0;
+	    trip:
+	    for(Areas.Area z : zs) {
+		int keep = Trees.wormkeep(z);
 		if((keep < 0) && (room <= 0))
-		    break;
-		Inventory inv = open(ctx, g);
-		if(inv == null)
 		    continue;
-		if(keep >= 0) {
-		    List<GItem> ws = singles(ctx, inv, worm::equals);
-		    for(int i = keep; (i < ws.size()) && (ctx.freeslots(ctx.maininv()) > 2); i++) {
-			xfer(ctx, ws.get(i));
-			ctx.sleep(150);
-			worms++;
-		    }
-		}
-		for(GItem m : singles(ctx, inv, soilnames::contains)) {
-		    if((room <= 0) || (ctx.freeslots(ctx.maininv()) <= 2))
+		haven.Area tiles = ctx.arrive(z);
+		for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(BINS)))) {
+		    ctx.check();
+		    if(done.contains(g.id))
+			continue;
+		    if((keep < 0) && (room <= 0))
 			break;
-		    xfer(ctx, m);
-		    ctx.sleep(150);
-		    room--;
-		    mulch++;
+		    if(ctx.freeslots(ctx.maininv()) <= 2) {
+			more = true;
+			break trip;
+		    }
+		    Inventory inv = open(ctx, g);
+		    if(inv == null)
+			continue;
+		    boolean cut = false;
+		    if(keep >= 0) {
+			List<GItem> ws = singles(ctx, inv, worm::equals);
+			for(int i = keep; i < ws.size(); i++) {
+			    if(ctx.freeslots(ctx.maininv()) <= 2) {
+				cut = true;
+				break;
+			    }
+			    xfer(ctx, ws.get(i));
+			    ctx.sleep(150);
+			    tw++;
+			}
+		    }
+		    for(GItem m : singles(ctx, inv, soilnames::contains)) {
+			if(room <= 0)
+			    break;
+			if(ctx.freeslots(ctx.maininv()) <= 2) {
+			    cut = true;
+			    break;
+			}
+			xfer(ctx, m);
+			ctx.sleep(150);
+			room--;
+			tm++;
+		    }
+		    ctx.closewindow(inv);
+		    ctx.sleep(250);
+		    if(cut) {
+			more = true;
+			break trip;
+		    }
+		    done.add(g.id);
 		}
-		ctx.closewindow(inv);
-		ctx.sleep(250);
 	    }
+	    if(tm > 0) {
+		trips++;
+		for(Iterator<Areas.Area> it = into.iterator(); it.hasNext() && (Inv.units(ctx, ismulch) > 0);) {
+		    Areas.Area a = it.next();
+		    haven.Area tiles = ctx.arrive(a);
+		    Storing.storein(ctx, a, tiles, ismulch, Areas.KCONTAINERS, true, null);
+		    /* Something left over: this area is full. */
+		    if(Inv.units(ctx, ismulch) > 0)
+			it.remove();
+		}
+		left = Inv.units(ctx, ismulch);
+	    }
+	    if(tw > 0) {
+		for(BotManager.Step st : ctx.mgr().parsejob("deposit only=" + worm))
+		    ctx.mgr().runstep(st);
+		dropped += Felling.dropall(ctx, worm);
+	    }
+	    mulch += tm;
+	    worms += tw;
+	    /* A bag that got nothing more, or that can't be emptied, ends it. */
+	    if((tm + tw == 0) || (left > 0))
+		more = false;
 	}
 	if(mulch > 0) {
-	    for(Areas.Area a : into) {
-		if(Inv.units(ctx, w -> soilnames.contains(BotContext.itemname(w))) == 0)
-		    break;
-		haven.Area tiles = ctx.arrive(a);
-		Storing.storein(ctx, a, tiles, w -> soilnames.contains(BotContext.itemname(w)), Areas.KCONTAINERS, true, null);
-	    }
-	    notes.add(mulch + " mulch taken from the compost bins to storage");
-	    int left = Inv.units(ctx, w -> soilnames.contains(BotContext.itemname(w)));
+	    notes.add(mulch + " mulch taken from the compost bins to storage" + ((trips > 1) ? (" in " + trips + " trips") : ""));
 	    if(left > 0)
 		notes.add(left + " mulch still carried: the mulch storage took less than its free squares");
 	}
-	if(worms > 0) {
-	    for(BotManager.Step st : ctx.mgr().parsejob("deposit only=" + worm))
-		ctx.mgr().runstep(st);
-	    int left = Felling.dropall(ctx, worm);
-	    notes.add(worms + " worms taken from the compost bins" + ((left > 0) ? (", " + left + " dropped: nothing had room") : ""));
-	}
+	if(worms > 0)
+	    notes.add(worms + " worms taken from the compost bins" + ((dropped > 0) ? (", " + dropped + " dropped: nothing had room") : ""));
     }
 
     /* A Tree water area holding a well, and in it a barrel that is empty or holds water, or null. */
