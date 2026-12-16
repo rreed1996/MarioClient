@@ -5,7 +5,7 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * herd kind=sheep|goat|cattle|pig|horse do=all|add|milk|shear|cull pen=AREA
+ * herd kind=sheep|goat|cattle|pig|horse do=all|add|milk|shear|cull pen=AREA tslaughter= tbutcher= tshear=
  * Looks after a herd in its pen: adds new animals to the roster, milks, shears,
  * culls by the herd ranking and butchers. do=all runs every job in that order,
  * leaving out milking or shearing when the herd settings say so.
@@ -34,6 +34,8 @@ public class HerdBot extends Bot {
 	if(pen == null)
 	    throw(new IllegalStateException("No area named " + pn));
 	Animals.Herd h = new Animals.Herd(ctx, kind, pen);
+	for(String k : Arrays.asList("tslaughter", "tbutcher", "tshear"))
+	    h.toolset.put(k, arg(args, k, ""));
 	ctx.log("Herd: %s in %s, %s", kind, pen.name, job.equals("all") ? "every job" : job);
 	boolean all = job.equals("all");
 	/* The roster first: it takes a while to come, and stays open and up to date for the jobs. */

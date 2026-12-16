@@ -28,7 +28,7 @@ public class Sync {
 	       || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS)
 	       || file.startsWith("hist-") || file.equals(Herds.FILE) || file.equals(Lineage.NAMES) || file.equals(Footprints.FILE) || file.equals(Trees.FILE)
 	       || file.equals(RecipeGroups.FILE) || file.equals(BuildGroups.FILE) || file.equals(Market.FILE)
-	       || file.equals(Danger.FILE));
+	       || file.equals(Danger.FILE) || file.equals(ToolLib.FILE));
     }
 
     /* Options never synced: logins and machine-specific things. */
@@ -81,7 +81,8 @@ public class Sync {
 	}
 	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
 	   || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(Ledger.CHARS) || file.startsWith("hist-")
-	   || file.equals(Lineage.NAMES) || file.equals(Trees.FILE) || file.equals(RecipeGroups.FILE) || file.equals(BuildGroups.FILE) || file.equals(Market.FILE)) {
+	   || file.equals(Lineage.NAMES) || file.equals(Trees.FILE) || file.equals(RecipeGroups.FILE) || file.equals(BuildGroups.FILE) || file.equals(Market.FILE)
+	   || file.equals(ToolLib.FILE)) {
 	    int i = ln.indexOf('\t');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}

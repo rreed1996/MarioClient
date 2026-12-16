@@ -483,6 +483,7 @@ public class BotManager {
 	    Ledger.tick(this, dt);
 	    LookWatch.tick(this, dt);
 	    TreeWatch.tick(this, dt);
+	    ToolLib.tick(this, dt);
 	    GroupWatch.tick(this, dt);
 	    Needs.handtick(this, dt);
 	    areatick(dt);
