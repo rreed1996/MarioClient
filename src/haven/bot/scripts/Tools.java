@@ -349,13 +349,19 @@ public class Tools {
      * tools on and a tool picked for the kind, that one, as wear does. Else isit's, as EquipSets.wear.
      * Null when it is on, else why not.
      */
-    public static String put(BotContext ctx, Predicate<String> isit, String kind) throws Exception {
+    public static String put(BotContext ctx, Predicate<String> isit, String kind) {
 	String pick = ctx.toolpicks.get(kind);
 	if((pick == null) || pick.trim().isEmpty())
 	    return(EquipSets.wear(ctx, isit, kind));
 	Run run = runs.computeIfAbsent(ctx, Run::new);
-	if(wear(ctx, run, pick, kind, null))
-	    return(null);
+	try {
+	    if(wear(ctx, run, pick, kind, null))
+		return(null);
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
 	return("couldn't put on the " + pick.trim() + " (the bot log says why)");
     }
 
