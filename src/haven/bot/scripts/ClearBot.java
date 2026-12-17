@@ -380,8 +380,7 @@ public class ClearBot extends Bot {
 	    }
 	    ctx.sleep(400);
 	    boolean empty = ctx.items(inv).isEmpty();
-	    ctx.closewindow(inv);
-	    ctx.sleep(250);
+	    ctx.closewait(inv);
 	    gained(ctx, before, cached);
 	    putaway(ctx);
 	    if(empty)

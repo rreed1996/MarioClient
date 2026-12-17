@@ -322,8 +322,7 @@ public class FeedBot extends Bot {
 		final Window fw = w;
 		ctx.waitfor(() -> fodder(ctx, fw) >= 0, 2000);
 		double f = fodder(ctx, w);
-		ctx.closewindow(w);
-		ctx.sleep(300);
+		ctx.closewait(w);
 		ctx.note("Chicken coop at %s in %s: fodder %s", g.rc, a.name, (f < 0) ? "unreadable" : String.format("%.0f%%", f * 100));
 		if(f < 0) {
 		    ctx.log("Feed: couldn't read the Fodder bar of the coop at %s; skipping it", g.rc);
@@ -366,8 +365,7 @@ public class FeedBot extends Bot {
 		}
 		ctx.waitfor(() -> fill(ctx, w) >= 0, 2000);
 		double f = fill(ctx, w);
-		ctx.closewindow(w);
-		ctx.sleep(300);
+		ctx.closewait(w);
 		if(mk == BotContext.marker(g))
 		    Swill.learnlevel(g, mk, f);
 		ctx.note("Compost bin at %s: %.0f%% full", g.rc, f * 100);
@@ -448,8 +446,7 @@ public class FeedBot extends Bot {
 		}
 		ctx.waitfor(() -> bar(ctx, w, GameFacts.s("bar.drink")) >= 0, 2000);
 		double d = bar(ctx, w, GameFacts.s("bar.drink"));
-		ctx.closewindow(w);
-		ctx.sleep(300);
+		ctx.closewait(w);
 		ctx.note("Chicken coop at %s in %s: water %s", g.rc, a.name, (d < 0) ? "unreadable" : String.format("%.0f%%", d * 100));
 		if((d >= 0) && (d < 0.99)) {
 		    Target c = new Target(a.id, g.id, g.rc, 1);

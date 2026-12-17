@@ -409,8 +409,7 @@ public class Swill {
 		lq[1] = ctx.quality(w);
 	    ctx.note("Cistern at %s: %s", c.rc, String.join(" / ", tx));
 	    ret.add(new Cistern(c, lq[0], lq[1]));
-	    ctx.closewindow(w);
-	    ctx.sleep(300);
+	    ctx.closewait(w);
 	}
 	return(ret);
     }
@@ -509,8 +508,7 @@ public class Swill {
 	/* What it holds and how it looks, for the learned looks (unless its look changed meanwhile). */
 	if(mk == BotContext.marker(trough))
 	    learnlevel(trough, mk, (lq[0] >= TROUGHFULL_L - 0.05) ? 1 : (lq[0] / TROUGHFULL_L));
-	ctx.closewindow(w);
-	ctx.sleep(300);
+	ctx.closewait(w);
 	return(lq);
     }
 
@@ -556,14 +554,12 @@ public class Swill {
 	if(!ctx.waitfor(() -> ctx.gui.prog == null, 60000))
 	    ctx.log("Emptying the %s at %s still going after 60 s", cap, g.rc);
 	ctx.sleep(300);
-	ctx.closewindow(w);
-	ctx.sleep(300);
+	ctx.closewait(w);
 	Window again = openwnd(ctx, g, cap);
 	if(again == null)
 	    return(true);
 	double l = readcistern(ctx.texts(again))[0];
-	ctx.closewindow(again);
-	ctx.sleep(300);
+	ctx.closewait(again);
 	return(l < 0.5);
     }
 
@@ -763,8 +759,7 @@ public class Swill {
 	if(w == null)
 	    return(-1);
 	double l = readcistern(ctx.texts(w))[0];
-	ctx.closewindow(w);
-	ctx.sleep(300);
+	ctx.closewait(w);
 	return(l);
     }
 

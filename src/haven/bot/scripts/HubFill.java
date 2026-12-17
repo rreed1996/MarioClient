@@ -123,8 +123,7 @@ public class HubFill {
 	for(String s : tx)
 	    milk |= Needs.ismilk(s);
 	double l = Swill.readcistern(tx)[0];
-	ctx.closewindow(w);
-	ctx.sleep(300);
+	ctx.closewait(w);
 	return(milk ? l : 0);
     }
 
@@ -148,8 +147,7 @@ public class HubFill {
 	if(w == null)
 	    return(-1);
 	double l = Swill.readcistern(ctx.texts(w))[0];
-	ctx.closewindow(w);
-	ctx.sleep(300);
+	ctx.closewait(w);
 	return(l);
     }
 

@@ -93,8 +93,7 @@ public class Stockpiles {
 	    ctx.putback();
 	ISBox old = ctx.pilewnd();
 	if(old != null) {
-	    ctx.closewindow(old);
-	    ctx.sleep(300);
+	    ctx.closewait(old);
 	}
 	ctx.rclick(g);
 	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b != old) && (b.capacity > 0));}, 6000)) {
@@ -118,8 +117,7 @@ public class Stockpiles {
 		return(false);
 	    }, 3000);
 	if(ctx.pilewnd() == b)
-	    ctx.closewindow(b);
-	ctx.sleep(300);
+	    ctx.closewait(b);
 	if(got[0] == null)
 	    return(null);
 	ctx.waitfor(() -> BotContext.itemname(got[0]) != null, 1500);
@@ -135,8 +133,7 @@ public class Stockpiles {
 	 * wait for a new window. */
 	ISBox old = ctx.pilewnd();
 	if(old != null) {
-	    ctx.closewindow(old);
-	    ctx.sleep(300);
+	    ctx.closewait(old);
 	}
 	ctx.rclick(g);
 	if(!ctx.waitfor(() -> {ISBox b = ctx.pilewnd(); return((b != null) && (b != old) && (b.capacity > 0));}, 6000)) {
@@ -165,8 +162,7 @@ public class Stockpiles {
 	if(!ok)
 	    ctx.log("Stockpiles: the pile at %s (%d/%d) didn't take the item back", g.rc, c, b.capacity);
 	if(ctx.pilewnd() == b)
-	    ctx.closewindow(b);
-	ctx.sleep(300);
+	    ctx.closewait(b);
 	return(ok);
     }
 
@@ -390,8 +386,7 @@ public class Stockpiles {
 	boolean filled = (box.capacity > 0) && (box.count >= box.capacity);
 	ISBox w = ctx.pilewnd();
 	if(w != null)
-	    ctx.closewindow(w);
-	ctx.sleep(300);
+	    ctx.closewait(w);
 	if(filled) {
 	    /* We just saw it fill up: don't walk back to check it, and
 	     * remember how a full pile of this kind looks. */
@@ -502,8 +497,7 @@ public class Stockpiles {
 	int n = b.count, cap = b.capacity;
 	String item = resname(b);
 	long mk = BotContext.marker(g);
-	ctx.closewindow(b);
-	ctx.sleep(300);
+	ctx.closewait(b);
 	if(n >= cap) {
 	    FullLooks.learnfull(res, mk);
 	    FullLooks.sawfull(g);

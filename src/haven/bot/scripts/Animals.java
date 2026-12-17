@@ -830,8 +830,7 @@ public class Animals {
 		    }
 		    List<String> tx = ctx.texts(w);
 		    double lt = Swill.readcistern(tx)[0];
-		    ctx.closewindow(w);
-		    ctx.sleep(300);
+		    ctx.closewait(w);
 		    boolean other = false;
 		    for(String k : GameFacts.list("milk.kinds")) {
 			for(String s : tx) {

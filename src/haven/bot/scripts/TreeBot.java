@@ -275,8 +275,7 @@ public class TreeBot extends Bot {
 		for(GItem it : singles(ctx, inv, want))
 		    s.qs.add(Quality.of(it));
 		ret.add(s);
-		ctx.closewindow(inv);
-		ctx.sleep(250);
+		ctx.closewait(inv);
 	    }
 	}
 	return(ret);
@@ -378,8 +377,7 @@ public class TreeBot extends Bot {
 		    if(!ctx.waitfor(() -> fp.parent != ctx.maininv(), 3000))
 			break;
 		}
-		ctx.closewindow(inv);
-		ctx.sleep(250);
+		ctx.closewait(inv);
 	    }
 	}
 	if(carriedpot(ctx, s -> s == Pots.State.EMPTY) != null)
@@ -451,8 +449,7 @@ public class TreeBot extends Bot {
 		ctx.sleep(300);
 		t.free = ctx.fitcount(inv, POTSZ);
 		ret.add(t);
-		ctx.closewindow(inv);
-		ctx.sleep(250);
+		ctx.closewait(inv);
 		if(t.free > 0)
 		    t.q = ctx.objquality(g);
 	    }
@@ -834,8 +831,7 @@ public class TreeBot extends Bot {
 	if(w == null)
 	    return(0);
 	double l = Swill.readcistern(ctx.texts(w))[0];
-	ctx.closewindow(w);
-	ctx.sleep(250);
+	ctx.closewait(w);
 	return(Math.max(0, l));
     }
 
@@ -882,8 +878,7 @@ public class TreeBot extends Bot {
 		if(inv == null)
 		    continue;
 		n += ctx.fitcount(inv, Coord.of(1, 1));
-		ctx.closewindow(inv);
-		ctx.sleep(250);
+		ctx.closewait(inv);
 	    }
 	    if(n > 0) {
 		into.add(a);
@@ -960,8 +955,7 @@ public class TreeBot extends Bot {
 			room--;
 			tm++;
 		    }
-		    ctx.closewindow(inv);
-		    ctx.sleep(250);
+		    ctx.closewait(inv);
 		    if(cut) {
 			more = true;
 			break trip;
@@ -1177,8 +1171,7 @@ public class TreeBot extends Bot {
 		ctx.waitfor(() -> Inv.units(ctx, w -> Pots.ispot(w) && (Pots.state(w) == Pots.State.EMPTY)) > had, 3000);
 	    }
 	    ps.qs.remove(0);
-	    ctx.closewindow(inv);
-	    ctx.sleep(250);
+	    ctx.closewait(inv);
 	    pot = bestpot(ctx);
 	}
 	if(pot == null)
@@ -1214,8 +1207,7 @@ public class TreeBot extends Bot {
 		    return("the pot didn't take the soil");
 		}
 	    }
-	    ctx.closewindow(inv);
-	    ctx.sleep(250);
+	    ctx.closewait(inv);
 	}
 	/* Water: the pot on the cursor, used on a barrel. */
 	/* Taking the pot to the cursor and back makes a new inventory item of it each time. */
@@ -1274,8 +1266,7 @@ public class TreeBot extends Bot {
 	    }
 	    ss.qs.remove(0);
 	    boolean ok = useon(ctx, inv, have.get(0), pot, () -> Pots.state(pot) == Pots.State.PLANTED);
-	    ctx.closewindow(inv);
-	    ctx.sleep(250);
+	    ctx.closewait(inv);
 	    if(!ok)
 		return("the pot didn't take the seed");
 	}
@@ -1291,14 +1282,12 @@ public class TreeBot extends Bot {
 		ctx.transfer(pot);
 		if(ctx.waitfor(() -> pot.parent != ctx.maininv(), 3000)) {
 		    t.free--;
-		    ctx.closewindow(inv);
-		    ctx.sleep(250);
+		    ctx.closewait(inv);
 		    return(null);
 		}
 	    }
 	    t.free = 0;
-	    ctx.closewindow(inv);
-	    ctx.sleep(250);
+	    ctx.closewait(inv);
 	}
 	return("no herbalist table had room for the planted pot (it is still carried)");
     }

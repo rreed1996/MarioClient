@@ -239,8 +239,7 @@ public class Tools {
 			barea = a;
 			bcont = c.id;
 		    }
-		    ctx.closewindow(inv);
-		    ctx.sleep(300);
+		    ctx.closewait(inv);
 		}
 	    }
 	    if(!any)
@@ -269,8 +268,7 @@ public class Tools {
 	    ctx.note("Taking the %s (q%s) from Tool storage", text, History.num(q));
 	    ctx.transfer(w);
 	    boolean got = ctx.waitfor(() -> carried(ctx, x -> x.equals(r)), 3000);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	    if(!got)
 		return("couldn't take the " + text + " out of its container");
 	    run.borrowed.add(new Borrowed(r, text, q, barea, bcont));
@@ -331,8 +329,7 @@ public class Tools {
 		if(!ok)
 		    ctx.putback();
 	    }
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	    if(ok) {
 		ctx.note("Put the %s back in %s", b.title, b.area.name);
 		return;

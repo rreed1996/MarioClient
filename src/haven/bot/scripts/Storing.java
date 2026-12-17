@@ -106,8 +106,7 @@ public class Storing {
 		FullLooks.learnfull(rn, mk);
 		FullLooks.sawfull(c);
 		ctx.log("The container at %s has no free squares; trying the next one", c.rc);
-		ctx.closewindow(inv);
-		ctx.sleep(200);
+		ctx.closewait(inv);
 		continue;
 	    }
 	    /*
@@ -126,8 +125,7 @@ public class Storing {
 		if(!wasempty)
 		    FullLooks.learnpart(rn, mk);
 		ctx.log("The container at %s has %d free square(s), but none of our items fits there; trying the next one", c.rc, ctx.freeslots(inv));
-		ctx.closewindow(inv);
-		ctx.sleep(200);
+		ctx.closewait(inv);
 		continue;
 	    }
 	    /* One item first: if it doesn't leave the inventory quickly, the
@@ -140,8 +138,7 @@ public class Storing {
 		 * isn't recorded as full; just skip it this run. */
 		full.add(c.id);
 		ctx.log("The container at %s took nothing; trying the next one", c.rc);
-		ctx.closewindow(inv);
-		ctx.sleep(200);
+		ctx.closewait(inv);
 		continue;
 	    }
 	    if(!wasempty)
@@ -228,8 +225,7 @@ public class Storing {
 		else if(left > 0)
 		    ctx.note("The container at %s is full now; trying the next one", c.rc);
 	    }
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	    /* Filled to the last square: remember how it looks now (its look
 	     * changes as it fills), so the next run skips it without opening. */
 	    if(nofree) {

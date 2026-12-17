@@ -51,8 +51,7 @@ public class Taking {
 		}
 	    }
 	    ctx.sleep(400);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	}
     }
 
@@ -150,8 +149,7 @@ public class Taking {
 		 * Whole pile wanted: Shift+right-click it with the window closed. The game
 		 * takes as many as fit.
 		 */
-		ctx.closewindow(box);
-		ctx.sleep(200);
+		ctx.closewait(box);
 		int c0 = carried(ctx, wantname);
 		ctx.clickgob(p, 3, UI.MOD_SHIFT);
 		if(ctx.waitfor(() -> carried(ctx, wantname) > c0, 4000)) {
@@ -179,8 +177,7 @@ public class Taking {
 		settle(ctx, wantname);
 		got += carried(ctx, wantname) - c0;
 	    }
-	    ctx.closewindow(box);
-	    ctx.sleep(300);
+	    ctx.closewait(box);
 	    /* None came through the window: the bag has no space this item fits in. */
 	    if(got == 0) {
 		ctx.log("Taking: the pile at %s gave nothing; no room left for it", p.rc);

@@ -119,8 +119,7 @@ public class PileRoom {
 	PileRoom.Pile r = new PileRoom.Pile(p.id, p.rc, Math.max(0, box.count), box.capacity);
 	caps.put(GobView.resname(p), box.capacity);
 	ctx.note("%s: pile at %s holds %d/%d", what, p.rc, box.count, box.capacity);
-	ctx.closewindow(box);
-	ctx.sleep(300);
+	ctx.closewait(box);
 	return(r);
     }
 
@@ -265,8 +264,7 @@ public class PileRoom {
 		item = box.itemres().get().name;
 	    } catch(Loading l) {
 	    }
-	    ctx.closewindow(box);
-	    ctx.sleep(300);
+	    ctx.closewait(box);
 	    if(bc > 0)
 		cap = bc;
 	    if(n >= bc) {
@@ -344,8 +342,7 @@ public class PileRoom {
 	    } catch(Loading l) {
 		ctx.log("InvMan: couldn't see what the pile at %s holds; not counted", p.rc);
 	    }
-	    ctx.closewindow(box);
-	    ctx.sleep(300);
+	    ctx.closewait(box);
 	}
 	if(missed > 0)
 	    ctx.log("InvMan: %d pile(s) not reached; not counted", missed);

@@ -1677,6 +1677,21 @@ public class BotContext {
 	backout();
     }
 
+    /* As closewindow, but goes on once the game has taken the window away (at most CLOSEWAIT ms). */
+    public static final long CLOSEWAIT = 3000;
+    public boolean closewait(Widget w) {
+	Window wnd = (w instanceof Window) ? (Window)w : w.getparent(Window.class);
+	boolean gone = true;
+	if(wnd != null) {
+	    synchronized(ui) {wnd.wdgmsg("close");}
+	    gone = waitfor(() -> wnd.parent == null, CLOSEWAIT);
+	    if(!gone)
+		note("The %s window was still open after %d ms; going on", wnd.cap, CLOSEWAIT);
+	}
+	backout();
+	return(gone);
+    }
+
     /* As closewindow, but returns once the game has taken the window away (false if still there after timeout). */
     public boolean closewait(Widget w, long timeout) {
 	Window wnd = (w instanceof Window) ? (Window)w : w.getparent(Window.class);
