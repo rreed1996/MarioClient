@@ -6,6 +6,11 @@
 //   client\                the source from GitHub, built there
 // Later runs rebuild only when the branch has a new commit.
 //
+// The branch is "bot" (stable) unless branch.txt beside the exe names
+// another; the client's "Install beta" makes such a copy in beta\ (with
+// branch.txt saying beta). A copy like that uses the Java and Ant of the
+// installer one folder up when there is one, instead of its own.
+//
 // Options: --update, --no-launch.
 // Built with the .NET Framework 4 compiler (build.bat), so C# 5 only.
 
@@ -18,7 +23,7 @@ using System.Text;
 
 class MarioClientInstaller {
     const string Repo = "rreed1996/MarioClient";
-    const string Branch = "bot";
+    static string Branch = "bot";
     const string JdkUrl = "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse";
     /* Any Ant 1.10 builds the client. Apache's main download site only keeps
      * the newest release, so its archive (which keeps them all) is the fallback. */
@@ -29,7 +34,7 @@ class MarioClientInstaller {
     };
     const string UserAgent = "MarioClient-Installer";
 
-    static string Root, Runtime, ClientDir;
+    static string Root, Runtime, ClientDir, ParentRuntime;
 
     static int Main(string[] args) {
 	bool force = false, launch = true;
@@ -40,11 +45,14 @@ class MarioClientInstaller {
 	Root = Path.GetDirectoryName(Path.GetFullPath(System.Reflection.Assembly.GetExecutingAssembly().Location));
 	Runtime = Path.Combine(Root, "runtime");
 	ClientDir = Path.Combine(Root, "client");
-	Console.Title = "MarioClient";
+	string up = Path.GetDirectoryName(Root);
+	ParentRuntime = (up != null) ? Path.Combine(up, "runtime") : null;
+	Branch = ReadBranch();
+	Console.Title = (Branch == "bot") ? "MarioClient" : ("MarioClient " + Branch);
 	try {
 	    /* GitHub and the downloads need TLS 1.2. */
 	    UseModernTls();
-	    Console.WriteLine("MarioClient in " + Root);
+	    Console.WriteLine("MarioClient in " + Root + ((Branch == "bot") ? "" : (" (branch " + Branch + ")")));
 	    Directory.CreateDirectory(Runtime);
 	    string java = EnsureJdk();
 	    string ant = EnsureAnt();
@@ -63,9 +71,29 @@ class MarioClientInstaller {
 
     /* Java and Ant */
 
-    /** The JDK's home folder (containing bin\java.exe), or null. */
+    /** branch.txt beside the exe, or "bot". */
+    static string ReadBranch() {
+	string f = Path.Combine(Root, "branch.txt");
+	if(!File.Exists(f))
+	    return "bot";
+	string b = File.ReadAllText(f).Trim();
+	foreach(char c in b) {
+	    if(!(char.IsLetterOrDigit(c) || (c == '-') || (c == '_') || (c == '.') || (c == '/')))
+		return "bot";
+	}
+	return (b.Length > 0) ? b : "bot";
+    }
+
+    /** The JDK's home folder (containing bin\java.exe), or null: ours, else the parent installer's. */
     static string FindJdk() {
-	string dir = Path.Combine(Runtime, "jdk");
+	string home = FindJdk(Runtime);
+	if((home == null) && (ParentRuntime != null))
+	    home = FindJdk(ParentRuntime);
+	return home;
+    }
+
+    static string FindJdk(string runtime) {
+	string dir = Path.Combine(runtime, "jdk");
 	if(!Directory.Exists(dir))
 	    return null;
 	foreach(string d in Directory.GetDirectories(dir)) {
@@ -94,9 +122,18 @@ class MarioClientInstaller {
 	return home;
     }
 
-    /** runtime\apache-ant-*\bin\ant.bat, whichever version is there, or null. */
+    /** runtime\apache-ant-*\bin\ant.bat, whichever version is there, or null: ours, else the parent installer's. */
     static string FindAnt() {
-	foreach(string d in Directory.GetDirectories(Runtime, "apache-ant-*")) {
+	string bat = FindAnt(Runtime);
+	if((bat == null) && (ParentRuntime != null))
+	    bat = FindAnt(ParentRuntime);
+	return bat;
+    }
+
+    static string FindAnt(string runtime) {
+	if(!Directory.Exists(runtime))
+	    return null;
+	foreach(string d in Directory.GetDirectories(runtime, "apache-ant-*")) {
 	    string bat = Path.Combine(d, "bin", "ant.bat");
 	    if(File.Exists(bat))
 		return bat;
