@@ -238,7 +238,7 @@ public class QualityFarmBot extends Bot {
     }
 
     /* Stores carried replantable items; hq, if given, gets {lowest, highest, count}. */
-    private static void storerepl(BotContext ctx, Areas.Area seeds, Set<String> repl, double[] hq) {
+    static void storerepl(BotContext ctx, Areas.Area seeds, Set<String> repl, double[] hq) {
 	if(repl.isEmpty() || (Inv.units(ctx, repl) == 0))
 	    return;
 	if(hq != null) {
@@ -366,7 +366,7 @@ public class QualityFarmBot extends Bot {
 	throw(new IllegalArgumentException("Several Quality seeds areas could hold " + crop.title + "'s seeds; pick one under Quality seeds (seeds=NAME), or list the seeds under one area's Put or Take"));
     }
 
-    private static Areas.Area area(BotContext ctx, String name, String what) {
+    static Areas.Area area(BotContext ctx, String name, String what) {
 	if(name.isEmpty())
 	    throw(new IllegalArgumentException("Which area for the " + what + "? Give " + what + "=NAME"));
 	Areas.Area a = ctx.areas.byname(name);
@@ -376,7 +376,7 @@ public class QualityFarmBot extends Bot {
     }
 
     /* The seed containers of the area, nearest first. */
-    private static List<Gob> containers(BotContext ctx, Area tiles) {
+    static List<Gob> containers(BotContext ctx, Area tiles) {
 	List<Gob> ret = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)));
 	Coord2d me = ctx.mypos();
 	if(me != null)
@@ -502,7 +502,7 @@ public class QualityFarmBot extends Bot {
     }
 
     /* Waits until every item of these kinds in inv shows its quality (at most 5 s). */
-    private static void waitq(BotContext ctx, Inventory inv, Set<String> names) {
+    static void waitq(BotContext ctx, Inventory inv, Set<String> names) {
 	ctx.waitfor(() -> {
 		for(WItem w : ctx.items(inv)) {
 		    if(names.contains(BotContext.itemname(w)) && !known(w))
@@ -512,7 +512,7 @@ public class QualityFarmBot extends Bot {
 	    }, 5000);
     }
 
-    private static Inventory open(BotContext ctx, Gob c) {
+    static Inventory open(BotContext ctx, Gob c) {
 	if(!ctx.approach(c, 1.5 * MCache.tilesz.x))
 	    return(null);
 	Inventory inv = ctx.opencontainer(c, 5000);
@@ -762,7 +762,7 @@ public class QualityFarmBot extends Bot {
      * Takes the best single produce item out of its container. From inside a
      * stack: "take" on the item, then drop it on a free square.
      */
-    private static void takesingle(BotContext ctx, List<Gob> conts, Single best, String item) {
+    static void takesingle(BotContext ctx, List<Gob> conts, Single best, String item) {
 	if(ctx.freeslots(ctx.maininv()) < 1)
 	    throw(new IllegalStateException("No room in the inventory for the item to plant"));
 	Set<String> si = Collections.singleton(item);

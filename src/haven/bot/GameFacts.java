@@ -112,6 +112,8 @@ public class GameFacts {
 	f("msg.quality", Kind.INFO, "Quality: ", null, null, "How the game's message after Inspect on a placed object begins (Quality: 405)");
 	f("item.axe", Kind.OBJECT, "axe", null, null, "Part of an axe's name (not a pickaxe), put on to chop, chop blocks and destroy caches");
 	f("item.shovel", Kind.OBJECT, "shovel", null, null, "Part of a shovel's name, put on to remove stumps");
+	f("item.scythe", Kind.OBJECT, "scythe", null, null, "Part of a scythe's name: kept in the main inventory for trellis quality harvests (on the belt it is put on by itself, and then harvests 3 rows)");
+	obj("obj.trellis", "gfx/terobjs/plants/trellis", "A trellis: the plant (grapes, hops, peppercorn) stands at the same spot; harvested from the tile beside a long side");
 	f("item.yester", Kind.OBJECT, "-yester", null, null, "Part of the name of a tree's winter fruit (sorbapple-yester, cherry-yester): a seed, never dropped");
 	f("item.seed", Kind.OBJECT, "seed-", null, null, "How the name of many tree and bush seeds begins (seed-planetree, seed-juniper): never dropped");
 	f("item.block", Kind.OBJECT, "wblock-", null, null, "Wood blocks: gfx/terobjs/items/wblock-WOOD on the ground, gfx/invobjs/wblock-WOOD carried");

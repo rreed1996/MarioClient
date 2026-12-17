@@ -139,6 +139,10 @@ public class BotParams {
 		  "carrot", "turnip", "leek"),
 	    choice("extras", "The rest of the harvest", "store", "Straw, fibres, leaves, crying onions, slices: store them in their areas, or leave them on the ground to decay", "store", "leave"),
 	    number("stage", "Harvest at stage", "", false, "Carrots, turnips, leeks: also harvest plants at exactly this growth stage (the number in the crop circle); fully grown plants are always harvested, plants in between wait. Empty: fully grown only"));
+	bot("trellisq", "Farm trellis plants for quality", "Grapes, hops, peppercorn: harvests each ripe plant on its own (scythe kept in the inventory), records each plant's harvest quality, stores the harvest in the quality containers, then plants one empty trellis with the best, or replaces the worst plant when the best stored one is better. Schedule it every few hours.",
+	    area("field", "Trellis field", null, true, "The area with the quality trellises (each needs a free tile beside a long side, or another trellis there)"),
+	    area("seeds", "Quality seeds", Areas.QSEEDS, false, "The area with the container(s) the quality grapes, hop cones or peppercorns are kept in. Empty: the area with the Quality seeds role that lists them"),
+	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the field's Crop role", "", "grapes", "hops", "peppercorn"));
 	bot("manage", "Manage inventory", "Above keep amounts into Storage areas (then swill, the Dumping zone for Dump-list items, else Overflow); Storage areas over their limits or most piles trimmed, lowest quality first (barrels: the lowest emptied); quality seed chests merged, down to half full (or their Fill %) and packed. Replaces Surplus to swill.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));

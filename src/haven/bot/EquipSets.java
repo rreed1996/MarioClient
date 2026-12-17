@@ -463,6 +463,69 @@ public class EquipSets {
 	return("the " + title + " is in the inventory and the belt has no free square");
     }
 
+    /*
+     * Moves every item isit takes out of the hands and the worn containers (the belt) into the main
+     * inventory. Owner: a scythe on the belt is put on by itself at Harvest, and one in the hands
+     * harvests 3 rows; in the main inventory it stays put. moved gets {from the hands, from the belt}.
+     * Null when none is left in the hands or belt, else why not.
+     */
+    public static String toinv(BotContext ctx, java.util.function.Predicate<String> isit, String title, int[] moved) {
+	ctx.closemenu();
+	if(ctx.holding())
+	    ctx.putback();
+	Inventory main = ctx.gui.maininv;
+	for(int round = 0; round < 6; round++) {
+	    ctx.check();
+	    WItem src = null;
+	    boolean hand = false;
+	    Equipory equ = own(ctx.gui);
+	    if(equ != null) {
+		synchronized(ctx.ui) {
+		    for(WItem w : equ.children(WItem.class)) {
+			int ep = equ.epat(w.c);
+			String r = resname(w);
+			if(((ep == HANDS[0]) || (ep == HANDS[1])) && (r != null) && isit.test(r)) {
+			    src = w;
+			    hand = true;
+			    break;
+			}
+		    }
+		}
+	    }
+	    if(src == null) {
+		for(Inventory i : carried(ctx)) {
+		    if(i == main)
+			continue;
+		    for(WItem w : ctx.items(i)) {
+			String r = resname(w);
+			if((r != null) && isit.test(r)) {
+			    src = w;
+			    break;
+			}
+		    }
+		    if(src != null)
+			break;
+		}
+	    }
+	    if(src == null)
+		return(null);
+	    Coord sq = ctx.fitslot(main, BotContext.itemsize(src));
+	    if(sq == null)
+		return("no room in the inventory for the " + title);
+	    ctx.note("Moving the %s from the %s into the inventory", title, hand ? "hands" : "belt");
+	    ctx.take(src.item);
+	    if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
+		return("couldn't pick up the " + title);
+	    ctx.putheld(main, sq);
+	    if(!ctx.waitfor(() -> !ctx.holding(), 3000)) {
+		ctx.putback();
+		return("the inventory wouldn't take the " + title);
+	    }
+	    moved[hand ? 0 : 1]++;
+	}
+	return("the " + title + " kept coming back");
+    }
+
     public static void run(BotContext ctx, Set set) {
 	GameUI gui = ctx.gui;
 	if(ctx.holding()) {

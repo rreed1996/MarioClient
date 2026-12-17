@@ -2210,7 +2210,7 @@ public class DiscordHub {
 	    String bot = w.get(0);
 	    if(bot.equals("scenario") && v.containsKey("name"))
 		s = "scenario " + v.get("name");
-	    else if((bot.equals("farm") || bot.equals("farmq")) && (v.containsKey("area") || v.containsKey("field")))
+	    else if((bot.equals("farm") || bot.equals("farmq") || bot.equals("trellisq")) && (v.containsKey("area") || v.containsKey("field")))
 		s = (v.containsKey("since") ? "re-check " : (bot + " ")) + (v.containsKey("area") ? v.get("area") : v.get("field"));
 	    else if(bot.equals("farmall") && v.containsKey("seeds"))
 		s = (v.containsKey("since") ? "re-check " : "farmall ") + v.get("seeds");

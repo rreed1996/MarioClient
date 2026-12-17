@@ -34,7 +34,7 @@ public class Reports {
     public static String kind(String s) {
 	s = s.trim().toLowerCase();
 	switch(s) {
-	case "quality": case "farmq": case "qualityfarm": return("quality");
+	case "quality": case "farmq": case "trellisq": case "qualityfarm": return("quality");
 	case "bulk": case "farm": case "bulkfarm": return("bulk");
 	case "swill": case "cistern": case "cisterns": case "feed": return("swill");
 	case "milk": return("milk");
