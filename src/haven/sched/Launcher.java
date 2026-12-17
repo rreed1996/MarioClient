@@ -23,7 +23,6 @@ public class Launcher {
 	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
     }
 
-    /* The client folder: the one holding bin\hafen.jar (setting "client", else found from this jar). */
     /* The client's errors kept with this run (client-err-N.txt is written over by the schedule's next run). */
     private static void keeperr(Path runs, SchedData.Schedule s, Path result) {
 	try {
@@ -34,6 +33,7 @@ public class Launcher {
 	}
     }
 
+    /* The client folder: the one holding bin\hafen.jar (setting "client", else found from this jar). */
     public static Path clientdir(SchedData d) {
 	String s = d.settings.getProperty("client", "");
 	if(!s.isEmpty())
