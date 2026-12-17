@@ -69,6 +69,14 @@ public class BetaInstall extends Window {
 	return((name != null) && ALLOWED.contains(sha256(name.trim().toLowerCase(Locale.ROOT))));
     }
 
+    static String who(UI ui) {
+	try {
+	    return(ui.sess.user.name);
+	} catch(Exception e) {
+	    return("not logged in");
+	}
+    }
+
     /* The account logged in now, or any account saved on this computer, is on the whitelist. */
     static boolean allowed(UI ui) {
 	try {
@@ -119,7 +127,7 @@ public class BetaInstall extends Window {
 
     private void install() {
 	if(!allowed(ui0)) {
-	    status.settext("Beta isn't available for this account.");
+	    status.settext("Beta isn't available for this account (" + who(ui0) + ").");
 	    return;
 	}
 	try {
