@@ -470,6 +470,15 @@ public class Sync {
 	    }
 	    boolean changed = damaged;
 	    int newroutes = 0;
+	    /* Does the database already hold routes for this file (another computer shares them)? */
+	    boolean shared = false;
+	    for(Row r : rem.values()) {
+		if(r.scope.equals(fscope(file)) && !r.deleted) {
+		    shared = true;
+		    break;
+		}
+	    }
+	    List<String> setaside = new ArrayList<>();
 	    for(String k : keys) {
 		String id = fscope(file) + "\u0001\u0001" + k;
 		String lv = local.get(k);
@@ -483,8 +492,21 @@ public class Sync {
 		    lch = false;
 		    rch = (rv != null);
 		}
-		if(rch && (!lch || (r.time >= mtime))) {
-		    /* Theirs: newer, or only changed there. */
+		/*
+		 * A route record this computer never synced (it has no agreed state for it) is
+		 * from an old copy of the routes: the shared database wins, so an old computer
+		 * pulls the newer routes instead of sending its old ones over them.
+		 */
+		boolean oldroute = file.startsWith("nav-") && (b == null);
+		if(oldroute && (r == null) && (lv != null) && shared) {
+		    /* Only on this computer and never synced: kept aside, not sent. */
+		    out.remove(k);
+		    setaside.addAll(Arrays.asList(lv.split("\n", -1)));
+		    changed = true;
+		    continue;
+		}
+		if(rch && (!lch || oldroute || (r.time >= mtime))) {
+		    /* Theirs: newer, only changed there, or this computer's copy is an old one. */
 		    if(rv == null)
 			out.remove(k);
 		    else
@@ -508,11 +530,17 @@ public class Sync {
 		    applying = false;
 		}
 	    }
-	    /* Route records added to routes this computer already had. */
-	    if(newroutes > 0) {
-		String msg = String.format("Shared setup: %d route record(s) from another computer were added to %s. If that computer has old routes, bots here may take wrong turns: check the routes, or remove its old ones.", newroutes, file);
-		BotManager.filelog(msg);
-		Notify.alert("sync-routes-" + file, "%s", msg);
+	    /* Newer route records pulled from the shared database: logged only, nothing to act on. */
+	    if(newroutes > 0)
+		BotManager.filelog(String.format("Sync: %d newer route record(s) pulled from the shared database into %s", newroutes, file));
+	    if(!setaside.isEmpty()) {
+		Path old = Store.dir().resolve(file + ".old");
+		try {
+		    Files.write(old, setaside, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		} catch(Exception e) {
+		}
+		BotManager.filelog(String.format("Sync: %s held old route lines the shared routes don't have; they were not sent and were moved to %s",
+						 file, old.getFileName()));
 	    }
 	}
 	/* Options. */
