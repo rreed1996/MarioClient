@@ -16,8 +16,8 @@ import static haven.bot.scripts.TrellisQualityBot.Kind;
  * Design: notes ideas/trellis-quality.md, "Bulk trellis farming".
  */
 public class TrellisFarm {
-    /* Store when this few free squares are left. */
-    private static final int RESERVE = 5;
+    /* Stop harvesting and store when this few free squares are left (owner: 8). */
+    private static final int RESERVE = 8;
 
     /* The trellis crop called s, or null. */
     static Kind kind(String s) {
@@ -162,6 +162,8 @@ public class TrellisFarm {
 		ctx.log("Farm: harvesting without a scythe (%s)", err);
 	    Area tiles = ctx.arrive(area);
 	    Set<Long> skip = new HashSet<>();
+	    /* The column being worked: after a trip to store, the harvest goes on there. */
+	    long last = -1;
 	    while(true) {
 		ctx.check();
 		final Area ft = tiles;
@@ -176,7 +178,7 @@ public class TrellisFarm {
 		    List<Gob> r = ripe(ctx, c, k);
 		    if(r.isEmpty())
 			continue;
-		    double d = (me == null) ? 0 : Math.min(c.get(0).rc.dist(me), c.get(c.size() - 1).rc.dist(me));
+		    double d = (c.get(0).id == last) ? -1 : (me == null) ? 0 : Math.min(c.get(0).rc.dist(me), c.get(c.size() - 1).rc.dist(me));
 		    if(d < best) {
 			best = d;
 			col = c;
@@ -185,6 +187,7 @@ public class TrellisFarm {
 		}
 		if(col == null)
 		    break;
+		last = col.get(0).id;
 		if(full(ctx)) {
 		    ctx.note("Inventory nearly full: storing the harvest");
 		    store(ctx, k, hq);
@@ -282,7 +285,24 @@ public class TrellisFarm {
 		continue;
 	    }
 	    ctx.waitstart(1500);
-	    ctx.waitquiet(1500, 120000);
+	    /* Until the character has been at rest 1.5 s; stopped at once when the inventory is down to RESERVE free. */
+	    long end = System.currentTimeMillis() + 120000, since = System.currentTimeMillis();
+	    while(System.currentTimeMillis() < end) {
+		ctx.check();
+		if(full(ctx)) {
+		    ctx.note("%d free squares left: stopping the harvest to store", ctx.freeslots(ctx.maininv()));
+		    ctx.stopaction();
+		    ctx.waitfor(() -> !ctx.moving() && !ctx.busy(), 5000);
+		    break;
+		}
+		if(ctx.busy()) {
+		    ctx.touch();
+		    since = System.currentTimeMillis();
+		} else if(System.currentTimeMillis() - since >= 1500) {
+		    break;
+		}
+		ctx.sleep(200);
+	    }
 	    int now = ripe(ctx, col, k).size();
 	    if(now < left)
 		fails = 0;
