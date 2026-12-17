@@ -90,6 +90,9 @@ public class Crops {
 	new Crop(MULTI, "Turnip", "turnip", 3, 1, 1, null),
 	new Crop(MULTI, "Leek", "leek", 4, 2, 1, null));
 
+    /* Trellis crops, farmed by their own code (farm and trellisq), so not in all: their names for the Crop role. */
+    public static final List<String> TRELLIS = Arrays.asList("Grapes", "Hops", "Peppercorn");
+
     private static String norm(String s) {
 	return(s.toLowerCase().replaceAll("[^a-z]", ""));
     }

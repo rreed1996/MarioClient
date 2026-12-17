@@ -526,6 +526,7 @@ public class AreaWindow extends Window {
 			    List<String> names = new ArrayList<>(Collections.singletonList(UNSET));
 			    for(Crops.Crop c : Crops.all)
 				names.add(c.title);
+			    names.addAll(Crops.TRELLIS);
 			    menuunder(this, cb, cb.sz.x, names, null, n -> {
 				    setcroptype(a, n.equals(UNSET) ? "" : n);
 				    cb.change(n);

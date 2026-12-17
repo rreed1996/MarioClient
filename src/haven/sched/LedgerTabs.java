@@ -330,6 +330,7 @@ public class LedgerTabs {
 	List<String> cropnames = new ArrayList<>(Collections.singletonList(""));
 	for(haven.bot.Crops.Crop cc : haven.bot.Crops.all)
 	    cropnames.add(cc.title);
+	cropnames.addAll(haven.bot.Crops.TRELLIS);
 	haven.bot.Crops.Crop cur = haven.bot.Crops.find(crop);
 	String shown = (cur != null) ? cur.title : crop;
 	if(!cropnames.contains(shown))
