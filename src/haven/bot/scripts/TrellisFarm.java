@@ -284,9 +284,13 @@ public class TrellisFarm {
 		fails++;
 		continue;
 	    }
-	    ctx.waitstart(1500);
-	    /* Until the character has been at rest 1.5 s; stopped at once when the inventory is down to RESERVE free. */
-	    long end = System.currentTimeMillis() + 120000, since = System.currentTimeMillis();
+	    /*
+	     * Until the character has been at rest 1.5 s after starting (3 s if it never starts); stopped
+	     * at once when the inventory is down to RESERVE free, watched from the click on (seen: a swing
+	     * gives several squares' worth, so the start isn't waited out unwatched).
+	     */
+	    long t0 = System.currentTimeMillis(), end = t0 + 120000, since = t0;
+	    boolean started = false;
 	    while(System.currentTimeMillis() < end) {
 		ctx.check();
 		if(full(ctx)) {
@@ -297,11 +301,12 @@ public class TrellisFarm {
 		}
 		if(ctx.busy()) {
 		    ctx.touch();
+		    started = true;
 		    since = System.currentTimeMillis();
-		} else if(System.currentTimeMillis() - since >= 1500) {
+		} else if(System.currentTimeMillis() - since >= (started ? 1500 : 3000)) {
 		    break;
 		}
-		ctx.sleep(200);
+		ctx.sleep(100);
 	    }
 	    int now = ripe(ctx, col, k).size();
 	    if(now < left)
