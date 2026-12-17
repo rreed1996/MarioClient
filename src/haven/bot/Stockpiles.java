@@ -771,7 +771,7 @@ public class Stockpiles {
 	    ctx.log("Stockpiles: no room left in the area for another pile");
 	    noroom = true;
 	    ctx.cancelplace();
-	    ctx.sleep(300);
+	    ctx.waitfor(() -> !ctx.placing(), 300);
 	    putback();
 	    return(false);
 	}

@@ -1132,6 +1132,16 @@ public class BotContext {
 	return(moving() || (gui.prog != null));
     }
 
+    /* After a click that starts walking or work: until the character is busy, at most cap ms. */
+    public boolean waitstart(long cap) {
+	return(waitfor(this::busy, cap));
+    }
+
+    /* After stopaction: until the character is neither walking nor working, at most cap ms. */
+    public boolean waitstopped(long cap) {
+	return(waitfor(() -> !busy(), cap));
+    }
+
     /*
      * After an action chosen on an object: true once the hourglass shows. False when the character
      * stopped moving and no hourglass came within 0.25 s (owner: it can't get to the object), or,

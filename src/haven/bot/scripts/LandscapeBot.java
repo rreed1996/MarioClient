@@ -236,7 +236,7 @@ public class LandscapeBot extends Bot {
 		dropextras(ctx, before);
 		if(full[0] || (ctx.freeslots(ctx.maininv()) <= free)) {
 		    ctx.stopaction();
-		    ctx.sleep(600);
+		    ctx.waitstopped(600);
 		    return(Stop.FULL);
 		}
 		String m = ctx.gui.lastmsgtext;

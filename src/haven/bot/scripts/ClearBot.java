@@ -470,7 +470,7 @@ public class ClearBot extends Bot {
 		}
 	    } else if(ctx.freeslots(ctx.maininv()) <= 1) {
 		ctx.stopaction();
-		ctx.sleep(500);
+		ctx.waitstopped(500);
 		return;
 	    }
 	    if(ctx.busy())

@@ -518,7 +518,7 @@ public class BuildBot extends Bot {
 		w.wdgmsg("close");
 	}
 	if(!shut.isEmpty())
-	    ctx.sleep(300);
+	    ctx.waitfor(() -> shut.stream().allMatch(w -> w.parent == null), 300);
     }
 
     private void readsigns() {

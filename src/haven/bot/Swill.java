@@ -647,7 +647,7 @@ public class Swill {
 	    ctx.note("The game wouldn't put it down from this side; trying another");
 	    if(ctx.placing())
 		ctx.cancelplace();
-	    ctx.sleep(500);
+	    ctx.waitfor(() -> !ctx.placing(), 500);
 	}
 	if(ctx.placing())
 	    ctx.cancelplace();
@@ -749,7 +749,7 @@ public class Swill {
 	    throw(new IllegalStateException("Couldn't lift the trough"));
 	if(ctx.approach(c, 1.5 * MCache.tilesz.x)) {
 	    ctx.rclick(c);
-	    ctx.sleep(1500);
+	    ctx.waitstart(1500);
 	    ctx.waitidle(5000);
 	}
 	if(!putdown(ctx, trough, pos, a))

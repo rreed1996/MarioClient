@@ -677,7 +677,7 @@ public class FarmBot extends Bot {
 		ctx.log("Farm: no planting cursor for the tile at %s (from a stack of %d)", t, BotContext.units(w));
 		continue;
 	    }
-	    ctx.sleep(800);
+	    ctx.waitstart(800);
 	    ctx.waitquiet(1000, 30000);
 	    if(!freelist(ctx, tiles).contains(t)) {
 		n++;

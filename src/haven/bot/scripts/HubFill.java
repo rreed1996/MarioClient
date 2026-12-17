@@ -303,7 +303,7 @@ public class HubFill {
 		if((dg == null) || !ctx.approach(dg, 1.5 * MCache.tilesz.x))
 		    continue;
 		ctx.rclick(dg);
-		ctx.sleep(1500);
+		ctx.waitstart(1500);
 		ctx.waitidle(5000);
 		touched.add(d);
 		/* As the game pours: up to 100 l in the other, the rest stays carried. */
