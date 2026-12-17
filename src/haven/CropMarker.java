@@ -30,9 +30,9 @@ public class CropMarker extends Sprite implements PView.Render2D {
 						 ((Integer)r[2] < 0) ? -1 : haven.bot.GameFacts.i("crop." + r[0] + ".seedstage", (Integer)r[2])});
     }
 
-    /* Is res a crop (a plant in a field)? */
+    /* Is res a crop (a plant in a field)? A trellis sits in the plants folder too but has no stage (owner: it showed a false 0). */
     public static boolean crop(String res) {
-	return((res != null) && res.startsWith(haven.bot.GameFacts.s("dir.plants")));
+	return((res != null) && res.startsWith(haven.bot.GameFacts.s("dir.plants")) && !res.equals(haven.bot.GameFacts.s("obj.trellis")));
     }
 
     private final Gob gob;
