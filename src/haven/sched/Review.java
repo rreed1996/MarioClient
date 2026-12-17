@@ -13,12 +13,12 @@ import java.util.regex.*;
  * Review sheets: a run's stills (run-....frames\) laid out a few to a
  * picture, each captioned with its number, time, what the bot was doing
  * and its newest log line, so a whole run can be looked over in a handful
- * of pictures (on a phone, or by Claude, which can read pictures but not
- * video). Picked: every change of activity, Robert's thread comments'
+ * of pictures (on a phone, or by a tool that reads pictures but not
+ * video). Picked: every change of activity, the thread comments'
  * times, the last minute closely, and evenly spread stills between.
  *
- * Written to the client folder's run-reviews\run-...\ (so Claude, which
- * may read the client folder, can open them): sheet-01.jpg, ...,
+ * Written to the client folder's run-reviews\run-...\ (next to the
+ * client, where they are easy to find): sheet-01.jpg, ...,
  * review.txt, which lists each still and the run's events and comments,
  * and a copy of the run's log (run.txt). The video and every still stay
  * in the Scheduler's runs folder.
@@ -285,7 +285,7 @@ public class Review {
     /*
      * Sheets and review.txt into dir from the stills in frames; events,
      * comments and log (copied as run.txt) may be null. A run, or one
-     * of Robert's own recordings (bot.ManualRec).
+     * of the player's own recordings (bot.ManualRec).
      */
     public static List<Path> build(Path dir, Path frames, Path events, Path comments, Path log, String where, String title) {
 	List<Path> ret = new ArrayList<>();

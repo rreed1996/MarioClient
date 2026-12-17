@@ -7,13 +7,13 @@ import java.nio.file.*;
 import java.util.*;
 
 /*
- * Pictures of Robert playing by hand, while Tools > Record my actions is on
+ * Pictures of the player playing by hand, while Tools > Record my actions is on
  * (outside scheduled runs, which record themselves): a still each time an
  * action is logged and every 2 s, stamped with the newest action and log
  * line, into the client folder's run-reviews\manual-...\. Stopping the
  * recording lays them out as numbered review sheets (sched.Review) next to
- * log.txt, the whole bot log of the session, so Claude can see what was
- * done and not only read it.
+ * log.txt, the whole bot log of the session, so what was done can be
+ * seen and not only read.
  */
 public class ManualRec {
     public static final double EVERY = 2.0;

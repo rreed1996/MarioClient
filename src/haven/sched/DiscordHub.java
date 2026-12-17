@@ -510,7 +510,7 @@ public class DiscordHub {
 	boolean rec = Files.isRegularFile(Video.recording(result));
 	if(!rec && !Files.isDirectory(Video.frames(result)))
 	    return;	/* Not recorded. */
-	/* Review sheets: built for every recorded run (Claude reads them in the client folder), posted in the thread for failed runs. */
+	/* Review sheets: built for every recorded run (kept in the client folder), posted in the thread for failed runs. */
 	List<Path> sheets = Review.build(data, result, title);
 	Discord d = dc;
 	if((d == null) || !enabled())
