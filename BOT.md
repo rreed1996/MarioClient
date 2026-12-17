@@ -176,9 +176,8 @@ Storage upkeep. `swill` is an alias.
    - Each barrel is carried to the Milk source cistern holding the most milk, filled there and put back where it stood. The next barrel goes to whichever cistern holds the most then, so they go down evenly.
    - Only an empty barrel is ever taken to a cistern. It is checked before lifting and again just before the cistern, so nothing pours into the cistern's milk. A barrel holding anything is left alone.
    - Water barrels and barrels already holding milk are not touched.
-   - After reading a cistern or barrel it goes on as soon as the window has closed, not after a set pause.
 
-`dry=yes` reports without moving anything. `only=hubfill` runs step 4 alone.
+`dry=yes` reports without moving anything.
 
 Stockpile areas are counted without opening every pile, so packed areas work too:
 

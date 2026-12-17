@@ -11,7 +11,6 @@ import java.util.*;
  */
 public class HubFill {
     static final double BARREL_L = 100;
-    static final long CLOSEWAIT = 3000;
 
     static class Src {
 	final Areas.Area area;
@@ -124,7 +123,8 @@ public class HubFill {
 	for(String s : tx)
 	    milk |= Needs.ismilk(s);
 	double l = Swill.readcistern(tx)[0];
-	shut(ctx, w);
+	ctx.closewindow(w);
+	ctx.sleep(300);
 	return(milk ? l : 0);
     }
 
@@ -148,14 +148,9 @@ public class HubFill {
 	if(w == null)
 	    return(-1);
 	double l = Swill.readcistern(ctx.texts(w))[0];
-	shut(ctx, w);
+	ctx.closewindow(w);
+	ctx.sleep(300);
 	return(l);
-    }
-
-    /* Closes a cistern or barrel window and goes on once the game has taken it away. */
-    static void shut(BotContext ctx, Window w) {
-	if(!ctx.closewait(w, CLOSEWAIT))
-	    ctx.log("HubFill: the %s window was still open after %d ms; going on", w.cap, CLOSEWAIT);
     }
 
     /*

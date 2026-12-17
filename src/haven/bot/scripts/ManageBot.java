@@ -8,7 +8,6 @@ import static haven.bot.scripts.PileRoom.*;
 
 /*
  * manage quality=AREA,AREA dry=yes   (alias: swill)
- * manage only=hubfill   step 4 alone
  *  1. Put items over their keep amount go to Storage, swill, dump or overflow.
  *  2. Storage areas over their limit are trimmed, lowest quality first.
  *  3. Quality seed chests are merged, halved and packed.
@@ -66,11 +65,6 @@ public class ManageBot extends Bot {
     private void run0(BotContext ctx, Map<String, String> args) throws Exception {
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
 	int moved = 0, trimmed = 0, barrels = 0, piles = 0;
-	if(arg(args, "only", "all").equalsIgnoreCase("hubfill")) {
-	    int hub = HubFill.run(ctx, dry);
-	    ctx.log("InvMan: hub fill only; %d hub barrel(s) filled with milk", hub);
-	    return;
-	}
 
 	/* 1: above keep amounts, into Storage. */
 	for(Areas.Area a : ctx.areas.all()) {
