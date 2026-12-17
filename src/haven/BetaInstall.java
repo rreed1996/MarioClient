@@ -4,6 +4,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.MessageDigest;
+import java.util.*;
 
 /*
  * Options > Custom settings > Interface > Install beta: behind a password,
@@ -19,28 +20,26 @@ import java.security.MessageDigest;
  *   Installer copy  ...\MarioClient\client       -> ...\MarioClient\beta\
  *   Git checkout    C:\MarioClient                -> C:\MarioClient-beta\
  *
- * The password is kept only as its SHA-256, since the source is public.
+ * Only for Robert's accounts: the account logged in now, or one saved on
+ * this computer's login screen, must be on the whitelist. The names are
+ * kept as SHA-256 of the lowercased name, since the source is public.
  */
 public class BetaInstall extends Window {
-    private static final String PWHASH = "eb37da6ddcc5eb6ebffa7f3b3f8cd1a6a0f3f4d2c6c3e0a3e3a63b0a0e1a6bd5";
+    private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
+	"WHITELIST"
+    ));
     private static BetaInstall open = null;
-    private final TextEntry pass;
     private final Label status, where;
 
-    private BetaInstall() {
+    private final UI ui0;
+
+    private BetaInstall(UI ui) {
 	super(Coord.z, "Install beta", true);
+	this.ui0 = ui;
 	Widget prev = add(new Label("Installs the beta version beside this one, in its own folder,"), 0, 0);
 	prev = add(new Label("and starts it. This version stays as it is. The beta copy"), prev.pos("bl").adds(0, 2));
 	prev = add(new Label("updates itself from beta every time it starts."), prev.pos("bl").adds(0, 2));
 	int y = prev.pos("bl").adds(0, 12).y;
-	add(new Label("Password:"), 0, y + UI.scale(3));
-	pass = add(new TextEntry(UI.scale(200), "") {
-		public void activate(String text) {
-		    install();
-		}
-	    }, UI.scale(70), y);
-	pass.pw = true;
-	y += UI.scale(30);
 	add(new Button(UI.scale(150), "Install beta", false).action(this::install), 0, y);
 	y += UI.scale(32);
 	status = add(new Label(installed() ? "Beta is installed here; this updates and starts it." : ""), 0, y);
@@ -60,6 +59,30 @@ public class BetaInstall extends Window {
 	} catch(Exception e) {
 	    return("");
 	}
+    }
+
+    static boolean allowed(String name) {
+	return((name != null) && ALLOWED.contains(sha256(name.trim().toLowerCase(Locale.ROOT))));
+    }
+
+    /* The account logged in now, or any account saved on this computer, is on the whitelist. */
+    static boolean allowed(UI ui) {
+	try {
+	    if((ui != null) && (ui.sess != null) && allowed(ui.sess.user.name))
+		return(true);
+	} catch(Exception e) {
+	}
+	try {
+	    for(String key : Utils.prefs().keys()) {
+		if(key.startsWith("saved-tokens@")) {
+		    for(String nm : Utils.getprefsl(key, new String[] {}))
+			if(allowed(nm))
+			    return(true);
+		}
+	    }
+	} catch(Exception e) {
+	}
+	return(false);
     }
 
     /* This client's folder: the one holding bin\ (where the running jar is). */
@@ -91,12 +114,10 @@ public class BetaInstall extends Window {
     }
 
     private void install() {
-	if(!sha256(pass.text().trim()).equals(PWHASH)) {
-	    pass.settext("");
-	    status.settext("Wrong password.");
+	if(!allowed(ui0)) {
+	    status.settext("Beta is only for the client owner's accounts.");
 	    return;
 	}
-	pass.settext("");
 	try {
 	    status.settext(setup());
 	    where.settext("Next time start it with " + betaroot().resolve("MarioClient.exe"));
@@ -133,7 +154,7 @@ public class BetaInstall extends Window {
 	    open.raise();
 	    return;
 	}
-	open = haven.bot.Fit.fit(from.ui.root.add(new BetaInstall(), Utils.getprefc("wndc-betainst", UI.scale(300, 160))));
+	open = haven.bot.Fit.fit(from.ui.root.add(new BetaInstall(from.ui), Utils.getprefc("wndc-betainst", UI.scale(300, 160))));
     }
 
     public void wdgmsg(Widget sender, String msg, Object... args) {
