@@ -24,6 +24,16 @@ public class Launcher {
     }
 
     /* The client folder: the one holding bin\hafen.jar (setting "client", else found from this jar). */
+    /* The client's errors kept with this run (client-err-N.txt is written over by the schedule's next run). */
+    private static void keeperr(Path runs, SchedData.Schedule s, Path result) {
+	try {
+	    Path err = runs.resolve("client-err-" + s.id + ".txt");
+	    if(Files.isRegularFile(err) && (Files.size(err) > 0))
+		Files.copy(err, runs.resolve(result.getFileName().toString().replaceFirst("\\.txt$", "") + ".err.txt"), StandardCopyOption.REPLACE_EXISTING);
+	} catch(IOException e) {
+	}
+    }
+
     public static Path clientdir(SchedData d) {
 	String s = d.settings.getProperty("client", "");
 	if(!s.isEmpty())
@@ -140,15 +150,11 @@ public class Launcher {
 	    /* The client ends itself; give it the limit plus a margin. */
 	    if(!p.waitFor(s.limit + 10, TimeUnit.MINUTES)) {
 		p.destroyForcibly();
+		p.waitFor(10, TimeUnit.SECONDS);
+		keeperr(runs, s, result);
 		return(new Result(false, "the client didn't close in time and was ended", readlog(result)));
 	    }
-	    /* The client's errors kept with this run (client-err-N.txt is written over by the schedule's next run). */
-	    try {
-		Path err = runs.resolve("client-err-" + s.id + ".txt");
-		if(Files.isRegularFile(err) && (Files.size(err) > 0))
-		    Files.copy(err, runs.resolve(result.getFileName().toString().replaceFirst("\\.txt$", "") + ".err.txt"), StandardCopyOption.REPLACE_EXISTING);
-	    } catch(IOException e) {
-	    }
+	    keeperr(runs, s, result);
 	    Path closed = runs.resolve("closed-" + s.id + ".txt");
 	    if(!Files.exists(result) && Files.exists(closed)) {
 		Files.deleteIfExists(closed);

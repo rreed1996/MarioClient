@@ -470,9 +470,10 @@ public class AutoRun {
 			if(changed)
 			    event(act);
 			/* A new game message ("You have no room", ...): noted and shown. */
-			boolean said = (g.lastmsgat != msgat) && (g.lastmsgtext != null);
-			if(said) {
+			boolean said = (g.lastmsgat != msgat) && (g.lastmsgtext != null) && !g.lastmsgtext.startsWith("[bot]");
+			if(g.lastmsgat != msgat)
 			    msgat = g.lastmsgat;
+			if(said) {
 			    event("(game says: " + g.lastmsgtext + ")");
 			}
 			if(!changed && !said && (now - last < FRAMEEVERY * 1000))
@@ -483,7 +484,7 @@ public class AutoRun {
 			if(img == null)
 			    continue;
 			String[] ex = Stills.extras(g, m);
-			img = Stills.make(img, now - recstart, lastact, ex, BotAim.inset(g, 220, 25));
+			img = Stills.make(img, now - recstart, lastact, ex, BotAim.inset(g, 180, 25));
 			String name = String.format("f%05d.jpg", n++);
 			javax.imageio.ImageIO.write(img, "jpg", dir.resolve(name).toFile());
 			index.write(Stills.indexline(name, now - recstart, now, lastact, ex));

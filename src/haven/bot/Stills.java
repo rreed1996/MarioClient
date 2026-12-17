@@ -76,14 +76,16 @@ public class Stills {
 	if(mouse != null) {
 	    int mx = mouse.x * w / sw, my = mouse.y * w / sw;
 	    gr.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-	    gr.setStroke(new java.awt.BasicStroke(3));
+	    gr.setStroke(new java.awt.BasicStroke(5));
 	    gr.setColor(Color.BLACK);
-	    gr.drawOval(mx - 9, my - 9, 18, 18);
-	    gr.setStroke(new java.awt.BasicStroke(1.5f));
+	    gr.drawOval(mx - 18, my - 18, 36, 36);
+	    gr.setStroke(new java.awt.BasicStroke(3));
 	    gr.setColor(new Color(255, 60, 220));
-	    gr.drawOval(mx - 9, my - 9, 18, 18);
-	    gr.drawLine(mx - 14, my, mx + 14, my);
-	    gr.drawLine(mx, my - 14, mx, my + 14);
+	    gr.drawOval(mx - 18, my - 18, 36, 36);
+	    gr.drawLine(mx - 28, my, mx - 8, my);
+	    gr.drawLine(mx + 8, my, mx + 28, my);
+	    gr.drawLine(mx, my - 28, mx, my - 8);
+	    gr.drawLine(mx, my + 8, mx, my + 28);
 	}
 	gr.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 16));
 	String text = String.format("%d:%02d  %s", ms / 60000, (ms / 1000) % 60, (act == null) ? "" : act);

@@ -44,7 +44,8 @@ public class CharState {
 
     /* The game's newest message if it came within the last `ms`, else null. */
     public static String recentmsg(GameUI gui, long ms) {
-	if((gui == null) || (gui.lastmsgtext == null) || (System.currentTimeMillis() - gui.lastmsgat > ms))
+	/* The bots' own chat lines ("[bot] ...") use the same slot. */
+	if((gui == null) || (gui.lastmsgtext == null) || gui.lastmsgtext.startsWith("[bot]") || (System.currentTimeMillis() - gui.lastmsgat > ms))
 	    return(null);
 	return(gui.lastmsgtext);
     }

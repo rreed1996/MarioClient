@@ -70,7 +70,7 @@ public class ManualRec {
 			    continue;
 			String a = act;
 			String[] ex = Stills.extras(gui, m);
-			img = Stills.make(img, now - start, a, ex, BotAim.inset(gui, 220, 25), (gui == null) ? null : gui.ui.mc);
+			img = Stills.make(img, now - start, a, ex, BotAim.inset(gui, 180, 25), (gui == null) ? null : gui.ui.mc);
 			String name = String.format("f%05d.jpg", n++);
 			javax.imageio.ImageIO.write(img, "jpg", fr.resolve(name).toFile());
 			index.write(Stills.indexline(name, now - start, now, a, ex));
