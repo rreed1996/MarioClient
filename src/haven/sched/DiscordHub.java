@@ -329,10 +329,10 @@ public class DiscordHub {
     static Object[] reportspec(String s) {
 	List<String> w = new ArrayList<>(Arrays.asList(s.trim().split("\\s+")));
 	if(w.get(0).isEmpty())
-	    throw(new IllegalArgumentException("Which report? quality, bulk, rolls, growth, trees, swill, milk, items, runs or herd (`!report` lists them)"));
+	    throw(new IllegalArgumentException("Which report? quality, bulk, compare, rolls, growth, trees, swill, milk, items, runs or herd (`!report` lists them)"));
 	String k = Reports.kind(w.remove(0));
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + s.trim().split("\\s+")[0] + "\" (quality, bulk, rolls, growth, trees, swill, milk, items, runs or herd)"));
+	    throw(new IllegalArgumentException("No report called \"" + s.trim().split("\\s+")[0] + "\" (quality, bulk, compare, rolls, growth, trees, swill, milk, items, runs or herd)"));
 	int days = 30;
 	if(!w.isEmpty() && w.get(w.size() - 1).toLowerCase().matches("\\d+d?")) {
 	    days = Integer.parseInt(w.remove(w.size() - 1).replaceAll("[^0-9]", ""));
@@ -1125,7 +1125,7 @@ public class DiscordHub {
 	 + "JOB: a bot and its settings, as in the Scheduler, e.g. farmq field=\"Flax Q\" seeds=\"Q seeds\". CHARACTER may be ACCOUNT/CHARACTER. "
 	 + "Example: !add Mario | every 3 | farmq field=\"Flax Q\" seeds=\"Q seeds\""},
 	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char, busy (wait or skip: when its account is already running something, wait for that run to end or skip until the next time). Example: !edit 3 when=every 4 | limit=90 | busy=skip. A report schedule: when, report (KIND WHAT DAYS), what, days, channel, e.g. !edit 7 days=90 | channel=information"},
-	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), swill (cisterns and swill used), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
+	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), compare (how fast quality rises on the bulk field and the quality field of a crop, as the change since each one's first run), swill (cisterns and swill used), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report compare grapes 60`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
 	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},

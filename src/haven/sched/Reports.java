@@ -27,6 +27,7 @@ public class Reports {
 	{"rolls", "Quality rolls", "Per crop: of the tiles the quality farm bot planted and later harvested, the share whose harvest differed from the seed that planted them, came out higher, or lower (0.1 or more apart), grouped by the schedule interval of the run that planted them."},
 	{"growth", "Growth", "Per crop and field: hours from planting until each stage was first seen on a quality farm run, the median with the fastest and slowest tile, and the seasons and nearby bee hives and mound beds."},
 	{"trees", "Tree growth", "Per tree kind: days from planting until each tree the tree farm bot planted was first seen fully grown, the median with the fastest and slowest tree, how many are growing now, and the seasons they were planted in."},
+	{"compare", "Bulk vs quality", "Per crop with both a bulk and a quality field: each run's average harvest quality on each, as its change since that field's first run in the span (both start at 0), and how much each rose, in all and per day."},
 	{"herd", "Herds", "Per kind of animal: the average herd score (the KEEP / CULL number) of the living animals after each herd run, for the whole herd, adults, males and females (young in both), and how each stat changed over the span. `all`: every kind. A stat after the kind charts that stat for the same four groups: `sheep quality`, `all milk#` (quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism)."},
     };
 
@@ -44,6 +45,7 @@ public class Reports {
 	case "rolls": case "roll": case "rerolls": case "reroll": return("rolls");
 	case "growth": case "grow": case "growing": return("growth");
 	case "trees": case "tree": case "treegrowth": return("trees");
+	case "compare": case "vs": case "versus": case "rise": return("compare");
 	}
 	return(null);
     }
@@ -98,6 +100,8 @@ public class Reports {
 	List<String> stnames = new ArrayList<>();
 	/* The stat this chart shows, marked in the stat changes. */
 	String hl = null;
+	/* Text for a small chart's title plate in place of the latest value and change (compare). */
+	String plate = null;
 
 	String fmt(double v) {return(pre + String.format(Locale.ROOT, "%." + dec + "f", v) + suf);}
 
@@ -674,7 +678,7 @@ public class Reports {
     public static Made make(String kind, String what, int days, SchedData data) {
 	String k = kind(kind);
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, rolls, growth, trees, swill, milk, items, runs or herd)"));
+	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, compare, rolls, growth, trees, swill, milk, items, runs or herd)"));
 	days = Math.max(1, Math.min(3650, days));
 	long to = System.currentTimeMillis(), from = to - days * 86400000L;
 	String span = "last " + days + " day" + ((days == 1) ? "" : "s");
@@ -705,6 +709,29 @@ public class Reports {
 		img = gridcard(t + ", " + ss.size() + " crop" + ((ss.size() == 1) ? "" : "s"),
 			       span + (none.isEmpty() ? "" : ("  ·  no runs: " + String.join(", ", none))), ss, from, to);
 	    }
+	    break;
+	}
+	case "compare": {
+	    Map<String, Series> by = compare();
+	    if(by.isEmpty())
+		throw(new IllegalArgumentException(t + ": no crop has both bulk and quality runs recorded yet"));
+	    List<Series> ss = pick(by, what, t, 40);
+	    List<Series> ds = new ArrayList<>();
+	    List<String> none = new ArrayList<>();
+	    for(Series s : ss) {
+		Series d = cdelta(s, from, to);
+		if(d == null)
+		    none.add(s.name);
+		else
+		    ds.add(d);
+	    }
+	    if(ds.isEmpty())
+		throw(new IllegalArgumentException(t + ": " + String.join(", ", none) + " had no bulk or no quality run in the " + span));
+	    if(ds.size() == 1)
+		img = comparecard(ds.get(0), from, to, span);
+	    else
+		img = gridcard(t + ", " + ds.size() + " crop" + ((ds.size() == 1) ? "" : "s"),
+			       span + "  ·  change since each field's first run" + (none.isEmpty() ? "" : ("  ·  not both: " + String.join(", ", none))), ds, from, to);
 	    break;
 	}
 	case "herd": {
@@ -805,6 +832,206 @@ public class Reports {
 	}
 	String cap = "📈 **" + t + "**" + (((what != null) && !what.trim().isEmpty() && !what.trim().equalsIgnoreCase("all")) ? (": " + what.trim()) : "") + ", " + span;
 	return(save(k, img, to, cap));
+    }
+
+    /* Runs closer together than this are one run (the records of one run's fields, plants or tiles). */
+    static final long RUNGAP = 30 * 60000L;
+
+    /* Harvest averages per run for one crop and kind: {time, quality x weight, weight}, and the fields seen. */
+    static class Runs {
+	final List<double[]> pts = new ArrayList<>();
+	final Set<String> fields = new TreeSet<>();
+	String how = null;
+	void add(long t, double q, double wt, String field) {
+	    if(Double.isNaN(q) || (q <= 0))
+		return;
+	    wt = Math.max(1, wt);
+	    double[] last = pts.isEmpty() ? null : pts.get(pts.size() - 1);
+	    if((last != null) && (t - (long)last[3] <= RUNGAP)) {
+		last[1] += q * wt;
+		last[2] += wt;
+		last[3] = t;
+	    } else {
+		pts.add(new double[] {t, q * wt, wt, t});
+	    }
+	    if((field != null) && !field.isEmpty())
+		fields.add(field.trim());
+	}
+    }
+
+    static Runs runsof(Map<String, Runs> by, String crop) {
+	return(by.computeIfAbsent(crop.trim(), k -> new Runs()));
+    }
+
+    /* hist-tiles.txt (quality planted field crops): each harvested tile's quality, by crop. */
+    static void tileruns(Map<String, Runs> by) {
+	SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+	List<Object[]> recs = new ArrayList<>();
+	for(String ln : Store.read(haven.bot.TileLog.FILE)) {
+	    Map<String, String> f = new HashMap<>();
+	    for(String kv : ln.split("\t")) {
+		int e = kv.indexOf('=');
+		if(e > 0)
+		    f.put(kv.substring(0, e), kv.substring(e + 1));
+	    }
+	    String crop = f.get("crop"), hv = f.get("harvested");
+	    double q = num(f.get("harvest"));
+	    if((crop == null) || (hv == null) || hv.isEmpty() || Double.isNaN(q) || "lost".equals(f.get("result")))
+		continue;
+	    try {
+		recs.add(new Object[] {df.parse(hv).getTime(), crop, q, f.get("field")});
+	    } catch(java.text.ParseException e) {
+	    }
+	}
+	recs.sort(Comparator.comparingLong(r -> (Long)r[0]));
+	for(Object[] r : recs)
+	    runsof(by, (String)r[1]).add((Long)r[0], (Double)r[2], 1, (String)r[3]);
+    }
+
+    /*
+     * Per crop with both: a series whose v is the bulk harvest average per run (hist-bulkfarm.txt,
+     * weighted by tiles) and ex[0] the quality one: trellis plants' harvests (hist-trellis.txt,
+     * weighted by items), else the quality tiles' harvests (hist-tiles.txt), else the middle of each
+     * quality run's harvest range (hist-quality.txt keeps only its low and high).
+     */
+    static Map<String, Series> compare() {
+	Map<String, Runs> bulk = new TreeMap<>(String.CASE_INSENSITIVE_ORDER), qual = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+	for(String[] r : History.read(History.BULK))
+	    runsof(bulk, r[1]).add(Long.parseLong(r[0]), History.d(r, 3), History.d(r, 6), r[2]);
+	/* time, crop, field, plant, planted q, average, lo, hi, items */
+	for(String[] r : History.read("hist-trellis.txt")) {
+	    if(r.length < 9)
+		continue;
+	    Runs q = runsof(qual, r[1]);
+	    q.add(Long.parseLong(r[0]), History.d(r, 5), History.d(r, 8), r[2]);
+	    q.how = "each plant's harvest";
+	}
+	Map<String, Runs> tiles = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+	tileruns(tiles);
+	for(Map.Entry<String, Runs> e : tiles.entrySet()) {
+	    if(!qual.containsKey(e.getKey()) && !e.getValue().pts.isEmpty()) {
+		e.getValue().how = "each tile's harvest";
+		qual.put(e.getKey(), e.getValue());
+	    }
+	}
+	Map<String, Runs> mid = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+	for(String[] r : History.read(History.QUALITY)) {
+	    double lo = History.d(r, 4), hi = History.d(r, 5);
+	    if(!Double.isNaN(lo) && !Double.isNaN(hi))
+		runsof(mid, r[1]).add(Long.parseLong(r[0]), (lo + hi) / 2, 1, r[2]);
+	}
+	for(Map.Entry<String, Runs> e : mid.entrySet()) {
+	    if(!qual.containsKey(e.getKey()) && !e.getValue().pts.isEmpty()) {
+		e.getValue().how = "the middle of each run's harvest range";
+		qual.put(e.getKey(), e.getValue());
+	    }
+	}
+	Map<String, Series> ret = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+	for(Map.Entry<String, Runs> e : bulk.entrySet()) {
+	    Runs b = e.getValue(), q = qual.get(e.getKey());
+	    if(b.pts.isEmpty() || (q == null) || q.pts.isEmpty())
+		continue;
+	    Series s = new Series();
+	    s.name = e.getKey();
+	    s.sub = "Bulk: " + String.join(", ", b.fields) + "  ·  Quality: " + String.join(", ", q.fields);
+	    s.foot = "Quality field: " + q.how + ", averaged per run";
+	    for(double[] p : b.pts) {
+		Pt pt = new Pt((long)p[0]);
+		pt.v = p[1] / p[2];
+		s.pts.add(pt);
+	    }
+	    for(double[] p : q.pts) {
+		Pt pt = new Pt((long)p[0]);
+		pt.ex = new double[] {p[1] / p[2]};
+		s.pts.add(pt);
+	    }
+	    s.pts.sort(Comparator.comparingLong(p -> p.t));
+	    ret.put(s.name, s);
+	}
+	return(ret);
+    }
+
+    /* Each line's first value in the span, last, and the days between. */
+    static double[] span(List<Pt> in, boolean ex) {
+	double f = Double.NaN, l = Double.NaN;
+	long ft = 0, lt = 0;
+	for(Pt p : in) {
+	    double v = ex ? ((p.ex == null) ? Double.NaN : p.ex[0]) : p.v;
+	    if(Double.isNaN(v))
+		continue;
+	    if(Double.isNaN(f)) {f = v; ft = p.t;}
+	    l = v; lt = p.t;
+	}
+	return(new double[] {f, l, (lt - ft) / 86400000.0});
+    }
+
+    /* The series as changes since each line's first run in the span; null without both. */
+    static Series cdelta(Series raw, long from, long to) {
+	List<Pt> in = raw.in(from, to);
+	double[] b = span(in, false), q = span(in, true);
+	if(Double.isNaN(b[0]) || Double.isNaN(q[0]))
+	    return(null);
+	Series s = new Series();
+	s.name = raw.name; s.sub = raw.sub; s.foot = raw.foot;
+	s.pre = ""; s.dec = 1; s.per = "";
+	s.ptitle = "Change in harvest quality since each field's first run in the span";
+	s.excol = new Color[] {AMBER};
+	s.keys.add(new Key(LINE, BLUE, "Bulk field"));
+	s.keys.add(new Key(LINE, AMBER, "Quality field"));
+	for(Pt p : in) {
+	    Pt d = new Pt(p.t);
+	    if(!Double.isNaN(p.v))
+		d.v = p.v - b[0];
+	    if((p.ex != null) && !Double.isNaN(p.ex[0]))
+		d.ex = new double[] {p.ex[0] - q[0]};
+	    s.pts.add(d);
+	}
+	double[] bs = span(s.pts, false), qs = span(s.pts, true);
+	s.plate = String.format(Locale.ROOT, "bulk %+.1f  ·  quality %+.1f", bs[1] - bs[0], qs[1] - qs[0]);
+	return(s);
+    }
+
+    /* "+4.0 in 12 days (+0.33 a day), 6 runs, q470.0 to q474.0" for one line of a change series. */
+    static String riseline(Series d, boolean ex) {
+	List<Pt> in = d.pts;
+	double[] sp = span(in, ex);
+	int n = 0;
+	for(Pt p : in)
+	    if(!Double.isNaN(ex ? ((p.ex == null) ? Double.NaN : p.ex[0]) : p.v)) n++;
+	if(n < 2)
+	    return("one run in the span, no change yet");
+	double r = sp[1] - sp[0];
+	String per = (sp[2] >= 0.5) ? String.format(Locale.ROOT, " (%+.2f a day)", r / sp[2]) : "";
+	return(String.format(Locale.ROOT, "%+.1f over %.1f days%s, %d runs", r, sp[2], per, n));
+    }
+
+    /* The compare chart for one crop: both lines on one change scale, and each line's rise. */
+    static BufferedImage comparecard(Series s, long from, long to, String span) {
+	int ph = 320, rh = 96;
+	int H = 16 + 80 + ph + 10 + rh + 8;
+	BufferedImage img = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+	Graphics2D g = start(img);
+	int x = 18, w = W - 36, y = 16;
+	header(g, s.name + ": bulk vs quality", s.sub + "  ·  " + span, null, null, x, y, w);
+	y += 80;
+	int cy = CharCard.panel(g, s.ptitle, x, y, w, ph);
+	plot(g, s, x + 4, cy + 4, w - 8, ph - (cy - y) - 40, from, to, false);
+	legend(g, s.keys, x + 66, y + ph - 14);
+	y += ph + 10;
+	int sy = CharCard.panel(g, "Rise in the span", x, y, w, rh - 10);
+	g.setFont(MED);
+	g.setColor(BLUE);
+	g.drawString("Bulk", x + 14, sy + 14);
+	g.setColor(AMBER);
+	g.drawString("Quality", x + 14, sy + 34);
+	g.setFont(SMALL);
+	g.setColor(SteelLaf.TEXT);
+	g.drawString(CharCard.fit(g, riseline(s, false), w - 110), x + 80, sy + 14);
+	g.drawString(CharCard.fit(g, riseline(s, true), w - 110), x + 80, sy + 34);
+	g.setColor(SteelLaf.TEXTDIM);
+	g.drawString(CharCard.fit(g, s.foot, w - 30), x + 14, sy + 54);
+	g.dispose();
+	return(img);
     }
 
     static Made save(String k, BufferedImage img, long to, String cap) {
@@ -1036,6 +1263,11 @@ public class Reports {
 	    if(k.size() >= 2)
 		chg = signed(s, k.get(k.size() - 1).v - k.get(0).v);
 	    int rx = px + cw - 26;
+	    if(s.plate != null) {
+		g.setColor(SteelLaf.TEXT);
+		g.drawString(s.plate, rx - g.getFontMetrics().stringWidth(s.plate), py + 18);
+		chg = ""; val = "";
+	    }
 	    if(!chg.isEmpty()) {
 		g.setColor((Color)c[1]);
 		g.drawString(chg, rx - g.getFontMetrics().stringWidth(chg), py + 18);
