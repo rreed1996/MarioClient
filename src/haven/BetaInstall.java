@@ -20,13 +20,13 @@ import java.util.*;
  *   Installer copy  ...\MarioClient\client       -> ...\MarioClient\beta\
  *   Git checkout    C:\MarioClient                -> C:\MarioClient-beta\
  *
- * Only for Robert's accounts: the account logged in now, or one saved on
+ * Only for whitelisted accounts: the account logged in now, or one saved on
  * this computer's login screen, must be on the whitelist. The names are
  * kept as SHA-256 of the lowercased name, since the source is public.
  */
 public class BetaInstall extends Window {
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
-	/* Robert's accounts saved on his home PC (2026-12-17). */
+	/* Whitelisted accounts (2026-12-17). */
 	"4bdddef3e1db8a2963e1751de2c9f1e6bf69247aeb71ae3b233db2543f126800",
 	"b010343ab2cae2a8adf9202d97b40c8332e5faae9939330a421d0b6486ede6f2",
 	"ab670c94043b28b22e196fb0e436cc32c9848fbb1f26a3c7f360c93abea11294",
@@ -119,7 +119,7 @@ public class BetaInstall extends Window {
 
     private void install() {
 	if(!allowed(ui0)) {
-	    status.settext("Beta is only for the client owner's accounts.");
+	    status.settext("Beta isn't available for this account.");
 	    return;
 	}
 	try {
