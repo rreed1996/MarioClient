@@ -499,6 +499,14 @@ public class TreeBot extends Bot {
 	return(ret);
     }
 
+    /* The options that gave seeds are kept for the tree's kind. */
+    private static void learnpicks(BotContext ctx, String treeres, Felling.Gathered g) {
+	for(String o : g.seedopts) {
+	    if(Trees.learnpick(treeres, o))
+		ctx.log("Learned: \"%s\" gives seeds on %s", o, Inv.shortname(treeres));
+	}
+    }
+
     /* Stores what is carried from the trees: seeds to the Quality seeds, the rest like deposit. False if something couldn't be stored. */
     private boolean storecarried(BotContext ctx, Set<String> names, Set<String> plants, List<String> notes) throws Exception {
 	return(Felling.putaway(ctx, names, plants, true, notes));
@@ -543,6 +551,8 @@ public class TreeBot extends Bot {
 	Integer logroom = null;
 	List<Areas.Area> logzs = Felling.logareas(ctx, f.kind);
 	List<String> nofell = new ArrayList<>();
+	Set<String> noseedopt = new TreeSet<>();
+	int noseeds = 0;
 	for(Spot s : grown) {
 	    ctx.check();
 	    String treeres = BotContext.resname(s.tree);
@@ -559,22 +569,30 @@ public class TreeBot extends Bot {
 		ctx.log("Trees: couldn't get to the tree at %s", s.tile);
 		continue;
 	    }
-	    Felling.Gathered g = Felling.gather(ctx, tree, plants);
+	    /* A tree that has never given a seed: only its seed options are taken, nothing else. */
+	    TreeLog.Rec rec = TreeLog.get(ctx, s.tile, f.kind);
+	    Set<String> first = ((rec == null) || (rec.seeds == 0)) ? Trees.seedopts(treeres) : null;
+	    if((first != null) && first.isEmpty())
+		noseedopt.add(Inv.shortname(treeres));
+	    Felling.Gathered g = Felling.gather(ctx, tree, plants, () -> ctx.freeslots(ctx.maininv()) == 0, first);
+	    learnpicks(ctx, treeres, g);
 	    carriednames.addAll(g.got.keySet());
+	    if(g.noseed)
+		noseeds++;
 	    if(g.full) {
 		if(!storecarried(ctx, carriednames, plants, notes))
 		    break;
 		tree = back(ctx, z, s.tree.id);
 		if(tree != null) {
 		    ctx.approach(tree, 1.5 * MCache.tilesz.x);
-		    Felling.Gathered g2 = Felling.gather(ctx, tree, plants);
+		    Felling.Gathered g2 = Felling.gather(ctx, tree, plants, () -> ctx.freeslots(ctx.maininv()) == 0, (g.seeds > 0) ? null : first);
+		    learnpicks(ctx, treeres, g2);
 		    carriednames.addAll(g2.got.keySet());
 		    g.seeds += g2.seeds;
 		}
 	    }
 	    if(g.units() > 0)
 		ret[0]++;
-	    TreeLog.Rec rec = TreeLog.get(ctx, s.tile, f.kind);
 	    if(rec == null)
 		continue;
 	    if(rec.grown == 0)
@@ -667,6 +685,10 @@ public class TreeBot extends Bot {
 	    logroom -= stacked;
 	    blocks(ctx, z, f.kind, carriednames, plants, notes);
 	}
+	if(noseeds > 0)
+	    notes.add(noseeds + " grown tree(s) with no seed to take yet: left alone");
+	if(!noseedopt.isEmpty())
+	    notes.add("no option known to give seeds on " + String.join(", ", noseedopt) + " (game fact menu.treeseed)");
 	if(!nofell.isEmpty())
 	    notes.add("not felling: " + String.join("; ", new LinkedHashSet<>(nofell)));
 	/* Blocks and logs left from earlier runs, and what is still carried. */

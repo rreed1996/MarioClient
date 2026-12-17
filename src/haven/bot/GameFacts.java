@@ -105,6 +105,7 @@ public class GameFacts {
 	f("menu.emptypot", Kind.MENU, "Empty", null, null, "Right-clicking a pot with anything in it");
 	f("btn.okay", Kind.BUTTON, "Okay!", null, null, "The button on the game's pop-up windows (experience gained)");
 	f("tree.seen", Kind.INFO, "seed:Plane:gfx/invobjs/seed-planetree,tree:Plane:planetree", null, null, "Planting items and tree names seen in game, before the client has learned its own (seed:POT NAME:ITEM, tree:POT NAME:TREE)");
+	f("menu.treeseed", Kind.MENU, "planetree:Pick seedpods", null, null, "Tree options seen giving seeds, before the client has learned its own (TREE:OPTION)");
 	f("menu.chop", Kind.MENU, "Chop", null, null, "Right-clicking a tree or bush: fells it (always the last option taken)");
 	f("act.destroy", Kind.ACTION, "destroy", null, null, "The Destroy action, then a click on the stump");
 	f("act.carry", Kind.ACTION, "carry", null, null, "The Carry action, then a click on a log");

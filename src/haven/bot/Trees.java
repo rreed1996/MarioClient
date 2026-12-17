@@ -234,6 +234,8 @@ public class Trees {
 	loaded = true;
 	for(String e : GameFacts.list("tree.seen"))
 	    take(e.trim().replaceFirst(":(?=[^:]*$)", "\t"));
+	for(String e : GameFacts.list("menu.treeseed"))
+	    take("pick:" + e.trim().replaceFirst(":", "\t"));
 	for(String ln : Store.read(FILE))
 	    take(ln);
     }
@@ -249,6 +251,27 @@ public class Trees {
 	    potof.put(f[1], k[1]);
 	else if(k[0].equals("kind") && (k.length == 2))
 	    kinds.add(k[1]);
+	else if(k[0].equals("pick") && (k.length == 2) && (f.length > 1) && !f[1].isEmpty())
+	    picks.computeIfAbsent(k[1], x -> new TreeSet<>()).add(f[1]);
+    }
+
+    /* The menu options that gave seeds, by tree name ("planetree" -> "Pick seedpods"). */
+    private static final Map<String, Set<String>> picks = new TreeMap<>();
+
+    /* The options known to give seeds on tree res; empty if none is known yet. */
+    public static synchronized Set<String> seedopts(String res) {
+	ensure();
+	return(new TreeSet<>(picks.getOrDefault(treeof(res), Collections.emptySet())));
+    }
+
+    /* Option opt gave seeds on tree res. True if that was new. */
+    public static synchronized boolean learnpick(String res, String opt) {
+	ensure();
+	String t = treeof(res);
+	if(t.isEmpty() || !picks.computeIfAbsent(t, x -> new TreeSet<>()).add(opt))
+	    return(false);
+	save();
+	return(true);
     }
 
     /* Tree and bush names seen in the game ("planetree", "juniper"), for the kind menus. */
@@ -274,6 +297,7 @@ public class Trees {
 	seeds.clear();
 	potof.clear();
 	kinds.clear();
+	picks.clear();
 	loaded = false;
     }
 
@@ -298,6 +322,10 @@ public class Trees {
 	    out.add("tree:" + e.getValue() + "\t" + e.getKey());
 	for(String t : kinds)
 	    out.add("kind:" + t + "\t1");
+	for(Map.Entry<String, Set<String>> e : picks.entrySet()) {
+	    for(String o : e.getValue())
+		out.add("pick:" + e.getKey() + "\t" + o);
+	}
 	Store.write(FILE, out);
     }
 

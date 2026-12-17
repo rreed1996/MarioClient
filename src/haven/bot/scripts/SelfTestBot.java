@@ -74,6 +74,7 @@ public class SelfTestBot extends Bot {
 	test("Tree farm grid", this::treegrid);
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
+	test("Tree seed options", this::treeseedopts);
 	test("Clearing side and the sides tried", this::clearside);
 	test("Large areas in sections", this::sections);
 	test("Landscaping: ground to fill", this::lowground);
@@ -1064,6 +1065,13 @@ public class SelfTestBot extends Bot {
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */
+    private String treeseedopts() {
+	Set<String> o = Trees.seedopts("gfx/terobjs/trees/planetree");
+	if(!o.contains("Pick seedpods"))
+	    throw(new Fail("a plane tree's seed options read as " + o));
+	return("plane: " + o);
+    }
+
     private String wormsetting() {
 	List<String> sp = Trees.withdetail(new ArrayList<>(Arrays.asList("storage", "compost", "treesoil")), Trees.COMPOST, "16");
 	if(Trees.wormkeep(sp) != 16)

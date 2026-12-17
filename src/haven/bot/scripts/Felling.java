@@ -15,6 +15,10 @@ public class Felling {
 	public final Map<String, Integer> got = new TreeMap<>();
 	public int seeds = 0;
 	public boolean full = false;
+	/* Seed options only, and none was offered: nothing was taken. */
+	public boolean noseed = false;
+	/* The options that gave seeds. */
+	public final Set<String> seedopts = new TreeSet<>();
 	public int units() {
 	    int n = 0;
 	    for(int v : got.values())
@@ -66,6 +70,14 @@ public class Felling {
 
     /* The same, stopping (full set) once low says the inventory has too little room left. */
     public static Gathered gather(BotContext ctx, Gob g, Set<String> plants, BooleanSupplier low) {
+	return(gather(ctx, g, plants, low, null));
+    }
+
+    /*
+     * The same, but while no seed has come in only the options in seedfirst are taken. None offered:
+     * nothing is taken and noseed is set. Null: every option.
+     */
+    public static Gathered gather(BotContext ctx, Gob g, Set<String> plants, BooleanSupplier low, Set<String> seedfirst) {
 	Gathered ret = new Gathered();
 	String chop = GameFacts.s("menu.chop");
 	Set<String> skip = new HashSet<>();
@@ -80,15 +92,18 @@ public class Felling {
 	    List<String> opts = options(ctx, g);
 	    if(opts == null)
 		break;
+	    boolean seedonly = (seedfirst != null) && (ret.seeds == 0);
 	    String take = null;
 	    for(String o : opts) {
-		if(!o.equals(chop) && !skip.contains(o)) {
+		if(!o.equals(chop) && !skip.contains(o) && (!seedonly || seedfirst.contains(o))) {
 		    take = o;
 		    break;
 		}
 	    }
 	    if(take == null) {
 		closemenu(ctx);
+		if(seedonly)
+		    ret.noseed = true;
 		break;
 	    }
 	    Map<String, Integer> before = Inv.unitsbyname(ctx);
@@ -102,8 +117,10 @@ public class Felling {
 		    continue;
 		gained += d;
 		ret.got.merge(e.getKey(), d, Integer::sum);
-		if(Trees.isseed(e.getKey(), plants))
+		if(Trees.isseed(e.getKey(), plants)) {
 		    ret.seeds += d;
+		    ret.seedopts.add(take);
+		}
 	    }
 	    if(gained == 0)
 		skip.add(take);
