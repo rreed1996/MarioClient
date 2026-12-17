@@ -785,6 +785,83 @@ public class DiscordHub {
 	return(n);
     }
 
+    private static long[] delpath(Path p, boolean dry) {
+	long[] ret = {0, 0};
+	try {
+	    if(Files.isDirectory(p)) {
+		try(DirectoryStream<Path> ds = Files.newDirectoryStream(p)) {
+		    for(Path c : ds) {
+			long[] g = delpath(c, dry);
+			ret[0] += g[0]; ret[1] += g[1];
+		    }
+		}
+		if(!dry)
+		    Files.deleteIfExists(p);
+	    } else if(Files.isRegularFile(p)) {
+		long sz = Files.size(p);
+		if(dry || Files.deleteIfExists(p)) {
+		    ret[0]++; ret[1] += sz;
+		}
+	    }
+	} catch(Exception e) {
+	}
+	return(ret);
+    }
+
+    /*
+     * Every video and picture of runs started before `before` (videos,
+     * clips, stills, end screenshots, event lists, recorder logs), and
+     * every review sheet folder, those of hand-played recordings too
+     * (unless written to in the last 10 minutes: one may be going on).
+     * Run logs and thread replies stay. {files, bytes} deleted, or with
+     * dry, that would be.
+     */
+    private long[] clearmedia(long before, boolean dry) {
+	long[] ret = {0, 0};
+	java.util.regex.Pattern media = java.util.regex.Pattern.compile("^run-([0-9]+)[.](mkv|mp4|discord[.]mp4|clip[.]mp4|png|events[.]txt|rec-log[.]txt|frames)$");
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(SchedData.dir().resolve("runs"), "run-*")) {
+	    for(Path p : ds) {
+		java.util.regex.Matcher m = media.matcher(p.getFileName().toString());
+		if(m.matches() && (Long.parseLong(m.group(1)) < before)) {
+		    long[] g = delpath(p, dry);
+		    ret[0] += g[0]; ret[1] += g[1];
+		}
+	    }
+	} catch(Exception e) {
+	}
+	Path rv = Review.root(data);
+	if(Files.isDirectory(rv)) {
+	    try(DirectoryStream<Path> ds = Files.newDirectoryStream(rv)) {
+		for(Path p : ds) {
+		    String nm = p.getFileName().toString();
+		    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^run-([0-9]+)$").matcher(nm);
+		    boolean old;
+		    if(m.matches())
+			old = Long.parseLong(m.group(1)) < before;
+		    else
+			old = nm.startsWith("manual-") && (System.currentTimeMillis() - newest(p) > 600_000);
+		    if(old) {
+			long[] g = delpath(p, dry);
+			ret[0] += g[0]; ret[1] += g[1];
+		    }
+		}
+	    } catch(Exception e) {
+	    }
+	}
+	return(ret);
+    }
+
+    /* The newest modification time in a folder (one level down too). */
+    private static long newest(Path dir) {
+	long t = 0;
+	try(DirectoryStream<Path> ds = Files.newDirectoryStream(dir)) {
+	    for(Path p : ds)
+		t = Math.max(t, Files.isDirectory(p) ? Math.max(Files.getLastModifiedTime(p).toMillis(), newest(p)) : Files.getLastModifiedTime(p).toMillis());
+	} catch(Exception e) {
+	}
+	return(t);
+    }
+
     /* The run file a video thread belongs to, or null. */
     private static String threadrun(String channel) {
 	try {
@@ -1054,6 +1131,7 @@ public class DiscordHub {
 	{"stop", "!stop N", "Stops run N (`!stop` alone when only one is going on); it ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
+	{"clearmedia", "!clearmedia", "Frees space on the PC: shows what it would delete, then `!clearmedia yes` deletes every run video, clip, still and screenshot, and every review sheet (hand-played recordings' too), except those of runs going on. Run logs stay, and so do videos already posted in Discord (`!delvideo all` removes those). Also `!deleteall`."},
 	{"sheets", "!sheets", "Inside a run's thread in #run-videos: the run's stills as a few numbered pictures (every change of what the bot was doing, the times your replies name, and its last minute). Failed runs get them on their own. They're also saved in the client folder's run-reviews."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for the runs going on to end, starting no new ones meanwhile. A failed build changes nothing and says why."},
@@ -1439,6 +1517,21 @@ public class DiscordHub {
 	    for(int i = 0; i < vs.size(); i++)
 		b.append(i + 1).append(". <#").append(vs.get(i)[0]).append("> ").append(vs.get(i)[3]).append('\n');
 	    return(b.toString());
+	}
+	case "clearmedia":
+	case "deletemedia":
+	case "deleteall": {
+	    /* Runs going on keep their files. */
+	    long safe = System.currentTimeMillis();
+	    for(SchedData.Schedule r : app.runs())
+		safe = Math.min(safe, System.currentTimeMillis() - (r.limit + 15) * 60000L);
+	    boolean yes = rest.trim().equalsIgnoreCase("yes");
+	    long[] got = clearmedia(safe, !yes);
+	    if(got[0] == 0)
+		return("No videos or pictures to delete on the PC.");
+	    if(!yes)
+		return(String.format("That would delete %d video and picture file(s) on the PC, %.1f GB: run videos, clips, stills, screenshots and review sheets, yours from playing by hand too (not those of runs going on). Run logs stay, and so do videos already posted in Discord. It can't be undone: type `!%s yes` to go ahead.", got[0], got[1] / 1e9, cmd));
+	    return(String.format("Deleted %d video and picture file(s) on the PC, %.1f GB. Run logs stay, and so do the videos already posted in Discord (`!delvideo all` removes those).", got[0], got[1] / 1e9));
 	}
 	case "delvideo":
 	case "delvideos": {
