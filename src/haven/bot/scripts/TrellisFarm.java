@@ -218,40 +218,80 @@ public class TrellisFarm {
 	return(harvested);
     }
 
+    /* Most tiles one selection covers: a long one was seen to stop after the first swing. */
+    static final int MAXSEL = 10;
+
+    /* Does the column run along y (its trellises' sides face east and west)? */
+    static boolean alongy(List<Gob> col) {
+	Area a = tiles(col);
+	if(a.sz().y != a.sz().x)
+	    return(a.sz().y > a.sz().x);
+	Gob g = col.get(0);
+	return(Math.abs(Math.cos(g.a)) >= Math.abs(Math.sin(g.a)));
+    }
+
     /*
-     * One column: stand at a long side of its nearer end, Shift+right-click a ripe plant, and select
-     * the column's tiles. The cue it is done: no ripe plant left in the column (or the inventory
-     * short of room), then the character at rest. Returns the plants harvested, -1 if it didn't start.
+     * One column. Each pass: stand beside the trellis of the nearest ripe plant, Shift+right-click
+     * it, and select up to MAXSEL tiles of the column from its tile, toward the side with more ripe
+     * plants. The game harvests and stops by itself (seen: after one swing in a long column with
+     * some plants unripe); once the character is at rest the next pass starts. Done when no plant
+     * in the column is ripe, the inventory is short of room, or two passes in a row harvest nothing.
+     * Returns the plants harvested, -1 if none.
      */
-    private static int column(BotContext ctx, List<Gob> col, List<Gob> rp, Kind k) {
-	Coord2d me = ctx.mypos();
-	Gob end = col.get(0);
-	if((me != null) && (col.get(col.size() - 1).rc.dist(me) < end.rc.dist(me)))
-	    end = col.get(col.size() - 1);
-	ctx.note("Harvesting a column of %d trellises (%d ripe)", col.size(), rp.size());
-	if(!TrellisQualityBot.toside(ctx, end))
-	    ctx.note("Couldn't stand beside a long side of the trellis at %s; letting the game walk there", end.rc);
-	Gob p = rp.get(0);
-	me = ctx.mypos();
-	for(Gob g : rp) {
-	    if((me != null) && (g.rc.dist(me) < p.rc.dist(me)))
-		p = g;
+    private static int column(BotContext ctx, List<Gob> col, List<Gob> rp0, Kind k) {
+	int start = rp0.size();
+	Area all = tiles(col);
+	boolean ay = alongy(col);
+	ctx.note("Harvesting a column of %d trellises (%d ripe)", col.size(), start);
+	int fails = 0, left = start;
+	for(int pass = 0; (pass < start + 5) && (fails < 2); pass++) {
+	    ctx.check();
+	    List<Gob> rp = ripe(ctx, col, k);
+	    if(rp.isEmpty() || full(ctx))
+		break;
+	    Coord2d me = ctx.mypos();
+	    Gob p = rp.get(0);
+	    for(Gob g : rp) {
+		if((me != null) && (g.rc.dist(me) < p.rc.dist(me)))
+		    p = g;
+	    }
+	    Gob t = TrellisQualityBot.trellisof(ctx, p);
+	    if(!TrellisQualityBot.toside(ctx, (t != null) ? t : p))
+		ctx.note("Couldn't stand beside a long side of the trellis at %s; letting the game walk there", p.rc);
+	    p = TrellisQualityBot.byid(ctx, p.id);
+	    if((p == null) || (CropMarker.stage(p) < k.ripe))
+		continue;
+	    /* From the plant's tile, toward the end with more ripe plants. */
+	    Coord pt = BotContext.tileof(p.rc);
+	    int at = ay ? pt.y : pt.x, lo = ay ? all.ul.y : all.ul.x, hi = (ay ? all.br.y : all.br.x) - 1;
+	    int up = 0, down = 0;
+	    for(Gob g : rp) {
+		Coord gt = BotContext.tileof(g.rc);
+		int v = ay ? gt.y : gt.x;
+		if(v > at) up++;
+		if(v < at) down++;
+	    }
+	    int a0 = (up >= down) ? at : Math.max(lo, at - MAXSEL + 1);
+	    int a1 = (up >= down) ? Math.min(hi, at + MAXSEL - 1) : at;
+	    Area sel = ay ? Area.corni(Coord.of(pt.x, a0), Coord.of(pt.x, a1)) : Area.corni(Coord.of(a0, pt.y), Coord.of(a1, pt.y));
+	    ctx.clickgob(p, 3, UI.MOD_SHIFT);
+	    if(!ctx.selectarea(sel, UI.MOD_SHIFT, 3000)) {
+		ctx.closemenu();
+		ctx.log("Farm: no area cursor after Shift+right-clicking the plant at %s", pt);
+		fails++;
+		continue;
+	    }
+	    ctx.waitstart(1500);
+	    ctx.waitquiet(1500, 120000);
+	    int now = ripe(ctx, col, k).size();
+	    if(now < left)
+		fails = 0;
+	    else
+		fails++;
+	    left = now;
 	}
-	Area at = tiles(col);
-	ctx.clickgob(p, 3, UI.MOD_SHIFT);
-	if(!ctx.selectarea(at, UI.MOD_SHIFT, 3000)) {
-	    ctx.closemenu();
-	    return(-1);
-	}
-	ctx.waitstart(1500);
-	long cap = 10000 + 5000L * col.size();
-	ctx.waitfor(() -> {
-		if(ctx.moving() || ctx.busy())
-		    ctx.touch();
-		return(ripe(ctx, col, k).isEmpty() || full(ctx));
-	    }, cap);
-	ctx.waitquiet(800, 30000);
-	return(rp.size() - ripe(ctx, col, k).size());
+	int got = start - ripe(ctx, col, k).size();
+	return((got > 0) ? got : -1);
     }
 
     /* Plants each empty trellis with one item from bulk storage. Returns how many. */
