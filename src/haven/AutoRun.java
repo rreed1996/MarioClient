@@ -335,7 +335,9 @@ public class AutoRun {
      * screen keeps it working on a locked desktop. Timestamps follow the wall
      * clock at a constant rate; if drawing stops the last frame is repeated.
      * run-....events.txt has "ms<TAB>activity" per change, and stills go to
-     * run-....frames\ every 2 s.
+     * run-....frames\ every 2 s and at each change, listed in its index.txt
+     * as "file<TAB>ms<TAB>epoch ms<TAB>activity<TAB>last log line"
+     * (the Scheduler builds review sheets from them, see sched.Review).
      */
     public static final double FRAMEEVERY = 2.0;
     public static final int RECFPS = 20;
@@ -454,6 +456,7 @@ public class AutoRun {
 		try {
 		    Files.createDirectories(dir);
 		    BotManager m = BotManager.get(g);
+		    Writer index = Files.newBufferedWriter(dir.resolve("index.txt"));
 		    long last = 0;
 		    String lastact = null;
 		    int n = 0;
@@ -473,9 +476,14 @@ public class AutoRun {
 			java.awt.image.BufferedImage img = image(g.ui, 3000);
 			if(img == null)
 			    continue;
-			img = stamp(img, now - recstart, lastact);
-			javax.imageio.ImageIO.write(img, "jpg", dir.resolve(String.format("f%05d.jpg", n++)).toFile());
+			String logln = m.lastline();
+			img = stamp(img, now - recstart, lastact, logln);
+			String name = String.format("f%05d.jpg", n++);
+			javax.imageio.ImageIO.write(img, "jpg", dir.resolve(name).toFile());
+			index.write(name + "\t" + (now - recstart) + "\t" + now + "\t" + clean(lastact) + "\t" + clean(logln) + "\n");
+			index.flush();
 		    }
+		    index.close();
 		} catch(InterruptedException e) {
 		} catch(Exception e) {
 		    e.printStackTrace();
@@ -485,8 +493,12 @@ public class AutoRun {
 	t.start();
     }
 
-    /* Frame scaled to at most 1280 wide, with a bar showing time and activity. */
-    public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act) {
+    private static String clean(String s) {return((s == null) ? "" : s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' '));}
+
+    public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act) {return(stamp(src, ms, act, null));}
+
+    /* Frame scaled to at most 1280 wide, with a bar showing time and activity, and the newest bot log line above it. */
+    public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act, String logln) {
 	int w = src.getWidth(), h = src.getHeight();
 	if(w > 1280) {
 	    h = h * 1280 / w;
@@ -505,6 +517,13 @@ public class AutoRun {
 	gr.fillRect(0, h - 26, w, 26);
 	gr.setColor(java.awt.Color.WHITE);
 	gr.drawString(text, 8, h - 8);
+	if((logln != null) && !logln.isEmpty() && !logln.endsWith(" " + act)) {
+	    gr.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 14));
+	    gr.setColor(new java.awt.Color(0, 0, 0, 150));
+	    gr.fillRect(0, h - 48, w, 22);
+	    gr.setColor(new java.awt.Color(255, 230, 150));
+	    gr.drawString("log: " + logln, 8, h - 32);
+	}
 	gr.dispose();
 	return(out);
     }

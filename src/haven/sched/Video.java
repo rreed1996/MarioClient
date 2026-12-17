@@ -63,10 +63,13 @@ public class Video {
     }
 
     /* "m:ss  what the bot was doing", one line per change. */
-    public static List<String> eventlines(Path result) {
+    public static List<String> eventlines(Path result) {return(eventfile(events(result)));}
+
+    /* The same from an events file ("ms<TAB>activity" lines). */
+    public static List<String> eventfile(Path f) {
 	List<String> ret = new ArrayList<>();
 	try {
-	    for(String ln : Files.readAllLines(events(result), java.nio.charset.StandardCharsets.UTF_8)) {
+	    for(String ln : Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8)) {
 		int t = ln.indexOf('\t');
 		if(t < 0)
 		    continue;

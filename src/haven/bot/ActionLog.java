@@ -17,6 +17,13 @@ public class ActionLog {
 	on = v;
 	m.log(v ? "Recording your actions and the windows that open (Tools > Record my actions again to stop); paste Copy log when done"
 	      : "Stopped recording actions");
+	/* Played by hand: pictures too (scheduled runs record themselves). */
+	if(!haven.AutoRun.on) {
+	    if(v)
+		ManualRec.start(m);
+	    else
+		ManualRec.stop(m);
+	}
 	synchronized(watched) {
 	    watched.clear();
 	}

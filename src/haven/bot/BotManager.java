@@ -140,6 +140,7 @@ public class BotManager {
 	activity = msg;
 	activityat = System.currentTimeMillis();
 	tofile(line);
+	ManualRec.line(line);
     }
 
     /* Appends to botlog.txt without a bot manager (e.g. from Sync before login). */
@@ -159,6 +160,13 @@ public class BotManager {
 	    java.nio.file.Files.write(f, Collections.singletonList(line), java.nio.charset.StandardCharsets.UTF_8,
 				      java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 	} catch(Exception e) {
+	}
+    }
+
+    /* The newest bot log line (with its time), or null. */
+    public String lastline() {
+	synchronized(recent) {
+	    return(recent.isEmpty() ? null : recent.getLast());
 	}
     }
 

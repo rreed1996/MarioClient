@@ -496,7 +496,8 @@ public class DiscordHub {
 	    String title = String.format("#%d %s, %s", s.id, s.job, DF.format(new Date(start)));
 	    String head = String.format("%s %s (%s / %s), %s. Reply in the thread with what you see (e.g. \"1:20 it walked past the chest\"); I keep the replies with the run.",
 					r.ok ? "✅" : "❌", title, s.account, s.chr, duration(end - start));
-	    new Thread(() -> video(result, title, head), "Run video").start();
+	    boolean ok = r.ok;
+	    new Thread(() -> video(result, title, head, ok), "Run video").start();
 	}
     }
 
@@ -505,10 +506,12 @@ public class DiscordHub {
      * Other replies in the thread are saved to run-....comments.txt.
      * threads.txt maps threads to runs.
      */
-    private void video(Path result, String title, String head) {
+    private void video(Path result, String title, String head, boolean ok) {
 	boolean rec = Files.isRegularFile(Video.recording(result));
 	if(!rec && !Files.isDirectory(Video.frames(result)))
 	    return;	/* Not recorded. */
+	/* Review sheets: built for every recorded run (Claude reads them in the client folder), posted in the thread for failed runs. */
+	List<Path> sheets = Review.build(data, result, title);
 	Discord d = dc;
 	if((d == null) || !enabled())
 	    return;
@@ -535,11 +538,21 @@ public class DiscordHub {
 		for(String e : ev)
 		    b.append('`').append(e.substring(0, e.indexOf(' '))).append('`').append(e.substring(e.indexOf(' '))).append('\n');
 	    }
+	    if(!sheets.isEmpty())
+		b.append(ok ? "Type `!sheets` here for the run's stills as " + sheets.size() + " picture(s).\n" : "");
 	    if(b.length() > 0)
 		d.send(tid, b.toString());
+	    if(!ok && !sheets.isEmpty())
+		postsheets(d, tid, sheets);
 	} catch(Exception e) {
 	    System.err.println("Discord: no thread for the video: " + e.getMessage());
 	}
+    }
+
+    /* A run's review sheets, one message each, into its thread. */
+    private static void postsheets(Discord d, String tid, List<Path> sheets) {
+	for(int i = 0; i < sheets.size(); i++)
+	    d.sendfile(tid, (i == 0) ? ("**The run in " + sheets.size() + " picture(s)** (numbered stills; say e.g. \"#14 it clicked the wrong pile\")") : "", sheets.get(i));
     }
 
     /* /login: adding a game account from Discord */
@@ -723,7 +736,7 @@ public class DiscordHub {
     }
 
     /* A run's recording files on this PC (the run log and screenshot stay); true if there were any. */
-    private static boolean delfiles(String base) throws java.io.IOException {
+    private boolean delfiles(String base) throws java.io.IOException {
 	Path runs = SchedData.dir().resolve("runs");
 	boolean any = false;
 	for(String ext : new String[] {".mp4", ".discord.mp4", ".mkv", ".clip.mp4", ".events.txt", ".rec-log.txt", ".comments.txt"})
@@ -737,6 +750,10 @@ public class DiscordHub {
 	    Files.deleteIfExists(fr);
 	    any = true;
 	}
+	try {
+	    any |= Review.delete(Review.root(data).resolve(base));
+	} catch(java.io.IOException e) {
+	}
 	return(any);
     }
 
@@ -744,7 +761,7 @@ public class DiscordHub {
      * Removes recordings whose thread no longer exists, started before
      * `before`. Returns how many runs were cleaned.
      */
-    private static int delorphans(long before) {
+    private int delorphans(long before) {
 	Set<String> threaded = new HashSet<>();
 	for(String[] v : videos())
 	    threaded.add(v[1].replaceFirst("[.]txt$", ""));
@@ -957,6 +974,22 @@ public class DiscordHub {
 		}, "Run clip").start();
 		return;
 	    }
+	    /* "!sheets" in a run's thread: its review sheets, built again so that comments' times are in them. */
+	    if(m.content.trim().toLowerCase().startsWith("!sheets") && m.author.equals(set("owner"))) {
+		String tid = m.channel;
+		Discord d = dc;
+		if(d == null)
+		    return;
+		Path result = SchedData.dir().resolve("runs").resolve(run);
+		new Thread(() -> {
+			List<Path> sheets = Review.build(data, result, run.replaceFirst("\\.txt$", ""));
+			if(sheets.isEmpty())
+			    d.send(tid, "This run has no stills to show.");
+			else
+			    postsheets(d, tid, sheets);
+		}, "Run sheets").start();
+		return;
+	    }
 	    /* "!delete" in a video's own thread deletes that video. */
 	    if(m.content.trim().toLowerCase().startsWith("!delete") && m.author.equals(set("owner"))) {
 		/* !delete in the thread also deletes the recording on the PC (the run log and screenshot stay). */
@@ -969,6 +1002,9 @@ public class DiscordHub {
 		Path f = SchedData.dir().resolve("runs").resolve(run.replaceFirst("\\.txt$", "") + ".comments.txt");
 		String ln = String.format("%s %s: %s\n", m.time, m.authorname, m.content);
 		Files.write(f, ln.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		/* The sheets again, with the stills at the times the comment names and the comment in review.txt. */
+		Path result = SchedData.dir().resolve("runs").resolve(run);
+		new Thread(() -> Review.build(data, result, run.replaceFirst("\\.txt$", "")), "Run sheets").start();
 	    } catch(Exception e) {
 	    }
 	    return;
@@ -1018,6 +1054,7 @@ public class DiscordHub {
 	{"stop", "!stop N", "Stops run N (`!stop` alone when only one is going on); it ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
+	{"sheets", "!sheets", "Inside a run's thread in #run-videos: the run's stills as a few numbered pictures (every change of what the bot was doing, the times your replies name, and its last minute). Failed runs get them on their own. They're also saved in the client folder's run-reviews."},
 	{"clip", "!clip 3:20", "Inside a run's thread in #run-videos: a normal-speed clip of the run's recording from 3:20, as long as Discord allows; `!clip 3:20 5:00` ends at 5:00. The thread lists what the bot did and when."},
 	{"update", "!update", "Pulls the latest code, builds it and restarts the Scheduler on it; the next runs use it. Waits for the runs going on to end, starting no new ones meanwhile. A failed build changes nothing and says why."},
 	{"stableupdate", "!stableupdate [FOLDER]", "The way back from `!betaupdate`: closes every Scheduler on the PC, updates and builds the stable folder (the client folder made by MarioClient.exe, or a git checkout on the bot branch), and starts the Scheduler from it. Give the folder the first time (`!stableupdate C:\\Games\\Haven\\client`); it is remembered. Waits for the runs going on to end. A failed build changes nothing."},
