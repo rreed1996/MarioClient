@@ -813,7 +813,7 @@ public class DiscordHub {
      * clips, stills, end screenshots, event lists, recorder logs), and
      * every review sheet folder, those of hand-played recordings too
      * (unless written to in the last 10 minutes: one may be going on).
-     * Run logs and thread replies stay. {files, bytes} deleted, or with
+     * Run logs, the logs of hand-played recordings and thread replies stay. {files, bytes} deleted, or with
      * dry, that would be.
      */
     private long[] clearmedia(long before, boolean dry) {
@@ -840,7 +840,17 @@ public class DiscordHub {
 			old = Long.parseLong(m.group(1)) < before;
 		    else
 			old = nm.startsWith("manual-") && (System.currentTimeMillis() - newest(p) > 600_000);
-		    if(old) {
+		    if(old && nm.startsWith("manual-")) {
+			/* Its pictures; the text (log.txt, review.txt) stays, like run logs. */
+			try(DirectoryStream<Path> cs = Files.newDirectoryStream(p)) {
+			    for(Path c : cs) {
+				if(c.getFileName().toString().endsWith(".txt"))
+				    continue;
+				long[] g = delpath(c, dry);
+				ret[0] += g[0]; ret[1] += g[1];
+			    }
+			}
+		    } else if(old) {
 			long[] g = delpath(p, dry);
 			ret[0] += g[0]; ret[1] += g[1];
 		    }
@@ -1530,7 +1540,7 @@ public class DiscordHub {
 	    if(got[0] == 0)
 		return("No videos or pictures to delete on the PC.");
 	    if(!yes)
-		return(String.format("That would delete %d video and picture file(s) on the PC, %.1f GB: run videos, clips, stills, screenshots and review sheets, yours from playing by hand too (not those of runs going on). Run logs stay, and so do videos already posted in Discord. It can't be undone: type `!%s yes` to go ahead.", got[0], got[1] / 1e9, cmd));
+		return(String.format("That would delete %d video and picture file(s) on the PC, %.1f GB: run videos, clips, stills, screenshots and review sheets, yours from playing by hand too (not those of runs going on). Run logs and the logs of your hand-played recordings stay, and so do videos already posted in Discord. It can't be undone: type `!%s yes` to go ahead.", got[0], got[1] / 1e9, cmd));
 	    return(String.format("Deleted %d video and picture file(s) on the PC, %.1f GB. Run logs stay, and so do the videos already posted in Discord (`!delvideo all` removes those).", got[0], got[1] / 1e9));
 	}
 	case "delvideo":
