@@ -263,6 +263,8 @@ public class CustomSettings extends Widget {
 	p.button("Cookbook (every food recipe seen)...", () -> haven.bot.CookbookWindow.open(this), ind);
 	p.head("This computer and the others");
 	p.button("Shared setup (same on every computer)...", () -> haven.bot.SyncWindow.open(this), ind);
+	p.button("Install beta (password)...", () -> BetaInstall.open(this), ind);
+	p.note("A second copy that follows the beta version, for testing.", ind);
     }
 
     private void controls(Page p) {
