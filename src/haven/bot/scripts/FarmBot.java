@@ -42,17 +42,28 @@ public class FarmBot extends Bot {
 	Areas.Area area = ctx.areas.byname(an);
 	if(area == null)
 	    throw(new IllegalArgumentException("No area called \"" + an + "\""));
-	Crops.Crop crop = Crops.find(arg(args, "crop", ""));
-	if(crop == null) {
-	    for(String s : area.specs) {
-		if(s.toLowerCase().startsWith("crop:") && (crop == null))
-		    crop = Crops.find(s.substring(5));
-	    }
-	}
-	if(crop == null)
-	    throw(new IllegalArgumentException("Which crop? Give the area a Crop role with the crop's name, or crop= one of: " + String.join(", ", Crops.names())));
 	if(arg(args, "mode", "bulk").equalsIgnoreCase("quality"))
 	    throw(new IllegalArgumentException("For quality use the farmq bot (Farm for quality)"));
+	String cname = arg(args, "crop", "");
+	if(cname.isEmpty()) {
+	    for(String s : area.specs) {
+		if(s.toLowerCase().startsWith("crop:") && cname.isEmpty())
+		    cname = s.substring(5);
+	    }
+	}
+	Crops.Crop crop = Crops.find(cname);
+	/* Grapes, hops, peppercorn: trellis plants, harvested a column at a time and not replanted. */
+	if(crop == null) {
+	    TrellisQualityBot.Kind tk = TrellisFarm.kind(cname);
+	    if(tk != null) {
+		TrellisFarm.field(ctx, args, area, tk, doharvest, doreplant, res);
+		return;
+	    }
+	    if(TrellisFarm.gone(cname))
+		throw(new IllegalArgumentException(cname + " isn't farmed by the bots yet (trellis plants that go when harvested)"));
+	}
+	if(crop == null)
+	    throw(new IllegalArgumentException("Which crop? Give the area a Crop role with the crop's name, or crop= one of: " + String.join(", ", Crops.names()) + ", grapes, hops, peppercorn"));
 	boolean multi = crop.group.equals(Crops.MULTI);
 	/*
 	 * Multi-stage crops: stage= is an extra stage to harvest at. Old

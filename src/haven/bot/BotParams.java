@@ -117,7 +117,7 @@ public class BotParams {
 	    area("area", "Field", "crop", true, "An area with a Crop role (its crop name says what grows there)"),
 	    new P("crop", Kind.CHOICE, "Crop", "", false, null, "Empty: from the area's Crop role",
 		  "", "redonion", "yellowonion", "whiteonion", "garlic", "wheat", "barley", "millet", "flax", "hemp", "pipeweed", "greenkale", "poppy", "radish", "lettuce", "watermelon", "pumpkin", "beet",
-		  "carrot", "turnip", "leek"),
+		  "carrot", "turnip", "leek", "grapes", "hops", "peppercorn"),
 	    choice("mode", "How", "bulk", "Bulk; for quality use the Farm for quality bot (farmq)", "bulk"),
 	    number("stage", "Harvest at stage", "", false, "Carrots, turnips, leeks: also harvest plants at exactly this growth stage (the number in the crop circle; seeds: carrot 3, turnip 1, leek 2); fully grown plants are always harvested, plants in between wait. Empty: fully grown only"),
 	    choice("replant", "Replant with", "any", "Carrots, turnips, leeks: seeds (5 a tile), the produce (1 a tile), or any (what is carried first)",
