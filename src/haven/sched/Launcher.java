@@ -142,6 +142,13 @@ public class Launcher {
 		p.destroyForcibly();
 		return(new Result(false, "the client didn't close in time and was ended", readlog(result)));
 	    }
+	    /* The client's errors kept with this run (client-err-N.txt is written over by the schedule's next run). */
+	    try {
+		Path err = runs.resolve("client-err-" + s.id + ".txt");
+		if(Files.isRegularFile(err) && (Files.size(err) > 0))
+		    Files.copy(err, runs.resolve(result.getFileName().toString().replaceFirst("\\.txt$", "") + ".err.txt"), StandardCopyOption.REPLACE_EXISTING);
+	    } catch(IOException e) {
+	    }
 	    Path closed = runs.resolve("closed-" + s.id + ".txt");
 	    if(!Files.exists(result) && Files.exists(closed)) {
 		Files.deleteIfExists(closed);

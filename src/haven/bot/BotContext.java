@@ -715,6 +715,7 @@ public class BotContext {
 
     /* Clicks a gob with the given button (1 = left, 3 = right) and modifier flags. */
     public void clickgob(Gob gob, int button, int mods) {
+	BotAim.gob(gob, (button == 3) ? "right-click" : "click");
 	mapmsg("click", Coord.z, gob.rc.floor(OCache.posres), button, mods,
 	       0, (int)gob.id, gob.rc.floor(OCache.posres), 0, -1);
     }
@@ -723,6 +724,7 @@ public class BotContext {
 
     /* A right-click on the ground, e.g. to drop an action cursor (Dig) and keep the action going. */
     public void rclickmap(Coord2d mc) {
+	BotAim.spot(mc);
 	mapmsg("click", Coord.z, mc.floor(OCache.posres), 3, 0);
     }
 
@@ -732,17 +734,20 @@ public class BotContext {
      * of the gob was hit (as recorded from a real click).
      */
     public void clickgobpart(Gob gob, int button, Coord2d mc, int ovflag, int olid, int mesh) {
+	BotAim.gob(gob, (button == 3) ? "right-click" : "click");
 	mapmsg("click", Coord.z, mc.floor(OCache.posres), button, 0,
 	       ovflag, (int)gob.id, gob.rc.floor(OCache.posres), olid, mesh);
     }
 
     /* Uses the item held on the cursor on a map position (e.g. planting seeds). */
     public void itemactmap(Coord2d mc, int mods) {
+	BotAim.spot(mc);
 	mapmsg("itemact", Coord.z, mc.floor(OCache.posres), mods);
     }
 
     /* Uses the item held on the cursor on a gob. */
     public void itemactgob(Gob gob, int mods) {
+	BotAim.gob(gob, "use item on");
 	mapmsg("itemact", Coord.z, gob.rc.floor(OCache.posres), mods,
 	       0, (int)gob.id, gob.rc.floor(OCache.posres), 0, -1);
     }

@@ -48,6 +48,14 @@ public class Walker {
     }
 
     public Outcome walk(Coord2d goal, double tol, Set<Long> ignore, long timeout) {
+	try {
+	    return(walk0(goal, tol, ignore, timeout));
+	} finally {
+	    BotAim.walked();
+	}
+    }
+
+    private Outcome walk0(Coord2d goal, double tol, Set<Long> ignore, long timeout) {
 	ctx.note("Walking to %s", goal);
 	long deadline = System.currentTimeMillis() + timeout;
 	int stuck = 0, replans = 0, side = 1;
@@ -90,6 +98,7 @@ public class Walker {
 		sidestep(me, goal, side);
 		continue;
 	    }
+	    BotAim.path(goal, res.path);
 	    switch(follow(res.path, goal, tol, ignore, deadline)) {
 	    case DONE:
 		break;

@@ -68,11 +68,12 @@ public class ManualRec {
 			java.awt.image.BufferedImage img = AutoRun.image((gui == null) ? null : gui.ui, 3000);
 			if(img == null)
 			    continue;
-			String a = act, l = lastln;
-			img = AutoRun.stamp(img, now - start, a, l);
+			String a = act;
+			String[] ex = Stills.extras(gui, m);
+			img = Stills.make(img, now - start, a, ex, BotAim.inset(gui, 220, 25), (gui == null) ? null : gui.ui.mc);
 			String name = String.format("f%05d.jpg", n++);
 			javax.imageio.ImageIO.write(img, "jpg", fr.resolve(name).toFile());
-			index.write(name + "\t" + (now - start) + "\t" + now + "\t" + clean(a) + "\t" + clean(l) + "\n");
+			index.write(Stills.indexline(name, now - start, now, a, ex));
 			index.flush();
 		    }
 		} catch(InterruptedException e) {
@@ -83,8 +84,6 @@ public class ManualRec {
 	t.setDaemon(true);
 	t.start();
     }
-
-    private static String clean(String s) {return((s == null) ? "" : s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' '));}
 
     /* Every bot log line while recording ("HH:mm:ss text"); "REC ..." lines are the player's actions. */
     public static void line(String ln) {

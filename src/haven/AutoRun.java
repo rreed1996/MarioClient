@@ -336,7 +336,7 @@ public class AutoRun {
      * clock at a constant rate; if drawing stops the last frame is repeated.
      * run-....events.txt has "ms<TAB>activity" per change, and stills go to
      * run-....frames\ every 2 s and at each change, listed in its index.txt
-     * as "file<TAB>ms<TAB>epoch ms<TAB>activity<TAB>last log line"
+     * (see bot.Stills for its columns)
      * (the Scheduler builds review sheets from them, see sched.Review).
      */
     public static final double FRAMEEVERY = 2.0;
@@ -457,7 +457,7 @@ public class AutoRun {
 		    Files.createDirectories(dir);
 		    BotManager m = BotManager.get(g);
 		    Writer index = Files.newBufferedWriter(dir.resolve("index.txt"));
-		    long last = 0;
+		    long last = 0, msgat = g.lastmsgat;
 		    String lastact = null;
 		    int n = 0;
 		    while(!done && (n < 20000)) {
@@ -469,18 +469,24 @@ public class AutoRun {
 			boolean changed = (act != null) && !act.equals(lastact);
 			if(changed)
 			    event(act);
-			if(!changed && (now - last < FRAMEEVERY * 1000))
+			/* A new game message ("You have no room", ...): noted and shown. */
+			boolean said = (g.lastmsgat != msgat) && (g.lastmsgtext != null);
+			if(said) {
+			    msgat = g.lastmsgat;
+			    event("(game says: " + g.lastmsgtext + ")");
+			}
+			if(!changed && !said && (now - last < FRAMEEVERY * 1000))
 			    continue;
 			lastact = (act != null) ? act : lastact;
 			last = now;
 			java.awt.image.BufferedImage img = image(g.ui, 3000);
 			if(img == null)
 			    continue;
-			String logln = m.lastline();
-			img = stamp(img, now - recstart, lastact, logln);
+			String[] ex = Stills.extras(g, m);
+			img = Stills.make(img, now - recstart, lastact, ex, BotAim.inset(g, 220, 25));
 			String name = String.format("f%05d.jpg", n++);
 			javax.imageio.ImageIO.write(img, "jpg", dir.resolve(name).toFile());
-			index.write(name + "\t" + (now - recstart) + "\t" + now + "\t" + clean(lastact) + "\t" + clean(logln) + "\n");
+			index.write(Stills.indexline(name, now - recstart, now, lastact, ex));
 			index.flush();
 		    }
 		    index.close();
@@ -493,40 +499,8 @@ public class AutoRun {
 	t.start();
     }
 
-    private static String clean(String s) {return((s == null) ? "" : s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' '));}
-
-    public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act) {return(stamp(src, ms, act, null));}
-
-    /* Frame scaled to at most 1280 wide, with a bar showing time and activity, and the newest bot log line above it. */
-    public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act, String logln) {
-	int w = src.getWidth(), h = src.getHeight();
-	if(w > 1280) {
-	    h = h * 1280 / w;
-	    w = 1280;
-	}
-	w &= ~1;
-	h &= ~1;
-	java.awt.image.BufferedImage out = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB);
-	java.awt.Graphics2D gr = out.createGraphics();
-	gr.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-	gr.drawImage(src, 0, 0, w, h, null);
-	gr.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-	gr.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 16));
-	String text = String.format("%d:%02d  %s", ms / 60000, (ms / 1000) % 60, (act == null) ? "" : act);
-	gr.setColor(new java.awt.Color(0, 0, 0, 170));
-	gr.fillRect(0, h - 26, w, 26);
-	gr.setColor(java.awt.Color.WHITE);
-	gr.drawString(text, 8, h - 8);
-	if((logln != null) && !logln.isEmpty() && !logln.endsWith(" " + act)) {
-	    gr.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 14));
-	    gr.setColor(new java.awt.Color(0, 0, 0, 150));
-	    gr.fillRect(0, h - 48, w, 22);
-	    gr.setColor(new java.awt.Color(255, 230, 150));
-	    gr.drawString("log: " + logln, 8, h - 32);
-	}
-	gr.dispose();
-	return(out);
-    }
+    /* A still with the time and activity (see bot.Stills for the full one). */
+    public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act) {return(Stills.make(src, ms, act, null, null));}
 
     /* Writes the result, logs out and closes the client. */
     public static synchronized void finish(boolean ok, String why) {

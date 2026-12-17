@@ -36,10 +36,12 @@ public class Review {
     public static class Still {
 	public final Path file;
 	public final long ms, at;
-	public final String act, log;
-	public Still(Path file, long ms, long at, String act, String log) {
+	public final String act, log, state, msg, aim;
+	public Still(Path file, long ms, long at, String act, String log, String state, String msg, String aim) {
 	    this.file = file; this.ms = ms; this.at = at; this.act = act; this.log = log;
+	    this.state = state; this.msg = msg; this.aim = aim;
 	}
+	public Still(Path file, long ms, long at, String act, String log) {this(file, ms, at, act, log, "", "", "");}
     }
 
     /* The run's stills in order, from index.txt or (older runs) the file names alone. */
@@ -52,7 +54,9 @@ public class Review {
 		    String[] p = ln.split("\t", -1);
 		    if((p.length < 5) || !Files.isRegularFile(fr.resolve(p[0])))
 			continue;
-		    ret.add(new Still(fr.resolve(p[0]), Long.parseLong(p[1]), Long.parseLong(p[2]), p[3], p[4]));
+		    /* Older index lines stop after the log line. */
+		    ret.add(new Still(fr.resolve(p[0]), Long.parseLong(p[1]), Long.parseLong(p[2]), p[3], p[4],
+				      (p.length > 5) ? p[5] : "", (p.length > 6) ? p[6] : "", (p.length > 7) ? p[7] : ""));
 		}
 	    } catch(IOException | RuntimeException e) {
 	    }
@@ -193,7 +197,8 @@ public class Review {
     private static final Font NUMF = new Font(Font.SANS_SERIF, Font.BOLD, 22);
     private static final Font ACTF = new Font(Font.SANS_SERIF, Font.BOLD, 19);
     private static final Font LOGF = new Font(Font.SANS_SERIF, Font.PLAIN, 17);
-    private static final int CAPH = 92, PAD = 8;
+    private static final int CAPH = 132, PAD = 8;
+    private static final Color LOGC = new Color(255, 225, 140), STATEC = new Color(170, 240, 170), MSGC = new Color(255, 170, 90), AIMC = new Color(120, 225, 255);
 
     private static BufferedImage sheet(List<Still> all, List<Integer> sel, int from, int sheetno, int sheets, String title) throws IOException {
 	int cnt = Math.min(PER, sel.size() - from);
@@ -241,10 +246,15 @@ public class Review {
 		g.drawString(ln, x + 6, ty);
 		ty += 22;
 	    }
-	    if(!s.log.isEmpty() && !s.log.endsWith(" " + s.act)) {
-		g.setFont(LOGF);
-		g.setColor(new Color(255, 225, 140));
-		for(String ln : wrap(g.getFontMetrics(), "log: " + s.log, CELLW - 12, (ty > cy + 30) ? 2 : 3)) {
+	    /* Most telling first, while there is room. */
+	    g.setFont(LOGF);
+	    String[][] more = {{"aim: ", s.aim}, {"game: ", s.msg}, {"log: ", (s.log.endsWith(" " + s.act) ? "" : s.log)}, {"", s.state}};
+	    Color[] mc = {AIMC, MSGC, LOGC, STATEC};
+	    for(int i = 0; i < more.length; i++) {
+		if(more[i][1].isEmpty())
+		    continue;
+		g.setColor(mc[i]);
+		for(String ln : wrap(g.getFontMetrics(), more[i][0] + more[i][1], CELLW - 12, (i == 2) ? 2 : 1)) {
 		    if(ty > cy + CAPH - 4)
 			break;
 		    g.drawString(ln, x + 6, ty);
@@ -277,9 +287,34 @@ public class Review {
 
     public static List<Path> build(Path root, Path result, String title) {
 	String base = result.getFileName().toString().replaceFirst("\\.txt$", "");
-	return(build(dir(root, result), Video.frames(result), Video.events(result), result.resolveSibling(base + ".comments.txt"), result,
+	List<Path> ret = build(dir(root, result), Video.frames(result), Video.events(result), result.resolveSibling(base + ".comments.txt"), result,
 		     "The run's full bot log is run.txt here. In " + result.getParent() + ": the video is " + Video.recording(result).getFileName() +
-		     " and all stills are in " + Video.frames(result).getFileName() + "\\.", title));
+		     " and all stills are in " + Video.frames(result).getFileName() + "\\.", title);
+	errors(dir(root, result), result.resolveSibling(base + ".err.txt"));
+	return(ret);
+    }
+
+    /*
+     * The client's error output (Launcher keeps it as run-....err.txt):
+     * copied as errors.txt, its exception lines added to review.txt.
+     */
+    private static void errors(Path dir, Path err) {
+	try {
+	    if(!Files.isRegularFile(err) || !Files.isDirectory(dir))
+		return;
+	    Files.copy(err, dir.resolve("errors.txt"), StandardCopyOption.REPLACE_EXISTING);
+	    List<String> hits = new ArrayList<>();
+	    for(String ln : Files.readAllLines(err, StandardCharsets.ISO_8859_1)) {
+		if(ln.matches(".*(Exception|Error)\\b.*") && !ln.trim().startsWith("at ") && (hits.size() < 30))
+		    hits.add(ln.trim());
+	    }
+	    String txt = hits.isEmpty() ? "\nThe client's error output is errors.txt here (no exceptions in it).\n" :
+		("\nThe client reported " + hits.size() + ((hits.size() >= 30) ? "+" : "") + " exception line(s) (all of it in errors.txt here):\n" + String.join("\n", hits) + "\n");
+	    Path rv = dir.resolve("review.txt");
+	    if(Files.isRegularFile(rv))
+		Files.write(rv, txt.getBytes(StandardCharsets.UTF_8), StandardOpenOption.APPEND);
+	} catch(IOException | RuntimeException e) {
+	}
     }
 
     /*
@@ -314,10 +349,10 @@ public class Review {
 		.append(COLS).append(" across and ").append(ROWS).append(" down, numbered #1 on.\n");
 	    b.append("Stills: one at every change of activity, at times named in thread comments, all of the last ")
 		.append(ENDMS / 1000).append(" s, and evenly spread between.\n\n");
-	    b.append("#  sheet  time  still  activity | newest log line\n");
+	    b.append("#  sheet  time  still  activity | newest log line | aim | game message | character\n");
 	    for(int k = 0; k < sel.size(); k++) {
 		Still s = all.get(sel.get(k));
-		b.append(String.format("#%d  %d  %s  %s  %s | %s\n", k + 1, k / PER + 1, time(s.ms), s.file.getFileName(), s.act, s.log));
+		b.append(String.format("#%d  %d  %s  %s  %s | %s | %s | %s | %s\n", k + 1, k / PER + 1, time(s.ms), s.file.getFileName(), s.act, s.log, s.aim, s.msg, s.state));
 	    }
 	    List<String> ev = (events == null) ? Collections.emptyList() : Video.eventfile(events);
 	    if(!ev.isEmpty()) {
