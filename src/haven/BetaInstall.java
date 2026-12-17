@@ -26,7 +26,11 @@ import java.util.*;
  */
 public class BetaInstall extends Window {
     private static final Set<String> ALLOWED = new HashSet<>(Arrays.asList(
-	"WHITELIST"
+	/* Robert's accounts saved on his home PC (2026-12-17). */
+	"4bdddef3e1db8a2963e1751de2c9f1e6bf69247aeb71ae3b233db2543f126800",
+	"b010343ab2cae2a8adf9202d97b40c8332e5faae9939330a421d0b6486ede6f2",
+	"ab670c94043b28b22e196fb0e436cc32c9848fbb1f26a3c7f360c93abea11294",
+	"4b1a518024f1c62f5fbafc98c57c3397d41ee4b6ab96cafae400dabfa11b4636"
     ));
     private static BetaInstall open = null;
     private final Label status, where;
