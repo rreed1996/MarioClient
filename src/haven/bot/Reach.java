@@ -354,8 +354,7 @@ public class Reach {
 	    why = "it holds " + item + ", which goes in " + FullLooks.pileres(item) + ", not " + pres;
 	if(why != null) {
 	    ctx.log("%s: a window opened at the pile at %s but isn't its own (%s)", what, p.rc, why);
-	    ctx.closewindow(b);
-	    ctx.sleep(300);
+	    ctx.closewait(b);
 	    return(null);
 	}
 	if(known.isEmpty() && !tl.isEmpty()) {
@@ -455,8 +454,7 @@ public class Reach {
 	    why = "its grid is " + wh + ", not " + kgrid;
 	if(why != null) {
 	    ctx.log("A window opened at the %s at %s but isn't its own (%s)", Inv.shortname(res), g.rc, why);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	    return(null);
 	}
 	if((key != null) && known.isEmpty() && !tl.isEmpty()) {
@@ -546,8 +544,7 @@ public class Reach {
 	    Window wnd = got[0];
 	    if((wnd != null) && (edgedist(ctx, g) > OPENREACH)) {
 		ctx.log("A \"%s\" window opened %.0f units from the object at %s; not its own", cap, edgedist(ctx, g), g.rc);
-		ctx.closewindow(wnd);
-		ctx.sleep(300);
+		ctx.closewait(wnd);
 		wnd = null;
 	    }
 	    if(wnd != null)

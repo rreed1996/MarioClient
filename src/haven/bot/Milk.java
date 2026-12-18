@@ -55,8 +55,7 @@ public class Milk {
 	    List<String> btx = ctx.texts(w);
 	    double l = Swill.readcistern(btx)[0];
 	    ret.add(new Src(b, false, l, kind(btx)));
-	    ctx.closewindow(w);
-	    ctx.sleep(300);
+	    ctx.closewait(w);
 	}
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Swill.CISTERN)))) {
 	    ctx.check();
@@ -71,8 +70,7 @@ public class Milk {
 		milk |= Needs.ismilk(t);
 	    if(milk)
 		ret.add(new Src(c, true, Swill.readcistern(tx)[0], kind(tx)));
-	    ctx.closewindow(w);
-	    ctx.sleep(300);
+	    ctx.closewait(w);
 	}
 	List<String> d = new ArrayList<>();
 	for(Src s : ret)

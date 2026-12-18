@@ -61,8 +61,7 @@ public class SeedSort {
 	    if(q < 0)
 		ctx.log("Seed sorting: no quality shown for the barrel at %s (%s)", b.rc, String.join(" / ", tx));
 	}
-	ctx.closewindow(w);
-	ctx.sleep(300);
+	ctx.closewait(w);
 	return(true);
     }
 

@@ -239,8 +239,7 @@ public class KeepBest {
 		}
 	    }
 	    ctx.sleep(300);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	}
 	return(n);
     }

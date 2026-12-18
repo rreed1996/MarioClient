@@ -574,8 +574,7 @@ public class QualityFarmBot extends Bot {
 			singles.add(new Single(c.id, q));
 		}
 	    }
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	}
 	if(nofree) {
 	    res.why = "no empty tile, nothing planted";
@@ -727,8 +726,7 @@ public class QualityFarmBot extends Bot {
 		    throw(new IllegalStateException("Couldn't take the seed pile " + p + " out"));
 		it.remove();
 	    }
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	}
     }
 
@@ -812,8 +810,7 @@ public class QualityFarmBot extends Bot {
 	}
 	if(!ctx.waitfor(() -> Inv.units(ctx, si) > was, 3000))
 	    throw(new IllegalStateException("Couldn't take the best " + Inv.shortname(item) + " out"));
-	ctx.closewindow(inv);
-	ctx.sleep(300);
+	ctx.closewait(inv);
     }
 
     /* The carried pile of the seed with this pile's size and quality. */

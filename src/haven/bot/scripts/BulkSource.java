@@ -164,8 +164,7 @@ public class BulkSource {
 		if(want.test(w))
 		    s.stacks.add(new double[] {BotContext.q(w), BotContext.units(w)});
 	    }
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	    if(!s.stacks.isEmpty())
 		r.srcs.add(s);
 	}
@@ -384,8 +383,7 @@ public class BulkSource {
 	for(WItem w : ctx.items(inv))
 	    if(want.test(w)) t.src.stacks.add(new double[] {BotContext.q(w), BotContext.units(w)});
 	boolean got = Taking.n(ctx, want) > base;
-	ctx.closewindow(inv);
-	ctx.sleep(300);
+	ctx.closewait(inv);
 	return(got);
     }
 

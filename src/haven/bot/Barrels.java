@@ -267,8 +267,7 @@ public class Barrels {
 		}
 		ctx.closewindow(w);
 	    } else {
-		ctx.closewindow(w);
-		ctx.sleep(300);
+		ctx.closewait(w);
 		ctx.clickgob(b, 3, UI.MOD_SHIFT | UI.MOD_CTRL);
 		ctx.waitfor(() -> !filled(b) || (ctx.freeslots(ctx.maininv()) == 0), 5000);
 		ctx.sleep(500);

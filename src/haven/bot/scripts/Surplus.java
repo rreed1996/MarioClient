@@ -55,8 +55,7 @@ public class Surplus {
 	    /* What each container holds, for taking the area's lowest quality first. */
 	    if(seen != null)
 		seen.put(c.id, here);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	}
 	/* Every barrel with anything in it is opened, and its window says
 	 * what it holds (never miss one by guessing from its look). */
@@ -86,8 +85,7 @@ public class Surplus {
 		     (amt >= 0) ? (String.format("%.0f ", amt) + title) : ("not " + title));
 	    if(amt > 0)
 		n += (int)amt;
-	    ctx.closewindow(w);
-	    ctx.sleep(300);
+	    ctx.closewait(w);
 	}
 	int missed = 0;
 	for(Gob p : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES)))) {
@@ -102,8 +100,7 @@ public class Surplus {
 		    n += Math.max(0, box.count);
 	    } catch(Loading l) {
 	    }
-	    ctx.closewindow(box);
-	    ctx.sleep(300);
+	    ctx.closewait(box);
 	}
 	if(missed > 0)
 	    ctx.log("InvMan: %d pile(s) not reached; not counted", missed);
@@ -238,8 +235,7 @@ public class Surplus {
 		    here.add(new double[] {BotContext.q(w), BotContext.units(w)});
 	    }
 	    seen.put(c.id, here);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	}
 	return(seen);
     }
@@ -310,8 +306,7 @@ public class Surplus {
 		    p[0]--;
 	    }
 	    ctx.sleep(300);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	}
     }
 
@@ -553,8 +548,7 @@ public class Surplus {
 		if((over <= 0) || dry) {
 		    if(!dry)
 			repack(ctx, inv, c);
-		    ctx.closewindow(inv);
-		    ctx.sleep(300);
+		    ctx.closewait(inv);
 		    break;
 		}
 		List<WItem> cand = new ArrayList<>();
@@ -578,8 +572,7 @@ public class Surplus {
 		ctx.sleep(300);
 		if(moved == 0)
 		    repack(ctx, inv, c);
-		ctx.closewindow(inv);
-		ctx.sleep(300);
+		ctx.closewait(inv);
 		if(moved == 0) {
 		    if(cand.isEmpty())
 			ctx.log("InvMan: nothing in the quality chest at %s is on the Swill list or has an Excess quality seeds area", c.rc);

@@ -167,8 +167,7 @@ public class TidyBot extends Bot {
 		left |= stray.test(w);
 	    if(!left)
 		clean.add(c.id);
-	    ctx.closewindow(inv);
-	    ctx.sleep(300);
+	    ctx.closewait(inv);
 	    if(left)
 		return(true);
 	}
