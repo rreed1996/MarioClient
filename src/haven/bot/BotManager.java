@@ -428,6 +428,8 @@ public class BotManager {
      * default), or a trip refused for want of Travel Weariness (always, owner 2026-12-18).
      */
     private volatile boolean bedwanted = false;
+    /* Steps run before going to bed, e.g. storing what a job that ended early still carries (ClayBot). */
+    public final List<Step> beforebed = new java.util.concurrent.CopyOnWriteArrayList<>();
     public volatile boolean weary = false;
 
     static boolean wantsbed(Step st) {
@@ -453,6 +455,7 @@ public class BotManager {
 	lastok = null;
 	bedwanted = false;
 	weary = false;
+	beforebed.clear();
 	try {
 	    for(Step st : steps) {
 		try {
@@ -479,6 +482,13 @@ public class BotManager {
 	    if(!stopped && !gone && (bedwanted || weary)) {
 		if(weary && !bedwanted)
 		    log("Not enough Travel Weariness left: going to bed to clear it");
+		for(Step b : new ArrayList<>(beforebed)) {
+		    try {
+			runstep(b);
+		    } catch(Throwable t) {
+			log("Before bed, " + b.bot + " failed: " + t.getMessage());
+		    }
+		}
 		try {
 		    runstep(new Step("bed", new LinkedHashMap<>()));
 		} catch(Throwable t) {
