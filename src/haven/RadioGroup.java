@@ -54,6 +54,15 @@ public class RadioGroup {
 	    return(true);
 	}
 
+	/* The button's text. */
+	public String text() {return((lbl == null) ? null : lbl.text);}
+
+	/* Picks this button, as a click on it would (bots). */
+	public void pick() {
+	    if(!a)
+		check(this);
+	}
+
 	public void changed(boolean val) {
 	    a = val;
 	    super.changed(val);
