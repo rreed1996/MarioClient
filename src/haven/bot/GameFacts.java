@@ -76,6 +76,11 @@ public class GameFacts {
 	f("num.pave.floor", Kind.NUMBER, "25", null, null, "Stamina % paving is sized to stop at: the game stops it with too tired near 20% (owner, 2026-12-12)");
 	f("dir.paving", Kind.FOLDER, "gfx/tiles/paving/", null, null, "Stone paving tiles: a name in this folder ending in the stone's name (a run learns the real one)");
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
+	f("tile.ballclay", Kind.TILE, "gfx/tiles/water,gfx/tiles/owater", null, null, "Shallow water tiles: where ball clay is dug (owner, 2026-12-18)");
+	f("item.ballclay", Kind.OBJECT, "gfx/invobjs/clay-ball", null, null, "Ball clay as dug (1x1, stacks)");
+	f("msg.dugout", Kind.INFO, "already been dug out", null, null, "Part of the game's message on a tile dug already (clay)");
+	f("curs.dig", Kind.INFO, "dig", null, null, "Part of the Dig action cursor's name (a guess; the wait for it is capped at 2 s)");
+	f("num.clay.regrow", Kind.NUMBER, "24", null, null, "Hours before a dug-out clay tile is tried again (a guess)");
 	f("item.pickaxe", Kind.OBJECT, "pickaxe", null, null, "Part of a pickaxe's name (put on to dig and to chip stone)");
 	f("item.dig.drop", Kind.INFO, "snow", null, null, "What digging gives that isn't stone (short item names): dropped where it was dug");
 	f("item.saw", Kind.OBJECT, "saw", null, null, "Part of a saw's name (worn in a hand to make boards)");

@@ -728,6 +728,12 @@ public class BotContext {
 	mapmsg("click", Coord.z, mc.floor(OCache.posres), 3, 0);
     }
 
+    /* Left-clicks the ground with modifier flags (UI.MOD_SHIFT...), e.g. a Shift-click with an action's cursor. */
+    public void clickmap(Coord2d mc, int mods) {
+	BotAim.spot(mc);
+	mapmsg("click", Coord.z, mc.floor(OCache.posres), 1, mods);
+    }
+
     /*
      * Clicks a specific part of a gob, e.g. a house's door: mc is where on
      * the map the click lands; ovflag/olid/mesh say which overlay/mesh
@@ -1224,9 +1230,14 @@ public class BotContext {
 
     /* Is the cursor the area cursor ("harvest", e.g. after right-clicking seeds to plant)? */
     public boolean areacursor() {
+	return(cursoris("harvest"));
+    }
+
+    /* Is the cursor one whose resource name contains part (an action's cursor, "dig")? */
+    public boolean cursoris(String part) {
 	for(Widget w : new Widget[] {gui.map, gui, ui.root}) {
 	    try {
-		if((w != null) && (w.cursor != null) && w.cursor.get().name.contains("harvest"))
+		if((w != null) && (w.cursor != null) && w.cursor.get().name.contains(part))
 		    return(true);
 	    } catch(Loading l) {
 	    }
