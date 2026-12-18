@@ -6,8 +6,9 @@ import java.util.*;
 
 /*
  * cellar area=AREA
- * Digs out the cellar of the house the character is in (owner, 2026-12-18). Starts in the house, or
- * travels to the area named (one drawn inside the house) first.
+ * Digs out the cellar of a house (owner, 2026-12-18). Started outside, the player Shift+left-clicks
+ * the house and the bot goes in; started in the house (or with an area drawn inside it), it works there.
+ * With no cellar door and no sign for one, the sign is placed where that kind of house has it (fact house.KIND).
  *
  * From the owner's recording (2026-12-18): an unbuilt Cellar Door sign is built first, its materials
  * (5 boards, 20 blocks of wood, 1 metal bar) fetched as for any building sign. Then each dig is a plain
@@ -39,12 +40,21 @@ public class CellarBot extends Bot {
 	    if(ctx.holding())
 		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
 	}
+	/* Outside (no house door of the inside kind in view): the player points at the house and the bot goes in. */
+	if((door(ctx) == null) && (insidedoor(ctx) == null))
+	    enter(ctx);
 	Gob door = door(ctx);
 	if(door == null) {
 	    buildsign(ctx);
 	    door = door(ctx);
+	}
+	if(door == null) {
+	    /* No cellar door and no sign for one: the sign goes where this kind of house has it (owner). */
+	    place(ctx);
+	    buildsign(ctx);
+	    door = door(ctx);
 	    if(door == null)
-		throw(new IllegalStateException("No cellar door here: start the job in the house with the cellar door (or its sign)"));
+		throw(new IllegalStateException("The Cellar Door sign was placed but isn't built (see #information); the cellar can't be dug yet"));
 	}
 	String err = Tools.put(ctx, Felling::ispickaxe, "pickaxe");
 	if(err != null)
@@ -80,6 +90,105 @@ public class CellarBot extends Bot {
     private static Gob door(BotContext ctx) {
 	String r = GameFacts.s("obj.cellardoor");
 	return(ctx.nearest(ctx.gobs(g -> r.equals(BotContext.resname(g)))));
+    }
+
+    /* A house's door seen from inside (gfx/terobjs/arch/KIND-door), nearest first, or null when outside. */
+    private static Gob insidedoor(BotContext ctx) {
+	String dir = GameFacts.s("dir.arch"), end = GameFacts.s("name.housedoor"), cellar = GameFacts.s("obj.cellardoor");
+	return(ctx.nearest(ctx.gobs(g -> {
+		    String r = BotContext.resname(g);
+		    return((r != null) && r.startsWith(dir) && r.endsWith(end) && !r.equals(cellar));
+		})));
+    }
+
+    /* What is known of a kind of house (fact house.KIND): where to stand outside its door, the door's part, the cellar's place. */
+    private static double[] housefact(String kind) {
+	String v = GameFacts.s("house." + kind, "").trim();
+	if(v.isEmpty())
+	    return(null);
+	String[] f = v.split(",");
+	double[] ret = new double[f.length];
+	try {
+	    for(int i = 0; i < f.length; i++)
+		ret[i] = Double.parseDouble(f[i].trim());
+	} catch(NumberFormatException e) {
+	    return(null);
+	}
+	return((ret.length >= 6) ? ret : null);
+    }
+
+    /*
+     * Asks the player to Shift+left-click the house and goes in through its door: a right-click on the
+     * door part of the house (the cue: the character lands on the inside map).
+     */
+    private void enter(BotContext ctx) {
+	String dir = GameFacts.s("dir.arch");
+	ctx.note("Cellar: Shift+left-click the house to dig the cellar in");
+	Notify.info("Cellar: Shift+left-click the house whose cellar is to be dug (waiting 2 minutes).");
+	Gob house = ClickPick.await(ctx, 120000);
+	if(house == null)
+	    throw(new IllegalStateException("No house was clicked (Shift+left-click it within 2 minutes of starting the job)"));
+	String res = BotContext.resname(house);
+	if((res == null) || !res.startsWith(dir))
+	    throw(new IllegalStateException("That isn't a house: " + res));
+	String kind = res.substring(dir.length());
+	double[] hf = housefact(kind);
+	if(hf == null)
+	    throw(new IllegalStateException("The bot doesn't know the door of a " + kind + " yet: walk in yourself and start the job inside"));
+	Coord2d stand = house.rc.add(Coord2d.of(hf[0], hf[1]).rot(house.a));
+	ctx.walk(stand, 1.5 * MCache.tilesz.x);
+	for(int tries = 0; tries < 3; tries++) {
+	    ctx.check();
+	    Coord2d before = ctx.mypos();
+	    long segbefore = ctx.lc.cursegment();
+	    ctx.clickgobpart(house, 3, house.rc, 0, 0, (int)hf[2]);
+	    boolean in = ctx.waitfor(() -> {
+		    Coord2d now = ctx.mypos();
+		    long sg = ctx.lc.cursegment();
+		    return((now != null) && (before != null) && ((now.dist(before) > Recorder.JUMP) || ((sg >= 0) && (segbefore >= 0) && (sg != segbefore))));
+		}, 20000);
+	    if(in) {
+		/* The inside map and its objects arrive: the house's door seen from inside. */
+		ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now) && (insidedoor(ctx) != null));}, 15000);
+		if(insidedoor(ctx) != null)
+		    return;
+		throw(new IllegalStateException("Went through the door of the " + kind + " but this doesn't look like the inside of a house"));
+	    }
+	}
+	throw(new IllegalStateException("Couldn't get in through the door of the " + kind));
+    }
+
+    /* Places a Cellar Door sign where this kind of house has its cellar (fact house.KIND, measured from the door inside). */
+    private void place(BotContext ctx) {
+	Gob hd = insidedoor(ctx);
+	if(hd == null)
+	    throw(new IllegalStateException("No cellar door here: start the job in the house, or outside it and Shift+left-click the house"));
+	String res = BotContext.resname(hd), dir = GameFacts.s("dir.arch"), end = GameFacts.s("name.housedoor");
+	String kind = res.substring(dir.length(), res.length() - end.length());
+	double[] hf = housefact(kind);
+	if(hf == null)
+	    throw(new IllegalStateException("The bot doesn't know where the cellar of a " + kind + " goes yet: place the Cellar Door sign yourself and start the job again"));
+	Coord2d at = hd.rc.add(Coord2d.of(hf[3], hf[4]).rot(hd.a));
+	double ang = hd.a + Math.toRadians(hf[5]);
+	String sign = GameFacts.s("obj.consobj");
+	if(ctx.placing())
+	    ctx.cancelplace();
+	ctx.act(GameFacts.s("act.build"), Inv.shortname(GameFacts.s("obj.cellardoor")));
+	if(!ctx.waitfor(ctx::placing, 4000)) {
+	    /* As the menu sends it, with its modifier number. */
+	    synchronized(ctx.ui) {ctx.gui.menu.wdgmsg("act", GameFacts.s("act.build"), Inv.shortname(GameFacts.s("obj.cellardoor")), 0);}
+	    if(!ctx.waitfor(ctx::placing, 4000))
+		throw(new IllegalStateException("The Cellar Door can't be picked from the build menu (is it learned?)"));
+	}
+	ctx.log("Cellar: placing the Cellar Door sign at %s", BotContext.tileof(at));
+	ctx.placeat(at, ang, 0);
+	/* The cue: a sign standing on the spot. */
+	boolean up = ctx.waitfor(() -> !ctx.gobs(g -> sign.equals(BotContext.resname(g)) && (g.rc.dist(at) < MCache.tilesz.x / 2)).isEmpty(), 30000);
+	if(ctx.placing())
+	    ctx.cancelplace();
+	if(!up)
+	    throw(new IllegalStateException("The game didn't put the Cellar Door sign down at " + BotContext.tileof(at) + " (something in the way?)"));
+	ctx.waitstopped(3000);
     }
 
     /* Builds the Cellar Door sign in view (another sign is left alone). */

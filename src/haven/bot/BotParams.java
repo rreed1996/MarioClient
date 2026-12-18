@@ -199,8 +199,8 @@ public class BotParams {
 	bot("clay", "Dig ball clay", "Digs ball clay on every shallow water tile of the Ball Clay areas and stores it in the nearest Storage area that takes it, travelling between networks.",
 	    area("area", "Ball Clay area", "ballclay", false, "The area to dig. Empty: every area with the Ball Clay role, nearest first"),
 	    number("count", "Clay to dig", "", false, "Stop after this much clay. Empty: dig every shallow water tile not dug lately"));
-	bot("cellar", "Dig a cellar", "Builds the house's Cellar Door sign if it isn't built yet, then digs boulders out of the cellar door, sets each down on an empty spot, chips it and drops the stone, until a dig takes the character down into the finished cellar.",
-	    area("area", "Area in the house", null, false, "An area drawn inside the house with the cellar: the bot goes there first. Empty: start the job in the house"));
+	bot("cellar", "Dig a cellar", "Started outside: Shift+left-click the house and the bot goes in. Places the Cellar Door sign if the house has none, builds it, then digs boulders out of the cellar door, sets each down on an empty spot, chips it and drops the stone, until a dig takes the character down into the finished cellar.",
+	    area("area", "Area in the house", null, false, "An area drawn inside the house: the bot goes there first. Empty: start the job in the house, or outside it and Shift+left-click the house"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),

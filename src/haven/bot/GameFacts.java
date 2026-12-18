@@ -135,7 +135,7 @@ public class GameFacts {
 	/* Folders: every object of a kind starts with these. */
 	f("dir.plants", Kind.FOLDER, "gfx/terobjs/plants/", null, null, "Crops in fields (each crop's plant is checked too)");
 	f("dir.grounditems", Kind.FOLDER, "gfx/terobjs/items/", "gfx/terobjs/items/tobacco-fresh", null, "Items lying on the ground (straw, fibres...)");
-	f("dir.arch", Kind.FOLDER, "gfx/terobjs/arch/", "gfx/terobjs/arch/stonemansion-door", null, "Buildings, walls, gates, doors");
+	f("dir.arch", Kind.FOLDER, "gfx/terobjs/arch/", "gfx/terobjs/arch/stonemansion-door", null, "Buildings, walls, gates, doors (a house is KIND here; its door seen from inside is KIND and name.housedoor)");
 	f("dir.players", Kind.FOLDER, "gfx/borka/", null, null, "Players");
 	f("dir.animals", Kind.FOLDER, "gfx/kritter/", null, null, "Animals");
 	/* The dangerous animal list's defaults (Danger), until it is changed in its window. */
@@ -286,6 +286,9 @@ public class GameFacts {
 	f("info.reserved", Kind.INFO, "ui/tt/reserved", "ui/tt/reserved", null, "Item info on an item being used up by building");
 	obj("obj.consobj", "gfx/terobjs/consobj", "A building sign (its window is titled with the building's name)");
 	obj("obj.cellardoor", "gfx/terobjs/arch/cellardoor", "A built cellar door in a house: right-clicked, it digs out a boulder until the cellar is done (then it takes the character down)");
+	f("name.housedoor", Kind.INFO, "-door", null, null, "End of the name of a house's door seen from inside (stonemansion-door)");
+	f("act.build", Kind.INFO, "bp", null, null, "The menu action that starts placing a building (recording: bp, cellardoor)");
+	f("house.stonemansion", Kind.INFO, "54,0,16,-60.5,38.5,0", null, null, "Stone mansion: where to stand outside its door (x,y from its middle, turned with it), the door's part number, and the cellar door's place inside (x,y from the inside door, turned with it, and its facing in degrees); recordings 2026-12-18");
 	f("win.cellardoor", Kind.WINDOW, "Cellar Door", null, "obj.consobj", "A cellar door sign's window: 5 boards, 20 blocks of wood, 1 metal bar");
 	f("win.keep", Kind.WINDOW, "Inventory,Belt,Equipment", null, null, "Windows with items that stay open while building (container and craft windows are closed)");
 	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");
