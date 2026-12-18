@@ -52,6 +52,8 @@ public class ClayBot extends Bot {
 	    Set<Coord> done = new HashSet<>();
 	    int fails = 0;
 	    while((want <= 0) || (made < want)) {
+		if(milkout(ctx))
+		    milkrun(ctx, da);
 		ctx.check();
 		if(ctx.freeslots(ctx.maininv()) <= KEEPFREE) {
 		    store(ctx);
@@ -143,6 +145,12 @@ public class ClayBot extends Bot {
 	    }
 	    long start = System.currentTimeMillis();
 	    while(System.currentTimeMillis() - start < 15 * 60000L) {
+		/* Out of milk: this trip ends before the drinking would walk off for more (owner). */
+		if(milkout(ctx)) {
+		    ctx.stopaction();
+		    ctx.waitstopped(3000);
+		    break;
+		}
 		ctx.check();
 		dropother(ctx, before);
 		/* Every tile the character digs on (hourglass up) is dug out after. */
@@ -361,6 +369,48 @@ public class ClayBot extends Bot {
      * across networks if need be), with the deposit job.
      */
     static void store(BotContext ctx) throws Exception {
+	store(ctx, false);
+    }
+
+    /* The trip home to the hearth fire; when it doesn't move the character the job ends with an alert (no long walk). */
+    static void hearth(BotContext ctx, String why) {
+	ctx.log("Clay: %s; travelling home to the hearth fire", why);
+	if(!Travel.home(ctx)) {
+	    String m = "the trip home to the hearth fire didn't move the character (" + why + ")";
+	    Notify.alert("clayhome", "Clay: %s; the job ended where it was", m);
+	    throw(new IllegalStateException(m));
+	}
+    }
+
+    /* Is there no milk left on the character (inventory, belt, hands)? */
+    static boolean milkout(BotContext ctx) {
+	for(GItem it : Needs.drinks(ctx))
+	    if(Needs.ismilk(Needs.liquid(it))) return(false);
+	return(true);
+    }
+
+    /*
+     * Out of milk (owner, 2026-12-18): the trip ends, home to the hearth fire, the clay into storage, the
+     * milk topped up at a Drinking hub, then back to the clay.
+     */
+    static void milkrun(BotContext ctx, Areas.Area da) throws Exception {
+	ctx.log("Clay: out of milk; ending this trip");
+	/* Only from out at the clay: already home (the run's start) the hearth fire trip wouldn't move. */
+	Area t = da.tiles(ctx.lc);
+	Coord2d me = ctx.mypos();
+	boolean out = (t != null) && (me != null) && (me.dist(BotContext.tilecenter(t.ul.add(t.sz().div(2)))) <= 60 * MCache.tilesz.x);
+	if(out)
+	    hearth(ctx, "out of milk");
+	store(ctx, out);
+	ctx.note("Topping up milk");
+	Needs.refill(ctx);
+	if(milkout(ctx))
+	    throw(new IllegalStateException("out of milk, and the Drinking hubs gave none"));
+	ctx.log("Clay: milk topped up; back to the clay");
+    }
+
+    /* home: the character is home already (no hearth fire trip for the storage). */
+    static void store(BotContext ctx, boolean home) throws Exception {
 	Set<String> names = new TreeSet<>();
 	WItem one = null;
 	for(WItem w : ctx.items(ctx.maininv())) {
@@ -380,11 +430,8 @@ public class ClayBot extends Bot {
 	ctx.note("Taking the clay to %s", dest.name);
 	/* Storage in another network than the clay: the trip home to the hearth fire first, the way on from there (owner). */
 	String to = Networks.of(dest, ctx.graph, ctx.lc), here = Networks.here(ctx, 30 * MCache.tilesz.x);
-	if((to != null) && (here != null) && !to.equals(here)) {
-	    ctx.log("Clay: storage %s is in %s, the clay in %s; travelling home to the hearth fire first", dest.name, to, here);
-	    if(!Travel.home(ctx))
-		ctx.log("Clay: the trip home didn't move the character; going the long way");
-	}
+	if(!home && (to != null) && (here != null) && !to.equals(here))
+	    hearth(ctx, "storage " + dest.name + " is in " + to + ", the clay in " + here);
 	goto_(ctx, dest);
 	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
 	    ctx.mgr().runstep(st);
