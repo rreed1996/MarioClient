@@ -130,7 +130,17 @@ public class ClayBot extends Bot {
     static int dig(BotContext ctx, Coord t, Set<WItem> before, int room, Set<Coord> dug) {
 	if(ctx.holding())
 	    ctx.putback();
-	try(Needs.Held h = Needs.inplace()) {
+	/* A drink in place goes on while the game digs: the inventory is watched then too (owner: it filled
+	 * during a minute-long drink). */
+	boolean[] full = {false};
+	Runnable watch = () -> {
+	    if(!full[0] && (ctx.freeslots(ctx.maininv()) <= KEEPFREE)) {
+		full[0] = true;
+		dropcursor(ctx);
+		ctx.stopaction();
+	    }
+	};
+	try(Needs.Held h = Needs.inplace(watch)) {
 	    long msg0 = ctx.gui.lastmsgat;
 	    if(!ctx.menuact(GameFacts.s("act.dig"))) {
 		synchronized(ctx.ui) {ctx.gui.wdgmsg("act", "dig", 0);}
@@ -197,8 +207,21 @@ public class ClayBot extends Bot {
 	    final int seen = n;
 	    ctx.waitfor(() -> newclay(ctx, before) > seen, 1000);
 	    dropother(ctx, before);
+	    clearhand(ctx);
 	    return(newclay(ctx, before));
 	}
+    }
+
+    /* Clay that came onto the cursor (the inventory was full): back in if there is room, else dropped. */
+    static void clearhand(BotContext ctx) {
+	if(!ctx.holding())
+	    return;
+	ctx.putback();
+	if(ctx.waitfor(() -> !ctx.holding(), 1000))
+	    return;
+	ctx.log("Clay: no room for what is on the cursor; dropping it");
+	ctx.dropheld();
+	ctx.waitfor(() -> !ctx.holding(), 2000);
     }
 
     static boolean digcursor(BotContext ctx) {
@@ -418,6 +441,7 @@ public class ClayBot extends Bot {
 
     /* home: the character is home already (no hearth fire trip for the storage). */
     static void store(BotContext ctx, boolean home) throws Exception {
+	clearhand(ctx);
 	Set<String> names = new TreeSet<>();
 	WItem one = null;
 	for(WItem w : ctx.items(ctx.maininv())) {
