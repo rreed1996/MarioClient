@@ -126,6 +126,7 @@ public class BotForm extends JPanel {
 	form.removeAll();
 	getters.clear();
 	varcomps.clear();
+	varnames.clear();
 	BotParams.Bot b = curbot();
 	GridBagConstraints c = new GridBagConstraints();
 	c.insets = new Insets(2, 4, 2, 4);
@@ -240,12 +241,15 @@ public class BotForm extends JPanel {
 
     /* Scenario variables: one field per $NAME in the chosen scenario's steps. */
     private final List<Component> varcomps = new ArrayList<>();
+    /* The variables' names, so only their fields are dropped when another scenario is chosen (not Go to bed, network). */
+    private final Set<String> varnames = new HashSet<>();
 
     private void buildvars(JComboBox<?> sc, Map<String, String> vals) {
 	for(Component c : varcomps)
 	    form.remove(c);
 	varcomps.clear();
-	getters.keySet().removeIf(k -> !k.equals("name"));
+	getters.keySet().removeAll(varnames);
+	varnames.clear();
 	Object o = sc.getEditor().getItem();
 	Scenarios.Scenario s = null;
 	try {
@@ -295,6 +299,7 @@ public class BotForm extends JPanel {
 	    c.gridx = 2; form.add(h, c); varcomps.add(h);
 	    y++;
 	    getters.put(v, get);
+	    varnames.add(v);
 	}
 	form.revalidate();
 	form.repaint();
