@@ -1693,6 +1693,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    haven.bot.BotAim.draw(this, g);	/* MarioClient: what the bot aims at, on recordings */
 	    haven.bot.OpenSideView.draw(this, g);
 	    haven.bot.FallPreview.draw(this, g);
+	    haven.bot.Construction.draw(this, g);
 	    glob.map.reqarea(cc.floor(tilesz).sub(MCache.cutsz.mul(view + 1)),
 			     cc.floor(tilesz).add(MCache.cutsz.mul(view + 1)));
 	} catch(Loading e) {

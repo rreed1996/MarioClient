@@ -171,6 +171,8 @@ public class BotParams {
 	    number("count", "Buildings to finish", "", false, "Empty or 0: every sign found"),
 	    text("stops", "Areas to visit", "", false, "Area names separated by ; (signs seen on arriving are built)"),
 	    text("patrol", "Network to patrol", "", false, "Visits every waypoint of this route network and builds the signs seen there"));
+	bot("construct", "Build Construction areas", "Places the building chosen on each Construction area at every planned spot (the outlines shown in its role settings) and builds each sign with materials from storage.",
+	    area("area", "Construction area", Construction.ROLE, false, "One area to build. Empty: every area with the Construction role, nearest first"));
 	bot("market", "Read a market", "Reads the barter stands of a market: travels there if not already in it, then visits every waypoint of the market's route network and records each stand within reach once.",
 	    text("market", "Market network", "", true, "The market's route network (Waypoints window)"),
 	    number("reach", "Stand distance (tiles)", "5", false, "Stands this close to the route are read"),

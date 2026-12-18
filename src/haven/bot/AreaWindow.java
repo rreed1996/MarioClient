@@ -402,7 +402,7 @@ public class AreaWindow extends Window {
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
-	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE))
+	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -417,6 +417,13 @@ public class AreaWindow extends Window {
 	if(r.equals(STONEDIG)) {
 	    String st = Paving.stoneof(a, STONEDIG);
 	    return(st.isEmpty() ? "any stone" : st);
+	}
+	if(r.equals(Construction.ROLE)) {
+	    Construction.Plan cp = Construction.plan(a);
+	    if((cp == null) || cp.build.isEmpty())
+		return("no building chosen");
+	    Construction.Kind ck = Construction.known(cp.build);
+	    return((ck != null) ? ck.title : cp.build);
 	}
 	if(r.equals(Landscape.ROLE)) {
 	    Areas.Area ref = Landscape.ref(areas, a);
@@ -480,6 +487,7 @@ public class AreaWindow extends Window {
 	    if((popup != null) && (popup.parent == settings))
 		popup = null;
 	    FallPreview.hide(settings.a);
+	    Construction.hide(settings.a);
 	    settings.reqdestroy();
 	    settings = null;
 	}
@@ -639,6 +647,9 @@ public class AreaWindow extends Window {
 		} else if(r.equals(STONEDIG)) {
 		    y = head(p, pretty(r), y);
 		    y = stonebtn(p, cw, y, STONEDIG);
+		} else if(r.equals(Construction.ROLE)) {
+		    y = head(p, pretty(r), y);
+		    y = construction(p, cw, y);
 		} else if(r.equals("dump")) {
 		    y = head(p, pretty(r), y);
 		    CheckBox sb = new CheckBox("For soil from landscaping");
@@ -741,6 +752,94 @@ public class AreaWindow extends Window {
 		y += UI.scale(6);
 	    p.add(new Img(headf.render(title).tex()), 0, y);
 	    return(y + UI.scale(26));
+	}
+
+	/*
+	 * A Construction area: the building, the empty tiles between two of them each way, the offsets
+	 * from the area's east and south sides, and the way they face. The planned buildings are drawn
+	 * on the map while these settings are open.
+	 */
+	private int construction(Widget p, int cw, int y) {
+	    Construction.Plan f = Construction.plan(a);
+	    String[] build = {f.build};
+	    int[] ang = {f.ang};
+	    String[] labels = {"Gap east-west:", "Gap north-south:", "Offset from east:", "Offset from south:"};
+	    String[] tips = {"Empty tiles between two buildings in a row", "Empty tiles between two rows",
+			     "Empty tiles between the area's east side and the first building", "Empty tiles between the area's south side and the first row"};
+	    int[] vals = {f.gew, f.gns, f.oe, f.os};
+	    TextEntry[] te = new TextEntry[4];
+	    Runnable save = () -> {
+		int[] n = new int[4];
+		for(int i = 0; i < 4; i++) {
+		    try {
+			n[i] = Integer.parseInt(te[i].text().trim());
+		    } catch(RuntimeException e) {
+		    }
+		}
+		Construction.Plan nf = new Construction.Plan(build[0], n[0], n[1], n[2], n[3], ang[0]);
+		List<String> nsp = Trees.withdetail(a.specs, Construction.ROLE, nf.detail());
+		a.specs.clear();
+		a.specs.addAll(nsp);
+		touch();
+		Construction.refresh();
+	    };
+	    Construction.Kind k0 = Construction.known(f.build);
+	    p.add(new Label("Building:"), 0, y + UI.scale(3));
+	    Button bb = p.add(new Button(cw - LX, f.build.isEmpty() ? "(choose)" : ((k0 != null) ? k0.title : f.build), (Runnable)null), LX, y - UI.scale(2));
+	    bb.action(() -> {
+		    List<String[]> all = Construction.menu(mgr.gui);
+		    if(all.isEmpty()) {
+			ui.msg("The build menu isn't loaded yet: open it once (Build) and try again.");
+			return;
+		    }
+		    List<String> titles = new ArrayList<>();
+		    for(String[] e : all)
+			titles.add(e[1]);
+		    menuunder(this, bb, Math.max(bb.sz.x, UI.scale(160)), titles, null, t -> {
+			    for(String[] e : all) {
+				if(!e[1].equals(t))
+				    continue;
+				build[0] = e[0];
+				bb.change(e[1]);
+				save.run();
+				/* Its footprint, read off the game's own placement ghost the first time. */
+				if(Construction.known(e[0]) == null) {
+				    if(mgr.running())
+					ui.msg("A bot is running: the building's size is learned the next time you choose it here.");
+				    else
+					Construction.learn(mgr.gui, e[0], e[1], k -> {
+						if(k == null)
+						    mgr.gui.ui.msg("Couldn't read the size of " + e[1] + " from the game; it is planned as one tile.");
+						Construction.refresh();
+					    });
+				}
+				break;
+			    }
+			});
+		});
+	    bb.settip("What is built here: every building in your build menu. The first time one is chosen its placement ghost flashes up while its size is read");
+	    y += UI.scale(30);
+	    for(int i = 0; i < 4; i++) {
+		p.add(new Label(labels[i]), 0, y + UI.scale(3));
+		te[i] = p.add(new TextEntry(UI.scale(40), Integer.toString(vals[i])) {
+			protected void changed() {super.changed(); save.run();}
+		    }, LX + UI.scale(20), y);
+		te[i].settip(tips[i]);
+		y += UI.scale(30);
+	    }
+	    p.add(new Label("Facing:"), 0, y + UI.scale(3));
+	    Button fb = p.add(new Button(UI.scale(80), f.facing(), (Runnable)null), LX, y - UI.scale(2));
+	    fb.action(() -> {
+		    ang[0] = (ang[0] + 90) % 360;
+		    fb.change(Construction.FACING[ang[0] / 90]);
+		    save.run();
+		});
+	    fb.settip("The way every building here faces (click to turn a quarter). The arrows on the map show it");
+	    y += UI.scale(30);
+	    p.add(new Label("The outlines on the map are the buildings the Construct job will place."), 0, y);
+	    y += UI.scale(22);
+	    Construction.show(a);
+	    return(y);
 	}
 
 	/* A Tree farm: its kind of tree, the empty tiles between trees each way and the side trees are felled from. */
@@ -988,6 +1087,7 @@ public class AreaWindow extends Window {
 
 	public void destroy() {
 	    FallPreview.hide(a);
+	    Construction.hide(a);
 	    super.destroy();
 	}
 
