@@ -47,7 +47,9 @@ public class ClayBot extends Bot {
 	int tiles = 0;
 	outer:
 	for(Areas.Area da : das) {
-	    Set<Coord> done = new HashSet<>();	/* this run: dug, dug out, or not diggable */
+	    /* This run: dug, dug out, or not diggable. Kept as places within the area, not map tiles: the
+	     * map's tile numbers change after the trip home to the hearth fire (owner: it retried dug tiles). */
+	    Set<Coord> done = new HashSet<>();
 	    int fails = 0;
 	    while((want <= 0) || (made < want)) {
 		ctx.check();
@@ -68,13 +70,13 @@ public class ClayBot extends Bot {
 		ctx.note("Digging clay from tile %s", t);
 		Set<Coord> dug = new HashSet<>();
 		int got = dig(ctx, t, before, room, dug);
-		done.add(t);
-		done.addAll(dug);
-		for(Coord d : dug)
+		dug.add(t);
+		for(Coord d : dug) {
+		    done.add(d.sub(ta.ul));
 		    markdug(da, ta, d);
+		}
 		if(got <= 0) {
 		    /* Dug out already, or not clay ground: the next tile. */
-		    markdug(da, ta, t);
 		    if(++fails >= 8) {
 			why = "8 tiles in a row in " + da.name + " gave no clay";
 			break outer;
@@ -138,6 +140,12 @@ public class ClayBot extends Bot {
 	    while(System.currentTimeMillis() - start < 15 * 60000L) {
 		ctx.check();
 		dropother(ctx, before);
+		/* Every tile the character digs on (hourglass up) is dug out after. */
+		if(ctx.gui.prog != null) {
+		    Coord me = mytile(ctx);
+		    if(me != null)
+			dug.add(me);
+		}
 		int c = newclay(ctx, before);
 		if(c != n) {
 		    n = c;
@@ -241,7 +249,7 @@ public class ClayBot extends Bot {
 	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
 	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
 		Coord tc = Coord.of(x, y);
-		if(done.contains(tc) || dug.contains(tc) || !shallow(ctx, tc))
+		if(done.contains(tc.sub(tiles.ul)) || dug.contains(tc) || !shallow(ctx, tc))
 		    continue;
 		double d = (me == null) ? 0 : me.dist(BotContext.tilecenter(tc));
 		if(d < bd) {bd = d; best = tc;}
