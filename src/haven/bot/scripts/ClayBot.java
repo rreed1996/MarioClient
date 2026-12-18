@@ -1,0 +1,386 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/*
+ * clay area=AREA count=N
+ * Digs ball clay on every shallow water tile of a Ball Clay area and stores it
+ * in the nearest Storage area whose Put list takes it (stockpiles where its
+ * badge allows). The clay and the storage may be in other route networks: the
+ * bot travels between them (walk links, roads, or a thingwall trip) each time
+ * it goes to store and comes back. A shovel must be in the belt or hands.
+ *
+ * Dig (recording 2026-12-18): the Dig action, a Shift-click on a tile; the game
+ * digs that tile (2-3 clay) and goes on to the next ones near it by itself
+ * while the Dig cursor is up. A tile dug once says "This spot has already been
+ * dug out." Dug tiles are remembered (claydug.txt) and dug again only after
+ * num.clay.regrow hours.
+ */
+public class ClayBot extends Bot {
+    public static final String ROLE = "ballclay";
+    static final String DUG = "claydug.txt";
+    /* Stop digging to store at this many free squares. */
+    static final int KEEPFREE = 4;
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	int want = 0;
+	String cs = arg(args, "count", "").trim();
+	if(!cs.isEmpty() && !cs.equalsIgnoreCase("all")) {
+	    try {
+		want = Integer.parseInt(cs);
+	    } catch(NumberFormatException e) {
+		throw(new IllegalArgumentException("count= must be a number of clay (or empty for every tile)"));
+	    }
+	}
+	List<Areas.Area> das = digareas(ctx, arg(args, "area", ""));
+	String err = Tools.put(ctx, Felling::isshovel, "shovel");
+	if(err != null)
+	    throw(new IllegalStateException("Can't dig clay: " + err));
+	/* Clay already carried goes to storage first, so the count is only what this run digs. */
+	store(ctx);
+
+	int made = 0;
+	double qlo = Double.MAX_VALUE, qhi = -Double.MAX_VALUE;
+	String why = null;
+	int tiles = 0;
+	outer:
+	for(Areas.Area da : das) {
+	    Set<Coord> done = new HashSet<>();	/* this run: dug, dug out, or not diggable */
+	    int fails = 0;
+	    while((want <= 0) || (made < want)) {
+		ctx.check();
+		if(ctx.freeslots(ctx.maininv()) <= KEEPFREE) {
+		    store(ctx);
+		    if(ctx.freeslots(ctx.maininv()) <= KEEPFREE) {
+			why = "no room in the inventory for clay, even after storing";
+			break outer;
+		    }
+		}
+		Area ta = goto_(ctx, da);
+		Coord t = picktile(ctx, da, ta, done);
+		if(t == null)
+		    break;
+		Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
+		before.addAll(ctx.items(ctx.maininv()));
+		int room = (want <= 0) ? Integer.MAX_VALUE : (want - made);
+		ctx.note("Digging clay from tile %s", t);
+		Set<Coord> dug = new HashSet<>();
+		int got = dig(ctx, t, before, room, dug);
+		done.add(t);
+		done.addAll(dug);
+		for(Coord d : dug)
+		    markdug(da, ta, d);
+		if(got <= 0) {
+		    /* Dug out already, or not clay ground: the next tile. */
+		    markdug(da, ta, t);
+		    if(++fails >= 8) {
+			why = "8 tiles in a row in " + da.name + " gave no clay";
+			break outer;
+		    }
+		    continue;
+		}
+		fails = 0;
+		tiles += Math.max(1, dug.size());
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    if(before.contains(w) || !isclay(BotContext.itemname(w)))
+			continue;
+		    double q = BotContext.q(w);
+		    if(q >= 0) {
+			qlo = Math.min(qlo, q);
+			qhi = Math.max(qhi, q);
+		    }
+		}
+		made += got;
+		ctx.log("Clay: %d from %d tile(s) near %s (%d%s)", got, Math.max(1, dug.size()), t, made, (want > 0) ? (" of " + want) : "");
+	    }
+	}
+	store(ctx);
+	AutoRun.setmade(made);
+	String qs = (qlo <= qhi) ? (" · q" + Notify.range(qlo, qhi)) : "";
+	String line = String.format("Clay: dug and stored %d ball clay from %d tile(s)%s", made, tiles, (want > 0) ? (" (wanted " + want + ")") : "");
+	String tail = (why != null) ? ("; stopped: " + why) : "";
+	ctx.log("%s%s", line, tail);
+	Notify.post("clay", String.format("🟤 **Clay: %d ball clay dug and stored**", made),
+		    String.format("%d tile(s) dug%s", tiles, qs),
+		    (why != null) ? ("⚠ Stopped: " + why) : ((want <= 0) ? "Every shallow water tile is dug out" : ""));
+	if(why != null)
+	    throw(new IllegalStateException("Dug " + made + " clay: " + why));
+    }
+
+    /*
+     * One dig from tile t: the Dig action and a Shift-click on the tile. The game digs on to the tiles near
+     * it by itself; each tile the character stands on while clay comes goes into dug. Ends when nothing new
+     * has come and the character is neither walking nor digging, or at room clay or KEEPFREE squares. The
+     * Dig cursor is dropped at the end. Returns how much clay came.
+     */
+    static int dig(BotContext ctx, Coord t, Set<WItem> before, int room, Set<Coord> dug) {
+	if(ctx.holding())
+	    ctx.putback();
+	try(Needs.Held h = Needs.inplace()) {
+	    long msg0 = ctx.gui.lastmsgat;
+	    if(!ctx.menuact(GameFacts.s("act.dig"))) {
+		synchronized(ctx.ui) {ctx.gui.wdgmsg("act", "dig", 0);}
+	    }
+	    /* Cue: the Dig cursor is up. */
+	    ctx.waitfor(() -> digcursor(ctx), 2000);
+	    ctx.clickmap(BotContext.tilecenter(t), UI.MOD_SHIFT);
+	    /* Started (clay came, or walking/digging), or the game said this spot is dug out. */
+	    ctx.waitfor(() -> (newclay(ctx, before) > 0) || ctx.busy() || dugout(ctx, msg0), 10000);
+	    long last = System.currentTimeMillis();
+	    int n = newclay(ctx, before);
+	    if((n == 0) && !ctx.busy() && dugout(ctx, msg0)) {
+		dropcursor(ctx);
+		return(0);
+	    }
+	    long start = System.currentTimeMillis();
+	    while(System.currentTimeMillis() - start < 15 * 60000L) {
+		ctx.check();
+		int c = newclay(ctx, before);
+		if(c != n) {
+		    n = c;
+		    last = System.currentTimeMillis();
+		    Coord me = mytile(ctx);
+		    if(me != null)
+			dug.add(me);
+		}
+		if((n >= room) || (ctx.freeslots(ctx.maininv()) <= KEEPFREE)) {
+		    ctx.stopaction();
+		    ctx.waitstopped(3000);
+		    break;
+		}
+		/* Nothing new and not walking or digging: done here (all near dug out, tired, refused). */
+		if(!ctx.busy() && (System.currentTimeMillis() - last > 3000))
+		    break;
+		ctx.sleep(200);
+	    }
+	    dropcursor(ctx);
+	    /* The last clay can show a moment after the hourglass goes. */
+	    final int seen = n;
+	    ctx.waitfor(() -> newclay(ctx, before) > seen, 1000);
+	    return(newclay(ctx, before));
+	}
+    }
+
+    static boolean digcursor(BotContext ctx) {
+	return(ctx.cursoris(GameFacts.s("curs.dig")));
+    }
+
+    static void dropcursor(BotContext ctx) {
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    ctx.rclickmap(me);
+    }
+
+    static boolean dugout(BotContext ctx, long since) {
+	String m = ctx.gui.lastmsgtext;
+	return((ctx.gui.lastmsgat != since) && (m != null) && m.contains(GameFacts.s("msg.dugout")));
+    }
+
+    static Coord mytile(BotContext ctx) {
+	Coord2d me = ctx.mypos();
+	return((me == null) ? null : me.floor(MCache.tilesz));
+    }
+
+    static boolean isclay(String nm) {
+	if(nm == null)
+	    return(false);
+	for(String c : GameFacts.list("item.ballclay"))
+	    if(nm.equals(c) || Inv.shortname(nm).equalsIgnoreCase(Inv.shortname(c))) return(true);
+	return(false);
+    }
+
+    static int newclay(BotContext ctx, Set<WItem> before) {
+	int b = 0;
+	for(WItem w : before) {
+	    if(isclay(BotContext.itemname(w)) && (w.parent == ctx.maininv()))
+		b += Math.max(1, BotContext.units(w));
+	}
+	return(Math.max(0, carried(ctx) - b));
+    }
+
+    static int carried(BotContext ctx) {
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv()))
+	    if(isclay(BotContext.itemname(w))) n += Math.max(1, BotContext.units(w));
+	return(n);
+    }
+
+    /* Is tile tc shallow water (where ball clay is dug)? */
+    static boolean shallow(BotContext ctx, Coord tc) {
+	String t = ctx.tilename(tc);
+	if(t == null)
+	    return(false);
+	for(String s : GameFacts.list("tile.ballclay"))
+	    if(t.equals(s)) return(true);
+	return(false);
+    }
+
+    /* The nearest shallow water tile of the area not dug lately and not tried this run. */
+    static Coord picktile(BotContext ctx, Areas.Area da, Area tiles, Set<Coord> done) {
+	Set<Coord> dug = dug(da, tiles);
+	Coord2d me = ctx.mypos();
+	Coord best = null;
+	double bd = Double.MAX_VALUE;
+	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
+	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
+		Coord tc = Coord.of(x, y);
+		if(done.contains(tc) || dug.contains(tc) || !shallow(ctx, tc))
+		    continue;
+		double d = (me == null) ? 0 : me.dist(BotContext.tilecenter(tc));
+		if(d < bd) {bd = d; best = tc;}
+	    }
+	}
+	return(best);
+    }
+
+    static long regrow() {
+	double h = 24;
+	try {
+	    h = Double.parseDouble(GameFacts.s("num.clay.regrow").trim());
+	} catch(RuntimeException e) {
+	}
+	return((long)(h * 3600000L));
+    }
+
+    /* Tiles of area da dug within the regrow time. Kept by area and tile within it. */
+    static Set<Coord> dug(Areas.Area da, Area tiles) {
+	Set<Coord> ret = new HashSet<>();
+	long now = System.currentTimeMillis(), keep = regrow();
+	for(String ln : Store.read(DUG)) {
+	    String[] p = ln.split("\t", -1);
+	    if((p.length < 4) || !p[0].equals(Integer.toString(da.id)))
+		continue;
+	    try {
+		if(now - Long.parseLong(p[3]) < keep)
+		    ret.add(tiles.ul.add(Integer.parseInt(p[1]), Integer.parseInt(p[2])));
+	    } catch(NumberFormatException e) {
+	    }
+	}
+	return(ret);
+    }
+
+    static synchronized void markdug(Areas.Area da, Area tiles, Coord t) {
+	Coord o = t.sub(tiles.ul);
+	String key = da.id + "\t" + o.x + "\t" + o.y + "\t";
+	long now = System.currentTimeMillis(), keep = regrow();
+	List<String> lines = new ArrayList<>();
+	for(String ln : Store.read(DUG)) {
+	    if(ln.startsWith(key))
+		continue;
+	    String[] p = ln.split("\t", -1);
+	    try {
+		if((p.length >= 4) && (now - Long.parseLong(p[3]) >= keep))
+		    continue;
+	    } catch(NumberFormatException e) {
+		continue;
+	    }
+	    lines.add(ln);
+	}
+	lines.add(key + now);
+	Store.write(DUG, lines);
+    }
+
+    /*
+     * Goes to area a, which may be in another route network: walking when the routes link up, else onto
+     * its network first by the client's chain (roads, thingwall trips). The job's own network limits are
+     * put back afterwards so the way back works too.
+     */
+    static Area goto_(BotContext ctx, Areas.Area a) {
+	Area t = a.tiles(ctx.lc);
+	Coord2d me = ctx.mypos();
+	if((t != null) && (me != null) && (me.dist(BotContext.tilecenter(t.ul.add(t.sz().div(2)))) <= 20 * MCache.tilesz.x))
+	    return(ctx.arrive(a));
+	Set<String> keep = new LinkedHashSet<>(ctx.nets);
+	try {
+	    String to = Networks.of(a, ctx.graph, ctx.lc);
+	    String here = Networks.here(ctx, 30 * MCache.tilesz.x);
+	    ctx.nets.clear();
+	    if((to != null) && (here != null) && !to.equals(here)) {
+		List<Networks.Hop> chain = Networks.chain(here, to, ctx.graph, ctx.areas, ctx.lc);
+		boolean trip = false;
+		if(chain != null) {
+		    for(Networks.Hop h : chain)
+			trip |= h.thingwall;
+		}
+		if((chain == null) || trip) {
+		    ctx.log("Clay: travelling from %s to %s for %s", here, to, a.name);
+		    Networks.go(ctx, to, "");
+		    ctx.nets.clear();
+		}
+	    }
+	    return(ctx.arrive(a));
+	} finally {
+	    ctx.nets.clear();
+	    ctx.nets.addAll(keep);
+	}
+    }
+
+    /*
+     * Stores every carried clay in the nearest Storage area whose Put list takes it (going there first,
+     * across networks if need be), with the deposit job.
+     */
+    static void store(BotContext ctx) throws Exception {
+	Set<String> names = new TreeSet<>();
+	WItem one = null;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(isclay(nm)) {
+		names.add(nm);
+		one = w;
+	    }
+	}
+	if(names.isEmpty())
+	    return;
+	String nm = names.iterator().next();
+	List<Areas.Area> as = ctx.areas.putareas(ctx.lc, nm, BotContext.q(one));
+	if(as.isEmpty())
+	    throw(new IllegalStateException("No Storage area takes " + Inv.shortname(nm) + ": add Ball Clay to a Storage area's Put list (allow stockpiles with the badge)"));
+	Areas.Area dest = nearest(ctx, as, one);
+	ctx.note("Taking the clay to %s", dest.name);
+	goto_(ctx, dest);
+	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
+	    ctx.mgr().runstep(st);
+	int left = carried(ctx);
+	if(left > 0)
+	    throw(new IllegalStateException(left + " clay couldn't be stored: the Storage areas that take Ball Clay are full"));
+    }
+
+    /* Of the areas that take it, the highest priority ones (putareas puts them first), nearest among those. */
+    static Areas.Area nearest(BotContext ctx, List<Areas.Area> as, WItem one) {
+	Set<Integer> ids = new LinkedHashSet<>();
+	String nm = BotContext.itemname(one);
+	for(Areas.Area a : as)
+	    if(a.putpri(nm) == as.get(0).putpri(nm)) ids.add(a.id);
+	Areas.Area n = Storing.nearest(ctx, ids);
+	return((n != null) ? n : as.get(0));
+    }
+
+    /* The named Ball Clay area, else every one (nearest first). */
+    static List<Areas.Area> digareas(BotContext ctx, String name) {
+	List<Areas.Area> ret = new ArrayList<>();
+	if(!name.isEmpty()) {
+	    Areas.Area a = ctx.areas.byname(name);
+	    if(a == null)
+		throw(new IllegalArgumentException("No area called \"" + name + "\""));
+	    ret.add(a);
+	    return(ret);
+	}
+	Set<Integer> ids = new LinkedHashSet<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(ROLE, null))
+		ids.add(a.id);
+	}
+	if(ids.isEmpty())
+	    throw(new IllegalStateException("No area has the Ball Clay role (Bots > Areas)"));
+	while(!ids.isEmpty()) {
+	    Areas.Area n = Storing.nearest(ctx, ids);
+	    if(n == null)
+		break;
+	    ret.add(n);
+	    ids.remove(n.id);
+	}
+	return(ret);
+    }
+}

@@ -60,6 +60,7 @@ public class Notify {
 	{"ripe", "Field not ripe yet"},
 	{"charts", "Quality harvest charts"},
 	{"stone", "Stone dug"},
+	{"clay", "Ball clay dug"},
 	{"boards", "Boards sawn"},
 	{"blocks", "Blocks chopped"},
 	{"feed", "Feeding"},
