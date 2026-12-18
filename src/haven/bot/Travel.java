@@ -123,25 +123,8 @@ public class Travel {
 	if(eye[0] == null)
 	    return(null);
 	ctx.waitquiet(500, 3000);
-	for(Gob g : Danger.threats(ctx)) {
-	    if(g.rc.dist(eye[0]) <= r)
-		return(Danger.kind(BotContext.resname(g)));
-	}
-	String dir = GameFacts.s("dir.players");
-	Gob pl = ctx.player();
-	java.util.function.Predicate<Gob> person = g -> {
-	    String nm = BotContext.resname(g);
-	    return((nm != null) && nm.startsWith(dir) && ((pl == null) || (g.id != pl.id)) &&
-		   (g.getattr(Following.class) == null) && (g.rc.dist(eye[0]) <= r));
-	};
-	if(!ctx.gobs(person).isEmpty()) {
-	    ctx.sleep(Danger.KINWAIT);
-	    for(Gob g : ctx.gobs(person)) {
-		if(!Kin.kin(g))
-		    return("stranger (not kin)");
-	    }
-	}
-	return(null);
+	return(Danger.around(ctx, eye[0], r));
+
     }
 
     /* Travels a road from milestone m: right-click, Travel, then the cost check. */

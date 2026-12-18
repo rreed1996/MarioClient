@@ -265,6 +265,34 @@ public class Danger {
 	    Keepaway.work(ctx, near);
     }
 
+    /*
+     * A living animal on the Dangerous animals list, or a player not on the kin list, within r of c (c null:
+     * anywhere the client has loaded): what it is ("boar", "stranger (not kin)"), null if none. Kin marks come
+     * late, so players are looked at again after KINWAIT. Any network, flagged or not (owner, 2026-12-18:
+     * trips and gates).
+     */
+    public static String around(BotContext ctx, Coord2d c, double r) {
+	for(Gob g : threats(ctx)) {
+	    if((c == null) || (g.rc.dist(c) <= r))
+		return(kind(BotContext.resname(g)));
+	}
+	String dir = GameFacts.s("dir.players");
+	Gob pl = ctx.player();
+	java.util.function.Predicate<Gob> person = g -> {
+	    String nm = BotContext.resname(g);
+	    return((nm != null) && nm.startsWith(dir) && ((pl == null) || (g.id != pl.id)) &&
+		   (g.getattr(Following.class) == null) && ((c == null) || (g.rc.dist(c) <= r)));
+	};
+	if(!ctx.gobs(person).isEmpty()) {
+	    ctx.sleep(KINWAIT);
+	    for(Gob g : ctx.gobs(person)) {
+		if(!Kin.kin(g))
+		    return("stranger (not kin)");
+	    }
+	}
+	return(null);
+    }
+
     /* Ends the job: Discord is told, and every later check throws the same again. */
     static void cancel(BotContext ctx, Watch w, String why) {
 	String job = ctx.mgr().currentjob();
