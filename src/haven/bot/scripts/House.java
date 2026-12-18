@@ -27,12 +27,24 @@ public class House {
 	this.kind = kind; this.fact = fact;
     }
 
+    /*
+     * A house's floors lie on one map, a hundred tiles apart (recording 2026-12-18: the stairs up at
+     * y 11588, the floor above at y 10488), so another floor's stairs can be in view: only what is
+     * this near the character is on its own floor.
+     */
+    static final double FLOOR = 45 * MCache.tilesz.x;
+
+    static boolean near(BotContext ctx, Gob g) {
+	Coord2d me = ctx.mypos();
+	return((me != null) && (g.rc.dist(me) < FLOOR));
+    }
+
     /* A house's door seen from inside (gfx/terobjs/arch/KIND-door), nearest first, or null when outside or off the ground floor. */
     static Gob insidedoor(BotContext ctx) {
 	String dir = GameFacts.s("dir.arch"), end = GameFacts.s("name.housedoor"), cellar = GameFacts.s("obj.cellardoor");
 	return(ctx.nearest(ctx.gobs(g -> {
 		    String r = BotContext.resname(g);
-		    return((r != null) && r.startsWith(dir) && r.endsWith(end) && !r.equals(cellar));
+		    return((r != null) && r.startsWith(dir) && r.endsWith(end) && !r.equals(cellar) && near(ctx, g));
 		})));
     }
 
@@ -63,7 +75,7 @@ public class House {
 	String dir = GameFacts.s("dir.arch");
 	return(ctx.nearest(ctx.gobs(g -> {
 		    String r = BotContext.resname(g);
-		    return((r != null) && r.startsWith(dir) && r.substring(dir.length()).contains(part));
+		    return((r != null) && r.startsWith(dir) && r.substring(dir.length()).contains(part) && near(ctx, g));
 		})));
     }
 
@@ -72,7 +84,7 @@ public class House {
     static Gob cellarstairs(BotContext ctx) {return(arch(ctx, GameFacts.s("name.cellarstairs")));}
     static Gob cellardoor(BotContext ctx) {
 	String r = GameFacts.s("obj.cellardoor");
-	return(ctx.nearest(ctx.gobs(g -> r.equals(BotContext.resname(g)))));
+	return(ctx.nearest(ctx.gobs(g -> r.equals(BotContext.resname(g)) && near(ctx, g))));
     }
 
     /* The object the character carries (a boulder just dug), or null. */

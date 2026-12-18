@@ -167,7 +167,9 @@ public class CupboardBot extends Bot {
 		continue;
 	    Coord gt = BotContext.tileof(g.rc);
 	    if(r.equals(cdoor)) {
-		keep.add(gt);
+		/* It can lie across two tiles (recording 2026-12-18: on the line between them). */
+		for(double[] d : new double[][] {{2, 2}, {-2, 2}, {2, -2}, {-2, -2}})
+		    keep.add(BotContext.tileof(Coord2d.of(g.rc.x + d[0], g.rc.y + d[1])));
 		continue;
 	    }
 	    if(r.equals(cup) || r.equals(sign)) {
@@ -218,8 +220,10 @@ public class CupboardBot extends Bot {
 	}
 	for(Locator.Loc l : house.arrivals.getOrDefault(f, Collections.emptyList())) {
 	    Coord2d c = ctx.lc.resolve(l);
-	    if(c != null)
-		keep.add(BotContext.tileof(c));
+	    if(c != null) {
+		for(double[] d : new double[][] {{1, 1}, {-1, 1}, {1, -1}, {-1, -1}})
+		    keep.add(BotContext.tileof(Coord2d.of(c.x + d[0], c.y + d[1])));
+	    }
 	}
 	keep.add(t0);
 	for(Coord c : fixed) {
