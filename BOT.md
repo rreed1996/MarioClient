@@ -483,6 +483,7 @@ Jobs in a route network flagged **Dangerous animals here** (Waypoints window) wa
 - A dead or knocked-out animal is passed over. Shift+click a dead one to see whether the bots take it for dead.
 - Travelling: an animal comes within the distance of the route. The character walks a circle round it at that distance and joins the route again past it.
   - It takes the shorter side. A side that would come within the distance of another animal is not used. An animal turning up on it sends the character back round the other side.
+  - The animal moving: the character walks straight away from it whenever it comes nearer than the distance, until it has stood still for 2 seconds. Then it plans the circle again. Each time it moves, the same.
   - Both sides blocked, or the animal within the distance of where the character is going: it gives up.
 - Working: an animal comes within the distance. The character walks away from it, then gives up.
 - Giving up: the character walks back to the route and along it away from the animal until it is out of sight (at most 2 minutes), travels home, and the job is cancelled with a message in #information.

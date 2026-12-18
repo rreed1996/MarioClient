@@ -17,6 +17,8 @@ public class Danger {
     static final long AWAYMAX = 120000;
     /* A circle round an animal gives up after this. */
     static final long AROUNDMAX = 300000;
+    /* An animal that has moved less than a tile for this long has stopped. */
+    static final long STILL = 2000;
     static final double TILE = MCache.tilesz.x;
 
     /* The job ended by the watch: the character went home. */
@@ -411,7 +413,11 @@ public class Danger {
 		switch(walkarc(ctx, g.id, a, best, ahead.get(k), d)) {
 		case 0:
 		    return(k);
-		case 1:	/* it moved: the circle again, same side */
+		case 1:	/* it moved: keep the distance until it stops, then the circle again, same side */
+		    if(!keepaway(ctx, g, r, end, what)) {
+			ctx.log("Danger: the %s is gone; back to the route", what);
+			return(-1);
+		    }
 		    break;
 		case 2:	/* another animal on this side, or the way failed: the other side */
 		    failed.add(side);
@@ -421,6 +427,45 @@ public class Danger {
 	    }
 	} finally {
 	    w.busy = false;
+	}
+    }
+
+    /*
+     * While animal g moves: straight away from it whenever it comes within r, until it has stood still for
+     * STILL. False when it is gone from sight or dead.
+     */
+    private static boolean keepaway(BotContext ctx, Gob g, double r, long end, String what) {
+	ctx.log("Danger: the %s is moving; keeping %d tiles from it until it stops", what, Math.round(r / TILE));
+	Coord2d last = null;
+	long since = System.currentTimeMillis();
+	while(true) {
+	    ctx.check();
+	    long now = System.currentTimeMillis();
+	    if(now > end)
+		giveup(ctx, g, "going round a " + what + " took too long");
+	    Gob cur = ctx.gobs(x -> x.id == g.id).stream().findFirst().orElse(null);
+	    if((cur == null) || BotContext.dead(cur))
+		return(false);
+	    if((last == null) || (cur.rc.dist(last) > TILE)) {
+		last = cur.rc;
+		since = now;
+	    } else if(now - since >= STILL) {
+		ctx.log("Danger: the %s stopped", what);
+		return(true);
+	    }
+	    Coord2d me = ctx.mypos();
+	    Coord2d v = (me == null) ? null : me.sub(cur.rc);
+	    if((v == null) || (v.abs() >= r - TILE)) {
+		ctx.sleep(200);
+		continue;
+	    }
+	    if(v.abs() < 0.01)
+		v = Coord2d.of(1, 0);
+	    Coord2d from = cur.rc, to = from.add(v.norm().mul(r));
+	    ctx.walker.walk(to, TILE, Collections.emptySet(), 10000, () -> {
+		    Gob x = ctx.gobs(y -> y.id == g.id).stream().findFirst().orElse(null);
+		    return((x == null) || (x.rc.dist(from) > TILE));
+		});
 	}
     }
 
