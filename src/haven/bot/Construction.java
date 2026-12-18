@@ -8,10 +8,10 @@ import java.util.*;
  * Construction areas (owner, 2026-12-18): an area with the Construction role names one building of
  * the build menu and a grid to repeat it in, kept on the role as
  * "construction:NAME,GAPEW,GAPNS,OFFEAST,OFFSOUTH,ANGLE". The grid starts at the area's south-east
- * corner, moved in by the offsets (tiles), and runs west and north with the gaps (empty tiles)
- * between buildings. There is no margin to the area's edge; a building is only placed where it lies
- * wholly inside the area. A building takes its footprint rounded up to whole tiles and stands in the
- * middle of them.
+ * corner, moved in by the offsets, and runs west and north with the gaps between the buildings'
+ * footprints. Gaps and offsets are in the game's own units, the ones positions are placed in
+ * (UNITS to a tile, decimals allowed; owner 2026-12-18). There is no margin to the area's edge; a
+ * building is only placed where its footprint lies wholly inside the area.
  *
  * What a building looks like on the ground is learned the first time it is chosen: the game's own
  * placement ghost is brought up, its object and footprint read, and put away again. File
@@ -24,22 +24,30 @@ public class Construction {
     public static final String ROLE = "construction";
     public static final String FILE = "buildings.txt";
     public static final String[] FACING = {"East", "South", "West", "North"};
+    /* The game's units to a tile. */
+    public static final double UNITS = MCache.tilesz.x;
 
     /* An area's settings. ang: the building's facing in degrees, a multiple of 90 (0 east, 90 south). */
     public static class Plan {
 	public final String build;
-	public final int gew, gns, oe, os, ang;
+	public final double gew, gns, oe, os;
+	public final int ang;
 
-	public Plan(String build, int gew, int gns, int oe, int os, int ang) {
+	public Plan(String build, double gew, double gns, double oe, double os, int ang) {
 	    this.build = (build == null) ? "" : build.trim();
 	    this.gew = Math.max(0, gew); this.gns = Math.max(0, gns);
 	    this.oe = Math.max(0, oe); this.os = Math.max(0, os);
 	    this.ang = ((((ang / 90) * 90) % 360) + 360) % 360;
 	}
 
-	public String detail() {return(build + "," + gew + "," + gns + "," + oe + "," + os + "," + ang);}
+	public String detail() {return(build + "," + num(gew) + "," + num(gns) + "," + num(oe) + "," + num(os) + "," + ang);}
 	public String facing() {return(FACING[ang / 90]);}
 	public double rad() {return(Math.toRadians(ang));}
+    }
+
+    /* A setting as text: no decimals when it has none. */
+    public static String num(double v) {
+	return((v == Math.rint(v)) ? Long.toString((long)v) : String.format(Locale.ROOT, "%.2f", v));
     }
 
     /* The area's Construction settings (nothing chosen, no gaps, facing east until set), or null if it isn't one. */
@@ -49,15 +57,15 @@ public class Construction {
 	    if(!((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(ROLE))
 		continue;
 	    String[] p = ((c < 0) ? "" : s.substring(c + 1)).split(",", -1);
-	    int[] n = new int[5];
+	    double[] n = new double[5];
 	    for(int i = 0; i < 5; i++) {
 		try {
 		    if(p.length > i + 1)
-			n[i] = Integer.parseInt(p[i + 1].trim());
+			n[i] = Double.parseDouble(p[i + 1].trim());
 		} catch(NumberFormatException e) {
 		}
 	    }
-	    return(new Plan(p[0], n[0], n[1], n[2], n[3], n[4]));
+	    return(new Plan(p[0], n[0], n[1], n[2], n[3], (int)n[4]));
 	}
 	return(null);
     }
@@ -197,27 +205,22 @@ public class Construction {
 	return(b);
     }
 
-    /* The whole tiles the building takes each way (its turned footprint, rounded up). */
-    public static Coord size(Plan p) {
-	double[] b = box(p);
-	double t = MCache.tilesz.x;
-	return(Coord.of(Math.max(1, (int)Math.ceil(((b[2] - b[0]) / t) - 0.05)), Math.max(1, (int)Math.ceil(((b[3] - b[1]) / t) - 0.05))));
-    }
-
     /*
      * Where the buildings stand (their own middles, world units), from the south-east corner west and
-     * north. Only those wholly inside the area.
+     * north: the first footprint's east and south edges lie the offsets in from the area's, and the
+     * gaps lie between footprints. Only those wholly inside the area.
      */
     public static List<Coord2d> spots(haven.Area tiles, Plan p) {
 	List<Coord2d> ret = new ArrayList<>();
-	Coord sz = size(p);
 	double[] b = box(p);
-	double t = MCache.tilesz.x;
-	/* The footprint's middle sits in the middle of its tiles. */
-	Coord2d off = Coord2d.of((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
-	for(int y = tiles.br.y - p.os - sz.y; y >= tiles.ul.y; y -= sz.y + p.gns) {
-	    for(int x = tiles.br.x - p.oe - sz.x; x >= tiles.ul.x; x -= sz.x + p.gew)
-		ret.add(Coord2d.of((x + (sz.x / 2.0)) * t, (y + (sz.y / 2.0)) * t).sub(off));
+	double t = MCache.tilesz.x, eps = 0.01;
+	double bw = b[2] - b[0], bh = b[3] - b[1];
+	double west = tiles.ul.x * t, north = tiles.ul.y * t, east = tiles.br.x * t, south = tiles.br.y * t;
+	for(double y2 = south - p.os; y2 - bh >= north - eps; y2 -= bh + p.gns) {
+	    for(double x2 = east - p.oe; x2 - bw >= west - eps; x2 -= bw + p.gew)
+		ret.add(Coord2d.of(x2 - b[2], y2 - b[3]));
+	    if(ret.size() > 5000)
+		break;
 	}
 	return(ret);
     }

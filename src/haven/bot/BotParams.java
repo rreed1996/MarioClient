@@ -203,6 +203,8 @@ public class BotParams {
 	    number("count", "Clay to dig", "", false, "Stop after this much clay. Empty: dig every shallow water tile not dug lately"));
 	bot("cellar", "Dig a cellar", "Started outside: Shift+left-click the house and the bot goes in. Places the Cellar Door sign if the house has none, builds it, then digs boulders out of the cellar door, sets each down on an empty spot, chips it and drops the stone, until a dig takes the character down into the finished cellar.",
 	    area("area", "Area in the house", null, false, "An area drawn inside the house: the bot goes there first. Empty: start the job in the house, or outside it and Shift+left-click the house"));
+	bot("cupboards", "Fill a house with cupboards", "Started outside: Shift+left-click the house and the bot goes in (or start it on the house's ground floor). Walks every floor and the cellar, works out the layout with the most cupboards for each room, then places and builds every cupboard, fetching boards from storage.",
+	    yesno("plan", "Only show the plan", "no", "Yes: nothing is built; the layout of every room is written to the bot log"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),

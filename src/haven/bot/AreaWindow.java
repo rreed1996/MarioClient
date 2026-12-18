@@ -764,15 +764,16 @@ public class AreaWindow extends Window {
 	    String[] build = {f.build};
 	    int[] ang = {f.ang};
 	    String[] labels = {"Gap east-west:", "Gap north-south:", "Offset from east:", "Offset from south:"};
-	    String[] tips = {"Empty tiles between two buildings in a row", "Empty tiles between two rows",
-			     "Empty tiles between the area's east side and the first building", "Empty tiles between the area's south side and the first row"};
-	    int[] vals = {f.gew, f.gns, f.oe, f.os};
+	    String conv = String.format(". In the game's placement units: 1 tile = %s units (half a tile = %s); decimals are allowed", Construction.num(Construction.UNITS), Construction.num(Construction.UNITS / 2));
+	    String[] tips = {"Space between two buildings in a row, edge to edge" + conv, "Space between two rows, edge to edge" + conv,
+			     "Space between the area's east side and the first building" + conv, "Space between the area's south side and the first row" + conv};
+	    double[] vals = {f.gew, f.gns, f.oe, f.os};
 	    TextEntry[] te = new TextEntry[4];
 	    Runnable save = () -> {
-		int[] n = new int[4];
+		double[] n = new double[4];
 		for(int i = 0; i < 4; i++) {
 		    try {
-			n[i] = Integer.parseInt(te[i].text().trim());
+			n[i] = Double.parseDouble(te[i].text().trim());
 		    } catch(RuntimeException e) {
 		    }
 		}
@@ -821,10 +822,11 @@ public class AreaWindow extends Window {
 	    y += UI.scale(30);
 	    for(int i = 0; i < 4; i++) {
 		p.add(new Label(labels[i]), 0, y + UI.scale(3));
-		te[i] = p.add(new TextEntry(UI.scale(40), Integer.toString(vals[i])) {
+		te[i] = p.add(new TextEntry(UI.scale(50), Construction.num(vals[i])) {
 			protected void changed() {super.changed(); save.run();}
 		    }, LX + UI.scale(20), y);
 		te[i].settip(tips[i]);
+		p.add(new Label("units"), LX + UI.scale(76), y + UI.scale(3)).settip("1 tile = " + Construction.num(Construction.UNITS) + " units");
 		y += UI.scale(30);
 	    }
 	    p.add(new Label("Facing:"), 0, y + UI.scale(3));
@@ -836,6 +838,8 @@ public class AreaWindow extends Window {
 		});
 	    fb.settip("The way every building here faces (click to turn a quarter). The arrows on the map show it");
 	    y += UI.scale(30);
+	    p.add(new Label("Gaps and offsets are in units: 1 tile = " + Construction.num(Construction.UNITS) + " units."), 0, y);
+	    y += UI.scale(18);
 	    p.add(new Label("The outlines on the map are the buildings the Construct job will place."), 0, y);
 	    y += UI.scale(22);
 	    Construction.show(a);

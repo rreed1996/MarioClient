@@ -290,6 +290,10 @@ public class GameFacts {
 	f("act.build", Kind.INFO, "bp", null, null, "The menu action that starts placing a building (recording: bp, cellardoor)");
 	f("house.stonemansion", Kind.INFO, "54,0,16,-60.5,38.5,0", null, null, "Stone mansion: where to stand outside its door (x,y from its middle, turned with it), the door's part number, and the cellar door's place inside (x,y from the inside door, turned with it, and its facing in degrees); recordings 2026-12-18");
 	f("house.logcabin", Kind.INFO, "27,0,16,-38.5,5.5,0", null, null, "Log cabin: as house.stonemansion (recording 2026-12-18; the door part number 16 is taken from the stone mansion, not yet seen)");
+	f("win.cupboard", Kind.WINDOW, "Cupboard", null, "obj.consobj", "A cupboard sign's window: 8 boards (recording 2026-12-18)");
+	f("name.upstairs", Kind.INFO, "upstairs", null, null, "Part of the name of stairs going up inside a house (under dir.arch); not yet seen in a recording");
+	f("name.downstairs", Kind.INFO, "downstairs", null, null, "Part of the name of stairs going down inside a house (under dir.arch); not yet seen in a recording");
+	f("name.cellarstairs", Kind.INFO, "cellarstairs", null, null, "Part of the name of the stairs in a cellar that lead back up into the house (recording 2026-12-18: gfx/terobjs/arch/cellarstairs)");
 	f("win.cellardoor", Kind.WINDOW, "Cellar Door", null, "obj.consobj", "A cellar door sign's window: 5 boards, 20 blocks of wood, 1 metal bar");
 	f("win.keep", Kind.WINDOW, "Inventory,Belt,Equipment", null, null, "Windows with items that stay open while building (container and craft windows are closed)");
 	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");

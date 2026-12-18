@@ -26,6 +26,8 @@ public class CellarBot extends Bot {
     /* Item names carried when digging starts: never dropped. */
     private final Set<String> atstart = new HashSet<>();
     private int boulders = 0, stones = 0;
+    /* The house worked in, for the trip out to fetch the sign's materials (null: not made out). */
+    private House house = null;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "").trim();
@@ -41,8 +43,12 @@ public class CellarBot extends Bot {
 		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
 	}
 	/* Outside (no house door of the inside kind in view): the player points at the house and the bot goes in. */
-	if((door(ctx) == null) && (insidedoor(ctx) == null))
-	    enter(ctx);
+	if((door(ctx) == null) && (House.insidedoor(ctx) == null)) {
+	    house = House.pick(ctx, "Cellar", "whose cellar is to be dug");
+	    house.enter(ctx);
+	} else {
+	    house = House.here(ctx);
+	}
 	Gob door = door(ctx);
 	if(door == null) {
 	    buildsign(ctx);
@@ -92,86 +98,14 @@ public class CellarBot extends Bot {
 	return(ctx.nearest(ctx.gobs(g -> r.equals(BotContext.resname(g)))));
     }
 
-    /* A house's door seen from inside (gfx/terobjs/arch/KIND-door), nearest first, or null when outside. */
-    private static Gob insidedoor(BotContext ctx) {
-	String dir = GameFacts.s("dir.arch"), end = GameFacts.s("name.housedoor"), cellar = GameFacts.s("obj.cellardoor");
-	return(ctx.nearest(ctx.gobs(g -> {
-		    String r = BotContext.resname(g);
-		    return((r != null) && r.startsWith(dir) && r.endsWith(end) && !r.equals(cellar));
-		})));
-    }
-
-    /* What is known of a kind of house (fact house.KIND): where to stand outside its door, the door's part, the cellar's place. */
-    private static double[] housefact(String kind) {
-	String v;
-	try {
-	    /* The listed fact with its built-in value; a kind not listed has none. */
-	    v = GameFacts.s("house." + kind).trim();
-	} catch(IllegalArgumentException e) {
-	    v = GameFacts.s("house." + kind, "").trim();
-	}
-	if(v.isEmpty())
-	    return(null);
-	String[] f = v.split(",");
-	double[] ret = new double[f.length];
-	try {
-	    for(int i = 0; i < f.length; i++)
-		ret[i] = Double.parseDouble(f[i].trim());
-	} catch(NumberFormatException e) {
-	    return(null);
-	}
-	return((ret.length >= 6) ? ret : null);
-    }
-
-    /*
-     * Asks the player to Shift+left-click the house and goes in through its door: a right-click on the
-     * door part of the house (the cue: the character lands on the inside map).
-     */
-    private void enter(BotContext ctx) {
-	String dir = GameFacts.s("dir.arch");
-	ctx.note("Cellar: Shift+left-click the house to dig the cellar in");
-	Notify.info("Cellar: Shift+left-click the house whose cellar is to be dug (waiting 2 minutes).");
-	Gob house = ClickPick.await(ctx, 120000);
-	if(house == null)
-	    throw(new IllegalStateException("No house was clicked (Shift+left-click it within 2 minutes of starting the job)"));
-	String res = BotContext.resname(house);
-	if((res == null) || !res.startsWith(dir))
-	    throw(new IllegalStateException("That isn't a house: " + res));
-	String kind = res.substring(dir.length());
-	double[] hf = housefact(kind);
-	if(hf == null)
-	    throw(new IllegalStateException("The bot doesn't know the door of a " + kind + " yet: walk in yourself and start the job inside"));
-	Coord2d stand = house.rc.add(Coord2d.of(hf[0], hf[1]).rot(house.a));
-	ctx.walk(stand, 1.5 * MCache.tilesz.x);
-	for(int tries = 0; tries < 3; tries++) {
-	    ctx.check();
-	    Coord2d before = ctx.mypos();
-	    long segbefore = ctx.lc.cursegment();
-	    ctx.clickgobpart(house, 3, house.rc, 0, 0, (int)hf[2]);
-	    boolean in = ctx.waitfor(() -> {
-		    Coord2d now = ctx.mypos();
-		    long sg = ctx.lc.cursegment();
-		    return((now != null) && (before != null) && ((now.dist(before) > Recorder.JUMP) || ((sg >= 0) && (segbefore >= 0) && (sg != segbefore))));
-		}, 20000);
-	    if(in) {
-		/* The inside map and its objects arrive: the house's door seen from inside. */
-		ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now) && (insidedoor(ctx) != null));}, 15000);
-		if(insidedoor(ctx) != null)
-		    return;
-		throw(new IllegalStateException("Went through the door of the " + kind + " but this doesn't look like the inside of a house"));
-	    }
-	}
-	throw(new IllegalStateException("Couldn't get in through the door of the " + kind));
-    }
-
     /* Places a Cellar Door sign where this kind of house has its cellar (fact house.KIND, measured from the door inside). */
     private void place(BotContext ctx) {
-	Gob hd = insidedoor(ctx);
+	Gob hd = House.insidedoor(ctx);
 	if(hd == null)
 	    throw(new IllegalStateException("No cellar door here: start the job in the house, or outside it and Shift+left-click the house"));
 	String res = BotContext.resname(hd), dir = GameFacts.s("dir.arch"), end = GameFacts.s("name.housedoor");
 	String kind = res.substring(dir.length(), res.length() - end.length());
-	double[] hf = housefact(kind);
+	double[] hf = House.housefact(kind);
 	if(hf == null)
 	    throw(new IllegalStateException("The bot doesn't know where the cellar of a " + kind + " goes yet: place the Cellar Door sign yourself and start the job again"));
 	Coord2d at = hd.rc.add(Coord2d.of(hf[3], hf[4]).rot(hd.a));
@@ -205,7 +139,7 @@ public class CellarBot extends Bot {
 	signs.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
 	for(Gob g : signs) {
 	    ctx.check();
-	    BuildBot.Result r = BuildBot.buildsign(ctx, g, title);
+	    BuildBot.Result r = (house != null) ? BuildBot.buildsign(ctx, g, title, house.trip(0, ctx.lc.loc(g.rc))) : BuildBot.buildsign(ctx, g, title);
 	    if(r == BuildBot.Result.WRONG)
 		continue;
 	    if(r != BuildBot.Result.DONE)
@@ -216,17 +150,7 @@ public class CellarBot extends Bot {
 	}
     }
 
-    /* The object the character carries (a boulder just dug), or null. */
-    private static Gob carried(BotContext ctx) {
-	Gob pl = ctx.player();
-	if(pl == null)
-	    return(null);
-	List<Gob> l = ctx.gobs(g -> {
-		Following f = g.getattr(Following.class);
-		return((f != null) && (f.tgt == pl.id));
-	    });
-	return(l.isEmpty() ? null : l.get(0));
-    }
+    private static Gob carried(BotContext ctx) {return(House.carried(ctx));}
 
     /*
      * Down in the cellar: the door is gone from view and the character is far from it, or the map
@@ -298,7 +222,7 @@ public class CellarBot extends Bot {
     }
 
     /* Empty spots near the character for the boulder, nearest first: clear of objects and away from the door. */
-    private static List<Coord2d> spots(BotContext ctx, Gob b, Coord2d doorat, long doorid, boolean strict) {
+    static List<Coord2d> spots(BotContext ctx, Gob b, Coord2d doorat, long doorid, boolean strict) {
 	Coord2d me = ctx.mypos();
 	List<Coord2d> ret = new ArrayList<>();
 	if(me == null)
@@ -333,7 +257,7 @@ public class CellarBot extends Bot {
     }
 
     /* Sets the carried boulder b down on an empty spot: a right-click on the floor (recording). */
-    private boolean setdown(BotContext ctx, Gob b, Coord2d doorat, long doorid) {
+    static boolean setdown(BotContext ctx, Gob b, Coord2d doorat, long doorid) {
 	long id = b.id;
 	List<Coord2d> sp = spots(ctx, b, doorat, doorid, true);
 	if(sp.isEmpty()) {

@@ -1,0 +1,346 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/*
+ * cupboards plan=yes|no
+ * Fills a house with cupboards (owner, 2026-12-18): the player Shift+left-clicks the house from
+ * outside (or starts the job on its ground floor) and every floor, the cellar included, is filled.
+ *
+ * The owner's rules: a cupboard takes one tile; the tiles in front of the house's door, the cellar
+ * door's tile and the tiles the stairs are used from stay free, joined by a walkway one tile wide;
+ * every cupboard has at least one free side the character can reach (it is opened from the side, not
+ * across a corner); as many cupboards as fit. The layout is worked out per room (CupboardLayout) from
+ * the room as it stands: its floor tiles, what already stands on them, cupboards already built.
+ *
+ * The bot first walks the whole house once (cellar, then up every flight of stairs and down again):
+ * where it lands on each floor is where the stairs are used from. Then each cupboard's sign is placed
+ * facing its free side and built as any sign, its boards fetched from storage by leaving the house.
+ */
+public class CupboardBot extends Bot {
+    /* Search steps per starting pattern: about two seconds for the biggest room seen (8 by 12). */
+    static final int SEARCH = 300000;
+    /* A room is at most this many tiles across. */
+    static final int MAXROOM = 30;
+
+    private House house;
+    private int built = 0, placed = 0, planned = 0, there = 0;
+
+    /* One cupboard to build: its tile's middle and the way it faces, kept by place. */
+    private static class Spot {
+	final Locator.Loc at;
+	final double ang;
+	Spot(Locator.Loc at, double ang) {this.at = at; this.ang = ang;}
+    }
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	boolean only = arg(args, "plan", "no").trim().toLowerCase().startsWith("y");
+	if(ctx.holding()) {
+	    ctx.putback();
+	    if(ctx.holding())
+		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
+	}
+	house = House.here(ctx);
+	if(house == null) {
+	    house = House.pick(ctx, "Cupboards", "to fill with cupboards");
+	    house.enter(ctx);
+	}
+	String why = null;
+	try {
+	    /* The walk through the house: the cellar, then every floor up. */
+	    int top = 0;
+	    boolean cellar = House.cellardoor(ctx) != null;
+	    if(cellar) {
+		try {
+		    house.go(ctx, -1);
+		} catch(House.Undug e) {
+		    /* A boulder came instead: set down, it waits for the cellar job (which chips it first). */
+		    Gob b = House.carried(ctx), cd = House.cellardoor(ctx);
+		    if((b != null) && (cd != null))
+			CellarBot.setdown(ctx, b, cd.rc, cd.id);
+		    throw(e);
+		}
+		house.go(ctx, 0);
+	    } else {
+		ctx.log("Cupboards: this %s has no cellar door; its cellar is left out", house.kind);
+	    }
+	    while(house.hasup(ctx) && (top < 8))
+		house.go(ctx, ++top);
+	    ctx.log("Cupboards: the %s has %d floor(s)%s", house.kind, top + 1, cellar ? " and a cellar" : "");
+	    /* From the top down, the cellar last. */
+	    List<Integer> floors = new ArrayList<>();
+	    for(int f = top; f >= 0; f--)
+		floors.add(f);
+	    if(cellar)
+		floors.add(-1);
+	    for(int f : floors) {
+		ctx.check();
+		house.go(ctx, f);
+		List<Spot> spots = plan(ctx, f);
+		if(only)
+		    continue;
+		why = fill(ctx, f, spots);
+		if(why != null)
+		    break;
+	    }
+	    if(house.in)
+		house.exit(ctx);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    why = e.getMessage();
+	    throw(e);
+	} finally {
+	    AutoRun.setmade(built);
+	    String line = only ? String.format("Cupboards: plan only: room for %d more cupboard(s), %d already there (the layouts are in the bot log)", planned, there)
+		: String.format("Cupboards: %d built, %d sign(s) placed, of %d planned (%d were already there)", built, placed, planned, there);
+	    ctx.log("%s%s", line, (why != null) ? ("; stopped: " + why) : "");
+	    Notify.info("%s%s", line, (why != null) ? ("; stopped: " + why) : "");
+	}
+	if(why != null)
+	    throw(new IllegalStateException("Built " + built + " of " + planned + ": " + why));
+    }
+
+    private static String floorname(int f) {
+	return((f < 0) ? "cellar" : (f == 0) ? "ground floor" : ("floor " + (f + 1)));
+    }
+
+    /*
+     * Reads the room the character stands in and lays it out: the floor is every tile joined to the
+     * character's that has the same ground; a tile with something standing on it is no floor.
+     */
+    private List<Spot> plan(BotContext ctx, int f) {
+	MCache map = ctx.ui.sess.glob.map;
+	Coord2d me = ctx.mypos();
+	Coord t0 = BotContext.tileof(me);
+	int id0 = map.gettile(t0);
+	Set<Coord> room = new LinkedHashSet<>();
+	Deque<Coord> q = new ArrayDeque<>();
+	room.add(t0);
+	q.add(t0);
+	Coord[] nb = {Coord.of(1, 0), Coord.of(-1, 0), Coord.of(0, 1), Coord.of(0, -1)};
+	while(!q.isEmpty()) {
+	    Coord c = q.poll();
+	    for(Coord d : nb) {
+		Coord n = c.add(d);
+		if(room.contains(n))
+		    continue;
+		if((Math.abs(n.x - t0.x) > MAXROOM) || (Math.abs(n.y - t0.y) > MAXROOM))
+		    throw(new IllegalStateException("Can't make out the room on the " + floorname(f) + ": its floor has no end (ground " + ctx.tilename(t0) + ")"));
+		int id;
+		try {
+		    id = map.gettile(n);
+		} catch(Loading l) {
+		    continue;
+		}
+		if(id == id0) {
+		    room.add(n);
+		    q.add(n);
+		}
+	    }
+	}
+	int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
+	for(Coord c : room) {
+	    x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y);
+	    x1 = Math.max(x1, c.x); y1 = Math.max(y1, c.y);
+	}
+	int w = x1 - x0 + 1, h = y1 - y0 + 1;
+	int[] cell = new int[w * h];
+	for(Coord c : room)
+	    cell[((c.y - y0) * w) + (c.x - x0)] = CupboardLayout.FLOOR;
+
+	/* What stands in the room. */
+	String cup = GameFacts.s("obj.cupboard"), sign = GameFacts.s("obj.consobj"), cdoor = GameFacts.s("obj.cellardoor");
+	Gob pl = ctx.player();
+	Gob hd = House.insidedoor(ctx);
+	List<Coord> keep = new ArrayList<>();
+	List<Coord> fixed = new ArrayList<>();
+	double s = 3.0;
+	double[][] probe = {{0, 0}, {s, s}, {-s, s}, {s, -s}, {-s, -s}};
+	for(Gob g : ctx.gobs(g -> true)) {
+	    if(((pl != null) && (g.id == pl.id)) || (g.getattr(Following.class) != null))
+		continue;
+	    String r = BotContext.resname(g);
+	    if((r == null) || ((hd != null) && (g.id == hd.id)))
+		continue;
+	    Coord gt = BotContext.tileof(g.rc);
+	    if(r.equals(cdoor)) {
+		keep.add(gt);
+		continue;
+	    }
+	    if(r.equals(cup) || r.equals(sign)) {
+		fixed.add(gt);
+		continue;
+	    }
+	    List<Coord2d[]> boxes;
+	    try {
+		boxes = ClearPath.hitboxes(g);
+	    } catch(Loading l) {
+		boxes = Collections.emptyList();
+	    }
+	    List<Integer> hit = new ArrayList<>();
+	    for(Coord c : room) {
+		Coord2d m = BotContext.tilecenter(c);
+		boolean in = false;
+		for(Coord2d[] p : boxes) {
+		    if(p.length < 3)
+			continue;
+		    for(double[] d : probe) {
+			if(inside(Coord2d.of(m.x + d[0], m.y + d[1]), p)) {
+			    in = true;
+			    break;
+			}
+		    }
+		    if(in)
+			break;
+		}
+		if(in)
+		    hit.add(((c.y - y0) * w) + (c.x - x0));
+	    }
+	    if(hit.isEmpty())
+		continue;
+	    /* The house's own shell can reach across the whole room: it is no furniture. */
+	    if(hit.size() > room.size() / 2) {
+		ctx.log("Cupboards: %s covers %d of the room's %d tiles; not counted as standing on them", r, hit.size(), room.size());
+		continue;
+	    }
+	    for(int i : hit)
+		cell[i] = CupboardLayout.WALL;
+	}
+	/* Kept free: in front of the house's door, the cellar door, where the character landed on this floor. */
+	if(hd != null) {
+	    for(Coord c : room) {
+		if(BotContext.tilecenter(c).dist(hd.rc) < 0.75 * MCache.tilesz.x)
+		    keep.add(c);
+	    }
+	}
+	for(Locator.Loc l : house.arrivals.getOrDefault(f, Collections.emptyList())) {
+	    Coord2d c = ctx.lc.resolve(l);
+	    if(c != null)
+		keep.add(BotContext.tileof(c));
+	}
+	keep.add(t0);
+	for(Coord c : fixed) {
+	    if(room.contains(c))
+		cell[((c.y - y0) * w) + (c.x - x0)] = CupboardLayout.FIXED;
+	}
+	for(Coord c : keep) {
+	    if(room.contains(c))
+		cell[((c.y - y0) * w) + (c.x - x0)] = CupboardLayout.KEEP;
+	}
+	CupboardLayout lay = new CupboardLayout(w, h, cell, 20261218L + f).solve(SEARCH);
+	int old = 0;
+	for(int i = 0; i < w * h; i++) {
+	    if(cell[i] == CupboardLayout.FIXED)
+		old++;
+	}
+	ctx.log("Cupboards: %s, %d by %d tiles: %d new cupboard(s), %d already there (C new, c there, . walkway, X kept free, # not floor; top row is north)", floorname(f), w, h, lay.count, old);
+	for(String ln : lay.lines())
+	    ctx.log("Cupboards:   %s", ln);
+	planned += lay.count;
+	there += old;
+	List<Spot> ret = new ArrayList<>();
+	List<double[]> order = new ArrayList<>();
+	for(int i = 0; i < w * h; i++) {
+	    if(!lay.cup[i])
+		continue;
+	    int a = lay.access(i);
+	    if(a < 0)
+		continue;
+	    Coord c = Coord.of(x0 + (i % w), y0 + (i / w)), ac = Coord.of(x0 + (a % w), y0 + (a / w));
+	    Coord2d m = BotContext.tilecenter(c);
+	    /* A cupboard's front is the way it faces (recording: facing 270 degrees opens to the north). */
+	    order.add(new double[] {m.x, m.y, Math.atan2(ac.y - c.y, ac.x - c.x), m.dist(me)});
+	}
+	/* Furthest from where the character came in first. */
+	order.sort(Comparator.comparingDouble((double[] o) -> -o[3]));
+	for(double[] o : order)
+	    ret.add(new Spot(ctx.lc.loc(Coord2d.of(o[0], o[1])), o[2]));
+	return(ret);
+    }
+
+    private static boolean inside(Coord2d c, Coord2d[] p) {
+	boolean in = false;
+	for(int i = 0, j = p.length - 1; i < p.length; j = i++) {
+	    if(((p[i].y > c.y) != (p[j].y > c.y)) &&
+	       (c.x < (p[j].x - p[i].x) * (c.y - p[i].y) / (p[j].y - p[i].y) + p[i].x))
+		in = !in;
+	}
+	return(in);
+    }
+
+    private static Gob at(BotContext ctx, String res, Coord2d c) {
+	return(ctx.nearest(ctx.gobs(g -> res.equals(BotContext.resname(g)) && (g.rc.dist(c) < MCache.tilesz.x * 0.45))));
+    }
+
+    /* Builds the cupboards planned for floor f; a reason to stop the job, or null. */
+    private String fill(BotContext ctx, int f, List<Spot> spots) {
+	String cup = GameFacts.s("obj.cupboard"), sign = GameFacts.s("obj.consobj"), title = GameFacts.s("win.cupboard");
+	int failed = 0;
+	for(Spot sp : spots) {
+	    ctx.check();
+	    house.go(ctx, f);
+	    Coord2d c = ctx.lc.resolve(sp.at);
+	    if(c == null)
+		return("lost the place of a cupboard on the " + floorname(f));
+	    if(at(ctx, cup, c) != null)
+		continue;
+	    Gob sg = at(ctx, sign, c);
+	    if(sg == null) {
+		sg = place(ctx, c, sp.ang);
+		if(sg == null) {
+		    if(++failed >= 3)
+			return("three cupboard signs in a row couldn't be placed on the " + floorname(f));
+		    continue;
+		}
+		placed++;
+	    }
+	    BuildBot.Result r = BuildBot.buildsign(ctx, sg, title, house.trip(f, sp.at));
+	    if(r == BuildBot.Result.DONE) {
+		failed = 0;
+		AutoRun.setmade(++built);
+		ctx.note("Cupboards: %d of %d built", built, planned);
+	    } else if(r == BuildBot.Result.SHORT) {
+		return("storage ran out of boards");
+	    } else if(r == BuildBot.Result.SKIPPED) {
+		return("a material has no items chosen (Scheduler, Orders tab, Construction groups)");
+	    } else {
+		ctx.log("Cupboards: the sign at %s couldn't be built; going on", BotContext.tileof(c));
+		if(++failed >= 3)
+		    return("three cupboard signs in a row couldn't be built on the " + floorname(f));
+	    }
+	}
+	return(null);
+    }
+
+    /* Places a cupboard's sign on the tile at c, facing ang: the sign once it stands, else null. */
+    private Gob place(BotContext ctx, Coord2d c, double ang) {
+	String sign = GameFacts.s("obj.consobj");
+	try(Timing.Span t = Timing.begin("placing signs")) {
+	    if(ctx.placing())
+		ctx.cancelplace();
+	    /* To the cupboard's free side first, by the bot's own path; the game walks the last step. */
+	    Coord2d front = c.add(Coord2d.of(MCache.tilesz.x, 0).rot(ang));
+	    Coord2d me = ctx.mypos();
+	    if((me != null) && (me.dist(front) > 2 * MCache.tilesz.x))
+		ctx.walk(front, 1.5 * MCache.tilesz.x);
+	    synchronized(ctx.ui) {ctx.gui.menu.wdgmsg("act", GameFacts.s("act.build"), Inv.shortname(GameFacts.s("obj.cupboard")), 0);}
+	    if(!ctx.waitfor(ctx::placing, 5000))
+		throw(new IllegalStateException("Cupboard can't be picked from the build menu (is it learned by this character?)"));
+	    ctx.placeat(c, ang, 0);
+	    /* The cue: a sign standing on the tile. */
+	    boolean up = ctx.waitfor(() -> at(ctx, sign, c) != null, 30000);
+	    if(ctx.placing())
+		ctx.cancelplace();
+	    ctx.waitfor(() -> !ctx.placing(), 2000);
+	    if(!up) {
+		ctx.log("Cupboards: the game didn't put the sign down at %s", BotContext.tileof(c));
+		return(null);
+	    }
+	    ctx.waitstopped(3000);
+	    return(at(ctx, sign, c));
+	}
+    }
+}

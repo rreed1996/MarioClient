@@ -187,8 +187,26 @@ public class BuildBot extends Bot {
      * only: the sign's window title it must have, else it is left (SKIPPED) untouched.
      */
     static Result buildsign(BotContext ctx, Gob g, String only) {
+	return(buildsign(ctx, g, only, null));
+    }
+
+    /*
+     * For a sign the storage can't be travelled to from (inside a house): out takes the character to
+     * where the route network starts, called only when the materials carried don't cover the sign;
+     * back returns it to the sign and gives the sign as it stands then (null: not found).
+     */
+    public interface Trip {
+	void out(BotContext ctx);
+	Gob back(BotContext ctx);
+    }
+
+    private Trip trip = null;
+
+    /* The same, fetching by way of trip. */
+    static Result buildsign(BotContext ctx, Gob g, String only, Trip trip) {
 	BuildBot b = new BuildBot();
 	b.only = only;
+	b.trip = trip;
 	b.readsigns();
 	String l = b.known(ctx, g);
 	if(l == null)
@@ -257,8 +275,22 @@ public class BuildBot extends Bot {
 	    ctx.closewindow(w);
 	    if(plan.isEmpty())
 		return(Result.FAILED);
-	    putaway(ctx, plan);
-	    List<String> out = fetch(ctx, plan);
+	    /* By a trip: only when what is carried doesn't cover the sign; nothing is put away from inside. */
+	    boolean away = false;
+	    if(trip != null) {
+		Map<String, Integer> have = carried(ctx, plan.keySet());
+		for(Map.Entry<String, Integer> e : plan.entrySet()) {
+		    if(have.getOrDefault(e.getKey(), 0) < e.getValue())
+			away = true;
+		}
+		if(away)
+		    trip.out(ctx);
+	    }
+	    List<String> out = new ArrayList<>();
+	    if((trip == null) || away) {
+		putaway(ctx, plan);
+		out = fetch(ctx, plan);
+	    }
 	    Map<String, Integer> before = carried(ctx, plan.keySet());
 	    if(total(before) == 0) {
 		if(out.isEmpty()) {
@@ -270,7 +302,7 @@ public class BuildBot extends Bot {
 		return(Result.SHORT);
 	    }
 	    /* Back at the sign: build from the inventory only. */
-	    Gob back = gotosign(ctx, ctx.lc.loc(g.rc));
+	    Gob back = (trip == null) ? gotosign(ctx, ctx.lc.loc(g.rc)) : (away ? trip.back(ctx) : g);
 	    if(back == null)
 		return(Result.FAILED);
 	    g = back;

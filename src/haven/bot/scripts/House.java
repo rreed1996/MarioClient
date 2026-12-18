@@ -1,0 +1,302 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import java.util.*;
+
+/*
+ * A house the character works in (owner, 2026-12-18): going in through its door from outside, out
+ * again, and between its floors and its cellar. Every move through a door or stairs is a right-click
+ * on it, and the cue that it worked is the character landing somewhere else (a jump in its position,
+ * or another map segment), then the new floor's own door or stairs coming into view.
+ *
+ * Floors are counted from the ground floor, 0: upper floors 1, 2..., the cellar -1.
+ * Where the character lands on each floor is remembered (arrivals): those tiles must stay free.
+ */
+public class House {
+    public final String kind;
+    /* Fact house.KIND: stand x,y outside (from the house's middle, turned with it), door part, cellar x,y,facing inside. */
+    public final double[] fact;
+    /* Where the character stands outside the door, once known. */
+    public Locator.Loc outside = null;
+    public boolean in = false;
+    public int floor = 0;
+    public final Map<Integer, List<Locator.Loc>> arrivals = new HashMap<>();
+
+    private House(String kind, double[] fact) {
+	this.kind = kind; this.fact = fact;
+    }
+
+    /* A house's door seen from inside (gfx/terobjs/arch/KIND-door), nearest first, or null when outside or off the ground floor. */
+    static Gob insidedoor(BotContext ctx) {
+	String dir = GameFacts.s("dir.arch"), end = GameFacts.s("name.housedoor"), cellar = GameFacts.s("obj.cellardoor");
+	return(ctx.nearest(ctx.gobs(g -> {
+		    String r = BotContext.resname(g);
+		    return((r != null) && r.startsWith(dir) && r.endsWith(end) && !r.equals(cellar));
+		})));
+    }
+
+    /* What is known of a kind of house (fact house.KIND), or null. */
+    static double[] housefact(String kind) {
+	String v;
+	try {
+	    /* The listed fact with its built-in value; a kind not listed has none. */
+	    v = GameFacts.s("house." + kind).trim();
+	} catch(IllegalArgumentException e) {
+	    v = GameFacts.s("house." + kind, "").trim();
+	}
+	if(v.isEmpty())
+	    return(null);
+	String[] f = v.split(",");
+	double[] ret = new double[f.length];
+	try {
+	    for(int i = 0; i < f.length; i++)
+		ret[i] = Double.parseDouble(f[i].trim());
+	} catch(NumberFormatException e) {
+	    return(null);
+	}
+	return((ret.length >= 6) ? ret : null);
+    }
+
+    /* The nearest object in view whose name has part in it, among the buildings' own (dir.arch), or null. */
+    static Gob arch(BotContext ctx, String part) {
+	String dir = GameFacts.s("dir.arch");
+	return(ctx.nearest(ctx.gobs(g -> {
+		    String r = BotContext.resname(g);
+		    return((r != null) && r.startsWith(dir) && r.substring(dir.length()).contains(part));
+		})));
+    }
+
+    static Gob upstairs(BotContext ctx) {return(arch(ctx, GameFacts.s("name.upstairs")));}
+    static Gob downstairs(BotContext ctx) {return(arch(ctx, GameFacts.s("name.downstairs")));}
+    static Gob cellarstairs(BotContext ctx) {return(arch(ctx, GameFacts.s("name.cellarstairs")));}
+    static Gob cellardoor(BotContext ctx) {
+	String r = GameFacts.s("obj.cellardoor");
+	return(ctx.nearest(ctx.gobs(g -> r.equals(BotContext.resname(g)))));
+    }
+
+    /* The object the character carries (a boulder just dug), or null. */
+    static Gob carried(BotContext ctx) {
+	Gob pl = ctx.player();
+	if(pl == null)
+	    return(null);
+	List<Gob> l = ctx.gobs(g -> {
+		Following f = g.getattr(Following.class);
+		return((f != null) && (f.tgt == pl.id));
+	    });
+	return(l.isEmpty() ? null : l.get(0));
+    }
+
+    /*
+     * The house the player points at: asks for a Shift+left-click on it (what: what will be done to it)
+     * and waits two minutes for it.
+     */
+    static House pick(BotContext ctx, String job, String what) {
+	String dir = GameFacts.s("dir.arch");
+	ctx.note("%s: Shift+left-click the house %s", job, what);
+	Notify.info("%s: Shift+left-click the house %s (waiting 2 minutes).", job, what);
+	Gob house = ClickPick.await(ctx, 120000);
+	if(house == null)
+	    throw(new IllegalStateException("No house was clicked (Shift+left-click it within 2 minutes of starting the job)"));
+	String res = BotContext.resname(house);
+	if((res == null) || !res.startsWith(dir))
+	    throw(new IllegalStateException("That isn't a house: " + res));
+	String kind = res.substring(dir.length());
+	double[] hf = housefact(kind);
+	if(hf == null)
+	    throw(new IllegalStateException("The bot doesn't know the door of a " + kind + " yet: walk in yourself and start the job inside"));
+	House h = new House(kind, hf);
+	h.outside = ctx.lc.loc(house.rc.add(Coord2d.of(hf[0], hf[1]).rot(house.a)));
+	return(h);
+    }
+
+    /* The house the character is in, on its ground floor (its door in view); null when there is none. */
+    static House here(BotContext ctx) {
+	Gob hd = insidedoor(ctx);
+	if(hd == null)
+	    return(null);
+	String res = BotContext.resname(hd), dir = GameFacts.s("dir.arch"), end = GameFacts.s("name.housedoor");
+	String kind = res.substring(dir.length(), res.length() - end.length());
+	House h = new House(kind, housefact(kind));
+	h.in = true;
+	h.floor = 0;
+	return(h);
+    }
+
+    /* The house itself seen from outside, nearest to c, or null. */
+    private Gob shell(BotContext ctx, Coord2d c) {
+	String res = GameFacts.s("dir.arch") + kind;
+	Gob best = null;
+	for(Gob g : ctx.gobs(g -> res.equals(BotContext.resname(g)))) {
+	    if((best == null) || (g.rc.dist(c) < best.rc.dist(c)))
+		best = g;
+	}
+	return(best);
+    }
+
+    private void landed(BotContext ctx) {
+	try {
+	    arrivals.computeIfAbsent(floor, k -> new ArrayList<>()).add(ctx.lc.here());
+	} catch(Loading l) {
+	}
+    }
+
+    /*
+     * One move through a door or stairs: click (the right-click, given so the caller can aim at a part
+     * of the house), then the jump. other: something else the click may give instead (a boulder from
+     * an undug cellar); true once the character has landed and the map there is loaded.
+     */
+    private static boolean hop(BotContext ctx, Runnable click, java.util.function.BooleanSupplier other) {
+	try(Timing.Span t = Timing.begin("travelling")) {
+	    for(int tries = 0; tries < 3; tries++) {
+		ctx.check();
+		Coord2d before = ctx.mypos();
+		long segbefore = ctx.lc.cursegment();
+		click.run();
+		java.util.function.BooleanSupplier jumped = () -> {
+		    Coord2d now = ctx.mypos();
+		    long sg = ctx.lc.cursegment();
+		    return((now != null) && (before != null) && ((now.dist(before) > Recorder.JUMP) || ((sg >= 0) && (segbefore >= 0) && (sg != segbefore))));
+		};
+		ctx.waitfor(() -> jumped.getAsBoolean() || ((other != null) && other.getAsBoolean()), 25000);
+		if(jumped.getAsBoolean()) {
+		    ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now));}, 15000);
+		    return(true);
+		}
+		if((other != null) && other.getAsBoolean())
+		    return(false);
+	    }
+	    return(false);
+	}
+    }
+
+    /* Goes in through the house's door from outside (travelling back to it first when away). */
+    void enter(BotContext ctx) {
+	if(in)
+	    return;
+	if((outside == null) || (fact == null))
+	    throw(new IllegalStateException("The bot doesn't know the door of a " + kind + " yet"));
+	Coord2d st = ctx.lc.resolve(outside), me = ctx.mypos();
+	if((st == null) || (me == null) || (me.dist(st) > 20 * MCache.tilesz.x)) {
+	    ctx.nav.go(outside, 2 * MCache.tilesz.x);
+	    st = ctx.lc.resolve(outside);
+	}
+	if(st == null)
+	    throw(new IllegalStateException("Couldn't get back to the " + kind));
+	Gob house = shell(ctx, st);
+	if(house == null)
+	    throw(new IllegalStateException("The " + kind + " isn't in view from where its door should be"));
+	ctx.walk(st, 1.5 * MCache.tilesz.x);
+	Gob hs = house;
+	if(!hop(ctx, () -> ctx.clickgobpart(hs, 3, hs.rc, 0, 0, (int)fact[2]), null))
+	    throw(new IllegalStateException("Couldn't get in through the door of the " + kind));
+	/* The inside map and its objects arrive: the house's door seen from inside. */
+	if(!ctx.waitfor(() -> insidedoor(ctx) != null, 15000))
+	    throw(new IllegalStateException("Went through the door of the " + kind + " but this doesn't look like the inside of a house"));
+	in = true;
+	floor = 0;
+	landed(ctx);
+    }
+
+    /* Leaves the house from whatever floor: down or up to the ground floor, then out of the door. */
+    void exit(BotContext ctx) {
+	if(!in)
+	    return;
+	go(ctx, 0);
+	Gob d = insidedoor(ctx);
+	if(d == null)
+	    throw(new IllegalStateException("The door of the " + kind + " isn't in view from inside"));
+	if(!hop(ctx, () -> ctx.rclick(d), null))
+	    throw(new IllegalStateException("Couldn't get out through the door of the " + kind));
+	in = false;
+	Coord2d me = ctx.mypos();
+	ctx.waitfor(() -> shell(ctx, me) != null, 10000);
+	if(outside == null) {
+	    /* Started inside: the house is the one of its kind nearest to where the character came out. */
+	    Gob house = shell(ctx, me);
+	    if((house != null) && (fact != null))
+		outside = ctx.lc.loc(house.rc.add(Coord2d.of(fact[0], fact[1]).rot(house.a)));
+	    else
+		outside = ctx.lc.loc(me);
+	}
+    }
+
+    /* Thrown by go when the cellar door gives a boulder: the cellar isn't dug out. */
+    static class Undug extends IllegalStateException {
+	Undug() {super("The cellar isn't dug out yet: run Dig a cellar on this house first");}
+    }
+
+    /* Is there a floor above this one? */
+    boolean hasup(BotContext ctx) {
+	return(upstairs(ctx) != null);
+    }
+
+    /* Goes to floor f of the house (0 the ground floor, -1 the cellar). */
+    void go(BotContext ctx, int f) {
+	if(!in)
+	    enter(ctx);
+	int guard = 0;
+	while(floor != f) {
+	    ctx.check();
+	    if(guard++ > 12)
+		throw(new IllegalStateException("Lost between the floors of the " + kind));
+	    if(floor == -1) {
+		Gob st = cellarstairs(ctx);
+		if(st == null)
+		    throw(new IllegalStateException("The cellar's stairs aren't in view"));
+		if(!hop(ctx, () -> ctx.rclick(st), null) || !ctx.waitfor(() -> insidedoor(ctx) != null, 15000))
+		    throw(new IllegalStateException("Couldn't get up out of the cellar"));
+		floor = 0;
+	    } else if(f > floor) {
+		Gob st = upstairs(ctx);
+		if(st == null)
+		    throw(new IllegalStateException("No stairs up from floor " + (floor + 1) + " of the " + kind));
+		if(!hop(ctx, () -> ctx.rclick(st), null) || !ctx.waitfor(() -> downstairs(ctx) != null, 15000))
+		    throw(new IllegalStateException("Couldn't get up the stairs"));
+		floor++;
+	    } else if(floor > 0) {
+		Gob st = downstairs(ctx);
+		if(st == null)
+		    throw(new IllegalStateException("No stairs down from floor " + (floor + 1) + " of the " + kind));
+		int to = floor - 1;
+		if(!hop(ctx, () -> ctx.rclick(st), null) || !ctx.waitfor(() -> (to == 0) ? (insidedoor(ctx) != null) : (downstairs(ctx) != null), 15000))
+		    throw(new IllegalStateException("Couldn't get down the stairs"));
+		floor = to;
+	    } else {
+		Gob cd = cellardoor(ctx);
+		if(cd == null)
+		    throw(new IllegalStateException("This " + kind + " has no cellar door"));
+		if(!hop(ctx, () -> ctx.rclick(cd), () -> carried(ctx) != null)) {
+		    if(carried(ctx) != null)
+			throw(new Undug());
+		    throw(new IllegalStateException("Couldn't get down into the cellar"));
+		}
+		if(!ctx.waitfor(() -> cellarstairs(ctx) != null, 15000))
+		    throw(new IllegalStateException("Went down the cellar door but the cellar's stairs aren't in view"));
+		floor = -1;
+	    }
+	    landed(ctx);
+	}
+    }
+
+    /* For building a sign inside: out to fetch materials, and back to floor f and the sign at spot at. */
+    BuildBot.Trip trip(int f, Locator.Loc at) {
+	House h = this;
+	return(new BuildBot.Trip() {
+		public void out(BotContext ctx) {
+		    h.exit(ctx);
+		}
+
+		public Gob back(BotContext ctx) {
+		    h.enter(ctx);
+		    h.go(ctx, f);
+		    Coord2d c = ctx.lc.resolve(at);
+		    if(c == null)
+			return(null);
+		    String sign = GameFacts.s("obj.consobj");
+		    ctx.waitfor(() -> !ctx.gobs(g -> sign.equals(BotContext.resname(g)) && (g.rc.dist(c) < MCache.tilesz.x / 2)).isEmpty(), 5000);
+		    return(ctx.nearest(ctx.gobs(g -> sign.equals(BotContext.resname(g)) && (g.rc.dist(c) < MCache.tilesz.x / 2))));
+		}
+	    });
+    }
+}
