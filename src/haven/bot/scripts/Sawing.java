@@ -44,7 +44,7 @@ public class Sawing {
     }
 
     private static int sawdrop0(BotContext ctx, Gob g) {
-	String err = EquipSets.wear(ctx, Sawing::issaw, "saw");
+	String err = Tools.put(ctx, Sawing::issaw, "saw");
 	if(err != null) {
 	    ctx.log("Sawing: %s", err);
 	    return(-1);

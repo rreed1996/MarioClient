@@ -362,6 +362,10 @@ public class BotManager {
 	} else if(prev != null) {
 	    ctx.nets.addAll(prev.nets);
 	}
+	if(Bot.arg(st.args, "tools", "no").toLowerCase().startsWith("y") && (BotParams.TOOLKINDS.get(st.bot) != null)) {
+	    for(String k : BotParams.TOOLKINDS.get(st.bot))
+		ctx.toolpicks.put(k, Bot.arg(st.args, "t" + k, ""));
+	}
 	curctx = ctx;
 	stepstart = System.currentTimeMillis();
 	if(prev == null)
@@ -380,6 +384,13 @@ public class BotManager {
 	    try {ctx.reset();} catch(Throwable t2) {}
 	    throw(e);
 	} finally {
+	    /* Tools taken from Tool storage go back, and the hands are put back as they were. */
+	    try {
+		haven.bot.scripts.Tools.finish(ctx);
+	    } catch(BotContext.Stopped e) {
+	    } catch(Exception e) {
+		log("Putting the tools back failed: " + e.getMessage());
+	    }
 	    if(!net.isEmpty())
 		areas.scope(prevscope);
 	    curctx = prev;

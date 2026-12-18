@@ -29,7 +29,7 @@ public class StoneBot extends Bot {
 	String kind = stonename(arg(args, "stone", "any"));
 	Areas.Area da = digarea(ctx, arg(args, "area", ""));
 	/* Put on, never left to the game's own swap (owner). */
-	String err = EquipSets.wear(ctx, StoneBot::ispickaxe, "pickaxe");
+	String err = Tools.put(ctx, StoneBot::ispickaxe, "pickaxe");
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig: " + err));
 	/* Order runs: enough milk in the Drinking hubs first, or the order waits. */

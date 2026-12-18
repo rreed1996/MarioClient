@@ -20,6 +20,8 @@ public class BotContext {
     public final Navigator nav;
     /* The route networks this job keeps to (net=NAME); empty for every network. */
     public final Set<String> nets = new LinkedHashSet<>();
+    /* With the job's Choose tools on: the tool library kind for each kind of tool ("axe" -> "Stone Axe"). */
+    public final Map<String, String> toolpicks = new HashMap<>();
     /* Travelling between networks: a route that doesn't connect fails rather than walking straight across the map. */
     public boolean routesonly = false;
     /* Set for job steps: what the danger watch saw and is doing. */

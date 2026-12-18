@@ -205,7 +205,7 @@ public class LandscapeBot extends Bot {
     }
 
     private static void wearshovel(BotContext ctx) {
-	String err = EquipSets.wear(ctx, Felling::isshovel, "shovel");
+	String err = Tools.put(ctx, Felling::isshovel, "shovel");
 	if(err != null)
 	    throw(new IllegalStateException("Landscaping: " + err));
     }

@@ -418,7 +418,7 @@ Jobs, in the order `do=all` runs them:
 Herd settings can leave out milking or shearing from `do=all`, and can send carcasses to the Butcher area.
 
 #### Tools
-The job's settings (Run box, Scheduler) pick a tool for each step from the tool library: Slaughter tool, Butcher tool and Shearing tool. Empty leaves the hands as they are.
+With the job's Choose tools setting on (off by default), its settings (Run box, Scheduler) pick a tool for each step from the tool library: Slaughter tool, Butcher tool and Shearing tool. Off, or a step left empty, leaves the hands as they are.
 - The tool library learns every kind of item put in the character's hands, by the player or a bot, and whether it takes one hand or both. Put a tool in the hand once and it can be picked. Saved in `toollib.txt`, shared by Shared setup.
 - A tool typed in instead of picked matches any item whose name contains it.
 - Before the step the tool is put on. One on the belt or in the inventory comes first, the best quality if there are several.
@@ -427,6 +427,11 @@ The job's settings (Run box, Scheduler) pick a tool for each step from the tool 
 - A sack that won't come off because its extra squares are full: the products are stored first and the swap is tried again.
 - No such tool anywhere: that step is skipped for the run, with a line in the problems post. A sheep with wool is not slaughtered without its shearing tool.
 - At the end of the run tools from Tool storage go back there. Tools already on the character stay on it. What the hands held at the start is put back on.
+
+#### Choose tools on other bots
+Saw boards, Chop blocks, Dig stone, Clear an area, Level ground and Tree farm have the same Choose tools setting, off by default, and a tool for each kind they use (Axe to use, Shovel to use, Pickaxe to use, Saw to use).
+- Off: the bot puts on any tool of the kind it needs, as before.
+- On: wherever the bot needs that kind, it puts on the tool picked, found and put back as for the herd above. A kind left empty is any tool of that kind.
 
 ### calibrate
 

@@ -69,7 +69,7 @@ public class LogWork {
 	    throw(new IllegalArgumentException("count= must be 1 or more"));
 	String wood = woodname(Bot.arg(args, "wood", "any"));
 	Areas.Area la = logsarea(ctx, Bot.arg(args, "logs", ""));
-	String err = EquipSets.wear(ctx, p.istool, p.tool);
+	String err = Tools.put(ctx, p.istool, p.tool);
 	if(err != null)
 	    throw(new IllegalStateException("Can't " + p.verb + " " + p.many + ": " + err));
 	/* Order runs: enough milk in the Drinking hubs first, or the order waits. */

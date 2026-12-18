@@ -341,6 +341,31 @@ public class Tools {
 	ctx.log("Tools: no room in %s for the %s; it stays on the character", b.area.name, b.title);
     }
 
+    /* The runs of jobs whose tools were picked (Choose tools), until the job ends. */
+    private static final Map<BotContext, Run> runs = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /*
+     * Puts on a tool of a kind (an EquipSets title: axe, shovel, pickaxe, saw). With the job's Choose
+     * tools on and a tool picked for the kind, that one, as wear does. Else isit's, as EquipSets.wear.
+     * Null when it is on, else why not.
+     */
+    public static String put(BotContext ctx, Predicate<String> isit, String kind) throws Exception {
+	String pick = ctx.toolpicks.get(kind);
+	if((pick == null) || pick.trim().isEmpty())
+	    return(EquipSets.wear(ctx, isit, kind));
+	Run run = runs.computeIfAbsent(ctx, Run::new);
+	if(wear(ctx, run, pick, kind, null))
+	    return(null);
+	return("couldn't put on the " + pick.trim() + " (the bot log says why)");
+    }
+
+    /* After a job whose tools were picked: as finish(ctx, run). */
+    public static void finish(BotContext ctx) throws Exception {
+	Run run = runs.remove(ctx);
+	if(run != null)
+	    finish(ctx, run);
+    }
+
     /* After the job: borrowed tools back to Tool storage, and what the hands held at the start back on. */
     public static void finish(BotContext ctx, Run run) throws Exception {
 	if(!run.used)
