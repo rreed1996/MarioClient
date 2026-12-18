@@ -54,6 +54,7 @@ public class AreaWindow extends Window {
 	"", "",
 	"Landscaping: ground the landscaping job levels to the height of its Height reference (chosen in its settings), clearing it first",
 	"Height reference: flat ground whose height Landscaping areas are levelled to (a village centre, say)",
+	"Tool storage: containers of tools. A bot needing a tool that isn't on the character takes the best one here and puts it back after the job",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */

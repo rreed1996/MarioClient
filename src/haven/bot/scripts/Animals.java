@@ -64,9 +64,12 @@ public class Animals {
 	/* Problems this run, posted together after the run (kind herdwarn). */
 	public final List<String> warns = new ArrayList<>();
 	public double poured;
+	/* The tools the herd settings name for slaughtering, butchering and shearing. */
+	public final Tools.Run tools;
 	public Herd(BotContext ctx, String kind, Areas.Area pen) {
 	    this.kind = kind;
 	    this.pen = pen;
+	    this.tools = new Tools.Run(ctx);
 	    start.putAll(counts(ctx));
 	}
     }
@@ -110,6 +113,7 @@ public class Animals {
     /* What storing takes: items gained this run, plus carried animal products (learned ones too). */
     static Set<String> tostore(BotContext ctx, Herd h) {
 	Set<String> g = gained(ctx, h);
+	g.removeIf(h.tools::mine);
 	Set<String> known = products();
 	if(!known.containsAll(g)) {
 	    Set<String> learned = new TreeSet<>(Store.read(PRODUCTS));
@@ -724,10 +728,27 @@ public class Animals {
 	}
     }
 
+    /*
+     * Puts on the tool the herd setting key names. False when it can't (none on the character or in
+     * Tool storage): the step is skipped, with a warning after the run. Back in the pen after.
+     */
+    static boolean tool(BotContext ctx, Herd h, String key, String step, Areas.Area back) throws Exception {
+	String text = Herds.get(h.kind, key);
+	if(text.trim().isEmpty())
+	    return(true);
+	boolean ok = Tools.wear(ctx, h.tools, text, step, () -> makeroom(ctx, h, () -> true));
+	if(!ok)
+	    h.warns.add(String.format("⚠ Couldn't put on the %s (Herd settings); %s skipped", text.trim(), step));
+	ctx.arrive(back);
+	return(ok);
+    }
+
     /* Shearing */
 
     /* Shears one animal; stores and comes back when the inventory fills. True if it is shorn. */
     static boolean shearone(BotContext ctx, Herd h, long id) throws Exception {
+	if(!tool(ctx, h, "tshear", "shearing", h.pen))
+	    return(false);
 	for(int tries = 0; tries < 6; tries++) {
 	    ctx.check();
 	    if(ctx.freeslots(ctx.maininv()) < 2) {
@@ -1101,6 +1122,8 @@ public class Animals {
 	/* Reaching the carcass, as for animals: up to 2 minutes in all, then it is left for the next run. */
 	long reachend = System.currentTimeMillis() + CHASE;
 	List<Coord2d> tried = new ArrayList<>();
+	if(!tool(ctx, h, "tbutcher", "butchering", at))
+	    return(false);
 	try(Timing.Span t = Timing.begin("butchering")) {
 	    for(int round = 0; round < 40; round++) {
 		ctx.check();
@@ -1255,6 +1278,13 @@ public class Animals {
 	    long gid = g.id;
 	    if(fleece(g) && shearone(ctx, h, gid))
 		h.shorn++;
+	    /* No shears to be had: slaughtering now would lose the wool. */
+	    if(fleece(g) && h.tools.failed(Herds.get(h.kind, "tshear"))) {
+		ctx.log("Cull: the animal at %s still has its wool and no shearing tool; passed over", g.rc);
+		continue;
+	    }
+	    if(!tool(ctx, h, "tslaughter", "slaughtering", h.pen))
+		break;
 	    int r;
 	    try(Timing.Span t = Timing.begin("slaughtering")) {
 		r = act(ctx, h, gid, GameFacts.s("menu.slaughter"), () -> {Gob x = byid(ctx, gid); return((ctx.gui.prog != null) || (x == null) || dead(x));}, 8000);
