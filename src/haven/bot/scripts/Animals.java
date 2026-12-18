@@ -552,7 +552,7 @@ public class Animals {
 		return(DONE);
 	    if(full.getAsBoolean()) {
 		ctx.stopaction();
-		ctx.sleep(1000);
+		ctx.waitstopped(1000);
 		return(done.getAsBoolean() ? DONE : FULL);
 	    }
 	    if(ctx.busy())

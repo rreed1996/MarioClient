@@ -534,7 +534,7 @@ public class FeedBot extends Bot {
 		    if(!near)
 			ctx.note("Couldn't walk next to the chicken coop at %s; right-clicking it so the game walks there", g.rc);
 		    ctx.rclick(g);
-		    ctx.sleep(1500);
+		    ctx.waitstart(1500);
 		    ctx.waitidle(near ? 5000 : 20000);
 		    /* The plaque gone: the barrel ran dry here; this coop may
 		     * want more, so it stays on the list. Still there: the coop
@@ -557,7 +557,7 @@ public class FeedBot extends Bot {
 			ctx.note("The chicken coop at %s isn't full of water yet (marker %d); pouring again", g.rc, BotContext.marker(g));
 			clearside(ctx, g);
 			ctx.rclick(g);
-			ctx.sleep(1500);
+			ctx.waitstart(1500);
 			ctx.waitidle(8000);
 		    }
 		    if(coopwatered(g)) {
@@ -650,7 +650,7 @@ public class FeedBot extends Bot {
 	    if(!ctx.approach(from.g, 1.5 * MCache.tilesz.x))
 		throw(new IllegalStateException("Can't get to the cistern at " + from.g.rc));
 	    ctx.rclick(from.g);
-	    ctx.sleep(1500);
+	    ctx.waitstart(1500);
 	    ctx.waitidle(5000);
 	    /* Marker 0 = empty: the cistern gave nothing. */
 	    Gob ct = trough(ctx);
@@ -693,7 +693,7 @@ public class FeedBot extends Bot {
 	    if(!near)
 		ctx.note("Couldn't walk next to the %s at %s; right-clicking it so the game walks there", bins ? "compost bin" : (t.coop ? "chicken coop" : "trough"), g.rc);
 	    ctx.rclick(g);
-	    ctx.sleep(1500);
+	    ctx.waitstart(1500);
 	    ctx.waitidle(near ? 5000 : 20000);
 	    String what = bins ? "compost bin" : (t.coop ? "chicken coop" : "trough");
 	    if(!bins && !t.coop) {
@@ -710,7 +710,7 @@ public class FeedBot extends Bot {
 		    ctx.note("The trough at %s isn't full yet (marker %d); pouring again", g.rc, BotContext.marker(g));
 		    clearside(ctx, g);
 		    ctx.rclick(g);
-		    ctx.sleep(1500);
+		    ctx.waitstart(1500);
 		    ctx.waitidle(8000);
 		}
 		Gob ct = trough(ctx);
@@ -755,7 +755,7 @@ public class FeedBot extends Bot {
 		    ctx.note("The chicken coop at %s isn't fodder-full yet (marker %d); pouring again", g.rc, BotContext.marker(g));
 		    clearside(ctx, g);
 		    ctx.rclick(g);
-		    ctx.sleep(1500);
+		    ctx.waitstart(1500);
 		    ctx.waitidle(8000);
 		}
 		Gob ctc = trough(ctx);
