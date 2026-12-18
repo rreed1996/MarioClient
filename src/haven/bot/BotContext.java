@@ -623,11 +623,13 @@ public class BotContext {
 	Drawable d = g.getattr(Drawable.class);
 	if(!(d instanceof Composite))
 	    return(false);
-	String p = GameFacts.s("pose.dead");
+	List<String> ps = GameFacts.list("pose.dead");
 	for(ResData r : new ArrayList<>(((Composite)d).seenposes)) {
 	    String nm = resname(r.res);
-	    if((nm != null) && nm.endsWith(p))
-		return(true);
+	    if(nm == null)
+		continue;
+	    for(String p : ps)
+		if(nm.endsWith(p)) return(true);
 	}
 	return(false);
     }
