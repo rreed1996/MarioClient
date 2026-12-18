@@ -491,9 +491,45 @@ public class BotContext {
 	    throw(new Stopped());
 	/* A job step in a flagged network: dangerous animals and strangers (Danger). */
 	Danger.tick(this);
+	/* Knocked out: home to the hearth fire on waking, the job ends and its schedule pauses (owner). */
+	outcold();
 	/* Any bot, at any step: pause to drink when stamina is low (Needs). */
 	Needs.tick(this);
 	straymenu();
+    }
+
+    /* Set once the character was knocked out: every later check ends the job with it. */
+    private volatile RuntimeException knockedout = null;
+
+    /*
+     * The game's "Out cold" window (the character fainted, e.g. a boar): picks "Travel back to your hearth
+     * fire" for when it wakes, tells Discord, asks the Scheduler to pause the job's schedule, and ends the job
+     * (owner, 2026-12-18: hearthing is blocked in combat, and a knocked out bot must not go on).
+     */
+    private void outcold() {
+	if(knockedout != null)
+	    throw(knockedout);
+	Window w = window(GameFacts.s("win.outcold"));
+	if(w == null)
+	    return;
+	String home = GameFacts.s("win.outcold.home").toLowerCase();
+	boolean picked = false;
+	synchronized(ui) {
+	    for(RadioGroup.RadioButton rb : w.children(RadioGroup.RadioButton.class)) {
+		String t = rb.text();
+		if((t != null) && t.toLowerCase().contains(home)) {
+		    rb.pick();
+		    picked = true;
+		}
+	    }
+	}
+	String job = mgr.currentjob();
+	String msg = "the character was knocked out" + (picked ? "; it travels home to the hearth fire on waking" : " (no hearth fire choice found in the Out cold window)");
+	log("Knocked out: %s", msg);
+	Notify.post("danger", "🩸 **" + ((job == null) ? "Job" : job) + ": knocked out**", "Cancelled: " + msg + ". The job's schedule is paused until you resume it.");
+	AutoRun.pause = "the character was knocked out";
+	knockedout = new IllegalStateException("Knocked out: " + msg);
+	throw(knockedout);
     }
 
     /* A menu open this long was never answered (it came after its wait ended): the game ignores item clicks while it is. */
