@@ -103,7 +103,13 @@ public class CellarBot extends Bot {
 
     /* What is known of a kind of house (fact house.KIND): where to stand outside its door, the door's part, the cellar's place. */
     private static double[] housefact(String kind) {
-	String v = GameFacts.s("house." + kind, "").trim();
+	String v;
+	try {
+	    /* The listed fact with its built-in value; a kind not listed has none. */
+	    v = GameFacts.s("house." + kind).trim();
+	} catch(IllegalArgumentException e) {
+	    v = GameFacts.s("house." + kind, "").trim();
+	}
 	if(v.isEmpty())
 	    return(null);
 	String[] f = v.split(",");
@@ -278,7 +284,7 @@ public class CellarBot extends Bot {
 		miss = 0;
 	    }
 	    long bid = b.id;
-	    if(!setdown(ctx, b, doorat))
+	    if(!setdown(ctx, b, doorat, doorid))
 		throw(new IllegalStateException("Couldn't find an empty spot to set the boulder down"));
 	    Gob down = ctx.ui.sess.glob.oc.getgob(bid);
 	    if(down == null)
@@ -292,13 +298,14 @@ public class CellarBot extends Bot {
     }
 
     /* Empty spots near the character for the boulder, nearest first: clear of objects and away from the door. */
-    private static List<Coord2d> spots(BotContext ctx, Gob b, Coord2d doorat) {
+    private static List<Coord2d> spots(BotContext ctx, Gob b, Coord2d doorat, long doorid, boolean strict) {
 	Coord2d me = ctx.mypos();
 	List<Coord2d> ret = new ArrayList<>();
 	if(me == null)
 	    return(ret);
 	Gob pl = ctx.player();
-	Set<Long> ignore = new HashSet<>(Arrays.asList(b.id, (pl == null) ? -1L : pl.id));
+	/* The character stands on the cellar door after a dig: the door is no obstacle on the way off it. */
+	Set<Long> ignore = new HashSet<>(Arrays.asList(b.id, doorid, (pl == null) ? -1L : pl.id));
 	Coord mt = BotContext.tileof(me);
 	int r = (int)Math.ceil(RING);
 	String items = "gfx/terobjs/items/";
@@ -310,12 +317,14 @@ public class CellarBot extends Bot {
 		    continue;
 		boolean free = true;
 		for(Gob g : solid) {
-		    if(g.rc.dist(c) < BotContext.radius(g) + MCache.tilesz.x) {
+		    /* An object's reach is counted up to a tile and a half: a house's shell reaches across the whole room. */
+		    double reach = strict ? (Math.min(BotContext.radius(g), 1.5 * MCache.tilesz.x) + (MCache.tilesz.x * 0.75)) : (MCache.tilesz.x * 0.9);
+		    if(g.rc.dist(c) < reach) {
 			free = false;
 			break;
 		    }
 		}
-		if(free && ctx.clearline(c, ignore))
+		if(free && (!strict || ctx.clearline(c, ignore)))
 		    ret.add(c);
 	    }
 	}
@@ -324,9 +333,16 @@ public class CellarBot extends Bot {
     }
 
     /* Sets the carried boulder b down on an empty spot: a right-click on the floor (recording). */
-    private boolean setdown(BotContext ctx, Gob b, Coord2d doorat) {
+    private boolean setdown(BotContext ctx, Gob b, Coord2d doorat, long doorid) {
 	long id = b.id;
-	List<Coord2d> sp = spots(ctx, b, doorat);
+	List<Coord2d> sp = spots(ctx, b, doorat, doorid, true);
+	if(sp.isEmpty()) {
+	    /* Nothing passes the careful test: any tile with no object on it, and the game finds the way. */
+	    sp = spots(ctx, b, doorat, doorid, false);
+	    ctx.log("Cellar: no spot passes the clear-path test; trying %d tile(s) with nothing on them", sp.size());
+	}
+	if(sp.isEmpty())
+	    ctx.log("Cellar: no free tile within %.0f tiles of the character", RING);
 	for(int k = 0; k < Math.min(sp.size(), 6); k++) {
 	    ctx.check();
 	    ctx.rclickmap(sp.get(k));
