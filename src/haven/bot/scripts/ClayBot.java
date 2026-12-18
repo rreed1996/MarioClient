@@ -74,8 +74,10 @@ public class ClayBot extends Bot {
 		int room = (want <= 0) ? Integer.MAX_VALUE : (want - made);
 		ctx.note("Digging clay from tile %s", t);
 		Set<Coord> dug = new HashSet<>();
-		int got = dig(ctx, t, before, room, dug);
-		dug.add(t);
+		boolean[] drank = {false};
+		int got = dig(ctx, t, before, room, dug, drank);
+		if(!drank[0])
+		    dug.add(t);
 		for(Coord d : dug) {
 		    done.add(d.sub(ta.ul));
 		    markdug(da, ta, d);
@@ -85,6 +87,8 @@ public class ClayBot extends Bot {
 		    ctx.log("Clay: tile %s is dug out already", t);
 		    continue;
 		}
+		if((got == 0) && drank[0])
+		    continue;
 		if(got == 0) {
 		    /* Nothing came and the game said nothing: the next tile. */
 		    if(++fails >= 8) {
@@ -127,20 +131,35 @@ public class ClayBot extends Bot {
      * has come and the character is neither walking nor digging, or at room clay or KEEPFREE squares. The
      * Dig cursor is dropped at the end. Returns how much clay came.
      */
-    static int dig(BotContext ctx, Coord t, Set<WItem> before, int room, Set<Coord> dug) {
+    static int dig(BotContext ctx, Coord t, Set<WItem> before, int room, Set<Coord> dug, boolean[] drank) throws Exception {
 	if(ctx.holding())
 	    ctx.putback();
-	/* A drink in place goes on while the game digs: the inventory is watched then too (owner: it filled
-	 * during a minute-long drink). */
-	boolean[] full = {false};
-	Runnable watch = () -> {
-	    if(!full[0] && (ctx.freeslots(ctx.maininv()) <= KEEPFREE)) {
-		full[0] = true;
-		dropcursor(ctx);
-		ctx.stopaction();
-	    }
-	};
-	try(Needs.Held h = Needs.inplace(watch)) {
+	int got = dig0(ctx, t, before, room, dug, drank);
+	/*
+	 * Thirsty (owner, 2026-12-18): the digging was stopped first, with the Dig cursor dropped and a click on
+	 * the ground (a click with the cursor up digs); the drink now, then the digging goes on.
+	 */
+	if(drank[0]) {
+	    ctx.log("Clay: stopped digging to drink");
+	    /* An empty, plain cursor to drink with. */
+	    dropcursor(ctx);
+	    clearhand(ctx);
+	    Needs.drink(ctx);
+	}
+	return(got);
+    }
+
+    /* Stamina or energy under the drink settings. */
+    static boolean thirsty(BotContext ctx) {
+	if(!Needs.drinkon)
+	    return(false);
+	double st = ctx.stamina(), en = ctx.energy();
+	return(((st >= 0) && (st * 100 < Needs.drinkat)) || ((en >= 0) && (en * 100 < Needs.energyat)));
+    }
+
+    /* The dig itself; drinking held off (it would click with the Dig cursor up), drank[0] set when thirsty. */
+    static int dig0(BotContext ctx, Coord t, Set<WItem> before, int room, Set<Coord> dug, boolean[] drank) throws Exception {
+	try(AutoCloseable h = Needs.hold()) {
 	    long msg0 = ctx.gui.lastmsgat;
 	    if(!ctx.menuact(GameFacts.s("act.dig"))) {
 		synchronized(ctx.ui) {ctx.gui.wdgmsg("act", "dig", 0);}
@@ -163,6 +182,17 @@ public class ClayBot extends Bot {
 		    dropcursor(ctx);
 		    ctx.stopaction();
 		    ctx.waitstopped(3000);
+		    break;
+		}
+		if(thirsty(ctx)) {
+		    dropcursor(ctx);
+		    ctx.stopaction();
+		    ctx.waitstopped(3000);
+		    drank[0] = true;
+		    /* The tile stood on isn't finished: dug again after the drink. */
+		    Coord me = mytile(ctx);
+		    if(me != null)
+			dug.remove(me);
 		    break;
 		}
 		ctx.check();
