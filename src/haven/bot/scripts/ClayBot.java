@@ -23,6 +23,8 @@ public class ClayBot extends Bot {
     static final String DUG = "claydug.txt";
     /* Stop digging to store at this many free squares. */
     static final int KEEPFREE = 4;
+    /* The network of the Ball Clay area being dug (when no waypoint is near the character). */
+    static volatile String claynet = null;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	int want = 0;
@@ -50,6 +52,7 @@ public class ClayBot extends Bot {
 	    /* This run: dug, dug out, or not diggable. Kept as places within the area, not map tiles: the
 	     * map's tile numbers change after the trip home to the hearth fire (owner: it retried dug tiles). */
 	    Set<Coord> done = new HashSet<>();
+	    claynet = Networks.of(da, ctx.graph, ctx.lc);
 	    int fails = 0;
 	    while((want <= 0) || (made < want)) {
 		if(milkout(ctx))
@@ -147,6 +150,7 @@ public class ClayBot extends Bot {
 	    while(System.currentTimeMillis() - start < 15 * 60000L) {
 		/* Out of milk: this trip ends before the drinking would walk off for more (owner). */
 		if(milkout(ctx)) {
+		    dropcursor(ctx);
 		    ctx.stopaction();
 		    ctx.waitstopped(3000);
 		    break;
@@ -176,6 +180,9 @@ public class ClayBot extends Bot {
 		    return(-1);
 		}
 		if((n >= room) || (ctx.freeslots(ctx.maininv()) <= KEEPFREE)) {
+		    /* The Dig cursor first: a click at the feet with it up digs there instead of stopping (owner:
+		     * the inventory filled and clay came onto the cursor). */
+		    dropcursor(ctx);
 		    ctx.stopaction();
 		    ctx.waitstopped(3000);
 		    break;
@@ -430,6 +437,9 @@ public class ClayBot extends Bot {
 	ctx.note("Taking the clay to %s", dest.name);
 	/* Storage in another network than the clay: the trip home to the hearth fire first, the way on from there (owner). */
 	String to = Networks.of(dest, ctx.graph, ctx.lc), here = Networks.here(ctx, 30 * MCache.tilesz.x);
+	/* Out in the clay area far from its waypoints: still the clay's network (owner: it walked instead of the hearth fire). */
+	if(here == null)
+	    here = claynet;
 	if(!home && (to != null) && (here != null) && !to.equals(here))
 	    hearth(ctx, "storage " + dest.name + " is in " + to + ", the clay in " + here);
 	goto_(ctx, dest);
