@@ -11,7 +11,7 @@ import java.util.*;
 public class OpenSide {
     public static final String ROLE = "open";
     /* The roles whose areas take things placed on the ground: piles, logs, carcasses. */
-    public static final List<String> ROLES = Arrays.asList(Areas.STORAGE, "overflow", "dump", "logs", Areas.BUTCHER);
+    public static final List<String> ROLES = Arrays.asList(Areas.STORAGE, "overflow", "dump", "logs", Areas.BUTCHER, "liftdump");
     public static final List<String> SIDES = Arrays.asList("n", "e", "s", "w");
     private static final Coord2d[] DIRS = {Coord2d.of(0, -1), Coord2d.of(1, 0), Coord2d.of(0, 1), Coord2d.of(-1, 0)};
 

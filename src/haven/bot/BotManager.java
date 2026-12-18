@@ -41,6 +41,7 @@ public class BotManager {
 	registry.put("clay", ClayBot::new);
 	registry.put("cellar", CellarBot::new);
 	registry.put("clear", ClearBot::new);
+	registry.put("liftdump", LiftDump::new);
 	registry.put("landscape", LandscapeBot::new);
 	registry.put("pave", PaveBot::new);
 	registry.put("feed", FeedBot::new);
