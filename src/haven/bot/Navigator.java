@@ -466,8 +466,8 @@ public class Navigator {
     }
 
     /*
-     * Follows a route; returns the edge that failed, or null on success. A dangerous animal close to a
-     * walked leg (Danger): round it, and on from the waypoint where the circle rejoined the route.
+     * Follows a route; returns the edge that failed, or null on success. In a network flagged for dangerous
+     * animals each leg keeps away from them (Keepaway.leg), and goes on from the waypoint it got to.
      */
     private NavGraph.Edge follow(List<NavGraph.Edge> route, Loc target, double tol) {
 	for(int i = 0; i < route.size(); i++) {
@@ -479,48 +479,32 @@ public class Navigator {
 		continue;
 	    }
 	    NavGraph.Node n = graph.node(e.b);
-	    try {
-		if(!leg(() -> walkto(n.loc, MCache.tilesz.x)))
-		    return(e);
-	    } catch(Danger.Spotted s) {
+	    if(Danger.active(ctx)) {
 		List<Coord2d> ahead = ahead(route, i, target);
-		int k = Danger.around(ctx, s.gob, ahead);
-		if(k < 0)
-		    i--;		/* gone: the same leg again */
-		else if(k >= ahead.size() - 1 && last(route, i, ahead))
-		    return(null);	/* the circle ended at the destination */
-		else
+		if(!ahead.isEmpty()) {
+		    boolean end = last(route, i, ahead);
+		    int k = Keepaway.leg(ctx, ahead, end ? tol : MCache.tilesz.x);
+		    if(k < 0)
+			return(e);
+		    if((k >= ahead.size() - 1) && end)
+			return(null);	/* past the animals at the destination itself */
 		    i += k;
+		    continue;
+		}
 	    }
+	    if(!walkto(n.loc, MCache.tilesz.x))
+		return(e);
 	}
 	/* The area's arrival waypoint is where travel ends (owner); a fenced pen's middle can't be walked to. */
 	if(atarrival(ctx.mypos()))
 	    return(null);
-	while(true) {
-	    try {
-		return(leg(() -> walkto(target, tol)) ? null : route.get(route.size() - 1));
-	    } catch(Danger.Spotted s) {
-		Coord2d tc = lc.resolve(target);
-		if(tc == null)
-		    return(route.get(route.size() - 1));
-		if(Danger.around(ctx, s.gob, Collections.singletonList(tc)) >= 0)
-		    return(null);
-	    }
+	if(Danger.active(ctx)) {
+	    Coord2d tc = lc.resolve(target);
+	    if(tc == null)
+		return(route.get(route.size() - 1));
+	    return((Keepaway.leg(ctx, Collections.singletonList(tc), tol) >= 0) ? null : route.get(route.size() - 1));
 	}
-    }
-
-    /* A leg walked with the danger watch on (Danger.Spotted is thrown when an animal comes close). */
-    private boolean leg(java.util.function.BooleanSupplier walk) {
-	Danger.Watch w = ctx.watch;
-	if(w == null)
-	    return(walk.getAsBoolean());
-	boolean was = w.leg;
-	w.leg = true;
-	try {
-	    return(walk.getAsBoolean());
-	} finally {
-	    w.leg = was;
-	}
+	return(walkto(target, tol) ? null : route.get(route.size() - 1));
     }
 
     /*

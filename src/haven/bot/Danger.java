@@ -15,10 +15,6 @@ public class Danger {
     static final long KINWAIT = 2000;
     /* Walking away along the route, or running from a stranger, ends after this even if still in sight. */
     static final long AWAYMAX = 120000;
-    /* A circle round an animal gives up after this. */
-    static final long AROUNDMAX = 300000;
-    /* An animal that has moved less than a tile for this long has stopped. */
-    static final long STILL = 2000;
     static final double TILE = MCache.tilesz.x;
 
     /* The job ended by the watch: the character went home. */
@@ -29,12 +25,6 @@ public class Danger {
     /* A patrol's waypoint that can't be reached for animals (the forager goes on with the rest). */
     public static class Blocked extends RuntimeException {
 	public Blocked(String msg) {super(msg);}
-    }
-
-    /* An animal came close while a route leg was walked: Navigator goes round it. */
-    public static class Spotted extends RuntimeException {
-	public final Gob gob;
-	Spotted(Gob gob) {super("dangerous animal near"); this.gob = gob;}
     }
 
     /* The list */
@@ -126,10 +116,13 @@ public class Danger {
 	/* Every listed animal seen this step, by object number. */
 	public final Map<Long, String> seen = new LinkedHashMap<>();
 	final Map<Long, Long> players = new HashMap<>();
-	/* Inside Navigator.go: animals are only reacted to while a leg is walked (leg). */
+	/* The animals tracked this step (Keepaway), in sight or remembered. */
+	final Map<Long, Keepaway.Track> tracks = new HashMap<>();
+	/* Inside Navigator.go: legs keep away (Keepaway.leg), and no work reaction between them. */
 	int travel = 0;
-	boolean leg = false;
-	/* Going round, walking away or running: no new reaction meanwhile. */
+	/* Time spent running from animals this step. */
+	long ran = 0;
+	/* Keeping away, walking away or running: no new reaction meanwhile. */
 	boolean busy = false, fleeing = false;
 	/* Patrol jobs (the forager): a waypoint blocked by animals is skipped, not a reason to go home. */
 	public boolean skip = false;
@@ -172,19 +165,16 @@ public class Danger {
 	return(w.flagged = f);
     }
 
+    /* Whether route legs keep away from animals now: the watch on, in a flagged network, not already busy. */
+    public static boolean active(BotContext ctx) {
+	Watch w = ctx.watch;
+	return((w != null) && !w.busy && flagged(ctx, w));
+    }
+
     /* Listed animals the client sees, not dead. */
     public static List<Gob> threats(BotContext ctx) {
 	List<String> l = animals();
 	return(ctx.gobs(g -> {String nm = BotContext.resname(g); return((nm != null) && l.contains(nm) && !BotContext.dead(g));}));
-    }
-
-    /* A listed animal in sight within the distance of waypoint n, when the watch is on here; else null. */
-    public static Gob near(BotContext ctx, NavGraph.Node n) {
-	Watch w = ctx.watch;
-	if((w == null) || !flagged(ctx, w))
-	    return(null);
-	Coord2d c = pos(ctx, n);
-	return((c == null) ? null : nearest(threats(ctx), c, dist()));
     }
 
     static Gob nearest(List<Gob> l, Coord2d c, double within) {
@@ -227,8 +217,8 @@ public class Danger {
 
     /*
      * Called from every BotContext.check of a job step. In a flagged network: a stranger makes the character
-     * run, travel home and end the job. An animal within the distance: round it on a route leg (Spotted),
-     * else away from it, then home and the job ends.
+     * run, travel home and end the job. The animals are tracked (Keepaway). One within the distance while
+     * working: out of its way until it moves off (Keepaway.work). Route legs keep away themselves.
      */
     public static void tick(BotContext ctx) {
 	Watch w = ctx.watch;
@@ -248,6 +238,7 @@ public class Danger {
 	List<Gob> th = threats(ctx);
 	for(Gob g : th)
 	    w.seen.putIfAbsent(g.id, BotContext.resname(g));
+	List<Keepaway.Track> tr = Keepaway.update(ctx);
 	if(!w.fleeing) {
 	    Gob s = stranger(ctx, w);
 	    if(s != null) {
@@ -264,24 +255,14 @@ public class Danger {
 	}
 	if(w.busy)
 	    return;
-	Gob near = nearest(th, me, dist());
-	if(near == null)
-	    return;
-	if(w.leg)
-	    throw(new Spotted(near));
-	/* Between legs, or a patrol job (it only travels): the next leg goes round it. */
+	/* Travelling, or a patrol job (it only travels): the legs keep away themselves. */
 	if((w.travel > 0) || w.skip)
 	    return;
-	ctx.log("Danger: %s within %d tiles while working; walking away", kind(BotContext.resname(near)), tiles());
-	w.busy = true;
-	try {
-	    away(ctx, near);
-	    retreat(ctx, near);
-	    Travel.home(ctx);
-	} finally {
-	    w.busy = false;
-	}
-	cancel(ctx, w, "a " + kind(BotContext.resname(near)) + " came within " + tiles() + " tiles while working");
+	Keepaway.Track near = Keepaway.near(tr, me, dist());
+	if(near == null)
+	    near = Keepaway.charging(tr, me);
+	if(near != null)
+	    Keepaway.work(ctx, near);
     }
 
     /* Ends the job: Discord is told, and every later check throws the same again. */
@@ -292,227 +273,6 @@ public class Danger {
 	Notify.post("danger", "⚠️ **" + ((job == null) ? "Job" : job) + "**", msg);
 	w.cancelled = new Cancelled(msg);
 	throw(w.cancelled);
-    }
-
-    /* The circle */
-
-    /*
-     * The points of a circle of radius r round a, from the angle of from to the angle of to, going
-     * counter-clockwise (side 1) or clockwise (side -1), about every step units. The first point is
-     * from's angle, the last to's.
-     */
-    public static List<Coord2d> arc(Coord2d a, Coord2d from, Coord2d to, double r, int side, double step) {
-	double t0 = Math.atan2(from.y - a.y, from.x - a.x), t1 = Math.atan2(to.y - a.y, to.x - a.x);
-	double d = t1 - t0;
-	while(d < 0)
-	    d += 2 * Math.PI;
-	while(d >= 2 * Math.PI)
-	    d -= 2 * Math.PI;
-	/* Both on one line from the animal: no circle, straight out. */
-	if((d < 1e-6) || (d > 2 * Math.PI - 1e-6))
-	    d = 0;
-	if((side < 0) && (d > 0))
-	    d -= 2 * Math.PI;
-	int n = Math.max(1, (int)Math.ceil(Math.abs(d) * r / step));
-	List<Coord2d> ret = new ArrayList<>();
-	for(int i = 0; i <= n; i++) {
-	    double t = t0 + d * i / n;
-	    ret.add(Coord2d.of(a.x + r * Math.cos(t), a.y + r * Math.sin(t)));
-	}
-	return(ret);
-    }
-
-    /* The circle's length along its points. */
-    public static double length(List<Coord2d> pts) {
-	double l = 0;
-	for(int i = 1; i < pts.size(); i++)
-	    l += pts.get(i).dist(pts.get(i - 1));
-	return(l);
-    }
-
-    /* Every point farther than d from every other animal. */
-    public static boolean clear(List<Coord2d> pts, List<Coord2d> others, double d) {
-	for(Coord2d p : pts) {
-	    for(Coord2d o : others) {
-		if(p.dist(o) <= d)
-		    return(false);
-	    }
-	}
-	return(true);
-    }
-
-    /* The first point ahead farther than d from every animal, -1 if none. */
-    public static int rejoin(List<Coord2d> ahead, List<Coord2d> animals, double d) {
-	for(int i = 0; i < ahead.size(); i++) {
-	    if(clear(Collections.singletonList(ahead.get(i)), animals, d))
-		return(i);
-	}
-	return(-1);
-    }
-
-    /*
-     * Goes round animal g on a circle at the distance, to the first point ahead (route waypoints, then the
-     * destination) clear of every animal. The shorter side clear of the others is taken; an animal that
-     * turns up on it turns the character back to the other side. Returns the index of the point reached.
-     * Neither side clear, or nothing ahead clear: the patrol's Blocked, else away, home and the job ends.
-     */
-    public static int around(BotContext ctx, Gob g, List<Coord2d> ahead) {
-	Watch w = ctx.watch;
-	String what = kind(BotContext.resname(g));
-	double d = dist(), r = d + TILE;
-	long end = System.currentTimeMillis() + AROUNDMAX;
-	Set<Integer> failed = new HashSet<>();
-	int side = 0;
-	w.busy = true;
-	try(Timing.Span t = Timing.begin("going round animals")) {
-	    while(true) {
-		ctx.check();
-		if(System.currentTimeMillis() > end)
-		    giveup(ctx, g, "going round a " + what + " took too long");
-		Gob cur = ctx.gobs(x -> x.id == g.id).stream().findFirst().orElse(null);
-		Coord2d me = ctx.mypos();
-		if(me == null) {
-		    ctx.sleep(200);
-		    continue;
-		}
-		/* Gone from sight, or dead: back to the route where it was left. */
-		if((cur == null) || BotContext.dead(cur)) {
-		    ctx.log("Danger: the %s is gone; back to the route", what);
-		    return(-1);
-		}
-		Coord2d a = cur.rc;
-		List<Coord2d> others = new ArrayList<>(), all = new ArrayList<>();
-		for(Gob o : threats(ctx)) {
-		    all.add(o.rc);
-		    if(o.id != g.id)
-			others.add(o.rc);
-		}
-		int k = rejoin(ahead, all, d);
-		if(k < 0)
-		    giveup(ctx, cur, "a " + what + " is within " + tiles() + " tiles of where the character was going");
-		/* Both sides, the shorter first; one already failed is passed over. */
-		List<Coord2d> best = null;
-		int bs = 0;
-		for(int s : new int[] {1, -1}) {
-		    if(failed.contains(s))
-			continue;
-		    List<Coord2d> pts = arc(a, me, ahead.get(k), r, s, 3 * TILE);
-		    if(!clear(pts, others, d))
-			continue;
-		    if((best == null) || (side == s) || ((side == 0) && (length(pts) < length(best)))) {
-			best = pts;
-			bs = s;
-		    }
-		}
-		if(best == null)
-		    giveup(ctx, cur, "other animals on both sides of a " + what);
-		if((side != 0) && (bs != side))
-		    ctx.log("Danger: the other side of the %s", what);
-		side = bs;
-		ctx.log("Danger: going round a %s, %s, %d tiles from it", what, (side > 0) ? "one side" : "the other side", Math.round(r / TILE));
-		switch(walkarc(ctx, g.id, a, best, ahead.get(k), d)) {
-		case 0:
-		    return(k);
-		case 1:	/* it moved: keep the distance until it stops, then the circle again, same side */
-		    if(!keepaway(ctx, g, r, end, what)) {
-			ctx.log("Danger: the %s is gone; back to the route", what);
-			return(-1);
-		    }
-		    break;
-		case 2:	/* another animal on this side, or the way failed: the other side */
-		    failed.add(side);
-		    side = 0;
-		    break;
-		}
-	    }
-	} finally {
-	    w.busy = false;
-	}
-    }
-
-    /*
-     * While animal g moves: straight away from it whenever it comes within r, until it has stood still for
-     * STILL. False when it is gone from sight or dead.
-     */
-    private static boolean keepaway(BotContext ctx, Gob g, double r, long end, String what) {
-	ctx.log("Danger: the %s is moving; keeping %d tiles from it until it stops", what, Math.round(r / TILE));
-	Coord2d last = null;
-	long since = System.currentTimeMillis();
-	while(true) {
-	    ctx.check();
-	    long now = System.currentTimeMillis();
-	    if(now > end)
-		giveup(ctx, g, "going round a " + what + " took too long");
-	    Gob cur = ctx.gobs(x -> x.id == g.id).stream().findFirst().orElse(null);
-	    if((cur == null) || BotContext.dead(cur))
-		return(false);
-	    if((last == null) || (cur.rc.dist(last) > TILE)) {
-		last = cur.rc;
-		since = now;
-	    } else if(now - since >= STILL) {
-		ctx.log("Danger: the %s stopped", what);
-		return(true);
-	    }
-	    Coord2d me = ctx.mypos();
-	    Coord2d v = (me == null) ? null : me.sub(cur.rc);
-	    if((v == null) || (v.abs() >= r - TILE)) {
-		ctx.sleep(200);
-		continue;
-	    }
-	    if(v.abs() < 0.01)
-		v = Coord2d.of(1, 0);
-	    Coord2d from = cur.rc, to = from.add(v.norm().mul(r));
-	    ctx.walker.walk(to, TILE, Collections.emptySet(), 10000, () -> {
-		    Gob x = ctx.gobs(y -> y.id == g.id).stream().findFirst().orElse(null);
-		    return((x == null) || (x.rc.dist(from) > TILE));
-		});
-	}
-    }
-
-    /*
-     * Walks the circle's points, then out to the rejoin point. 0: there; 1: the animal moved over 2 tiles
-     * (the circle is planned again); 2: another animal within the distance of the rest, or a point
-     * couldn't be walked to.
-     */
-    private static int walkarc(BotContext ctx, long id, Coord2d a, List<Coord2d> pts, Coord2d to, double d) {
-	int[] why = {0};
-	List<Coord2d> rest = new ArrayList<>(pts);
-	rest.add(to);
-	for(int i = 0; i < rest.size(); i++) {
-	    List<Coord2d> left = rest.subList(i, rest.size());
-	    Walker.Outcome o = ctx.walker.walk(rest.get(i), TILE, Collections.emptySet(), 60000, () -> {
-		    for(Gob x : threats(ctx)) {
-			if(x.id == id) {
-			    if(x.rc.dist(a) > 2 * TILE) {
-				why[0] = 1;
-				return(true);
-			    }
-			} else if(!clear(left, Collections.singletonList(x.rc), d)) {
-			    why[0] = 2;
-			    return(true);
-			}
-		    }
-		    return(false);
-		});
-	    if(why[0] != 0)
-		return(why[0]);
-	    if(o != Walker.Outcome.ARRIVED)
-		return(2);
-	}
-	return(0);
-    }
-
-    /* Out of the circle: a patrol's waypoint is blocked; any other job goes home and ends. */
-    static void giveup(BotContext ctx, Gob g, String why) {
-	Watch w = ctx.watch;
-	ctx.log("Danger: %s", why);
-	away(ctx, g);
-	if(w.skip)
-	    throw(new Blocked(why));
-	retreat(ctx, g);
-	Travel.home(ctx);
-	w.busy = false;
-	cancel(ctx, w, why);
     }
 
     /* Walking away */
@@ -685,6 +445,21 @@ public class Danger {
 	    }
 	    if(!went)
 		break;
+	}
+    }
+
+    /* The character's speed setting, -1 when unknown; setspeed puts one back. */
+    static int speed(BotContext ctx) {
+	Speedget sg = speedget(ctx.gui);
+	return((sg == null) ? -1 : sg.cur);
+    }
+
+    static void setspeed(BotContext ctx, int s) {
+	Speedget sg = speedget(ctx.gui);
+	if((sg != null) && (s >= 0) && (sg.cur != s)) {
+	    synchronized(ctx.ui) {
+		sg.set(s);
+	    }
 	}
     }
 
