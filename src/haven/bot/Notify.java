@@ -61,6 +61,7 @@ public class Notify {
 	{"charts", "Quality harvest charts"},
 	{"stone", "Stone dug"},
 	{"clay", "Ball clay dug"},
+	{"cellar", "Cellar digging"},
 	{"boards", "Boards sawn"},
 	{"blocks", "Blocks chopped"},
 	{"feed", "Feeding"},

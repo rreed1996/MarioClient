@@ -19,7 +19,8 @@ public class BuildBot extends Bot {
     /* Build presses per sign before giving up on it (a bag a press). */
     static final int MAXROUNDS = 40;
 
-    enum Result {DONE, SKIPPED, SHORT, FAILED}
+    /* WRONG: not the kind of sign asked for (buildsign). */
+    enum Result {DONE, SKIPPED, SHORT, FAILED, WRONG}
 
     private final LinkedHashMap<String, Map<String, Integer>> signs = new LinkedHashMap<>();
 
@@ -178,6 +179,30 @@ public class BuildBot extends Bot {
 	return(null);
     }
 
+    /* Only a sign whose window has this title is built (another bot's step), or null for any. */
+    private String only = null;
+
+    /*
+     * Builds the one sign g for another bot (the cellar door): materials fetched as for any sign.
+     * only: the sign's window title it must have, else it is left (SKIPPED) untouched.
+     */
+    static Result buildsign(BotContext ctx, Gob g, String only) {
+	BuildBot b = new BuildBot();
+	b.only = only;
+	b.readsigns();
+	String l = b.known(ctx, g);
+	if(l == null)
+	    l = ctx.lc.loc(g.rc).encode();
+	boolean was = b.signs.containsKey(l);
+	Result r = b.work(ctx, g, l);
+	/* A sign of another kind, new to the Build bot, is not remembered for it. */
+	if((r == Result.WRONG) && !was) {
+	    b.signs.remove(l);
+	    b.savesigns();
+	}
+	return(r);
+    }
+
     /* Puts materials in one sign until it is done, skipped or out of materials. */
     private Result work(BotContext ctx, Gob g, String l) {
 	Map<String, Integer> putin = signs.computeIfAbsent(l, k -> new LinkedHashMap<>());
@@ -192,6 +217,10 @@ public class BuildBot extends Bot {
 		return(Result.FAILED);
 	    }
 	    bname = w.cap;
+	    if((only != null) && !only.equals(bname)) {
+		ctx.closewindow(w);
+		return(Result.WRONG);
+	    }
 	    List<String[]> sl = slotsof(ctx, w);
 	    if(sl == null) {
 		ctx.closewindow(w);

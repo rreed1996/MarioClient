@@ -285,11 +285,14 @@ public class GameFacts {
 	f("info.craftprep", Kind.INFO, "ui/tt/craftprep", "ui/tt/craftprep", null, "Item info the game adds to each item that fits an open recipe; its number is the input's place (0 first)");
 	f("info.reserved", Kind.INFO, "ui/tt/reserved", "ui/tt/reserved", null, "Item info on an item being used up by building");
 	obj("obj.consobj", "gfx/terobjs/consobj", "A building sign (its window is titled with the building's name)");
+	obj("obj.cellardoor", "gfx/terobjs/arch/cellardoor", "A built cellar door in a house: right-clicked, it digs out a boulder until the cellar is done (then it takes the character down)");
+	f("win.cellardoor", Kind.WINDOW, "Cellar Door", null, "obj.consobj", "A cellar door sign's window: 5 boards, 20 blocks of wood, 1 metal bar");
 	f("win.keep", Kind.WINDOW, "Inventory,Belt,Equipment", null, null, "Windows with items that stay open while building (container and craft windows are closed)");
 	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");
 	/* "Any" for a sign's material (build.any. and the material's short name): the item group it takes. */
 	f("build.any.board", Kind.OBJECT, "gfx/invobjs/board-", null, null, "Any board on a sign: every board's name starts with this (board-kingsoak went into Board)");
 	f("build.any.wblock", Kind.OBJECT, "gfx/invobjs/wblock-", null, null, "Any block on a sign: every block's name starts with this (wblock-kingsoak went into Block of Wood)");
+	f("build.any.bar-metal", Kind.OBJECT, "gfx/invobjs/bar-", null, null, "Any metal bar on a sign (recording 2026-12-18: bar-tin went into the cellar door's Bar of Any Metal)");
 	f("build.any.stone", Kind.OBJECT, "@stockpile-stone", null, null, "Any stone on a sign: the stones known to go into stone piles");
 	f("build.any.thatching", Kind.OBJECT, "gfx/invobjs/straw", null, null, "Any thatching on a sign: straw is the only one seen going in");
 	obj("obj.thingwall", "gfx/terobjs/thingwall", "A thingwall: fast travel to any village by its Charter Secret");
