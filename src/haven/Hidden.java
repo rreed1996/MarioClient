@@ -57,12 +57,20 @@ public class Hidden {
 	    work.release();
 	}
 
+	/* A frame that fails to draw is reported and the next one drawn: with this thread gone the
+	 * game's menus, placing and window closing stop working. */
 	private void loop() {
+	    int failed = 0;
 	    try {
 		while(true) {
 		    work.acquire();
 		    work.drainPermits();
-		    gl.buf.display();
+		    try {
+			gl.buf.display();
+		    } catch(RuntimeException | AssertionError e) {
+			if(failed++ < 5)
+			    new Warning(e, "hidden run: a frame failed to draw; going on").issue();
+		    }
 		}
 	    } catch(InterruptedException e) {
 	    }

@@ -788,7 +788,8 @@ public class TreeBot extends Bot {
 	    waiting = 0;
 	    for(Table t : tables(ctx, f.kind, asked, taken))
 		waiting += t.planted;
-	    if(taken[0] == 0)
+	    /* Sprouted pots still carried from a run that couldn't plant them go in too. */
+	    if((taken[0] == 0) && (carriedpot(ctx, s -> s == Pots.State.SPROUTED) == null))
 		break;
 	    tiles = ctx.arrive(z);
 	    spots = emptyspots(ctx, tiles, f);
