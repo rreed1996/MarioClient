@@ -94,21 +94,22 @@ public class TreeBot extends Bot {
 	    waiting = 0;
 	    if(what.equals("all") || what.equals("plant"))
 		planted = plant(ctx, z, notes);
-	    if(what.equals("all") || what.equals("prepare"))
+	    /* A planting run that freed table room and pots fills new ones for the spots still empty. */
+	    if(what.equals("all") || what.equals("prepare") || (what.equals("plant") && (planted > 0)))
 		prepared = prepare(ctx, z, notes);
 	    if(what.equals("all") || what.equals("prepare"))
 		tendbins(ctx, notes);
-	    /* Pots in the tables get a planting run of their own: when they sprout, or again soon if not yet. */
+	    /* Pots in the tables get a planting run of their own: again soon for pots not sprouted yet, else when the new ones sprout. */
 	    long now = System.currentTimeMillis();
-	    if(prepared > 0) {
-		followup(ctx, z, GameFacts.i("num.pot.sprout", 85), now, notes);
-	    } else if(waiting > 0) {
+	    if(waiting > 0) {
 		long since = now;
 		try {
 		    since = Long.parseLong(arg(args, "since", Long.toString(now)).trim());
 		} catch(NumberFormatException e) {
 		}
 		followup(ctx, z, RETRY, since, notes);
+	    } else if(prepared > 0) {
+		followup(ctx, z, GameFacts.i("num.pot.sprout", 85), now, notes);
 	    }
 	    String s = String.format("Tree farm %s (%s): %d trees gathered from, %d felled, %d stumps removed, %d logs stacked, %d planted, %d pots prepared%s",
 				     z.name, Trees.farm(z).kind, hv[0], hv[1], hv[2], hv[3], planted, prepared,

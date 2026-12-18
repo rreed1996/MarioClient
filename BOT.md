@@ -241,6 +241,7 @@ Tree farming in areas with the Tree farm role.
   - In a scheduled run, the Scheduler gets a one-time run (said on Discord, deleted after it runs).
   - Started by hand, a one-time entry goes in the bot menu's schedule. The client must stay on for it.
   - If the pots haven't sprouted yet, it tries again every 15 minutes, for up to 12 hours after seeding. Then a Discord alert.
+  - After planting, it fills new pots for the spots still empty, with the table room and pots it just freed, and sets the next planting run.
 - What it needs: Tree pots (containers with the empty pots), Tree soil (containers with mulch), Tree water (a barrel of water, or a well with a barrel), Herbalist tables, and a Quality seeds area that lists the seed in Put or Take.
 - Water: barrels of water in the Tree water areas first. When they run dry and a Tree water area has a well, a barrel there (empty or holding water) is carried to the well, filled and put back.
 - Compost bins: an area with both the Compost and the Tree soil role is a mulch source. The pots take mulch straight from its bins.
