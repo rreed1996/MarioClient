@@ -188,7 +188,7 @@ public class BotParams {
 	    text("stone", "Stone", "", false, "any, or one kind (granite, soapstone...): only tiles known to give it are dug. Empty: the stone set on the Stone digging area (any if none); with a kind and no area, the nearest area set to it"),
 	    area("area", "Stone digging area", "stonedig", false, "The area to dig in. Empty: the nearest area with the Stone digging role"));
 	bot("clay", "Dig ball clay", "Digs ball clay on every shallow water tile of the Ball Clay areas and stores it in the nearest Storage area that takes it, travelling between networks.",
-	    area("area", "Ball Clay area", ClayBot.ROLE, false, "The area to dig. Empty: every area with the Ball Clay role, nearest first"),
+	    area("area", "Ball Clay area", "ballclay", false, "The area to dig. Empty: every area with the Ball Clay role, nearest first"),
 	    number("count", "Clay to dig", "", false, "Stop after this much clay. Empty: dig every shallow water tile not dug lately"));
 	/* Old jobs and scenario steps naming swill run Manage inventory. */
 	bot("swill", "Manage inventory (old name: Surplus to swill)", "Runs Manage inventory: keep amounts, Storage limits and quality seed chests.",
