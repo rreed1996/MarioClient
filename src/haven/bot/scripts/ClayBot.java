@@ -8,9 +8,9 @@ import java.util.*;
  * clay area=AREA count=N
  * Digs ball clay on every shallow water tile of a Ball Clay area and stores it
  * in the nearest Storage area whose Put list takes it (stockpiles where its
- * badge allows). The clay and the storage may be in other route networks: the
- * bot travels between them (walk links, roads, or a thingwall trip) each time
- * it goes to store and comes back. A shovel must be in the belt or hands.
+ * badge allows). The clay and the storage may be in other route networks: to
+ * store, the bot travels home to its hearth fire and goes on from there; back
+ * to the clay it goes by walk links, roads or a thingwall trip. A shovel must be in the belt or hands.
  *
  * Dig (recording 2026-12-18): the Dig action, a Shift-click on a tile; the game
  * digs that tile (2-3 clay) and goes on to the next ones near it by itself
@@ -339,6 +339,13 @@ public class ClayBot extends Bot {
 	    throw(new IllegalStateException("No Storage area takes " + Inv.shortname(nm) + ": add Ball Clay to a Storage area's Put list (allow stockpiles with the badge)"));
 	Areas.Area dest = nearest(ctx, as, one);
 	ctx.note("Taking the clay to %s", dest.name);
+	/* Storage in another network than the clay: the trip home to the hearth fire first, the way on from there (owner). */
+	String to = Networks.of(dest, ctx.graph, ctx.lc), here = Networks.here(ctx, 30 * MCache.tilesz.x);
+	if((to != null) && (here != null) && !to.equals(here)) {
+	    ctx.log("Clay: storage %s is in %s, the clay in %s; travelling home to the hearth fire first", dest.name, to, here);
+	    if(!Travel.home(ctx))
+		ctx.log("Clay: the trip home didn't move the character; going the long way");
+	}
 	goto_(ctx, dest);
 	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
 	    ctx.mgr().runstep(st);
