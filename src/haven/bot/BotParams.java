@@ -187,6 +187,7 @@ public class BotParams {
 	bot("clear", "Clear an area", "Empties a Clearing area of boulders, bushes, logs, trees and stumps, then deletes the area.",
 	    area("area", "Clearing area", Trees.CLEARING, false, "The area to clear. Empty: the nearest area with the Clearing role"),
 	    yesno("drop", "Drop at once", "no", "Everything gathered, chipped or chopped is dropped where it comes in, never stored; what falls is left lying, and every log is sawn into boards on the spot"));
+	bot("liftdump", "Move objects to dump", "Drag a rectangle on the map; the character walks through it to list the kinds of object there, you untick the ones to leave alone, and the rest are lifted and carried to the closest Liftable Object Dump area with room.");
 	bot("landscape", "Level ground", "Levels a Landscaping area to the height of its Height reference with land surveys, clearing it first.",
 	    area("area", "Landscaping area", Landscape.ROLE, false, "The area to level. Empty: the nearest area with the Landscaping role"),
 	    yesno("clear", "Clear area first?", "yes", "Run the clearing job on the area first (trees, stumps, bushes, boulders, logs)"),

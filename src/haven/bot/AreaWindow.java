@@ -57,6 +57,9 @@ public class AreaWindow extends Window {
 	"Height reference: flat ground whose height Landscaping areas are levelled to (a village centre, say)",
 	"Paving: ground the paving job lays stone paving over, with the stone chosen in its settings. Tiles already paved with that stone are left; other paving is replaced",
 	"Tool storage: containers of tools. A bot needing a tool that isn't on the character takes the best one here and puts it back after the job",
+	"Ball Clay: shallow water the ball clay job digs",
+	"Construction: buildings the construct job places and builds here, set in its settings",
+	"Liftable Object Dump: where the Move objects to dump job sets down the objects it lifts out of a dragged rectangle, packed as tightly as they fit from the side away from the open side. The closest one with room fills first",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
