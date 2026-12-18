@@ -87,12 +87,41 @@ public class Gates {
 	return(null);
     }
 
+    /* How long a gate waits for a dangerous animal or stranger in view to go before the job ends. */
+    static final long WAIT = 60000;
+
+    /*
+     * Never opened while a dangerous animal or a stranger is in view (owner, 2026-12-18): waits up to WAIT
+     * for them to go; still there, the character travels home and the job ends with a Discord notice.
+     */
+    static void shut(BotContext ctx, Gob g) {
+	String who = Danger.around(ctx, null, 0);
+	if(who == null)
+	    return;
+	ctx.log("Gates: not opening the gate at %s while a %s is in view; waiting for it to go", g.rc, who);
+	long end = System.currentTimeMillis() + WAIT;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(2000);
+	    if((who = Danger.around(ctx, null, 0)) == null) {
+		ctx.log("Gates: nothing dangerous in view now; opening the gate");
+		return;
+	    }
+	}
+	String msg = "didn't open the gate at " + g.rc + ": a " + who + " stayed in view";
+	ctx.log("Gates: %s; travelling home", msg);
+	Travel.home(ctx);
+	String job = ctx.mgr().currentjob();
+	Notify.post("danger", "⚠️ **" + ((job == null) ? "Job" : job) + "**", "Cancelled: " + msg + ". The character travelled home.");
+	throw(new Danger.Cancelled(msg));
+    }
+
     static String pass(BotContext ctx, Gob g, Coord2d a, Coord2d b) {
 	try(Timing.Span t = Timing.begin("gates")) {
 	    Coord2d dir = passage(g.a, a, b);
 	    Coord2d near = g.rc.sub(dir.mul(SIDE)), far = g.rc.add(dir.mul(SIDE));
 	    if(!ctx.walk(near, 3.0))
 		return("couldn't get to the gate at " + g.rc);
+	    shut(ctx, g);
 	    long open = GameFacts.i("mark.gate.open"), closed = GameFacts.i("mark.gate.closed");
 	    long before = ctx.gui.lastmsgat;
 	    ctx.rclick(g);
