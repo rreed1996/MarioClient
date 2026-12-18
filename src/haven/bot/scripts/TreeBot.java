@@ -307,16 +307,6 @@ public class TreeBot extends Bot {
 	return(null);
     }
 
-    /* The best empty pot carried in the inventory, or null. */
-    private static WItem bestpot(BotContext ctx) {
-	WItem b = null;
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    if(Pots.ispot(w) && (Pots.state(w) == Pots.State.EMPTY) && ((b == null) || (Quality.of(w.item) > Quality.of(b.item))))
-		b = w;
-	}
-	return(b);
-    }
-
     /* The item on the cursor, or null. */
     private static GItem held(BotContext ctx) {
 	WItem h = ctx.gui.vhand;
@@ -1156,63 +1146,105 @@ public class TreeBot extends Bot {
 	    notes.add((spots - n) + " spots wait: " + String.join(", ", why));
 	}
 	int done = 0;
-	for(int i = 0; i < n; i++) {
+	String[] err = {null};
+	while((done < n) && (err[0] == null)) {
 	    ctx.check();
-	    String err = prepareone(ctx, pots, soil, seeds, barrels, tabs, persoil, perwater, plants);
-	    if(err != null) {
-		notes.add("stopped after " + done + " pots: " + err);
+	    /* As many pots each trip as the inventory holds. */
+	    int k = Math.min(n - done, ctx.fitcount(ctx.maininv(), POTSZ) + carried(ctx, w -> Pots.state(w) == Pots.State.EMPTY).size());
+	    if(k <= 0) {
+		err[0] = "no room in the inventory for a pot";
 		break;
 	    }
-	    done++;
+	    int got = preparebatch(ctx, k, pots, soil, seeds, barrels, tabs, persoil, perwater, plants, err);
+	    done += got;
+	    if((got == 0) && (err[0] == null))
+		err[0] = "no pot was finished";
 	}
+	if(err[0] != null)
+	    notes.add("stopped after " + done + " pots: " + err[0]);
 	storepots(ctx);
 	return(done);
     }
 
-    /* One pot: out of storage, soil, water, seed, into a table. null when done, else why not. */
-    private String prepareone(BotContext ctx, List<Stock> pots, List<Stock> soil, List<Stock> seeds, List<Long> barrels,
-			      List<Table> tabs, int persoil, double perwater, Set<String> plants) {
+    /* The pots carried that pass p, the best first. */
+    private static List<WItem> carried(BotContext ctx, Predicate<WItem> p) {
+	List<WItem> ret = new ArrayList<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(Pots.ispot(w) && p.test(w))
+		ret.add(w);
+	}
+	ret.sort((a, b) -> Double.compare(Quality.of(b.item), Quality.of(a.item)));
+	return(ret);
+    }
+
+    /*
+     * Up to k pots in one trip: taken out of storage, given soil, water and a seed, then put in the
+     * tables. Returns how many went into a table; err[0] says why it stopped short.
+     */
+    private int preparebatch(BotContext ctx, int k, List<Stock> pots, List<Stock> soil, List<Stock> seeds, List<Long> barrels,
+			     List<Table> tabs, int persoil, double perwater, Set<String> plants, String[] err) {
 	String potname = GameFacts.s("item.treepot");
-	/* The pot: the best empty one, carried or in a container. */
-	WItem pot = bestpot(ctx);
-	Stock ps = best(pots);
-	if((ps != null) && ((pot == null) || (ps.best() > Quality.of(pot.item)))) {
+	/* The pots: the best empty ones, carried ones counted. */
+	while(carried(ctx, w -> Pots.state(w) == Pots.State.EMPTY).size() < k) {
+	    ctx.check();
+	    Stock ps = best(pots);
+	    if(ps == null)
+		break;
 	    ctx.arrive(ps.area);
 	    Inventory inv = open(ctx, gob(ctx, ps.gob));
-	    if(inv == null)
-		return("the pot container didn't open");
-	    WItem take = null;
-	    for(WItem w : ctx.items(inv)) {
-		if(potname.equals(BotContext.itemname(w)) && (Pots.state(w) == Pots.State.EMPTY)
-		   && ((take == null) || (Quality.of(w.item) > Quality.of(take.item))))
-		    take = w;
+	    if(inv == null) {
+		ps.qs.clear();
+		continue;
 	    }
-	    if(take != null) {
-		int had = Inv.units(ctx, w -> Pots.ispot(w) && (Pots.state(w) == Pots.State.EMPTY));
+	    while((carried(ctx, w -> Pots.state(w) == Pots.State.EMPTY).size() < k) && !ps.qs.isEmpty()
+		  && (ctx.fitcount(ctx.maininv(), POTSZ) > 0)) {
+		Stock b = best(pots);
+		if((b != ps) && (b != null) && (b.best() > ps.best()))
+		    break;
+		WItem take = null;
+		for(WItem w : ctx.items(inv)) {
+		    if(potname.equals(BotContext.itemname(w)) && (Pots.state(w) == Pots.State.EMPTY)
+		       && ((take == null) || (Quality.of(w.item) > Quality.of(take.item))))
+			take = w;
+		}
+		ps.qs.remove(0);
+		if(take == null) {
+		    ps.qs.clear();
+		    break;
+		}
+		int had = carried(ctx, w -> Pots.state(w) == Pots.State.EMPTY).size();
 		ctx.transfer(take);
-		ctx.waitfor(() -> Inv.units(ctx, w -> Pots.ispot(w) && (Pots.state(w) == Pots.State.EMPTY)) > had, 3000);
+		ctx.waitfor(() -> carried(ctx, w -> Pots.state(w) == Pots.State.EMPTY).size() > had, 3000);
 	    }
-	    ps.qs.remove(0);
 	    ctx.closewait(inv);
-	    pot = bestpot(ctx);
 	}
-	if(pot == null)
-	    return((ps == null) ? "no empty pot left" : "couldn't take an empty pot");
-	WItem fpot = pot;
-	/* Soil, the best first, wherever it is. */
+	Predicate<WItem> needsoil = w -> ((Pots.state(w) == Pots.State.EMPTY) || (Pots.state(w) == Pots.State.FILLING))
+	    && (Pots.soil(Pots.line(w.item)) < persoil);
+	Predicate<WItem> needwater = w -> (Pots.state(w) == Pots.State.FILLING) && (Pots.soil(Pots.line(w.item)) >= persoil)
+	    && (Pots.water(Pots.line(w.item)) < perwater);
+	Predicate<WItem> needseed = w -> (Pots.state(w) == Pots.State.FILLING) && (Pots.soil(Pots.line(w.item)) >= persoil)
+	    && (Pots.water(Pots.line(w.item)) >= perwater);
+	if(carried(ctx, needsoil).isEmpty() && carried(ctx, needwater).isEmpty() && carried(ctx, needseed).isEmpty()) {
+	    err[0] = pots.isEmpty() ? "no empty pot left" : "couldn't take an empty pot";
+	    return(0);
+	}
+	/* Soil, the best first, wherever it is, the best pot first. */
 	Set<String> soilnames = new HashSet<>(GameFacts.list("tree.soil"));
-	while(Pots.soil(Pots.line(fpot.item)) < persoil) {
+	while(!carried(ctx, needsoil).isEmpty()) {
 	    ctx.check();
 	    Stock ss = best(soil);
-	    if(ss == null)
-		return("the soil ran out");
+	    if(ss == null) {
+		err[0] = "the soil ran out";
+		break;
+	    }
 	    ctx.arrive(ss.area);
 	    Inventory inv = open(ctx, gob(ctx, ss.gob));
 	    if(inv == null) {
 		ss.qs.clear();
 		continue;
 	    }
-	    while((Pots.soil(Pots.line(fpot.item)) < persoil) && !ss.qs.isEmpty()) {
+	    boolean bad = false;
+	    while(!carried(ctx, needsoil).isEmpty() && !ss.qs.isEmpty()) {
 		/* Leave this container when another holds better soil. */
 		Stock b = best(soil);
 		if((b != ss) && (b != null) && (b.best() > ss.best()))
@@ -1222,95 +1254,116 @@ public class TreeBot extends Bot {
 		    ss.qs.clear();
 		    break;
 		}
-		int before = Pots.soil(Pots.line(fpot.item));
+		WItem pot = carried(ctx, needsoil).get(0);
+		int before = Pots.soil(Pots.line(pot.item));
 		ss.qs.remove(0);
-		if(!useon(ctx, inv, have.get(0), fpot, () -> Pots.soil(Pots.line(fpot.item)) > before)) {
-		    ctx.closewindow(inv);
-		    return("the pot didn't take the soil");
+		if(!useon(ctx, inv, have.get(0), pot, () -> Pots.soil(Pots.line(pot.item)) > before)) {
+		    bad = true;
+		    break;
 		}
 	    }
 	    ctx.closewait(inv);
+	    if(bad) {
+		err[0] = "the pot didn't take the soil";
+		break;
+	    }
 	}
-	/* Water: the pot on the cursor, used on a barrel. */
-	/* Taking the pot to the cursor and back makes a new inventory item of it each time. */
-	WItem cur = fpot;
-	while(Pots.water(Pots.line(cur.item)) < perwater) {
+	/* Water: each pot on the cursor, used on a barrel. Taking it to the cursor and back makes a new item of it. */
+	while(!carried(ctx, needwater).isEmpty()) {
 	    ctx.check();
 	    if(barrels.isEmpty()) {
 		Long filled = fillatwell(ctx);
-		if(filled == null)
-		    return("no barrel has water left");
+		if(filled == null) {
+		    err[0] = "no barrel has water left";
+		    break;
+		}
 		barrels.add(filled);
 	    }
 	    Gob b = gob(ctx, barrels.get(0));
-	    if((b == null) || !watery(b)) {
+	    if((b == null) || !watery(b) || !ctx.reach(b)) {
 		barrels.remove(0);
 		continue;
 	    }
-	    if(!ctx.reach(b)) {
-		barrels.remove(0);
-		continue;
+	    int left = carried(ctx, needwater).size();
+	    ctx.take(carried(ctx, needwater).get(0));
+	    if(!ctx.waitfor(ctx::holding, 3000)) {
+		err[0] = "couldn't pick the pot up";
+		break;
 	    }
-	    ctx.take(cur);
-	    if(!ctx.waitfor(ctx::holding, 3000))
-		return("couldn't pick the pot up");
 	    ctx.itemactgob(b, 0);
 	    boolean ok = ctx.waitfor(() -> {GItem h = held(ctx); return((h != null) && (Pots.water(Pots.line(h)) >= perwater));}, 8000);
 	    ctx.putback();
 	    ctx.sleep(300);
 	    if(!ok)
 		barrels.remove(0);
-	    cur = carriedpot(ctx, s -> s == Pots.State.FILLING);
-	    if(cur == null)
-		return("the pot was lost at the barrel");
+	    if(ctx.holding() || (carried(ctx, needwater).size() + carried(ctx, needseed).size() < left)) {
+		err[0] = "the pot was lost at the barrel";
+		break;
+	    }
 	}
-	return(seedandtable(ctx, cur, seeds, tabs, plants));
-    }
-
-    private String seedandtable(BotContext ctx, WItem pot, List<Stock> seeds, List<Table> tabs, Set<String> plants) {
-	/* The best seed. */
-	while(Pots.state(pot) != Pots.State.PLANTED) {
+	/* The best seed into each pot. */
+	while(!carried(ctx, needseed).isEmpty()) {
 	    ctx.check();
 	    Stock ss = best(seeds);
-	    if(ss == null)
-		return("the seeds ran out");
+	    if(ss == null) {
+		err[0] = "the seeds ran out";
+		break;
+	    }
 	    ctx.arrive(ss.area);
 	    Inventory inv = open(ctx, gob(ctx, ss.gob));
 	    if(inv == null) {
 		ss.qs.clear();
 		continue;
 	    }
-	    List<GItem> have = singles(ctx, inv, plants::contains);
-	    if(have.isEmpty()) {
-		ss.qs.clear();
-		ctx.closewindow(inv);
-		continue;
+	    boolean bad = false;
+	    while(!carried(ctx, needseed).isEmpty()) {
+		List<GItem> have = singles(ctx, inv, plants::contains);
+		if(have.isEmpty()) {
+		    ss.qs.clear();
+		    break;
+		}
+		if(!ss.qs.isEmpty())
+		    ss.qs.remove(0);
+		WItem pot = carried(ctx, needseed).get(0);
+		if(!useon(ctx, inv, have.get(0), pot, () -> Pots.state(pot) == Pots.State.PLANTED)) {
+		    bad = true;
+		    break;
+		}
 	    }
-	    ss.qs.remove(0);
-	    boolean ok = useon(ctx, inv, have.get(0), pot, () -> Pots.state(pot) == Pots.State.PLANTED);
 	    ctx.closewait(inv);
-	    if(!ok)
-		return("the pot didn't take the seed");
+	    if(bad) {
+		err[0] = "the pot didn't take the seed";
+		break;
+	    }
 	}
-	/* Into a table with room. */
+	/* Into the tables with room. */
+	int done = 0;
 	for(Table t : tabs) {
+	    if(carried(ctx, w -> Pots.state(w) == Pots.State.PLANTED).isEmpty())
+		break;
 	    if(t.free <= 0)
 		continue;
 	    ctx.arrive(t.area);
 	    Inventory inv = open(ctx, gob(ctx, t.gob));
 	    if(inv == null)
 		continue;
-	    if(ctx.fitcount(inv, POTSZ) > 0) {
+	    while((t.free > 0) && (ctx.fitcount(inv, POTSZ) > 0)) {
+		List<WItem> planted = carried(ctx, w -> Pots.state(w) == Pots.State.PLANTED);
+		if(planted.isEmpty())
+		    break;
+		WItem pot = planted.get(0);
 		ctx.transfer(pot);
-		if(ctx.waitfor(() -> pot.parent != ctx.maininv(), 3000)) {
-		    t.free--;
-		    ctx.closewait(inv);
-		    return(null);
-		}
+		if(!ctx.waitfor(() -> pot.parent != ctx.maininv(), 3000))
+		    break;
+		t.free--;
+		done++;
 	    }
-	    t.free = 0;
+	    if(ctx.fitcount(inv, POTSZ) <= 0)
+		t.free = 0;
 	    ctx.closewait(inv);
 	}
-	return("no herbalist table had room for the planted pot (it is still carried)");
+	if(!carried(ctx, w -> Pots.state(w) == Pots.State.PLANTED).isEmpty() && (err[0] == null))
+	    err[0] = "no herbalist table had room for the planted pots (they are still carried)";
+	return(done);
     }
 }
