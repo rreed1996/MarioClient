@@ -78,6 +78,7 @@ public class GameFacts {
 	f("act.dig", Kind.ACTION, "paginae/act/dig", "paginae/act/dig", null, "The Dig action (menu), then a click on the ground");
 	f("tile.ballclay", Kind.TILE, "gfx/tiles/water,gfx/tiles/owater", null, null, "Shallow water tiles: where ball clay is dug (owner, 2026-12-18)");
 	f("item.ballclay", Kind.OBJECT, "gfx/invobjs/clay-ball", null, null, "Ball clay as dug (1x1, stacks)");
+	f("num.travel.eye", Kind.NUMBER, "30", null, null, "Road and thingwall trips: not confirmed when a dangerous animal is this many tiles or less from where the other side's view lands (owner, 2026-12-18)");
 	f("win.outcold", Kind.WINDOW, "Out cold", null, null, "The window when the character faints (knocked out): what to do before waking up");
 	f("win.outcold.home", Kind.INFO, "hearth fire", null, null, "Part of that window's choice that travels home (Travel back to your hearth fire)");
 	f("msg.dugout", Kind.INFO, "already been dug out", null, null, "Part of the game's message on a tile dug already (clay)");

@@ -88,6 +88,16 @@ public class Travel {
 	if(!ctx.waitfor(() -> (at[0] = (ctx.mypos() != null) ? ctx.mypos() : ctx.gui.map.cc) != null, 10000))
 	    throw(new IllegalStateException("No place on the map to click to confirm the trip"));
 	Coord2d me = at[0];
+	/* An animal on the Dangerous animals list near the other side's view: stay (owner, 2026-12-18). */
+	String near = dangernear(ctx);
+	if(near != null) {
+	    ctx.rclickmap(me);
+	    String msg = "Didn't travel (" + key + "): " + (near.startsWith("stranger") ? "a " : "a dangerous ") + near + " is on the other side, within " + GameFacts.i("num.travel.eye", 30) + " tiles of where it lands";
+	    ctx.log("Travel: %s", msg);
+	    String job = ctx.mgr().currentjob();
+	    Notify.post("danger", "⚠️ **" + ((job == null) ? "Job" : job) + "**", "Cancelled: " + msg + ".");
+	    throw(new Danger.Cancelled(msg));
+	}
 	if((c >= 0) && (used + c >= 100)) {
 	    ctx.rclickmap(me);
 	    throw(new IllegalStateException(String.format("Not enough Travel Weariness left: %.1f%% used, the trip costs %.1f%%", used, c)));
@@ -99,6 +109,39 @@ public class Travel {
 	ctx.waitfor(() -> ctx.window(cap) == null, 5000);
 	ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now));}, 15000);
 	ctx.sleep(1000);
+    }
+
+    /*
+     * While the other side is shown (the floating eye): a living animal on the Dangerous animals list, or a
+     * player not on the kin list (owner), within num.travel.eye tiles of the view's middle; what it is, null if
+     * none. The other side's objects get a moment to load first, and kin marks (they come late) KINWAIT.
+     */
+    static String dangernear(BotContext ctx) {
+	double r = GameFacts.i("num.travel.eye", 30) * MCache.tilesz.x;
+	Coord2d[] eye = {null};
+	ctx.waitfor(() -> (eye[0] = ctx.gui.map.cc) != null, 2000);
+	if(eye[0] == null)
+	    return(null);
+	ctx.waitquiet(500, 3000);
+	for(Gob g : Danger.threats(ctx)) {
+	    if(g.rc.dist(eye[0]) <= r)
+		return(Danger.kind(BotContext.resname(g)));
+	}
+	String dir = GameFacts.s("dir.players");
+	Gob pl = ctx.player();
+	java.util.function.Predicate<Gob> person = g -> {
+	    String nm = BotContext.resname(g);
+	    return((nm != null) && nm.startsWith(dir) && ((pl == null) || (g.id != pl.id)) &&
+		   (g.getattr(Following.class) == null) && (g.rc.dist(eye[0]) <= r));
+	};
+	if(!ctx.gobs(person).isEmpty()) {
+	    ctx.sleep(Danger.KINWAIT);
+	    for(Gob g : ctx.gobs(person)) {
+		if(!Kin.kin(g))
+		    return("stranger (not kin)");
+	    }
+	}
+	return(null);
     }
 
     /* Travels a road from milestone m: right-click, Travel, then the cost check. */
