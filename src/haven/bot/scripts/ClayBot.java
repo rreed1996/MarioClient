@@ -42,6 +42,8 @@ public class ClayBot extends Bot {
 	    throw(new IllegalStateException("Can't dig clay: " + err));
 	/* Clay already carried goes to storage first, so the count is only what this run digs. */
 	store(ctx);
+	/* Room left in the Ball Clay storage (owner, 2026-12-18): full, nothing is dug. */
+	int sroom = storeroom(ctx);
 
 	int made = 0;
 	double qlo = Double.MAX_VALUE, qhi = -Double.MAX_VALUE;
@@ -55,15 +57,30 @@ public class ClayBot extends Bot {
 	    claynet = Networks.of(da, ctx.graph, ctx.lc);
 	    int fails = 0;
 	    while((want <= 0) || (made < want)) {
-		if(milkout(ctx))
+		if(sroom - carried(ctx) <= 0) {
+		    if(carried(ctx) > 0) {
+			store(ctx);
+			sroom = storeroom(ctx);
+		    }
+		    if(sroom <= 0) {
+			why = "the Ball Clay storage is full";
+			break outer;
+		    }
+		}
+		if(milkout(ctx)) {
 		    milkrun(ctx, da);
+		    sroom = storeroom(ctx);
+		    continue;
+		}
 		ctx.check();
 		if(ctx.freeslots(ctx.maininv()) <= KEEPFREE) {
 		    store(ctx);
+		    sroom = storeroom(ctx);
 		    if(ctx.freeslots(ctx.maininv()) <= KEEPFREE) {
 			why = "no room in the inventory for clay, even after storing";
 			break outer;
 		    }
+		    continue;
 		}
 		Area ta = goto_(ctx, da);
 		Coord t = picktile(ctx, da, ta, done);
@@ -72,6 +89,7 @@ public class ClayBot extends Bot {
 		Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
 		before.addAll(ctx.items(ctx.maininv()));
 		int room = (want <= 0) ? Integer.MAX_VALUE : (want - made);
+		room = Math.min(room, sroom - carried(ctx));
 		ctx.note("Digging clay from tile %s", t);
 		Set<Coord> dug = new HashSet<>();
 		boolean[] drank = {false};
@@ -502,6 +520,23 @@ public class ClayBot extends Bot {
 	int left = carried(ctx);
 	if(left > 0)
 	    throw(new IllegalStateException(left + " clay couldn't be stored: the Storage areas that take Ball Clay are full"));
+    }
+
+    /*
+     * How much more ball clay the Storage areas that take it hold (PileRoom: free space in their piles, new
+     * piles up to Most stockpiles and the free ground, their Limit). MAX_VALUE when no area caps it. Walks
+     * to them to read the piles.
+     */
+    static int storeroom(BotContext ctx) {
+	List<String> names = GameFacts.list("item.ballclay");
+	int load = Math.max(1, ctx.freeslots(ctx.maininv()) - KEEPFREE) * 3;
+	int r = PileRoom.room(ctx, "Ball clay", names, GameFacts.s("obj.claypile"), load);
+	if(r <= 0)
+	    ctx.log("Clay: the Ball Clay storage is full (make room, or raise the area's Limit or Most stockpiles)");
+	else if(r < Integer.MAX_VALUE) {
+	    ctx.log("Clay: the storage takes %d more", r);
+	}
+	return(r);
     }
 
     /* Of the areas that take it, the highest priority ones (putareas puts them first), nearest among those. */
