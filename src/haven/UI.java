@@ -685,6 +685,8 @@ public class UI {
 	/* MarioClient: the action recorder (haven.bot.ActionLog). */
 	if(haven.bot.ActionLog.on)
 	    haven.bot.ActionLog.sent(this, sender, msg, args);
+	/* MarioClient: tree options picked by hand (haven.bot.TreeWatch). */
+	haven.bot.TreeWatch.sent(sender, msg, args);
 	/* MarioClient: which object a container window that opens next belongs to (haven.bot.Ledger). */
 	if((sender instanceof MapView) && "click".equals(msg) && (sess != null)) {
 	    for(Object a : args) {
