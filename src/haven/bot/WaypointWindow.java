@@ -16,6 +16,7 @@ public class WaypointWindow extends Window {
     private long clearask = 0, removeask = 0, delask = 0;
     private final SDropBox<String, Widget> netbox;
     private TextEntry secret;
+    private CheckBox danger;
     private String secretfor = null;
     private List<String> netlist;
 
@@ -63,6 +64,16 @@ public class WaypointWindow extends Window {
 	    }, UI.scale(100), y);
 	secret.settip("What a thingwall takes to reach this network (its village's Charter Secret). Empty: not reached by thingwall");
 	add(new Button(UI.scale(50), "Set", () -> savesecret(secret.text())), UI.scale(276), y - UI.scale(1));
+	y += UI.scale(30);
+	danger = add(new CheckBox("Dangerous animals here") {
+		public void set(boolean on) {
+		    mgr.graph.setdangerous(mgr.graph.cur, on);
+		    a = mgr.graph.dangerous(mgr.graph.cur);
+		    say(a ? ("Jobs in " + mgr.graph.cur + " watch for dangerous animals and strangers") : ("Jobs in " + mgr.graph.cur + " don't watch for danger"));
+		}
+	    }, 0, y + UI.scale(4));
+	danger.settip("Jobs in this network keep away from the animals on the Dangerous animals list, and run from strangers");
+	add(new Button(UI.scale(160), "Dangerous animals...", () -> DangerWindow.open(mgr.gui)), x2, y);
 	y += UI.scale(30);
 	rec = add(new CheckBox("Record a route") {
 		public void set(boolean on) {
@@ -178,6 +189,7 @@ public class WaypointWindow extends Window {
 	    del.change("Delete");
 	}
 	all.a = RouteView.all;
+	danger.a = mgr.graph.dangerous(mgr.graph.cur);
 	if(!mgr.graph.cur.equals(secretfor)) {
 	    secretfor = mgr.graph.cur;
 	    String sc = mgr.graph.secret(secretfor);

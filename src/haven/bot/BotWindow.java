@@ -100,6 +100,8 @@ public class BotWindow extends Window {
 		}
 	    }, 0, y + UI.scale(4));
 	apptest.settip("While on, Shift+right-click an animal: the character reaches it the way the herd bots do and Inspects it");
+	add(new Button(UI.scale(160), "Dangerous animals...", () -> DangerWindow.open(mgr.gui)), UI.scale(170), y)
+	    .settip("The animals jobs keep away from in networks flagged in the Waypoints window");
 	y += UI.scale(30);
 
 	add(new Label("Schedule (every MIN job | daily HH:MM job):"), 0, y);

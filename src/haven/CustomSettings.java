@@ -299,6 +299,11 @@ public class CustomSettings extends Widget {
 		if(gui != null)
 		    haven.bot.HerdWindow.open(gui);
 	    }, ind);
+	p.button("Dangerous animals (kept away from in flagged networks)...", () -> {
+		GameUI gui = gui();
+		if(gui != null)
+		    haven.bot.DangerWindow.open(gui);
+	    }, ind);
 	p.button("Market (offers the market bot recorded)...", () -> haven.bot.MarketWindow.open(this), ind);
 	p.button("Scenarios (bot steps run in order)...", () -> {
 		GameUI gui = gui();

@@ -275,15 +275,7 @@ public class Animals {
 
     /* Is the animal dead (its pose)? */
     static boolean dead(Gob g) {
-	Composite c = comp(g);
-	if(c == null)
-	    return(false);
-	String p = GameFacts.s("pose.dead");
-	for(ResData r : new ArrayList<>(c.seenposes)) {
-	    if(resname(r.res).endsWith(p))
-		return(true);
-	}
-	return(false);
+	return(BotContext.dead(g));
     }
 
     /* The animal in the pen whose roster tag carries id, or null. */

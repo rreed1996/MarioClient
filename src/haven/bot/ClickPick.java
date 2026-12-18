@@ -23,6 +23,23 @@ public class ClickPick {
 	return(true);
     }
 
+    /* For a window: the next Shift+left-click on an object is taken, read with take(). */
+    public static void arm() {
+	picked = null;
+	waiting = true;
+    }
+
+    public static void disarm() {waiting = false;}
+
+    public static boolean armed() {return(waiting);}
+
+    /* The object picked since arm(), once; null if none yet. */
+    public static Gob take() {
+	Gob g = picked;
+	picked = null;
+	return(g);
+    }
+
     /* Waits up to timeout ms for the player's Shift+left-click on an object. null if none came. */
     public static Gob await(BotContext ctx, long timeout) {
 	picked = null;

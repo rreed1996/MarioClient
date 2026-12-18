@@ -13,6 +13,7 @@ import java.util.*;
  *   K <network>
  *   M <id> <network>
  *   S<TAB><network><TAB><Charter Secret>    (the secret a thingwall takes to reach that network)
+ *   D<TAB><network>                         (flagged for dangerous animals: jobs there watch for them, Danger)
  */
 public class NavGraph {
     public static class Node {
@@ -59,6 +60,8 @@ public class NavGraph {
     private final List<String> nets = new ArrayList<>();
     private final Set<String> gonenets = new HashSet<>();
     private final Map<String, String> secrets = new LinkedHashMap<>();
+    private final Set<String> danger = new LinkedHashSet<>();
+    private final Set<String> gonedanger = new HashSet<>();
     private int nextid = 1;
     /* The network the Waypoints window works on: new waypoints go into it. */
     public volatile String cur = HOME;
@@ -74,6 +77,7 @@ public class NavGraph {
 	    lines = migrate();
 	nextid = parse(lines, nodes, edges, nets) + 1;
 	readsecrets(lines, secrets);
+	readdanger(lines, danger);
 	/* Routes from before networks: all of them are Home. */
 	if(nets.isEmpty())
 	    nets.add(HOME);
@@ -151,6 +155,13 @@ public class NavGraph {
 	    String[] f = ln.split("\t", -1);
 	    if((f.length >= 3) && !f[1].isEmpty())
 		into.put(f[1], f[2]);
+	}
+    }
+
+    static void readdanger(List<String> lines, Set<String> into) {
+	for(String ln : lines) {
+	    if(ln.startsWith("D\t") && (ln.length() > 2))
+		into.add(ln.substring(2));
 	}
     }
 
@@ -253,9 +264,19 @@ public class NavGraph {
 		    secrets.putIfAbsent(e.getKey(), e.getValue());
 	    }
 	}
+	if(!cleared) {
+	    Set<String> dd = new LinkedHashSet<>();
+	    readdanger(Store.read(file), dd);
+	    for(String k : dd) {
+		if(!gonenets.contains(k) && !gonedanger.contains(k))
+		    danger.add(k);
+	    }
+	}
 	List<String> out = lines(nodes.values(), edges, nets);
 	for(Map.Entry<String, String> e : secrets.entrySet())
 	    out.add("S\t" + e.getKey() + "\t" + e.getValue());
+	for(String k : danger)
+	    out.add("D\t" + k);
 	Store.write(file, out);
     }
 
@@ -272,6 +293,20 @@ public class NavGraph {
 	} else {
 	    secrets.put(net, secret);
 	    gonesecrets.remove(net);
+	}
+	save();
+    }
+
+    /* Is the network flagged for dangerous animals? */
+    public synchronized boolean dangerous(String net) {return(danger.contains(net));}
+
+    public synchronized void setdangerous(String net, boolean on) {
+	if(on) {
+	    danger.add(net);
+	    gonedanger.remove(net);
+	} else {
+	    danger.remove(net);
+	    gonedanger.add(net);
 	}
 	save();
     }
@@ -343,6 +378,10 @@ public class NavGraph {
 	if(sc != null)
 	    secrets.put(to, sc);
 	gonesecrets.add(from);
+	if(danger.remove(from))
+	    danger.add(to);
+	gonedanger.add(from);
+	gonedanger.remove(to);
 	if(cur.equals(from))
 	    setcur(to);
 	save();
@@ -368,6 +407,8 @@ public class NavGraph {
 	gonenets.add(name);
 	secrets.remove(name);
 	gonesecrets.add(name);
+	danger.remove(name);
+	gonedanger.add(name);
 	if(cur.equals(name))
 	    setcur(networks().get(0));
 	save();
