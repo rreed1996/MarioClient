@@ -75,8 +75,13 @@ public class ClayBot extends Bot {
 		    done.add(d.sub(ta.ul));
 		    markdug(da, ta, d);
 		}
-		if(got <= 0) {
-		    /* Dug out already, or not clay ground: the next tile. */
+		if(got < 0) {
+		    /* Dug out already (by hand, or a run before): not a failure, the next tile. */
+		    ctx.log("Clay: tile %s is dug out already", t);
+		    continue;
+		}
+		if(got == 0) {
+		    /* Nothing came and the game said nothing: the next tile. */
 		    if(++fails >= 8) {
 			why = "8 tiles in a row in " + da.name + " gave no clay";
 			break outer;
@@ -132,9 +137,9 @@ public class ClayBot extends Bot {
 	    ctx.waitfor(() -> (newclay(ctx, before) > 0) || ctx.busy() || dugout(ctx, msg0), 10000);
 	    long last = System.currentTimeMillis();
 	    int n = newclay(ctx, before);
-	    if((n == 0) && !ctx.busy() && dugout(ctx, msg0)) {
+	    if((n == 0) && dugout(ctx, msg0)) {
 		dropcursor(ctx);
-		return(0);
+		return(-1);
 	    }
 	    long start = System.currentTimeMillis();
 	    while(System.currentTimeMillis() - start < 15 * 60000L) {
@@ -153,6 +158,14 @@ public class ClayBot extends Bot {
 		    Coord me = mytile(ctx);
 		    if(me != null)
 			dug.add(me);
+		}
+		/* Walking to the tile or digging: not stopped yet. */
+		if(ctx.busy())
+		    last = Math.max(last, System.currentTimeMillis());
+		/* The game said the tile is dug out (it can say so once the walk there ends). */
+		if((n == 0) && dugout(ctx, msg0)) {
+		    dropcursor(ctx);
+		    return(-1);
 		}
 		if((n >= room) || (ctx.freeslots(ctx.maininv()) <= KEEPFREE)) {
 		    ctx.stopaction();
@@ -313,6 +326,9 @@ public class ClayBot extends Bot {
     static Area goto_(BotContext ctx, Areas.Area a) {
 	Area t = a.tiles(ctx.lc);
 	Coord2d me = ctx.mypos();
+	/* Standing in the area already: no walk back to its edge between tiles. */
+	if((t != null) && (me != null) && t.contains(me.floor(MCache.tilesz)))
+	    return(t);
 	if((t != null) && (me != null) && (me.dist(BotContext.tilecenter(t.ul.add(t.sz().div(2)))) <= 20 * MCache.tilesz.x))
 	    return(ctx.arrive(a));
 	Set<String> keep = new LinkedHashSet<>(ctx.nets);
