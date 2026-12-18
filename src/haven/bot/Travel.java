@@ -100,6 +100,8 @@ public class Travel {
 	}
 	if((c >= 0) && (used + c >= 100)) {
 	    ctx.rclickmap(me);
+	    /* The job then ends in bed, which clears it (owner, 2026-12-18). */
+	    ctx.mgr().weary = true;
 	    throw(new IllegalStateException(String.format("Not enough Travel Weariness left: %.1f%% used, the trip costs %.1f%%", used, c)));
 	}
 	if(c >= 0)

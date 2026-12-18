@@ -51,6 +51,7 @@ public class BotManager {
 	registry.put("footprint", FootprintBot::new);
 	registry.put("trees", TreeBot::new);
 	registry.put("scenario", ScenarioBot::new);
+	registry.put("bed", BedBot::new);
 	if(!Unfinished.on())
 	    registry.keySet().removeAll(Unfinished.BOTS);
     }
@@ -104,6 +105,7 @@ public class BotManager {
     public static synchronized void shutdown(GameUI gui) {
 	BotManager m = managers.remove(gui);
 	if(m != null) {
+	    m.gone = true;
 	    m.stop();
 	    try {m.overlays.clear();} catch(RuntimeException e) {}
 	    m.recorder.stop();
@@ -367,6 +369,8 @@ public class BotManager {
 	    for(String k : BotParams.TOOLKINDS.get(st.bot))
 		ctx.toolpicks.put(k, Bot.arg(st.args, "t" + k, ""));
 	}
+	if(!st.bot.equals("bed") && wantsbed(st))
+	    bedwanted = true;
 	curctx = ctx;
 	stepstart = System.currentTimeMillis();
 	if(prev == null)
@@ -403,28 +407,81 @@ public class BotManager {
 	}
     }
 
+    /* The character has logged out or been disconnected: this manager is finished. */
+    public volatile boolean gone = false;
+
+    /* Called just before the bot logs the character out (going to bed): last looks at the character. */
+    public final List<Runnable> onlogout = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public void beforelogout() {
+	for(Runnable r : onlogout) {
+	    try {
+		r.run();
+	    } catch(Throwable t) {
+		t.printStackTrace(Debug.log);
+	    }
+	}
+    }
+
+    /*
+     * Going to bed when the job ends: a step run with "Go to bed when finished" on (bed=yes, or its bot's
+     * default), or a trip refused for want of Travel Weariness (always, owner 2026-12-18).
+     */
+    private volatile boolean bedwanted = false;
+    public volatile boolean weary = false;
+
+    static boolean wantsbed(Step st) {
+	String v = st.args.get("bed");
+	if(v == null) {
+	    BotParams.Bot b = BotParams.get(st.bot);
+	    if(b != null) {
+		for(BotParams.P p : b.params) {
+		    if(p.name.equals("bed"))
+			v = p.def;
+		}
+	    }
+	}
+	return((v != null) && v.toLowerCase().startsWith("y"));
+    }
+
     /* How the last job ended (null while running or before any), and who wants to know. */
     public volatile Boolean lastok = null;
     public final List<java.util.function.Consumer<Boolean>> onjobend = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private void runsteps(List<Step> steps) {
-	boolean ok = true;
+	boolean ok = true, stopped = false;
 	lastok = null;
+	bedwanted = false;
+	weary = false;
 	try {
 	    for(Step st : steps) {
 		try {
 		    runstep(st);
 		} catch(BotContext.Stopped e) {
 		    ok = false;
+		    stopped = true;
 		    break;
 		} catch(Throwable t) {
 		    ok = false;
 		    if(!st.args.containsKey("continue"))
 			break;
 		}
+		/* Gone to bed (a bed step): logged out, nothing more can run. */
+		if(gone)
+		    break;
 		if(Thread.currentThread().isInterrupted()) {
 		    ok = false;
+		    stopped = true;
 		    break;
+		}
+	    }
+	    /* Not after a stop by hand or a logout: the character goes to bed once the work is over. */
+	    if(!stopped && !gone && (bedwanted || weary)) {
+		if(weary && !bedwanted)
+		    log("Not enough Travel Weariness left: going to bed to clear it");
+		try {
+		    runstep(new Step("bed", new LinkedHashMap<>()));
+		} catch(Throwable t) {
 		}
 	    }
 	} finally {

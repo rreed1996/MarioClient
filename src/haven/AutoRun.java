@@ -71,6 +71,10 @@ public class AutoRun {
     }
     private static volatile boolean ingame = false, picked = false, done = false;
     private static volatile GameUI gui = null;
+    /* The run's bot manager (kept: after going to bed the character is logged out and its GameUI gone). */
+    private static volatile BotManager mgr = null;
+    /* The run ended in bed: the character snapshot was taken before sleeping, and it is already logged out. */
+    private static volatile boolean asleep = false;
 
     /* At startup, after the command line is read. */
     public static void init() {
@@ -217,6 +221,14 @@ public class AutoRun {
 			ActionLog.set(m, true);
 		    startrec(g);
 		    frames(g);
+		    mgr = m;
+		    m.onlogout.add(() -> {
+			    try {
+				synchronized(g.ui) {Ledger.snapshot(m, true);}
+			    } catch(RuntimeException e) {
+			    }
+			    asleep = true;
+			});
 		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : "the job failed or was stopped"));
 		    if(!m.startjob(job))
 			finish(false, "couldn't start the job: " + job);
@@ -509,7 +521,7 @@ public class AutoRun {
 	    return;
 	done = true;
 	/* The character as it ends the run (Characters tab, !char). */
-	if((gui != null) && !loginmode) {
+	if((gui != null) && !loginmode && !asleep) {
 	    try {
 		synchronized(gui.ui) {
 		    Ledger.snapshot(BotManager.get(gui), true);
@@ -532,7 +544,7 @@ public class AutoRun {
 		    sb.append("PAUSE: ").append(pause.replace('\n', ' ')).append('\n');
 		if((gui != null) && (!ok || record || beta)) {
 		    try {
-			sb.append(BotManager.get(gui).recentlog());
+			sb.append(((mgr != null) ? mgr : BotManager.get(gui)).recentlog());
 		    } catch(RuntimeException e) {
 		    }
 		}
@@ -542,7 +554,7 @@ public class AutoRun {
 	}
 	new HackThread(() -> {
 		try {
-		    if(gui != null) {
+		    if((gui != null) && !asleep) {
 			synchronized(gui.ui) {gui.act("lo");}
 			Thread.sleep(4000);
 		    }

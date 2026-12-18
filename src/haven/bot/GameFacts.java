@@ -285,6 +285,8 @@ public class GameFacts {
 	f("win.travel", Kind.WINDOW, "Travel", null, null, "Shown with the other side after a trip: its weariness cost; left-click goes, right-click stays");
 	f("buff.travelwear", Kind.INFO, "travelwear", "gfx/hud/buffs/travelwear", null, "The Travel Weariness buff (hover: used/maximum (percent))");
 	f("act.home", Kind.ACTION, "travel,hearth", null, null, "The action that travels home to the hearth fire");
+	f("dir.beds", Kind.FOLDER, "gfx/terobjs/furn/bed-", "gfx/terobjs/furn/bed-sturdy", null, "Beds: a name starting with this (a sturdy bed is bed-sturdy, recorded 2026-12-18)");
+	f("menu.sleep", Kind.MENU, "Sleep", null, null, "Right-clicking a bed; the game logs the character out to the character screen at once");
 	obj("obj.barterstand", "gfx/terobjs/barterstand", "A barter stand (the market bot reads its offers)");
 	f("win.barter", Kind.WINDOW, "Barter Stand", null, "obj.barterstand", "A barter stand's window: 5 slots");
 	f("widget.shopbox", Kind.INFO, "Shopbox", null, null, "The slot widget of a barter stand (code the server sends): fields res, num, price, pnum, pq, info, cinfo");
