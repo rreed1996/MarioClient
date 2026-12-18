@@ -176,6 +176,15 @@ public class Danger {
 	return(ctx.gobs(g -> {String nm = BotContext.resname(g); return((nm != null) && l.contains(nm) && !BotContext.dead(g));}));
     }
 
+    /* A listed animal in sight within the distance of waypoint n, when the watch is on here; else null. */
+    public static Gob near(BotContext ctx, NavGraph.Node n) {
+	Watch w = ctx.watch;
+	if((w == null) || !flagged(ctx, w))
+	    return(null);
+	Coord2d c = pos(ctx, n);
+	return((c == null) ? null : nearest(threats(ctx), c, dist()));
+    }
+
     static Gob nearest(List<Gob> l, Coord2d c, double within) {
 	Gob best = null;
 	double bd = within;
