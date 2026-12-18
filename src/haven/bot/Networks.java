@@ -112,8 +112,39 @@ public class Networks {
 	return(ret);
     }
 
-    /* The network of the waypoint nearest the character, within r; null if none. */
+    /*
+     * The network of the waypoint nearest the character, within r; with none, that of the area the character
+     * is in or within r of the edge of (owner, 2026-12-18: an area's edge counts like waypoints, for big
+     * areas whose middle is far from any); null if neither.
+     */
     public static String here(BotContext ctx, double r) {
+	String w = here0(ctx, r);
+	if(w != null)
+	    return(w);
+	Coord2d me = ctx.mypos();
+	if(me == null)
+	    return(null);
+	Areas.Area best = null;
+	double bd = r;
+	for(Areas.Area a : ctx.areas.allunscoped()) {
+	    haven.Area t;
+	    try {
+		t = a.tiles(ctx.lc);
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if(t == null)
+		continue;
+	    double d = me.dist(Navigator.edgepoint(t, me));
+	    if(d <= bd) {
+		bd = d;
+		best = a;
+	    }
+	}
+	return((best == null) ? null : of(best, ctx.graph, ctx.lc));
+    }
+
+    private static String here0(BotContext ctx, double r) {
 	NavGraph.Node best = null;
 	double bd = r;
 	Locator.Loc me = ctx.lc.here();

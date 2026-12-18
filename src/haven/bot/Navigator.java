@@ -83,10 +83,15 @@ public class Navigator {
 
     /* The arrival waypoint of the area the character is in or at the edge of (within 2 tiles), the nearest such area. */
     private NavGraph.Node departure(Coord2d me) {
+	return(departure(me, 2 * MCache.tilesz.x));
+    }
+
+    /* The same within r of an area's edge (owner: an area's edge counts like waypoints for finding the way back). */
+    private NavGraph.Node departure(Coord2d me, double r) {
 	if(me == null)
 	    return(null);
 	NavGraph.Node best = null;
-	double bd = 2 * MCache.tilesz.x;
+	double bd = r;
 	for(Areas.Area z : ctx.areas.all()) {
 	    NavGraph.Node n = graph.node(Arrival.node(z));
 	    if(n == null)
@@ -257,6 +262,28 @@ public class Navigator {
 	    if(d <= NEAR) {
 		near.add(n);
 		sd.put(n.id, d);
+	    }
+	}
+	/*
+	 * No waypoint near, but in or near an area (a big one, its middle far from any waypoint): its arrival
+	 * waypoint is where the routes are joined (owner, 2026-12-18).
+	 */
+	if(q.isEmpty() && near.isEmpty()) {
+	    NavGraph.Node far = departure(me0, NEAR);
+	    if(far != null) {
+		try {
+		    Coord2d rc = lc.resolve(far.loc);
+		    double d = (rc == null) ? Double.POSITIVE_INFINITY : ctx.pathlen(me0, rc);
+		    if(Double.isInfinite(d) && (rc != null))
+			d = me0.dist(rc);
+		    if(!Double.isInfinite(d)) {
+			ctx.log("Route: no waypoint near; joining the routes at the arrival waypoint of the area here");
+			dist.put(far.id, d);
+			via.put(far.id, new NavGraph.Edge(-1, far.id));
+			q.add(new Object[] {d, far.id});
+		    }
+		} catch(RuntimeException e) {
+		}
 	    }
 	}
 	near.sort(Comparator.comparingDouble(n -> sd.get(n.id)));
