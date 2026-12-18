@@ -23,6 +23,8 @@ public class ClayBot extends Bot {
     static final String DUG = "claydug.txt";
     /* Stop digging to store at this many free squares. */
     static final int KEEPFREE = 4;
+    /* Within this many tiles of the area's edge, the next tile is walked to straight. */
+    static final int NEAREDGE = 10;
     /* The network of the Ball Clay area being dug (when no waypoint is near the character). */
     static volatile String claynet = null;
 
@@ -415,6 +417,13 @@ public class ClayBot extends Bot {
 	/* Standing in the area already: no walk back to its edge between tiles. */
 	if((t != null) && (me != null) && t.contains(me.floor(MCache.tilesz)))
 	    return(t);
+	/*
+	 * Just outside it (a step aside to drink, digging on past its edge): the next tile is walked to
+	 * straight, not by the route graph from the area's waypoint (owner run 2026-12-18: the walk back to
+	 * the waypoint after a drink met an animal and ended the job).
+	 */
+	if((t != null) && (me != null) && (edgedist(t, me) <= NEAREDGE * MCache.tilesz.x))
+	    return(t);
 	if((t != null) && (me != null) && (me.dist(BotContext.tilecenter(t.ul.add(t.sz().div(2)))) <= 20 * MCache.tilesz.x))
 	    return(ctx.arrive(a));
 	Set<String> keep = new LinkedHashSet<>(ctx.nets);
@@ -537,6 +546,14 @@ public class ClayBot extends Bot {
 	    ctx.log("Clay: the storage takes %d more", r);
 	}
 	return(r);
+    }
+
+    /* Distance from c to the nearest point of the tile rectangle t (0 inside). */
+    static double edgedist(Area t, Coord2d c) {
+	double x0 = t.ul.x * MCache.tilesz.x, y0 = t.ul.y * MCache.tilesz.y;
+	double x1 = t.br.x * MCache.tilesz.x, y1 = t.br.y * MCache.tilesz.y;
+	double dx = Math.max(0, Math.max(x0 - c.x, c.x - x1)), dy = Math.max(0, Math.max(y0 - c.y, c.y - y1));
+	return(Math.sqrt(dx * dx + dy * dy));
     }
 
     /* Of the areas that take it, the highest priority ones (putareas puts them first), nearest among those. */
