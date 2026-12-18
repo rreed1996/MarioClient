@@ -29,6 +29,27 @@ public class ClayBot extends Bot {
     static volatile String claynet = null;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	/* store=only: the clay carried goes to storage, nothing is dug (before bed, after a job that ended early). */
+	if(arg(args, "store", "").equalsIgnoreCase("only")) {
+	    store(ctx);
+	    return;
+	}
+	try {
+	    run0(ctx, args);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(Exception | Error e) {
+	    /*
+	     * Ended early (an animal, knocked out, ...) with clay on the character: it is stored before
+	     * going to bed (owner, 2026-12-18: "always empty the clay before going to bed").
+	     */
+	    if(carried(ctx) > 0)
+		ctx.mgr().beforebed.addAll(ctx.mgr().parsejob("clay store=only"));
+	    throw(e);
+	}
+    }
+
+    void run0(BotContext ctx, Map<String, String> args) throws Exception {
 	int want = 0;
 	String cs = arg(args, "count", "").trim();
 	if(!cs.isEmpty() && !cs.equalsIgnoreCase("all")) {
