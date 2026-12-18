@@ -111,8 +111,10 @@ public class BotRunWnd extends Window {
 	}
 	case AREA:
 	case SCENARIO:
-	case WOOD: {
-	    Button bt = new Button(Math.min(w, UI.scale(220)), v.isEmpty() ? ((p.kind == BotParams.Kind.WOOD) ? p.def : "(choose)") : v, false);
+	case WOOD:
+	case TOOL: {
+	    String none = (p.kind == BotParams.Kind.TOOL) ? "(none)" : (p.kind == BotParams.Kind.WOOD) ? p.def : "(choose)";
+	    Button bt = new Button(Math.min(w, UI.scale(220)), v.isEmpty() ? none : v, false);
 	    bt.action(() -> pick(bt, p));
 	    bt.settip(p.desc);
 	    return(bt);
@@ -140,6 +142,13 @@ public class BotRunWnd extends Window {
 	} else if(p.kind == BotParams.Kind.WOOD) {
 	    names.add(p.def);
 	    names.addAll(haven.bot.Trees.kindnames());
+	} else if(p.kind == BotParams.Kind.TOOL) {
+	    names.add("(none)");
+	    names.addAll(haven.bot.ToolLib.names());
+	    if(names.size() == 1)
+		mgr.log("No tools known yet: put a tool in the character's hand once and it is added");
+	    list(bt, names, n -> {bt.change(n); set(p.name, n.equals("(none)") ? "" : n);});
+	    return;
 	} else {
 	    for(Areas.Area a : mgr.areas.all()) {
 		if((p.role == null) || a.has(p.role, null))

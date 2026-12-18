@@ -64,7 +64,8 @@ public class Animals {
 	/* Problems this run, posted together after the run (kind herdwarn). */
 	public final List<String> warns = new ArrayList<>();
 	public double poured;
-	/* The tools the herd settings name for slaughtering, butchering and shearing. */
+	/* The job's tools for slaughtering, butchering and shearing (tslaughter, tbutcher, tshear). */
+	public final Map<String, String> toolset = new HashMap<>();
 	public final Tools.Run tools;
 	public Herd(BotContext ctx, String kind, Areas.Area pen) {
 	    this.kind = kind;
@@ -729,16 +730,16 @@ public class Animals {
     }
 
     /*
-     * Puts on the tool the herd setting key names. False when it can't (none on the character or in
+     * Puts on the tool the job setting key names. False when it can't (none on the character or in
      * Tool storage): the step is skipped, with a warning after the run. Back in the pen after.
      */
     static boolean tool(BotContext ctx, Herd h, String key, String step, Areas.Area back) throws Exception {
-	String text = Herds.get(h.kind, key);
+	String text = h.toolset.getOrDefault(key, "");
 	if(text.trim().isEmpty())
 	    return(true);
 	boolean ok = Tools.wear(ctx, h.tools, text, step, () -> makeroom(ctx, h, () -> true));
 	if(!ok)
-	    h.warns.add(String.format("⚠ Couldn't put on the %s (Herd settings); %s skipped", text.trim(), step));
+	    h.warns.add(String.format("⚠ Couldn't put on the %s; %s skipped", text.trim(), step));
 	ctx.arrive(back);
 	return(ok);
     }
@@ -1279,7 +1280,7 @@ public class Animals {
 	    if(fleece(g) && shearone(ctx, h, gid))
 		h.shorn++;
 	    /* No shears to be had: slaughtering now would lose the wool. */
-	    if(fleece(g) && h.tools.failed(Herds.get(h.kind, "tshear"))) {
+	    if(fleece(g) && h.tools.failed(h.toolset.get("tshear"))) {
 		ctx.log("Cull: the animal at %s still has its wool and no shearing tool; passed over", g.rc);
 		continue;
 	    }

@@ -3,6 +3,7 @@ package haven.bot.scripts;
 import haven.*;
 import haven.bot.*;
 import java.util.*;
+import java.util.concurrent.Callable;
 import java.util.function.*;
 
 /*
@@ -80,12 +81,20 @@ public class Tools {
 	return(BotContext.itemname(w));
     }
 
-    /* Whether item w is the tool text names: its shown name or its resource name contains it. */
+    /*
+     * Whether item w is the tool text names. A kind in the tool library: that kind exactly.
+     * Else its shown name or its resource name contains the text.
+     */
     static boolean matches(WItem w, String text) {
 	String t = norm(text);
 	if(t.isEmpty())
 	    return(false);
 	String r = res(w);
+	ToolLib.Tool lt = ToolLib.byname(text);
+	if(lt != null) {
+	    String nm = title(w.item);
+	    return(lt.res.equals(r) || ((nm != null) && nm.equalsIgnoreCase(lt.name)));
+	}
 	if((r != null) && norm(Inv.shortname(r)).contains(t))
 	    return(true);
 	String nm = title(w.item);
@@ -119,6 +128,9 @@ public class Tools {
 	    if(matches(w, text) && (res(w) != null))
 		rs.add(res(w));
 	}
+	ToolLib.Tool lt = ToolLib.byname(text);
+	if(lt != null)
+	    return(r -> rs.contains(r) || r.equals(lt.res));
 	String t = norm(text);
 	return(r -> rs.contains(r) || norm(Inv.shortname(r)).contains(t));
     }
@@ -153,11 +165,17 @@ public class Tools {
 	    }
 	    isit = isit(ctx, run, text);
 	}
-	String err = EquipSets.wearone(ctx, isit, run::original, text);
+	/* A kind the library knows takes both hands: both are freed at once. */
+	ToolLib.Tool lt = ToolLib.byname(text);
+	boolean two = (lt != null) && (lt.hands == 2);
+	Predicate<String> fisit = isit;
+	String title = text;
+	Callable<String> put = () -> two ? EquipSets.wear(ctx, fisit, title) : EquipSets.wearone(ctx, fisit, run::original, title);
+	String err = put.call();
 	if((err != null) && (makeroom != null)) {
 	    ctx.log("%s: %s; making room and trying again", step, err);
 	    makeroom.run();
-	    err = EquipSets.wearone(ctx, isit, run::original, text);
+	    err = put.call();
 	}
 	if(err != null) {
 	    ctx.log("%s: %s", step, err);

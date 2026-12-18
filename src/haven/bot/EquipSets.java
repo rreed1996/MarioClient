@@ -288,7 +288,7 @@ public class EquipSets {
     }
 
     /* The hand slots (Equipory.ecoords 6 and 7); a two-handed tool shows in both. */
-    private static final int[] HANDS = {6, 7};
+    public static final int[] HANDS = {6, 7};
 
     /* What the hands hold other than an item isit takes. */
     private static List<GItem> others(BotContext ctx, java.util.function.Predicate<String> isit) {

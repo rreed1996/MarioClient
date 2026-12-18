@@ -15,6 +15,7 @@ public class BotParams {
 	TEXT,	/* free text, e.g. an item name */
 	SCENARIO, /* a saved scenario's name */
 	WOOD,	/* "any" or a kind of tree seen in the game (Trees.kindnames) */
+	TOOL,	/* a kind of tool from the tool library (ToolLib), or empty */
     }
 
     public static class P {
@@ -61,6 +62,9 @@ public class BotParams {
     }
     private static P wood(String name, String label, String def, String desc) {
 	return(new P(name, Kind.WOOD, label, def, false, null, desc));
+    }
+    private static P tool(String name, String label, String desc) {
+	return(new P(name, Kind.TOOL, label, "", false, null, desc + ". Empty: the hands are left as they are"));
     }
     private static P text(String name, String label, String def, boolean req, String desc) {
 	return(new P(name, Kind.TEXT, label, def, req, null, desc));
@@ -158,7 +162,10 @@ public class BotParams {
 	bot("herd", "Look after a herd", "Adds new animals to the roster, milks, shears, culls by the herd ranking and butchers, in the pen.",
 	    choice("kind", "Animals", "sheep", "Which herd", Unfinished.kinds("sheep", "goat", "cattle", "pig", "horse")),
 	    choice("do", "Job", "all", "all: every job in order (Herd settings can leave out milking or shearing); or one job", "all", "add", "milk", "shear", "cull"),
-	    area("pen", "Pen", "sheeppen", false, "The pen. Empty: the nearest area with the pen role of the kind (Sheep pen, Goat pen, Cattle pen, Pig pen, Horse pen)"));
+	    area("pen", "Pen", "sheeppen", false, "The pen. Empty: the nearest area with the pen role of the kind (Sheep pen, Goat pen, Cattle pen, Pig pen, Horse pen)"),
+	    tool("tslaughter", "Slaughter tool", "Put on to slaughter"),
+	    tool("tbutcher", "Butcher tool", "Put on to skin, clean, butcher and collect bones"),
+	    tool("tshear", "Shearing tool", "Put on to shear"));
 	bot("plants", "Scan plants", "Lists every plant around you and what the crop data is missing for each kind.");
 	bot("goto", "Go to", "Travels to a saved place or area, or onto another route network (through gates, roads and thingwalls).",
 	    text("to", "Place or area", "", false, "Name of a saved place or area"),
