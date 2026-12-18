@@ -18,12 +18,21 @@ public class Trees {
     private static final Coord[] SIDESTEP = {Coord.of(0, -1), Coord.of(1, 0), Coord.of(0, 1), Coord.of(-1, 0)};
     public static final String[] SIDENAMES = {"north", "east", "south", "west"};
 
+    /*
+     * What a Tree farm does with a felled tree's logs. room: stacked while a Logs area has room, else
+     * sawn up and dropped. keep: a tree is felled only with room for its logs. drop: always sawn up and dropped.
+     */
+    public static final List<String> LOGMODES = Arrays.asList("room", "keep", "drop");
+    public static final String[] LOGNAMES = {"Store, else drop", "Store (wait for room)", "Drop"};
+
     /* A Tree farm area's settings. from: the side of each tree the character chops from; it falls the other way. */
     public static class Farm {
-	public final String kind, from;
+	public final String kind, from, logs;
 	public final int ew, ns;
-	public Farm(String kind, int ew, int ns, String from) {
+	public Farm(String kind, int ew, int ns, String from) {this(kind, ew, ns, from, LOGMODES.get(0));}
+	public Farm(String kind, int ew, int ns, String from, String logs) {
 	    this.kind = kind;
+	    this.logs = LOGMODES.contains(logs) ? logs : LOGMODES.get(0);
 	    this.from = SIDES.contains(from) ? from : "n";
 	    /* The tile on the chopping side must stay free: at least one empty tile that way. */
 	    boolean along = this.from.equals("e") || this.from.equals("w");
@@ -31,7 +40,8 @@ public class Trees {
 	    this.ns = Math.max(along ? 0 : 1, ns);
 	}
 	public Farm(String kind, int ew, int ns) {this(kind, ew, ns, "n");}
-	public String detail() {return(kind + "," + ew + "," + ns + "," + from);}
+	public String detail() {return(kind + "," + ew + "," + ns + "," + from + "," + logs);}
+	public String logsname() {return(LOGNAMES[LOGMODES.indexOf(logs)]);}
 	/* The step from a tree's tile to the tile it is chopped from. */
 	public Coord fromstep() {return(SIDESTEP[SIDES.indexOf(from)]);}
 	/* The step the way it falls. */
@@ -100,7 +110,7 @@ public class Trees {
 	    if(p.length > 2) ns = Integer.parseInt(p[2].trim());
 	} catch(NumberFormatException e) {
 	}
-	return(new Farm(p[0].trim(), ew, ns, (p.length > 3) ? p[3].trim().toLowerCase() : "n"));
+	return(new Farm(p[0].trim(), ew, ns, (p.length > 3) ? p[3].trim().toLowerCase() : "n", (p.length > 4) ? p[4].trim().toLowerCase() : ""));
     }
 
     /* The wood a Log recovery or Logs area is for; "" for any, null if it has no such role. */

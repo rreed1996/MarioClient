@@ -75,6 +75,7 @@ public class SelfTestBot extends Bot {
 	test("Log stacking spots", this::logstack);
 	test("Compost worm setting", this::wormsetting);
 	test("Tree seed options", this::treeseedopts);
+	test("Tree farm logs setting", this::treelogs);
 	test("Clearing side and the sides tried", this::clearside);
 	test("Large areas in sections", this::sections);
 	test("Landscaping: ground to fill", this::lowground);
@@ -1065,6 +1066,18 @@ public class SelfTestBot extends Bot {
     }
 
     /* The worm count rides on the Compost role and survives other roles beside it. */
+    private String treelogs() {
+	Trees.Farm old = new Trees.Farm("plane", 1, 1, "e");
+	if(!old.logs.equals("room"))
+	    throw(new Fail("a farm with no logs setting reads as " + old.logs));
+	Trees.Farm d = new Trees.Farm("mulberry", 4, 1, "e", "drop");
+	if(!d.detail().equals("mulberry,4,1,e,drop"))
+	    throw(new Fail("a drop farm is saved as " + d.detail()));
+	if(!new Trees.Farm("plane", 1, 1, "e", "nonsense").logs.equals("room"))
+	    throw(new Fail("an unknown logs setting isn't read as the default"));
+	return("default " + old.logsname() + ", drop saved as " + d.detail());
+    }
+
     private String treeseedopts() {
 	Set<String> o = Trees.seedopts("gfx/terobjs/trees/planetree");
 	if(!o.contains("Pick seedpods"))

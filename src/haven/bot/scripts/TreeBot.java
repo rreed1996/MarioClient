@@ -87,7 +87,7 @@ public class TreeBot extends Bot {
 		continue;
 	    }
 	    int planted = 0, prepared = 0;
-	    int[] hv = new int[4];
+	    int[] hv = new int[5];
 	    List<String> notes = new ArrayList<>();
 	    if(what.equals("all") || what.equals("harvest"))
 		hv = harvest(ctx, z, notes);
@@ -111,13 +111,13 @@ public class TreeBot extends Bot {
 	    } else if(prepared > 0) {
 		followup(ctx, z, GameFacts.i("num.pot.sprout", 85), now, notes);
 	    }
-	    String s = String.format("Tree farm %s (%s): %d trees gathered from, %d felled, %d stumps removed, %d logs stacked, %d planted, %d pots prepared%s",
-				     z.name, Trees.farm(z).kind, hv[0], hv[1], hv[2], hv[3], planted, prepared,
+	    String s = String.format("Tree farm %s (%s): %d trees gathered from, %d felled, %d stumps removed, %d logs stacked%s, %d planted, %d pots prepared%s",
+				     z.name, Trees.farm(z).kind, hv[0], hv[1], hv[2], hv[3], (hv[4] > 0) ? (", " + hv[4] + " logs sawn up and dropped") : "", planted, prepared,
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", notes)));
 	    ctx.log("%s", s);
 	    List<String> post = new ArrayList<>();
 	    post.add("🌳 **" + z.name + " (" + Trees.farm(z).kind + ")**");
-	    String done = Notify.counts(hv[0], "gathered from", hv[1], "felled", hv[2], "stumps removed", hv[3], "logs stacked", planted, "planted", prepared, "pots prepared");
+	    String done = Notify.counts(hv[0], "gathered from", hv[1], "felled", hv[2], "stumps removed", hv[3], "logs stacked", hv[4], "logs sawn up and dropped", planted, "planted", prepared, "pots prepared");
 	    post.add(done.isEmpty() ? "Nothing to do" : done);
 	    post.addAll(notes);
 	    Notify.post("trees", post);
@@ -506,11 +506,13 @@ public class TreeBot extends Bot {
     /*
      * Gathers from every fully grown tree of the kind, fells the ones allowed (a seed taken from it,
      * seeds of the kind in storage, room for its logs), removes stumps, picks up blocks and stacks
-     * the logs. Returns {trees gathered from, felled, stumps removed, logs stacked}.
+     * the logs, or saws them up and drops the boards (the farm's Logs setting). Returns {trees gathered
+     * from, felled, stumps removed, logs stacked, logs sawn up}.
      */
     private int[] harvest(BotContext ctx, Areas.Area z, List<String> notes) throws Exception {
-	int[] ret = new int[4];
+	int[] ret = new int[5];
 	Trees.Farm f = Trees.farm(z);
+	boolean keepmode = f.logs.equals("keep"), dropmode = f.logs.equals("drop");
 	Set<String> plants = Trees.plants(f.kind);
 	boolean wint = winter(ctx);
 	Set<String> carriednames = new TreeSet<>();
@@ -615,21 +617,28 @@ public class TreeBot extends Bot {
 		    nofell.add("no seed of the kind in the Quality seeds storage");
 	    }
 	    String logres = GameFacts.s("dir.logs") + Trees.treeof(treeres) + GameFacts.s("item.logend");
-	    if(seedsstored && (logroom == null)) {
+	    if(seedsstored && !dropmode && (logroom == null)) {
+		String noroom = null;
 		double[] fp = Felling.footprint(ctx, logres);
 		if(fp == null) {
 		    logroom = 0;
-		    nofell.add(Inv.shortname(logres) + " has no measured footprint (map one with the footprint job)");
+		    noroom = Inv.shortname(logres) + " has no measured footprint (map one with the footprint job)";
 		} else if(logzs.isEmpty()) {
 		    logroom = 0;
-		    nofell.add("no Logs area takes " + f.kind + " logs");
+		    noroom = "no Logs area takes " + f.kind + " logs";
 		} else {
 		    logroom = Felling.room(ctx, logzs, fp, farmmid);
 		    if(logroom == 0)
-			nofell.add("the Logs areas are full");
+			noroom = "the Logs areas are full";
 		}
+		if((noroom != null) && keepmode)
+		    nofell.add(noroom);
+		else if(noroom != null)
+		    notes.add(noroom + ": the logs are sawn up and dropped");
 	    }
-	    if(!seedsstored || (logroom == null) || (logroom <= 0)) {
+	    /* No room for the logs: sawn up where they lie, unless the farm waits for room. */
+	    boolean saw = dropmode || (!keepmode && (logroom != null) && (logroom <= 0));
+	    if(!seedsstored || (!saw && ((logroom == null) || (logroom <= 0)))) {
 		TreeLog.put(rec);
 		continue;
 	    }
@@ -671,10 +680,15 @@ public class TreeBot extends Bot {
 		    ret[2]++;
 		break;
 	    }
-	    int stacked = stacklogs(ctx, z, f.kind, logzs, farmmid, notes);
-	    ret[3] += stacked;
-	    logroom -= stacked;
-	    blocks(ctx, z, f.kind, carriednames, plants, notes);
+	    if(saw) {
+		/* The blocks stay on the ground with the boards. */
+		ret[4] += sawlogs(ctx, z, f.kind, notes);
+	    } else {
+		int stacked = stacklogs(ctx, z, f.kind, logzs, farmmid, notes);
+		ret[3] += stacked;
+		logroom -= stacked;
+		blocks(ctx, z, f.kind, carriednames, plants, notes);
+	    }
 	}
 	if(noseeds > 0)
 	    notes.add(noseeds + " grown tree(s) with no seed to take yet: left alone");
@@ -683,8 +697,12 @@ public class TreeBot extends Bot {
 	if(!nofell.isEmpty())
 	    notes.add("not felling: " + String.join("; ", new LinkedHashSet<>(nofell)));
 	/* Blocks and logs left from earlier runs, and what is still carried. */
-	blocks(ctx, z, f.kind, carriednames, plants, notes);
-	ret[3] += stacklogs(ctx, z, f.kind, logzs, farmmid, notes);
+	if(dropmode || (!keepmode && (logroom != null) && (logroom <= 0))) {
+	    ret[4] += sawlogs(ctx, z, f.kind, notes);
+	} else {
+	    blocks(ctx, z, f.kind, carriednames, plants, notes);
+	    ret[3] += stacklogs(ctx, z, f.kind, logzs, farmmid, notes);
+	}
 	storecarried(ctx, carriednames, plants, notes);
 	return(ret);
     }
@@ -716,6 +734,42 @@ public class TreeBot extends Bot {
     }
 
     /* Stacks the logs of the kind lying in the farm and its Log recovery areas. Returns how many. */
+    /*
+     * Saws up the logs of kind lying in the farm, its Log recovery areas and where its trees fell,
+     * each where it lies, the boards dropped. Returns the logs sawn up.
+     */
+    private int sawlogs(BotContext ctx, Areas.Area z, String kind, List<String> notes) {
+	int n = 0;
+	Set<Long> failed = new HashSet<>();
+	Predicate<String> wanted = r -> Trees.islog(r) && Trees.iskind(r, kind);
+	List<Areas.Area> src = logsources(ctx, z, kind);
+	for(int i = 0; i <= src.size(); i++) {
+	    while(true) {
+		ctx.check();
+		Gob l;
+		if(i < src.size()) {
+		    haven.Area tiles = ctx.arrive(src.get(i));
+		    l = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(g -> wanted.test(BotContext.resname(g)) && !failed.contains(g.id) && !BotContext.carried(g))));
+		} else {
+		    l = TreeFall.nextlog(ctx, wanted, ctx.arrive(z), failed);
+		}
+		if(l == null)
+		    break;
+		long id = l.id;
+		ctx.note("Sawing up the %s at %s", Inv.shortname(BotContext.resname(l)), BotContext.tileof(l.rc));
+		if(Sawing.sawdrop(ctx, l) < 0) {
+		    notes.add("a log couldn't be sawn up (a saw on the belt?): logs left where they lie");
+		    return(n);
+		}
+		if(ctx.ui.sess.glob.oc.getgob(id) != null)
+		    failed.add(id);
+		else
+		    n++;
+	    }
+	}
+	return(n);
+    }
+
     private int stacklogs(BotContext ctx, Areas.Area z, String kind, List<Areas.Area> logzs, Coord2d from, List<String> notes) {
 	int n = 0;
 	if(logzs.isEmpty())

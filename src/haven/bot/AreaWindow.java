@@ -731,6 +731,7 @@ public class AreaWindow extends Window {
 	    TextEntry[] te = new TextEntry[3];
 	    String[] side = {f.from};
 	    String[] kind = {f.kind};
+	    String[] logs = {f.logs};
 	    Runnable save = () -> {
 		int ew = 1, ns = 1;
 		try {
@@ -741,7 +742,7 @@ public class AreaWindow extends Window {
 		    ns = Integer.parseInt(te[2].text().trim());
 		} catch(NumberFormatException e) {
 		}
-		Trees.Farm nf = new Trees.Farm(kind[0], ew, ns, side[0]);
+		Trees.Farm nf = new Trees.Farm(kind[0], ew, ns, side[0], logs[0]);
 		List<String> nsp = Trees.withdetail(a.specs, Trees.FARM, nf.detail());
 		a.specs.clear();
 		a.specs.addAll(nsp);
@@ -772,6 +773,15 @@ public class AreaWindow extends Window {
 		    save.run();
 		});
 	    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way. A side with a clear landing line is tried first, this one first; else this side over the farm's own trees");
+	    y += UI.scale(30);
+	    p.add(new Label("Logs:"), 0, y + UI.scale(3));
+	    Button lb = p.add(new Button(cw - LX, f.logsname(), (Runnable)null), LX, y - UI.scale(2));
+	    lb.action(() -> {
+		    logs[0] = Trees.LOGMODES.get((Trees.LOGMODES.indexOf(logs[0]) + 1) % Trees.LOGMODES.size());
+		    lb.change(Trees.LOGNAMES[Trees.LOGMODES.indexOf(logs[0])]);
+		    save.run();
+		});
+	    lb.settip("What happens to a felled tree's logs (click to change). Store, else drop: stacked in a Logs area while one has room, else sawn into boards and dropped. Store (wait for room): a tree is felled only when a Logs area has room. Drop: always sawn into boards and dropped where they lie, the blocks left on the ground");
 	    y += UI.scale(30);
 	    /* Where each planting spot's tree would lie once felled; gone when these settings close. */
 	    Button fb = p.add(new Button(cw - LX, FallPreview.shown(a) ? "Hide fallen logs" : "Show fallen logs", (Runnable)null), LX, y - UI.scale(2));
