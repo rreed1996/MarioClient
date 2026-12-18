@@ -15,7 +15,7 @@ import java.util.*;
  * Dig (recording 2026-12-18): the Dig action, a Shift-click on a tile; the game
  * digs that tile (2-3 clay) and goes on to the next ones near it by itself
  * while the Dig cursor is up. A tile dug once says "This spot has already been
- * dug out." Dug tiles are remembered (claydug.txt) and dug again only after
+ * dug out." Anything else that comes up is dropped. Dug tiles are remembered (claydug.txt) and dug again only after
  * num.clay.regrow hours.
  */
 public class ClayBot extends Bot {
@@ -137,6 +137,7 @@ public class ClayBot extends Bot {
 	    long start = System.currentTimeMillis();
 	    while(System.currentTimeMillis() - start < 15 * 60000L) {
 		ctx.check();
+		dropother(ctx, before);
 		int c = newclay(ctx, before);
 		if(c != n) {
 		    n = c;
@@ -159,6 +160,7 @@ public class ClayBot extends Bot {
 	    /* The last clay can show a moment after the hourglass goes. */
 	    final int seen = n;
 	    ctx.waitfor(() -> newclay(ctx, before) > seen, 1000);
+	    dropother(ctx, before);
 	    return(newclay(ctx, before));
 	}
     }
@@ -176,6 +178,19 @@ public class ClayBot extends Bot {
     static boolean dugout(BotContext ctx, long since) {
 	String m = ctx.gui.lastmsgtext;
 	return((ctx.gui.lastmsgat != since) && (m != null) && m.contains(GameFacts.s("msg.dugout")));
+    }
+
+    /* Drops everything that came while digging but isn't clay (owner: anything else dug up goes on the ground). */
+    static void dropother(BotContext ctx, Set<WItem> before) {
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(before.contains(w) || (nm == null) || isclay(nm))
+		continue;
+	    ctx.log("Clay: dropping %s that came up with the clay", Inv.shortname(nm));
+	    ctx.drop(w);
+	    before.add(w);
+	    ctx.waitfor(() -> w.parent != ctx.maininv(), 1000);
+	}
     }
 
     static Coord mytile(BotContext ctx) {
@@ -213,7 +228,7 @@ public class ClayBot extends Bot {
 	if(t == null)
 	    return(false);
 	for(String s : GameFacts.list("tile.ballclay"))
-	    if(t.equals(s)) return(true);
+	    if(t.equals(s) || t.startsWith(s + "-")) return(true);
 	return(false);
     }
 
