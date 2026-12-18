@@ -51,7 +51,8 @@ public class AreaWindow extends Window {
 	"Herbalist tables: where filled pots sprout, 4 pots to a table",
 	"Log recovery: ground where felled trees land outside the Tree farm; logs and blocks of its wood (or any) are collected here too",
 	"Clearing: an area the clearing job empties of boulders, bushes, trees, stumps and logs, without replanting; set the side trees are felled from. The job deletes the area once everything is cleared",
-	"", "",
+	"Thingwall: around a thingwall; trips by Charter Secret start here",
+	"Bed: beds the Go to bed job sleeps in. List the characters it is for in its settings; with none listed it is shared by any character",
 	"Landscaping: ground the landscaping job levels to the height of its Height reference (chosen in its settings), clearing it first",
 	"Height reference: flat ground whose height Landscaping areas are levelled to (a village centre, say)",
 	"Paving: ground the paving job lays stone paving over, with the stone chosen in its settings. Tiles already paved with that stone are left; other paving is replaced",
@@ -401,7 +402,7 @@ public class AreaWindow extends Window {
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
-	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG))
+	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -423,6 +424,10 @@ public class AreaWindow extends Window {
 	}
 	if(r.equals("dump") && Landscape.soildump(a))
 	    return("soil from landscaping");
+	if(r.equals(Bed.ROLE)) {
+	    List<String> cs = Bed.chars(a);
+	    return(cs.isEmpty() ? "shared" : String.join(", ", cs));
+	}
 	if(r.equals(Swill.ROLE)) {
 	    int c = Swill.cutoff(a);
 	    return((c > 0) ? ("Min q " + c) : null);
@@ -646,6 +651,19 @@ public class AreaWindow extends Window {
 			});
 		    p.add(sb, 0, y);
 		    sb.settip("The landscaping job drops the soil it has left over here, once no low ground is left to fill");
+		    y += UI.scale(30);
+		} else if(r.equals(Bed.ROLE)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Characters:"), 0, y + UI.scale(3));
+		    p.add(new TextEntry(cw - LX, String.join(", ", Bed.chars(a))) {
+			    protected void changed() {
+				super.changed();
+				List<String> nsp = Bed.withchars(a.specs, text());
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				touch();
+			    }
+			}, LX, y).settip("The characters whose bed this is, separated by commas, e.g. Mario, Luigi. They sleep here first. Empty: a shared bed, used by any character that has none of its own");
 		    y += UI.scale(30);
 		} else if(r.equals(Areas.QSEEDS)) {
 		    y = head(p, pretty(r), y);

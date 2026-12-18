@@ -48,12 +48,20 @@ public class BotParams {
 				"With Choose tools on: the kind used wherever the bot puts on a " + k + ". Empty: any " + k));
 		}
 	    }
+	    /* Every job can end in bed (owner, 2026-12-18); the bed job itself is the exception. */
+	    if(!id.equals("bed")) {
+		l.add(new P("bed", Kind.YESNO, "Go to bed when finished", BEDON.contains(id) ? "yes" : "no", false, null,
+			    "When the job ends (a failure too, not a stop by hand) the character walks to its bed and sleeps, which heals and clears Travel Weariness, and logs out. Away from home: it travels home first. Its own bed is a Bed area listing its name, else a shared one (Bed area with no names)"));
+	    }
 	    l.add(new P("net", Kind.TEXT, "Route network", "", false, null, "Keep to this network's routes and areas (Waypoints window). Empty: every network"));
 	    this.params = Collections.unmodifiableList(l);
 	}
     }
 
     private static final Map<String, Bot> bots = new LinkedHashMap<>();
+
+    /* Bots whose "Go to bed when finished" is on unless turned off: the forager (owner, 2026-12-18). */
+    static final Set<String> BEDON = new HashSet<>(Arrays.asList("forage"));
 
     /* The kinds of tool each bot puts on (EquipSets titles); herd picks its own per step. */
     public static final Map<String, String[]> TOOLKINDS = new HashMap<>();
@@ -248,6 +256,7 @@ public class BotParams {
 	    yesno("cycle", "Fill and empty to learn", "yes", "Use the Filling material and Stockpile calibration zone areas"));
 	bot("scenario", "Scenario", "Runs a saved scenario's steps in order.",
 	    new P("name", Kind.SCENARIO, "Scenario", "", true, null, "Which scenario"));
+	bot("bed", "Go to bed", "Walks to a bed in a Bed area and sleeps: heals, clears Travel Weariness and logs the character out, so it is always the last step. Its own bed first (a Bed area listing its name), else a shared one; away from home it travels home first. No free bed: #information says so and it logs out where it stands.");
 	if(!Unfinished.on())
 	    bots.keySet().removeAll(Unfinished.BOTS);
     }

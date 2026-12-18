@@ -264,8 +264,10 @@ public class Networks {
 		    need += Math.max(0, c);
 		}
 	    }
-	    if(used + need >= 100)
+	    if(used + need >= 100) {
+		ctx.mgr().weary = true;
 		throw(new IllegalStateException(String.format("Not enough Travel Weariness left for the way to %s: %.1f%% used, about %.1f%% needed", to, used, need)));
+	    }
 	    travel(ctx, to, chain);
 	} catch(BotContext.Stopped | Danger.Cancelled | Danger.Blocked e) {
 	    throw(e);

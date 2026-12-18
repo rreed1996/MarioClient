@@ -54,6 +54,11 @@ public class ScenarioBot extends Bot {
 		    if(sc.stoponfail)
 			throw(new IllegalStateException("stopped at step " + (i + 1) + " (" + line + ")"));
 		}
+		/* Went to bed: logged out, so the scenario ends here. */
+		if(mgr.gone) {
+		    ctx.log("Scenario \"%s\": went to bed at step %d", sc.name, i + 1);
+		    return;
+		}
 	    }
 	}
 	if(failed > 0)
