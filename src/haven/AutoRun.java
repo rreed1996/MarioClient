@@ -125,6 +125,17 @@ public class AutoRun {
 			if(!ingame && (min >= 5)) {
 			    finish(false, picked ? "the game didn't load after picking the character"
 				   : "couldn't log in or pick the character (token expired? character name right?)");
+			} else if(ingame && !asleep && sessionlost()) {
+			    /*
+			     * The game session ended under the run (the character was logged in by hand
+			     * elsewhere, or the connection dropped): end the run now instead of sitting
+			     * at the login screen until the time limit, where !stop can't reach it.
+			     */
+			    BotManager m = mgr;
+			    if(m != null)
+				m.stop();
+			    lost = true;
+			    finish(false, "the game session ended (the character was logged in elsewhere, or the connection dropped)");
 			} else if(min >= maxmin) {
 			    BotManager m = (gui == null) ? null : BotManager.get(gui);
 			    if(m != null)
@@ -515,13 +526,31 @@ public class AutoRun {
     /* A still with the time and activity (see bot.Stills for the full one). */
     public static java.awt.image.BufferedImage stamp(java.awt.image.BufferedImage src, long ms, String act) {return(Stills.make(src, ms, act, null, null));}
 
+    /* Set when the run ended because its game session was lost: there is no world left to log out of. */
+    private static volatile boolean lost = false;
+
+    /* Has the run's game session ended without the run ending it (not going to bed)? */
+    private static boolean sessionlost() {
+	GameUI g = gui;
+	if(g == null)
+	    return(false);
+	BotManager m = mgr;
+	if((m != null) && m.gone)
+	    return(true);
+	UI ui = g.ui;
+	if(ui == null)
+	    return(true);
+	Session s = ui.sess;
+	return((s != null) && s.isclosed());
+    }
+
     /* Writes the result, logs out and closes the client. */
     public static synchronized void finish(boolean ok, String why) {
 	if(done)
 	    return;
 	done = true;
 	/* The character as it ends the run (Characters tab, !char). */
-	if((gui != null) && !loginmode && !asleep) {
+	if((gui != null) && !loginmode && !asleep && !lost) {
 	    try {
 		synchronized(gui.ui) {
 		    Ledger.snapshot(BotManager.get(gui), true);
@@ -554,7 +583,7 @@ public class AutoRun {
 	}
 	new HackThread(() -> {
 		try {
-		    if((gui != null) && !asleep) {
+		    if((gui != null) && !asleep && !lost) {
 			synchronized(gui.ui) {gui.act("lo");}
 			Thread.sleep(4000);
 		    }

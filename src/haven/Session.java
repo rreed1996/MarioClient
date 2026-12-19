@@ -295,6 +295,13 @@ public class Session implements Resource.Resolver {
 	conn.close();
     }
 
+    /* The server has closed the connection (logged in elsewhere, kicked, connection lost). */
+    public boolean isclosed() {
+	synchronized(uimsgs) {
+	    return(closed);
+	}
+    }
+
     public void queuemsg(PMessage pmsg) {
 	conn.queuemsg(pmsg);
     }
