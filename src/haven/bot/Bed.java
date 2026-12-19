@@ -86,6 +86,7 @@ public class Bed {
      * where it stands); throws when it couldn't do either.
      */
     public static void sleep(BotContext ctx) {
+	emptyhand(ctx);
 	String who = ctx.gui.chrid;
 	List<Areas.Area> beds = areasfor(ctx.areas, who);
 	if(beds.isEmpty()) {
@@ -128,6 +129,27 @@ public class Bed {
 	nobed(ctx, who, String.join("; ", why));
     }
 
+    /*
+     * Nothing on the cursor: a held item (soil left from digging) turns the right-click on the bed
+     * into putting the item down, so no Sleep menu comes (owner, 2026-12-18). Back into the
+     * inventory, else dropped; a dig or area cursor is cancelled with a right-click at the feet.
+     */
+    static void emptyhand(BotContext ctx) {
+	if(ctx.holding()) {
+	    ctx.putback();
+	    if(!ctx.waitfor(() -> !ctx.holding(), 1500)) {
+		ctx.log("Bed: no room in the inventory for what is on the cursor; dropping it");
+		ctx.dropheld();
+		ctx.waitfor(() -> !ctx.holding(), 2000);
+	    }
+	}
+	if(ctx.areacursor() || ctx.cursoris(GameFacts.s("curs.dig"))) {
+	    Coord2d me = ctx.mypos();
+	    if(me != null)
+		ctx.rclickmap(me);
+	}
+    }
+
     static boolean innet(BotContext ctx, List<Areas.Area> beds, String net) {
 	if(net == null)
 	    return(false);
@@ -165,6 +187,7 @@ public class Bed {
 	String opt = GameFacts.s("menu.sleep");
 	ctx.approach(b, 1.5 * MCache.tilesz.x);
 	ctx.closemenu();
+	emptyhand(ctx);
 	ctx.rclick(b);
 	if(!ctx.waitfor(() -> {FlowerMenu m = ctx.flowermenu(); return((m != null) && (m.opts != null));}, 5000)) {
 	    ctx.note("Bed: no menu on %s", BotContext.resname(b));
