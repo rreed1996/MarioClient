@@ -219,8 +219,12 @@ public class ClearBot extends Bot {
     private boolean waitanswers(BotContext ctx) {
 	long end = System.currentTimeMillis() + 15 * 60000L;
 	answers();
+	if(!unanswered().isEmpty())
+	    ctx.log("Clearing done but for the questions in Discord: waiting up to 15 minutes for answers about %s", String.join(", ", unanswered()));
 	while(!unanswered().isEmpty() && (System.currentTimeMillis() < end)) {
 	    ctx.check();
+	    /* Waiting for an answer is the step's work: the stall check mustn't end the job. */
+	    ctx.touch();
 	    ctx.sleep(5000);
 	    answers();
 	}
