@@ -116,6 +116,8 @@ public class Pathfinder {
 		    continue;
 		Resource res = gobres(g);
 		String nm = (res == null) ? null : res.name;
+		if(grounditem(nm))
+		    continue;
 		double r = creature(nm) ? creaturer(nm) : 4.0;
 		ret.add(new Sweep(g.id, g.rc, p, r));
 	    }
@@ -254,9 +256,9 @@ public class Pathfinder {
 	return((nm != null) && nm.startsWith(GameFacts.s("dir.arch")) && nm.contains("gate"));
     }
 
-    /* An item lying on the ground (straw, seeds, fibres...): never an obstacle. */
+    /* An item lying on the ground (straw, seeds, fibres...), or a critter walked through (a worm): never an obstacle. */
     public static boolean grounditem(String nm) {
-	return((nm != null) && nm.startsWith(GameFacts.s("dir.grounditems")));
+	return((nm != null) && (nm.startsWith(GameFacts.s("dir.grounditems")) || GameFacts.list("walk.nohitbox").contains(nm)));
     }
 
     public static boolean opengate(Gob g, String nm) {

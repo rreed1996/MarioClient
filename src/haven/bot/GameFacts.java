@@ -137,6 +137,7 @@ public class GameFacts {
 	f("dir.grounditems", Kind.FOLDER, "gfx/terobjs/items/", "gfx/terobjs/items/tobacco-fresh", null, "Items lying on the ground (straw, fibres...)");
 	f("dir.arch", Kind.FOLDER, "gfx/terobjs/arch/", "gfx/terobjs/arch/stonemansion-door", null, "Buildings, walls, gates, doors (a house is KIND here; its door seen from inside is KIND and name.housedoor)");
 	f("dir.players", Kind.FOLDER, "gfx/borka/", null, null, "Players");
+	f("walk.nohitbox", Kind.OBJECT, "gfx/kritter/earthworm", null, null, "Critters with no hitbox, walked through (comma separated): a dropped earthworm crawls (owner)");
 	f("dir.animals", Kind.FOLDER, "gfx/kritter/", null, null, "Animals");
 	/* The dangerous animal list's defaults (Danger), until it is changed in its window. */
 	obj("danger.bat", "gfx/kritter/bat/bat", "A dangerous animal: bat");
