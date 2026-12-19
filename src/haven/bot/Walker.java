@@ -121,7 +121,8 @@ public class Walker {
 		    sidestep(at, goal, side);
 		break;
 	    case REPLAN:
-		ctx.note("Walking: something crossed the path; re-planning (%d)", replans + 1);
+		Pathfinder.Sweep lb = pf.lastblock;
+		ctx.note("Walking: something crossed the path (%s); re-planning (%d)", ((lb == null) || lb.nm.isEmpty()) ? "?" : lb.nm, replans + 1);
 		if(++replans % 4 == 0)
 		    ctx.sleep(1500); /* Something keeps crossing our path: let it pass. */
 		break;

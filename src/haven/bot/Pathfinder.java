@@ -41,6 +41,8 @@ public class Pathfinder {
 	public final long id;
 	public final Coord2d a, b;
 	public final double r;
+	/* Its resource name, for the log ("" when not known). */
+	public String nm = "";
 	Sweep(long id, Coord2d a, Coord2d b, double r) {this.id = id; this.a = a; this.b = b; this.r = r;}
     }
 
@@ -119,7 +121,9 @@ public class Pathfinder {
 		if(grounditem(nm))
 		    continue;
 		double r = creature(nm) ? creaturer(nm) : 4.0;
-		ret.add(new Sweep(g.id, g.rc, p, r));
+		Sweep sw = new Sweep(g.id, g.rc, p, r);
+		sw.nm = (nm == null) ? "" : nm;
+		ret.add(sw);
 	    }
 	}
 	return(ret);
@@ -258,7 +262,16 @@ public class Pathfinder {
 
     /* An item lying on the ground (straw, seeds, fibres...), or a critter walked through (a worm): never an obstacle. */
     public static boolean grounditem(String nm) {
-	return((nm != null) && (nm.startsWith(GameFacts.s("dir.grounditems")) || GameFacts.list("walk.nohitbox").contains(nm)));
+	if(nm == null)
+	    return(false);
+	if(nm.startsWith(GameFacts.s("dir.grounditems")))
+	    return(true);
+	/* By prefix: a critter's look can be a sub-resource ("gfx/kritter/earthworm/..."). */
+	for(String c : GameFacts.list("walk.nohitbox")) {
+	    if(!c.isEmpty() && nm.startsWith(c))
+		return(true);
+	}
+	return(false);
     }
 
     public static boolean opengate(Gob g, String nm) {
@@ -593,6 +606,9 @@ public class Pathfinder {
     }
 
     /* Whether any predicted sweep comes within clearance of the path segments. */
+    /* The last sweep pathblocked found in the way, for the log. */
+    public Sweep lastblock = null;
+
     public boolean pathblocked(Coord2d from, List<Coord2d> rest, List<Sweep> sweeps, Set<Long> ignore, double lookahead) {
 	Coord2d a = from;
 	double travelled = 0;
@@ -604,8 +620,10 @@ public class Pathfinder {
 		/* Segment-to-segment distance, sampled. */
 		for(int i = 0; i <= 8; i++) {
 		    Coord2d p = s.a.add(s.b.sub(s.a).mul(i / 8.0));
-		    if(segdist(p, a, b) < r)
+		    if(segdist(p, a, b) < r) {
+			lastblock = s;
 			return(true);
+		    }
 		}
 	    }
 	    travelled += a.dist(b);
