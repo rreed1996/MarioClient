@@ -102,7 +102,7 @@ public class ClearBot extends Bot {
 		if((progress() == before) && thisround.isEmpty())
 		    break;
 	    }
-	    /* Questions still open: up to 15 minutes for the answers, then the kinds answered yes are destroyed. */
+	    /* Questions still open: up to 5 minutes from each question for its answer, then the kinds answered yes are destroyed. */
 	    if(waitanswers(ctx)) {
 		for(haven.Area rel : secs) {
 		    sec = rel;
@@ -133,6 +133,9 @@ public class ClearBot extends Bot {
 
     /* Kinds asked about (resource name -> question number), and the answers come in. */
     private final Map<String, Integer> asked = new LinkedHashMap<>();
+    /* When each kind was asked: no answer in NOANSWER ms counts as no, and a later answer is ignored. */
+    private final Map<String, Long> askedat = new HashMap<>();
+    static final long NOANSWER = 5 * 60000L;
     private final Set<String> yes = new LinkedHashSet<>(), no = new LinkedHashSet<>();
     private int ndestroyed;
 
@@ -152,15 +155,22 @@ public class ClearBot extends Bot {
 	return(ret);
     }
 
-    private void answers() {
+    private void answers(BotContext ctx) {
 	for(Map.Entry<String, Integer> e : asked.entrySet()) {
 	    if(yes.contains(e.getKey()) || no.contains(e.getKey()))
 		continue;
 	    String a = Notify.answer(e.getValue());
-	    if("yes".equals(a))
+	    if("yes".equals(a)) {
 		yes.add(e.getKey());
-	    else if("no".equals(a))
+	    } else if("no".equals(a)) {
 		no.add(e.getKey());
+	    } else {
+		Long at = askedat.get(e.getKey());
+		if((at != null) && (System.currentTimeMillis() - at >= NOANSWER)) {
+		    no.add(e.getKey());
+		    ctx.log("Clearing: no answer about %s (#%d) in 5 minutes; counted as no", Inv.shortname(e.getKey()), e.getValue());
+		}
+	    }
 	}
     }
 
@@ -182,7 +192,7 @@ public class ClearBot extends Bot {
      * about yet gets its question with a picture, taken standing near one of them. The job goes on meanwhile.
      */
     private void unhandled(BotContext ctx) throws Exception {
-	answers();
+	answers(ctx);
 	haven.Area tiles = here(ctx);
 	Map<String, List<Gob>> kinds = new LinkedHashMap<>();
 	for(Gob g : ctx.gobs(BotContext.inarea(tiles).and(g -> other(ctx, g) && !skipped(g))))
@@ -209,24 +219,25 @@ public class ClearBot extends Bot {
 				   java.nio.file.Files.exists(png) ? png : null);
 		if(n > 0) {
 		    asked.put(k, n);
+		    askedat.put(k, System.currentTimeMillis());
 		    ctx.note("Asked in Discord (#%d) whether to destroy %s", n, name);
 		}
 	    }
 	}
     }
 
-    /* Up to 15 minutes for the questions still open. True when a kind was answered yes. */
+    /* Until every open question is answered or has passed its 5 minutes. True when a kind was answered yes. */
     private boolean waitanswers(BotContext ctx) {
-	long end = System.currentTimeMillis() + 15 * 60000L;
-	answers();
+	long end = System.currentTimeMillis() + NOANSWER + 60000L;
+	answers(ctx);
 	if(!unanswered().isEmpty())
-	    ctx.log("Clearing done but for the questions in Discord: waiting up to 15 minutes for answers about %s", String.join(", ", unanswered()));
+	    ctx.log("Clearing done but for the questions in Discord: waiting up to 5 minutes for answers about %s", String.join(", ", unanswered()));
 	while(!unanswered().isEmpty() && (System.currentTimeMillis() < end)) {
 	    ctx.check();
 	    /* Waiting for an answer is the step's work: the stall check mustn't end the job. */
 	    ctx.touch();
 	    ctx.sleep(5000);
-	    answers();
+	    answers(ctx);
 	}
 	return(!yes.isEmpty());
     }
