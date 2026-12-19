@@ -5,10 +5,11 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * landscape area=NAME clear=yes
+ * landscape area=NAME clear=yes, or landscape ref=NAME clear=yes
  * Levels a Landscaping area to the height of its Height reference area, piece by piece with the
  * game's land survey: clears it first, digs each piece, and carries the soil left over into surveys
- * over low ground, or to a Dumping zone for soil when nothing is low any more.
+ * over low ground, or to a Dumping zone for soil when nothing is low any more. With ref= every
+ * Landscaping area on that reference is one shape: all cleared first, then levelled in one snake.
  */
 public class LandscapeBot extends Bot {
     /* Surveys over the target height: more than this many tries without progress gives a piece up. */
@@ -19,52 +20,89 @@ public class LandscapeBot extends Bot {
     private float gran = Float.NaN;
     private int target;
     private double[] refz;
+    /* The area of the piece being worked. */
     private Areas.Area area;
+    /* The areas levelled as one, and each one's corner relative to the first one's. */
+    private final List<Areas.Area> group = new ArrayList<>();
+    private final List<Coord> offs = new ArrayList<>();
+
+    /* One survey piece: the area it lies in and its tiles relative to that area's corner. */
+    private static class Piece {
+	final int ai;
+	final haven.Area rel;
+	Piece(int ai, haven.Area rel) {this.ai = ai; this.rel = rel;}
+    }
 
     private enum Stop {IDLE, FULL, NOSOIL}
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
-	String an = rest(args, "area");
-	Areas.Area z = an.isEmpty() ? ctx.role(Landscape.ROLE, null) : ctx.areas.byname(an);
-	if((z == null) || !z.has(Landscape.ROLE, null))
-	    throw(new IllegalStateException("No Landscaping area named " + an));
-	area = z;
+	String an = rest(args, "area"), rn = rest(args, "ref");
+	Areas.Area ref;
+	if(!rn.isEmpty()) {
+	    ref = ctx.areas.byname(rn);
+	    if((ref == null) || !ref.has(Landscape.REF, null))
+		throw(new IllegalStateException("No Height reference area named " + rn));
+	    for(Areas.Area a : ctx.areas.all()) {
+		if(a.has(Landscape.ROLE, null) && (Landscape.ref(ctx.areas, a) == ref))
+		    group.add(a);
+	    }
+	    if(group.isEmpty())
+		throw(new IllegalStateException("No Landscaping area uses the Height reference " + ref.name));
+	    group.sort(Comparator.comparing(a -> a.name.toLowerCase()));
+	} else {
+	    Areas.Area z = an.isEmpty() ? ctx.role(Landscape.ROLE, null) : ctx.areas.byname(an);
+	    if((z == null) || !z.has(Landscape.ROLE, null))
+		throw(new IllegalStateException("No Landscaping area named " + an));
+	    ref = Landscape.ref(ctx.areas, z);
+	    if(ref == null)
+		throw(new IllegalStateException(z.name + " has no Height reference: choose one in its role settings (gear button in the Areas window)"));
+	    group.add(z);
+	}
+	String what = (group.size() == 1) ? group.get(0).name : (ref.name + " (" + group.size() + " areas)");
+	area = group.get(0);
 	/* What is carried now stays all run; anything else but soil that comes in is dropped. */
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if(nm != null)
 		keep.add(nm);
 	}
-	Areas.Area ref = Landscape.ref(ctx.areas, z);
-	if(ref == null)
-	    throw(new IllegalStateException(z.name + " has no Height reference: choose one in its role settings (gear button in the Areas window)"));
 	/* The reference's heights first: far off, its map isn't loaded. */
 	haven.Area rt = ctx.arrive(ref);
 	ctx.sleep(1000);
 	refz = Landscape.corners(ctx.ui.sess.glob.map, rt);
 	ctx.note("Height reference %s read (%d corners)", ref.name, refz.length);
-	if(arg(args, "clear", "yes").toLowerCase().startsWith("y"))
-	    clear(ctx, z, arg(args, "drop", "yes"));
+	boolean clear = arg(args, "clear", "yes").toLowerCase().startsWith("y");
+	/* Each area in turn: where it lies next to the others, then cleared. */
+	for(int i = 0; i < group.size(); i++) {
+	    ctx.check();
+	    Areas.Area z = group.get(i);
+	    haven.Area t = ctx.arrive(z);
+	    offs.add(offset(ctx, i, t));
+	    if(clear)
+		clear(ctx, z, arg(args, "drop", "yes"));
+	}
 	/* From here on soil or dug-up junk on the cursor is dropped when it won't fit (before a refill trip too). */
 	ctx.junk = nm -> issoil(nm) || !kept(nm);
-	haven.Area tiles = ctx.arrive(z);
-	List<haven.Area> secs = Sections.snake(haven.Area.sized(Coord.z, tiles.sz()), Sections.SIZE);
-	List<haven.Area> needsoil = new ArrayList<>();
+	List<Piece> pieces = pieces();
+	List<Piece> needsoil = new ArrayList<>();
 	int done = 0;
 	try {
-	    for(int i = 0; i < secs.size(); i++) {
+	    for(int i = 0; i < pieces.size(); i++) {
 		ctx.check();
-		haven.Area piece = abs(ctx, secs.get(i));
-		ctx.note("Landscaping %s: piece %d of %d", z.name, i + 1, secs.size());
+		Piece pc = pieces.get(i);
+		area = group.get(pc.ai);
+		haven.Area piece = abs(ctx, pc.rel);
+		ctx.note("Landscaping %s: piece %d of %d%s", what, i + 1, pieces.size(), (group.size() == 1) ? "" : (" (" + area.name + ")"));
 		int r = level(ctx, piece);
 		if(r == 0)
 		    done++;
 		else if(r == 1)
-		    needsoil.add(secs.get(i));
+		    needsoil.add(pc);
 	    }
 	    /* Pieces that were only low: filled with what other pieces dug, then with soil from storage. */
-	    for(haven.Area rel : needsoil) {
-		haven.Area piece = abs(ctx, rel);
+	    for(Piece pc : needsoil) {
+		area = group.get(pc.ai);
+		haven.Area piece = abs(ctx, pc.rel);
 		if(fillpiece(ctx, piece))
 		    done++;
 	    }
@@ -73,14 +111,50 @@ public class LandscapeBot extends Bot {
 	    Window w = Landscape.window(ctx);
 	    if(w != null)
 		Landscape.remove(ctx, w);
-	    String s = String.format("Landscaping %s: %d of %d pieces level, %d fill surveys, %d soil dumped%s", z.name, done, secs.size(), fills, dumped,
+	    String s = String.format("Landscaping %s: %d of %d pieces level, %d fill surveys, %d soil dumped%s", what, done, pieces.size(), fills, dumped,
 				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
 	    ctx.log("%s", s);
 	    Notify.info("%s", s);
 	}
     }
 
-    /* A section, kept relative to the area's corner, placed where the area lies now. */
+    /*
+     * Area i's corner relative to the first area's, from an area already placed that is loaded too
+     * (areas that border each other load together). t is area i's tiles now.
+     */
+    private Coord offset(BotContext ctx, int i, haven.Area t) {
+	if(i == 0)
+	    return(Coord.z);
+	for(int j = 0; j < i; j++) {
+	    haven.Area o = group.get(j).tiles(ctx.lc);
+	    if(o != null)
+		return(t.ul.sub(o.ul).add(offs.get(j)));
+	}
+	throw(new IllegalStateException(group.get(i).name + " is too far from the other areas on its Height reference to be levelled with them"));
+    }
+
+    /*
+     * The 31x31 pieces over the whole shape, in one snake from the first area's corner. A piece over
+     * a border is cut into one piece per area, so ground outside every area is left alone.
+     */
+    private List<Piece> pieces() {
+	haven.Area box = null;
+	for(int i = 0; i < group.size(); i++) {
+	    haven.Area r = haven.Area.sized(offs.get(i), group.get(i).sz);
+	    box = (box == null) ? r : box.include(r);
+	}
+	List<Piece> ret = new ArrayList<>();
+	for(haven.Area c : Sections.snake(box, Sections.SIZE)) {
+	    for(int i = 0; i < group.size(); i++) {
+		haven.Area in = c.overlap(haven.Area.sized(offs.get(i), group.get(i).sz));
+		if(in != null)
+		    ret.add(new Piece(i, in.xl(offs.get(i).inv())));
+	    }
+	}
+	return(ret);
+    }
+
+    /* A piece, kept relative to its area's corner, placed where the area lies now. */
     private haven.Area abs(BotContext ctx, haven.Area rel) {
 	haven.Area t = area.tiles(ctx.lc);
 	if(t == null)

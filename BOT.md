@@ -402,7 +402,7 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
   - Squirrel caches: everything in them is taken out and put away like the rest, then the empty cache is destroyed with the axe, which the bot puts on first.
   - Logs in the area, and the logs its trees dropped outside it (the bot remembers where they fell): carried to a Logs area for their wood. With no room, a log is sawn into boards where it lies, and those boards are dropped. An old Mirkwood trunk can't be sawn: it is chopped into blocks instead (with the axe), as is any log that gives no boards. Old stumps are removed with the shovel like any stump.
 - There is no one-seed rule: every tree is felled.
-- Anything else solid in the area that the job has no step for (an anthill, a fence, a chest...) is asked about in #scheduler-notifications, once per kind and run, with a picture: "should this object be destroyed?". Answer `!yes N` or `!no N` in #commands. Yes: every object of that kind in the area is destroyed for the rest of the run. No: that kind is left and named in the summary. The job goes on meanwhile; with questions still open at the end it waits up to 15 minutes for the answers.
+- Anything else solid in the area that the job has no step for (an anthill, a fence, a chest...) is asked about in #scheduler-notifications, once per kind and run, with a picture: "should this object be destroyed?". Answer `!yes N` or `!no N` in #commands. Yes: every object of that kind in the area is destroyed for the rest of the run. No: that kind is left and named in the summary. No answer within 5 minutes counts as No, and a later answer is ignored for that run. The job goes on meanwhile; with questions still open at the end it waits for them.
 - What it gathers is stored like `deposit` (seeds go to Quality seeds areas that list them). What nothing takes, Overflow included, is dropped where the character stands.
 - `drop=yes`: no gathering: trees and bushes are chopped straight away. Everything it gathers, chips or chops (branches, bark, boughs, seeds, stone, what came out of caches) is dropped where it comes in, never stored; what falls to the ground is left lying; every log is sawn into boards on the spot. Stone, boards and blocks are dropped one by one as they come in, without stopping the work.
 - Something it can't reach or remove is tried again next round. After 5 tries it is given up and named in the summary. Up to 12 rounds.
@@ -412,6 +412,8 @@ Empties a Clearing area (the nearest, or `area=`) of everything, without replant
 ### landscape
 
 Levels a Landscaping area (the nearest, or `area=`) to the height of a Height reference area, with land surveys.
+
+- `ref=NAME` ("Or every area on" in the run settings) levels every Landscaping area that uses Height reference NAME as one shape: each area is cleared in turn (in name order), then the whole is levelled in one snake. The areas should border each other. A piece that crosses a border is split at it, so ground outside the areas is never touched.
 
 - Give the ground to level the Landscaping role, and a flat patch (a village centre, say) the Height reference role. With several Height reference areas, choose one in the Landscaping area's role settings (gear button). The reference must be flat: if its corners are not all at one height, the job stops and says so.
 - Tick "For soil from landscaping" on a Dumping zone: soil nothing low is left to take goes there.
