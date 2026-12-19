@@ -214,15 +214,57 @@ public class Notify {
 
     private static final Map<String, Long> lastalert = new HashMap<>();
 
-    /* Alert for the notifications channel. The same key at most once per 30 minutes. */
-    public static void alert(String key, String fmt, Object... args) {
+    /* True if an alert with this key may go now (at most once per 30 minutes), and notes it. */
+    private static boolean claim(String key) {
 	synchronized(lastalert) {
 	    Long l = lastalert.get(key);
 	    if((l != null) && (System.currentTimeMillis() - l < 30 * 60 * 1000))
-		return;
+		return(false);
 	    lastalert.put(key, System.currentTimeMillis());
+	    return(true);
 	}
+    }
+
+    /* Alert for the notifications channel. The same key at most once per 30 minutes. */
+    public static void alert(String key, String fmt, Object... args) {
+	if(!claim(key))
+	    return;
 	append(ALERTS, (args.length == 0) ? fmt : String.format(fmt, args));
+    }
+
+    /*
+     * Pictures sent with alerts: alertpics/a-TIME.png, named at the end of
+     * the alerts.txt line after PIC; the Scheduler posts the line with the
+     * picture and deletes it.
+     */
+    public static final String PICS = "alertpics", PIC = " @pic:";
+
+    /*
+     * An alert with a picture of the game as it is now (a bot that gave up
+     * or seems stuck), named for the character. The same key at most once
+     * per 30 minutes. The picture is taken in the background.
+     */
+    public static void alertpic(String key, UI ui, String fmt, Object... args) {
+	if(!claim(key))
+	    return;
+	String who = BotManager.logwho();
+	String text = ((who != null) ? (who + ": ") : "") + ((args.length == 0) ? fmt : String.format(fmt, args));
+	new HackThread(() -> {
+		String name = null;
+		try {
+		    Path d = Store.dir().resolve(PICS);
+		    Files.createDirectories(d);
+		    String n = "a-" + System.currentTimeMillis();
+		    Path tmp = d.resolve(n + ".tmp"), png = d.resolve(n + ".png");
+		    AutoRun.grab(ui, tmp);
+		    if(Files.exists(tmp)) {
+			Files.move(tmp, png, StandardCopyOption.REPLACE_EXISTING);
+			name = png.getFileName().toString();
+		    }
+		} catch(Exception e) {
+		}
+		append(ALERTS, text + ((name != null) ? (PIC + name) : ""));
+	    }, "Alert picture").start();
     }
 
     private static double t = 0, at = 0;
@@ -292,7 +334,7 @@ public class Notify {
 	    if(stuckfor != since) {
 		stuckfor = since;
 		String a = m.activity();
-		alert("stuck" + since, "A bot may be stuck: no progress for %d minutes (%s)", STUCKMS / 60000, (a == null) ? "?" : a);
+		alertpic("stuck" + since, m.gui.ui, "A bot may be stuck: no progress for %d minutes (%s)", STUCKMS / 60000, (a == null) ? "?" : a);
 	    }
 	}
     }

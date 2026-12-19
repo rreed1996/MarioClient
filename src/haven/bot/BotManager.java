@@ -165,6 +165,9 @@ public class BotManager {
      */
     private static volatile String logwho = null;
 
+    /* The character this client plays, or null before the first login. */
+    public static String logwho() {return(logwho);}
+
     private static void tofile(String line) {
 	String who = logwho;
 	if(who != null) {

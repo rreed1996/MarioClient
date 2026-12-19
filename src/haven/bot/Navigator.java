@@ -64,7 +64,10 @@ public class Navigator {
 	    if(w != null)
 		w.travel++;
     	    try {
-    		return(go0(target, tol));
+    		boolean ok = go0(target, tol);
+		if(!ok)
+		    gaveup();
+		return(ok);
     	    } finally {
 		if(w != null)
 		    w.travel--;
@@ -154,6 +157,21 @@ public class Navigator {
 
     /* Set by plan: waypoints were near, but none could be walked to. */
     private boolean walledin = false;
+
+    /*
+     * Gave up getting somewhere: a picture of the game to Discord, so what
+     * blocked it can be seen (owner, 2026-12-18). At most once per 30 minutes.
+     */
+    private void gaveup() {
+	try {
+	    BotManager m = ctx.mgr();
+	    String job = (m == null) ? null : m.currentjob();
+	    String ln = (m == null) ? null : m.lastline();
+	    Notify.alertpic("gaveup-route", ctx.gui.ui, "A bot gave up getting somewhere%s. Last log line: %s",
+			    (job == null) ? "" : (" (job: " + job + ")"), (ln == null) ? "?" : ln);
+	} catch(RuntimeException e) {
+	}
+    }
 
     private boolean go0(Loc target, double tol) {
 	ctx.note("Travelling to %s over the route graph", target);

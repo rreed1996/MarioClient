@@ -907,7 +907,7 @@ public class DiscordHub {
 		    hello = null;
 		}
 		for(String l : newlines(Notify.ALERTS))
-		    post("notify", "⚠ " + l);
+		    alert(l);
 		questions();
 		for(String l : newlines(Notify.INFO)) {
 		    if(l.startsWith(Notify.CHARTS)) {
@@ -935,6 +935,26 @@ public class DiscordHub {
 	    } catch(RuntimeException e) {
 		e.printStackTrace();
 	    }
+	}
+    }
+
+    /* An alerts.txt line to #scheduler-notifications, with its picture when it names one (then deleted). */
+    private void alert(String l) {
+	int p = l.indexOf(Notify.PIC);
+	if(p < 0) {
+	    post("notify", "⚠ " + l);
+	    return;
+	}
+	String text = "⚠ " + l.substring(0, p);
+	Path png = Store.dir().resolve(Notify.PICS).resolve(l.substring(p + Notify.PIC.length()).trim()).normalize();
+	if(png.startsWith(Store.dir().resolve(Notify.PICS)) && Files.exists(png)) {
+	    postfile("notify", text, png);
+	    try {
+		Files.deleteIfExists(png);
+	    } catch(Exception e) {
+	    }
+	} else {
+	    post("notify", text);
 	}
     }
 
