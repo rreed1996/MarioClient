@@ -174,15 +174,28 @@ public class Travel {
 	}
     }
 
-    /* The trip home to the hearth fire. */
+    /*
+     * The trip home to the hearth fire. The cast only starts once the character stands still with no
+     * hourglass (a click that just stopped digging or walking cuts a cast short, seen 2026-12-19), and
+     * a cast that doesn't move the character is tried once more before giving up.
+     */
     public static boolean home(BotContext ctx) {
 	try(Timing.Span t = Timing.begin("fast travel")) {
-	    Coord2d before = ctx.mypos();
 	    String[] a = GameFacts.s("act.home").split(",");
-	    ctx.act(a);
-	    boolean moved = ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && (before != null) && (now.dist(before) > Recorder.JUMP));}, 30000);
-	    ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now));}, 15000);
-	    return(moved);
+	    for(int i = 0; i < 2; i++) {
+		if(!ctx.waitstopped(15000))
+		    ctx.log("Trip home: the character is still busy after 15 s; casting anyway");
+		Coord2d before = ctx.mypos();
+		ctx.act(a);
+		boolean moved = ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && (before != null) && (now.dist(before) > Recorder.JUMP));}, 30000);
+		if(moved) {
+		    ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now));}, 15000);
+		    return(true);
+		}
+		if(i == 0)
+		    ctx.log("Trip home: the cast didn't move the character; trying once more");
+	    }
+	    return(false);
 	}
     }
 }
