@@ -29,6 +29,12 @@ public class LandscapeBot extends Bot {
 	if((z == null) || !z.has(Landscape.ROLE, null))
 	    throw(new IllegalStateException("No Landscaping area named " + an));
 	area = z;
+	/* What is carried now stays all run; anything else but soil that comes in is dropped. */
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(nm != null)
+		keep.add(nm);
+	}
 	Areas.Area ref = Landscape.ref(ctx.areas, z);
 	if(ref == null)
 	    throw(new IllegalStateException(z.name + " has no Height reference: choose one in its role settings (gear button in the Areas window)"));
@@ -255,12 +261,10 @@ public class LandscapeBot extends Bot {
 	int free = (int)GameFacts.i("num.land.free");
 	String need = GameFacts.s("msg.needsoil");
 	/* Drinking doesn't stop the survey's digging: no step aside. */
-	Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
-	before.addAll(ctx.items(ctx.maininv()));
 	/* While a drink goes on the room is still watched: the dig is stopped there, which ends the drink too. */
 	boolean[] full = {false};
 	Runnable during = () -> {
-	    dropextras(ctx, before);
+	    dropextras(ctx);
 	    if(!full[0] && (ctx.freeslots(ctx.maininv()) <= free)) {
 		full[0] = true;
 		ctx.stopaction();
@@ -269,7 +273,7 @@ public class LandscapeBot extends Bot {
 	try(Needs.Held h = Needs.inplace(during)) {
 	    while(true) {
 		ctx.check();
-		dropextras(ctx, before);
+		dropextras(ctx);
 		if(full[0] || (ctx.freeslots(ctx.maininv()) <= free)) {
 		    ctx.stopaction();
 		    ctx.waitstopped(600);
@@ -294,16 +298,28 @@ public class LandscapeBot extends Bot {
 	return((res != null) && res.equals(GameFacts.s("item.soil")));
     }
 
-    /* Everything dug up that isn't soil is dropped where the character stands; what was carried before stays. */
-    private static void dropextras(BotContext ctx, Set<WItem> before) {
+    /* Item names carried when the run started: never dropped. */
+    private final Set<String> keep = new HashSet<>();
+
+    /*
+     * Everything but soil that wasn't carried when the run started (worms, roots, blocks the clearing
+     * left) is dropped where the character stands, one at a time from a stack until none is left.
+     */
+    private boolean kept(String nm) {
+	/* Tools the clearing may have put in the inventory are never dug-up junk. */
+	return(issoil(nm) || keep.contains(nm) || Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
+    }
+
+    private void dropextras(BotContext ctx) {
 	if(ctx.holding()) {
 	    WItem v = ctx.gui.vhand;
-	    if((v == null) || !issoil(BotContext.itemname(v)))
+	    String nm = (v == null) ? null : BotContext.itemname(v);
+	    if((nm == null) || !kept(nm))
 		ctx.dropheld();
 	}
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm != null) && !before.contains(w) && !issoil(nm) && before.add(w))
+	    if((nm != null) && !kept(nm))
 		ctx.drop(w);
 	}
     }
