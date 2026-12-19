@@ -623,6 +623,7 @@ public class BotContext {
     }
 
     public void sleep(long ms) {
+	Needs.tick();
 	try {
 	    Thread.sleep(ms);
 	} catch(InterruptedException e) {

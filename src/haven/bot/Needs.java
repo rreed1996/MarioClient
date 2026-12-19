@@ -51,6 +51,22 @@ public class Needs {
     /* Run while a drink goes on in place, for work that must keep watching (the room left while a survey digs). */
     private static final ThreadLocal<Runnable> during = new ThreadLocal<>();
 
+    private static final ThreadLocal<boolean[]> induring = ThreadLocal.withInitial(() -> new boolean[1]);
+
+    /* Runs the watch, if one is set, from every wait of the job's thread (menus, the drink, its end). */
+    static void tick() {
+	Runnable w = during.get();
+	boolean[] in = induring.get();
+	if((w == null) || in[0])
+	    return;
+	in[0] = true;
+	try {
+	    w.run();
+	} finally {
+	    in[0] = false;
+	}
+    }
+
     public static Held inplace(Runnable watch) {
 	Runnable was = during.get();
 	during.set(watch);
