@@ -1148,7 +1148,7 @@ public class DiscordHub {
 	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), compare (how fast quality rises on the bulk field and the quality field of a crop, as the change since each one's first run), swill (cisterns and swill used), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report compare grapes 60`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
-	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need. `!report milk` charts it."},
+	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need; then each kind of milk stored outside the hubs (Milk source cisterns, as last read by milking or hub top-ups). `!report milk` charts it."},
 	{"market", "!market ITEM", "Offers at the markets read by the market bot for items whose name holds ITEM, in stock first, cheapest first. `!market unreachable` lists the stands it couldn't get to."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
@@ -1215,7 +1215,8 @@ public class DiscordHub {
 				 Double.isNaN(l) ? "?" : String.format("%.0f", l), low ? (" ⚠️ under the " + min + " l orders need") : "",
 				 (r.length > 4) && !r[4].isEmpty() ? r[4] : "no barrels or cisterns of milk",
 				 new SimpleDateFormat("EEE d MMM HH:mm").format(new Date(t)),
-				 min.equals("0") ? "" : (". Orders need " + min + " l (Scheduler, Orders tab)")));
+				 min.equals("0") ? "" : (". Orders need " + min + " l (Scheduler, Orders tab)"))
+		   + "\n" + String.join("\n", Milk.storelines(null)));
 	}
 	case "market":
 	    return(marketlist(rest.trim()));

@@ -162,8 +162,111 @@ public class Milk {
 	return(ret);
     }
 
+    /*
+     * Milk kept outside the Drinking hubs: the last reading of each Milk source cistern, in
+     * milk-stores.txt (area, cistern id, kind, litres, time, "~" when estimated). Written whenever
+     * a bot reads those cisterns (milking, hub top-ups); the refill post and !milk show it.
+     */
+    public static final String STORES = "milk-stores.txt";
+
+    private static synchronized void storeput(String area, boolean whole, List<String[]> recs) {
+	try {
+	    List<String> out = new ArrayList<>();
+	    Set<String> ids = new HashSet<>();
+	    for(String[] r : recs)
+		ids.add(r[0]);
+	    for(String ln : Store.read(STORES)) {
+		String[] p = ln.split("\t", -1);
+		if((p.length >= 6) && p[0].equals(area) && (whole || ids.contains(p[1])))
+		    continue;
+		out.add(ln);
+	    }
+	    String now = Long.toString(System.currentTimeMillis());
+	    for(String[] r : recs)
+		out.add(String.join("\t", area.replace('\t', ' '), r[0], r[1], r[2], now, r[3]));
+	    Store.write(STORES, out);
+	} catch(RuntimeException e) {
+	    /* A missing reading is better than a bot failing over it. */
+	}
+    }
+
+    /* Every cistern of a Milk source area just read: {id, kind, litres} each; the area's old records go. */
+    public static void storedarea(String area, List<Object[]> cisterns) {
+	List<String[]> recs = new ArrayList<>();
+	for(Object[] c : cisterns)
+	    recs.add(new String[] {c[0].toString(), (String)c[1], History.num((Double)c[2]), ""});
+	storeput(area, true, recs);
+    }
+
+    /* One Milk source cistern read again (est: worked out, not read from its window). Kind "" keeps the old one. */
+    public static void stored(String area, long id, String kind, double l, boolean est) {
+	if(kind.isEmpty()) {
+	    for(String[] r : stores()) {
+		if(r[0].equals(area) && r[1].equals(Long.toString(id)))
+		    kind = r[2];
+	    }
+	}
+	List<String[]> recs = new ArrayList<>();
+	recs.add(new String[] {Long.toString(id), kind, History.num(Math.max(0, l)), est ? "~" : ""});
+	storeput(area, false, recs);
+    }
+
+    /* The records: {area, id, kind, litres, time, est}. */
+    public static List<String[]> stores() {
+	List<String[]> ret = new ArrayList<>();
+	for(String ln : Store.read(STORES)) {
+	    String[] p = ln.split("\t", -1);
+	    if(p.length >= 6)
+		ret.add(p);
+	}
+	return(ret);
+    }
+
+    /*
+     * Lines for the milk stored outside the hubs, one per kind: litres, cisterns, and when read
+     * (the oldest reading counted). areas: the Milk source areas to count, null for every one recorded.
+     */
+    public static List<String> storelines(Collection<String> areas) {
+	Map<String, double[]> per = new TreeMap<>();
+	Map<String, Long> oldest = new HashMap<>();
+	Map<String, Boolean> est = new HashMap<>();
+	for(String[] r : stores()) {
+	    if((areas != null) && !areas.contains(r[0]))
+		continue;
+	    double l;
+	    try {
+		l = Double.parseDouble(r[3]);
+	    } catch(NumberFormatException e) {
+		continue;
+	    }
+	    if(l < 0.5)
+		continue;
+	    String k = r[2].isEmpty() ? "Milk (kind not shown)" : r[2];
+	    double[] v = per.computeIfAbsent(k, x -> new double[2]);
+	    v[0] += l;
+	    v[1]++;
+	    long t = History.parselong(r[4]);
+	    oldest.merge(k, t, Math::min);
+	    if(r[5].equals("~"))
+		est.put(k, true);
+	}
+	List<String> ret = new ArrayList<>();
+	if(per.isEmpty()) {
+	    ret.add("Stored outside the hubs: no milk recorded in the Milk source cisterns");
+	    return(ret);
+	}
+	ret.add("Stored outside the hubs:");
+	java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("EEE HH:mm", Locale.ENGLISH);
+	for(Map.Entry<String, double[]> e : per.entrySet()) {
+	    double[] v = e.getValue();
+	    ret.add(String.format(Locale.ROOT, "• %s: %s%.0f l in %d cistern%s (read %s)", e.getKey(), est.containsKey(e.getKey()) ? "about " : "",
+				  v[0], (int)v[1], (v[1] == 1) ? "" : "s", f.format(new Date(oldest.get(e.getKey())))));
+	}
+	return(ret);
+    }
+
     /* The kind of milk a window names ("300 l of Cowsmilk" -> Cowsmilk), "" if none. */
-    static String kind(List<String> tx) {
+    public static String kind(List<String> tx) {
 	for(String t : tx) {
 	    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\bof\\s+(\\S*milk\\S*)", java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
 	    if(m.find())

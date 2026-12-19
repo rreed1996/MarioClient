@@ -98,23 +98,39 @@ public class HubFill {
 	    if(!a.has(Areas.MILK, null))
 		continue;
 	    Area tiles = ctx.arrive(a);
+	    List<Object[]> seen = new ArrayList<>();
+	    boolean all = true;
 	    for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Swill.CISTERN)))) {
 		ctx.check();
-		double l = readmilk(ctx, c);
+		String[] kind = {""};
+		double l = readmilk(ctx, c, kind);
 		if(l < 0) {
 		    ctx.log("HubFill: the cistern at %s in %s didn't open; passed over", c.rc, a.name);
+		    all = false;
 		    continue;
 		}
 		ctx.log("HubFill: Milk source cistern at %s in %s: %.0f l", c.rc, a.name, l);
+		seen.add(new Object[] {c.id, kind[0], l});
 		if(l > 0.5)
 		    ret.add(new Src(a, c, l));
 	    }
+	    /* For the milk stored outside the hubs (refill posts, !milk). */
+	    if(all)
+		haven.bot.Milk.storedarea(a.name, seen);
+	    else
+		for(Object[] o : seen)
+		    haven.bot.Milk.stored(a.name, (Long)o[0], (String)o[1], (Double)o[2], false);
 	}
 	return(ret);
     }
 
     /* Litres of milk in cistern c from its window: 0 if it holds something else, -1 if it won't open. */
     static double readmilk(BotContext ctx, Gob c) {
+	return(readmilk(ctx, c, new String[1]));
+    }
+
+    /* As above; kind[0] gets the kind of milk the window names ("" if none). */
+    static double readmilk(BotContext ctx, Gob c, String[] kind) {
 	Window w = Swill.openwnd(ctx, c, Swill.CISTERNWND);
 	if(w == null)
 	    return(-1);
@@ -122,6 +138,7 @@ public class HubFill {
 	boolean milk = false;
 	for(String s : tx)
 	    milk |= Needs.ismilk(s);
+	kind[0] = milk ? haven.bot.Milk.kind(tx) : "";
 	double l = Swill.readcistern(tx)[0];
 	ctx.closewait(w);
 	return(milk ? l : 0);
@@ -190,6 +207,7 @@ public class HubFill {
 		    /* A cistern window can't be opened while carrying: a barrel takes up to 100 l. */
 		    from.l = Math.max(0, from.l - BARREL_L);
 		    ctx.log("HubFill: filled; the cistern at %s holds about %.0f l now", from.rc, from.l);
+		    haven.bot.Milk.stored(from.area.name, from.id, "", from.l, true);
 		    break;
 		}
 		ctx.log("HubFill: the cistern at %s gave nothing; trying the next", from.rc);

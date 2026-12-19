@@ -557,6 +557,14 @@ public class Needs {
 	else
 	    lines.add(String.format("No milk in the Drinking hubs: filled %d container(s) with water", wat));
 	lines.addAll(Milk.left(hubs, readhubs.get()));
+	/* Robert, 2026-12-19: also each kind of milk stored outside the hubs (Milk source cisterns, last reading). */
+	List<String> srcs = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(Areas.MILK, null))
+		srcs.add(a.name);
+	}
+	if(!srcs.isEmpty())
+	    lines.addAll(Milk.storelines(srcs));
 	ctx.log("Refill post: %s", String.join(" / ", lines.subList(1, lines.size())));
 	Notify.post("milk", lines);
     }

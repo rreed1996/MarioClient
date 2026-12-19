@@ -801,6 +801,8 @@ public class Animals {
 	final Areas.Area area;
 	final long id;
 	boolean full;
+	/* Milk went in this run: read again once milking ends. */
+	boolean poured;
 	Cis(Areas.Area area, long id, boolean full) {this.area = area; this.id = id; this.full = full;}
     }
 
@@ -821,16 +823,20 @@ public class Animals {
 	for(List<Areas.Area> l : Arrays.asList(mine, any)) {
 	    for(Areas.Area a : l) {
 		Area tiles = ctx.arrive(a);
+		List<Object[]> seen = new ArrayList<>();
+		boolean all = true;
 		for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Swill.CISTERN)))) {
 		    ctx.check();
 		    Window w = Swill.openwnd(ctx, c, Swill.CISTERNWND);
 		    if(w == null) {
 			ctx.log("Milk: the cistern at %s in %s didn't open; passed over", c.rc, a.name);
+			all = false;
 			continue;
 		    }
 		    List<String> tx = ctx.texts(w);
 		    double lt = Swill.readcistern(tx)[0];
 		    ctx.closewait(w);
+		    seen.add(new Object[] {c.id, haven.bot.Milk.kind(tx), lt});
 		    boolean other = false;
 		    for(String k : GameFacts.list("milk.kinds")) {
 			for(String s : tx) {
@@ -846,6 +852,12 @@ public class Animals {
 		    ctx.note("Milk cistern at %s in %s: %.0f l%s", c.rc, a.name, lt, full ? " (full)" : "");
 		    ret.add(new Cis(a, c.id, full));
 		}
+		/* For the milk stored outside the hubs (refill posts, !milk). */
+		if(all)
+		    haven.bot.Milk.storedarea(a.name, seen);
+		else
+		    for(Object[] o : seen)
+			haven.bot.Milk.stored(a.name, (Long)o[0], (String)o[1], (Double)o[2], false);
 	    }
 	}
 	return(ret);
@@ -897,6 +909,7 @@ public class Animals {
 		long t = System.currentTimeMillis();
 		ctx.rclick(cg);
 		if(began(ctx, () -> !Barrels.filled(barrel) || Sounds.heard(t, sound), 8000)) {
+		    c.poured = true;
 		    if(ctx.waitfor(() -> !Barrels.filled(barrel), 8000))
 			return(true);
 		}
@@ -1047,6 +1060,34 @@ public class Animals {
 	    if((b2 != null) && !BotContext.carried(b2) && Barrels.filled(b2)) {
 		ctx.log("Milk: emptying what is left in the Milking barrel");
 		Swill.emptywindow(ctx, b2, bwnd);
+	    }
+	}
+	reread(ctx, cs);
+    }
+
+    /* The cisterns milk was poured into, read again for the milk stored outside the hubs (refill posts, !milk). */
+    static void reread(BotContext ctx, List<Cis> cs) {
+	for(Cis c : cs) {
+	    if(!c.poured)
+		continue;
+	    ctx.check();
+	    try {
+		ctx.arrive(c.area);
+		Gob cg = byid(ctx, c.id);
+		if(cg == null)
+		    continue;
+		Window w = Swill.openwnd(ctx, cg, Swill.CISTERNWND);
+		if(w == null)
+		    continue;
+		List<String> tx = ctx.texts(w);
+		double lt = Swill.readcistern(tx)[0];
+		ctx.closewait(w);
+		ctx.note("Milk cistern at %s in %s after milking: %.0f l", cg.rc, c.area.name, lt);
+		haven.bot.Milk.stored(c.area.name, c.id, haven.bot.Milk.kind(tx), lt, false);
+	    } catch(RuntimeException e) {
+		if(e instanceof BotContext.Stopped)
+		    throw(e);
+		ctx.log("Milk: couldn't read the cistern in %s again after milking: %s", c.area.name, e.getMessage());
 	    }
 	}
     }
