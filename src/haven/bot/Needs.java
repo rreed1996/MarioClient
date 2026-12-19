@@ -490,6 +490,7 @@ public class Needs {
 	}
 	int milk = 0, wat = 0;
 	unreached.set(false);
+	readhubs.get().clear();
 	List<GItem> todo = vessels(ctx, true);
 	for(Areas.Area hub : hubs) {
 	    if(todo.isEmpty())
@@ -526,6 +527,8 @@ public class Needs {
 	    ctx.log("No milk%s in the Drinking hubs", water ? " or water" : "");
 	if((milk == 0) && (wat == 0))
 	    Notify.alert("drinkhub", "The Drinking hubs have no milk%s left to refill with", water ? " or water" : "");
+	else
+	    refillpost(ctx, hubs, milk, wat);
 	if(back != null) {
 	    ctx.note("Going back to where the bot was");
 	    ctx.nav.go(back, 2 * MCache.tilesz.x, null, arr);
@@ -537,6 +540,30 @@ public class Needs {
      * Fills the vessels in todo at hub: milk from its barrels and cisterns
      * (read first), or water from its water barrels. Returns those not filled.
      */
+    /*
+     * Robert, 2026-12-19: every refill by a bot or script posts the milk left in the Drinking hubs
+     * (#information, kind "milk", !mute milk turns it off).
+     */
+    private static void refillpost(BotContext ctx, List<Areas.Area> hubs, int milk, int wat) {
+	String job = null;
+	try {
+	    job = ctx.mgr().currentjob();
+	} catch(RuntimeException e) {
+	}
+	List<String> lines = new ArrayList<>();
+	lines.add("🥛 **Milk refill" + ((job == null) ? "" : (": " + job)) + "**");
+	if(milk > 0)
+	    lines.add(String.format("Filled %d container(s) with milk", milk));
+	else
+	    lines.add(String.format("No milk in the Drinking hubs: filled %d container(s) with water", wat));
+	lines.addAll(Milk.left(hubs, readhubs.get()));
+	ctx.log("Refill post: %s", String.join(" / ", lines.subList(1, lines.size())));
+	Notify.post("milk", lines);
+    }
+
+    /* The hubs read during the refill going on. */
+    private static final ThreadLocal<Set<String>> readhubs = ThreadLocal.withInitial(HashSet::new);
+
     /* Set when a hub couldn't be reached during the refill going on. */
     private static final ThreadLocal<Boolean> unreached = ThreadLocal.withInitial(() -> false);
 
@@ -548,6 +575,7 @@ public class Needs {
 	    if(milk) {
 		/* Every barrel and cistern of milk there, read (also recorded for !milk and the setpoint). */
 		List<Milk.Src> srcs = Milk.read(ctx, hub);
+		readhubs.get().add(hub.name);
 		List<String> seen = new ArrayList<>();
 		for(Milk.Src s : srcs)
 		    seen.add(String.format(java.util.Locale.ROOT, "%s %.0f l%s", s.cistern ? "cistern" : "barrel", s.l, s.kind.isEmpty() ? "" : (" " + s.kind)));

@@ -127,6 +127,41 @@ public class Milk {
 	    Notify.alert("milklow", "The Drinking hubs hold %.0f l of milk, below the %d l orders need: orders wait until they are topped up", total, min);
     }
 
+    /*
+     * The milk left in every Drinking hub by its last reading, for the post after a refill:
+     * {total line, one line per hub}. Hubs not in fresh are marked as an earlier reading.
+     */
+    public static List<String> left(List<Areas.Area> hubs, Collection<String> fresh) {
+	List<String> per = new ArrayList<>();
+	double total = 0;
+	boolean all = true;
+	synchronized(lastl) {
+	    for(Areas.Area a : hubs) {
+		Double v = lastl.get(a.name);
+		if(v == null) {
+		    all = false;
+		    per.add(String.format("%s: not read", a.name));
+		    continue;
+		}
+		total += Math.max(0, v);
+		String d = lastd.get(a.name);
+		per.add(String.format(Locale.ROOT, "%s: %.0f l%s%s", a.name, Math.max(0, v),
+				      d.isEmpty() ? "" : (" (" + d + ")"),
+				      fresh.contains(a.name) ? "" : " · earlier reading"));
+	    }
+	}
+	List<String> ret = new ArrayList<>();
+	ret.add(String.format(Locale.ROOT, "%.0f l of milk left in the Drinking hub%s%s", total, (hubs.size() == 1) ? "" : "s", all ? "" : " (not every hub read)"));
+	if(hubs.size() > 1)
+	    ret.addAll(per);
+	else if(!per.isEmpty() && !per.get(0).endsWith("not read")) {
+	    String d = lastd.getOrDefault(hubs.get(0).name, "");
+	    if(!d.isEmpty())
+		ret.add(d);
+	}
+	return(ret);
+    }
+
     /* The kind of milk a window names ("300 l of Cowsmilk" -> Cowsmilk), "" if none. */
     static String kind(List<String> tx) {
 	for(String t : tx) {
