@@ -1216,6 +1216,7 @@ public class DiscordHub {
 				 (r.length > 4) && !r[4].isEmpty() ? r[4] : "no barrels or cisterns of milk",
 				 new SimpleDateFormat("EEE d MMM HH:mm").format(new Date(t)),
 				 min.equals("0") ? "" : (". Orders need " + min + " l (Scheduler, Orders tab)"))
+		   + ((Milk.day() != null) ? ("\n" + Milk.day()) : "")
 		   + "\n" + String.join("\n", Milk.storelines(null)));
 	}
 	case "market":

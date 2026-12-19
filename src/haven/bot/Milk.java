@@ -163,6 +163,32 @@ public class Milk {
     }
 
     /*
+     * The change in the Drinking hubs over the last 24 hours: the newest reading against the
+     * last one at least 24 hours older (the oldest kept if none is). Null with no older reading.
+     */
+    public static String day() {
+	List<String[]> recs = History.read(HIST);
+	if(recs.size() < 2)
+	    return(null);
+	String[] now = recs.get(recs.size() - 1);
+	long tn = History.parselong(now[0]);
+	String[] then = recs.get(0);
+	for(String[] r : recs) {
+	    if(History.parselong(r[0]) <= tn - 24 * 3600 * 1000L)
+		then = r;
+	}
+	double a = History.d(then, 1), b = History.d(now, 1);
+	if(Double.isNaN(a) || Double.isNaN(b))
+	    return(null);
+	double h = (tn - History.parselong(then[0])) / 3600000.0;
+	double d = b - a;
+	String ch = (Math.abs(d) < 0.5) ? "no change" : String.format(Locale.ROOT, "%s%.0f l", (d > 0) ? "+" : "−", Math.abs(d));
+	if(h >= 23.5)
+	    return(String.format(Locale.ROOT, "Last 24 hours: %s (%.0f l then)", ch, a));
+	return(String.format(Locale.ROOT, "Since the first reading %.0f hours ago: %s (%.0f l then)", h, ch, a));
+    }
+
+    /*
      * Milk kept outside the Drinking hubs: the last reading of each Milk source cistern, in
      * milk-stores.txt (area, cistern id, kind, litres, time, "~" when estimated). Written whenever
      * a bot reads those cisterns (milking, hub top-ups); the refill post and !milk show it.
