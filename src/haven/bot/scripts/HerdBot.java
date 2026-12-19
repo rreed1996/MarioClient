@@ -57,7 +57,15 @@ public class HerdBot extends Bot {
 		if(arg(args, "topup", "no").toLowerCase().startsWith("y")) {
 		    ctx.note("Topping off the Drinking hub before milking");
 		    int before = ManageBot.notes.size();
-		    HubFill.run(ctx, false);
+		    try {
+			HubFill.run(ctx, false);
+		    } catch(RuntimeException e) {
+			if(e instanceof BotContext.Stopped)
+			    throw(e);
+			/* A failed top-off doesn't stop the milking. */
+			ctx.log("Herd: couldn't top off the Drinking hub (%s); milking anyway", e.getMessage());
+			h.warns.add("Couldn't top off the Drinking hub before milking: " + e.getMessage());
+		    }
 		    /* HubFill's line goes in this herd post, not the next Manage inventory post. */
 		    while(ManageBot.notes.size() > before)
 			topup = ManageBot.notes.remove(before);
