@@ -86,6 +86,8 @@ public class BotManager {
     private BotManager(GameUI gui) {
 	Footprints.load();
 	this.gui = gui;
+	if((gui.chrid != null) && !gui.chrid.isEmpty())
+	    logwho = gui.chrid;
 	this.lc = new Locator(gui);
 	this.areas = new Areas(gui.chrid);
 	Swill.migrate(areas);
@@ -156,7 +158,19 @@ public class BotManager {
 	tofile(String.format("%tT %s", new Date(), msg));
     }
 
+    /*
+     * The character this client plays, put after the time on each botlog.txt
+     * line ("18:27:25 [Mario] ..."): several clients on one computer write the
+     * same file. Null before the first login.
+     */
+    private static volatile String logwho = null;
+
     private static void tofile(String line) {
+	String who = logwho;
+	if(who != null) {
+	    int sp = line.indexOf(' ');
+	    line = (sp < 0) ? ("[" + who + "] " + line) : (line.substring(0, sp + 1) + "[" + who + "] " + line.substring(sp + 1));
+	}
 	try {
 	    java.nio.file.Path f = Store.dir().resolve("botlog.txt");
 	    java.nio.file.Files.createDirectories(f.getParent());

@@ -655,7 +655,7 @@ Under `~/.haven-bot/`:
 - `danger.txt`: the dangerous animal list and the distance kept (shared by Shared setup)
 - `postmute.txt`: kinds of #information post not posted (`!mute`)
 - `buffmute.txt`: buffs not alerted (`!mutebuff`; `text:NAME` lines silence text changes)
-- `botlog.txt`: bot log
+- `botlog.txt`: bot log; each line has the time and the character's name, e.g. `18:27:25 [Mario] ...` (every client on the computer writes to it)
 
 ## Writing a bot
 
