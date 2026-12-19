@@ -625,6 +625,8 @@ In a window, the character takes the oldest open order it has a script for. The 
 - A* over the loaded map with hitboxes from the `obst` resource layer.
 - When stuck, the spot is blocked, the walker sidesteps and replans, then tries less clearance.
 - Objects without hitbox data that block the walker get a learned one (`hitboxes.txt`).
+- Walks that keep failing within 5 tiles of one spot for 2 minutes: the character travels home to the hearth fire, then back to the area it was working in by its routes (to its arrival waypoint), and the job carries on.
+- After a drink refill the bot goes back through the work area's arrival waypoint (or that of the area it stood in), on every refill of a run.
 - A bot that gives up getting somewhere (no route or walk worked after its replans), or shows no progress for 10 minutes, sends #scheduler-notifications an alert with a picture of the game at that moment, named for the character. Each kind at most once per 30 minutes per client. The client and the Scheduler both need this version for the picture to show.
 - Moving animals and players are projected about 1.5 s ahead.
 - An open gate is passable. A closed gate is opened only on a route leg (see Gates under networks).
