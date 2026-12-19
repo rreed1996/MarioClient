@@ -239,6 +239,9 @@ public class ActionLog {
     public static void toggle(BotManager m) {set(m, !on);}
 
     private static void out(String s) {
+	/* Soil comes and goes by the hundred while landscaping: one line each would fill the run record. */
+	if(s.contains("(gfx/invobjs/soil") || s.contains("(gfx/terobjs/items/soil"))
+	    return;
 	if(mgr != null)
 	    mgr.note("REC " + s);
     }

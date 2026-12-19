@@ -82,6 +82,17 @@ public class Landscape {
 	return(Math.round((float)z * gran));
     }
 
+    /* What is still to dig in tiles t: every corner's steps above target, added up (the window's "soil to dig"). */
+    public static int todig(MCache map, haven.Area t, float gran, int target) {
+	int n = 0;
+	for(double z : corners(map, t)) {
+	    int s = steps(z, gran);
+	    if(s > target)
+		n += s - target;
+	}
+	return(n);
+    }
+
     /* Corners above and below target, in survey steps. */
     public static int[] offlevel(MCache map, haven.Area t, float gran, int target) {
 	int hi = 0, lo = 0;
@@ -223,6 +234,8 @@ public class Landscape {
 	if(w != null)
 	    return(w);
 	ctx.closemenu();
+	/* Soil left on the cursor would be used on the flag instead of opening it. */
+	ctx.emptyhand(r -> (r != null) && r.equals(GameFacts.s("item.soil")));
 	ctx.rclick(g);
 	ctx.waitfor(() -> window(ctx) != null, 8000);
 	return(window(ctx));

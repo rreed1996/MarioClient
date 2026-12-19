@@ -201,6 +201,8 @@ public class Needs {
 	    FlowerMenu stale = ctx.flowermenu();
 	    if(stale != null)
 		ctx.closemenu();
+	    /* A right-click with something held would use it on the container instead of opening its menu. */
+	    ctx.emptyhand(null);
 	    ctx.touch();
 	    synchronized(ctx.ui) {it.wdgmsg("iact", Coord.z, 0);}
 	    String[] seen = {null};
@@ -529,7 +531,12 @@ public class Needs {
 	    Map<Gob, Double> litres = new HashMap<>();
 	    if(milk) {
 		/* Every barrel and cistern of milk there, read (also recorded for !milk and the setpoint). */
-		for(Milk.Src s : Milk.read(ctx, hub)) {
+		List<Milk.Src> srcs = Milk.read(ctx, hub);
+		List<String> seen = new ArrayList<>();
+		for(Milk.Src s : srcs)
+		    seen.add(String.format(java.util.Locale.ROOT, "%s %.0f l%s", s.cistern ? "cistern" : "barrel", s.l, s.kind.isEmpty() ? "" : (" " + s.kind)));
+		ctx.log("Refill at %s: %s", hub.name, seen.isEmpty() ? "no milk barrel or cistern read" : String.join(", ", seen));
+		for(Milk.Src s : srcs) {
 		    if(s.l > 0.5) {
 			full.add(s.g);
 			litres.put(s.g, s.l);
@@ -555,6 +562,7 @@ public class Needs {
 		}
 		boolean ok = fill(ctx, v, b, milk);
 		if(!ok) {
+		    ctx.log("Refill: the %s at %s didn't fill the %s", milk ? "milk" : "water", BotContext.tileof(b.rc), name(v));
 		    full.remove(b);	/* Ran dry, or won't fill from it: the next one. */
 		    Gob nb = milk ? lowest(ctx, full, litres) : ctx.nearest(full);
 		    if((nb != null) && ctx.approach(nb, 1.5 * MCache.tilesz.x))
@@ -593,6 +601,11 @@ public class Needs {
 
     /* Fills container v from barrel or cistern b (player next to it) and puts it back where it was. */
     private static boolean fill(BotContext ctx, GItem v, Gob b, boolean milk) {
+	/* The container is taken onto the cursor: something already there would be swapped in instead. */
+	if(!ctx.emptyhand(r -> (r != null) && r.equals(GameFacts.s("item.soil")))) {
+	    ctx.log("Can't fill: something is on the cursor and doesn't fit back in the inventory");
+	    return(false);
+	}
 	Widget home = v.parent;
 	Coord slot = null;
 	if(home instanceof Inventory) {

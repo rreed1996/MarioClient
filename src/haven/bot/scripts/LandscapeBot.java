@@ -159,12 +159,12 @@ public class LandscapeBot extends Bot {
 	    throw(new IllegalStateException("Couldn't set the survey's height"));
 	Coord2d mid = BotContext.tilecenter(piece.ul.add(piece.sz().div(2)));
 	Gob fg = Landscape.flag(ctx, mid);
-	long flag = (fg == null) ? -1 : fg.id;
+	long[] flag = {(fg == null) ? -1 : fg.id};
 	int last = Integer.MAX_VALUE, still = 0;
 	try {
 	    while(true) {
 		ctx.check();
-		w = reopen(ctx, flag);
+		w = reopen(ctx, piece, flag);
 		if(w == null) {
 		    notes.add("the survey at " + piece.ul + " couldn't be opened again");
 		    return(2);
@@ -181,27 +181,63 @@ public class LandscapeBot extends Bot {
 		    return(0);
 		if(off[0] == 0)
 		    return(1);
-		if(off[0] < last) {
-		    last = off[0];
+		/* Stopped with stamina low: nothing left to drink, not a piece that can't be dug. */
+		double stam = ctx.stamina();
+		if((stam >= 0) && (stam < 0.3))
+		    throw(new IllegalStateException(String.format("Out of stamina (%.0f%%) with nothing to drink at the piece at %s", stam * 100, piece.ul)));
+		/* Progress is the soil still to dig going down: a big piece keeps its high corners for many rounds. */
+		int dig = Landscape.todig(ctx.ui.sess.glob.map, piece, gran, target);
+		if(dig < last) {
+		    last = dig;
 		    still = 0;
 		} else if(++still >= TRIES) {
-		    notes.add(off[0] + " high corners left at " + piece.ul + " (unreachable or under something)");
+		    notes.add(off[0] + " high corners (" + dig + " to dig) left at " + piece.ul + " (unreachable or under something)");
 		    return(2);
 		}
 	    }
 	} finally {
-	    Window rw = reopen(ctx, flag);
+	    Window rw = reopen(ctx, null, flag);
 	    if(rw != null)
 		Landscape.remove(ctx, rw);
 	}
     }
 
-    private static Window reopen(BotContext ctx, long flag) {
+    /*
+     * The piece's survey window: open, else a right-click on its flag. Back from a trip the flag may not
+     * be loaded yet: the character goes into the piece and waits for it. Gone (expired, removed): a new
+     * survey is placed at the target. With piece null (removing at the end) only an open or loaded flag counts.
+     */
+    private Window reopen(BotContext ctx, haven.Area piece, long[] flag) {
 	Window w = Landscape.window(ctx);
 	if(w != null)
 	    return(w);
-	Gob g = (flag < 0) ? null : ctx.ui.sess.glob.oc.getgob(flag);
+	Gob g = (flag[0] < 0) ? null : ctx.ui.sess.glob.oc.getgob(flag[0]);
+	if((g == null) && (piece != null)) {
+	    Sections.enter(ctx, area, piece);
+	    Coord2d mid = BotContext.tilecenter(piece.ul.add(piece.sz().div(2)));
+	    ctx.waitfor(() -> (ctx.ui.sess.glob.oc.getgob(flag[0]) != null) || inpiece(ctx, piece, mid) != null, 10000);
+	    g = ctx.ui.sess.glob.oc.getgob(flag[0]);
+	    if(g == null)
+		g = inpiece(ctx, piece, mid);
+	    if(g == null) {
+		ctx.note("The survey at %s is gone; placing a new one", piece.ul);
+		w = Landscape.place(ctx, piece);
+		if((w != null) && Landscape.settarget(ctx, w, target)) {
+		    Gob nf = Landscape.flag(ctx, mid);
+		    flag[0] = (nf == null) ? -1 : nf.id;
+		    return(w);
+		}
+		return(null);
+	    }
+	    flag[0] = g.id;
+	}
 	return((g == null) ? null : Landscape.open(ctx, g));
+    }
+
+    /* A survey flag standing inside piece, the nearest its middle, or null. */
+    private static Gob inpiece(BotContext ctx, haven.Area piece, Coord2d mid) {
+	Gob f = Landscape.flag(ctx, mid);
+	return(((f != null) && piece.contains(BotContext.tileof(f.rc))) ? f : null);
     }
 
     private static void wearshovel(BotContext ctx) {
@@ -340,13 +376,13 @@ public class LandscapeBot extends Bot {
 	}
 	Landscape.settarget(ctx, w, target);
 	Gob fg = Landscape.flag(ctx, mid);
-	long flag = (fg == null) ? -1 : fg.id;
+	long[] flag = {(fg == null) ? -1 : fg.id};
 	fills++;
 	try {
 	    Landscape.dig(ctx, w);
 	    watch(ctx);
 	} finally {
-	    Window rw = reopen(ctx, flag);
+	    Window rw = reopen(ctx, null, flag);
 	    if(rw != null)
 		Landscape.remove(ctx, rw);
 	}

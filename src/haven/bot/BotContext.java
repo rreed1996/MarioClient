@@ -1451,6 +1451,7 @@ public class BotContext {
 	approach(gob, 1.5 * MCache.tilesz.x);
 	/* A menu still open from before would take this click's place. */
 	closemenu();
+	emptyhand(null);
 	rclick(gob);
 	return(choose(opt, 3000));
     }
@@ -1678,6 +1679,24 @@ public class BotContext {
      * held item was taken from (which fits it, whatever its size), else any
      * free slot. Returns whether the cursor is empty afterwards.
      */
+    /*
+     * Nothing on the cursor before a right-click that opens a menu or window, or a held item would be
+     * used on the object instead. Put back in the inventory; what doesn't fit and drop accepts is dropped.
+     * True when the cursor is empty.
+     */
+    public boolean emptyhand(java.util.function.Predicate<String> drop) {
+	if(!holding())
+	    return(true);
+	if(putback())
+	    return(true);
+	WItem v = gui.vhand;
+	if((v != null) && (drop != null) && drop.test(itemname(v))) {
+	    dropheld();
+	    waitfor(() -> !holding(), 2000);
+	}
+	return(!holding());
+    }
+
     public boolean putback() {
 	if(!holding())
 	    return(true);
