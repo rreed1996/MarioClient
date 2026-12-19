@@ -45,6 +45,8 @@ public class LandscapeBot extends Bot {
 	ctx.note("Height reference %s read (%d corners)", ref.name, refz.length);
 	if(arg(args, "clear", "yes").toLowerCase().startsWith("y"))
 	    clear(ctx, z, arg(args, "drop", "yes"));
+	/* From here on dug-up junk on the cursor is dropped when it won't fit (before a refill trip too). */
+	ctx.junk = nm -> !kept(nm);
 	haven.Area tiles = ctx.arrive(z);
 	List<haven.Area> secs = Sections.snake(haven.Area.sized(Coord.z, tiles.sz()), Sections.SIZE);
 	List<haven.Area> needsoil = new ArrayList<>();

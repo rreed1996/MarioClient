@@ -1684,13 +1684,17 @@ public class BotContext {
      * used on the object instead. Put back in the inventory; what doesn't fit and drop accepts is dropped.
      * True when the cursor is empty.
      */
+    /* What the running job throws away (dug-up junk): dropped from the cursor when it won't fit back. */
+    public java.util.function.Predicate<String> junk = null;
+
     public boolean emptyhand(java.util.function.Predicate<String> drop) {
 	if(!holding())
 	    return(true);
 	if(putback())
 	    return(true);
 	WItem v = gui.vhand;
-	if((v != null) && (drop != null) && drop.test(itemname(v))) {
+	String nm = (v == null) ? null : itemname(v);
+	if((v != null) && (((drop != null) && drop.test(nm)) || ((junk != null) && (nm != null) && junk.test(nm)))) {
 	    dropheld();
 	    waitfor(() -> !holding(), 2000);
 	}
@@ -1711,7 +1715,8 @@ public class BotContext {
 	    if(waitfor(() -> !holding(), 3000))
 		return(true);
 	}
-	log("Could not put the held item back into the inventory; it is still on the cursor");
+	WItem hv = gui.vhand;
+	log("Could not put the held item back into the inventory; it is still on the cursor (%s)", (hv == null) ? "?" : itemname(hv));
 	return(false);
     }
 

@@ -450,8 +450,11 @@ public class Swill {
     }
 
     public static Window openwnd(BotContext ctx, Gob g, String cap) {
-	if(ctx.holding())
-	    ctx.putback();
+	/* With something on the cursor a right-click uses it on the object and no window comes. */
+	if(ctx.holding() && !ctx.emptyhand(null)) {
+	    ctx.log("Can't open %s: something is on the cursor and won't fit in the inventory", cap);
+	    return(null);
+	}
 	/* Fixed objects: spots, a new window within reach, other spots (Reach). */
 	if((ctx.approacher == null) && Reach.fixed(g)) {
 	    Window w = Reach.openwnd(ctx, g, cap);
