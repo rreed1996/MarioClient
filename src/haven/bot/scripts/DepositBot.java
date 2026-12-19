@@ -200,6 +200,32 @@ public class DepositBot extends Bot {
 			best.add(id);
 		}
 	    }
+	    /* Among equals, the area taking the fewest carried copies first:
+	     * once that smaller group is stored one by one, the rest all go to
+	     * the next area and can move in at once (Shift+Ctrl). */
+	    if(best.size() > 1) {
+		Map<Integer, Integer> takes = new HashMap<>();
+		int least = Integer.MAX_VALUE;
+		for(int id : best) {
+		    Areas.Area x = ctx.areas.get(id);
+		    Set<String> nms = byarea.get(id);
+		    int n = 0;
+		    for(WItem w : ctx.items(ctx.maininv())) {
+			if(mine(w, nms) && x.putsq(BotContext.itemname(w), BotContext.q(w)) && !low.test(w))
+			    n += Math.max(1, BotContext.units(w));
+		    }
+		    takes.put(id, n);
+		    if(n > 0)
+			least = Math.min(least, n);
+		}
+		Set<Integer> fewest = new LinkedHashSet<>();
+		for(int id : best) {
+		    if(takes.get(id) == least)
+			fewest.add(id);
+		}
+		if(!fewest.isEmpty())
+		    best = fewest;
+	    }
 	    Areas.Area a = nearest(ctx, best);
 	    left.remove(a.id);
 	    Set<String> names = byarea.get(a.id);
