@@ -411,8 +411,6 @@ public class LiftDump extends Bot {
 			    last[0] = n;
 			    return(same);
 			}, 3000);
-		    ctx.workarea = z;
-		    ctx.worktiles = t;
 		    return(t);
 		}
 		ctx.note("Couldn't walk straight to %s; going by the routes", z.name);

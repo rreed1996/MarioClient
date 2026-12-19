@@ -89,13 +89,17 @@ public class Navigator {
 	return(departure(me, 2 * MCache.tilesz.x));
     }
 
-    /* The same within r of an area's edge (owner: an area's edge counts like waypoints for finding the way back). */
+    /*
+     * The same within r of an area's edge (owner: an area's edge counts like waypoints for finding the way back).
+     * Only the area the job works in (owner, 2026-12-19): the arrival waypoint is for getting back onto the
+     * network from a big area while working it, never for routes that only pass near some other area.
+     */
     private NavGraph.Node departure(Coord2d me, double r) {
-	if(me == null)
+	if((me == null) || (ctx.workarea == null))
 	    return(null);
 	NavGraph.Node best = null;
 	double bd = r;
-	for(Areas.Area z : ctx.areas.all()) {
+	for(Areas.Area z : Collections.singletonList(ctx.workarea)) {
 	    NavGraph.Node n = graph.node(Arrival.node(z));
 	    if(n == null)
 		continue;
