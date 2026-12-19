@@ -64,7 +64,14 @@ public class ConstructBot extends Bot {
 		    }
 		    placed++;
 		}
-		BuildBot.Result r = BuildBot.buildsign(ctx, sign, null);
+		/* An empty sign is gone when the character leaves for materials: it is placed again on the way back. */
+		BuildBot.Result r = BuildBot.buildsign(ctx, sign, null, null, () -> {
+			Coord2d c2 = ctx.lc.resolve(l);
+			if(c2 == null)
+			    return(null);
+			Gob s2 = signat(ctx, c2);
+			return((s2 != null) ? s2 : place(ctx, p, c2, title));
+		    });
 		if(r == BuildBot.Result.DONE) {
 		    AutoRun.setmade(++built);
 		} else if((r == BuildBot.Result.SHORT) || (r == BuildBot.Result.SKIPPED)) {

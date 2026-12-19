@@ -202,11 +202,23 @@ public class BuildBot extends Bot {
 
     private Trip trip = null;
 
+    /*
+     * Places the sign again where it stood (owner, 2026-12-19: a sign with no materials in it is gone
+     * once the character leaves it, so after the first fetch it has to be put down anew).
+     */
+    private java.util.function.Supplier<Gob> replace = null;
+
     /* The same, fetching by way of trip. */
     static Result buildsign(BotContext ctx, Gob g, String only, Trip trip) {
+	return(buildsign(ctx, g, only, trip, null));
+    }
+
+    /* The same; replace puts the sign down again when it is gone on the way back (null: it is given up). */
+    static Result buildsign(BotContext ctx, Gob g, String only, Trip trip, java.util.function.Supplier<Gob> replace) {
 	BuildBot b = new BuildBot();
 	b.only = only;
 	b.trip = trip;
+	b.replace = replace;
 	b.readsigns();
 	String l = b.known(ctx, g);
 	if(l == null)
@@ -303,6 +315,10 @@ public class BuildBot extends Bot {
 	    }
 	    /* Back at the sign: build from the inventory only. */
 	    Gob back = (trip == null) ? gotosign(ctx, ctx.lc.loc(g.rc)) : (away ? trip.back(ctx) : g);
+	    if((back == null) && (replace != null)) {
+		ctx.log("Build: the %s sign is gone (an empty sign doesn't stay); placing it again", bname);
+		back = replace.get();
+	    }
 	    if(back == null)
 		return(Result.FAILED);
 	    g = back;

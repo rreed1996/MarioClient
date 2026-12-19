@@ -139,7 +139,13 @@ public class CellarBot extends Bot {
 	signs.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
 	for(Gob g : signs) {
 	    ctx.check();
-	    BuildBot.Result r = (house != null) ? BuildBot.buildsign(ctx, g, title, house.trip(0, ctx.lc.loc(g.rc))) : BuildBot.buildsign(ctx, g, title);
+	    /* An empty sign is gone when the character leaves the house for materials: it is placed again on the way back. */
+	    java.util.function.Supplier<Gob> again = () -> {
+		place(ctx);
+		Coord2d at = ctx.mypos();
+		return(ctx.nearest(ctx.gobs(s2 -> sign.equals(BotContext.resname(s2)) && (at != null) && (s2.rc.dist(at) < House.FLOOR))));
+	    };
+	    BuildBot.Result r = (house != null) ? BuildBot.buildsign(ctx, g, title, house.trip(0, ctx.lc.loc(g.rc)), again) : BuildBot.buildsign(ctx, g, title, null, again);
 	    if(r == BuildBot.Result.WRONG)
 		continue;
 	    if(r != BuildBot.Result.DONE)

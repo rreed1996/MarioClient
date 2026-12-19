@@ -301,7 +301,11 @@ public class CupboardBot extends Bot {
 		}
 		placed++;
 	    }
-	    BuildBot.Result r = BuildBot.buildsign(ctx, sg, title, house.trip(f, sp.at));
+	    /* An empty sign is gone when the character leaves the house for boards: it is placed again on the way back. */
+	    BuildBot.Result r = BuildBot.buildsign(ctx, sg, title, house.trip(f, sp.at), () -> {
+		    Coord2d c2 = ctx.lc.resolve(sp.at);
+		    return((c2 == null) ? null : place(ctx, c2, sp.ang));
+		});
 	    if(r == BuildBot.Result.DONE) {
 		failed = 0;
 		AutoRun.setmade(++built);
