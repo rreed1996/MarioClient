@@ -306,25 +306,34 @@ public class Stockpiles {
 	};
 	/* Copies not to be stored are carried too: exact moves only. */
 	boolean exact = quality || !allwanted(k);
+	/* Carried units of the kind, to see what went in even if the window closed. */
+	Predicate<WItem> ofk = w2 -> (k != null) && k.equals(BotContext.itemname(w2));
+	int ustart = unitsof(ofk);
 	if(exact) {
 	    /* Hold one at a time and drop it on the window, until it stops counting. */
 	    for(WItem w : mine.get()) {
 		ctx.check();
-		if(!isopen(box))
+		/* Single items go through the window; stacks by right-clicking the pile. */
+		if(!isopen(box) && (BotContext.units(w) <= 1))
 		    break;
 		int c = box.count;
 		ctx.take(w);
 		if(!ctx.waitfor(ctx::holding, 3000))
 		    break;
-		synchronized(ctx.ui) {box.wdgmsg("drop");}
-		if(!ctx.waitfor(() -> box.count > c, 3000))
-		    break;
-		/* What is still held (the rest of a stack) goes the same way. */
-		while(ctx.holding() && isopen(box)) {
-		    int c2 = box.count;
-		    synchronized(ctx.ui) {box.wdgmsg("drop");}
-		    if(!ctx.waitfor(() -> box.count > c2, 3000))
+		if(heldunits() > 1) {
+		    /* A held stack (straw, stones...) is refused when dropped on
+		     * the window: nothing happens. Right-clicking the pile with it
+		     * held puts one item in per click, so click once per item. */
+		    if(!stackin(p))
 			break;
+		    continue;
+		}
+		synchronized(ctx.ui) {box.wdgmsg("drop");}
+		if(!ctx.waitfor(() -> box.count > c, 3000)) {
+		    /* Not taken through the window: right-click the pile with it. */
+		    if(!stackin(p))
+			break;
+		    continue;
 		}
 		if(ctx.holding())
 		    break;
@@ -362,7 +371,8 @@ public class Stockpiles {
 	}
 	if(ctx.holding())
 	    putback();
-	if((box.count == start) && !mine.get().isEmpty()) {
+	int moved = ustart - unitsof(ofk);
+	if((box.count == start) && (moved <= 0) && !mine.get().isEmpty()) {
 	    /* The window moved nothing: the plain way, once, as a last try. */
 	    ctx.take(mine.get().get(0));
 	    if(ctx.waitfor(ctx::holding, 3000)) {
@@ -381,7 +391,7 @@ public class Stockpiles {
 		return(false);
 	    }
 	}
-	int added = box.count - start;
+	int added = Math.max(box.count - start, moved);
 	ctx.log("Stockpiles: put %d %s in the pile at %s", Math.max(added, 0), shortname(k), p.rc);
 	boolean filled = (box.capacity > 0) && (box.count >= box.capacity);
 	ISBox w = ctx.pilewnd();
@@ -393,6 +403,48 @@ public class Stockpiles {
 	    skip.add(p.id);
 	    FullLooks.learnfull(prn, BotContext.marker(p));
 	    FullLooks.sawfull(p);
+	}
+	return(true);
+    }
+
+    /* Single items in what is held: a stack counts the items in it. */
+    private int heldunits() {
+	WItem h = ctx.gui.vhand;
+	if(h == null)
+	    return(0);
+	return(Math.max(1, BotContext.units(h)));
+    }
+
+    /*
+     * Puts what is held into pile p (next to it) by right-clicking the pile
+     * with it, one item per click, in batches without waiting for each
+     * answer. Judged by the held stack shrinking, not by the window (the
+     * click may close it). True when the hand is empty; false when the
+     * pile stopped taking (full), with the rest still held.
+     */
+    private boolean stackin(Gob p) {
+	while(ctx.holding()) {
+	    ctx.check();
+	    int n = heldunits();
+	    for(int i = 0; i < n; i++) {
+		ctx.itemactgob(p, 0);
+		ctx.sleep(30);
+	    }
+	    if(!ctx.waitfor(() -> heldunits() < n, 3000))
+		return(false);
+	    /* Let the rest of the batch land: until the hand empties or stops shrinking. */
+	    int last = heldunits();
+	    long still = System.currentTimeMillis(), end = still + 4000;
+	    while(ctx.holding() && (System.currentTimeMillis() < end)) {
+		ctx.sleep(100);
+		int h = heldunits();
+		if(h != last) {
+		    last = h;
+		    still = System.currentTimeMillis();
+		} else if(System.currentTimeMillis() - still >= 500) {
+		    break;
+		}
+	    }
 	}
 	return(true);
     }
