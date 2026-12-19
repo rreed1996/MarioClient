@@ -170,67 +170,74 @@ public class DepositBot extends Bot {
 		dump(ctx, nearest(ctx, dz), lowmine);
 	}
 
-	/* Visit the areas: the highest priority (of the items it takes) first,
-	 * nearest first among equals; a copy left over (full) goes on to the
-	 * next area whose range takes it. */
+	/*
+	 * Visit the areas. Priority only settles which area gets a copy that
+	 * several areas take (same item, the copy's quality in each range):
+	 * such a copy is the highest-priority one's while that area is still to
+	 * be visited. The order is by how many carried copies are each area's:
+	 * the fewest first, so after that smaller group is stored one by one,
+	 * the rest all go to the next area and can move in at once
+	 * (Shift+Ctrl). Nearest first among equals; a copy left over (full)
+	 * goes on to the next area whose range takes it.
+	 */
 	Set<Integer> left = new LinkedHashSet<>(byarea.keySet());
+	BiPredicate<Areas.Area, WItem> owns = (x, w) -> {
+	    String nm = BotContext.itemname(w);
+	    if(!mine(w, byarea.get(x.id)) || low.test(w))
+		return(false);
+	    double q = BotContext.q(w);
+	    if(!x.putsq(nm, q))
+		return(false);
+	    for(int id : left) {
+		if(id == x.id)
+		    continue;
+		Areas.Area o = ctx.areas.get(id);
+		if(byarea.get(id).contains(nm) && o.putsq(nm, q) && (o.putpri(nm) > x.putpri(nm)))
+		    return(false);
+	    }
+	    return(true);
+	};
 	int notstored = 0;
 	while(!left.isEmpty()) {
 	    ctx.check();
+	    Map<Integer, Integer> takes = new HashMap<>();
+	    for(int id : left) {
+		Areas.Area x = ctx.areas.get(id);
+		int n = 0;
+		for(WItem w : ctx.items(ctx.maininv())) {
+		    if(owns.test(x, w))
+			n += Math.max(1, BotContext.units(w));
+		}
+		takes.put(id, n);
+	    }
 	    /* Storage areas only after every other area
 	     * (they take what the bulk areas have no room for). */
 	    Set<Integer> pool = new LinkedHashSet<>();
 	    for(int id : left) {
-		if(!ctx.areas.get(id).has(Areas.STORAGE, null))
+		if(!ctx.areas.get(id).has(Areas.STORAGE, null) && (takes.get(id) > 0))
 		    pool.add(id);
+	    }
+	    if(pool.isEmpty()) {
+		for(int id : left) {
+		    if(takes.get(id) > 0)
+			pool.add(id);
+		}
 	    }
 	    if(pool.isEmpty())
 		pool = left;
-	    int top = Integer.MIN_VALUE;
-	    for(int id : pool) {
-		Areas.Area x = ctx.areas.get(id);
-		for(String nm : byarea.get(id))
-		    top = Math.max(top, x.putpri(nm));
-	    }
+	    int least = Integer.MAX_VALUE;
+	    for(int id : pool)
+		least = Math.min(least, takes.get(id));
 	    Set<Integer> best = new LinkedHashSet<>();
 	    for(int id : pool) {
-		Areas.Area x = ctx.areas.get(id);
-		for(String nm : byarea.get(id)) {
-		    if(x.putpri(nm) == top)
-			best.add(id);
-		}
-	    }
-	    /* Among equals, the area taking the fewest carried copies first:
-	     * once that smaller group is stored one by one, the rest all go to
-	     * the next area and can move in at once (Shift+Ctrl). */
-	    if(best.size() > 1) {
-		Map<Integer, Integer> takes = new HashMap<>();
-		int least = Integer.MAX_VALUE;
-		for(int id : best) {
-		    Areas.Area x = ctx.areas.get(id);
-		    Set<String> nms = byarea.get(id);
-		    int n = 0;
-		    for(WItem w : ctx.items(ctx.maininv())) {
-			if(mine(w, nms) && x.putsq(BotContext.itemname(w), BotContext.q(w)) && !low.test(w))
-			    n += Math.max(1, BotContext.units(w));
-		    }
-		    takes.put(id, n);
-		    if(n > 0)
-			least = Math.min(least, n);
-		}
-		Set<Integer> fewest = new LinkedHashSet<>();
-		for(int id : best) {
-		    if(takes.get(id) == least)
-			fewest.add(id);
-		}
-		if(!fewest.isEmpty())
-		    best = fewest;
+		if(takes.get(id) == least)
+		    best.add(id);
 	    }
 	    Areas.Area a = nearest(ctx, best);
 	    left.remove(a.id);
 	    Set<String> names = byarea.get(a.id);
 	    /* Nothing carried any more that this area takes: skip the walk. */
-	    if(!any(ctx, w -> mine(w, names) && a.putsq(BotContext.itemname(w), BotContext.q(w)) && !low.test(w)))
+	    if(!any(ctx, w -> owns.test(a, w)))
 		continue;
 	    Area tiles;
 	    try {
@@ -252,7 +259,8 @@ public class DepositBot extends Bot {
 	     *  3. anything still left stays in the inventory and is reported.
 	     */
 	    /* Only copies within this area's quality range; low excludes the reserved ones. */
-	    Predicate<WItem> all = w -> mine(w, names) && a.putsq(BotContext.itemname(w), BotContext.q(w)) && !low.test(w);
+	    /* Copies that are this area's: in its range, and no area still to come with a higher priority takes them. */
+	    Predicate<WItem> all = w -> owns.test(a, w);
 	    Predicate<WItem> pileok = w -> all.test(w) && Areas.STOCKPILE.equals(a.putmode(BotContext.itemname(w)));
 	    Set<String> kept = new HashSet<>();
 	    Predicate<WItem> rest = w -> all.test(w) && !kept.contains(BotContext.itemname(w));
