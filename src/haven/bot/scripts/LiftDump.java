@@ -351,20 +351,81 @@ public class LiftDump extends Bot {
 	    if(z.has(ROLE, null) && !full.contains(z.id))
 		c.add(z);
 	}
-	List<Areas.Area> ret = new ArrayList<>();
-	while(!c.isEmpty()) {
-	    Areas.Area n = ctx.areas.nearest(ctx.lc, c);
+	/* Closest by the nearest edge where the area is on this map (a long area's middle can be far off), else by its middle. */
+	Coord2d me = ctx.mypos();
+	List<Areas.Area> ret = new ArrayList<>(), far = new ArrayList<>();
+	Map<Areas.Area, Double> d = new HashMap<>();
+	for(Areas.Area z : c) {
+	    Area t = tiles(ctx, z);
+	    if((t != null) && (me != null)) {
+		d.put(z, me.dist(edge(t, me)));
+		ret.add(z);
+	    } else {
+		far.add(z);
+	    }
+	}
+	ret.sort(Comparator.comparingDouble(d::get));
+	while(!far.isEmpty()) {
+	    Areas.Area n = ctx.areas.nearest(ctx.lc, far);
 	    ret.add(n);
-	    c.remove(n);
+	    far.remove(n);
 	}
 	return(ret);
+    }
+
+    /* A dump area within this many tiles is walked to straight, not over the route graph. */
+    private static final double NEAR = 50;
+
+    private static Area tiles(BotContext ctx, Areas.Area z) {
+	try {
+	    return(z.tiles(ctx.lc));
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    /* The point of tiles t nearest p, in world units. */
+    private static Coord2d edge(Area t, Coord2d p) {
+	double w = MCache.tilesz.x;
+	return(Coord2d.of(Math.max(t.ul.x * w, Math.min(t.br.x * w, p.x)), Math.max(t.ul.y * w, Math.min(t.br.y * w, p.y))));
+    }
+
+    /*
+     * Into dump area z, returning its tiles. A near one is walked to straight: to its entry tile when it
+     * has an open side, else its nearest edge (owner 2026-12-19: going by the route graph to the area's
+     * arrival waypoint made long detours). Far off, or when the straight walk fails: over the routes.
+     */
+    private static Area into(BotContext ctx, Areas.Area z) {
+	Area t = tiles(ctx, z);
+	Coord2d me = ctx.mypos();
+	if((t != null) && (me != null)) {
+	    Coord2d d = OpenSide.dir(z);
+	    Coord2d to = (d != null) ? OpenSide.entry(t, d) : edge(t, me);
+	    if(me.dist(to) <= NEAR * MCache.tilesz.x) {
+		if((me.dist(to) < 1.5 * MCache.tilesz.x) || ctx.walk(to, 1.5 * MCache.tilesz.x)) {
+		    /* Its objects come in as the character arrives: wait till the count holds still. */
+		    int[] last = {-1};
+		    ctx.waitfor(() -> {
+			    int n = ctx.gobs(BotContext.inarea(t)).size();
+			    boolean same = (n == last[0]);
+			    last[0] = n;
+			    return(same);
+			}, 3000);
+		    ctx.workarea = z;
+		    ctx.worktiles = t;
+		    return(t);
+		}
+		ctx.note("Couldn't walk straight to %s; going by the routes", z.name);
+	    }
+	}
+	return(ctx.arrive(z));
     }
 
     /* Sets the carried object down in the closest dump area with room. False when none has room. */
     private boolean put(BotContext ctx, long id, String k, double[] fp) {
 	for(Areas.Area z : dumps(ctx)) {
 	    ctx.check();
-	    Area tiles = ctx.arrive(z);
+	    Area tiles = into(ctx, z);
 	    Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	    Coord2d open = OpenSide.dir(z);
 	    if(open == null) {
