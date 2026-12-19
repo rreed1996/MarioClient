@@ -42,15 +42,12 @@ public class Milk {
     /* Walks to hub and reads every barrel and cistern of milk there. */
     public static List<Src> read(BotContext ctx, Areas.Area hub) {
 	Area tiles = ctx.arrive(hub);
-	List<Src> ret = read0(ctx, hub, tiles);
 	/*
-	 * Just arrived, a barrel's contents may not be drawn yet and it reads as empty: with barrels there
-	 * but no milk found, read again after their looks have had time to load.
+	 * Just arrived, a barrel's contents overlay can be there before its look has loaded, and the barrel
+	 * would read as empty: wait until every overlay on the hub's barrels has loaded (5 s at most).
 	 */
-	if(ret.isEmpty() && !Barrels.inarea(ctx, tiles).isEmpty()) {
-	    ctx.sleep(3000);
-	    ret = read0(ctx, hub, tiles);
-	}
+	ctx.waitfor(() -> Barrels.inarea(ctx, tiles).stream().allMatch(Barrels::loaded), 5000);
+	List<Src> ret = read0(ctx, hub, tiles);
 	List<String> d = new ArrayList<>();
 	for(Src s : ret)
 	    d.add(s.toString());

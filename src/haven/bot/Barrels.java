@@ -44,6 +44,17 @@ public class Barrels {
     }
 
     /* Does barrel b hold anything? */
+    /* Every overlay on barrel b has its look loaded (an empty barrel has none). */
+    public static boolean loaded(Gob b) {
+	synchronized(b) {
+	    for(Gob.Overlay ol : b.ols) {
+		if((ol.spr == null) || (ol.spr.res == null))
+		    return(false);
+	    }
+	}
+	return(true);
+    }
+
     public static boolean filled(Gob b) {
 	synchronized(b) {
 	    for(Gob.Overlay ol : b.ols) {
