@@ -408,9 +408,19 @@ public class Needs {
      * nothing was filled.
      */
     public static boolean refill(BotContext ctx) {
+	/*
+	 * The hub is arrived at like any area, which would make it the work area: kept as it
+	 * was, so every later trip back also ends at the work area's arrival waypoint (owner,
+	 * 2026-12-18: the second refill of a run walked straight back and got stuck).
+	 */
+	Areas.Area wa = ctx.workarea;
+	haven.Area wt = ctx.worktiles;
     	try(Timing.Span t = Timing.begin("refilling drinks")) {
     	    return(refill0(ctx));
-    	}
+    	} finally {
+	    ctx.workarea = wa;
+	    ctx.worktiles = wt;
+	}
     }
 
     private static boolean refill0(BotContext ctx) {
