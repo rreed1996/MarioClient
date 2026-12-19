@@ -217,6 +217,7 @@ public class BotParams {
 	bot("herd", "Look after a herd", "Adds new animals to the roster, milks, shears, culls by the herd ranking and butchers, in the pen.",
 	    choice("kind", "Animals", "sheep", "Which herd", Unfinished.kinds("sheep", "goat", "cattle", "pig", "horse")),
 	    choice("do", "Job", "all", "all: every job in order (Herd settings can leave out milking or shearing); or one job", "all", "add", "milk", "shear", "cull"),
+	    yesno("topup", "Top off the Drinking hub before milking", "no", "Before milking, fill the Drinking hub's empty barrels from the Milk source cisterns (as Manage inventory does), which also makes room in the cisterns for the new milk"),
 	    area("pen", "Pen", "sheeppen", false, "The pen. Empty: the nearest area with the pen role of the kind (Sheep pen, Goat pen, Cattle pen, Pig pen, Horse pen)"),
 	    tool("tslaughter", "Slaughter tool", "Put on to slaughter"),
 	    tool("tbutcher", "Butcher tool", "Put on to skin, clean, butcher and collect bones"),

@@ -34,6 +34,7 @@ public class HerdBot extends Bot {
 	if(pen == null)
 	    throw(new IllegalStateException("No area named " + pn));
 	Animals.Herd h = new Animals.Herd(ctx, kind, pen);
+	String topup = null;
 	/* Choose tools off: the hands are left as they are. */
 	if(arg(args, "tools", "no").toLowerCase().startsWith("y")) {
 	    for(String k : Arrays.asList("tslaughter", "tbutcher", "tshear"))
@@ -51,8 +52,18 @@ public class HerdBot extends Bot {
 		    ctx.sleep(2000);
 		Animals.names(ctx, h);
 	    }
-	    if(job.equals("milk") || (all && milks && !Herds.yes(kind, "skipmilk")))
+	    if(job.equals("milk") || (all && milks && !Herds.yes(kind, "skipmilk"))) {
+		/* Optional: the hub topped off from the Milk source cisterns first, freeing room in them too. */
+		if(arg(args, "topup", "no").toLowerCase().startsWith("y")) {
+		    ctx.note("Topping off the Drinking hub before milking");
+		    int before = ManageBot.notes.size();
+		    HubFill.run(ctx, false);
+		    /* HubFill's line goes in this herd post, not the next Manage inventory post. */
+		    while(ManageBot.notes.size() > before)
+			topup = ManageBot.notes.remove(before);
+		}
 		Animals.milk(ctx, h);
+	    }
 	    if(job.equals("shear") || (all && wool && !Herds.yes(kind, "skipshear")))
 		Animals.shear(ctx, h);
 	    if(all || job.equals("cull"))
@@ -72,7 +83,7 @@ public class HerdBot extends Bot {
 	ctx.log("%s", line);
 	String done = Notify.counts(h.memorized, "added to the roster", h.named, "named", h.logged, "births logged", h.milked, "milked",
 				    h.shorn, "shorn", h.culled, "culled", h.butchered, "butchered", h.skipped, "skipped");
-	Notify.post("herd", "🐄 **" + pen.name + " (" + kind + ")**", done.isEmpty() ? "Nothing to do" : done, herd);
+	Notify.post("herd", "🐄 **" + pen.name + " (" + kind + ")**", done.isEmpty() ? "Nothing to do" : done, herd, topup);
 	if(!h.warns.isEmpty()) {
 	    List<String> w = new ArrayList<>();
 	    w.add("🐄 **" + pen.name + " (" + kind + "): problems**");
