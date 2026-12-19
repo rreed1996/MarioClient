@@ -541,7 +541,7 @@ public class Needs {
      * (read first), or water from its water barrels. Returns those not filled.
      */
     /*
-     * Robert, 2026-12-19: every refill by a bot or script posts the milk left in the Drinking hubs
+     * Every refill by a bot or script posts the milk left in the Drinking hubs
      * (#information, kind "milk", !mute milk turns it off).
      */
     private static void refillpost(BotContext ctx, List<Areas.Area> hubs, int milk, int wat) {
@@ -557,7 +557,7 @@ public class Needs {
 	else
 	    lines.add(String.format("No milk in the Drinking hubs: filled %d container(s) with water", wat));
 	lines.addAll(Milk.left(hubs, readhubs.get()));
-	/* Robert, 2026-12-19: the refill post shows the hubs only, with the change over the last 24 hours (!milk has the rest). */
+	/* The refill post shows the hubs only, with the change over the last 24 hours (!milk has the rest). */
 	String day = Milk.day();
 	if(day != null)
 	    lines.add(day);
