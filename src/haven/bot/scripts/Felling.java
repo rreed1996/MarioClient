@@ -154,7 +154,7 @@ public class Felling {
     /* The same, running tick (if given) every round, e.g. to drop what comes in. */
     public static void idle(BotContext ctx, long id, Runnable tick) {
 	/* Drinking doesn't stop this work: no step aside first. */
-	try(Needs.Held h = Needs.inplace()) {
+	try(Needs.Held h = (tick == null) ? Needs.inplace() : Needs.inplace(tick)) {
 	    idle0(ctx, id, tick);
 	}
     }

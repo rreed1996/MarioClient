@@ -301,7 +301,7 @@ public class CellarBot extends Bot {
 		    continue;
 		}
 		/* Drinking doesn't stop this work: no step aside first. */
-		try(Needs.Held h = Needs.inplace()) {
+		try(Needs.Held h = Needs.inplace(() -> dropstones(ctx))) {
 		    long quiet = System.currentTimeMillis();
 		    while(true) {
 			ctx.check();

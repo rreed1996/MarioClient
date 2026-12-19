@@ -315,7 +315,15 @@ public class LogWork {
      */
     public static int made(BotContext ctx, Gob log, Set<WItem> before, int trip, Predicate<String> is) {
 	/* Drinking doesn't stop this work: no step aside first. */
-	try(Needs.Held h = Needs.inplace()) {
+	/* The trip's count is watched during a drink too, so the work stops there. */
+	boolean[] stopped = {false};
+	Runnable watch = () -> {
+	    if(!stopped[0] && (newitems(ctx, before, is) >= trip)) {
+		stopped[0] = true;
+		ctx.stopaction();
+	    }
+	};
+	try(Needs.Held h = Needs.inplace(watch)) {
 	    return(made0(ctx, log, before, trip, is));
 	}
     }

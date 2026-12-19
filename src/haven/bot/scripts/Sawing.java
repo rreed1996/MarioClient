@@ -89,7 +89,8 @@ public class Sawing {
      */
     private static int sawing(BotContext ctx, long id) {
 	/* Drinking doesn't stop this work: no step aside first. */
-	try(Needs.Held h = Needs.inplace()) {
+	/* Boards are dropped during a drink too. */
+	try(Needs.Held h = Needs.inplace(() -> dropboards(ctx))) {
 	    return(sawing0(ctx, id));
 	}
     }

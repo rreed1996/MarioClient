@@ -456,7 +456,19 @@ public class ClearBot extends Bot {
      */
     private void chipping(BotContext ctx, long id, Map<String, Integer> before) {
 	/* Drinking doesn't stop this work: no step aside first. */
-	try(Needs.Held h = Needs.inplace()) {
+	/* The same watch during a drink: stones dropped, or the pass stopped with one square free. */
+	Runnable watch = () -> {
+	    if(drop) {
+		gained(ctx, before, stone);
+		for(String n : new TreeSet<>(stone)) {
+		    if(mine.contains(n) && (Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) > 0))
+			Felling.dropall(ctx, n);
+		}
+	    } else if(ctx.freeslots(ctx.maininv()) <= 1) {
+		ctx.stopaction();
+	    }
+	};
+	try(Needs.Held h = Needs.inplace(watch)) {
 	    chipping0(ctx, id, before);
 	}
     }
