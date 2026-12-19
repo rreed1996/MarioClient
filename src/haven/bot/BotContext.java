@@ -87,6 +87,58 @@ public class BotContext {
      * is far away or in another map area (house, cellar...). Throws if it
      * can't be reached.
      */
+    /*
+     * Walks that keep failing around one spot (within 5 tiles): after STUCKHOME, home to the
+     * hearth fire, then back to the work area by its routes (owner, 2026-12-18).
+     */
+    public static final long STUCKHOME = 2 * 60 * 1000;
+    private long stucksince = 0;
+    private Coord2d stuckat = null;
+    private boolean unsticking = false;
+
+    /* A walk arrived: not stuck. */
+    void walkok() {
+	stucksince = 0;
+	stuckat = null;
+    }
+
+    /*
+     * A walk failed or got stuck. True if that made the character go home and back,
+     * so the walk's goal is out of date and the walk should give up.
+     */
+    boolean walkstuck() {
+	if(unsticking)
+	    return(false);
+	Coord2d me = mypos();
+	long now = System.currentTimeMillis();
+	if((me == null) || (stuckat == null) || (me.dist(stuckat) > 5 * MCache.tilesz.x)) {
+	    stucksince = now;
+	    stuckat = me;
+	    return(false);
+	}
+	if(now - stucksince < STUCKHOME)
+	    return(false);
+	unsticking = true;
+	try {
+	    log("Stuck here for %d minutes: travelling home to the hearth fire", STUCKHOME / 60000);
+	    if(!Travel.home(this)) {
+		log("Travelling home didn't move the character");
+		return(false);
+	    }
+	    Areas.Area wa = workarea;
+	    Area wt = worktiles;
+	    if(wa != null) {
+		log("Going back to %s by its routes", wa.name);
+		if(!nav.go(wa.center(), reach(wt), () -> wa.tiles(lc), Arrival.node(wa)))
+		    log("Couldn't get back to %s from home", wa.name);
+	    }
+	    return(true);
+	} finally {
+	    unsticking = false;
+	    walkok();
+	}
+    }
+
     /* The area last arrived at and its tiles then: a trip away (a refill) comes back through its arrival waypoint. */
     public Areas.Area workarea;
     public Area worktiles;

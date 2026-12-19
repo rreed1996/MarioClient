@@ -49,7 +49,12 @@ public class Walker {
 
     public Outcome walk(Coord2d goal, double tol, Set<Long> ignore, long timeout) {
 	try {
-	    return(walk0(goal, tol, ignore, timeout));
+	    Outcome r = walk0(goal, tol, ignore, timeout);
+	    if(r == Outcome.ARRIVED)
+		ctx.walkok();
+	    else
+		ctx.walkstuck();
+	    return(r);
 	} finally {
 	    BotAim.walked();
 	}
@@ -92,6 +97,8 @@ public class Walker {
 	    }
 	    if(res == null) {
 		ctx.note("Walking: no path from %s to %s (%d of %d), stepping aside", me, goal, stuck + 1, MAXSTUCK);
+		if(ctx.walkstuck())
+		    return(fail("stuck too long; went home and back"));
 		if(++stuck >= MAXSTUCK)
 		    return(fail("no path"));
 		side = -side;
@@ -104,6 +111,8 @@ public class Walker {
 		break;
 	    case STUCK:
 		ctx.note("Walking: stuck (%d of %d), stepping aside and re-planning", stuck + 1, MAXSTUCK);
+		if(ctx.walkstuck())
+		    return(fail("stuck too long; went home and back"));
 		if(++stuck >= MAXSTUCK)
 		    return(fail("stuck too many times"));
 		side = -side;

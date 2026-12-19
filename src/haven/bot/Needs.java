@@ -453,6 +453,23 @@ public class Needs {
 	    if(haven.Area.corn(w.ul.sub(10, 10), w.br.add(10, 10)).contains(BotContext.tileof(me)))
 		arr = Arrival.node(ctx.workarea);
 	}
+	/* Else the area it stands in that has an arrival waypoint (a side trip replaced the work area). */
+	if((arr < 0) && (me != null)) {
+	    Coord tc = BotContext.tileof(me);
+	    for(Areas.Area z : ctx.areas.all()) {
+		int n = Arrival.node(z);
+		if((n < 0) || (ctx.graph.node(n) == null))
+		    continue;
+		try {
+		    haven.Area t = z.tiles(ctx.lc);
+		    if((t != null) && t.contains(tc)) {
+			arr = n;
+			break;
+		    }
+		} catch(Loading l) {
+		}
+	    }
+	}
 	int milk = 0, wat = 0;
 	unreached.set(false);
 	List<GItem> todo = vessels(ctx, true);
