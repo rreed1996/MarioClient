@@ -125,7 +125,7 @@ public class BotManager {
     /* Activity and log, for troubleshooting */
 
     private static final int LOGKEEP = 1000;	/* Long enough for a recording session (ActionLog). */
-    private static final long LOGFILEMAX = 512 * 1024;
+    private static final long LOGFILEMAX = 8 * 1024 * 1024;
     private final LinkedList<String> recent = new LinkedList<>();
     /* Scheduled runs keep the whole session's log for the run file. */
     private final List<String> session = new ArrayList<>();
@@ -179,11 +179,9 @@ public class BotManager {
 	try {
 	    java.nio.file.Path f = Store.dir().resolve("botlog.txt");
 	    java.nio.file.Files.createDirectories(f.getParent());
-	    if(java.nio.file.Files.exists(f) && (java.nio.file.Files.size(f) > LOGFILEMAX)) {
-		/* Keep the newer half. */
-		List<String> all = java.nio.file.Files.readAllLines(f, java.nio.charset.StandardCharsets.UTF_8);
-		java.nio.file.Files.write(f, all.subList(all.size() / 2, all.size()), java.nio.charset.StandardCharsets.UTF_8);
-	    }
+	    /* Full: it becomes botlog-old.txt and a new one starts, so the hours before stay readable. */
+	    if(java.nio.file.Files.exists(f) && (java.nio.file.Files.size(f) > LOGFILEMAX))
+		java.nio.file.Files.move(f, f.resolveSibling("botlog-old.txt"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 	    java.nio.file.Files.write(f, Collections.singletonList(line), java.nio.charset.StandardCharsets.UTF_8,
 				      java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 	} catch(Exception e) {
