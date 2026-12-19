@@ -42,6 +42,24 @@ public class Milk {
     /* Walks to hub and reads every barrel and cistern of milk there. */
     public static List<Src> read(BotContext ctx, Areas.Area hub) {
 	Area tiles = ctx.arrive(hub);
+	List<Src> ret = read0(ctx, hub, tiles);
+	/*
+	 * Just arrived, a barrel's contents may not be drawn yet and it reads as empty: with barrels there
+	 * but no milk found, read again after their looks have had time to load.
+	 */
+	if(ret.isEmpty() && !Barrels.inarea(ctx, tiles).isEmpty()) {
+	    ctx.sleep(3000);
+	    ret = read0(ctx, hub, tiles);
+	}
+	List<String> d = new ArrayList<>();
+	for(Src s : ret)
+	    d.add(s.toString());
+	ctx.log("Milk: %s holds %.0f l (%s)", hub.name, total(ret), d.isEmpty() ? "no milk" : String.join(", ", d));
+	record(ctx, hub, total(ret), ret.size(), String.join("; ", d));
+	return(ret);
+    }
+
+    private static List<Src> read0(BotContext ctx, Areas.Area hub, Area tiles) {
 	List<Src> ret = new ArrayList<>();
 	for(Gob b : Barrels.inarea(ctx, tiles)) {
 	    ctx.check();
@@ -72,11 +90,6 @@ public class Milk {
 		ret.add(new Src(c, true, Swill.readcistern(tx)[0], kind(tx)));
 	    ctx.closewait(w);
 	}
-	List<String> d = new ArrayList<>();
-	for(Src s : ret)
-	    d.add(s.toString());
-	ctx.log("Milk: %s holds %.0f l (%s)", hub.name, total(ret), d.isEmpty() ? "no milk" : String.join(", ", d));
-	record(ctx, hub, total(ret), ret.size(), String.join("; ", d));
 	return(ret);
     }
 
