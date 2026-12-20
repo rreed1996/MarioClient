@@ -620,6 +620,17 @@ public class AreaWindow extends Window {
 			});
 		    sb.settip("The side each tree is felled from (click to turn: N, E, S, W). It falls the other way. Tried first; another side is used when its landing line is blocked");
 		    y += UI.scale(30);
+		    CheckBox lb = new CheckBox("Only logs from trees");
+		    lb.a = Trees.leavetree(a);
+		    lb.changed(on -> {
+			    List<String> nsp = Trees.withleavetree(a.specs, on);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    touch();
+			});
+		    p.add(lb, 0, y);
+		    lb.settip("Nothing is taken from the trees and bushes (no seeds, bark, branches), and what falls when felling or removing stumps and bushes is left on the ground. Logs still go to the Logs area");
+		    y += UI.scale(30);
 		} else if(r.equals(Trees.COMPOST)) {
 		    y = head(p, pretty(r), y);
 		    p.add(new Label("Worms:"), 0, y + UI.scale(3));

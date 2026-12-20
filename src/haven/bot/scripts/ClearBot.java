@@ -23,6 +23,8 @@ public class ClearBot extends Bot {
     private final Set<String> cached = new TreeSet<>();
     private final List<String> notes = new ArrayList<>();
     private boolean drop;
+    /* Nothing gathered from trees and bushes, and what they drop left lying (drop=yes, or the area's "treeleave"). */
+    private boolean leave;
     private int ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
@@ -37,6 +39,7 @@ public class ClearBot extends Bot {
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	area = z;
+	leave = drop || Trees.leavetree(z);
 	/* Sections kept relative to the area's corner: its tiles are read again each time (here). */
 	List<haven.Area> secs = Sections.snake(haven.Area.sized(Coord.z, tiles.sz()), Sections.SIZE);
 	boolean done = false;
@@ -149,6 +152,7 @@ public class ClearBot extends Bot {
 	if(side == null)
 	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
 	area = z;
+	leave = drop || Trees.leavetree(z);
 	sec = rel;
 	seen = false;
 	thisround.clear();
@@ -632,7 +636,7 @@ public class ClearBot extends Bot {
      * then comes back to the same one. Nothing with drop=yes: it would only be dropped.
      */
     private void gatherall(BotContext ctx) throws Exception {
-	if(drop)
+	if(leave)
 	    return;
 	while(true) {
 	    ctx.check();
@@ -716,7 +720,7 @@ public class ClearBot extends Bot {
 
     /* Notes what dropped near tile tc since lying was noted. Nothing with drop=yes: it is left lying. */
     private void dropsat(BotContext ctx, Coord tc, Set<Long> lying) {
-	if(drop)
+	if(leave)
 	    return;
 	Set<Long> now = ground(ctx, tc);
 	now.removeAll(lying);
@@ -843,8 +847,8 @@ public class ClearBot extends Bot {
 
     /* Picks up what fell near tile tc since lying was noted (blocks, branches), and puts it away. */
     private void pickup(BotContext ctx, Coord tc, Set<Long> lying) throws Exception {
-	/* With drop=yes what falls is left lying: it would only be dropped again. */
-	if(drop)
+	/* With drop=yes or the area's "treeleave", what falls is left lying. */
+	if(leave)
 	    return;
 	haven.Area near = haven.Area.corn(tc.sub(3, 3), tc.add(4, 4));
 	for(int i = 0; i < 4; i++) {
@@ -926,7 +930,7 @@ public class ClearBot extends Bot {
 
     /* Chops log g into blocks where it lies, putting the blocks away as they come. True once it is gone. */
     private boolean blocks(BotContext ctx, Gob g) throws Exception {
-	return(blocks(ctx, g, drop));
+	return(blocks(ctx, g, leave));
     }
 
     /* With drop, the blocks are dropped as they come and left lying. */
