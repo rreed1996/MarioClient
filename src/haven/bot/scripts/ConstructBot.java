@@ -19,7 +19,7 @@ public class ConstructBot extends Bot {
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	List<Areas.Area> todo = areas(ctx, arg(args, "area", "").trim());
-	int built = 0, placed = 0, blocked = 0;
+	int built = 0, placed = 0, blocked = 0, started = 0;
 	String why = null;
 	outer:
 	for(Areas.Area a : todo) {
@@ -41,6 +41,8 @@ public class ConstructBot extends Bot {
 		locs.add(ctx.lc.loc(c));
 	    ctx.log("Construct: %s plans %d %s", a.name, spots.size(), title);
 	    boolean counted = false;
+	    /* Materials storage is out of: the next buildings are still started with what there is (owner). */
+	    Set<String> isshort = new LinkedHashSet<>();
 	    for(Locator.Loc l : locs) {
 		ctx.check();
 		Coord2d c = ctx.lc.resolve(l);
@@ -66,6 +68,7 @@ public class ConstructBot extends Bot {
 		    placed++;
 		}
 		BuildBot.Opts o = new BuildBot.Opts();
+		o.isshort = isshort;
 		/* An empty sign is gone when the character leaves for materials: it is placed again on the way back. */
 		o.replace = () -> {
 		    Coord2d c2 = ctx.lc.resolve(l);
@@ -107,6 +110,9 @@ public class ConstructBot extends Bot {
 		}
 		if(r == BuildBot.Result.DONE) {
 		    AutoRun.setmade(++built);
+		} else if((r == BuildBot.Result.SHORT) && (o.putin > 0)) {
+		    started++;
+		    ctx.log("Construct: the %s at %s is started; storage is out of some of its materials, going on to the next", title, BotContext.tileof(c));
 		} else if((r == BuildBot.Result.SHORT) || (r == BuildBot.Result.SKIPPED)) {
 		    /* #information already says what is missing. */
 		    why = (r == BuildBot.Result.SHORT) ? "storage ran out of materials" : "a material has no items chosen (Scheduler, Orders tab, Construction groups)";
@@ -117,7 +123,8 @@ public class ConstructBot extends Bot {
 	    }
 	}
 	AutoRun.setmade(built);
-	String line = String.format("Construct: %d built, %d sign(s) placed%s%s", built, placed,
+	String line = String.format("Construct: %d built, %d sign(s) placed%s%s%s", built, placed,
+				    (started > 0) ? (", " + started + " started and waiting for materials") : "",
 				    (blocked > 0) ? (", " + blocked + " spot(s) taken by something else or not placeable") : "",
 				    (why != null) ? ("; stopped: " + why) : "");
 	ctx.log("%s", line);

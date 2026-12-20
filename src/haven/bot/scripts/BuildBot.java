@@ -276,11 +276,20 @@ public class BuildBot extends Bot {
 	public int total = 0;
 	/* What is being built, for the count's notice ("12 log cabins"). */
 	public String what = "";
+	/*
+	 * Materials storage is out of, kept from sign to sign by the caller: they aren't looked for
+	 * again at the next sign, which is still started with the materials there are (owner, 2026-12-19).
+	 */
+	public Set<String> isshort = new LinkedHashSet<>();
+	/* Set by buildsign: how many items went into the sign. */
+	public int putin = 0;
     }
 
     private Quality quality = Quality.ANY;
     /* Materials storage ran out of while this sign was worked on. */
-    private final Set<String> isshort = new LinkedHashSet<>();
+    private Set<String> isshort = new LinkedHashSet<>();
+    /* Items put into the sign by this call. */
+    private int putcount = 0;
     private int total = 0;
     private String what = "";
 
@@ -289,7 +298,11 @@ public class BuildBot extends Bot {
 	b.quality = (o.quality == null) ? Quality.ANY : o.quality;
 	b.total = o.total;
 	b.what = o.what;
-	return(b.buildone(ctx, g, o.only, o.trip, o.replace));
+	if(o.isshort != null)
+	    b.isshort = o.isshort;
+	Result r = b.buildone(ctx, g, o.only, o.trip, o.replace);
+	o.putin = b.putcount;
+	return(r);
     }
 
     /* The same; replace puts the sign down again when it is gone on the way back (null: it is given up). */
@@ -434,6 +447,7 @@ public class BuildBot extends Bot {
 	    for(String k : before.keySet())
 		putin.merge(k, before.get(k) - after.getOrDefault(k, 0), Integer::sum);
 	    savesigns();
+	    putcount += Math.max(0, total(before) - total(after));
 	    ctx.log("Build: put %d item(s) into the %s", total(before) - total(after), bname);
 	    if(gone(ctx, g))
 		return(finished(ctx, l, bname));
