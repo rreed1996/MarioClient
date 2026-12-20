@@ -409,6 +409,9 @@ public class Felling {
 	    ctx.waitfor(() -> Inv.units(ctx, w -> true) > before, 3000);
 	    Taking.settle(ctx, n -> true);
 	    got += Math.max(0, Inv.units(ctx, w -> true) - before);
+	    /* A copy that didn't fit lands on the cursor: the inventory is full. */
+	    if(ctx.holding())
+		break;
 	}
 	return(got);
     }

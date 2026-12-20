@@ -297,6 +297,7 @@ public class PickItems extends Bot {
 		Map<String, Integer> before = Inv.unitsbyname(ctx);
 		Map<String, Integer> gbefore = counts(ctx, s, k);
 		int n = Felling.pickground(ctx, s, k::contains, size(k));
+		clearhand(ctx);
 		learn(ctx, k, before);
 		if(n > 0) {
 		    /* Credited to the kinds that left the ground. */
@@ -356,8 +357,21 @@ public class PickItems extends Bot {
 	}
     }
 
+    /*
+     * With the inventory full, the last copy picked up lands on the cursor (owner 2026-12-20): it is
+     * dropped at the character's feet, to be picked up again after the storage trip.
+     */
+    private static void clearhand(BotContext ctx) {
+	if(!ctx.holding())
+	    return;
+	ctx.dropheld();
+	if(!ctx.waitfor(() -> !ctx.holding(), 3000))
+	    ctx.note("Couldn't drop the item on the cursor");
+    }
+
     /* Stores what was picked up, like deposit. False when some of it found no room anywhere. */
     private boolean store(BotContext ctx) throws Exception {
+	clearhand(ctx);
 	got.removeIf(n -> Inv.units(ctx, w -> n.equals(BotContext.itemname(w))) == 0);
 	if(got.isEmpty())
 	    return(true);
