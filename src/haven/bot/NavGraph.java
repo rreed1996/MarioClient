@@ -539,12 +539,21 @@ public class NavGraph {
 	return(false);
     }
 
-    /* The walking link between a and b taken out, either way round. Returns whether there was one. */
+    /* Whether a portal edge joins a and b, either way round. */
+    public synchronized boolean portal(Node a, Node b) {
+	for(Edge e : edges) {
+	    if(e.portal && (((e.a == a.id) && (e.b == b.id)) || ((e.a == b.id) && (e.b == a.id))))
+		return(true);
+	}
+	return(false);
+    }
+
+    /* Every link between a and b taken out, walking and portal, either way round. Returns whether there was one. */
     public synchronized boolean unlink(Node a, Node b) {
 	boolean any = false;
 	for(Iterator<Edge> i = edges.iterator(); i.hasNext();) {
 	    Edge e = i.next();
-	    if(!e.portal && (((e.a == a.id) && (e.b == b.id)) || ((e.a == b.id) && (e.b == a.id)))) {
+	    if(((e.a == a.id) && (e.b == b.id)) || ((e.a == b.id) && (e.b == a.id))) {
 		i.remove();
 		goneedges.add(e);
 		any = true;

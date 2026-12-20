@@ -132,17 +132,17 @@ public class WaypointWindow extends Window {
 		    this.remove.change("Remove closest");
 		    act(() -> Waypoints.remove(mgr));
 	    }), x2, y);
-	remove.settip("Removes the waypoint closest to you (within 5 tiles) and its links; doors, stairs and ladders are kept");
+	remove.settip("Removes the waypoint closest to you (within 5 tiles) and its links; one with a door, stairs, ladder or mine-hole link is kept until that is unlinked");
 	y += UI.scale(28);
 	add(new Button(bw, "Link from here", () -> act(() -> Waypoints.from(mgr, false))), 0, y)
 	    .settip("Picks the waypoint closest to you (blue on the map)");
 	add(new Button(bw, "Link to here", () -> act(() -> Waypoints.to(mgr))), x2, y)
-	    .settip("Links the blue waypoint to the waypoint closest to you");
+	    .settip("Links the blue waypoint to the waypoint closest to you. If you right-clicked a door, stairs, ladder or mine hole and went through it since, the link goes through that, this way only");
 	y += UI.scale(28);
 	add(new Button(bw, "Unlink from here", () -> act(() -> Waypoints.from(mgr, true))), 0, y)
 	    .settip("Picks the waypoint closest to you (blue on the map)");
 	add(new Button(bw, "Unlink to here", () -> act(() -> Waypoints.to(mgr))), x2, y)
-	    .settip("Takes away the link between the blue waypoint and the waypoint closest to you");
+	    .settip("Takes away the link between the blue waypoint and the waypoint closest to you, also one through a door, stairs, ladder or mine hole");
 	y += UI.scale(28);
 	add(new Button(bw, "Cancel", () -> {Waypoints.picked = -1; say("");}), 0, y)
 	    .settip("Forgets the blue waypoint");
