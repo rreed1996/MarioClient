@@ -279,6 +279,8 @@ public class BuildBot extends Bot {
     }
 
     private Quality quality = Quality.ANY;
+    /* Materials storage ran out of while this sign was worked on. */
+    private final Set<String> isshort = new LinkedHashSet<>();
     private int total = 0;
     private String what = "";
 
@@ -387,7 +389,7 @@ public class BuildBot extends Bot {
 		    stockcheck(ctx, plan, total, what.isEmpty() ? bname : what, quality);
 		    total = 0;
 		}
-		out = fetch(ctx, plan, quality);
+		out = fetch(ctx, plan, quality, isshort);
 	    }
 	    Map<String, Integer> before = carried(ctx, plan.keySet());
 	    if(total(before) == 0) {
@@ -395,7 +397,8 @@ public class BuildBot extends Bot {
 		    ctx.log("Build: no room in the bag for the %s's materials", bname);
 		    Notify.info("Build: the %s is not finished. The bag has no room for its materials; make room in it.", bname);
 		} else {
-		    short_(ctx, bname, out);
+		    isshort.addAll(out);
+		    short_(ctx, bname, new ArrayList<>(isshort));
 		}
 		return(Result.SHORT);
 	    }
@@ -436,9 +439,14 @@ public class BuildBot extends Bot {
 		return(finished(ctx, l, bname));
 	    if(w == null)
 		return(Result.FAILED);
-	    if(!out.isEmpty()) {
+	    /*
+	     * Storage is out of a material (owner, 2026-12-19): the others are still fetched and put in,
+	     * round after round, as long as a round puts something in; the short one isn't looked for again.
+	     */
+	    isshort.addAll(out);
+	    if(!out.isEmpty() && (total(before) - total(after) <= 0)) {
 		ctx.closewindow(w);
-		short_(ctx, bname, out);
+		short_(ctx, bname, new ArrayList<>(isshort));
 		return(Result.SHORT);
 	    }
 	    ctx.closewindow(w);
@@ -579,10 +587,15 @@ public class BuildBot extends Bot {
      * Fetches the plan from the nearest areas listing each item (Take, then Put), in order,
      * as far as the bag holds. Returns the items storage had too few of.
      */
-    private static List<String> fetch(BotContext ctx, Map<String, Integer> plan, Quality ql) {
+    private static List<String> fetch(BotContext ctx, Map<String, Integer> plan, Quality ql, Set<String> skip) {
 	List<String> out = new ArrayList<>();
 	for(Map.Entry<String, Integer> e : plan.entrySet()) {
 	    String it = e.getKey();
+	    /* Found short on an earlier round: not walked to again. */
+	    if(skip.contains(it)) {
+		out.add(it);
+		continue;
+	    }
 	    Predicate<WItem> want = w -> match(it, BotContext.itemname(w)) && ql.takes(BotContext.q(w));
 	    /* A pile's window shows the material (Board), not the kind: under Any, that matches too. */
 	    Predicate<String> wantname = nm -> match(it, nm) || (Areas.isgroup(it) && it.equals(BuildGroups.any(nm)));
