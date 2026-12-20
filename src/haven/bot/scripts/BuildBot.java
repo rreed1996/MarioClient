@@ -407,6 +407,8 @@ public class BuildBot extends Bot {
 	    }
 	    List<String> out = new ArrayList<>();
 	    if((trip == null) || away) {
+		/* Traveller's sacks in both hands: more room for each trip. */
+		Tools.sacks(ctx);
 		putaway(ctx, plan);
 		if(total > 0) {
 		    /* Once, at storage anyway: is there enough for every building planned? */
@@ -709,6 +711,19 @@ public class BuildBot extends Bot {
 		out.add(it);
 	}
 	return(out);
+    }
+
+    /* Is the item a building material: one chosen for any sign's material (Construction groups). */
+    static boolean material(String item) {
+	if(item == null)
+	    return(false);
+	for(BuildGroups.Group g : BuildGroups.all()) {
+	    for(String k : g.items.keySet()) {
+		if(match(k, item))
+		    return(true);
+	    }
+	}
+	return(false);
     }
 
     /* Does a plan entry take the item: the item itself, or any of a group's (Any board, Any stone). */

@@ -221,6 +221,21 @@ public class CellarBot extends Bot {
 		throw(new IllegalStateException("The Cellar Door sign was placed but isn't built (see #information); the cellar can't be dug yet"));
 	}
 	String err = Tools.put(ctx, Felling::ispickaxe, "pickaxe");
+	/* A traveller's sack with leftovers in its squares can't come off: they are put away, and it is tried again. */
+	if((err != null) && (Tools.sacksworn(ctx) > 0) && (house != null)) {
+	    java.util.function.Predicate<WItem> left = w -> BuildBot.material(BotContext.itemname(w));
+	    int n = Inv.units(ctx, left);
+	    if(n > 0) {
+		ctx.log("Cellar: the sacks can't come off with %d leftover material(s) in the bag; putting them away", n);
+		house.exit(ctx);
+		Storing.away(ctx, left, true);
+		house.enter(ctx);
+		door = door(ctx);
+		if(door == null)
+		    throw(new IllegalStateException("The cellar door isn't in view after putting the leftovers away"));
+		err = Tools.put(ctx, Felling::ispickaxe, "pickaxe");
+	    }
+	}
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig the cellar: " + err));
 	/* What is carried now (after building the sign, its leftovers too) is never dropped. */
