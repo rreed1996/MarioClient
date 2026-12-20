@@ -34,7 +34,8 @@ public class ClayBot extends Bot {
 	    store(ctx);
 	    return;
 	}
-	try {
+	/* Out of milk the job's own trip runs (milkrun), never a walk to a hub from the clay (owner, 2026-12-20). */
+	try(Needs.Held nr = Needs.norefill()) {
 	    run0(ctx, args);
 	} catch(BotContext.Stopped e) {
 	    throw(e);
@@ -511,7 +512,7 @@ public class ClayBot extends Bot {
 	    hearth(ctx, "out of milk");
 	store(ctx, out);
 	ctx.note("Topping up milk");
-	Needs.refill(ctx);
+	Needs.refillnow(ctx);
 	if(milkout(ctx))
 	    throw(new IllegalStateException("out of milk, and the Drinking hubs gave none"));
 	ctx.log("Clay: milk topped up; back to the clay");

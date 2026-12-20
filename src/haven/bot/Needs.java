@@ -425,7 +425,27 @@ public class Needs {
      * when no hub had milk and water is allowed. Walks back after. False if
      * nothing was filled.
      */
+    /*
+     * Jobs that make their own milk trip (the clay bot: home to the hearth fire, store, then the hub;
+     * owner, 2026-12-20) hold off the walk to a hub from a drink: the drink ends and the job sees no milk.
+     */
+    private static final ThreadLocal<int[]> norefill = ThreadLocal.withInitial(() -> new int[1]);
+
+    public static Held norefill() {
+	norefill.get()[0]++;
+	return(() -> norefill.get()[0]--);
+    }
+
     public static boolean refill(BotContext ctx) {
+	if(norefill.get()[0] > 0) {
+	    ctx.log("Out of milk: no walk to a Drinking hub from here; the job makes its own milk trip");
+	    return(false);
+	}
+	return(refillnow(ctx));
+    }
+
+    /* The refill itself, even while held off (the job's own milk trip). */
+    public static boolean refillnow(BotContext ctx) {
 	/*
 	 * The hub is arrived at like any area, which would make it the work area: kept as it
 	 * was, so every later trip back also ends at the work area's arrival waypoint (owner,
@@ -737,6 +757,10 @@ public class Needs {
 	if(!anymilk && !refilled) {
 	    refill(ctx);
 	    refilled = true;
+	}
+	if(drinks(ctx).isEmpty() && (norefill.get()[0] > 0)) {
+	    ctx.log("%s: no milk left; the job's own milk trip comes next", start);
+	    return(false);
 	}
 	if(drinks(ctx).isEmpty()) {
 	    Notify.alert("drink", "%s and nothing to drink (no milk%s on the character)", start, water ? " or water" : "");
