@@ -349,6 +349,27 @@ public class Tools {
 	return(EquipSets.issack(res));
     }
 
+    /*
+     * Before sacks come off: building materials carried are put back in storage where they can be
+     * (whatever is left is moved out of the sacks' squares when one comes off, EquipSets.takeoff).
+     */
+    public static void storeleft(BotContext ctx) {
+	if(sacksworn(ctx) == 0)
+	    return;
+	java.util.function.Predicate<WItem> mat = w -> BuildBot.material(BotContext.itemname(w));
+	int n = Inv.units(ctx, mat);
+	if(n == 0)
+	    return;
+	ctx.log("Tools: putting %d leftover material(s) back in storage before the sacks come off", n);
+	try {
+	    Storing.away(ctx, mat, true);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    ctx.log("Tools: couldn't store the leftovers: %s", e.getMessage());
+	}
+    }
+
     /* How many sacks the hands hold. */
     public static int sacksworn(BotContext ctx) {
 	return(EquipSets.sacksworn(ctx));
@@ -435,6 +456,14 @@ public class Tools {
     public static void finish(BotContext ctx, Run run) throws Exception {
 	if(!run.used)
 	    return;
+	/* Sacks coming off (borrowed ones going back, or the start's hands going back on): leftover building materials are stored first. */
+	boolean off = false;
+	for(Borrowed b : run.borrowed)
+	    off |= issack(b.res);
+	for(String r : run.hands)
+	    off |= !issack(r);
+	if(off)
+	    storeleft(ctx);
 	for(Borrowed b : run.borrowed)
 	    putback(ctx, b);
 	run.borrowed.clear();
