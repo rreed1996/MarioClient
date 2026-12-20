@@ -47,12 +47,16 @@ public class Landscape {
 	return(0);
     }
 
-    /* The reference a landscaping area follows: the one chosen, else the only one there is, else null. */
+    /*
+     * The reference a landscaping area follows: the one chosen, else (none chosen, or the chosen one
+     * deleted or no longer a reference) the only one there is, else null.
+     */
     public static Areas.Area ref(Areas areas, Areas.Area a) {
 	int id = refid(a);
 	if(id > 0) {
 	    Areas.Area r = areas.get(id);
-	    return(((r != null) && r.has(REF, null)) ? r : null);
+	    if((r != null) && r.has(REF, null))
+		return(r);
 	}
 	Areas.Area only = null;
 	for(Areas.Area r : areas.all()) {
