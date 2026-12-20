@@ -16,6 +16,8 @@ import java.util.*;
 public class ConstructBot extends Bot {
     /* An object this near a spot's middle stands on it. */
     static final double ON = MCache.tilesz.x * 0.45;
+    /* Objects are surely in view this near the character. */
+    static final double SEE = 20 * MCache.tilesz.x;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	List<Areas.Area> todo = areas(ctx, arg(args, "area", "").trim());
@@ -35,12 +37,38 @@ public class ConstructBot extends Bot {
 	    Coord2d from = ctx.mypos();
 	    List<Coord2d> spots = Construction.spots(tiles, p);
 	    spots.sort(Comparator.comparingDouble((Coord2d c) -> -c.dist(from)));
-	    /* Signs already standing (an earlier run's, started or not) are gone on with first. */
+	    /*
+	     * An area can reach beyond what is in view: the character walks it once, to within SEE of
+	     * every spot, and notes the signs standing there. Signs already standing (an earlier run's,
+	     * started or not) are gone on with first.
+	     */
 	    List<Coord2d> begun = new ArrayList<>();
-	    for(Coord2d c : spots) {
-		if(signat(ctx, c) != null)
-		    begun.add(c);
+	    int tobuild = 0;
+	    {
+		List<Coord2d> todo = new ArrayList<>(spots), seenfrom = new ArrayList<>();
+		seenfrom.add(from);
+		while(!todo.isEmpty()) {
+		    ctx.check();
+		    Coord2d me = ctx.mypos();
+		    Coord2d c = Collections.min(todo, Comparator.comparingDouble((Coord2d x) -> x.dist(me)));
+		    todo.remove(c);
+		    boolean near = false;
+		    for(Coord2d v : seenfrom)
+			near |= (v.dist(c) <= SEE);
+		    if(!near) {
+			ctx.walk(c, 8 * MCache.tilesz.x);
+			ctx.waitfor(() -> ctx.lc.loaded(c), 3000);
+			Coord2d at = ctx.mypos();
+			if(at != null)
+			    seenfrom.add(at);
+		    }
+		    if(signat(ctx, c) != null)
+			begun.add(c);
+		    if((signat(ctx, c) != null) || (standing(ctx, c, p) == null))
+			tobuild++;
+		}
 	    }
+	    int left = tobuild;
 	    spots.removeAll(begun);
 	    spots.addAll(0, begun);
 	    if(!begun.isEmpty())
@@ -98,12 +126,6 @@ public class ConstructBot extends Bot {
 		/* The first sign of the area: storage is counted for every building still to come here. */
 		if(!counted) {
 		    counted = true;
-		    int left = 0;
-		    for(Locator.Loc l2 : locs) {
-			Coord2d c2 = ctx.lc.resolve(l2);
-			if((c2 != null) && ((signat(ctx, c2) != null) || (standing(ctx, c2, p) == null)))
-			    left++;
-		    }
 		    o.total = Math.max(1, left);
 		    o.what = title;
 		}
