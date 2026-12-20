@@ -172,6 +172,7 @@ public class Taking {
 	    /* Part of a pile (e.g. down to a keep amount): exactly n through
 	     * the window, sent in batches without waiting for each. */
 	    int got = 0;
+	    boolean stalled = false;
 	    while((got < n) && (ctx.freeslots(ctx.maininv()) > 0) && (box.parent != null)) {
 		ctx.check();
 		int c0 = carried(ctx, wantname), k = Math.min(20, n - got);
@@ -179,8 +180,10 @@ public class Taking {
 		    synchronized(ctx.ui) {box.wdgmsg("xfer2", -1, 1);}
 		    ctx.sleep(30);
 		}
-		if(!ctx.waitfor(() -> carried(ctx, wantname) > c0, 3000))
+		if(!ctx.waitfor(() -> carried(ctx, wantname) > c0, 3000)) {
+		    stalled = true;
 		    break;
+		}
 		settle(ctx, wantname);
 		got += carried(ctx, wantname) - c0;
 	    }
@@ -188,6 +191,12 @@ public class Taking {
 	    /* None came through the window: the bag has no space this item fits in. */
 	    if(got == 0) {
 		ctx.log("Taking: the pile at %s gave nothing; no room left for it", p.rc);
+		noroom.set(true);
+		return;
+	    }
+	    /* The pile held more than was asked of it and stopped giving: the bag is full for this item, storage isn't out of it. */
+	    if(stalled && (got < n)) {
+		ctx.log("Taking: the pile at %s gave %d of %d; no room left for more", p.rc, got, n);
 		noroom.set(true);
 		return;
 	    }
