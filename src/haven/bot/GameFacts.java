@@ -70,6 +70,7 @@ public class GameFacts {
 	f("act.survey", Kind.ACTION, "survey", null, null, "The Survey Land action (menu), then a rectangle selected on the map");
 	f("win.survey", Kind.WINDOW, "Land survey", null, "obj.survobj", "A land survey's window: target height, Dig, Remove");
 	f("item.soil", Kind.OBJECT, "gfx/invobjs/soil", null, null, "Soil, as dug (1x1, stacks)");
+	f("msg.surveyed", Kind.INFO, "This area is already being surveyed", null, null, "The game's message when a new survey overlaps one already out");
 	f("msg.needsoil", Kind.INFO, "You need soil to fill this up", null, null, "How the game's message begins when a survey has no soil left to fill with");
 	f("num.land.free", Kind.NUMBER, "10", null, null, "Free inventory squares at which landscaping stops digging to take the soil away (owner)");
 	f("act.pave", Kind.ACTION, "pave,stone", null, null, "The Lay Stone Paving action (menu), then a rectangle selected on the map; the game walks it laying one stone a tile");

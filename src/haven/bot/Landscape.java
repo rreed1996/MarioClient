@@ -215,7 +215,40 @@ public class Landscape {
      * Places a survey over tiles t: the Survey menu action and a selection sent to the map. The character
      * walks to its middle and the window opens. The window, or null when none came.
      */
+    /*
+     * place0, and when the game says the ground is already surveyed: the nearest survey flag (one an
+     * earlier run left) is removed and the survey placed again, up to 3 times.
+     */
     public static Window place(BotContext ctx, haven.Area t) {
+	Coord2d mid = BotContext.tilecenter(t.ul.add(t.sz().div(2)));
+	Set<Long> tried = new HashSet<>();
+	for(int i = 0; i < 4; i++) {
+	    long start = System.currentTimeMillis();
+	    Window w = place0(ctx, t, start);
+	    if((w != null) || !surveyed(ctx, start) || (i == 3))
+		return(w);
+	    Gob f = null;
+	    for(Gob g : ctx.gobs(o -> GameFacts.s("obj.survobj").equals(BotContext.resname(o)) && !tried.contains(o.id))) {
+		if((f == null) || (g.rc.dist(mid) < f.rc.dist(mid)))
+		    f = g;
+	    }
+	    if((f == null) || (f.rc.dist(mid) > 2 * Sections.SIZE * MCache.tilesz.x))
+		return(null);
+	    tried.add(f.id);
+	    ctx.note("Survey: the ground at %s is already surveyed; removing the survey at %s", t.ul, BotContext.tileof(f.rc));
+	    Window ow = open(ctx, f);
+	    if(ow != null)
+		remove(ctx, ow);
+	}
+	return(null);
+    }
+
+    private static boolean surveyed(BotContext ctx, long since) {
+	String m = ctx.gui.lastmsgtext;
+	return((ctx.gui.lastmsgat > since) && (m != null) && m.startsWith(GameFacts.s("msg.surveyed")));
+    }
+
+    private static Window place0(BotContext ctx, haven.Area t, long start) {
 	Window old = window(ctx);
 	if(old != null) {
 	    synchronized(ctx.ui) {old.wdgmsg("close");}
@@ -225,7 +258,7 @@ public class Landscape {
 	synchronized(ctx.ui) {ctx.gui.wdgmsg("act", GameFacts.s("act.survey"), 0);}
 	ctx.sleep(500);
 	synchronized(ctx.ui) {ctx.gui.map.wdgmsg("sel", t.ul, t.br.sub(1, 1), 0);}
-	if(!ctx.waitfor(() -> window(ctx) != null, 20000))
+	if(!ctx.waitfor(() -> (window(ctx) != null) || surveyed(ctx, start), 20000) || (window(ctx) == null))
 	    return(null);
 	/* The new window sends its own flat target first: let it go before ours. */
 	ctx.sleep(800);

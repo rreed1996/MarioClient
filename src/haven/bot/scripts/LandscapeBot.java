@@ -164,6 +164,9 @@ public class LandscapeBot extends Bot {
 
     /* Clearing */
 
+    /* Destroy answers given while clearing one area of the run, kept for the next. */
+    private final Set<String> cyes = new HashSet<>(), cno = new HashSet<>();
+
     /*
      * The clearing job on a Clearing area over the same tiles ("NAME - clearing"), which it deletes once
      * everything is cleared. One left by an earlier run is used again.
@@ -198,7 +201,14 @@ public class LandscapeBot extends Bot {
 	Map<String, String> ca = new LinkedHashMap<>();
 	ca.put("area", nm);
 	ca.put("drop", drop);
-	BotManager.registry.get("clear").get().run(ctx, ca);
+	Bot cb = BotManager.registry.get("clear").get();
+	if(cb instanceof ClearBot)
+	    ((ClearBot)cb).answered(cyes, cno);
+	cb.run(ctx, ca);
+	if(cb instanceof ClearBot) {
+	    cyes.addAll(((ClearBot)cb).yes());
+	    cno.addAll(((ClearBot)cb).no());
+	}
     }
 
     /* Levelling */

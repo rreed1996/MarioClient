@@ -137,6 +137,15 @@ public class ClearBot extends Bot {
     private final Map<String, Long> askedat = new HashMap<>();
     static final long NOANSWER = 5 * 60000L;
     private final Set<String> yes = new LinkedHashSet<>(), no = new LinkedHashSet<>();
+
+    /* Kinds answered in an earlier clearing of the same run (several areas levelled as one): not asked again. */
+    public void answered(Set<String> y, Set<String> n) {
+	yes.addAll(y);
+	no.addAll(n);
+    }
+
+    public Set<String> yes() {return(yes);}
+    public Set<String> no() {return(no);}
     private int ndestroyed;
 
     private static List<String> shortnames(Collection<String> res) {
