@@ -1211,8 +1211,34 @@ public class BotContext {
 	return((t == null) || t.contains(GameFacts.s("tile.field")));
     }
 
+    /*
+     * How many of each kind the character had on when the job started. Never dropped by any job: a kind
+     * is dropped only while more of it are carried than that (one dug up or gathered on top).
+     */
+    public final Map<String, Integer> protect = new HashMap<>();
+    private final Set<String> refused = new HashSet<>();
+
+    public void protectowned() {
+	protect.putAll(EquipSets.owned(this));
+    }
+
+    /* True (and logged once per kind) when dropping item res would take one of those carried at the start. */
+    public boolean isprotected(String res) {
+	if(res == null)
+	    return(false);
+	int had = protect.getOrDefault(Inv.shortname(res), 0);
+	if((had == 0) || (EquipSets.owned(this).getOrDefault(Inv.shortname(res), 0) > had))
+	    return(false);
+	if(refused.add(Inv.shortname(res)))
+	    log("Not dropping %s: it was worn or carried when the job started", Inv.shortname(res));
+	return(true);
+    }
+
     /* Drops the item held on the cursor onto the ground at the player's feet. */
     public void dropheld() {
+	WItem v = gui.vhand;
+	if((v != null) && isprotected(itemname(v)))
+	    return;
 	Coord2d me = mypos();
 	if(me != null)
 	    mapmsg("drop", Coord.z, me.floor(OCache.posres), 0);
@@ -1695,7 +1721,9 @@ public class BotContext {
 	    return(true);
 	WItem v = gui.vhand;
 	String nm = (v == null) ? null : itemname(v);
-	if((v != null) && (((drop != null) && drop.test(nm)) || ((junk != null) && (nm != null) && junk.test(nm)))) {
+	/* A drinking vessel is never junk. */
+	boolean vessel = (nm != null) && Arrays.asList(Needs.VESSELS).contains(Inv.shortname(nm).toLowerCase());
+	if((v != null) && (((drop != null) && drop.test(nm)) || ((junk != null) && (nm != null) && !vessel && junk.test(nm)))) {
 	    dropheld();
 	    waitfor(() -> !holding(), 2000);
 	}
@@ -1733,6 +1761,8 @@ public class BotContext {
 
     /* Ctrl-click: drops the item on the ground. */
     public void drop(WItem w) {
+	if(isprotected(itemname(w)))
+	    return;
 	touch(); synchronized(ui) {w.item.wdgmsg("drop", Coord.z);}
     }
 

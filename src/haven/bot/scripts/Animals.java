@@ -1137,6 +1137,8 @@ public class Animals {
 	double bestd = -1;
 	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
 	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
+		if(!tiles.contains(Coord.of(x, y)))
+		    continue;
 		Coord2d c = BotContext.tilecenter(Coord.of(x, y));
 		double d = Double.MAX_VALUE;
 		for(Gob g : there)

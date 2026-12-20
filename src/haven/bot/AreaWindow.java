@@ -139,14 +139,22 @@ public class AreaWindow extends Window {
 
     /* Selection and the right-hand side */
 
+    public void destroy() {
+	mgr.stoppaint();
+	super.destroy();
+    }
+
     private Areas.Area selected() {
 	return((selarea < 0) ? null : areas.get(selarea));
     }
 
     void select(Areas.Area a) {
 	flush();
-	if(a.id != selarea)
+	if(a.id != selarea) {
 	    closesettings();
+	    if(mgr.painting() != a)
+		mgr.stoppaint();
+	}
 	selarea = a.id;
 	selfolder = null;
 	rebuild();
@@ -155,6 +163,7 @@ public class AreaWindow extends Window {
     void select(String folder) {
 	flush();
 	closesettings();
+	mgr.stoppaint();
 	selarea = -1;
 	selfolder = folder;
 	rebuild();
@@ -294,11 +303,30 @@ public class AreaWindow extends Window {
 	/* Actions */
 	p.add(new Label("") {
 		public void tick(double dt) {
-		    settext(String.format("%d x %d tiles", a.sz.x, a.sz.y));
+		    settext(a.shaped() ? String.format("%d tiles, %dx%d", a.ntiles(), a.sz.x, a.sz.y) : String.format("%d x %d tiles", a.sz.x, a.sz.y));
 		}
 	    }, 0, y + UI.scale(4)).setcolor(Theme.TEXTDIM);
-	int bw = UI.scale(100), x = RW - (bw * 3) - UI.scale(8);
-	p.add(new Button(bw, "Redraw", () -> mgr.redrawarea(a)), x, y).settip("Drag a new rectangle on the map for this area");
+	int bw = UI.scale(86), x = RW - (bw * 4) - UI.scale(12);
+	p.add(new Button(bw, "Redraw", () -> mgr.redrawarea(a)), x, y).settip("Drag a new rectangle on the map for this area (painted tiles are dropped)");
+	x += bw + UI.scale(4);
+	Button pb = p.add(new Button(bw, "Paint tiles", (Runnable)null) {
+		boolean on = false;
+		public void tick(double dt) {
+		    super.tick(dt);
+		    boolean now = (mgr.painting() == a);
+		    if(now != on) {
+			on = now;
+			change(on ? "Done painting" : "Paint tiles");
+		    }
+		}
+	    }, x, y);
+	pb.action(() -> {
+		if(mgr.painting() == a)
+		    mgr.stoppaint();
+		else
+		    mgr.paintarea(a);
+	    });
+	pb.settip("Paint this area tile by tile on the map: left-drag adds tiles, right-drag removes them, Shift+drag fills a rectangle. Click again when done.");
 	x += bw + UI.scale(4);
 	p.add(new Button(bw, "Go there", () -> mgr.startjob("goto area=" + a.id)), x, y);
 	x += bw + UI.scale(4);

@@ -60,12 +60,6 @@ public class LandscapeBot extends Bot {
 	}
 	String what = (group.size() == 1) ? group.get(0).name : (ref.name + " (" + group.size() + " areas)");
 	area = group.get(0);
-	/* What is carried now stays all run; anything else but soil that comes in is dropped. */
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    String nm = BotContext.itemname(w);
-	    if(nm != null)
-		keep.add(nm);
-	}
 	/* The reference's heights first: far off, its map isn't loaded. */
 	haven.Area rt = ctx.arrive(ref);
 	ctx.sleep(1000);
@@ -81,8 +75,11 @@ public class LandscapeBot extends Bot {
 	    if(clear)
 		clear(ctx, z, arg(args, "drop", "yes"));
 	}
-	/* From here on soil or dug-up junk on the cursor is dropped when it won't fit (before a refill trip too). */
-	ctx.junk = nm -> issoil(nm) || !kept(nm);
+	/*
+	 * From here on what is stuck on the cursor and won't fit back is dropped (soil, dug-up things, stone,
+	 * clay, branches, blocks, boards...); what was carried at the start is kept by ctx.drop itself.
+	 */
+	ctx.junk = nm -> true;
 	List<Piece> pieces = pieces();
 	List<Piece> needsoil = new ArrayList<>();
 	int done = 0;
@@ -146,9 +143,13 @@ public class LandscapeBot extends Bot {
 	List<Piece> ret = new ArrayList<>();
 	for(haven.Area c : Sections.snake(box, Sections.SIZE)) {
 	    for(int i = 0; i < group.size(); i++) {
-		haven.Area in = c.overlap(haven.Area.sized(offs.get(i), group.get(i).sz));
-		if(in != null)
-		    ret.add(new Piece(i, in.xl(offs.get(i).inv())));
+		/* A painted area: one piece per fully painted rectangle, so unpainted tiles are left alone. */
+		Areas.Area g = group.get(i);
+		for(haven.Area pr : ShapedArea.rects(ShapedArea.of(haven.Area.sized(offs.get(i), g.sz), g.shaped() ? g.mask : null))) {
+		    haven.Area in = c.overlap(pr);
+		    if(in != null)
+			ret.add(new Piece(i, in.xl(offs.get(i).inv())));
+		}
 	    }
 	}
 	return(ret);
@@ -180,6 +181,12 @@ public class LandscapeBot extends Bot {
 	    c.specs.add(Trees.CLEARING);
 	    if(!z.folder.isEmpty())
 		c.folder = z.folder;
+	    ctx.areas.save();
+	}
+	/* The clearing copy covers the same painted tiles. */
+	boolean[] zm = z.shaped() ? z.mask.clone() : null;
+	if(c.sz.equals(z.sz) && !Arrays.equals(c.mask, zm)) {
+	    c.mask = zm;
 	    ctx.areas.save();
 	}
 	/* Routes end where they end for the Landscaping area: its arrival waypoint, not one learned for the copy. */
@@ -343,6 +350,7 @@ public class LandscapeBot extends Bot {
      * (FULL, the digging stopped), the game's "need soil" message, or 3 s with the character idle.
      */
     private Stop watch(BotContext ctx) {
+	digstart(ctx);
 	long start = System.currentTimeMillis(), quiet = 0;
 	int free = (int)GameFacts.i("num.land.free");
 	String need = GameFacts.s("msg.needsoil");
@@ -384,28 +392,43 @@ public class LandscapeBot extends Bot {
 	return((res != null) && res.equals(GameFacts.s("item.soil")));
     }
 
-    /* Item names carried when the run started: never dropped. */
-    private final Set<String> keep = new HashSet<>();
+    /* Kinds (short names) that came into the inventory or onto the cursor while a survey dug: worms, tubers, roots. */
+    private final Set<String> dug = new HashSet<>();
+    /* What was in the inventory and on the cursor when the current dig began. */
+    private final Set<WItem> atdig = Collections.newSetFromMap(new IdentityHashMap<>());
 
-    /*
-     * Everything but soil that wasn't carried when the run started (worms, roots, blocks the clearing
-     * left) is dropped where the character stands, one at a time from a stack until none is left.
-     */
-    private boolean kept(String nm) {
-	/* Tools the clearing may have put in the inventory are never dug-up junk. */
-	return(issoil(nm) || keep.contains(nm) || Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
+    private void digstart(BotContext ctx) {
+	atdig.clear();
+	atdig.addAll(ctx.items(ctx.maininv()));
+	if(ctx.gui.vhand != null)
+	    atdig.add(ctx.gui.vhand);
     }
 
+    /*
+     * Everything but soil that comes into the inventory or onto the cursor while a survey digs is dug
+     * up, whatever it is (a lost flask too), and dropped where the character stands, as is every item
+     * of a kind dug up before (the last of a stack). What was carried at the start stays: ctx.drop
+     * refuses to take the number of a kind below what the job started with.
+     */
     private void dropextras(BotContext ctx) {
-	if(ctx.holding()) {
-	    WItem v = ctx.gui.vhand;
-	    String nm = (v == null) ? null : BotContext.itemname(v);
-	    if((nm == null) || !kept(nm))
+	WItem v = ctx.gui.vhand;
+	if(v != null) {
+	    String nm = BotContext.itemname(v);
+	    if((nm != null) && !issoil(nm) && !atdig.contains(v))
+		dug.add(Inv.shortname(nm));
+	    if((nm != null) && !issoil(nm) && (dug.contains(Inv.shortname(nm)) || !ctx.putback()))
 		ctx.dropheld();
 	}
-	for(WItem w : ctx.items(ctx.maininv())) {
+	/* The ones that just came first, so a kind also carried from the start loses the new one. */
+	List<WItem> inv = new ArrayList<>(ctx.items(ctx.maininv()));
+	inv.sort(Comparator.comparing(w -> atdig.contains(w)));
+	for(WItem w : inv) {
 	    String nm = BotContext.itemname(w);
-	    if((nm != null) && !kept(nm))
+	    if((nm == null) || issoil(nm))
+		continue;
+	    if(!atdig.contains(w))
+		dug.add(Inv.shortname(nm));
+	    if(dug.contains(Inv.shortname(nm)))
 		ctx.drop(w);
 	}
     }
@@ -456,6 +479,12 @@ public class LandscapeBot extends Bot {
 	int[] grid = new int[w * h];
 	for(int y = 0; y < h; y++) {
 	    for(int x = 0; x < w; x++) {
+		/* A corner that touches no painted tile of a painted area counts as level: that ground is left alone. */
+		if((t instanceof ShapedArea) && !t.contains(t.ul.add(x, y)) && !t.contains(t.ul.add(x - 1, y)) &&
+		   !t.contains(t.ul.add(x, y - 1)) && !t.contains(t.ul.add(x - 1, y - 1))) {
+		    grid[(y * w) + x] = target;
+		    continue;
+		}
 		try {
 		    grid[(y * w) + x] = Landscape.steps(map.getfz(t.ul.add(x, y)), gran);
 		} catch(Loading l) {

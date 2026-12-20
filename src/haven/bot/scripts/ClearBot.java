@@ -68,6 +68,9 @@ public class ClearBot extends Bot {
 		for(int i = 0; i < secs.size(); i++) {
 		    sec = secs.get(i);
 		    seen = false;
+		    /* A painted area's section with no painted tiles has nothing to clear. */
+		    if(ShapedArea.clip(sec.xl(tiles.ul), tiles).area() == 0)
+			continue;
 		    if(secs.size() > 1)
 			ctx.note("Clearing %s: section %d of %d", z.name, i + 1, secs.size());
 		    gatherall(ctx);
@@ -306,7 +309,8 @@ public class ClearBot extends Bot {
 	if((now != null) && !now.ul.equals(tiles.ul))
 	    ret = haven.Area.corn(sec.ul.add(now.ul), sec.br.add(now.ul));
 	seen = true;
-	return(ret);
+	/* A painted area: only its painted tiles are cleared. */
+	return(ShapedArea.clip(ret, (now != null) ? now : tiles));
     }
 
     /* What is still to clear in the section, given-up objects not counted. */

@@ -530,6 +530,8 @@ public class Areas {
 	public boolean hidden = false;
 	/* Folder this area is filed under in the areas window; "" for none. */
 	public String folder = "";
+	/* Painted tiles (row-major over ul/sz), or null for the whole rectangle. */
+	public boolean[] mask = null;
 
 	Area(int id, String name, Loc ul, Coord sz, Color color) {
 	    this.id = id; this.name = name; this.ul = ul; this.sz = sz; this.color = color;
@@ -540,7 +542,22 @@ public class Areas {
 	    Coord2d c = lc.resolve(ul);
 	    if(c == null)
 		return(null);
-	    return(haven.Area.sized(c.add(MCache.tilesz.div(2)).floor(MCache.tilesz), sz));
+	    return(ShapedArea.of(haven.Area.sized(c.add(MCache.tilesz.div(2)).floor(MCache.tilesz), sz), mask));
+	}
+
+	/* Painted tile by tile (not a plain rectangle)? */
+	public boolean shaped() {
+	    return((mask != null) && (mask.length == sz.x * sz.y));
+	}
+
+	/* Number of tiles in the area (painted ones for a painted area). */
+	public int ntiles() {
+	    if(!shaped())
+		return(sz.x * sz.y);
+	    int n = 0;
+	    for(boolean b : mask)
+		if(b) n++;
+	    return(n);
 	}
 
 	public Loc center() {
@@ -677,7 +694,7 @@ public class Areas {
 	    if(o == null)
 		continue;
 	    Area n = e.getValue();
-	    o.name = n.name; o.ul = n.ul; o.sz = n.sz; o.color = n.color; o.hidden = n.hidden; o.folder = n.folder;
+	    o.name = n.name; o.ul = n.ul; o.sz = n.sz; o.color = n.color; o.hidden = n.hidden; o.folder = n.folder; o.mask = n.mask;
 	    o.specs.clear(); o.specs.addAll(n.specs);
 	    o.put.clear(); o.put.addAll(n.put);
 	    o.take.clear(); o.take.addAll(n.take);
@@ -705,6 +722,8 @@ public class Areas {
 		a.hidden = p[9].equals("1");
 		if(p.length > 10)
 		    a.folder = p[10].trim();
+		if(p.length > 11)
+		    a.mask = ShapedArea.decode(p[11], a.sz.x * a.sz.y);
 		if(!a.folder.isEmpty() && !folders.contains(a.folder))
 		    folders.add(a.folder);
 		areas.put(a.id, a);
@@ -753,7 +772,7 @@ public class Areas {
 				String.valueOf(a.sz.x), String.valueOf(a.sz.y),
 				Integer.toHexString(a.color.getRGB()),
 				String.join(";", a.specs), String.join(";", a.put), String.join(";", a.take),
-				a.hidden ? "1" : "0", a.folder.replace('\t', ' ')));
+				a.hidden ? "1" : "0", a.folder.replace('\t', ' '), a.shaped() ? ShapedArea.encode(a.mask) : ""));
 	}
 	Store.write(FILE, out);
 	filetime = mtime();
@@ -908,7 +927,46 @@ public class Areas {
     public synchronized void redraw(Locator lc, Area a, haven.Area tiles) {
 	a.ul = lc.loc(Coord2d.of(tiles.ul).mul(MCache.tilesz));
 	a.sz = tiles.sz();
+	a.mask = null;
 	save();
+    }
+
+    /*
+     * Adds (on) or removes painted tiles. The bounding rectangle grows to
+     * take new tiles and shrinks to the painted ones; a mask that covers its
+     * whole rectangle is dropped (plain rectangle again). Returns false if
+     * the area isn't on the loaded map or would be left with no tiles.
+     */
+    public synchronized boolean paint(Locator lc, Area a, Collection<Coord> tiles, boolean on) {
+	haven.Area cur = a.tiles(lc);
+	if(cur == null)
+	    return(false);
+	Set<Coord> set = new HashSet<>();
+	for(Coord c : cur)
+	    set.add(c);
+	if(on)
+	    set.addAll(tiles);
+	else
+	    set.removeAll(tiles);
+	if(set.isEmpty())
+	    return(false);
+	int x1 = Integer.MAX_VALUE, y1 = Integer.MAX_VALUE, x2 = Integer.MIN_VALUE, y2 = Integer.MIN_VALUE;
+	for(Coord c : set) {
+	    x1 = Math.min(x1, c.x); y1 = Math.min(y1, c.y);
+	    x2 = Math.max(x2, c.x); y2 = Math.max(y2, c.y);
+	}
+	haven.Area r = haven.Area.corn(Coord.of(x1, y1), Coord.of(x2 + 1, y2 + 1));
+	boolean[] m = new boolean[r.rsz()];
+	boolean full = true;
+	for(Coord c : r) {
+	    m[r.ri(c)] = set.contains(c);
+	    full &= m[r.ri(c)];
+	}
+	a.ul = lc.loc(Coord2d.of(r.ul).mul(MCache.tilesz));
+	a.sz = r.sz();
+	a.mask = full ? null : m;
+	save();
+	return(true);
     }
 
     public synchronized void remove(Area a) {
