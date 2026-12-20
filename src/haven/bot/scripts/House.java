@@ -270,16 +270,17 @@ public class House {
 	Gob d = insidedoor(ctx);
 	if(d == null)
 	    throw(new IllegalStateException("The door of the " + kind + " isn't in view from inside"));
-	/* First to the spot the door lets the character in at, by the bot's own path: from further off the game
-	 * walks to the door in a straight line and stops at whatever stands in the way, such as a cupboard. */
+	/* First to the spot the door lets the character in at, by the bot's own path (else up beside the door): from
+	 * further off the game walks to the door in a straight line and stops at whatever stands in the way. Doors,
+	 * stairs and the cellar door are all walked up to the same way before they are used. */
 	Coord2d by = null;
 	for(Locator.Loc l : arrivals.getOrDefault(0, Collections.emptyList())) {
 	    Coord2d c = ctx.lc.resolve(l);
 	    if((c != null) && (c.dist(d.rc) < 1.5 * MCache.tilesz.x) && ((by == null) || (c.dist(d.rc) < by.dist(d.rc))))
 		by = c;
 	}
-	if(by != null)
-	    ctx.walk(by, 0.3 * MCache.tilesz.x);
+	if((by == null) || !ctx.walk(by, 0.3 * MCache.tilesz.x))
+	    ctx.reach(d);
 	if(!hop(ctx, () -> ctx.rclick(d), null))
 	    throw(new IllegalStateException("Couldn't get out through the door of the " + kind));
 	in = false;
@@ -318,6 +319,7 @@ public class House {
 		Gob st = cellarstairs(ctx);
 		if(st == null)
 		    throw(new IllegalStateException("The cellar's stairs aren't in view"));
+		ctx.reach(st);
 		if(!hop(ctx, () -> ctx.rclick(st), null) || !ctx.waitfor(() -> insidedoor(ctx) != null, 15000))
 		    throw(new IllegalStateException("Couldn't get up out of the cellar"));
 		floor = 0;
@@ -325,6 +327,7 @@ public class House {
 		Gob st = upstairs(ctx);
 		if(st == null)
 		    throw(new IllegalStateException("No stairs up from floor " + (floor + 1) + " of the " + kind));
+		ctx.reach(st);
 		if(!hop(ctx, () -> ctx.rclick(st), null) || !ctx.waitfor(() -> downstairs(ctx) != null, 15000))
 		    throw(new IllegalStateException("Couldn't get up the stairs"));
 		floor++;
@@ -333,6 +336,7 @@ public class House {
 		if(st == null)
 		    throw(new IllegalStateException("No stairs down from floor " + (floor + 1) + " of the " + kind));
 		int to = floor - 1;
+		ctx.reach(st);
 		if(!hop(ctx, () -> ctx.rclick(st), null) || !ctx.waitfor(() -> (to == 0) ? (insidedoor(ctx) != null) : (downstairs(ctx) != null), 15000))
 		    throw(new IllegalStateException("Couldn't get down the stairs"));
 		floor = to;
@@ -340,6 +344,7 @@ public class House {
 		Gob cd = cellardoor(ctx);
 		if(cd == null)
 		    throw(new IllegalStateException("This " + kind + " has no cellar door"));
+		ctx.reach(cd);
 		if(!hop(ctx, () -> ctx.rclick(cd), () -> carried(ctx) != null)) {
 		    if(carried(ctx) != null)
 			throw(new Undug());
