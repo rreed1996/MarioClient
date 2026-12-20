@@ -867,13 +867,8 @@ public class ClearBot extends Bot {
 
     /* Logs */
 
-    /*
-     * The logs its trees dropped (TreeFall remembers where), then the other logs in the area. Only logs of
-     * trees felled here go to a Logs area: old logs that were lying in the area already are chopped into
-     * blocks that are dropped (Robert, 2026-12-20), so they don't take the Logs area's room.
-     */
+    /* Logs in the area, then the logs its trees dropped outside it (TreeFall remembers where). */
     private void logs(BotContext ctx, Areas.Area z, Coord2d from) throws Exception {
-	fallenlogs(ctx, from);
 	while(true) {
 	    ctx.check();
 	    haven.Area tiles = here(ctx);
@@ -885,15 +880,16 @@ public class ClearBot extends Bot {
 		break;
 	    onelog(ctx, l, from);
 	}
+	fallenlogs(ctx, from);
     }
 
     /*
-     * Log l carried to a Logs area for its wood when it is from a tree felled here, else sawn into boards
-     * or chopped into blocks where it lies; an old log is always chopped into blocks that are dropped.
+     * Log l carried to a Logs area for its wood, else sawn into boards or chopped into blocks where it lies.
+     * A Mirkwood old trunk is never carried: it is chopped into blocks that are dropped (Robert, 2026-12-20).
      */
     private void onelog(BotContext ctx, Gob l, Coord2d from) throws Exception {
-	boolean felled = TreeFall.remembered(l);
-	if(!drop && felled && stack(ctx, l, from)) {
+	boolean mirk = Felling.mirk(BotContext.resname(l));
+	if(!drop && !mirk && stack(ctx, l, from)) {
 	    nstacked++;
 	    return;
 	}
@@ -901,8 +897,7 @@ public class ClearBot extends Bot {
 	if(still == null)
 	    return;
 	roomfor(ctx, 8);
-	/* An old log that was lying here already: chopped into blocks that are dropped as they come (Robert, 2026-12-20). */
-	if(!felled) {
+	if(mirk) {
 	    if(blocks(ctx, still, true))
 		nblocked++;
 	    else

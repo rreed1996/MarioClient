@@ -212,16 +212,6 @@ public class TreeFall {
 	    savefallen();
     }
 
-    /* Is log g one whose fall was noted (a tree a job felled), not one that was lying there already? */
-    public static synchronized boolean remembered(Gob g) {
-	String r = BotContext.resname(g);
-	for(Object[] e : fallen()) {
-	    if(e[1].equals(r) && (((Coord2d)e[0]).dist(g.rc) <= SAME))
-		return(true);
-	}
-	return(false);
-    }
-
     private static Gob at(BotContext ctx, Object[] e, Set<Long> skip) {
 	Coord2d c = (Coord2d)e[0];
 	for(Gob g : ctx.gobs(o -> e[1].equals(BotContext.resname(o)) && (o.rc.dist(c) <= SAME) && !skip.contains(o.id) && !BotContext.carried(o)))
