@@ -27,6 +27,9 @@ public class CupboardBot extends Bot {
 
     private House house;
     private int built = 0, placed = 0, planned = 0, there = 0;
+    /* Cupboard signs from before with boards in them (part of planned), and the boards they still need, all together. */
+    private int started = 0;
+    private final Map<String, Integer> begunleft = new LinkedHashMap<>();
     /* Cupboards whose boards are still to be counted in storage (once, at the first sign). */
     private int tocount = 0;
     private BuildBot.Quality quality = BuildBot.Quality.ANY;
@@ -242,6 +245,7 @@ public class CupboardBot extends Bot {
 	Gob hd = House.insidedoor(ctx);
 	List<Coord> keep = new ArrayList<>();
 	List<Coord> fixed = new ArrayList<>();
+	List<Gob> signs = new ArrayList<>();
 	double s = 3.0;
 	double[][] probe = {{0, 0}, {s, s}, {-s, s}, {s, -s}, {-s, -s}};
 	for(Gob g : ctx.gobs(g -> true)) {
@@ -259,6 +263,8 @@ public class CupboardBot extends Bot {
 	    }
 	    if(r.equals(cup) || r.equals(sign)) {
 		fixed.add(gt);
+		if(r.equals(sign) && room.contains(gt))
+		    signs.add(g);
 		continue;
 	    }
 	    List<Coord2d[]> boxes;
@@ -328,9 +334,24 @@ public class CupboardBot extends Bot {
 	ctx.log("Cupboards: %s, %d by %d tiles: %d new cupboard(s), %d already there (C new, c there, . walkway, X kept free, # not floor; top row is north)", floorname(f), w, h, lay.count, old);
 	for(String ln : lay.lines())
 	    ctx.log("Cupboards:   %s", ln);
-	planned += lay.count;
-	there += old;
+	/* Cupboard signs from before: what each still needs is read and counted, and they are finished first. */
 	List<Spot> ret = new ArrayList<>();
+	String title = GameFacts.s("win.cupboard");
+	for(Gob g : signs) {
+	    ctx.check();
+	    Map<String, Integer> l = BuildBot.left(ctx, g, title);
+	    if(l == null)
+		continue;
+	    started++;
+	    planned++;
+	    old--;
+	    for(Map.Entry<String, Integer> e : l.entrySet())
+		begunleft.merge(e.getKey(), e.getValue(), Integer::sum);
+	    ctx.log("Cupboards: a cupboard sign on the %s is started; it still needs %s", floorname(f), BuildBot.text(l));
+	    ret.add(new Spot(ctx.lc.loc(g.rc), g.a));
+	}
+	planned += lay.count;
+	there += Math.max(0, old);
 	List<double[]> order = new ArrayList<>();
 	for(int i = 0; i < w * h; i++) {
 	    if(!lay.cup[i])
@@ -397,6 +418,9 @@ public class CupboardBot extends Bot {
 	    o.quality = quality;
 	    o.total = tocount;
 	    o.what = "cupboard(s)";
+	    /* Storage is counted for the signs started before by what they still need, and whole cupboards for the rest. */
+	    o.left = (tocount > 0) ? begunleft : null;
+	    o.fresh = planned - started;
 	    /* Boards for the cupboards still to come are brought too, as many as the bag holds. */
 	    o.carry = Math.max(1, planned - built);
 	    tocount = 0;
