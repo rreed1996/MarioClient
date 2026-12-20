@@ -295,6 +295,7 @@ public class GameFacts {
 	f("name.upstairs", Kind.INFO, "upstairs", null, null, "Part of the name of stairs going up inside a house (under dir.arch; recording 2026-12-18: gfx/terobjs/arch/upstairs and downstairs)");
 	f("name.downstairs", Kind.INFO, "downstairs", null, null, "Part of the name of stairs going down inside a house (under dir.arch; recording 2026-12-18: gfx/terobjs/arch/upstairs and downstairs)");
 	f("name.cellarstairs", Kind.INFO, "cellarstairs", null, null, "Part of the name of the stairs in a cellar that lead back up into the house (recording 2026-12-18: gfx/terobjs/arch/cellarstairs)");
+	f("build.orderable", Kind.INFO, "board,wblock,block,stone", null, null, "Building materials a shortage of is ordered by itself (owner 2026-12-19: boards, blocks, stone): parts of the item's or its group's name, comma separated");
 	f("win.cellardoor", Kind.WINDOW, "Cellar Door", null, "obj.consobj", "A cellar door sign's window: 5 boards, 20 blocks of wood, 1 metal bar");
 	f("win.keep", Kind.WINDOW, "Inventory,Belt,Equipment", null, null, "Windows with items that stay open while building (container and craft windows are closed)");
 	f("btn.build", Kind.BUTTON, "Build", null, "obj.consobj", "The button on a building sign's window");

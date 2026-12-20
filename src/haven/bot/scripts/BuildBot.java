@@ -213,9 +213,90 @@ public class BuildBot extends Bot {
 	return(buildsign(ctx, g, only, trip, null));
     }
 
+    /*
+     * Which quality of material a building gets (owner, 2026-12-19: a house doesn't need good
+     * material, an oven needs the best). order: -1 the lowest first, 1 the highest first, 0 the nearest
+     * storage as before. min, max: only material in this range (NaN: no limit that way).
+     * In containers the items' own quality is read. A stockpile hands out its top item unseen, so there
+     * the Storage area's own quality range for the material is trusted (owner): Lowest visits the areas
+     * with the lowest range first and moves up only when they run out; areas with no range come after
+     * the ranged ones on that side and before those on the other.
+     */
+    public static class Quality {
+	public final int order;
+	public final double min, max;
+	public Quality(int order, double min, double max) {this.order = order; this.min = min; this.max = max;}
+	public static final Quality ANY = new Quality(0, Double.NaN, Double.NaN);
+
+	/* From a job's settings: "lowest", "highest" or anything else for any; empty numbers for no limit. */
+	public static Quality of(String order, String min, String max) {
+	    String o = (order == null) ? "" : order.trim().toLowerCase();
+	    return(new Quality(o.startsWith("l") ? -1 : o.startsWith("h") ? 1 : 0, num(min), num(max)));
+	}
+
+	private static double num(String s) {
+	    try {
+		return(((s == null) || s.trim().isEmpty()) ? Double.NaN : Double.parseDouble(s.trim()));
+	    } catch(NumberFormatException e) {
+		return(Double.NaN);
+	    }
+	}
+
+	public boolean any() {return((order == 0) && Double.isNaN(min) && Double.isNaN(max));}
+
+	/* Is an item of quality q allowed (unknown quality is)? */
+	public boolean takes(double q) {
+	    return((q < 0) || ((Double.isNaN(min) || (q >= min)) && (Double.isNaN(max) || (q <= max))));
+	}
+
+	/* Does a storage range lo..hi (NaN: open) hold anything allowed? */
+	public boolean overlaps(double lo, double hi) {
+	    return((Double.isNaN(max) || Double.isNaN(lo) || (lo <= max)) && (Double.isNaN(min) || Double.isNaN(hi) || (hi >= min)));
+	}
+
+	public String text() {
+	    String r = Double.isNaN(min) ? (Double.isNaN(max) ? "" : ("up to q" + (long)max)) : (Double.isNaN(max) ? ("q" + (long)min + " and up") : ("q" + (long)min + "-q" + (long)max));
+	    String o = (order < 0) ? "lowest quality first" : (order > 0) ? "highest quality first" : "";
+	    return((o + ((!o.isEmpty() && !r.isEmpty()) ? ", " : "") + r).trim());
+	}
+    }
+
+    /* Everything another bot can ask of buildsign. */
+    public static class Opts {
+	/* The sign's window title it must have (null: any). */
+	public String only = null;
+	public Trip trip = null;
+	public java.util.function.Supplier<Gob> replace = null;
+	public Quality quality = Quality.ANY;
+	/*
+	 * How many buildings like this one are to be built in all (owner, 2026-12-19): this sign's
+	 * materials times that many are counted in storage before the first fetch, and what is missing
+	 * of boards, blocks and stone is ordered. 0: no count.
+	 */
+	public int total = 0;
+	/* What is being built, for the count's notice ("12 log cabins"). */
+	public String what = "";
+    }
+
+    private Quality quality = Quality.ANY;
+    private int total = 0;
+    private String what = "";
+
+    static Result buildsign(BotContext ctx, Gob g, Opts o) {
+	BuildBot b = new BuildBot();
+	b.quality = (o.quality == null) ? Quality.ANY : o.quality;
+	b.total = o.total;
+	b.what = o.what;
+	return(b.buildone(ctx, g, o.only, o.trip, o.replace));
+    }
+
     /* The same; replace puts the sign down again when it is gone on the way back (null: it is given up). */
     static Result buildsign(BotContext ctx, Gob g, String only, Trip trip, java.util.function.Supplier<Gob> replace) {
-	BuildBot b = new BuildBot();
+	return(new BuildBot().buildone(ctx, g, only, trip, replace));
+    }
+
+    private Result buildone(BotContext ctx, Gob g, String only, Trip trip, java.util.function.Supplier<Gob> replace) {
+	BuildBot b = this;
 	b.only = only;
 	b.trip = trip;
 	b.replace = replace;
@@ -301,7 +382,12 @@ public class BuildBot extends Bot {
 	    List<String> out = new ArrayList<>();
 	    if((trip == null) || away) {
 		putaway(ctx, plan);
-		out = fetch(ctx, plan);
+		if(total > 0) {
+		    /* Once, at storage anyway: is there enough for every building planned? */
+		    stockcheck(ctx, plan, total, what.isEmpty() ? bname : what, quality);
+		    total = 0;
+		}
+		out = fetch(ctx, plan, quality);
 	    }
 	    Map<String, Integer> before = carried(ctx, plan.keySet());
 	    if(total(before) == 0) {
@@ -493,17 +579,17 @@ public class BuildBot extends Bot {
      * Fetches the plan from the nearest areas listing each item (Take, then Put), in order,
      * as far as the bag holds. Returns the items storage had too few of.
      */
-    private static List<String> fetch(BotContext ctx, Map<String, Integer> plan) {
+    private static List<String> fetch(BotContext ctx, Map<String, Integer> plan, Quality ql) {
 	List<String> out = new ArrayList<>();
 	for(Map.Entry<String, Integer> e : plan.entrySet()) {
 	    String it = e.getKey();
-	    Predicate<WItem> want = w -> match(it, BotContext.itemname(w));
+	    Predicate<WItem> want = w -> match(it, BotContext.itemname(w)) && ql.takes(BotContext.q(w));
 	    /* A pile's window shows the material (Board), not the kind: under Any, that matches too. */
 	    Predicate<String> wantname = nm -> match(it, nm) || (Areas.isgroup(it) && it.equals(BuildGroups.any(nm)));
 	    IntSupplier need = () -> e.getValue() - Inv.units(ctx, want);
 	    if(need.getAsInt() <= 0)
 		continue;
-	    for(Areas.Area a : sources(ctx, it)) {
+	    for(Areas.Area a : sources(ctx, it, ql)) {
 		if((need.getAsInt() <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
 		    break;
 		ctx.check();
@@ -516,7 +602,7 @@ public class BuildBot extends Bot {
 		    ctx.log("Build: can't reach %s: %s", a.name, ex.getMessage());
 		    continue;
 		}
-		Taking.fromcontainers(ctx, tiles, want, need, false);
+		Taking.fromcontainers(ctx, tiles, want, need, ql.order);
 		if(need.getAsInt() > 0)
 		    Taking.frompiles(ctx, tiles, wantname, need, Areas.isgroup(it) ? null : it);
 		if(Taking.noroom())
@@ -551,8 +637,26 @@ public class BuildBot extends Bot {
 	return(false);
     }
 
-    /* Areas holding the item, nearest first: those listing it under Take, then under Put. */
-    private static List<Areas.Area> sources(BotContext ctx, String item) {
+    /* The quality range (lo, hi; NaN: open) an area keeps item in: its entry for it under Put, else under Take. */
+    private static double[] rangeof(Areas.Area a, String item) {
+	for(List<String> entries : Arrays.asList(a.put, a.take)) {
+	    for(String e : entries) {
+		if(!lists(Collections.singletonList(e), item))
+		    continue;
+		double lo = Areas.qmin(e), hi = Areas.qmax(e);
+		if(!Double.isNaN(lo) || !Double.isNaN(hi))
+		    return(new double[] {lo, hi});
+	    }
+	}
+	return(new double[] {Double.NaN, Double.NaN});
+    }
+
+    /*
+     * Areas holding the item: those listing it under Take, then under Put, nearest first. With a
+     * quality choice (Quality): areas whose range holds nothing allowed are left out, and the rest go
+     * by their range first, lowest or highest, then as before.
+     */
+    private static List<Areas.Area> sources(BotContext ctx, String item, Quality ql) {
 	List<Areas.Area> ret = new ArrayList<>();
 	Locator.Loc here;
 	try {
@@ -566,14 +670,121 @@ public class BuildBot extends Bot {
 	    for(Areas.Area a : ctx.areas.all()) {
 		if(a.has(Areas.EXCESS, null) || a.has(Areas.QSEEDS, null) || ret.contains(a))
 		    continue;
-		if(lists((pass == 0) ? a.take : a.put, item))
-		    l.add(a);
+		if(!lists((pass == 0) ? a.take : a.put, item))
+		    continue;
+		double[] r = rangeof(a, item);
+		if(!ql.overlaps(r[0], r[1]))
+		    continue;
+		l.add(a);
 	    }
 	    if(h != null)
 		l.sort(Comparator.comparingDouble(a -> ctx.lc.dist(h, a.center())));
 	    ret.addAll(l);
 	}
+	if(ql.order != 0) {
+	    /* A stable sort: within one rank the order above (Take before Put, nearest first) stays. */
+	    Map<Areas.Area, double[]> rank = new HashMap<>();
+	    for(Areas.Area a : ret) {
+		double[] r = rangeof(a, item);
+		boolean lo = !Double.isNaN(r[0]), hi = !Double.isNaN(r[1]);
+		double[] k;
+		if(ql.order < 0)
+		    k = hi ? new double[] {0, r[1]} : !lo ? new double[] {1, 0} : new double[] {2, r[0]};
+		else
+		    k = lo ? new double[] {0, -r[0]} : !hi ? new double[] {1, 0} : new double[] {2, -r[1]};
+		rank.put(a, k);
+	    }
+	    ret.sort((x, y) -> {
+		    double[] kx = rank.get(x), ky = rank.get(y);
+		    return((kx[0] != ky[0]) ? Double.compare(kx[0], ky[0]) : Double.compare(kx[1], ky[1]));
+		});
+	}
 	return(ret);
+    }
+
+    /* Materials a shortage of is ordered by itself (owner: boards, blocks, stone): fact build.orderable. */
+    private static boolean orderable(String key) {
+	String g = Areas.isgroup(key) ? null : Areas.groupof(key), lb = Areas.isgroup(key) ? Areas.grouplabel(key) : null;
+	String hay = (key + " " + ((g == null) ? "" : g) + " " + ((lb == null) ? "" : lb)).toLowerCase();
+	for(String part : GameFacts.s("build.orderable").split(",")) {
+	    if(!part.trim().isEmpty() && hay.contains(part.trim().toLowerCase()))
+		return(true);
+	}
+	return(false);
+    }
+
+    private static String label(String key) {
+	String lb = Areas.isgroup(key) ? Areas.grouplabel(key) : null;
+	return((lb != null) ? lb : Inv.shortname(key));
+    }
+
+    /*
+     * Counts storage for count buildings (owner, 2026-12-19): one sign's materials (plan) times count,
+     * against the piles of the areas the materials are fetched from (counted as Manage inventory counts
+     * them, least amount) and what the last look into containers saw (Ledger). What is missing of
+     * boards, blocks and stone is ordered through the Scheduler (an open order is raised instead);
+     * anything else missing is only told. Building goes on with what there is.
+     */
+    private static void stockcheck(BotContext ctx, Map<String, Integer> plan, int count, String what, Quality ql) {
+	List<String> lines = new ArrayList<>();
+	lines.add(String.format("Build: materials for %d %s%s", count, what, ql.any() ? "" : (" (" + ql.text() + ")")));
+	boolean shortany = false;
+	for(Map.Entry<String, Integer> e : plan.entrySet()) {
+	    ctx.check();
+	    String it = e.getKey();
+	    long need = (long)e.getValue() * count;
+	    long have = Inv.units(ctx, w -> match(it, BotContext.itemname(w)) && ql.takes(BotContext.q(w)));
+	    /* Containers, as last seen (bars and the like; boards, blocks and stone lie in piles, counted below). */
+	    if(!orderable(it)) try {
+		for(Map<String, Object> rec : Ledger.stock().values()) {
+		    Object items = rec.get("items");
+		    if(!(items instanceof Map))
+			continue;
+		    for(Map.Entry<?, ?> ie : ((Map<?, ?>)items).entrySet()) {
+			if((ie.getValue() instanceof Double) && match(it, String.valueOf(ie.getKey())))
+			    have += Math.round((Double)ie.getValue());
+		    }
+		}
+	    } catch(RuntimeException ex) {
+	    }
+	    boolean unknown = false;
+	    for(Areas.Area a : sources(ctx, it, ql)) {
+		if(have >= need)
+		    break;
+		ctx.check();
+		try {
+		    haven.Area tiles = ctx.arrive(a);
+		    PileRoom.Count c = PileRoom.count(ctx, tiles, Areas.itempat(it), "Build");
+		    if(c.least < 0)
+			unknown = true;
+		    else
+			have += c.least;
+		} catch(RuntimeException ex) {
+		    if(ex instanceof BotContext.Stopped)
+			throw(ex);
+		    ctx.log("Build: couldn't count %s in %s: %s", label(it), a.name, ex.getMessage());
+		    unknown = true;
+		}
+	    }
+	    if(have >= need) {
+		lines.add(String.format("%s: %d needed, storage has enough", label(it), need));
+		continue;
+	    }
+	    long miss = need - have;
+	    shortany = true;
+	    if(unknown) {
+		lines.add(String.format("%s: %d needed, at least %d counted; some piles couldn't be counted, nothing ordered", label(it), need, have));
+	    } else if(orderable(it)) {
+		Paving.requestorder(Areas.itempat(it), (int)miss, "building " + count + " " + what);
+		lines.add(String.format("%s: %d needed, %d in storage: ordered %d", label(it), need, have, miss));
+	    } else {
+		lines.add(String.format("%s: %d needed, %d in storage: %d missing (not a material the bot orders)", label(it), need, have, miss));
+	    }
+	}
+	for(String l : lines)
+	    ctx.log("%s", l);
+	if(shortany)
+	    Notify.infoblock(lines);
     }
 
     /* Craft windows and container windows hold items back or offer them: closed before building. */

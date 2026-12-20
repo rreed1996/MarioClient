@@ -40,6 +40,7 @@ public class ConstructBot extends Bot {
 	    for(Coord2d c : spots)
 		locs.add(ctx.lc.loc(c));
 	    ctx.log("Construct: %s plans %d %s", a.name, spots.size(), title);
+	    boolean counted = false;
 	    for(Locator.Loc l : locs) {
 		ctx.check();
 		Coord2d c = ctx.lc.resolve(l);
@@ -64,14 +65,46 @@ public class ConstructBot extends Bot {
 		    }
 		    placed++;
 		}
+		BuildBot.Opts o = new BuildBot.Opts();
 		/* An empty sign is gone when the character leaves for materials: it is placed again on the way back. */
-		BuildBot.Result r = BuildBot.buildsign(ctx, sign, null, null, () -> {
-			Coord2d c2 = ctx.lc.resolve(l);
-			if(c2 == null)
-			    return(null);
-			Gob s2 = signat(ctx, c2);
-			return((s2 != null) ? s2 : place(ctx, p, c2, title));
-		    });
+		o.replace = () -> {
+		    Coord2d c2 = ctx.lc.resolve(l);
+		    if(c2 == null)
+			return(null);
+		    Gob s2 = signat(ctx, c2);
+		    return((s2 != null) ? s2 : place(ctx, p, c2, title));
+		};
+		o.quality = new BuildBot.Quality(p.qorder, p.qmin, p.qmax);
+		/* The first sign of the area: storage is counted for every building still to come here. */
+		if(!counted) {
+		    counted = true;
+		    int left = 0;
+		    for(Locator.Loc l2 : locs) {
+			Coord2d c2 = ctx.lc.resolve(l2);
+			if((c2 != null) && ((signat(ctx, c2) != null) || (standing(ctx, c2, p) == null)))
+			    left++;
+		    }
+		    o.total = Math.max(1, left);
+		    o.what = title;
+		}
+		BuildBot.Result r = BuildBot.buildsign(ctx, sign, o);
+		if(r == BuildBot.Result.DONE) {
+		    /* A house: its waypoints and the steps through its door and stairs (owner). */
+		    try {
+			Coord2d c3 = ctx.lc.resolve(l);
+			Gob shell = ((k == null) || (c3 == null)) ? null : ctx.nearest(ctx.gobs(g -> k.res.equals(BotContext.resname(g)) && (g.rc.dist(c3) < 3 * MCache.tilesz.x)));
+			String made = (shell == null) ? null : House.link(ctx, shell);
+			if(made != null) {
+			    ctx.log("Construct: %s", made);
+			    Notify.info("Construct: %s", made);
+			}
+		    } catch(BotContext.Stopped e) {
+			throw(e);
+		    } catch(RuntimeException e) {
+			ctx.log("Construct: the %s is built, but its waypoints couldn't be made: %s", title, e.getMessage());
+			Notify.info("Construct: the %s is built, but its waypoints couldn't be made: %s", title, e.getMessage());
+		    }
+		}
 		if(r == BuildBot.Result.DONE) {
 		    AutoRun.setmade(++built);
 		} else if((r == BuildBot.Result.SHORT) || (r == BuildBot.Result.SKIPPED)) {

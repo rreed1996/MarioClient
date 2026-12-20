@@ -311,4 +311,105 @@ public class House {
 		}
 	    });
     }
+
+    /*
+     * Waypoints for a house just built (owner, 2026-12-18): one outside by its door, joined to the
+     * closest waypoint there is and put in that waypoint's network; one where the character lands
+     * inside; one on every floor above. The door and each flight of stairs become steps both ways, as
+     * if the owner had recorded walking through them. The character ends outside again.
+     * Returns what was made, for the log.
+     */
+    static String link(BotContext ctx, Gob shell) {
+	String res = BotContext.resname(shell), dir = GameFacts.s("dir.arch");
+	if((res == null) || !res.startsWith(dir))
+	    return(null);
+	String kind = res.substring(dir.length());
+	double[] hf = housefact(kind);
+	if(hf == null)
+	    return(null);
+	House h = new House(kind, hf);
+	Coord2d stand = shell.rc.add(Coord2d.of(hf[0], hf[1]).rot(shell.a));
+	h.outside = ctx.lc.loc(stand);
+	Locator.Loc shellat = ctx.lc.loc(shell.rc);
+	ctx.walk(stand, 1.0 * MCache.tilesz.x);
+	NavGraph g = ctx.graph;
+	Locator.Loc oloc = ctx.lc.here();
+	NavGraph.Node near = null;
+	double bd = Double.POSITIVE_INFINITY;
+	for(NavGraph.Node n : g.nodes()) {
+	    double d = ctx.lc.dist(n.loc, oloc);
+	    if(d < bd) {bd = d; near = n;}
+	}
+	String saved = g.cur;
+	int made = 0, floors = 1;
+	try {
+	    if(near != null)
+		g.cur = near.net();
+	    NavGraph.Node out = g.nearoradd(ctx.lc, oloc, 2 * MCache.tilesz.x);
+	    if((near != null) && (near.id != out.id))
+		g.walk(out, near);
+	    g.save();
+	    h.enter(ctx);
+	    NavGraph.Node in = g.add(ctx.lc, ctx.lc.here());
+	    NavGraph.Edge e = g.portal(out, in, res, shellat, null);
+	    e.mesh = (int)hf[2];
+	    e.clickoff = Coord2d.of(hf[0], hf[1]);
+	    Gob door = insidedoor(ctx);
+	    if(door != null)
+		g.portal(in, out, BotContext.resname(door), ctx.lc.loc(door.rc), null);
+	    made = 2;
+	    g.save();
+	    NavGraph.Node prev = in;
+	    while(h.hasup(ctx) && (floors < 9)) {
+		Gob up = upstairs(ctx);
+		String upres = BotContext.resname(up);
+		Locator.Loc uploc = ctx.lc.loc(up.rc);
+		h.go(ctx, h.floor + 1);
+		NavGraph.Node n = g.add(ctx.lc, ctx.lc.here());
+		g.portal(prev, n, upres, uploc, null);
+		Gob dn = downstairs(ctx);
+		if(dn != null)
+		    g.portal(n, prev, BotContext.resname(dn), ctx.lc.loc(dn.rc), null);
+		prev = n;
+		floors++;
+		made++;
+		g.save();
+	    }
+	    h.exit(ctx);
+	} finally {
+	    g.cur = saved;
+	    g.save();
+	}
+	return(String.format("%d waypoint(s) for the %s: outside its door%s, inside, %d floor(s) joined", made, kind,
+			     (near != null) ? (", joined to the closest waypoint in " + near.net() + " (" + Math.round(bd / MCache.tilesz.x) + " tiles away)") : " (no other waypoint to join it to)", floors));
+    }
+
+    /*
+     * A cellar just dug, the character standing in it: when the ground floor has a waypoint (near the
+     * cellar door, doorat), the cellar gets one too and the cellar door and the cellar's stairs become
+     * the steps between them. Nothing when the house has no waypoints.
+     */
+    static String linkcellar(BotContext ctx, Locator.Loc doorat) {
+	NavGraph g = ctx.graph;
+	NavGraph.Node up = null;
+	double bd = 15 * MCache.tilesz.x;
+	for(NavGraph.Node n : g.nodes()) {
+	    double d = ctx.lc.dist(n.loc, doorat);
+	    if(d < bd) {bd = d; up = n;}
+	}
+	Gob st = cellarstairs(ctx);
+	if((up == null) || (st == null))
+	    return(null);
+	String saved = g.cur;
+	try {
+	    g.cur = up.net();
+	    NavGraph.Node c = g.add(ctx.lc, ctx.lc.here());
+	    g.portal(up, c, GameFacts.s("obj.cellardoor"), doorat, null);
+	    g.portal(c, up, BotContext.resname(st), ctx.lc.loc(st.rc), null);
+	} finally {
+	    g.cur = saved;
+	    g.save();
+	}
+	return("the cellar has a waypoint now, joined to the house's ground floor");
+    }
 }

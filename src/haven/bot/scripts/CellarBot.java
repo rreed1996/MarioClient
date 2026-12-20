@@ -28,9 +28,11 @@ public class CellarBot extends Bot {
     private int boulders = 0, stones = 0;
     /* The house worked in, for the trip out to fetch the sign's materials (null: not made out). */
     private House house = null;
+    private BuildBot.Quality quality = BuildBot.Quality.ANY;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "").trim();
+	quality = BuildBot.Quality.of(arg(args, "quality", "lowest"), arg(args, "qmin", ""), arg(args, "qmax", ""));
 	if(!an.isEmpty()) {
 	    Areas.Area a = ctx.areas.byname(an);
 	    if(a == null)
@@ -73,8 +75,22 @@ public class CellarBot extends Bot {
 	}
 	boolean done = false;
 	String why = null;
+	Locator.Loc doorloc = ctx.lc.loc(door.rc);
 	try {
 	    done = dig(ctx, door);
+	    if(done) {
+		/* A house with waypoints gets one for its cellar, with the steps down and up (owner). */
+		try {
+		    ctx.waitfor(() -> House.cellarstairs(ctx) != null, 10000);
+		    String made = House.linkcellar(ctx, doorloc);
+		    if(made != null)
+			ctx.log("Cellar: %s", made);
+		} catch(BotContext.Stopped e) {
+		    throw(e);
+		} catch(RuntimeException e) {
+		    ctx.log("Cellar: the cellar's waypoint couldn't be made: %s", e.getMessage());
+		}
+	    }
 	} catch(BotContext.Stopped e) {
 	    throw(e);
 	} catch(RuntimeException e) {
@@ -145,7 +161,15 @@ public class CellarBot extends Bot {
 		Coord2d at = ctx.mypos();
 		return(ctx.nearest(ctx.gobs(s2 -> sign.equals(BotContext.resname(s2)) && (at != null) && (s2.rc.dist(at) < House.FLOOR))));
 	    };
-	    BuildBot.Result r = (house != null) ? BuildBot.buildsign(ctx, g, title, house.trip(0, ctx.lc.loc(g.rc)), again) : BuildBot.buildsign(ctx, g, title, null, again);
+	    BuildBot.Opts o = new BuildBot.Opts();
+	    o.only = title;
+	    o.trip = (house != null) ? house.trip(0, ctx.lc.loc(g.rc)) : null;
+	    o.replace = again;
+	    o.quality = quality;
+	    /* Storage is counted for the one door; what is missing of boards and blocks is ordered. */
+	    o.total = 1;
+	    o.what = "cellar door";
+	    BuildBot.Result r = BuildBot.buildsign(ctx, g, o);
 	    if(r == BuildBot.Result.WRONG)
 		continue;
 	    if(r != BuildBot.Result.DONE)

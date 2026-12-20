@@ -7,7 +7,9 @@ import java.util.*;
 /*
  * Construction areas (owner, 2026-12-18): an area with the Construction role names one building of
  * the build menu and a grid to repeat it in, kept on the role as
- * "construction:NAME,GAPEW,GAPNS,OFFEAST,OFFSOUTH,ANGLE". The grid starts at the area's south-east
+ * "construction:NAME,GAPEW,GAPNS,OFFEAST,OFFSOUTH,ANGLE,QUALITY,QMIN,QMAX" (QUALITY: -1 the lowest
+ * quality material first, 1 the highest, 0 any; QMIN and QMAX the allowed range, empty for no limit;
+ * owner 2026-12-19). The grid starts at the area's south-east
  * corner, moved in by the offsets, and runs west and north with the gaps between the buildings'
  * footprints. Gaps and offsets are in the game's own units, the ones positions are placed in
  * (UNITS to a tile, decimals allowed; owner 2026-12-18). There is no margin to the area's edge; a
@@ -32,15 +34,30 @@ public class Construction {
 	public final String build;
 	public final double gew, gns, oe, os;
 	public final int ang;
+	/* Material quality: -1 lowest first, 1 highest first, 0 any; and the range allowed (NaN: no limit). */
+	public final int qorder;
+	public final double qmin, qmax;
 
 	public Plan(String build, double gew, double gns, double oe, double os, int ang) {
+	    this(build, gew, gns, oe, os, ang, 0, Double.NaN, Double.NaN);
+	}
+
+	public Plan(String build, double gew, double gns, double oe, double os, int ang, int qorder, double qmin, double qmax) {
+	    this.qorder = Integer.signum(qorder); this.qmin = qmin; this.qmax = qmax;
 	    this.build = (build == null) ? "" : build.trim();
 	    this.gew = Math.max(0, gew); this.gns = Math.max(0, gns);
 	    this.oe = Math.max(0, oe); this.os = Math.max(0, os);
 	    this.ang = ((((ang / 90) * 90) % 360) + 360) % 360;
 	}
 
-	public String detail() {return(build + "," + num(gew) + "," + num(gns) + "," + num(oe) + "," + num(os) + "," + ang);}
+	public static final String[] QUALITY = {"Lowest", "Any", "Highest"};
+	public String quality() {return(QUALITY[qorder + 1]);}
+
+
+	public String detail() {
+	    return(build + "," + num(gew) + "," + num(gns) + "," + num(oe) + "," + num(os) + "," + ang + "," + qorder + "," +
+		   (Double.isNaN(qmin) ? "" : num(qmin)) + "," + (Double.isNaN(qmax) ? "" : num(qmax)));
+	}
 	public String facing() {return(FACING[ang / 90]);}
 	public double rad() {return(Math.toRadians(ang));}
     }
@@ -65,7 +82,15 @@ public class Construction {
 		} catch(NumberFormatException e) {
 		}
 	    }
-	    return(new Plan(p[0], n[0], n[1], n[2], n[3], (int)n[4]));
+	    double[] q = {0, Double.NaN, Double.NaN};
+	    for(int i = 0; i < 3; i++) {
+		try {
+		    if((p.length > i + 6) && !p[i + 6].trim().isEmpty())
+			q[i] = Double.parseDouble(p[i + 6].trim());
+		} catch(NumberFormatException e) {
+		}
+	    }
+	    return(new Plan(p[0], n[0], n[1], n[2], n[3], (int)n[4], (int)q[0], q[1], q[2]));
 	}
 	return(null);
     }

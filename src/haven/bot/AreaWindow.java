@@ -772,7 +772,17 @@ public class AreaWindow extends Window {
 			     "Space between the area's east side and the first building" + conv, "Space between the area's south side and the first row" + conv};
 	    double[] vals = {f.gew, f.gns, f.oe, f.os};
 	    TextEntry[] te = new TextEntry[4];
+	    int[] qo = {f.qorder};
+	    TextEntry[] qe = new TextEntry[2];
 	    Runnable save = () -> {
+		double[] qr = {Double.NaN, Double.NaN};
+		for(int i = 0; i < 2; i++) {
+		    try {
+			if((qe[i] != null) && !qe[i].text().trim().isEmpty())
+			    qr[i] = Double.parseDouble(qe[i].text().trim());
+		    } catch(RuntimeException e) {
+		    }
+		}
 		double[] n = new double[4];
 		for(int i = 0; i < 4; i++) {
 		    try {
@@ -780,7 +790,7 @@ public class AreaWindow extends Window {
 		    } catch(RuntimeException e) {
 		    }
 		}
-		Construction.Plan nf = new Construction.Plan(build[0], n[0], n[1], n[2], n[3], ang[0]);
+		Construction.Plan nf = new Construction.Plan(build[0], n[0], n[1], n[2], n[3], ang[0], qo[0], qr[0], qr[1]);
 		List<String> nsp = Trees.withdetail(a.specs, Construction.ROLE, nf.detail());
 		a.specs.clear();
 		a.specs.addAll(nsp);
@@ -841,6 +851,25 @@ public class AreaWindow extends Window {
 		});
 	    fb.settip("The way every building here faces (click to turn a quarter). The arrows on the map show it");
 	    y += UI.scale(30);
+	    p.add(new Label("Material quality:"), 0, y + UI.scale(3));
+	    Button qb = p.add(new Button(UI.scale(80), f.quality(), (Runnable)null), LX + UI.scale(20), y - UI.scale(2));
+	    qb.action(() -> {
+		    qo[0] = (qo[0] >= 1) ? -1 : (qo[0] + 1);
+		    qb.change(Construction.Plan.QUALITY[qo[0] + 1]);
+		    save.run();
+		});
+	    qb.settip("Which materials the buildings here get (click to change). Lowest: the lowest quality first, e.g. for houses. Highest: the best first, e.g. for an oven. Any: the nearest storage. In chests the items' own quality is read; for stockpiles the Storage areas' quality ranges are trusted: Lowest goes to the area with the lowest range first and only moves up when it runs out");
+	    y += UI.scale(30);
+	    String[] ql = {"Min quality:", "Max quality:"};
+	    double[] qv = {f.qmin, f.qmax};
+	    for(int i = 0; i < 2; i++) {
+		p.add(new Label(ql[i]), 0, y + UI.scale(3));
+		qe[i] = p.add(new TextEntry(UI.scale(50), Double.isNaN(qv[i]) ? "" : Construction.num(qv[i])) {
+			protected void changed() {super.changed(); save.run();}
+		    }, LX + UI.scale(20), y);
+		qe[i].settip("Only material of this quality or " + ((i == 0) ? "better" : "lower") + " is used: items in chests are checked one by one, and Storage areas whose quality range lies outside it are not visited. Empty: no limit");
+		y += UI.scale(30);
+	    }
 	    p.add(new Label("Gaps and offsets are in units: 1 tile = " + Construction.num(Construction.UNITS) + " units."), 0, y);
 	    y += UI.scale(18);
 	    p.add(new Label("The outlines on the map are the buildings the Construct job will place."), 0, y);

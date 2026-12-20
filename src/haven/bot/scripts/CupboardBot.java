@@ -5,7 +5,7 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * cupboards plan=yes|no
+ * cupboards plan=yes|no quality=lowest|highest|any qmin=N qmax=N
  * Fills a house with cupboards (owner, 2026-12-18): the player Shift+left-clicks the house from
  * outside (or starts the job on its ground floor) and every floor, the cellar included, is filled.
  *
@@ -27,6 +27,9 @@ public class CupboardBot extends Bot {
 
     private House house;
     private int built = 0, placed = 0, planned = 0, there = 0;
+    /* Cupboards whose boards are still to be counted in storage (once, at the first sign). */
+    private int tocount = 0;
+    private BuildBot.Quality quality = BuildBot.Quality.ANY;
 
     /* One cupboard to build: its tile's middle and the way it faces, kept by place. */
     private static class Spot {
@@ -37,6 +40,7 @@ public class CupboardBot extends Bot {
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	boolean only = arg(args, "plan", "no").trim().toLowerCase().startsWith("y");
+	quality = BuildBot.Quality.of(arg(args, "quality", "lowest"), arg(args, "qmin", ""), arg(args, "qmax", ""));
 	if(ctx.holding()) {
 	    ctx.putback();
 	    if(ctx.holding())
@@ -75,13 +79,19 @@ public class CupboardBot extends Bot {
 		floors.add(f);
 	    if(cellar)
 		floors.add(-1);
+	    /* Every room is laid out first, so the boards for the whole house can be counted in storage at once. */
+	    Map<Integer, List<Spot>> plans = new LinkedHashMap<>();
 	    for(int f : floors) {
 		ctx.check();
 		house.go(ctx, f);
-		List<Spot> spots = plan(ctx, f);
+		plans.put(f, plan(ctx, f));
+	    }
+	    tocount = planned;
+	    for(int f : floors) {
 		if(only)
-		    continue;
-		why = fill(ctx, f, spots);
+		    break;
+		ctx.check();
+		why = fill(ctx, f, plans.get(f));
 		if(why != null)
 		    break;
 	    }
@@ -301,11 +311,19 @@ public class CupboardBot extends Bot {
 		}
 		placed++;
 	    }
+	    BuildBot.Opts o = new BuildBot.Opts();
+	    o.only = title;
+	    o.trip = house.trip(f, sp.at);
 	    /* An empty sign is gone when the character leaves the house for boards: it is placed again on the way back. */
-	    BuildBot.Result r = BuildBot.buildsign(ctx, sg, title, house.trip(f, sp.at), () -> {
-		    Coord2d c2 = ctx.lc.resolve(sp.at);
-		    return((c2 == null) ? null : place(ctx, c2, sp.ang));
-		});
+	    o.replace = () -> {
+		Coord2d c2 = ctx.lc.resolve(sp.at);
+		return((c2 == null) ? null : place(ctx, c2, sp.ang));
+	    };
+	    o.quality = quality;
+	    o.total = tocount;
+	    o.what = "cupboard(s)";
+	    tocount = 0;
+	    BuildBot.Result r = BuildBot.buildsign(ctx, sg, o);
 	    if(r == BuildBot.Result.DONE) {
 		failed = 0;
 		AutoRun.setmade(++built);

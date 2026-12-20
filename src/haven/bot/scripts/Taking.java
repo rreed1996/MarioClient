@@ -17,12 +17,17 @@ public class Taking {
 
     /* Opens each container in the area and moves matching items out (Shift-click). */
     public static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, boolean quality) {
+	fromcontainers(ctx, a, want, need, quality ? 1 : 0);
+    }
+
+    /* order: 1 takes the best quality first, -1 the lowest first, 0 as the items lie. */
+    public static void fromcontainers(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, int order) {
     	try(Timing.Span t = Timing.begin("taking from containers")) {
-    	    fromcontainers0(ctx, a, want, need, quality);
+    	    fromcontainers0(ctx, a, want, need, order);
     	}
     }
 
-    private static void fromcontainers0(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, boolean quality) {
+    private static void fromcontainers0(BotContext ctx, Area a, Predicate<WItem> want, IntSupplier need, int order) {
 	Set<Long> done = new HashSet<>();
 	while((need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
 	    ctx.check();
@@ -40,8 +45,10 @@ public class Taking {
 	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    List<WItem> inside = ctx.items(inv);
-	    if(quality)
+	    if(order > 0)
 		inside.sort(Comparator.comparingDouble((WItem x) -> BotContext.q(x)).reversed());	/* best first */
+	    else if(order < 0)
+		inside.sort(Comparator.comparingDouble((WItem x) -> BotContext.q(x)));	/* lowest first */
 	    for(WItem w : inside) {
 		if((need.getAsInt() <= 0) || (ctx.freeslots(ctx.maininv()) == 0))
 		    break;
