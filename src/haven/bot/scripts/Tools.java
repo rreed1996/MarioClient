@@ -338,6 +338,67 @@ public class Tools {
 	ctx.log("Tools: no room in %s for the %s; it stays on the character", b.area.name, b.title);
     }
 
+    /* A traveller's sack (fact item.travsack), wherever it is. */
+    public static boolean issack(String res) {
+	return((res != null) && res.endsWith("/" + GameFacts.s("item.travsack")));
+    }
+
+    /* How many sacks the hands hold. */
+    public static int sacksworn(BotContext ctx) {
+	int n = 0;
+	for(String r : EquipSets.inhands(ctx)) {
+	    if(issack(r))
+		n++;
+	}
+	return(n);
+    }
+
+    /*
+     * A traveller's sack in each hand, for carrying materials: from the belt or the inventory, else
+     * the best in a Tool storage area (put back when the job ends, with what the hands held at the
+     * start). What the hands held goes to the belt or the inventory. When none can be had it is
+     * logged once in the job, and the job carries on with what it has.
+     */
+    public static void sacks(BotContext ctx) {
+	Run run = runs.computeIfAbsent(ctx, Run::new);
+	String text = "traveller's sack";
+	if(run.failed(text) || (sacksworn(ctx) >= 2))
+	    return;
+	run.used = true;
+	try {
+	    while(sacksworn(ctx) < 2) {
+		ctx.check();
+		int have = 0;
+		for(WItem w : oncharacter(ctx)) {
+		    if(issack(res(w)))
+			have++;
+		}
+		if(have <= sacksworn(ctx)) {
+		    String err = fetch(ctx, run, "Traveller's Sack");
+		    if(err != null) {
+			ctx.log("Tools: %s; carrying on with %d sack(s) in hand", err, sacksworn(ctx));
+			run.failed.add(norm(text));
+			return;
+		    }
+		}
+		int n0 = sacksworn(ctx);
+		String err = EquipSets.wearone(ctx, Tools::issack, Tools::issack, text, true);
+		if((err != null) || (sacksworn(ctx) <= n0)) {
+		    ctx.log("Tools: couldn't put on a traveller's sack%s; carrying on with %d in hand", (err != null) ? (": " + err) : "", sacksworn(ctx));
+		    run.failed.add(norm(text));
+		    return;
+		}
+	    }
+	    ctx.note("Traveller's sacks in both hands for carrying materials");
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+    }
+
     /* The runs of jobs whose tools were picked (Choose tools), until the job ends. */
     private static final Map<BotContext, Run> runs = Collections.synchronizedMap(new WeakHashMap<>());
 
