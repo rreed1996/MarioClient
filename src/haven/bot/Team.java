@@ -604,11 +604,15 @@ public class Team implements AutoCloseable {
      * Nothing when it has none (the character waits where it is).
      */
     public static Runnable nearby(BotContext ctx, Areas.Area z) {
+	return(nearby(ctx, z, "Walking to %s to wait for my turn"));
+    }
+
+    static Runnable nearby(BotContext ctx, Areas.Area z, String note) {
 	return(() -> {
 		NavGraph.Node n = ctx.graph.node(Arrival.node(z));
 		if(n == null)
 		    return;
-		ctx.note("Walking to %s to wait for my turn", z.name);
+		ctx.note(note, z.name);
 		ctx.nav.go(n.loc, 1.5 * haven.MCache.tilesz.x);
 	    });
     }
@@ -652,7 +656,7 @@ public class Team implements AutoCloseable {
 	if(!queued(z))
 	    return;
 	if(far)
-	    nearby(ctx, z).run();
+	    nearby(ctx, z, "Going to %s's arrival waypoint to check in").run();
 	Turn t = turn(ctx, "area-" + z.id, z.name, nearby(ctx, z));
 	synchronized(Team.class) {
 	    visit = t;
