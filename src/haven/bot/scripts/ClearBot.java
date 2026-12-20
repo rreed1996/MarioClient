@@ -76,63 +76,118 @@ public class ClearBot extends Bot {
 	drops.clear();
     }
 
-    /* Clears Clearing area z, round after round; deleted once everything is cleared. */
+    /*
+     * Clears Clearing area z; deleted once everything is cleared. Characters running this on the same
+     * area at the same time on this computer work it together (Team): each takes the nearest free
+     * 31x31 section. Alone, the list is just its own. A section is passed over once it has had ROUNDS
+     * tries (a pass where nothing moved counts as 4).
+     */
     private void clearone(BotContext ctx, Areas.Area z) throws Exception {
-	Trees.Farm side = Trees.clearing(z);
-	if(side == null)
+	if(Trees.clearing(z) == null)
 	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
 	haven.Area tiles = ctx.arrive(z);
-	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	area = z;
-	/* Sections kept relative to the area's corner: its tiles are read again each time (here). */
+	/* Sections kept relative to the area's corner: its tiles are read again each time. */
 	List<haven.Area> secs = Sections.snake(haven.Area.sized(Coord.z, tiles.sz()), Sections.SIZE);
-	boolean done = false;
+	Map<String, haven.Area> byid = new LinkedHashMap<>();
+	for(haven.Area rel : secs)
+	    byid.put("C " + rel.ul + " " + rel.sz(), rel);
+	List<String> ids = new ArrayList<>(byid.keySet());
+	Team t = Team.join(ctx, "clear-area-" + z.id);
+	team(t);
+	boolean finished = false;
+	boolean[] all = {false};
 	try {
-	    for(int round = 1; round <= ROUNDS; round++) {
+	    while(true) {
 		ctx.check();
-		ctx.note("Clearing %s: round %d", z.name, round);
-		thisround.clear();
-		waiting.clear();
-		int before = progress(), left = 0;
-		/* Section by section: each is judged from inside it, where all its objects are loaded. */
-		for(int i = 0; i < secs.size(); i++) {
-		    sec = secs.get(i);
-		    seen = false;
-		    /* A painted area's section with no painted tiles has nothing to clear. */
-		    if(ShapedArea.clip(sec.xl(tiles.ul), tiles).area() == 0)
-			continue;
-		    if(secs.size() > 1)
-			ctx.note("Clearing %s: section %d of %d", z.name, i + 1, secs.size());
-		    work(ctx, z, side, mid);
-		    left += left(ctx, z);
+		String id = t.take(ids, secdist(ctx, z, byid, ids), null, ROUNDS);
+		if(id != null) {
+		    haven.Area rel = byid.get(id);
+		    if(ids.size() > 1)
+			ctx.note("Clearing %s: section %d of %d%s", z.name, ids.indexOf(id) + 1, ids.size(), others(t));
+		    boolean[] moved = {false};
+		    int left = section(ctx, z, rel, moved);
+		    if(left == 0)
+			t.finish(id, Team.DONE, "cleared");
+		    else
+			t.finish(id, Team.RETRY, null, moved[0] ? 1 : 4);
+		    continue;
 		}
-		/* The snake runs back the other way next round, starting where this one ended. */
-		Collections.reverse(secs);
-		if(left == 0) {
-		    done = true;
+		/* Nothing free: finished when nothing is held either, else wait for the others. */
+		if(settled(t.look(), ids))
 		    break;
-		}
-		/* Nothing moved and nothing failed: only trees with no clear strip are left. */
-		if((progress() == before) && thisround.isEmpty())
-		    break;
+		ctx.note("Clearing %s: every free section is taken; waiting for%s", z.name, others(t));
+		t.waitchange(ctx);
 	    }
-	    /* Questions still open: up to 5 minutes from each question for its answer, then the kinds answered yes are destroyed. */
-	    if(waitanswers(ctx)) {
-		for(haven.Area rel : secs) {
-		    sec = rel;
-		    seen = false;
-		    unhandled(ctx);
-		}
+	    finished = true;
+	    /* Questions still open: up to 5 minutes from each question for its answer, then the kinds answered yes are destroyed (by one character). */
+	    if(waitanswers(ctx) && t.once("destroy")) {
+		for(haven.Area rel : secs)
+		    destroyin(ctx, z, rel);
 	    }
 	} finally {
+	    boolean last = t.leave(st -> {
+		    all[0] = cleared(st, ids);
+		    /* The Discord questions of the run, whoever asked them, are given up. */
+		    for(Map.Entry<String, String> e : st.kv.entrySet()) {
+			if(e.getKey().startsWith("ask|")) {
+			    try {
+				Notify.forget(Integer.parseInt(e.getValue().split(",")[0]));
+			    } catch(RuntimeException ex) {
+			    }
+			}
+		    }
+		});
+	    team = null;
 	    /* Its area goes only once everything is cleared; a run stopped early leaves it for the next. */
-	    if(done)
+	    if(last && all[0]) {
 		ctx.areas.remove(z);
-	    String s = summary(z.name, done);
+		t.forget();
+	    }
+	    String s = summary(z.name, finished && (last ? all[0] : cleared(t.look(), ids)));
 	    ctx.log("%s", s);
 	    Notify.info("%s", s);
 	    forgetquestions();
 	}
+    }
+
+    /* Every section finished or out of tries, and none held. */
+    private static boolean settled(Team.State st, List<String> ids) {
+	for(String id : ids) {
+	    Team.Piece p = st.get(id);
+	    if((p == null) || p.held() || (!p.finished() && (p.tries < ROUNDS)))
+		return(false);
+	}
+	return(true);
+    }
+
+    /* Every section cleared. */
+    private static boolean cleared(Team.State st, List<String> ids) {
+	for(String id : ids) {
+	    if(!st.state(id).equals(Team.DONE))
+		return(false);
+	}
+	return(true);
+    }
+
+    /* " (with NAME, ...)" for the other characters working the same area, else "". */
+    private static String others(Team t) {
+	List<String> o = t.look().active();
+	o.remove(t.who);
+	return(o.isEmpty() ? "" : (" (with " + String.join(", ", o) + ")"));
+    }
+
+    /* How far each section's middle is from the character, in tiles (the list's order when the area isn't loaded). */
+    private static java.util.function.ToDoubleFunction<String> secdist(BotContext ctx, Areas.Area z, Map<String, haven.Area> byid, List<String> ids) {
+	haven.Area tiles = z.tiles(ctx.lc);
+	Gob pl = ctx.player();
+	if((tiles == null) || (pl == null))
+	    return(id -> ids.indexOf(id));
+	Coord me = BotContext.tileof(pl.rc);
+	return(id -> {
+		haven.Area rel = byid.get(id);
+		return(tiles.ul.add(rel.ul).add(rel.sz().div(2)).dist(me));
+	    });
     }
 
     /* What is carried at the start is noted and kept; the cursor and the tool swap room are checked. */
