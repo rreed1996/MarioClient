@@ -294,9 +294,98 @@ public class EquipSets {
     }
 
     /* Takes g out of the hand, into the belt, else the inventory. */
+    /* A traveller's sack (fact item.travsack). */
+    public static boolean issack(String res) {
+	return((res != null) && res.endsWith("/" + GameFacts.s("item.travsack")));
+    }
+
+    /* How many sacks the hands hold. */
+    public static int sacksworn(BotContext ctx) {
+	int n = 0;
+	for(String r : inhands(ctx)) {
+	    if(issack(r))
+		n++;
+	}
+	return(n);
+    }
+
+    /* The squares an item takes in an inventory: upper left and size. */
+    private static Coord[] squares(WItem w) {
+	Coord ul = w.c.sub(1, 1).div(Inventory.sqsz);
+	Coord sz = w.sz.add(Inventory.sqsz).sub(1, 1).div(Inventory.sqsz);
+	return(new Coord[] {ul, sz});
+    }
+
+    /*
+     * Makes ready to take n sacks off: each worn sack adds a column and a row to the inventory, and
+     * what lies there falls to the ground when it comes off. Items there are moved into the rest
+     * of the inventory where they fit. True when nothing lies in the last n columns and rows.
+     */
+    public static boolean clearsacks(BotContext ctx, int n) {
+	Inventory inv = ctx.maininv();
+	if(inv == null)
+	    return(false);
+	for(int tries = 0; tries < 60; tries++) {
+	    ctx.check();
+	    int w = inv.isz.x - n, h = inv.isz.y - n;
+	    if((w <= 0) || (h <= 0))
+		return(false);
+	    boolean[][] used = new boolean[w][h];
+	    WItem out = null;
+	    for(WItem it : ctx.items(inv)) {
+		Coord[] q = squares(it);
+		if((q[0].x + q[1].x > w) || (q[0].y + q[1].y > h)) {
+		    if(out == null)
+			out = it;
+		    continue;
+		}
+		for(int x = q[0].x; x < q[0].x + q[1].x; x++) {
+		    for(int y = q[0].y; y < q[0].y + q[1].y; y++) {
+			if((x >= 0) && (y >= 0))
+			    used[x][y] = true;
+		    }
+		}
+	    }
+	    if(out == null)
+		return(true);
+	    Coord sz = squares(out)[1], to = null;
+	    for(int y = 0; (to == null) && (y + sz.y <= h); y++) {
+		for(int x = 0; (to == null) && (x + sz.x <= w); x++) {
+		    boolean free = true;
+		    for(int dx = 0; free && (dx < sz.x); dx++) {
+			for(int dy = 0; free && (dy < sz.y); dy++)
+			    free = !used[x + dx][y + dy];
+		    }
+		    if(free)
+			to = Coord.of(x, y);
+		}
+	    }
+	    if(to == null)
+		return(false);
+	    try(AutoCloseable hold = Needs.hold()) {
+		ctx.take(out);
+		if(!ctx.waitfor(ctx::holding, 3000))
+		    return(false);
+		ctx.putheld(inv, to);
+		if(!ctx.waitfor(() -> !ctx.holding(), 3000)) {
+		    ctx.putback();
+		    return(false);
+		}
+	    } catch(RuntimeException e) {
+		throw(e);
+	    } catch(Exception e) {
+		throw(new RuntimeException(e));
+	    }
+	}
+	return(false);
+    }
+
     private static String takeoff(BotContext ctx, GItem g) {
 	ctx.check();
 	String nm = Inv.shortname(resname(g));
+	/* A sack with items in its squares would drop them: they are moved first, else it stays on. */
+	if(issack(resname(g)) && !clearsacks(ctx, sacksworn(ctx)))
+	    return("the inventory has items in the squares the " + nm + " adds, and no room for them elsewhere");
 	ctx.take(g);
 	/* On the cursor the item is a new widget: only that something is held can be checked. */
 	if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))
