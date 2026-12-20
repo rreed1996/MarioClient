@@ -398,9 +398,10 @@ public class BuildBot extends Bot {
 		return(Result.SKIPPED);
 	    }
 	    LinkedHashMap<String, Integer> plan = plan(sl, putin);
-	    ctx.closewindow(w);
-	    if(plan.isEmpty())
+	    if(plan.isEmpty()) {
+		ctx.closewindow(w);
 		return(Result.FAILED);
+	    }
 	    /* By a trip: only when what is carried doesn't cover the sign; nothing is put away from inside. */
 	    boolean away = false;
 	    if(trip != null) {
@@ -409,9 +410,13 @@ public class BuildBot extends Bot {
 		    if(have.getOrDefault(e.getKey(), 0) < e.getValue())
 			away = true;
 		}
-		if(away)
-		    trip.out(ctx);
 	    }
+	    /* Built straight from what is carried: the window stays open, since closing an empty sign's window takes the sign away. */
+	    boolean keep = (trip != null) && !away;
+	    if(!keep)
+		ctx.closewindow(w);
+	    if(away)
+		trip.out(ctx);
 	    List<String> out = new ArrayList<>();
 	    if((trip == null) || away) {
 		/* Traveller's sacks in both hands: more room for each trip. */
@@ -461,7 +466,8 @@ public class BuildBot extends Bot {
 		return(Result.FAILED);
 	    g = back;
 	    closeothers(ctx);
-	    w = open(ctx, g);
+	    if(!keep || (w.parent == null))
+		w = open(ctx, g);
 	    if(w == null)
 		return(Result.FAILED);
 	    press(ctx, w);
