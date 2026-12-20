@@ -35,6 +35,16 @@ public class ConstructBot extends Bot {
 	    Coord2d from = ctx.mypos();
 	    List<Coord2d> spots = Construction.spots(tiles, p);
 	    spots.sort(Comparator.comparingDouble((Coord2d c) -> -c.dist(from)));
+	    /* Signs already standing (an earlier run's, started or not) are gone on with first. */
+	    List<Coord2d> begun = new ArrayList<>();
+	    for(Coord2d c : spots) {
+		if(signat(ctx, c) != null)
+		    begun.add(c);
+	    }
+	    spots.removeAll(begun);
+	    spots.addAll(0, begun);
+	    if(!begun.isEmpty())
+		ctx.log("Construct: %d sign(s) already stand in %s; those are built first", begun.size(), a.name);
 	    /* Spots are kept by place, not map numbers: a fetching trip can change the map's numbers. */
 	    List<Locator.Loc> locs = new ArrayList<>();
 	    for(Coord2d c : spots)
@@ -51,6 +61,13 @@ public class ConstructBot extends Bot {
 		    c = ctx.lc.resolve(l);
 		    if(c == null)
 			continue;
+		}
+		/* From far off a sign there may not be in view yet: looked for from nearby. */
+		Coord2d me = ctx.mypos();
+		if((me != null) && (me.dist(c) > 12 * MCache.tilesz.x)) {
+		    ctx.walk(c, 8 * MCache.tilesz.x);
+		    Coord2d cc = c;
+		    ctx.waitfor(() -> ctx.lc.loaded(cc), 3000);
 		}
 		Gob sign = signat(ctx, c);
 		if(sign == null) {
