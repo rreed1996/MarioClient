@@ -267,6 +267,11 @@ public class House {
 	if(!in)
 	    return;
 	go(ctx, 0);
+	if((insidedoor(ctx) == null) && (cellarstairs(ctx) != null)) {
+	    /* In the cellar after all: up its stairs first. */
+	    floor = -1;
+	    go(ctx, 0);
+	}
 	Gob d = insidedoor(ctx);
 	if(d == null)
 	    throw(new IllegalStateException("The door of the " + kind + " isn't in view from inside"));
@@ -345,8 +350,12 @@ public class House {
 		if(cd == null)
 		    throw(new IllegalStateException("This " + kind + " has no cellar door"));
 		ctx.reach(cd);
-		if(!hop(ctx, () -> ctx.rclick(cd), () -> carried(ctx) != null)) {
-		    if(carried(ctx) != null)
+		/* A boulder only counts when it is new: something carried before the click (a log) says nothing. */
+		Gob had = carried(ctx);
+		long hid = (had == null) ? -1 : had.id;
+		java.util.function.BooleanSupplier dug = () -> {Gob c = carried(ctx); return((c != null) && (c.id != hid));};
+		if(!hop(ctx, () -> ctx.rclick(cd), dug)) {
+		    if(dug.getAsBoolean())
 			throw(new Undug());
 		    throw(new IllegalStateException("Couldn't get down into the cellar"));
 		}
