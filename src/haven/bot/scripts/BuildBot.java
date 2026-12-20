@@ -281,6 +281,11 @@ public class BuildBot extends Bot {
 	 */
 	public Map<String, Integer> left = null;
 	public int fresh = 0;
+	/*
+	 * How many signs like this one are still to be built, this one with them: a trip for materials
+	 * brings this one's and as many whole others' as the bag holds, so the next signs need no trip.
+	 */
+	public int carry = 1;
 	/* What is being built, for the count's notice ("12 log cabins"). */
 	public String what = "";
 	/*
@@ -300,6 +305,7 @@ public class BuildBot extends Bot {
     private int total = 0;
     private Map<String, Integer> left = null;
     private int fresh = 0;
+    private int carry = 1;
     private String what = "";
 
     static Result buildsign(BotContext ctx, Gob g, Opts o) {
@@ -308,6 +314,7 @@ public class BuildBot extends Bot {
 	b.total = o.total;
 	b.left = o.left;
 	b.fresh = o.fresh;
+	b.carry = Math.max(1, o.carry);
 	b.what = o.what;
 	if(o.isshort != null)
 	    b.isshort = o.isshort;
@@ -409,7 +416,13 @@ public class BuildBot extends Bot {
 	    if((trip == null) || away) {
 		/* Traveller's sacks in both hands: more room for each trip. */
 		Tools.sacks(ctx);
-		putaway(ctx, plan);
+		/* For the signs still to come too: what the bag doesn't hold is fetched on a later trip. */
+		Map<String, Integer> bring = new LinkedHashMap<>(plan);
+		if(carry > 1) {
+		    for(Map.Entry<String, Integer> e : full(sl).entrySet())
+			bring.merge(e.getKey(), e.getValue() * (carry - 1), Integer::sum);
+		}
+		putaway(ctx, bring);
 		if(total > 0) {
 		    /* Once, at storage anyway: is there enough for every building planned? */
 		    Map<String, Integer> want = new LinkedHashMap<>();
@@ -425,7 +438,7 @@ public class BuildBot extends Bot {
 		    stockcheck(ctx, want, total, what.isEmpty() ? bname : what, quality);
 		    total = 0;
 		}
-		out = fetch(ctx, plan, quality, isshort);
+		out = fetch(ctx, bring, quality, isshort);
 	    }
 	    Map<String, Integer> before = carried(ctx, plan.keySet());
 	    if(total(before) == 0) {
