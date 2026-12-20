@@ -64,7 +64,7 @@ public class LandscapeBot extends Bot {
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if(nm != null)
-		keep.add(nm);
+		keep.add(Inv.shortname(nm));
 	}
 	/* The reference's heights first: far off, its map isn't loaded. */
 	haven.Area rt = ctx.arrive(ref);
@@ -393,7 +393,7 @@ public class LandscapeBot extends Bot {
      */
     private boolean kept(String nm) {
 	/* Tools the clearing may have put in the inventory are never dug-up junk. */
-	return(issoil(nm) || keep.contains(nm) || Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
+	return(issoil(nm) || keep.contains(Inv.shortname(nm)) || Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
     }
 
     private void dropextras(BotContext ctx) {
