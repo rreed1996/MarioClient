@@ -81,8 +81,11 @@ public class LandscapeBot extends Bot {
 	    if(clear)
 		clear(ctx, z, arg(args, "drop", "yes"));
 	}
-	/* From here on soil, or a kind the surveys dug up, left on the cursor is dropped when it won't fit. */
-	ctx.junk = nm -> issoil(nm) || isdug(nm);
+	/*
+	 * From here on what is stuck on the cursor and won't fit back is dropped (soil, dug-up kinds, stone,
+	 * clay, branches, blocks, boards...), never what was carried at the start, vessels or tools.
+	 */
+	ctx.junk = nm -> issoil(nm) || !kept(nm);
 	List<Piece> pieces = pieces();
 	List<Piece> needsoil = new ArrayList<>();
 	int done = 0;
@@ -412,9 +415,9 @@ public class LandscapeBot extends Bot {
     }
 
     /*
-     * Only what the digging brought is ever dropped, never the belt, equipment or anything carried:
-     * a new item in the inventory or on the cursor since the dig began is learned as dug up, and
-     * every item of a dug-up kind is dropped where the character stands (the last of a stack too).
+     * From the inventory only what the digging brought is dropped: a new item since the dig began is
+     * learned as dug up, and every item of a dug-up kind is dropped (the last of a stack too). What is
+     * on the cursor (no room for it) is dropped unless kept. Never the belt, equipment or what was carried.
      */
     private void dropextras(BotContext ctx) {
 	WItem v = ctx.gui.vhand;
@@ -422,8 +425,13 @@ public class LandscapeBot extends Bot {
 	    String nm = BotContext.itemname(v);
 	    if((nm != null) && !atdig.contains(v) && !kept(nm))
 		dug.add(Inv.shortname(nm));
-	    if(isdug(nm))
-		ctx.dropheld();
+	    /* On the cursor: put back if there is room, dropped only when there isn't. */
+	    if(isdug(nm) || !ctx.putback()) {
+		v = ctx.gui.vhand;
+		nm = (v == null) ? null : BotContext.itemname(v);
+		if((nm != null) && (isdug(nm) || !kept(nm)))
+		    ctx.dropheld();
+	    }
 	}
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);

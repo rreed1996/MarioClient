@@ -1211,8 +1211,28 @@ public class BotContext {
 	return((t == null) || t.contains(GameFacts.s("tile.field")));
     }
 
+    /* Short names of what the character had on when the job started: never dropped by any job. */
+    public final Set<String> protect = new HashSet<>();
+    private final Set<String> refused = new HashSet<>();
+
+    public void protectowned() {
+	protect.addAll(EquipSets.owned(this));
+    }
+
+    /* True (and logged once per kind) when item res was carried at the start and must stay. */
+    public boolean isprotected(String res) {
+	if((res == null) || !protect.contains(Inv.shortname(res)))
+	    return(false);
+	if(refused.add(Inv.shortname(res)))
+	    log("Not dropping %s: it was worn or carried when the job started", Inv.shortname(res));
+	return(true);
+    }
+
     /* Drops the item held on the cursor onto the ground at the player's feet. */
     public void dropheld() {
+	WItem v = gui.vhand;
+	if((v != null) && isprotected(itemname(v)))
+	    return;
 	Coord2d me = mypos();
 	if(me != null)
 	    mapmsg("drop", Coord.z, me.floor(OCache.posres), 0);
@@ -1735,6 +1755,8 @@ public class BotContext {
 
     /* Ctrl-click: drops the item on the ground. */
     public void drop(WItem w) {
+	if(isprotected(itemname(w)))
+	    return;
 	touch(); synchronized(ui) {w.item.wdgmsg("drop", Coord.z);}
     }
 

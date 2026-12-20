@@ -86,7 +86,7 @@ public class EquipSets {
     }
 
     /* The main inventory, then everything held by worn things (the belt, bags). */
-    private static List<Inventory> carried(BotContext ctx) {
+    public static List<Inventory> carried(BotContext ctx) {
 	List<Inventory> ret = new ArrayList<>();
 	if(ctx.gui.maininv != null)
 	    ret.add(ctx.gui.maininv);
@@ -99,6 +99,28 @@ public class EquipSets {
 	}
 	/* The belt first: that is where spare gear is kept. */
 	ret.addAll(0, worn);
+	return(ret);
+    }
+
+    /* Short names of everything worn, in the belt and bags, in the inventory and on the cursor. */
+    public static java.util.Set<String> owned(BotContext ctx) {
+	java.util.Set<String> ret = new HashSet<>();
+	List<WItem> all = new ArrayList<>();
+	for(Inventory inv : carried(ctx))
+	    all.addAll(ctx.items(inv));
+	Equipory equ = own(ctx.gui);
+	if(equ != null) {
+	    synchronized(ctx.ui) {
+		all.addAll(equ.children(WItem.class));
+	    }
+	}
+	if(ctx.gui.vhand != null)
+	    all.add(ctx.gui.vhand);
+	for(WItem w : all) {
+	    String nm = resname(w);
+	    if(nm != null)
+		ret.add(Inv.shortname(nm));
+	}
 	return(ret);
     }
 

@@ -391,6 +391,11 @@ public class BotManager {
 	Bot bot = registry.get(st.bot).get();
 	BotContext ctx = new BotContext(gui, this);
 	ctx.watch = new Danger.Watch();
+	/* Inside a scenario the first step's start counts: what it gained isn't owned. */
+	if(curctx != null)
+	    ctx.protect.addAll(curctx.protect);
+	else
+	    ctx.protectowned();
 	BotContext prev = curctx;
 	long prevstart = stepstart;
 	/* net=NAME keeps the step to that network's routes and areas; a step inside a scenario keeps the scenario's. */
