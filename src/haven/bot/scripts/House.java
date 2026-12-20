@@ -270,6 +270,16 @@ public class House {
 	Gob d = insidedoor(ctx);
 	if(d == null)
 	    throw(new IllegalStateException("The door of the " + kind + " isn't in view from inside"));
+	/* First to the spot the door lets the character in at, by the bot's own path: from further off the game
+	 * walks to the door in a straight line and stops at whatever stands in the way, such as a cupboard. */
+	Coord2d by = null;
+	for(Locator.Loc l : arrivals.getOrDefault(0, Collections.emptyList())) {
+	    Coord2d c = ctx.lc.resolve(l);
+	    if((c != null) && (c.dist(d.rc) < 1.5 * MCache.tilesz.x) && ((by == null) || (c.dist(d.rc) < by.dist(d.rc))))
+		by = c;
+	}
+	if(by != null)
+	    ctx.walk(by, 0.3 * MCache.tilesz.x);
 	if(!hop(ctx, () -> ctx.rclick(d), null))
 	    throw(new IllegalStateException("Couldn't get out through the door of the " + kind));
 	in = false;
