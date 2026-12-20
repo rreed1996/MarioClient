@@ -418,21 +418,78 @@ public class CupboardBot extends Bot {
 	return(null);
     }
 
+    /* Whether something that takes room stands on the tile centred at m (not the character, nothing carried). */
+    private static boolean taken(BotContext ctx, Coord2d m) {
+	String cup = GameFacts.s("obj.cupboard"), sign = GameFacts.s("obj.consobj");
+	Gob pl = ctx.player();
+	double r = MCache.tilesz.x * 0.45;
+	for(Gob g : ctx.gobs(g -> g.rc.dist(m) < 2 * MCache.tilesz.x)) {
+	    if(((pl != null) && (g.id == pl.id)) || (g.getattr(Following.class) != null))
+		continue;
+	    String res = BotContext.resname(g);
+	    if((res != null) && (res.equals(cup) || res.equals(sign))) {
+		if(g.rc.dist(m) < r)
+		    return(true);
+		continue;
+	    }
+	    List<Coord2d[]> boxes;
+	    try {
+		boxes = ClearPath.hitboxes(g);
+	    } catch(Loading l) {
+		boxes = Collections.emptyList();
+	    }
+	    for(Coord2d[] p : boxes) {
+		/* The house's own shell reaches across the whole room: it is no furniture. */
+		if((p.length < 3) || (area(p) > 4 * MCache.tilesz.x * MCache.tilesz.y))
+		    continue;
+		if(inside(m, p))
+		    return(true);
+	    }
+	}
+	return(false);
+    }
+
+    private static double area(Coord2d[] p) {
+	double a = 0;
+	for(int i = 0, j = p.length - 1; i < p.length; j = i++)
+	    a += (p[j].x * p[i].y) - (p[i].x * p[j].y);
+	return(Math.abs(a) / 2);
+    }
+
+    /*
+     * Walks onto a free square next to the tile at c (the cupboard's front first, then its sides, then
+     * its back), so the character is clear of the spot when the sign goes down: where it stands, or null.
+     */
+    private static Coord2d standby(BotContext ctx, Coord2d c, double ang) {
+	double t = MCache.tilesz.x;
+	for(double turn : new double[] {0, Math.PI / 2, -Math.PI / 2, Math.PI}) {
+	    ctx.check();
+	    Coord2d n = c.add(Coord2d.of(t, 0).rot(ang + turn));
+	    if(taken(ctx, n))
+		continue;
+	    Coord2d me = ctx.mypos();
+	    if((me != null) && (me.dist(n) < 0.25 * t))
+		return(n);
+	    if(ctx.walk(n, 0.2 * t)) {
+		me = ctx.mypos();
+		if((me != null) && (me.dist(n) < 0.5 * t))
+		    return(n);
+	    }
+	}
+	return(null);
+    }
+
     /* Places a cupboard's sign on the tile at c, facing ang: the sign once it stands, else null. */
     private Gob place(BotContext ctx, Coord2d c, double ang) {
 	String sign = GameFacts.s("obj.consobj");
 	try(Timing.Span t = Timing.begin("placing signs")) {
 	    if(ctx.placing())
 		ctx.cancelplace();
-	    /* To the cupboard's free side first, by the bot's own path; the game walks the last step. */
-	    Coord2d front = c.add(Coord2d.of(MCache.tilesz.x, 0).rot(ang));
-	    Coord2d me = ctx.mypos();
-	    if((me != null) && (me.dist(front) > 2 * MCache.tilesz.x))
-		ctx.walk(front, 1.5 * MCache.tilesz.x);
-	    /* Standing on the cupboard's own tile the game answers that the site is occupied. */
-	    Coord2d now = ctx.mypos();
-	    if((now != null) && (now.dist(c) < 0.9 * MCache.tilesz.x))
-		ctx.walk(front, 0.3 * MCache.tilesz.x);
+	    /* Onto a free square next to the spot first (its front first), by the bot's own path. */
+	    if(standby(ctx, c, ang) == null) {
+		ctx.log("Cupboards: no free square next to %s to stand on", BotContext.tileof(c));
+		return(null);
+	    }
 	    synchronized(ctx.ui) {ctx.gui.menu.wdgmsg("act", GameFacts.s("act.build"), Inv.shortname(GameFacts.s("obj.cupboard")), 0);}
 	    if(!ctx.waitfor(ctx::placing, 5000))
 		throw(new IllegalStateException("Cupboard can't be picked from the build menu (is it learned by this character?)"));
