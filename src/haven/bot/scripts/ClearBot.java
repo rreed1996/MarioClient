@@ -1004,6 +1004,12 @@ public class ClearBot extends Bot {
 	Gob still = ctx.ui.sess.glob.oc.getgob(l.id);
 	if(still == null)
 	    return;
+	/* A log for a Logs area that couldn't be lifted this time: tried again next pass, not sawn. */
+	if(!drop && !mirk && notlifted) {
+	    ctx.log("Clearing: couldn't lift the %s at %s; trying it again later", Inv.shortname(BotContext.resname(still)), BotContext.tileof(still.rc));
+	    failed(still);
+	    return;
+	}
 	roomfor(ctx, 8);
 	if(mirk) {
 	    if(blocks(ctx, still, true))
@@ -1072,7 +1078,11 @@ public class ClearBot extends Bot {
      * Log l carried to a Logs area. With Logs areas for its wood that are all full, the clearing stops
      * (Robert, 2026-12-20): the area is kept and the log left lying for the next run.
      */
+    /* The last stack() couldn't lift its log. */
+    private boolean notlifted;
+
     private boolean stack(BotContext ctx, Gob l, Coord2d from) {
+	notlifted = false;
 	String res = BotContext.resname(l);
 	double[] fp = Felling.footprint(ctx, res);
 	if(fp == null)
@@ -1080,8 +1090,17 @@ public class ClearBot extends Bot {
 	List<Areas.Area> zs = Felling.logareas(ctx, Trees.treeof(res));
 	if(zs.isEmpty())
 	    return(false);
+	long id = l.id;
+	Coord2d was = l.rc;
 	if(Felling.stack(ctx, l, zs, from))
 	    return(true);
+	/* Never lifted (couldn't get to it): not a matter of room, tried again later rather than sawn. */
+	Gob now = ctx.ui.sess.glob.oc.getgob(id);
+	if((now == null) || (now.rc.dist(was) < 1.0)) {
+	    notlifted = true;
+	    return(false);
+	}
+	/* Carried to the Logs areas and put down outside: they are full. */
 	if(Felling.room(ctx, zs, fp, from) == 0) {
 	    String m = "the Logs areas for " + Inv.shortname(res) + " are full";
 	    notes.add(m + ": clearing stopped");

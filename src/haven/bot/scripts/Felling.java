@@ -572,7 +572,17 @@ public class Felling {
 	ctx.act(GameFacts.s("act.carry"));
 	ctx.sleep(300);
 	ctx.clickgob(g, 1, 0);
-	if(!ctx.waitfor(() -> BotContext.carried(ctx.ui.sess.glob.oc.getgob(id)), 6000)) {
+	/* Lifted once the character has walked up to it: waited for while it keeps walking, given up 4 s after it stops. */
+	long[] last = {System.currentTimeMillis()};
+	ctx.waitfor(() -> {
+		if(BotContext.carried(ctx.ui.sess.glob.oc.getgob(id)))
+		    return(true);
+		long now = System.currentTimeMillis();
+		if(ctx.moving())
+		    last[0] = now;
+		return(now - last[0] > 4000);
+	    }, 120000);
+	if(!BotContext.carried(ctx.ui.sess.glob.oc.getgob(id))) {
 	    ctx.rclickmap(ctx.mypos());
 	    return(false);
 	}
