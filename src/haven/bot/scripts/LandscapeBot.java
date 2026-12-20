@@ -393,7 +393,7 @@ public class LandscapeBot extends Bot {
      */
     private boolean kept(String nm) {
 	/* Tools the clearing may have put in the inventory are never dug-up junk. */
-	return(issoil(nm) || keep.contains(Inv.shortname(nm)) || Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
+	return(issoil(nm) || keep.contains(Inv.shortname(nm)) || Arrays.asList(Needs.VESSELS).contains(Inv.shortname(nm).toLowerCase()) || Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
     }
 
     private void dropextras(BotContext ctx) {

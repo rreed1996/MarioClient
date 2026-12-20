@@ -1695,7 +1695,9 @@ public class BotContext {
 	    return(true);
 	WItem v = gui.vhand;
 	String nm = (v == null) ? null : itemname(v);
-	if((v != null) && (((drop != null) && drop.test(nm)) || ((junk != null) && (nm != null) && junk.test(nm)))) {
+	/* A drinking vessel is never junk. */
+	boolean vessel = (nm != null) && Arrays.asList(Needs.VESSELS).contains(Inv.shortname(nm).toLowerCase());
+	if((v != null) && (((drop != null) && drop.test(nm)) || ((junk != null) && (nm != null) && !vessel && junk.test(nm)))) {
 	    dropheld();
 	    waitfor(() -> !holding(), 2000);
 	}
