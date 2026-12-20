@@ -47,8 +47,7 @@ public class TreeReports {
 	if(ks.isEmpty())
 	    throw(new IllegalArgumentException("Trees: no tree planted by the tree farm bot in the " + span
 					       + "; records start when it plants a sapling"));
-	if(ks.size() > 12)
-	    ks = ks.subList(0, 12);
+	/* Every tree kind, however many. */
 	int ph = 30 + 24 + 44, gap = 10;
 	int H = 16 + 80 + 30 + 8 + ks.size() * (ph + gap);
 	BufferedImage img = new BufferedImage(Reports.W, H, BufferedImage.TYPE_INT_RGB);

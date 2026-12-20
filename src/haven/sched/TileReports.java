@@ -76,9 +76,8 @@ public class TileReports {
 	if(by.isEmpty())
 	    throw(new IllegalArgumentException("Quality rolls: no recorded tile was harvested in the " + span
 					       + "; records start when the quality farm bot plants a tile"));
+	/* Every crop, however many: a cap here silently left crops off the end of the list. */
 	List<String> crops = new ArrayList<>(by.keySet());
-	if(crops.size() > 12)
-	    crops = crops.subList(0, 12);
 	int ph = 250, gap = 10;
 	int H = 16 + 80 + 30 + crops.size() * (ph + gap) + 8;
 	BufferedImage img = new BufferedImage(Reports.W, H, BufferedImage.TYPE_INT_RGB);
@@ -197,8 +196,7 @@ public class TileReports {
 	if(gs.isEmpty())
 	    throw(new IllegalArgumentException("Growth: no recorded tile planted in the " + span
 					       + " has a stage seen yet; records start when the quality farm bot plants a tile"));
-	if(gs.size() > 12)
-	    gs = gs.subList(0, 12);
+	/* Every crop and field, however many (it used to stop at 12, dropping the rest without a word). */
 	int rh = 24, gap = 10;
 	int H = 16 + 80 + 30 + 8;
 	for(Grow gr : gs)
