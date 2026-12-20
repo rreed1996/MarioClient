@@ -51,6 +51,7 @@ public class CellarBot extends Bot {
 	/* Outside (no house door of the inside kind in view): the player points at the house and the bot goes in. */
 	if((door(ctx) == null) && (House.insidedoor(ctx) == null)) {
 	    house = House.pick(ctx, "Cellar", "whose cellar is to be dug");
+	    links(ctx, house);
 	    house.enter(ctx);
 	} else {
 	    house = House.here(ctx);
@@ -77,6 +78,19 @@ public class CellarBot extends Bot {
 	    throw(new IllegalStateException("The cellar isn't finished after " + MAXDIGS + " digs"));
     }
 
+    /* A house without waypoints gets them, so its cellar can be joined to the routes once dug. */
+    private static void links(BotContext ctx, House h) {
+	try {
+	    String made = h.ensurelinks(ctx);
+	    if(made != null)
+		ctx.log("Cellar: %s", made);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    ctx.log("Cellar: the %s's waypoints couldn't be made: %s", h.kind, e.getMessage());
+	}
+    }
+
     /* Cellar doors whose materials are still to be counted in storage (once, at the first sign). */
     private int doors = 0;
 
@@ -97,6 +111,7 @@ public class CellarBot extends Bot {
 	List<House> nodoor = new ArrayList<>();
 	for(House h : houses) {
 	    ctx.check();
+	    links(ctx, h);
 	    h.enter(ctx);
 	    if(House.cellardoor(ctx) == null)
 		nodoor.add(h);
