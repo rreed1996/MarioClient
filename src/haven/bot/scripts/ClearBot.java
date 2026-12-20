@@ -867,8 +867,13 @@ public class ClearBot extends Bot {
 
     /* Logs */
 
-    /* Logs in the area, then the logs its trees dropped outside it (TreeFall remembers where). */
+    /*
+     * The logs its trees dropped (TreeFall remembers where), then the other logs in the area. Only logs of
+     * trees felled here go to a Logs area: old logs that were lying in the area already are sawn into
+     * boards that are dropped (Robert, 2026-12-20), so they don't take the Logs area's room.
+     */
     private void logs(BotContext ctx, Areas.Area z, Coord2d from) throws Exception {
+	fallenlogs(ctx, from);
 	while(true) {
 	    ctx.check();
 	    haven.Area tiles = here(ctx);
@@ -880,12 +885,14 @@ public class ClearBot extends Bot {
 		break;
 	    onelog(ctx, l, from);
 	}
-	fallenlogs(ctx, from);
     }
 
-    /* Log l carried to a Logs area for its wood, else sawn into boards or chopped into blocks where it lies. */
+    /*
+     * Log l carried to a Logs area for its wood when it is from a tree felled here, else sawn into boards
+     * or chopped into blocks where it lies.
+     */
     private void onelog(BotContext ctx, Gob l, Coord2d from) throws Exception {
-	if(!drop && stack(ctx, l, from)) {
+	if(!drop && TreeFall.remembered(l) && stack(ctx, l, from)) {
 	    nstacked++;
 	    return;
 	}
