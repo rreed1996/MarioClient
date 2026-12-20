@@ -869,8 +869,8 @@ public class ClearBot extends Bot {
 
     /*
      * The logs its trees dropped (TreeFall remembers where), then the other logs in the area. Only logs of
-     * trees felled here go to a Logs area: old logs that were lying in the area already are sawn into
-     * boards that are dropped (Robert, 2026-12-20), so they don't take the Logs area's room.
+     * trees felled here go to a Logs area: old logs that were lying in the area already are chopped into
+     * blocks that are dropped (Robert, 2026-12-20), so they don't take the Logs area's room.
      */
     private void logs(BotContext ctx, Areas.Area z, Coord2d from) throws Exception {
 	fallenlogs(ctx, from);
@@ -889,10 +889,11 @@ public class ClearBot extends Bot {
 
     /*
      * Log l carried to a Logs area for its wood when it is from a tree felled here, else sawn into boards
-     * or chopped into blocks where it lies.
+     * or chopped into blocks where it lies; an old log is always chopped into blocks that are dropped.
      */
     private void onelog(BotContext ctx, Gob l, Coord2d from) throws Exception {
-	if(!drop && TreeFall.remembered(l) && stack(ctx, l, from)) {
+	boolean felled = TreeFall.remembered(l);
+	if(!drop && felled && stack(ctx, l, from)) {
 	    nstacked++;
 	    return;
 	}
@@ -900,6 +901,14 @@ public class ClearBot extends Bot {
 	if(still == null)
 	    return;
 	roomfor(ctx, 8);
+	/* An old log that was lying here already: chopped into blocks that are dropped as they come (Robert, 2026-12-20). */
+	if(!felled) {
+	    if(blocks(ctx, still, true))
+		nblocked++;
+	    else
+		failed(still);
+	    return;
+	}
 	/* A Mirkwood log can't be sawn: it is chopped into blocks, as is any log that gave no boards. */
 	Map<String, Integer> had = Inv.unitsbyname(ctx);
 	int b = Felling.mirk(BotContext.resname(still)) ? -1 : Sawing.sawdrop(ctx, still);
@@ -922,6 +931,11 @@ public class ClearBot extends Bot {
 
     /* Chops log g into blocks where it lies, putting the blocks away as they come. True once it is gone. */
     private boolean blocks(BotContext ctx, Gob g) throws Exception {
+	return(blocks(ctx, g, drop));
+    }
+
+    /* With drop, the blocks are dropped as they come and left lying. */
+    private boolean blocks(BotContext ctx, Gob g, boolean drop) throws Exception {
 	long id = g.id;
 	Coord tc = BotContext.tileof(g.rc);
 	for(int i = 0; i < 30; i++) {
@@ -936,7 +950,8 @@ public class ClearBot extends Bot {
 	    Map<String, Integer> before = Inv.unitsbyname(ctx);
 	    boolean gone = Felling.chopblocks(ctx, l, drop);
 	    gained(ctx, before, null);
-	    pickup(ctx, tc, lying);
+	    if(!drop)
+		pickup(ctx, tc, lying);
 	    if(gone)
 		return(true);
 	    if((Inv.unitsbyname(ctx).equals(before)) && ground(ctx, tc).equals(lying))
