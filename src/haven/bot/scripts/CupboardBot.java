@@ -397,6 +397,8 @@ public class CupboardBot extends Bot {
 	    o.quality = quality;
 	    o.total = tocount;
 	    o.what = "cupboard(s)";
+	    /* Boards for the cupboards still to come are brought too, as many as the bag holds. */
+	    o.carry = Math.max(1, planned - built);
 	    tocount = 0;
 	    BuildBot.Result r = BuildBot.buildsign(ctx, sg, o);
 	    if(r == BuildBot.Result.DONE) {
