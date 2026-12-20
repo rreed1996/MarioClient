@@ -451,6 +451,9 @@ public class CupboardBot extends Bot {
 	    if(((pl != null) && (g.id == pl.id)) || (g.getattr(Following.class) != null))
 		continue;
 	    String res = BotContext.resname(g);
+	    /* Walked over, such as the cellar door: no room taken. */
+	    if(Pathfinder.grounditem(res))
+		continue;
 	    if((res != null) && (res.equals(cup) || res.equals(sign))) {
 		if(g.rc.dist(m) < r)
 		    return(true);
