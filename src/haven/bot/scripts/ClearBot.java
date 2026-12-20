@@ -29,13 +29,58 @@ public class ClearBot extends Bot {
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String an = arg(args, "area", "");
-	Areas.Area z = an.isEmpty() ? ctx.role(Trees.CLEARING, null) : ctx.areas.byname(an);
-	if(z == null)
-	    throw(new IllegalStateException("No area named " + an));
+	prepare(ctx, arg(args, "drop", "no").toLowerCase().startsWith("y"), arg(args, "logsonly", "no").toLowerCase().startsWith("y"));
+	if(!an.isEmpty()) {
+	    Areas.Area z = ctx.areas.byname(an);
+	    if(z == null)
+		throw(new IllegalStateException("No area named " + an));
+	    try {
+		clearone(ctx, z);
+	    } catch(LogsFull e) {
+	    }
+	    return;
+	}
+	/* No area named: every Clearing area, the nearest first, each once (one stopped early stays for the next run). */
+	ctx.role(Trees.CLEARING, null);
+	Set<Integer> tried = new HashSet<>();
+	while(true) {
+	    ctx.check();
+	    List<Areas.Area> left = new ArrayList<>();
+	    for(Areas.Area a : ctx.areas.all()) {
+		if((Trees.clearing(a) != null) && !tried.contains(a.id))
+		    left.add(a);
+	    }
+	    if(left.isEmpty())
+		break;
+	    Areas.Area z = ctx.areas.nearest(ctx.lc, left);
+	    if(z == null)
+		z = left.get(0);
+	    tried.add(z.id);
+	    try {
+		clearone(ctx, z);
+	    } catch(LogsFull e) {
+		/* The summary already said so: no more areas until the Logs area has room. */
+		return;
+	    }
+	    reset();
+	}
+    }
+
+    /* The counts and notes of one area, cleared for the next. */
+    private void reset() {
+	ncaches = nboulders = nbushes = ntrees = nstumps = nstacked = nsawn = nboards = nblocked = ndestroyed = 0;
+	fails.clear();
+	givenup.clear();
+	blocked.clear();
+	notes.clear();
+	drops.clear();
+    }
+
+    /* Clears Clearing area z, round after round; deleted once everything is cleared. */
+    private void clearone(BotContext ctx, Areas.Area z) throws Exception {
 	Trees.Farm side = Trees.clearing(z);
 	if(side == null)
 	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
-	prepare(ctx, arg(args, "drop", "no").toLowerCase().startsWith("y"), arg(args, "logsonly", "no").toLowerCase().startsWith("y"));
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	area = z;
@@ -963,13 +1008,30 @@ public class ClearBot extends Bot {
 	return(ctx.ui.sess.glob.oc.getgob(id) == null);
     }
 
-    private static boolean stack(BotContext ctx, Gob l, Coord2d from) {
+    /* Thrown when a log is to be stored and no Logs area for it has room: the clearing stops there. */
+    public static class LogsFull extends RuntimeException {
+	public LogsFull(String msg) {super(msg);}
+    }
+
+    /*
+     * Log l carried to a Logs area. With Logs areas for its wood that are all full, the clearing stops
+     * (Robert, 2026-12-20): the area is kept and the log left lying for the next run.
+     */
+    private boolean stack(BotContext ctx, Gob l, Coord2d from) {
 	String res = BotContext.resname(l);
-	if(Felling.footprint(ctx, res) == null)
+	double[] fp = Felling.footprint(ctx, res);
+	if(fp == null)
 	    return(false);
 	List<Areas.Area> zs = Felling.logareas(ctx, Trees.treeof(res));
 	if(zs.isEmpty())
 	    return(false);
-	return(Felling.stack(ctx, l, zs, from));
+	if(Felling.stack(ctx, l, zs, from))
+	    return(true);
+	if(Felling.room(ctx, zs, fp, from) == 0) {
+	    String m = "the Logs areas for " + Inv.shortname(res) + " are full";
+	    notes.add(m + ": clearing stopped");
+	    throw(new LogsFull(m));
+	}
+	return(false);
     }
 }
