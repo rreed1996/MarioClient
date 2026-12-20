@@ -320,6 +320,12 @@ public class Tools {
 		ctx.closewindow(inv);
 		continue;
 	    }
+	    /* A worn sack with items in its squares would drop them. */
+	    if(issack(b.res) && (w.parent instanceof Equipory) && !EquipSets.clearsacks(ctx, sacksworn(ctx))) {
+		ctx.closewindow(inv);
+		ctx.log("Tools: the %s stays on: the inventory has items in the squares it adds", b.title);
+		return;
+	    }
 	    boolean ok;
 	    try(AutoCloseable h = Needs.hold()) {
 		ctx.take(w);
@@ -340,17 +346,12 @@ public class Tools {
 
     /* A traveller's sack (fact item.travsack), wherever it is. */
     public static boolean issack(String res) {
-	return((res != null) && res.endsWith("/" + GameFacts.s("item.travsack")));
+	return(EquipSets.issack(res));
     }
 
     /* How many sacks the hands hold. */
     public static int sacksworn(BotContext ctx) {
-	int n = 0;
-	for(String r : EquipSets.inhands(ctx)) {
-	    if(issack(r))
-		n++;
-	}
-	return(n);
+	return(EquipSets.sacksworn(ctx));
     }
 
     /*
