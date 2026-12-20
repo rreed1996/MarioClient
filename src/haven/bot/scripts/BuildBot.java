@@ -274,6 +274,13 @@ public class BuildBot extends Bot {
 	 * of boards, blocks and stone is ordered. 0: no count.
 	 */
 	public int total = 0;
+	/*
+	 * Signs already started elsewhere: what they still need, all together (left), and how many
+	 * buildings have no sign with anything in yet (fresh). With left set, storage is counted for
+	 * left plus a whole building's materials times fresh, instead of this sign's times total.
+	 */
+	public Map<String, Integer> left = null;
+	public int fresh = 0;
 	/* What is being built, for the count's notice ("12 log cabins"). */
 	public String what = "";
 	/*
@@ -291,12 +298,16 @@ public class BuildBot extends Bot {
     /* Items put into the sign by this call. */
     private int putcount = 0;
     private int total = 0;
+    private Map<String, Integer> left = null;
+    private int fresh = 0;
     private String what = "";
 
     static Result buildsign(BotContext ctx, Gob g, Opts o) {
 	BuildBot b = new BuildBot();
 	b.quality = (o.quality == null) ? Quality.ANY : o.quality;
 	b.total = o.total;
+	b.left = o.left;
+	b.fresh = o.fresh;
 	b.what = o.what;
 	if(o.isshort != null)
 	    b.isshort = o.isshort;
@@ -399,7 +410,17 @@ public class BuildBot extends Bot {
 		putaway(ctx, plan);
 		if(total > 0) {
 		    /* Once, at storage anyway: is there enough for every building planned? */
-		    stockcheck(ctx, plan, total, what.isEmpty() ? bname : what, quality);
+		    Map<String, Integer> want = new LinkedHashMap<>();
+		    if(left != null) {
+			for(Map.Entry<String, Integer> e : full(sl).entrySet())
+			    want.merge(e.getKey(), e.getValue() * fresh, Integer::sum);
+			for(Map.Entry<String, Integer> e : left.entrySet())
+			    want.merge(e.getKey(), e.getValue(), Integer::sum);
+		    } else {
+			for(Map.Entry<String, Integer> e : plan.entrySet())
+			    want.put(e.getKey(), e.getValue() * total);
+		    }
+		    stockcheck(ctx, want, total, what.isEmpty() ? bname : what, quality);
 		    total = 0;
 		}
 		out = fetch(ctx, plan, quality, isshort);
@@ -492,6 +513,50 @@ public class BuildBot extends Bot {
 	    }
 	}
 	return(ret);
+    }
+
+    /* A whole building's materials, as if nothing were in the sign yet. */
+    static LinkedHashMap<String, Integer> full(List<String[]> sl) {
+	List<String[]> z = new ArrayList<>();
+	for(String[] s : sl) {
+	    String[] c = s.clone();
+	    c[2] = "0";
+	    z.add(c);
+	}
+	return(plan(z, Collections.emptyMap()));
+    }
+
+    /*
+     * What a sign still needs, opened and read (only: the window title it must have). Null when it
+     * doesn't open or is another kind of sign.
+     */
+    static LinkedHashMap<String, Integer> left(BotContext ctx, Gob g, String only) {
+	BuildBot b = new BuildBot();
+	b.readsigns();
+	String l = b.known(ctx, g);
+	Window w = open(ctx, g);
+	if(w == null)
+	    return(null);
+	try {
+	    if((only != null) && !only.equals(w.cap))
+		return(null);
+	    List<String[]> sl = slotsof(ctx, w);
+	    if(sl == null)
+		return(null);
+	    for(String[] s : sl)
+		BuildGroups.learn(s[0], s[1]);
+	    return(plan(sl, (l != null) ? b.signs.getOrDefault(l, Collections.emptyMap()) : Collections.emptyMap()));
+	} finally {
+	    ctx.closewindow(w);
+	}
+    }
+
+    /* "10 Any block, 1 bar-tin": materials for the log. */
+    static String text(Map<String, Integer> m) {
+	List<String> parts = new ArrayList<>();
+	for(Map.Entry<String, Integer> e : m.entrySet())
+	    parts.add(e.getValue() + " " + label(e.getKey()));
+	return(parts.isEmpty() ? "nothing" : String.join(", ", parts));
     }
 
     /* The sign's window, opened by right-clicking it. */
@@ -759,7 +824,9 @@ public class BuildBot extends Bot {
 	for(Map.Entry<String, Integer> e : plan.entrySet()) {
 	    ctx.check();
 	    String it = e.getKey();
-	    long need = (long)e.getValue() * count;
+	    long need = e.getValue();
+	    if(need <= 0)
+		continue;
 	    long have = Inv.units(ctx, w -> match(it, BotContext.itemname(w)) && ql.takes(BotContext.q(w)));
 	    /* Containers, as last seen (bars and the like; boards, blocks and stone lie in piles, counted below). */
 	    if(!orderable(it)) try {

@@ -93,6 +93,21 @@ public class CellarBot extends Bot {
 
     /* Cellar doors whose materials are still to be counted in storage (once, at the first sign). */
     private int doors = 0;
+    /* Of those, what the signs already started still need, all together, and how many have no sign yet. Null: not known. */
+    private Map<String, Integer> begunleft = null;
+    private int fresh = 0;
+
+    /* What the Cellar Door sign in this house still needs, read from it; null when there is none. */
+    private static Map<String, Integer> started(BotContext ctx) {
+	String sign = GameFacts.s("obj.consobj"), title = GameFacts.s("win.cellardoor");
+	for(Gob g : ctx.gobs(x -> sign.equals(BotContext.resname(x)) && House.near(ctx, x))) {
+	    ctx.check();
+	    Map<String, Integer> l = BuildBot.left(ctx, g, title);
+	    if(l != null)
+		return(l);
+	}
+	return(null);
+    }
 
     /*
      * Every house of an area: each is looked into once for a cellar door, the doors still to build
@@ -108,17 +123,32 @@ public class CellarBot extends Bot {
 	if(houses.isEmpty())
 	    throw(new IllegalStateException("No house the bot knows the door of stands in " + a.name));
 	ctx.log("Cellar: %d house(s) in %s", houses.size(), a.name);
-	List<House> nodoor = new ArrayList<>();
+	List<House> nodoor = new ArrayList<>(), begun = new ArrayList<>();
+	Map<String, Integer> need = new LinkedHashMap<>();
 	for(House h : houses) {
 	    ctx.check();
 	    links(ctx, h);
 	    h.enter(ctx);
-	    if(House.cellardoor(ctx) == null)
+	    if(House.cellardoor(ctx) == null) {
 		nodoor.add(h);
+		/* A Cellar Door sign left from before: what it still needs counts, and it is finished first. */
+		Map<String, Integer> l = started(ctx);
+		if(l != null) {
+		    begun.add(h);
+		    for(Map.Entry<String, Integer> e : l.entrySet())
+			need.merge(e.getKey(), e.getValue(), Integer::sum);
+		    ctx.log("Cellar: this %s has a Cellar Door sign started; it still needs %s", h.kind, BuildBot.text(l));
+		}
+	    }
 	    h.exit(ctx);
 	}
 	doors = nodoor.size();
-	ctx.log("Cellar: %d of them have no cellar door yet", doors);
+	begunleft = need;
+	fresh = doors - begun.size();
+	ctx.log("Cellar: %d of them have no cellar door yet%s", doors,
+		begun.isEmpty() ? "" : String.format(" (%d with a sign started, done first)", begun.size()));
+	houses.removeAll(begun);
+	houses.addAll(0, begun);
 	int dug = 0, was = 0;
 	boolean nodoors = false;
 	List<String> left = new ArrayList<>();
@@ -285,6 +315,8 @@ public class CellarBot extends Bot {
 	    o.quality = quality;
 	    /* Storage is counted for the one door; what is missing of boards and blocks is ordered. */
 	    o.total = doors;
+	    o.left = (doors > 0) ? begunleft : null;
+	    o.fresh = fresh;
 	    doors = 0;
 	    o.what = "cellar door";
 	    BuildBot.Result r = BuildBot.buildsign(ctx, g, o);
