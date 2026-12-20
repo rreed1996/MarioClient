@@ -160,6 +160,11 @@ public class BotContext {
     private Area arrive0(Areas.Area z) {
 	Area a = z.tiles(lc);
 	Coord2d me = mypos();
+	boolean far = (a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x);
+	/* Storage and the like: one character at a time, in the order they reach the arrival waypoint (Team). */
+	Team.checkin(this, z, far);
+	a = z.tiles(lc);
+	me = mypos();
 	/* Objects farther than about a screen away aren't loaded, so an area
 	 * judged from 30+ tiles off looked empty (a new pile was put on top of
 	 * a full one). Go there unless close, then let objects load. */
@@ -547,6 +552,8 @@ public class BotContext {
 	outcold();
 	/* Any bot, at any step: pause to drink when stamina is low (Needs). */
 	Needs.tick(this);
+	/* Checked in at a storage area and gone from it: the next character's turn. */
+	Team.tick(this);
 	straymenu();
     }
 

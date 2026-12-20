@@ -440,6 +440,9 @@ public class BotManager {
 	    } catch(Exception e) {
 		log("Putting the tools back failed: " + e.getMessage());
 	    }
+	    /* The step is over: a storage area it was checked in at is free for the next character. */
+	    if(prev == null)
+		Team.checkout();
 	    if(!net.isEmpty())
 		areas.scope(prevscope);
 	    curctx = prev;

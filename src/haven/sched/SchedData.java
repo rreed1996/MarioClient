@@ -47,6 +47,24 @@ public class SchedData {
 	public String tag = "";
 	/* Order runs: the end of the order window (epoch ms), passed to the client; 0 for none. */
 	public long until = 0;
+	/*
+	 * Other characters that run the same job at the same time ("Account/Character, ..."): when this
+	 * schedule starts, each gets a one-time run of its own, and jobs that can be shared split the work.
+	 */
+	public String helpers = "";
+    }
+
+    /* A schedule's helpers as account and character pairs. */
+    public static List<String[]> helpers(String text) {
+	List<String[]> ret = new ArrayList<>();
+	for(String h : text.split(",")) {
+	    h = h.trim();
+	    if(h.isEmpty())
+		continue;
+	    int sl = h.indexOf('/');
+	    ret.add((sl < 0) ? new String[] {h, ""} : new String[] {h.substring(0, sl).trim(), h.substring(sl + 1).trim()});
+	}
+	return(ret);
     }
 
     /* An order: an item (or item group pattern) and how many to gather. */
@@ -199,6 +217,8 @@ public class SchedData {
 		    s.temp = p[11].equals("1");
 		if(p.length > 12)
 		    s.until = Long.parseLong(p[12]);
+		if(p.length > 13)
+		    s.helpers = p[13];
 		schedules.add(s);
 	    } catch(RuntimeException e) {
 	    }
@@ -280,7 +300,7 @@ public class SchedData {
 	for(Schedule s : schedules)
 	    out.add(String.join("\t", Integer.toString(s.id), s.on ? "1" : "0", clean(s.account), clean(s.chr), clean(s.when), clean(s.job),
 				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0", s.waitbusy ? "wait" : "skip", clean(s.tag), s.temp ? "1" : "0",
-				Long.toString(s.until)));
+				Long.toString(s.until), clean(s.helpers)));
 	write("schedules.txt", out);
 	out = new ArrayList<>();
 	for(Order o : orders)

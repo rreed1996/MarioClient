@@ -2469,6 +2469,8 @@ public class DiscordHub {
 	c.waitbusy = s.waitbusy;
 	c.temp = s.temp;
 	c.tag = s.tag;
+	c.until = s.until;
+	c.helpers = s.helpers;
 	return(c);
     }
 

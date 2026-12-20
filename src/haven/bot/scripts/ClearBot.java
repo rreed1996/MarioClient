@@ -33,24 +33,7 @@ public class ClearBot extends Bot {
 	Trees.Farm side = Trees.clearing(z);
 	if(side == null)
 	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
-	drop = arg(args, "drop", "no").toLowerCase().startsWith("y");
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    String nm = BotContext.itemname(w);
-	    if(nm != null)
-		atstart.add(nm);
-	}
-	/* Something left on the cursor (a run closed mid-work) blocks every tool swap. */
-	if(ctx.holding()) {
-	    ctx.putback();
-	    if(ctx.holding())
-		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
-	}
-	/*
-	 * The axe, saw, pickaxe and shovel are swapped through the belt or the inventory: with no room for the
-	 * one in the hands every chop fails, so the run doesn't start. What was carried at the start is never dropped.
-	 */
-	if(!EquipSets.swaproom(ctx))
-	    throw(new IllegalStateException("No room to swap tools (axe, saw, shovel): free a belt slot or some inventory space and start again"));
+	prepare(ctx, arg(args, "drop", "no").toLowerCase().startsWith("y"));
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	area = z;
@@ -73,26 +56,7 @@ public class ClearBot extends Bot {
 			continue;
 		    if(secs.size() > 1)
 			ctx.note("Clearing %s: section %d of %d", z.name, i + 1, secs.size());
-		    gatherall(ctx);
-		    felltrees(ctx, z, side, mid);
-		    stumpsandbushes(ctx, side);
-		    /*
-		     * Trees whose landing strip was blocked by a stump, bush or log that is gone now: tried again
-		     * here, while something still comes down, rather than a whole round later.
-		     */
-		    for(int again = 0; (again < 5) && !waiting.isEmpty(); again++) {
-			int was = progress();
-			waiting.clear();
-			felltrees(ctx, z, side, mid);
-			stumpsandbushes(ctx, side);
-			if(progress() == was)
-			    break;
-		    }
-		    boulders(ctx, z);
-		    caches(ctx, z);
-		    unhandled(ctx);
-		    logs(ctx, z, mid);
-		    putaway(ctx);
+		    work(ctx, z, side, mid);
 		    left += left(ctx, z);
 		}
 		/* The snake runs back the other way next round, starting where this one ended. */
@@ -117,19 +81,118 @@ public class ClearBot extends Bot {
 	    /* Its area goes only once everything is cleared; a run stopped early leaves it for the next. */
 	    if(done)
 		ctx.areas.remove(z);
-	    String s = String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
-				     z.name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
-				     (givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup))) +
-				     (blocked.isEmpty() ? "" : ("; not felled, landing strip blocked: " + String.join(", ", blocked.values()))) +
-				     ((ndestroyed == 0) ? "" : ("; " + ndestroyed + " other objects destroyed")) +
-				     (no.isEmpty() ? "" : ("; left as answered: " + String.join(", ", shortnames(no)))) +
-				     (unanswered().isEmpty() ? "" : ("; no answer, left: " + String.join(", ", unanswered()))),
-				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
+	    String s = summary(z.name, done);
 	    ctx.log("%s", s);
 	    Notify.info("%s", s);
-	    for(int n : asked.values())
-		Notify.forget(n);
+	    forgetquestions();
 	}
+    }
+
+    /* What is carried at the start is noted and kept; the cursor and the tool swap room are checked. */
+    public void prepare(BotContext ctx, boolean drop) {
+	this.drop = drop;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(nm != null)
+		atstart.add(nm);
+	}
+	/* Something left on the cursor (a run closed mid-work) blocks every tool swap. */
+	if(ctx.holding()) {
+	    ctx.putback();
+	    if(ctx.holding())
+		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
+	}
+	/*
+	 * The axe, saw, pickaxe and shovel are swapped through the belt or the inventory: with no room for the
+	 * one in the hands every chop fails, so the run doesn't start. What was carried at the start is never dropped.
+	 */
+	if(!EquipSets.swaproom(ctx))
+	    throw(new IllegalStateException("No room to swap tools (axe, saw, shovel): free a belt slot or some inventory space and start again"));
+    }
+
+    /* One pass over the section sec of area z: every step, in order. */
+    private void work(BotContext ctx, Areas.Area z, Trees.Farm side, Coord2d mid) throws Exception {
+	gatherall(ctx);
+	felltrees(ctx, z, side, mid);
+	stumpsandbushes(ctx, side);
+	/*
+	 * Trees whose landing strip was blocked by a stump, bush or log that is gone now: tried again
+	 * here, while something still comes down, rather than a whole round later.
+	 */
+	for(int again = 0; (again < 5) && !waiting.isEmpty(); again++) {
+	    int was = progress();
+	    waiting.clear();
+	    felltrees(ctx, z, side, mid);
+	    stumpsandbushes(ctx, side);
+	    if(progress() == was)
+		break;
+	}
+	boulders(ctx, z);
+	caches(ctx, z);
+	unhandled(ctx);
+	logs(ctx, z, mid);
+	putaway(ctx);
+    }
+
+    /* Several characters clearing together: questions are shared, one per kind for the whole team. */
+    private Team team = null;
+
+    public void team(Team t) {this.team = t;}
+
+    /*
+     * One pass over one section of Clearing area z (rel: its tiles relative to the area's corner), for
+     * a team that hands out sections. Returns what is still to clear there (0: cleared), and in moved
+     * whether anything was removed or failed on this pass.
+     */
+    public int section(BotContext ctx, Areas.Area z, haven.Area rel, boolean[] moved) throws Exception {
+	Trees.Farm side = Trees.clearing(z);
+	if(side == null)
+	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
+	area = z;
+	sec = rel;
+	seen = false;
+	thisround.clear();
+	waiting.clear();
+	haven.Area tiles = z.tiles(ctx.lc);
+	if(tiles == null)
+	    tiles = ctx.arrive(z);
+	if(ShapedArea.clip(rel.xl(tiles.ul), tiles).area() == 0)
+	    return(0);
+	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
+	int before = progress();
+	work(ctx, z, side, mid);
+	if(moved != null)
+	    moved[0] = (progress() != before) || !thisround.isEmpty();
+	return(left(ctx, z));
+    }
+
+    /* Kinds answered yes destroyed in a section of z (rel to its corner); new kinds are asked about. */
+    public void destroyin(BotContext ctx, Areas.Area z, haven.Area rel) throws Exception {
+	area = z;
+	sec = rel;
+	seen = false;
+	unhandled(ctx);
+    }
+
+    /* What this character did, for the job's summary. */
+    public String summary(String name, boolean done) {
+	return(String.format("Clearing %s%s: %d caches, %d boulders, %d bushes, %d trees, %d stumps removed; %d logs stacked, %d sawn into %d boards (dropped), %d chopped into blocks%s%s",
+			     name, done ? " done" : " stopped", ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked,
+			     (givenup.isEmpty() ? "" : ("; given up: " + String.join(", ", givenup))) +
+			     (blocked.isEmpty() ? "" : ("; not felled, landing strip blocked: " + String.join(", ", blocked.values()))) +
+			     ((ndestroyed == 0) ? "" : ("; " + ndestroyed + " other objects destroyed")) +
+			     (no.isEmpty() ? "" : ("; left as answered: " + String.join(", ", shortnames(no)))) +
+			     (unanswered().isEmpty() ? "" : ("; no answer, left: " + String.join(", ", unanswered()))),
+			     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes)))));
+    }
+
+    /* Something was cleared by this character. */
+    public boolean any() {return(progress() + ndestroyed > 0);}
+
+    /* The Discord questions asked, given up once the job is over. */
+    public void forgetquestions() {
+	for(int n : asked.values())
+	    Notify.forget(n);
     }
 
     /* Objects it doesn't handle: asked about in Discord, one question per kind and run */
@@ -220,6 +283,21 @@ public class ClearBot extends Bot {
 			failed(g);
 		}
 	    } else if(!asked.containsKey(k) && !no.contains(k)) {
+		/* In a team the question about a kind is asked once: the others use its number. */
+		if(team != null) {
+		    String v = team.get("ask|" + k);
+		    if(v != null) {
+			String[] p = v.split(",");
+			try {
+			    asked.put(k, Integer.parseInt(p[0]));
+			    askedat.put(k, Long.parseLong(p[1]));
+			} catch(RuntimeException ex) {
+			}
+			continue;
+		    }
+		    if(!team.once("ask|" + k))
+			continue;
+		}
 		Gob g = ctx.nearest(e.getValue());
 		ctx.approach(g, 3 * MCache.tilesz.x);
 		ctx.sleep(1000);
@@ -232,6 +310,8 @@ public class ClearBot extends Bot {
 		if(n > 0) {
 		    asked.put(k, n);
 		    askedat.put(k, System.currentTimeMillis());
+		    if(team != null)
+			team.put("ask|" + k, n + "," + System.currentTimeMillis());
 		    ctx.note("Asked in Discord (#%d) whether to destroy %s", n, name);
 		}
 	    }

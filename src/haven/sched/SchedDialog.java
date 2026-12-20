@@ -21,6 +21,8 @@ public class SchedDialog extends JDialog {
     private final JCheckBox record = new JCheckBox("Record runs (whole log and a screenshot; failures are always recorded)", true);
     /* What to do when its account is already running something. */
     private final JComboBox<String> busy = new JComboBox<>(new String[] {"Wait until the current run on that account is done", "Skip until the next scheduled time"});
+    /* Other characters running the same job at the same time. */
+    private final JTextField helpers = new JTextField(30);
 
     public SchedDialog(Frame owner, SchedData data, SchedData.Schedule s) {
 	super(owner, (s == null) ? "Add schedule" : "Edit schedule", true);
@@ -61,6 +63,10 @@ public class SchedDialog extends JDialog {
 	row(top, c, y++, "Time limit:", lim);
 	row(top, c, y++, "Recording:", record);
 	row(top, c, y++, "If its account is busy:", busy);
+	helpers.setToolTipText("<html>Other characters that run this same job at the same time, to get it done quicker,<br>" +
+			       "as Account/Character separated by commas, e.g. <tt>Alt1/Luigi, Alt2/Peach</tt>. Each needs its own account.<br>" +
+			       "Landscaping splits its 31x31 pieces between them. Empty: this character alone.</html>");
+	row(top, c, y++, "Also run by:", helpers);
 
 	JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 	JButton ok = new JButton("OK"), cancel = new JButton("Cancel");
@@ -164,6 +170,7 @@ public class SchedDialog extends JDialog {
 	on.setSelected(s.on);
 	record.setSelected(s.record);
 	busy.setSelectedIndex(s.waitbusy ? 0 : 1);
+	helpers.setText(s.helpers);
     }
 
     private void ok(SchedData.Schedule s) {
@@ -178,6 +185,17 @@ public class SchedDialog extends JDialog {
 	if(ch.isEmpty()) problems.add("give a character");
 	problems.addAll(what.problems());
 	if(bad != null) problems.add("when: " + bad);
+	Set<String> accs = new HashSet<>();
+	if(a != null)
+	    accs.add(a);
+	for(String[] h : SchedData.helpers(helpers.getText())) {
+	    if(data.account(h[0]) == null)
+		problems.add("give helpers as Account/Character (no account called " + h[0] + ")");
+	    else if(h[1].isEmpty())
+		problems.add("give each helper's character (" + h[0] + "/Character)");
+	    else if(!accs.add(h[0]))
+		problems.add("use another account for each helper (" + h[0] + " is in twice; one account plays one character at a time)");
+	}
 	if(!problems.isEmpty()) {
 	    JOptionPane.showMessageDialog(this, "Please " + String.join(", ", problems) + ".");
 	    return;
@@ -191,6 +209,7 @@ public class SchedDialog extends JDialog {
 	r.on = on.isSelected();
 	r.record = record.isSelected();
 	r.waitbusy = (busy.getSelectedIndex() == 0);
+	r.helpers = helpers.getText().trim();
 	SchedData.Account acc = data.account(a);
 	if((acc != null) && !acc.chars.contains(ch))
 	    acc.chars.add(ch);
