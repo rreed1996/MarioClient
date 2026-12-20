@@ -5,7 +5,7 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * clear area=NAME drop=no
+ * clear area=NAME drop=no logsonly=no
  * Empties a Clearing area of boulders, bushes, logs, trees and stumps, without replanting. When it
  * has cleared everything, the area is deleted; stopped early, it is kept.
  */
@@ -23,7 +23,7 @@ public class ClearBot extends Bot {
     private final Set<String> cached = new TreeSet<>();
     private final List<String> notes = new ArrayList<>();
     private boolean drop;
-    /* Nothing gathered from trees and bushes, and what they drop left lying (drop=yes, or the area's "treeleave"). */
+    /* Nothing gathered from trees and bushes, and what they drop left lying; logs still stored (logsonly=yes). */
     private boolean leave;
     private int ncaches, nboulders, nbushes, ntrees, nstumps, nstacked, nsawn, nboards, nblocked;
 
@@ -35,11 +35,10 @@ public class ClearBot extends Bot {
 	Trees.Farm side = Trees.clearing(z);
 	if(side == null)
 	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
-	prepare(ctx, arg(args, "drop", "no").toLowerCase().startsWith("y"));
+	prepare(ctx, arg(args, "drop", "no").toLowerCase().startsWith("y"), arg(args, "logsonly", "no").toLowerCase().startsWith("y"));
 	haven.Area tiles = ctx.arrive(z);
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	area = z;
-	leave = drop || Trees.leavetree(z);
 	/* Sections kept relative to the area's corner: its tiles are read again each time (here). */
 	List<haven.Area> secs = Sections.snake(haven.Area.sized(Coord.z, tiles.sz()), Sections.SIZE);
 	boolean done = false;
@@ -93,7 +92,13 @@ public class ClearBot extends Bot {
 
     /* What is carried at the start is noted and kept; the cursor and the tool swap room are checked. */
     public void prepare(BotContext ctx, boolean drop) {
+	prepare(ctx, drop, false);
+    }
+
+    /* With logsonly, nothing is taken from trees and bushes and what they drop is left lying; logs still go to a Logs area. */
+    public void prepare(BotContext ctx, boolean drop, boolean logsonly) {
 	this.drop = drop;
+	this.leave = drop || logsonly;
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if(nm != null)
@@ -152,7 +157,6 @@ public class ClearBot extends Bot {
 	if(side == null)
 	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
 	area = z;
-	leave = drop || Trees.leavetree(z);
 	sec = rel;
 	seen = false;
 	thisround.clear();
@@ -847,7 +851,7 @@ public class ClearBot extends Bot {
 
     /* Picks up what fell near tile tc since lying was noted (blocks, branches), and puts it away. */
     private void pickup(BotContext ctx, Coord tc, Set<Long> lying) throws Exception {
-	/* With drop=yes or the area's "treeleave", what falls is left lying. */
+	/* With drop=yes or logsonly=yes, what falls is left lying. */
 	if(leave)
 	    return;
 	haven.Area near = haven.Area.corn(tc.sub(3, 3), tc.add(4, 4));

@@ -117,7 +117,7 @@ public class LandscapeBot extends Bot {
 		Bot b = BotManager.registry.get("clear").get();
 		if(b instanceof ClearBot) {
 		    cb = (ClearBot)b;
-		    cb.prepare(ctx, arg(args, "drop", "yes").toLowerCase().startsWith("y"));
+		    cb.prepare(ctx, arg(args, "drop", "yes").toLowerCase().startsWith("y"), arg(args, "logsonly", "no").toLowerCase().startsWith("y"));
 		    cb.team(team);
 		    ClearBot fcb = cb;
 		    cbsummary = () -> fcb.any() ? fcb.summary(what, true) : null;

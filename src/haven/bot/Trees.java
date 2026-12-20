@@ -74,31 +74,6 @@ public class Trees {
 	return(null);
     }
 
-    /*
-     * "treeleave" on a Clearing area: nothing is gathered from its trees and bushes, and what they drop
-     * (felling, stumps, bushes, blocks) is left lying; logs still go to a Logs area. A hidden spec.
-     */
-    public static final String LEAVETREE = "treeleave";
-
-    public static boolean isspec(String s) {
-	return(s.equalsIgnoreCase(LEAVETREE));
-    }
-
-    public static boolean leavetree(Areas.Area a) {
-	return(a.specs.stream().anyMatch(s -> s.equalsIgnoreCase(LEAVETREE)));
-    }
-
-    public static List<String> withleavetree(List<String> specs, boolean on) {
-	List<String> ret = new ArrayList<>();
-	for(String s : specs) {
-	    if(!s.equalsIgnoreCase(LEAVETREE))
-		ret.add(s);
-	}
-	if(on)
-	    ret.add(LEAVETREE);
-	return(ret);
-    }
-
     /* The earthworms a Compost area keeps in each bin ("compost:16"), -1 when not set: worms left alone. */
     public static int wormkeep(Areas.Area a) {
 	return(wormkeep(a.specs));
