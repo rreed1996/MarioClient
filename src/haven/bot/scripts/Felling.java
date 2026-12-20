@@ -572,28 +572,7 @@ public class Felling {
 	ctx.act(GameFacts.s("act.carry"));
 	ctx.sleep(300);
 	ctx.clickgob(g, 1, 0);
-	/*
-	 * Lifted once the character has walked up to it (Robert, 2026-12-20): waited for while it walks and while
-	 * it is in the lifting pose; given up once it stands still and isn't lifting. Standing still counts after a
-	 * second without moving, so the pose has come in from the server when it stops right at the log.
-	 */
-	long[] last = {System.currentTimeMillis()};
-	long msgat = ctx.gui.lastmsgat;
-	ctx.waitfor(() -> {
-		if(BotContext.carried(ctx.ui.sess.glob.oc.getgob(id)))
-		    return(true);
-		/* The game said no (something in the way, can't reach it): a sure sign it won't be lifted. */
-		String m = ctx.gui.lastmsgtext;
-		if((ctx.gui.lastmsgat != msgat) && (m != null) && !m.startsWith("[bot]")) {
-		    ctx.log("Lifting the %s: the game said \"%s\"", Inv.shortname(res), m);
-		    return(true);
-		}
-		long now = System.currentTimeMillis();
-		if(ctx.moving() || BotContext.posed(ctx.player(), "pose.lift"))
-		    last[0] = now;
-		return(now - last[0] > 1000);
-	    }, 120000);
-	if(!BotContext.carried(ctx.ui.sess.glob.oc.getgob(id))) {
+	if(!ctx.waitlifted(id)) {
 	    ctx.rclickmap(ctx.mypos());
 	    return(false);
 	}

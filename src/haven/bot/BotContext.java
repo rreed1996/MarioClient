@@ -683,6 +683,36 @@ public class BotContext {
 	return(posed(g, "pose.dead"));
     }
 
+    /*
+     * After Carry and a click on object id: waits until the character holds it over its head (Robert,
+     * 2026-12-20). Waited for while it walks there and while it is in the lifting pose; given up when the
+     * game says no (any game message but the bots' own) or once it stands still without lifting. Standing
+     * still counts after a second without moving, so the pose has come in when it stops right at the object.
+     * True when carried.
+     */
+    public boolean waitlifted(long id) {
+	long[] last = {System.currentTimeMillis()};
+	long msgat = gui.lastmsgat;
+	String[] said = {null};
+	waitfor(() -> {
+		if(carried(ui.sess.glob.oc.getgob(id)))
+		    return(true);
+		String m = gui.lastmsgtext;
+		if((gui.lastmsgat != msgat) && (m != null) && !m.startsWith("[bot]")) {
+		    said[0] = m;
+		    return(true);
+		}
+		long now = System.currentTimeMillis();
+		if(moving() || posed(player(), "pose.lift"))
+		    last[0] = now;
+		return(now - last[0] > 1000);
+	    }, 120000);
+	boolean ok = carried(ui.sess.glob.oc.getgob(id));
+	if(!ok && (said[0] != null))
+	    log("Lifting: the game said \"%s\"", said[0]);
+	return(ok);
+    }
+
     /* Does g show a pose ending in one of the endings of the GameFacts list fact? */
     public static boolean posed(Gob g, String fact) {
 	if(g == null)
