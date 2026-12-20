@@ -45,13 +45,13 @@ public class ConstructBot extends Bot {
 	    List<Coord2d> begun = new ArrayList<>();
 	    int tobuild = 0;
 	    {
-		List<Coord2d> todo = new ArrayList<>(spots), seenfrom = new ArrayList<>();
+		List<Coord2d> unseen = new ArrayList<>(spots), seenfrom = new ArrayList<>();
 		seenfrom.add(from);
-		while(!todo.isEmpty()) {
+		while(!unseen.isEmpty()) {
 		    ctx.check();
 		    Coord2d me = ctx.mypos();
-		    Coord2d c = Collections.min(todo, Comparator.comparingDouble((Coord2d x) -> x.dist(me)));
-		    todo.remove(c);
+		    Coord2d c = Collections.min(unseen, Comparator.comparingDouble((Coord2d x) -> x.dist(me)));
+		    unseen.remove(c);
 		    boolean near = false;
 		    for(Coord2d v : seenfrom)
 			near |= (v.dist(c) <= SEE);
