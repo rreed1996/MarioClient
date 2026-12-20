@@ -136,6 +136,14 @@ public class CellarBot extends Bot {
 	    if(!ctx.waitfor(ctx::placing, 4000))
 		throw(new IllegalStateException("The Cellar Door can't be picked from the build menu (is it learned?)"));
 	}
+	/* Standing on the spot itself the game answers that the site is occupied: a step toward the house's door first. */
+	Coord2d here = ctx.mypos();
+	if((here != null) && (here.dist(at) < 1.5 * MCache.tilesz.x)) {
+	    Coord2d to = hd.rc.sub(at);
+	    double len = to.dist(Coord2d.z);
+	    if(len > 3 * MCache.tilesz.x)
+		ctx.walk(at.add(to.mul(2.5 * MCache.tilesz.x / len)), 0.5 * MCache.tilesz.x);
+	}
 	ctx.log("Cellar: placing the Cellar Door sign at %s", BotContext.tileof(at));
 	ctx.placeat(at, ang, 0);
 	/* The cue: a sign standing on the spot. */
