@@ -189,16 +189,19 @@ public class House {
 	if((outside == null) || (fact == null))
 	    throw(new IllegalStateException("The bot doesn't know the door of a " + kind + " yet"));
 	Coord2d st = ctx.lc.resolve(outside), me = ctx.mypos();
-	if((st == null) || (me == null) || (me.dist(st) > 20 * MCache.tilesz.x)) {
+	/* From far off, over the routes; a house nearby (the next one of an area) is walked to straight. */
+	if((st == null) || (me == null) || (me.dist(st) > 60 * MCache.tilesz.x)) {
 	    ctx.nav.go(outside, 2 * MCache.tilesz.x);
 	    st = ctx.lc.resolve(outside);
 	}
 	if(st == null)
 	    throw(new IllegalStateException("Couldn't get back to the " + kind));
+	ctx.walk(st, 1.5 * MCache.tilesz.x);
+	Coord2d at = st;
+	ctx.waitfor(() -> shell(ctx, at) != null, 5000);
 	Gob house = shell(ctx, st);
 	if(house == null)
 	    throw(new IllegalStateException("The " + kind + " isn't in view from where its door should be"));
-	ctx.walk(st, 1.5 * MCache.tilesz.x);
 	Gob hs = house;
 	if(!hop(ctx, () -> ctx.clickgobpart(hs, 3, hs.rc, 0, 0, (int)fact[2]), null))
 	    throw(new IllegalStateException("Couldn't get in through the door of the " + kind));
@@ -411,5 +414,56 @@ public class House {
 	    g.save();
 	}
 	return("the cellar has a waypoint now, joined to the house's ground floor");
+    }
+
+    /*
+     * Every house standing in an area, nearest first: the buildings there whose kind has a known door
+     * (fact house.KIND). A big area is walked over once, so houses out of view are found too.
+     */
+    static List<House> inarea(BotContext ctx, Areas.Area a) {
+	haven.Area tiles = ctx.arrive(a);
+	String dir = GameFacts.s("dir.arch");
+	double step = 30 * MCache.tilesz.x;
+	Coord2d ul = Coord2d.of(tiles.ul.x, tiles.ul.y).mul(MCache.tilesz.x), br = Coord2d.of(tiles.br.x, tiles.br.y).mul(MCache.tilesz.x);
+	List<Coord2d> points = new ArrayList<>();
+	for(double y = ul.y + (step / 2); y < br.y + (step / 2); y += step) {
+	    for(double x = ul.x + (step / 2); x < br.x + (step / 2); x += step)
+		points.add(Coord2d.of(Math.min(x, Math.max(ul.x, br.x - MCache.tilesz.x)), Math.min(y, Math.max(ul.y, br.y - MCache.tilesz.x))));
+	}
+	List<House> ret = new ArrayList<>();
+	List<Coord2d> found = new ArrayList<>();
+	Runnable look = () -> {
+	    for(Gob g : ctx.gobs(x -> {String r = BotContext.resname(x); return((r != null) && r.startsWith(dir));})) {
+		if((g.rc.x < ul.x) || (g.rc.x > br.x) || (g.rc.y < ul.y) || (g.rc.y > br.y))
+		    continue;
+		String kind = BotContext.resname(g).substring(dir.length());
+		double[] hf = housefact(kind);
+		if(hf == null)
+		    continue;
+		boolean dup = false;
+		for(Coord2d f : found)
+		    dup |= (f.dist(g.rc) < MCache.tilesz.x);
+		if(dup)
+		    continue;
+		found.add(g.rc);
+		House h = new House(kind, hf);
+		h.outside = ctx.lc.loc(g.rc.add(Coord2d.of(hf[0], hf[1]).rot(g.a)));
+		ret.add(h);
+	    }
+	};
+	look.run();
+	Coord2d me = ctx.mypos();
+	while(!points.isEmpty()) {
+	    ctx.check();
+	    Coord2d now = ctx.mypos(), base = (now != null) ? now : me;
+	    Coord2d pt = Collections.min(points, Comparator.comparingDouble((Coord2d x) -> x.dist(base)));
+	    points.remove(pt);
+	    if(pt.dist(base) > 20 * MCache.tilesz.x) {
+		ctx.walk(pt, 8 * MCache.tilesz.x);
+		ctx.waitfor(() -> ctx.lc.loaded(pt), 3000);
+	    }
+	    look.run();
+	}
+	return(ret);
     }
 }

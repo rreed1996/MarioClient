@@ -204,11 +204,13 @@ public class BotParams {
 	    area("area", "Ball Clay area", "ballclay", false, "The area to dig. Empty: every area with the Ball Clay role, nearest first"),
 	    number("count", "Clay to dig", "", false, "Stop after this much clay. Empty: dig every shallow water tile not dug lately"));
 	bot("cellar", "Dig a cellar", "Started outside: Shift+left-click the house and the bot goes in. Places the Cellar Door sign if the house has none, builds it, then digs boulders out of the cellar door, sets each down on an empty spot, chips it and drops the stone, until a dig takes the character down into the finished cellar.",
+	    area("houses", "Houses area", null, false, "An area with houses in it (a Construction area of log cabins, say): every house there gets its cellar door and its cellar dug, the doors' boards and blocks counted in storage first and what is missing ordered. Empty: one house"),
 	    area("area", "Area in the house", null, false, "An area drawn inside the house: the bot goes there first. Empty: start the job in the house, or outside it and Shift+left-click the house"),
 	    choice("quality", "Material quality", "lowest", "Lowest: the lowest quality material first. Highest: the best first. Any: the nearest storage. In chests each item's quality is read; for stockpiles the Storage areas' quality ranges are trusted", "lowest", "highest", "any"),
 	    number("qmin", "Min quality", "", false, "Only material of this quality or better. Empty: no limit"),
 	    number("qmax", "Max quality", "", false, "Only material of this quality or lower. Empty: no limit"));
 	bot("cupboards", "Fill a house with cupboards", "Started outside: Shift+left-click the house and the bot goes in (or start it on the house's ground floor). Walks every floor and the cellar, works out the layout with the most cupboards for each room, then places and builds every cupboard, fetching boards from storage.",
+	    area("houses", "Houses area", null, false, "An area with houses in it (a Construction area of log cabins, say): every house there is filled, the boards for all of them counted in storage first and what is missing ordered. Empty: one house, clicked or stood in"),
 	    yesno("plan", "Only show the plan", "no", "Yes: nothing is built; the layout of every room is written to the bot log"),
 	    choice("quality", "Material quality", "lowest", "Lowest: the lowest quality material first. Highest: the best first. Any: the nearest storage. In chests each item's quality is read; for stockpiles the Storage areas' quality ranges are trusted", "lowest", "highest", "any"),
 	    number("qmin", "Min quality", "", false, "Only material of this quality or better. Empty: no limit"),

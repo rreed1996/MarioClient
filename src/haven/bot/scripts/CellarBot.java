@@ -31,18 +31,22 @@ public class CellarBot extends Bot {
     private BuildBot.Quality quality = BuildBot.Quality.ANY;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
-	String an = arg(args, "area", "").trim();
+	String an = arg(args, "area", "").trim(), hn = arg(args, "houses", "").trim();
 	quality = BuildBot.Quality.of(arg(args, "quality", "lowest"), arg(args, "qmin", ""), arg(args, "qmax", ""));
+	if(ctx.holding()) {
+	    ctx.putback();
+	    if(ctx.holding())
+		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
+	}
+	if(!hn.isEmpty()) {
+	    all(ctx, hn);
+	    return;
+	}
 	if(!an.isEmpty()) {
 	    Areas.Area a = ctx.areas.byname(an);
 	    if(a == null)
 		throw(new IllegalArgumentException("No area named \"" + an + "\" (area=)"));
 	    ctx.arrive(a);
-	}
-	if(ctx.holding()) {
-	    ctx.putback();
-	    if(ctx.holding())
-		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
 	}
 	/* Outside (no house door of the inside kind in view): the player points at the house and the bot goes in. */
 	if((door(ctx) == null) && (House.insidedoor(ctx) == null)) {
@@ -51,6 +55,113 @@ public class CellarBot extends Bot {
 	} else {
 	    house = House.here(ctx);
 	}
+	doors = 1;
+	boolean done = false;
+	String why = null;
+	try {
+	    done = one(ctx);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    why = e.getMessage();
+	    throw(e);
+	} finally {
+	    AutoRun.setmade(boulders);
+	    String line = String.format("Cellar: %s; %d boulder(s) dug and chipped, %d stone(s) dropped", done ? "dug out, the character is in the cellar" : "not finished", boulders, stones);
+	    ctx.log("%s%s", line, (why != null) ? ("; stopped: " + why) : "");
+	    Notify.post("cellar", done ? "🕳️ **Cellar dug out**" : "🕳️ **Cellar not finished**",
+			String.format("%d boulder(s) dug and chipped, %d stone(s) dropped", boulders, stones),
+			(why != null) ? ("⚠ Stopped: " + why) : "");
+	}
+	if(!done)
+	    throw(new IllegalStateException("The cellar isn't finished after " + MAXDIGS + " digs"));
+    }
+
+    /* Cellar doors whose materials are still to be counted in storage (once, at the first sign). */
+    private int doors = 0;
+
+    /*
+     * Every house of an area: each is looked into once for a cellar door, the doors still to build
+     * are counted against storage at the first sign (what is missing of boards and blocks is ordered),
+     * then house after house gets its door and its cellar dug. A house that can't be finished is told
+     * and left; the next one is gone on with.
+     */
+    private void all(BotContext ctx, String name) throws Exception {
+	Areas.Area a = ctx.areas.byname(name);
+	if(a == null)
+	    throw(new IllegalArgumentException("No area named \"" + name + "\" (houses=)"));
+	List<House> houses = House.inarea(ctx, a);
+	if(houses.isEmpty())
+	    throw(new IllegalStateException("No house the bot knows the door of stands in " + a.name));
+	ctx.log("Cellar: %d house(s) in %s", houses.size(), a.name);
+	List<House> nodoor = new ArrayList<>();
+	for(House h : houses) {
+	    ctx.check();
+	    h.enter(ctx);
+	    if(House.cellardoor(ctx) == null)
+		nodoor.add(h);
+	    h.exit(ctx);
+	}
+	doors = nodoor.size();
+	ctx.log("Cellar: %d of them have no cellar door yet", doors);
+	int dug = 0, was = 0;
+	boolean nodoors = false;
+	List<String> left = new ArrayList<>();
+	try {
+	    for(House h : houses) {
+		ctx.check();
+		house = h;
+		int b0 = boulders;
+		/* Storage is out of a door's materials: the other houses without a door aren't tried. */
+		if(nodoors && nodoor.contains(h)) {
+		    left.add("storage is out of the materials for more cellar doors");
+		    continue;
+		}
+		try {
+		    h.enter(ctx);
+		    if(one(ctx)) {
+			if(boulders > b0)
+			    dug++;
+			else
+			    was++;
+			h.in = true;
+			h.floor = -1;
+		    } else {
+			left.add("not finished after " + MAXDIGS + " digs");
+		    }
+		} catch(BotContext.Stopped e) {
+		    throw(e);
+		} catch(RuntimeException e) {
+		    ctx.log("Cellar: a %s is left: %s", h.kind, e.getMessage());
+		    left.add(String.valueOf(e.getMessage()));
+		    if(nodoor.contains(h) && (House.cellardoor(ctx) == null) && !h.in)
+			nodoors = true;
+		}
+		/* Out again for the next house; a boulder still carried is set down first. */
+		if(h.in) {
+		    Gob b = carried(ctx), cd = House.cellardoor(ctx);
+		    if((b != null) && (cd != null))
+			setdown(ctx, b, cd.rc, cd.id);
+		    h.exit(ctx);
+		}
+	    }
+	} finally {
+	    AutoRun.setmade(dug);
+	    String line = String.format("%d cellar(s) dug in %s, %d were dug already, %d house(s) left", dug, a.name, was, left.size());
+	    ctx.log("Cellar: %s; %d boulder(s) chipped, %d stone(s) dropped", line, boulders, stones);
+	    List<String> lines = new ArrayList<>();
+	    lines.add("🕳️ **Cellars: " + line + "**");
+	    lines.add(String.format("%d boulder(s) dug and chipped, %d stone(s) dropped", boulders, stones));
+	    for(String l : new LinkedHashSet<>(left))
+		lines.add("⚠ " + l);
+	    Notify.post("cellar", lines);
+	}
+	if(!left.isEmpty())
+	    throw(new IllegalStateException(left.size() + " house(s) couldn't be finished: " + left.get(0)));
+    }
+
+    /* The house the character is in: its cellar door placed and built if need be, then dug out. True once the character is down in the cellar. */
+    private boolean one(BotContext ctx) throws Exception {
 	Gob door = door(ctx);
 	if(door == null) {
 	    buildsign(ctx);
@@ -73,45 +184,28 @@ public class CellarBot extends Bot {
 	    if(nm != null)
 		atstart.add(nm);
 	}
-	boolean done = false;
-	String why = null;
 	Locator.Loc doorloc = ctx.lc.loc(door.rc);
-	try {
-	    done = dig(ctx, door);
-	    if(done) {
-		/* A house with waypoints gets one for its cellar, with the steps down and up. */
-		try {
-		    ctx.waitfor(() -> House.cellarstairs(ctx) != null, 10000);
-		    String made = House.linkcellar(ctx, doorloc);
-		    if(made != null)
-			ctx.log("Cellar: %s", made);
-		} catch(BotContext.Stopped e) {
-		    throw(e);
-		} catch(RuntimeException e) {
-		    ctx.log("Cellar: the cellar's waypoint couldn't be made: %s", e.getMessage());
-		}
+	boolean done = dig(ctx, door);
+	if(done) {
+	    /* A house with waypoints gets one for its cellar, with the steps down and up. */
+	    try {
+		ctx.waitfor(() -> House.cellarstairs(ctx) != null, 10000);
+		String made = House.linkcellar(ctx, doorloc);
+		if(made != null)
+		    ctx.log("Cellar: %s", made);
+	    } catch(BotContext.Stopped e) {
+		throw(e);
+	    } catch(RuntimeException e) {
+		ctx.log("Cellar: the cellar's waypoint couldn't be made: %s", e.getMessage());
 	    }
-	} catch(BotContext.Stopped e) {
-	    throw(e);
-	} catch(RuntimeException e) {
-	    why = e.getMessage();
-	    throw(e);
-	} finally {
-	    AutoRun.setmade(boulders);
-	    String line = String.format("Cellar: %s; %d boulder(s) dug and chipped, %d stone(s) dropped", done ? "dug out, the character is in the cellar" : "not finished", boulders, stones);
-	    ctx.log("%s%s", line, (why != null) ? ("; stopped: " + why) : "");
-	    Notify.post("cellar", done ? "🕳️ **Cellar dug out**" : "🕳️ **Cellar not finished**",
-			String.format("%d boulder(s) dug and chipped, %d stone(s) dropped", boulders, stones),
-			(why != null) ? ("⚠ Stopped: " + why) : "");
 	}
-	if(!done)
-	    throw(new IllegalStateException("The cellar isn't finished after " + MAXDIGS + " digs"));
+	return(done);
     }
 
     /* The built cellar door in view, nearest first, or null. */
     private static Gob door(BotContext ctx) {
 	String r = GameFacts.s("obj.cellardoor");
-	return(ctx.nearest(ctx.gobs(g -> r.equals(BotContext.resname(g)))));
+	return(ctx.nearest(ctx.gobs(g -> r.equals(BotContext.resname(g)) && House.near(ctx, g))));
     }
 
     /* Places a Cellar Door sign where this kind of house has its cellar (fact house.KIND, measured from the door inside). */
@@ -159,7 +253,7 @@ public class CellarBot extends Bot {
     private void buildsign(BotContext ctx) {
 	String sign = GameFacts.s("obj.consobj"), title = GameFacts.s("win.cellardoor");
 	Coord2d me = ctx.mypos();
-	List<Gob> signs = ctx.gobs(g -> sign.equals(BotContext.resname(g)));
+	List<Gob> signs = ctx.gobs(g -> sign.equals(BotContext.resname(g)) && House.near(ctx, g));
 	signs.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
 	for(Gob g : signs) {
 	    ctx.check();
@@ -175,7 +269,8 @@ public class CellarBot extends Bot {
 	    o.replace = again;
 	    o.quality = quality;
 	    /* Storage is counted for the one door; what is missing of boards and blocks is ordered. */
-	    o.total = 1;
+	    o.total = doors;
+	    doors = 0;
 	    o.what = "cellar door";
 	    BuildBot.Result r = BuildBot.buildsign(ctx, g, o);
 	    if(r == BuildBot.Result.WRONG)

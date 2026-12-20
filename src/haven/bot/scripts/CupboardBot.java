@@ -5,7 +5,7 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * cupboards plan=yes|no quality=lowest|highest|any qmin=N qmax=N
+ * cupboards houses=AREA plan=yes|no quality=lowest|highest|any qmin=N qmax=N
  * Fills a house with cupboards: the player Shift+left-clicks the house from
  * outside (or starts the job on its ground floor) and every floor, the cellar included, is filled.
  *
@@ -46,57 +46,30 @@ public class CupboardBot extends Bot {
 	    if(ctx.holding())
 		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
 	}
-	house = House.here(ctx);
-	if(house == null) {
-	    house = House.pick(ctx, "Cupboards", "to fill with cupboards");
-	    house.enter(ctx);
-	}
+	String hn = arg(args, "houses", "").trim();
 	String why = null;
 	try {
-	    /* The walk through the house: the cellar, then every floor up. */
-	    int top = 0;
-	    boolean cellar = House.cellardoor(ctx) != null;
-	    if(cellar) {
-		try {
-		    house.go(ctx, -1);
-		} catch(House.Undug e) {
-		    /* A boulder came instead: set down, it waits for the cellar job (which chips it first). */
-		    Gob b = House.carried(ctx), cd = House.cellardoor(ctx);
-		    if((b != null) && (cd != null))
-			CellarBot.setdown(ctx, b, cd.rc, cd.id);
-		    throw(e);
-		}
-		house.go(ctx, 0);
+	    if(!hn.isEmpty()) {
+		why = all(ctx, hn, only);
 	    } else {
-		ctx.log("Cupboards: this %s has no cellar door; its cellar is left out", house.kind);
+		house = House.here(ctx);
+		if(house == null) {
+		    house = House.pick(ctx, "Cupboards", "to fill with cupboards");
+		    house.enter(ctx);
+		}
+		Map<Integer, List<Spot>> plans = survey(ctx, false);
+		tocount = planned;
+		for(int f : plans.keySet()) {
+		    if(only)
+			break;
+		    ctx.check();
+		    why = fill(ctx, f, plans.get(f));
+		    if(why != null)
+			break;
+		}
+		if(house.in)
+		    house.exit(ctx);
 	    }
-	    while(house.hasup(ctx) && (top < 8))
-		house.go(ctx, ++top);
-	    ctx.log("Cupboards: the %s has %d floor(s)%s", house.kind, top + 1, cellar ? " and a cellar" : "");
-	    /* From the top down, the cellar last. */
-	    List<Integer> floors = new ArrayList<>();
-	    for(int f = top; f >= 0; f--)
-		floors.add(f);
-	    if(cellar)
-		floors.add(-1);
-	    /* Every room is laid out first, so the boards for the whole house can be counted in storage at once. */
-	    Map<Integer, List<Spot>> plans = new LinkedHashMap<>();
-	    for(int f : floors) {
-		ctx.check();
-		house.go(ctx, f);
-		plans.put(f, plan(ctx, f));
-	    }
-	    tocount = planned;
-	    for(int f : floors) {
-		if(only)
-		    break;
-		ctx.check();
-		why = fill(ctx, f, plans.get(f));
-		if(why != null)
-		    break;
-	    }
-	    if(house.in)
-		house.exit(ctx);
 	} catch(BotContext.Stopped e) {
 	    throw(e);
 	} catch(RuntimeException e) {
@@ -106,11 +79,113 @@ public class CupboardBot extends Bot {
 	    AutoRun.setmade(built);
 	    String line = only ? String.format("Cupboards: plan only: room for %d more cupboard(s), %d already there (the layouts are in the bot log)", planned, there)
 		: String.format("Cupboards: %d built, %d sign(s) placed, of %d planned (%d were already there)", built, placed, planned, there);
+	    if(skipped > 0)
+		line += String.format("; %d house(s) left out (cellar not dug, or not entered: see the bot log)", skipped);
 	    ctx.log("%s%s", line, (why != null) ? ("; stopped: " + why) : "");
 	    Notify.info("%s%s", line, (why != null) ? ("; stopped: " + why) : "");
 	}
 	if(why != null)
 	    throw(new IllegalStateException("Built " + built + " of " + planned + ": " + why));
+    }
+
+    /* Houses of an area left out of this run. */
+    private int skipped = 0;
+
+    /*
+     * Every house of an area: each is walked and laid out first, so the boards for all of them are
+     * counted in storage at once (what is missing is ordered); then they are filled one after another
+     * as far as the boards go. A house whose cellar isn't dug is left out and told.
+     * A reason the job stopped, or null.
+     */
+    private String all(BotContext ctx, String name, boolean only) {
+	Areas.Area a = ctx.areas.byname(name);
+	if(a == null)
+	    throw(new IllegalArgumentException("No area named \"" + name + "\" (houses=)"));
+	List<House> houses = House.inarea(ctx, a);
+	if(houses.isEmpty())
+	    throw(new IllegalStateException("No house the bot knows the door of stands in " + a.name));
+	ctx.log("Cupboards: %d house(s) in %s", houses.size(), a.name);
+	Map<House, Map<Integer, List<Spot>>> plans = new LinkedHashMap<>();
+	for(House h : houses) {
+	    ctx.check();
+	    house = h;
+	    try {
+		h.enter(ctx);
+		Map<Integer, List<Spot>> p = survey(ctx, true);
+		if(p != null)
+		    plans.put(h, p);
+		else
+		    skipped++;
+	    } catch(BotContext.Stopped e) {
+		throw(e);
+	    } catch(RuntimeException e) {
+		ctx.log("Cupboards: a %s is left out: %s", h.kind, e.getMessage());
+		skipped++;
+	    }
+	    if(h.in)
+		h.exit(ctx);
+	}
+	tocount = planned;
+	if(only)
+	    return(null);
+	for(Map.Entry<House, Map<Integer, List<Spot>>> e : plans.entrySet()) {
+	    ctx.check();
+	    house = e.getKey();
+	    String why = null;
+	    for(int f : e.getValue().keySet()) {
+		ctx.check();
+		why = fill(ctx, f, e.getValue().get(f));
+		if(why != null)
+		    break;
+	    }
+	    if(house.in)
+		house.exit(ctx);
+	    if(why != null)
+		return(why);
+	}
+	return(null);
+    }
+
+    /*
+     * The walk through the house the character is in (the cellar, then every floor up) and the layout
+     * of each of its rooms, from the top floor down, the cellar last. A cellar not dug out: with
+     * skipundug the house is left (null), else the job ends there.
+     */
+    private Map<Integer, List<Spot>> survey(BotContext ctx, boolean skipundug) {
+	int top = 0;
+	boolean cellar = House.cellardoor(ctx) != null;
+	if(cellar) {
+	    try {
+		house.go(ctx, -1);
+	    } catch(House.Undug e) {
+		/* A boulder came instead: set down, it waits for the cellar job (which chips it first). */
+		Gob b = House.carried(ctx), cd = House.cellardoor(ctx);
+		if((b != null) && (cd != null))
+		    CellarBot.setdown(ctx, b, cd.rc, cd.id);
+		if(!skipundug)
+		    throw(e);
+		ctx.log("Cupboards: a %s is left out: its cellar isn't dug out yet (run Dig a cellar first)", house.kind);
+		return(null);
+	    }
+	    house.go(ctx, 0);
+	} else {
+	    ctx.log("Cupboards: this %s has no cellar door; its cellar is left out", house.kind);
+	}
+	while(house.hasup(ctx) && (top < 8))
+	    house.go(ctx, ++top);
+	ctx.log("Cupboards: the %s has %d floor(s)%s", house.kind, top + 1, cellar ? " and a cellar" : "");
+	List<Integer> floors = new ArrayList<>();
+	for(int f = top; f >= 0; f--)
+	    floors.add(f);
+	if(cellar)
+	    floors.add(-1);
+	Map<Integer, List<Spot>> plans = new LinkedHashMap<>();
+	for(int f : floors) {
+	    ctx.check();
+	    house.go(ctx, f);
+	    plans.put(f, plan(ctx, f));
+	}
+	return(plans);
     }
 
     private static String floorname(int f) {
