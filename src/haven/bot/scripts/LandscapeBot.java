@@ -81,8 +81,8 @@ public class LandscapeBot extends Bot {
 	    if(clear)
 		clear(ctx, z, arg(args, "drop", "yes"));
 	}
-	/* From here on soil or dug-up junk on the cursor is dropped when it won't fit (before a refill trip too). */
-	ctx.junk = nm -> issoil(nm) || !kept(nm);
+	/* From here on soil, or a kind the surveys dug up, left on the cursor is dropped when it won't fit. */
+	ctx.junk = nm -> issoil(nm) || isdug(nm);
 	List<Piece> pieces = pieces();
 	List<Piece> needsoil = new ArrayList<>();
 	int done = 0;
@@ -343,6 +343,7 @@ public class LandscapeBot extends Bot {
      * (FULL, the digging stopped), the game's "need soil" message, or 3 s with the character idle.
      */
     private Stop watch(BotContext ctx) {
+	digstart(ctx);
 	long start = System.currentTimeMillis(), quiet = 0;
 	int free = (int)GameFacts.i("num.land.free");
 	String need = GameFacts.s("msg.needsoil");
@@ -386,26 +387,49 @@ public class LandscapeBot extends Bot {
 
     /* Item names carried when the run started: never dropped. */
     private final Set<String> keep = new HashSet<>();
+    /* Kinds (short names) that came into the inventory or onto the cursor while a survey dug: worms, tubers, roots. */
+    private final Set<String> dug = new HashSet<>();
+    /* What was in the inventory and on the cursor when the current dig began. */
+    private final Set<WItem> atdig = Collections.newSetFromMap(new IdentityHashMap<>());
 
-    /*
-     * Everything but soil that wasn't carried when the run started (worms, roots, blocks the clearing
-     * left) is dropped where the character stands, one at a time from a stack until none is left.
-     */
+    /* Never dropped: soil, what was carried at the start, drinking vessels, tools. */
     private boolean kept(String nm) {
-	/* Tools the clearing may have put in the inventory are never dug-up junk. */
-	return(issoil(nm) || keep.contains(Inv.shortname(nm)) || Arrays.asList(Needs.VESSELS).contains(Inv.shortname(nm).toLowerCase()) || Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
+	String sn = Inv.shortname(nm);
+	return(issoil(nm) || keep.contains(sn) || Arrays.asList(Needs.VESSELS).contains(sn.toLowerCase()) ||
+	       Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
     }
 
+    /* A kind a survey dug up this run, and not one of the kept. */
+    private boolean isdug(String nm) {
+	return((nm != null) && dug.contains(Inv.shortname(nm)) && !kept(nm));
+    }
+
+    private void digstart(BotContext ctx) {
+	atdig.clear();
+	atdig.addAll(ctx.items(ctx.maininv()));
+	if(ctx.gui.vhand != null)
+	    atdig.add(ctx.gui.vhand);
+    }
+
+    /*
+     * Only what the digging brought is ever dropped, never the belt, equipment or anything carried:
+     * a new item in the inventory or on the cursor since the dig began is learned as dug up, and
+     * every item of a dug-up kind is dropped where the character stands (the last of a stack too).
+     */
     private void dropextras(BotContext ctx) {
-	if(ctx.holding()) {
-	    WItem v = ctx.gui.vhand;
-	    String nm = (v == null) ? null : BotContext.itemname(v);
-	    if((nm == null) || !kept(nm))
+	WItem v = ctx.gui.vhand;
+	if(v != null) {
+	    String nm = BotContext.itemname(v);
+	    if((nm != null) && !atdig.contains(v) && !kept(nm))
+		dug.add(Inv.shortname(nm));
+	    if(isdug(nm))
 		ctx.dropheld();
 	}
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
-	    if((nm != null) && !kept(nm))
+	    if((nm != null) && !atdig.contains(w) && !kept(nm))
+		dug.add(Inv.shortname(nm));
+	    if(isdug(nm))
 		ctx.drop(w);
 	}
     }
