@@ -352,6 +352,10 @@ public class CupboardBot extends Bot {
 	    Coord2d me = ctx.mypos();
 	    if((me != null) && (me.dist(front) > 2 * MCache.tilesz.x))
 		ctx.walk(front, 1.5 * MCache.tilesz.x);
+	    /* Standing on the cupboard's own tile the game answers that the site is occupied. */
+	    Coord2d now = ctx.mypos();
+	    if((now != null) && (now.dist(c) < 0.9 * MCache.tilesz.x))
+		ctx.walk(front, 0.3 * MCache.tilesz.x);
 	    synchronized(ctx.ui) {ctx.gui.menu.wdgmsg("act", GameFacts.s("act.build"), Inv.shortname(GameFacts.s("obj.cupboard")), 0);}
 	    if(!ctx.waitfor(ctx::placing, 5000))
 		throw(new IllegalStateException("Cupboard can't be picked from the build menu (is it learned by this character?)"));

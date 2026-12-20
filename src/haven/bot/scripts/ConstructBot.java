@@ -229,10 +229,29 @@ public class ConstructBot extends Bot {
 	try(Timing.Span t = Timing.begin("placing signs")) {
 	    if(ctx.placing())
 		ctx.cancelplace();
-	    /* Near first, by the bot's own path; the game walks the last steps when the sign is placed. */
+	    /*
+	     * To a spot beside the footprint, a tile and a half clear of it, on the side the character
+	     * comes from: standing on the site itself the game answers that the site is occupied.
+	     */
+	    double[] b = Construction.box(p);
+	    double m = 1.5 * MCache.tilesz.x;
 	    Coord2d me = ctx.mypos();
-	    if((me != null) && (me.dist(c) > 4 * MCache.tilesz.x))
-		ctx.walk(c, 3 * MCache.tilesz.x);
+	    if(me != null) {
+		double dx = me.x - c.x, dy = me.y - c.y;
+		boolean on = (dx > b[0] - m) && (dx < b[2] + m) && (dy > b[1] - m) && (dy < b[3] + m);
+		boolean far = me.dist(c) > Math.max(b[2] - b[0], b[3] - b[1]) + (6 * MCache.tilesz.x);
+		if(on || far) {
+		    /* The four sides' middles, nearest first. */
+		    List<Coord2d> sides = new ArrayList<>(Arrays.asList(
+			Coord2d.of(c.x + b[0] - m, c.y + ((b[1] + b[3]) / 2)), Coord2d.of(c.x + b[2] + m, c.y + ((b[1] + b[3]) / 2)),
+			Coord2d.of(c.x + ((b[0] + b[2]) / 2), c.y + b[1] - m), Coord2d.of(c.x + ((b[0] + b[2]) / 2), c.y + b[3] + m)));
+		    sides.sort(Comparator.comparingDouble((Coord2d x) -> x.dist(me)));
+		    for(Coord2d sd : sides) {
+			if(ctx.walk(sd, 0.5 * MCache.tilesz.x))
+			    break;
+		    }
+		}
+	    }
 	    synchronized(ctx.ui) {ctx.gui.menu.wdgmsg("act", GameFacts.s("act.build"), p.build, 0);}
 	    if(!ctx.waitfor(ctx::placing, 5000)) {
 		ctx.log("Construct: %s can't be picked from the build menu", title);
