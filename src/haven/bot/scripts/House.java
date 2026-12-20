@@ -213,6 +213,38 @@ public class House {
 	landed(ctx);
     }
 
+    /*
+     * A house without waypoints gets them (link) before it is worked in: none when a waypoint with a
+     * door, stairs or ladder link already lies by where the character stands outside its door. The
+     * character must be outside; it ends outside. Returns what was made, or null.
+     */
+    String ensurelinks(BotContext ctx) {
+	if(in || (outside == null) || (fact == null))
+	    return(null);
+	double by = 3 * MCache.tilesz.x;
+	for(NavGraph.Node n : ctx.graph.nodes()) {
+	    try {
+		if((ctx.lc.dist(n.loc, outside) < by) && ctx.graph.portal(n))
+		    return(null);
+	    } catch(Loading l) {
+	    }
+	}
+	Coord2d st = ctx.lc.resolve(outside), me = ctx.mypos();
+	if((st == null) || (me == null) || (me.dist(st) > 60 * MCache.tilesz.x)) {
+	    ctx.nav.go(outside, 2 * MCache.tilesz.x);
+	    st = ctx.lc.resolve(outside);
+	}
+	if(st == null)
+	    return(null);
+	ctx.walk(st, 1.5 * MCache.tilesz.x);
+	Coord2d at = st;
+	ctx.waitfor(() -> shell(ctx, at) != null, 5000);
+	Gob house = shell(ctx, st);
+	if(house == null)
+	    return(null);
+	return(link(ctx, house));
+    }
+
     /* Leaves the house from whatever floor: down or up to the ground floor, then out of the door. */
     void exit(BotContext ctx) {
 	if(!in)
@@ -390,10 +422,23 @@ public class House {
     /*
      * A cellar just dug, the character standing in it: when the ground floor has a waypoint (near the
      * cellar door, doorat), the cellar gets one too and the cellar door and the cellar's stairs become
-     * the steps between them. Nothing when the house has no waypoints.
+     * the steps between them. Nothing when the house has no waypoints, or its cellar is joined already.
      */
     static String linkcellar(BotContext ctx, Locator.Loc doorat) {
 	NavGraph g = ctx.graph;
+	/* Just landed: the cellar's map arrives a moment after the character does. */
+	ctx.waitfor(() -> {
+		try {
+		    Gob s = cellarstairs(ctx);
+		    ctx.lc.here();
+		    if(s == null)
+			return(false);
+		    ctx.lc.loc(s.rc);
+		    return(true);
+		} catch(Loading l) {
+		    return(false);
+		}
+	    }, 15000);
 	NavGraph.Node up = null;
 	double bd = 15 * MCache.tilesz.x;
 	for(NavGraph.Node n : g.nodes()) {
@@ -403,6 +448,12 @@ public class House {
 	Gob st = cellarstairs(ctx);
 	if((up == null) || (st == null))
 	    return(null);
+	/* Joined before: nothing more to make. */
+	String cd = GameFacts.s("obj.cellardoor");
+	for(NavGraph.Edge e : g.edges()) {
+	    if(e.portal && (e.a == up.id) && cd.equals(e.gobres))
+		return(null);
+	}
 	String saved = g.cur;
 	try {
 	    g.cur = up.net();
