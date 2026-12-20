@@ -3,7 +3,7 @@ package haven.bot;
 import java.util.*;
 
 /*
- * Where cupboards go on one floor (owner, 2026-12-18): as many as fit, while the tiles that must
+ * Where cupboards go on one floor: as many as fit, while the tiles that must
  * stay free (in front of doors and stairs, the cellar door) are joined by walkable floor and every
  * cupboard has a free, reachable tile on one of its four sides.
  *

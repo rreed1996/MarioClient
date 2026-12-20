@@ -203,7 +203,7 @@ public class BuildBot extends Bot {
     private Trip trip = null;
 
     /*
-     * Places the sign again where it stood (owner, 2026-12-19: a sign with no materials in it is gone
+     * Places the sign again where it stood (a sign with no materials in it is gone
      * once the character leaves it, so after the first fetch it has to be put down anew).
      */
     private java.util.function.Supplier<Gob> replace = null;
@@ -214,11 +214,11 @@ public class BuildBot extends Bot {
     }
 
     /*
-     * Which quality of material a building gets (owner, 2026-12-19: a house doesn't need good
+     * Which quality of material a building gets (a house doesn't need good
      * material, an oven needs the best). order: -1 the lowest first, 1 the highest first, 0 the nearest
      * storage as before. min, max: only material in this range (NaN: no limit that way).
      * In containers the items' own quality is read. A stockpile hands out its top item unseen, so there
-     * the Storage area's own quality range for the material is trusted (owner): Lowest visits the areas
+     * the Storage area's own quality range for the material is trusted: Lowest visits the areas
      * with the lowest range first and moves up only when they run out; areas with no range come after
      * the ranged ones on that side and before those on the other.
      */
@@ -269,7 +269,7 @@ public class BuildBot extends Bot {
 	public java.util.function.Supplier<Gob> replace = null;
 	public Quality quality = Quality.ANY;
 	/*
-	 * How many buildings like this one are to be built in all (owner, 2026-12-19): this sign's
+	 * How many buildings like this one are to be built in all: this sign's
 	 * materials times that many are counted in storage before the first fetch, and what is missing
 	 * of boards, blocks and stone is ordered. 0: no count.
 	 */
@@ -278,7 +278,7 @@ public class BuildBot extends Bot {
 	public String what = "";
 	/*
 	 * Materials storage is out of, kept from sign to sign by the caller: they aren't looked for
-	 * again at the next sign, which is still started with the materials there are (owner, 2026-12-19).
+	 * again at the next sign, which is still started with the materials there are.
 	 */
 	public Set<String> isshort = new LinkedHashSet<>();
 	/* Set by buildsign: how many items went into the sign. */
@@ -454,7 +454,7 @@ public class BuildBot extends Bot {
 	    if(w == null)
 		return(Result.FAILED);
 	    /*
-	     * Storage is out of a material (owner, 2026-12-19): the others are still fetched and put in,
+	     * Storage is out of a material: the others are still fetched and put in,
 	     * round after round, as long as a round puts something in; the short one isn't looked for again.
 	     */
 	    isshort.addAll(out);
@@ -657,7 +657,7 @@ public class BuildBot extends Bot {
     static boolean lists(List<String> entries, String key) {
 	for(String e : entries) {
 	    String p = Areas.itempat(e);
-	    /* One kind is only looked for where it is named itself, never under Any (owner). */
+	    /* One kind is only looked for where it is named itself, never under Any. */
 	    if(!Areas.isgroup(key) ? (!Areas.isgroup(e) && Areas.matchpat(p, key)) : (p.equals(key) || key.equals(Areas.groupof(p))))
 		return(true);
 	}
@@ -729,7 +729,7 @@ public class BuildBot extends Bot {
 	return(ret);
     }
 
-    /* Materials a shortage of is ordered by itself (owner: boards, blocks, stone): fact build.orderable. */
+    /* Materials a shortage of is ordered by itself (boards, blocks, stone): fact build.orderable. */
     private static boolean orderable(String key) {
 	String g = Areas.isgroup(key) ? null : Areas.groupof(key), lb = Areas.isgroup(key) ? Areas.grouplabel(key) : null;
 	String hay = (key + " " + ((g == null) ? "" : g) + " " + ((lb == null) ? "" : lb)).toLowerCase();
@@ -746,7 +746,7 @@ public class BuildBot extends Bot {
     }
 
     /*
-     * Counts storage for count buildings (owner, 2026-12-19): one sign's materials (plan) times count,
+     * Counts storage for count buildings: one sign's materials (plan) times count,
      * against the piles of the areas the materials are fetched from (counted as Manage inventory counts
      * them, least amount) and what the last look into containers saw (Ledger). What is missing of
      * boards, blocks and stone is ordered through the Scheduler (an open order is raised instead);

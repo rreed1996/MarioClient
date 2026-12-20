@@ -5,14 +5,13 @@ import java.awt.Color;
 import java.util.*;
 
 /*
- * Construction areas (owner, 2026-12-18): an area with the Construction role names one building of
+ * Construction areas: an area with the Construction role names one building of
  * the build menu and a grid to repeat it in, kept on the role as
  * "construction:NAME,GAPEW,GAPNS,OFFEAST,OFFSOUTH,ANGLE,QUALITY,QMIN,QMAX" (QUALITY: -1 the lowest
- * quality material first, 1 the highest, 0 any; QMIN and QMAX the allowed range, empty for no limit;
- * owner 2026-12-19). The grid starts at the area's south-east
+ * quality material first, 1 the highest, 0 any; QMIN and QMAX the allowed range, empty for no limit). The grid starts at the area's south-east
  * corner, moved in by the offsets, and runs west and north with the gaps between the buildings'
  * footprints. Gaps and offsets are in the game's own units, the ones positions are placed in
- * (UNITS to a tile, decimals allowed; owner 2026-12-18). There is no margin to the area's edge; a
+ * (UNITS to a tile, decimals allowed). There is no margin to the area's edge; a
  * building is only placed where its footprint lies wholly inside the area.
  *
  * What a building looks like on the ground is learned the first time it is chosen: the game's own

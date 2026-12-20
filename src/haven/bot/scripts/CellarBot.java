@@ -6,11 +6,11 @@ import java.util.*;
 
 /*
  * cellar area=AREA
- * Digs out the cellar of a house (owner, 2026-12-18). Started outside, the player Shift+left-clicks
+ * Digs out the cellar of a house. Started outside, the player Shift+left-clicks
  * the house and the bot goes in; started in the house (or with an area drawn inside it), it works there.
  * With no cellar door and no sign for one, the sign is placed where that kind of house has it (fact house.KIND).
  *
- * From the owner's recording (2026-12-18): an unbuilt Cellar Door sign is built first, its materials
+ * An unbuilt Cellar Door sign is built first, its materials
  * (5 boards, 20 blocks of wood, 1 metal bar) fetched as for any building sign. Then each dig is a plain
  * right-click on the cellar door: a short hourglass and the character carries a boulder. A right-click
  * on an empty spot of the floor sets it down; "Chip stone" on it gives stone one at a time until the
@@ -57,7 +57,7 @@ public class CellarBot extends Bot {
 	    door = door(ctx);
 	}
 	if(door == null) {
-	    /* No cellar door and no sign for one: the sign goes where this kind of house has it (owner). */
+	    /* No cellar door and no sign for one: the sign goes where this kind of house has it. */
 	    place(ctx);
 	    buildsign(ctx);
 	    door = door(ctx);
@@ -79,7 +79,7 @@ public class CellarBot extends Bot {
 	try {
 	    done = dig(ctx, door);
 	    if(done) {
-		/* A house with waypoints gets one for its cellar, with the steps down and up (owner). */
+		/* A house with waypoints gets one for its cellar, with the steps down and up. */
 		try {
 		    ctx.waitfor(() -> House.cellarstairs(ctx) != null, 10000);
 		    String made = House.linkcellar(ctx, doorloc);
@@ -286,7 +286,7 @@ public class CellarBot extends Bot {
 	return(ret);
     }
 
-    /* Sets the carried boulder b down on an empty spot: a right-click on the floor (recording). */
+    /* Sets the carried boulder b down on an empty spot: a right-click on the floor. */
     static boolean setdown(BotContext ctx, Gob b, Coord2d doorat, long doorid) {
 	long id = b.id;
 	List<Coord2d> sp = spots(ctx, b, doorat, doorid, true);
@@ -350,7 +350,7 @@ public class CellarBot extends Bot {
 	}
     }
 
-    /* Drops every stone that came in: anything not carried at the start (owner: drop the stones as they come). */
+    /* Drops every stone that came in: anything not carried at the start (drop the stones as they come). */
     private void dropstones(BotContext ctx) {
 	for(String n : new TreeSet<>(Inv.unitsbyname(ctx).keySet())) {
 	    if(!atstart.contains(n))

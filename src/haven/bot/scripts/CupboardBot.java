@@ -6,10 +6,10 @@ import java.util.*;
 
 /*
  * cupboards plan=yes|no quality=lowest|highest|any qmin=N qmax=N
- * Fills a house with cupboards (owner, 2026-12-18): the player Shift+left-clicks the house from
+ * Fills a house with cupboards: the player Shift+left-clicks the house from
  * outside (or starts the job on its ground floor) and every floor, the cellar included, is filled.
  *
- * The owner's rules: a cupboard takes one tile; the tiles in front of the house's door, the cellar
+ * The rules: a cupboard takes one tile; the tiles in front of the house's door, the cellar
  * door's tile and the tiles the stairs are used from stay free, joined by a walkway one tile wide;
  * every cupboard has at least one free side the character can reach (it is opened from the side, not
  * across a corner); as many cupboards as fit. The layout is worked out per room (CupboardLayout) from
@@ -177,7 +177,7 @@ public class CupboardBot extends Bot {
 		continue;
 	    Coord gt = BotContext.tileof(g.rc);
 	    if(r.equals(cdoor)) {
-		/* It can lie across two tiles (recording 2026-12-18: on the line between them). */
+		/* It can lie across two tiles (on the line between them). */
 		for(double[] d : new double[][] {{2, 2}, {-2, 2}, {2, -2}, {-2, -2}})
 		    keep.add(BotContext.tileof(Coord2d.of(g.rc.x + d[0], g.rc.y + d[1])));
 		continue;
@@ -265,7 +265,7 @@ public class CupboardBot extends Bot {
 		continue;
 	    Coord c = Coord.of(x0 + (i % w), y0 + (i / w)), ac = Coord.of(x0 + (a % w), y0 + (a / w));
 	    Coord2d m = BotContext.tilecenter(c);
-	    /* A cupboard's front is the way it faces (recording: facing 270 degrees opens to the north). */
+	    /* A cupboard's front is the way it faces (facing 270 degrees opens to the north). */
 	    order.add(new double[] {m.x, m.y, Math.atan2(ac.y - c.y, ac.x - c.x), m.dist(me)});
 	}
 	/* Furthest from where the character came in first. */

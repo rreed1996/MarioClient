@@ -5,7 +5,7 @@ import haven.bot.*;
 import java.util.*;
 
 /*
- * A house the character works in (owner, 2026-12-18): going in through its door from outside, out
+ * A house the character works in: going in through its door from outside, out
  * again, and between its floors and its cellar. Every move through a door or stairs is a right-click
  * on it, and the cue that it worked is the character landing somewhere else (a jump in its position,
  * or another map segment), then the new floor's own door or stairs coming into view.
@@ -28,7 +28,7 @@ public class House {
     }
 
     /*
-     * A house's floors lie on one map, a hundred tiles apart (recording 2026-12-18: the stairs up at
+     * A house's floors lie on one map, a hundred tiles apart (the stairs up at
      * y 11588, the floor above at y 10488), so another floor's stairs can be in view: only what is
      * this near the character is on its own floor.
      */
@@ -313,10 +313,10 @@ public class House {
     }
 
     /*
-     * Waypoints for a house just built (owner, 2026-12-18): one outside by its door, joined to the
+     * Waypoints for a house just built: one outside by its door, joined to the
      * closest waypoint there is and put in that waypoint's network; one where the character lands
      * inside; one on every floor above. The door and each flight of stairs become steps both ways, as
-     * if the owner had recorded walking through them. The character ends outside again.
+     * if recorded by walking through them. The character ends outside again.
      * Returns what was made, for the log.
      */
     static String link(BotContext ctx, Gob shell) {

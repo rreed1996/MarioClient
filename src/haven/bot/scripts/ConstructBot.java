@@ -6,7 +6,7 @@ import java.util.*;
 
 /*
  * construct area=AREA
- * Builds what the Construction areas plan (owner, 2026-12-18): at every planned spot with nothing on
+ * Builds what the Construction areas plan: at every planned spot with nothing on
  * it, the building's sign is placed from the build menu (act.build and the building's name, then a
  * place at the spot with the area's facing), and the sign is built as the Build bot builds any sign,
  * its materials fetched from storage as chosen in the Construction groups. A spot that already holds
@@ -41,7 +41,7 @@ public class ConstructBot extends Bot {
 		locs.add(ctx.lc.loc(c));
 	    ctx.log("Construct: %s plans %d %s", a.name, spots.size(), title);
 	    boolean counted = false;
-	    /* Materials storage is out of: the next buildings are still started with what there is (owner). */
+	    /* Materials storage is out of: the next buildings are still started with what there is. */
 	    Set<String> isshort = new LinkedHashSet<>();
 	    for(Locator.Loc l : locs) {
 		ctx.check();
@@ -92,7 +92,7 @@ public class ConstructBot extends Bot {
 		}
 		BuildBot.Result r = BuildBot.buildsign(ctx, sign, o);
 		if(r == BuildBot.Result.DONE) {
-		    /* A house: its waypoints and the steps through its door and stairs (owner). */
+		    /* A house: its waypoints and the steps through its door and stairs. */
 		    try {
 			Coord2d c3 = ctx.lc.resolve(l);
 			Gob shell = ((k == null) || (c3 == null)) ? null : ctx.nearest(ctx.gobs(g -> k.res.equals(BotContext.resname(g)) && (g.rc.dist(c3) < 3 * MCache.tilesz.x)));
