@@ -66,53 +66,301 @@ public class LandscapeBot extends Bot {
 	refz = Landscape.corners(ctx.ui.sess.glob.map, rt);
 	ctx.note("Height reference %s read (%d corners)", ref.name, refz.length);
 	boolean clear = arg(args, "clear", "yes").toLowerCase().startsWith("y");
-	/* Each area in turn: where it lies next to the others, then cleared. */
-	for(int i = 0; i < group.size(); i++) {
-	    ctx.check();
-	    Areas.Area z = group.get(i);
-	    haven.Area t = ctx.arrive(z);
-	    offs.add(offset(ctx, i, t));
-	    if(clear)
-		clear(ctx, z, arg(args, "drop", "yes"));
-	}
 	/*
-	 * From here on what is stuck on the cursor and won't fit back is dropped (soil, dug-up things, stone,
-	 * clay, branches, blocks, boards...); what was carried at the start is kept by ctx.drop itself.
+	 * Characters running this job at the same time on this computer work it together: each takes its
+	 * own 31x31 piece from the shared list (Team), the nearest free one. Alone, the list is just its own.
 	 */
-	ctx.junk = nm -> true;
-	List<Piece> pieces = pieces();
-	List<Piece> needsoil = new ArrayList<>();
-	int done = 0;
+	team = Team.join(ctx, "landscape-" + (rn.isEmpty() ? ("area-" + group.get(0).id) : ("ref-" + ref.id)));
+	boolean[] finished = {false};
 	try {
-	    for(int i = 0; i < pieces.size(); i++) {
+	    /* Each area in turn: where it lies next to the others, and its clearing area made. */
+	    List<Areas.Area> copies = new ArrayList<>();
+	    for(int i = 0; i < group.size(); i++) {
 		ctx.check();
-		Piece pc = pieces.get(i);
-		area = group.get(pc.ai);
-		haven.Area piece = abs(ctx, pc.rel);
-		ctx.note("Landscaping %s: piece %d of %d%s", what, i + 1, pieces.size(), (group.size() == 1) ? "" : (" (" + area.name + ")"));
-		int r = level(ctx, piece);
-		if(r == 0)
-		    done++;
-		else if(r == 1)
-		    needsoil.add(pc);
+		Areas.Area z = group.get(i);
+		haven.Area t = ctx.arrive(z);
+		offs.add(offset(ctx, i, t));
+		if(clear)
+		    copies.add(clearcopy(ctx, z, t));
 	    }
-	    /* Pieces that were only low: filled with what other pieces dug, then with soil from storage. */
-	    for(Piece pc : needsoil) {
-		area = group.get(pc.ai);
-		haven.Area piece = abs(ctx, pc.rel);
-		if(fillpiece(ctx, piece))
-		    done++;
+	    List<Piece> pieces = pieces();
+	    Map<String, Piece> lv = new LinkedHashMap<>();
+	    for(Piece pc : pieces)
+		lv.put("L " + pc.ai + " " + pc.rel.ul + " " + pc.rel.sz(), pc);
+	    /* The clearing sections: 31x31 from each area's corner. */
+	    Map<String, Piece> cl = new LinkedHashMap<>();
+	    if(clear) {
+		for(int i = 0; i < group.size(); i++) {
+		    Areas.Area g = group.get(i);
+		    haven.Area whole = haven.Area.sized(Coord.z, g.sz);
+		    for(haven.Area sec : Sections.snake(whole, Sections.SIZE)) {
+			/* A painted area's section with no painted tiles has nothing to clear. */
+			if(g.shaped() && (ShapedArea.clip(sec, ShapedArea.of(whole, g.mask)).area() == 0))
+			    continue;
+			cl.put("C " + i + " " + sec.ul + " " + sec.sz(), new Piece(i, sec));
+		    }
+		}
+	    }
+	    /* The clearing sections under each piece: it is levelled once they are all cleared. */
+	    Map<String, List<String>> under = new HashMap<>();
+	    for(Map.Entry<String, Piece> e : lv.entrySet()) {
+		List<String> u = new ArrayList<>();
+		for(Map.Entry<String, Piece> c : cl.entrySet()) {
+		    if((c.getValue().ai == e.getValue().ai) && (c.getValue().rel.overlap(e.getValue().rel) != null))
+			u.add(c.getKey());
+		}
+		under.put(e.getKey(), u);
+	    }
+	    List<String> cids = new ArrayList<>(cl.keySet()), lids = new ArrayList<>(lv.keySet());
+	    ClearBot cb = null;
+	    if(clear) {
+		Bot b = BotManager.registry.get("clear").get();
+		if(b instanceof ClearBot) {
+		    cb = (ClearBot)b;
+		    cb.prepare(ctx, arg(args, "drop", "yes").toLowerCase().startsWith("y"), arg(args, "logsonly", "no").toLowerCase().startsWith("y"));
+		    cb.team(team);
+		    ClearBot fcb = cb;
+		    cbsummary = () -> fcb.any() ? fcb.summary(what, true) : null;
+		}
+	    }
+	    java.util.function.Predicate<String> junk = ctx.junk;
+	    allpieces = lv;
+	    while(true) {
+		ctx.check();
+		/* Clearing first, every section of every area. */
+		if(cb != null) {
+		    String id = team.take(cids, dist(ctx, cl), null, ClearBot.ROUNDS);
+		    if(id != null) {
+			Piece pc = cl.get(id);
+			ctx.junk = junk;
+			ctx.note("Clearing %s: section %d of %d%s", group.get(pc.ai).name, cids.indexOf(id) + 1, cids.size(), others());
+			boolean[] moved = {false};
+			int left = cb.section(ctx, copies.get(pc.ai), pc.rel, moved);
+			if(left == 0)
+			    team.finish(id, Team.DONE, "cleared");
+			else
+			    team.finish(id, Team.RETRY, null, moved[0] ? 1 : 4);
+			continue;
+		    }
+		}
+		/*
+		 * From here on what is stuck on the cursor and won't fit back is dropped (soil, dug-up things, stone,
+		 * clay, branches, blocks, boards...); what was carried at the start is kept by ctx.drop itself.
+		 */
+		ctx.junk = nm -> true;
+		/* Then levelling, a piece once the clearing under it is finished. */
+		String id = team.take(lids, dist(ctx, lv), (st, l) -> {
+			for(String c : under.get(l)) {
+			    Team.Piece p = st.get(c);
+			    if((p == null) || (!p.finished() && (p.tries < ClearBot.ROUNDS)))
+				return(false);
+			}
+			return(true);
+		    }, 1);
+		if(id != null) {
+		    Piece pc = lv.get(id);
+		    area = group.get(pc.ai);
+		    haven.Area piece = abs(ctx, pc.rel);
+		    mine = id;
+		    try {
+			ctx.note("Landscaping %s: piece %d of %d%s%s", what, lids.indexOf(id) + 1, lids.size(), (group.size() == 1) ? "" : (" (" + area.name + ")"), others());
+			if(cb != null)
+			    cb.destroyin(ctx, copies.get(pc.ai), pc.rel);
+			int r = level(ctx, piece);
+			team.finish(id, (r == 0) ? Team.DONE : (r == 1) ? Team.LOW : Team.GAVE, (r == 0) ? "level" : null);
+		    } finally {
+			mine = null;
+		    }
+		    continue;
+		}
+		/* Last the pieces that were only low, once every piece has been dug: filled with what was dug, then soil from storage. */
+		Team.State st = team.look();
+		boolean dug = true;
+		for(String l : lids) {
+		    String s0 = st.state(l);
+		    if(!s0.equals(Team.DONE) && !s0.equals(Team.GAVE) && !s0.equals(Team.LOW))
+			dug = false;
+		}
+		if(dug) {
+		    String low = null;
+		    for(String l : nearest(ctx, lv, lids)) {
+			if(st.state(l).equals(Team.LOW) && team.takeif(l, Team.LOW)) {
+			    low = l;
+			    break;
+			}
+		    }
+		    if(low != null) {
+			Piece pc = lv.get(low);
+			area = group.get(pc.ai);
+			haven.Area piece = abs(ctx, pc.rel);
+			mine = low;
+			try {
+			    ctx.note("Landscaping %s: filling the low piece at %s%s", what, piece.ul, others());
+			    boolean ok = fillpiece(ctx, piece);
+			    team.finish(low, ok ? Team.DONE : Team.GAVE, ok ? "level" : null);
+			} finally {
+			    mine = null;
+			}
+			continue;
+		    }
+		}
+		/* Nothing free: finished when nothing is held either, else wait for the others. */
+		if(settled(team.look(), cids, lids))
+		    break;
+		unload(ctx, true);
+		ctx.note("Landscaping %s: every free piece is taken; waiting for%s", what, others());
+		team.waitchange(ctx);
 	    }
 	    unload(ctx, true);
+	    finished[0] = true;
 	} finally {
 	    Window w = Landscape.window(ctx);
 	    if(w != null)
 		Landscape.remove(ctx, w);
-	    String s = String.format("Landscaping %s: %d of %d pieces level, %d fill surveys, %d soil dumped%s", what, done, pieces.size(), fills, dumped,
-				     notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
-	    ctx.log("%s", s);
-	    Notify.info("%s", s);
+	    String me = team.who;
+	    String mys = String.format("%s on %s: %d fill surveys, %d soil dumped%s", me, what, fills, dumped,
+				       notes.isEmpty() ? "" : ("; " + String.join("; ", new LinkedHashSet<>(notes))));
+	    ctx.log("Landscaping %s", mys);
+	    team.change(st -> {
+		    st.add("fills", fills);
+		    st.add("dumped", dumped);
+		    if(!notes.isEmpty())
+			st.kv.put("notes|" + me, String.join("; ", new LinkedHashSet<>(notes)));
+		    String cs = (cbsummary == null) ? null : cbsummary.get();
+		    if(cs != null)
+			st.kv.put("clearsum|" + me, cs);
+		    return(null);
+		});
+	    List<String> post = new ArrayList<>();
+	    boolean[] all = {false};
+	    team.leave(st -> {
+		    all[0] = finished[0] && settled(st, new ArrayList<>(cleared(st)), new ArrayList<>(allpieces.keySet()));
+		    post.addAll(teamsummary(st, what, all[0]));
+		    /* The Discord questions of the run, whoever asked them, are given up. */
+		    for(Map.Entry<String, String> e : st.kv.entrySet()) {
+			if(e.getKey().startsWith("ask|")) {
+			    try {
+				Notify.forget(Integer.parseInt(e.getValue().split(",")[0]));
+			    } catch(RuntimeException ex) {
+			    }
+			}
+		    }
+		});
+	    if(!post.isEmpty()) {
+		if(all[0]) {
+		    /* The clearing areas go once the job is through; stopped early they are kept for the next run. */
+		    ctx.areas.refresh();
+		    for(Areas.Area z : group) {
+			Areas.Area c = ctx.areas.byname(z.name + " - clearing");
+			if(c != null)
+			    ctx.areas.remove(c);
+		    }
+		    team.forget();
+		}
+		Notify.infoblock(post);
+	    }
 	}
+    }
+
+    /* The team working this job, the piece this character holds, and every levelling piece by id. */
+    private Team team;
+    private String mine = null;
+    private Map<String, Piece> allpieces = new LinkedHashMap<>();
+    private java.util.function.Supplier<String> cbsummary = null;
+
+    /* The others working the job, for notes: " (with Luigi)". */
+    private String others() {
+	List<String> o = team.look().active();
+	o.remove(team.who);
+	return(o.isEmpty() ? "" : (" (with " + String.join(", ", o) + ")"));
+    }
+
+    /* The clearing section ids in a state (from the list as it is). */
+    private static Set<String> cleared(Team.State st) {
+	Set<String> ret = new LinkedHashSet<>();
+	for(String id : st.pieces.keySet()) {
+	    if(id.startsWith("C "))
+		ret.add(id);
+	}
+	return(ret);
+    }
+
+    /* Nothing left to do: every clearing section finished or out of tries, every piece levelled or given up, nothing held. */
+    private static boolean settled(Team.State st, List<String> cids, List<String> lids) {
+	for(String c : cids) {
+	    Team.Piece p = st.get(c);
+	    if((p == null) || p.held() || (!p.finished() && (p.tries < ClearBot.ROUNDS)))
+		return(false);
+	}
+	for(String l : lids) {
+	    String s = st.state(l);
+	    if(!s.equals(Team.DONE) && !s.equals(Team.GAVE))
+		return(false);
+	}
+	return(true);
+    }
+
+    /* The summary the last character to finish posts: pieces level, and who did how many. */
+    private List<String> teamsummary(Team.State st, String what, boolean all) {
+	int done = 0;
+	for(String l : allpieces.keySet()) {
+	    if(st.state(l).equals(Team.DONE))
+		done++;
+	}
+	List<String> who = new ArrayList<>(st.members.keySet());
+	List<String> lines = new ArrayList<>();
+	lines.add(String.format("Landscaping %s%s: %d of %d pieces level, %d fill surveys, %d soil dumped",
+				what, all ? "" : " stopped", done, allpieces.size(), st.count("fills"), st.count("dumped")));
+	if(who.size() > 1) {
+	    List<String> per = new ArrayList<>();
+	    for(String w : who) {
+		int c = st.count("cleared|" + w), l = st.count("level|" + w);
+		per.add(String.format("%s %d levelled%s", w, l, (c > 0) ? String.format(", %d sections cleared", c) : ""));
+	    }
+	    lines.add("Team: " + String.join("; ", per));
+	}
+	for(String w : who) {
+	    String c = st.kv.get("clearsum|" + w);
+	    if(c != null)
+		lines.add(((who.size() > 1) ? (w + ": ") : "") + c);
+	    String n = st.kv.get("notes|" + w);
+	    if(n != null)
+		lines.add(((who.size() > 1) ? (w + ": ") : "") + n);
+	}
+	return(lines);
+    }
+
+    /* Where the character stands, relative to the first area's corner; null when that isn't known. */
+    private Coord here(BotContext ctx) {
+	try {
+	    haven.Area t = group.get(0).tiles(ctx.lc);
+	    Coord2d me = ctx.mypos();
+	    if((t == null) || (me == null))
+		return(null);
+	    return(BotContext.tileof(me).sub(t.ul));
+	} catch(Loading l) {
+	    return(null);
+	}
+    }
+
+    /* Distance from the character to each piece's middle (the snake's order when not known). */
+    private java.util.function.ToDoubleFunction<String> dist(BotContext ctx, Map<String, Piece> ps) {
+	Coord me = here(ctx);
+	List<String> order = new ArrayList<>(ps.keySet());
+	return(id -> {
+		Piece pc = ps.get(id);
+		if(me == null)
+		    return(order.indexOf(id));
+		Coord mid = pc.rel.ul.add(pc.rel.sz().div(2)).add(offs.get(pc.ai));
+		return(mid.dist(me));
+	    });
+    }
+
+    private List<String> nearest(BotContext ctx, Map<String, Piece> ps, List<String> ids) {
+	java.util.function.ToDoubleFunction<String> d = dist(ctx, ps);
+	List<String> ret = new ArrayList<>(ids);
+	ret.sort(Comparator.comparingDouble(d));
+	return(ret);
     }
 
     /*
@@ -165,57 +413,46 @@ public class LandscapeBot extends Bot {
 
     /* Clearing */
 
-    /* Destroy answers given while clearing one area of the run, kept for the next. */
-    private final Set<String> cyes = new HashSet<>(), cno = new HashSet<>();
-
     /*
-     * The clearing job on a Clearing area over the same tiles ("NAME - clearing"), which it deletes once
-     * everything is cleared. One left by an earlier run is used again.
+     * The Clearing area over the same tiles as z ("NAME - clearing") that the clearing works through,
+     * made here when no earlier run left one. Made under the team's lock, so two characters starting
+     * together make only one.
      */
-    private void clear(BotContext ctx, Areas.Area z, String drop) throws Exception {
-	haven.Area tiles = ctx.arrive(z);
+    private Areas.Area clearcopy(BotContext ctx, Areas.Area z, haven.Area tiles) {
 	String nm = z.name + " - clearing";
-	Areas.Area c = ctx.areas.byname(nm);
-	if(c == null) {
-	    c = ctx.areas.create(ctx.lc, nm, tiles);
-	    c.specs.add(Trees.CLEARING);
-	    if(!z.folder.isEmpty())
-		c.folder = z.folder;
-	    ctx.areas.save();
-	}
-	/* The clearing copy covers the same painted tiles. */
-	boolean[] zm = z.shaped() ? z.mask.clone() : null;
-	if(c.sz.equals(z.sz) && !Arrays.equals(c.mask, zm)) {
-	    c.mask = zm;
-	    ctx.areas.save();
-	}
-	/* Routes end where they end for the Landscaping area: its arrival waypoint, not one learned for the copy. */
-	List<String> sp = new ArrayList<>();
-	for(String x : c.specs) {
-	    if(!Arrival.isspec(x))
-		sp.add(x);
-	}
-	for(String x : z.specs) {
-	    if(Arrival.isspec(x))
-		sp.add(x);
-	}
-	if(!sp.equals(c.specs)) {
-	    c.specs.clear();
-	    c.specs.addAll(sp);
-	    ctx.areas.save();
-	}
-	ctx.note("Clearing %s first", z.name);
-	Map<String, String> ca = new LinkedHashMap<>();
-	ca.put("area", nm);
-	ca.put("drop", drop);
-	Bot cb = BotManager.registry.get("clear").get();
-	if(cb instanceof ClearBot)
-	    ((ClearBot)cb).answered(cyes, cno);
-	cb.run(ctx, ca);
-	if(cb instanceof ClearBot) {
-	    cyes.addAll(((ClearBot)cb).yes());
-	    cno.addAll(((ClearBot)cb).no());
-	}
+	return(team.change(st -> {
+		    ctx.areas.refresh();
+		    Areas.Area c = ctx.areas.byname(nm);
+		    if(c == null) {
+			c = ctx.areas.create(ctx.lc, nm, tiles);
+			c.specs.add(Trees.CLEARING);
+			if(!z.folder.isEmpty())
+			    c.folder = z.folder;
+			ctx.areas.save();
+		    }
+		    /* The clearing copy covers the same painted tiles. */
+		    boolean[] zm = z.shaped() ? z.mask.clone() : null;
+		    if(c.sz.equals(z.sz) && !Arrays.equals(c.mask, zm)) {
+			c.mask = zm;
+			ctx.areas.save();
+		    }
+		    /* Routes end where they end for the Landscaping area: its arrival waypoint, not one learned for the copy. */
+		    List<String> sp = new ArrayList<>();
+		    for(String x : c.specs) {
+			if(!Arrival.isspec(x))
+			    sp.add(x);
+		    }
+		    for(String x : z.specs) {
+			if(Arrival.isspec(x))
+			    sp.add(x);
+		    }
+		    if(!sp.equals(c.specs)) {
+			c.specs.clear();
+			c.specs.addAll(sp);
+			ctx.areas.save();
+		    }
+		    return(c);
+		}));
     }
 
     /* Levelling */
@@ -444,12 +681,49 @@ public class LandscapeBot extends Bot {
      * left (and all, or a full inventory) it goes to a Dumping zone for soil.
      */
     private void unload(BotContext ctx, boolean all) {
-	for(int round = 0; (round < 20) && (soil(ctx) > 0); round++) {
-	    ctx.check();
-	    haven.Area fr = lowground(ctx);
-	    if(fr == null)
-		break;
-	    fill(ctx, fr);
+	/* Low ground in the piece this character holds. */
+	if(mine != null) {
+	    haven.Area own = abs(ctx, allpieces.get(mine).rel);
+	    for(int round = 0; (round < 20) && (soil(ctx) > 0); round++) {
+		ctx.check();
+		haven.Area fr = lowground(ctx, own);
+		if(fr == null)
+		    break;
+		fill(ctx, fr);
+	    }
+	}
+	/* Then pieces only low that nobody holds, each taken while it is filled so no other character works it then. */
+	if((soil(ctx) > 0) && (all || (ctx.freeslots(ctx.maininv()) <= (int)GameFacts.i("num.land.free")))) {
+	    Areas.Area was = area;
+	    try {
+		Team.State st = team.look();
+		for(String l : nearest(ctx, allpieces, new ArrayList<>(allpieces.keySet()))) {
+		    if(soil(ctx) == 0)
+			break;
+		    if(l.equals(mine) || !st.state(l).equals(Team.LOW) || !team.takeif(l, Team.LOW))
+			continue;
+		    Piece pc = allpieces.get(l);
+		    area = group.get(pc.ai);
+		    boolean level = false;
+		    try {
+			haven.Area piece = abs(ctx, pc.rel);
+			Sections.enter(ctx, area, piece);
+			for(int round = 0; (round < 20) && (soil(ctx) > 0); round++) {
+			    ctx.check();
+			    haven.Area fr = lowground(ctx, piece);
+			    if(fr == null)
+				break;
+			    fill(ctx, fr);
+			}
+			int[] off = Landscape.offlevel(ctx.ui.sess.glob.map, piece, gran, target);
+			level = (off[0] == 0) && (off[1] == 0);
+		    } finally {
+			team.finish(l, level ? Team.DONE : Team.LOW, level ? "level" : null);
+		    }
+		}
+	    } finally {
+		area = was;
+	    }
 	}
 	if(soil(ctx) == 0)
 	    return;
@@ -467,8 +741,11 @@ public class LandscapeBot extends Bot {
 	dumped += n - soil(ctx);
     }
 
-    /* Ground in the area that a survey can only fill, or null. Read from where the character stands. */
-    private haven.Area lowground(BotContext ctx) {
+    /*
+     * Ground in the area that a survey can only fill, inside within (its corners all inside), or null.
+     * Read from where the character stands.
+     */
+    private haven.Area lowground(BotContext ctx, haven.Area within) {
 	if(Float.isNaN(gran))
 	    return(null);
 	haven.Area t = area.tiles(ctx.lc);
@@ -482,6 +759,12 @@ public class LandscapeBot extends Bot {
 		/* A corner that touches no painted tile of a painted area counts as level: that ground is left alone. */
 		if((t instanceof ShapedArea) && !t.contains(t.ul.add(x, y)) && !t.contains(t.ul.add(x - 1, y)) &&
 		   !t.contains(t.ul.add(x, y - 1)) && !t.contains(t.ul.add(x - 1, y - 1))) {
+		    grid[(y * w) + x] = target;
+		    continue;
+		}
+		/* Not a corner of the piece worked: left alone, another character may be working there. */
+		if((within != null) && !(within.contains(t.ul.add(x, y)) || within.contains(t.ul.add(x - 1, y)) ||
+					 within.contains(t.ul.add(x, y - 1)) || within.contains(t.ul.add(x - 1, y - 1)))) {
 		    grid[(y * w) + x] = target;
 		    continue;
 		}
@@ -531,7 +814,7 @@ public class LandscapeBot extends Bot {
 		notes.add("out of soil with " + off[1] + " low corners left at " + piece.ul);
 		return(false);
 	    }
-	    haven.Area fr = lowground(ctx);
+	    haven.Area fr = lowground(ctx, piece);
 	    if(fr == null)
 		return(false);
 	    fill(ctx, fr);

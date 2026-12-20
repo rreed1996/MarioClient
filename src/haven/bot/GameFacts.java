@@ -268,6 +268,7 @@ public class GameFacts {
 	f("roster.horse.tab", Kind.ROSTER, "HorseRoster", null, "win.roster", "The horse tab of the roster");
 	f("part.fleece", Kind.OBJECT, "-fleece", null, null, "An animal body part ending in this is its wool (ewe-fleece); gone once shorn");
 	f("pose.dead", Kind.OBJECT, "/knock,/dead", null, null, "Animal poses ending in one of these mean it is dead or knocked out (sheep, goats, cattle, pigs, horses: knock; bats: dead, 2026-12-18)");
+	f("pose.lift", Kind.OBJECT, "/banzai", null, null, "The character's pose while lifting and carrying an object over its head (a log); a pose ending in this");
 	f("act.roster", Kind.ACTION, "croster", null, null, "Opens the Cattle Roster");
 	f("roster.sheep.tab", Kind.ROSTER, "SheepRoster", null, "win.roster", "The sheep tab of the roster");
 	f("roster.rm", Kind.ROSTER, "rm", null, "win.roster", "Message to a roster tab removing an animal by its id");

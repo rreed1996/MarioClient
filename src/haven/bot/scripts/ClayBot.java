@@ -34,8 +34,8 @@ public class ClayBot extends Bot {
 	    store(ctx);
 	    return;
 	}
-	/* Out of milk the job's own trip runs (milkrun), never a walk to a hub from the clay (owner, 2026-12-20). */
-	try(Needs.Held nr = Needs.norefill()) {
+	/* A milk refill that travels home to the hearth fire stores the clay carried while there. */
+	try(Needs.Held h = Needs.athome(c -> {if(carried(c) > 0) store(c, true);})) {
 	    run0(ctx, args);
 	} catch(BotContext.Stopped e) {
 	    throw(e);
@@ -499,20 +499,13 @@ public class ClayBot extends Bot {
     }
 
     /*
-     * Out of milk (owner, 2026-12-18): the trip ends, home to the hearth fire, the clay into storage, the
-     * milk topped up at a Drinking hub, then back to the clay.
+     * Out of milk: the shared refill walks to a Drinking hub in the clay's network, or with none there travels
+     * home to the hearth fire, stores the clay (the athome step in run), tops up at the hubs and comes back.
      */
     static void milkrun(BotContext ctx, Areas.Area da) throws Exception {
 	ctx.log("Clay: out of milk; ending this trip");
-	/* Only from out at the clay: already home (the run's start) the hearth fire trip wouldn't move. */
-	Area t = da.tiles(ctx.lc);
-	Coord2d me = ctx.mypos();
-	boolean out = (t != null) && (me != null) && (me.dist(BotContext.tilecenter(t.ul.add(t.sz().div(2)))) <= 60 * MCache.tilesz.x);
-	if(out)
-	    hearth(ctx, "out of milk");
-	store(ctx, out);
 	ctx.note("Topping up milk");
-	Needs.refillnow(ctx);
+	Needs.refill(ctx);
 	if(milkout(ctx))
 	    throw(new IllegalStateException("out of milk, and the Drinking hubs gave none"));
 	ctx.log("Clay: milk topped up; back to the clay");

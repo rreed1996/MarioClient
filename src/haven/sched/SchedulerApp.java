@@ -603,6 +603,7 @@ public class SchedulerApp extends JFrame {
 	    long start = System.currentTimeMillis();
 	    synchronized(data) {
 		s.last = start;
+		addhelpers(s, start);
 		data.save();
 	    }
 	    SwingUtilities.invokeLater(this::refresh);
@@ -633,6 +634,35 @@ public class SchedulerApp extends JFrame {
 		hub.afterrun();
 	    SwingUtilities.invokeLater(this::refresh);
 	}
+    }
+
+    /*
+     * The schedule's helpers: a one-time run each, due now, of the same job, which deletes itself after.
+     * The game sessions on one computer find each other and share the job's work (haven.bot.Team).
+     */
+    private void addhelpers(SchedData.Schedule s, long now) {
+	if(s.helpers.trim().isEmpty() || s.tag.startsWith("helper:"))
+	    return;
+	String tag = "helper:" + s.id;
+	data.schedules.removeIf(x -> x.temp && tag.equals(x.tag) && !runs.containsKey(x.id));
+	for(String[] h : SchedData.helpers(s.helpers)) {
+	    if((data.account(h[0]) == null) || h[1].isEmpty())
+		continue;
+	    SchedData.Schedule c = new SchedData.Schedule();
+	    c.id = data.newid();
+	    c.account = h[0];
+	    c.chr = h[1];
+	    c.job = s.job;
+	    c.limit = s.limit;
+	    c.record = s.record;
+	    c.waitbusy = true;
+	    c.temp = true;
+	    c.tag = tag;
+	    c.when = "once " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date(now));
+	    c.last = now - 60000;
+	    data.schedules.add(c);
+	}
+	SwingUtilities.invokeLater(this::refresh);
     }
 
     private void updstatus() {

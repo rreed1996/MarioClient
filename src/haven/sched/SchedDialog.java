@@ -21,6 +21,10 @@ public class SchedDialog extends JDialog {
     private final JCheckBox record = new JCheckBox("Record runs (whole log and a screenshot; failures are always recorded)", true);
     /* What to do when its account is already running something. */
     private final JComboBox<String> busy = new JComboBox<>(new String[] {"Wait until the current run on that account is done", "Skip until the next scheduled time"});
+    /* Other characters running the same job at the same time. */
+    private final JPanel helpers = new JPanel(new GridLayout(0, 3, 8, 0));
+    /* One tick box per Account/Character the Scheduler knows. */
+    private final Map<String, JCheckBox> helperboxes = new LinkedHashMap<>();
 
     public SchedDialog(Frame owner, SchedData data, SchedData.Schedule s) {
 	super(owner, (s == null) ? "Add schedule" : "Edit schedule", true);
@@ -61,6 +65,16 @@ public class SchedDialog extends JDialog {
 	row(top, c, y++, "Time limit:", lim);
 	row(top, c, y++, "Recording:", record);
 	row(top, c, y++, "If its account is busy:", busy);
+	for(SchedData.Account a : data.accounts) {
+	    for(String n : a.chars)
+		helperbox(a.name, n);
+	}
+	JScrollPane hsp = new JScrollPane(helpers);
+	hsp.setBorder(BorderFactory.createEmptyBorder());
+	hsp.setPreferredSize(new Dimension(520, Math.min(120, Math.max(30, helpers.getPreferredSize().height + 6))));
+	hsp.setToolTipText("<html>Tick other characters to run this same job at the same time, to get it done quicker.<br>" +
+			   "One character per account. Landscaping and clearing split their 31x31 pieces between them. None ticked: this character alone.</html>");
+	row(top, c, y++, "Also run by:", hsp);
 
 	JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT));
 	JButton ok = new JButton("OK"), cancel = new JButton("Cancel");
@@ -79,6 +93,38 @@ public class SchedDialog extends JDialog {
 	showwhen();
 	setLocationRelativeTo(owner);
 	Sizes.fit(this, 760, 420);
+    }
+
+    /* The tick box for account a's character n, made when missing. Ticking it unticks the account's other characters. */
+    private JCheckBox helperbox(String a, String n) {
+	String k = a + "/" + n;
+	JCheckBox b = helperboxes.get(k);
+	if(b != null)
+	    return(b);
+	b = new JCheckBox(k);
+	b.setOpaque(false);
+	JCheckBox fb = b;
+	b.addActionListener(e -> {
+		if(fb.isSelected()) {
+		    for(Map.Entry<String, JCheckBox> o : helperboxes.entrySet()) {
+			if((o.getValue() != fb) && o.getKey().startsWith(a + "/"))
+			    o.getValue().setSelected(false);
+		    }
+		}
+	    });
+	helperboxes.put(k, b);
+	helpers.add(b);
+	return(b);
+    }
+
+    /* The ticked helpers as the schedule keeps them: "Account/Character, ...". */
+    private String helpertext() {
+	List<String> ret = new ArrayList<>();
+	for(Map.Entry<String, JCheckBox> e : helperboxes.entrySet()) {
+	    if(e.getValue().isSelected())
+		ret.add(e.getKey());
+	}
+	return(String.join(", ", ret));
     }
 
     private static void row(JPanel p, GridBagConstraints c, int y, String label, JComponent comp) {
@@ -164,6 +210,10 @@ public class SchedDialog extends JDialog {
 	on.setSelected(s.on);
 	record.setSelected(s.record);
 	busy.setSelectedIndex(s.waitbusy ? 0 : 1);
+	for(String[] h : SchedData.helpers(s.helpers)) {
+	    if(!h[1].isEmpty())
+		helperbox(h[0], h[1]).setSelected(true);
+	}
     }
 
     private void ok(SchedData.Schedule s) {
@@ -178,6 +228,17 @@ public class SchedDialog extends JDialog {
 	if(ch.isEmpty()) problems.add("give a character");
 	problems.addAll(what.problems());
 	if(bad != null) problems.add("when: " + bad);
+	Set<String> accs = new HashSet<>();
+	if(a != null)
+	    accs.add(a);
+	for(String[] h : SchedData.helpers(helpertext())) {
+	    if(data.account(h[0]) == null)
+		problems.add("give helpers as Account/Character (no account called " + h[0] + ")");
+	    else if(h[1].isEmpty())
+		problems.add("give each helper's character (" + h[0] + "/Character)");
+	    else if(!accs.add(h[0]))
+		problems.add("use another account for each helper (" + h[0] + " is in twice; one account plays one character at a time)");
+	}
 	if(!problems.isEmpty()) {
 	    JOptionPane.showMessageDialog(this, "Please " + String.join(", ", problems) + ".");
 	    return;
@@ -191,6 +252,7 @@ public class SchedDialog extends JDialog {
 	r.on = on.isSelected();
 	r.record = record.isSelected();
 	r.waitbusy = (busy.getSelectedIndex() == 0);
+	r.helpers = helpertext();
 	SchedData.Account acc = data.account(a);
 	if((acc != null) && !acc.chars.contains(ch))
 	    acc.chars.add(ch);

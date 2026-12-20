@@ -572,7 +572,7 @@ public class Felling {
 	ctx.act(GameFacts.s("act.carry"));
 	ctx.sleep(300);
 	ctx.clickgob(g, 1, 0);
-	if(!ctx.waitfor(() -> BotContext.carried(ctx.ui.sess.glob.oc.getgob(id)), 6000)) {
+	if(!ctx.waitlifted(id)) {
 	    ctx.rclickmap(ctx.mypos());
 	    return(false);
 	}

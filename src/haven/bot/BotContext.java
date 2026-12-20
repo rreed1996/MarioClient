@@ -160,6 +160,11 @@ public class BotContext {
     private Area arrive0(Areas.Area z) {
 	Area a = z.tiles(lc);
 	Coord2d me = mypos();
+	boolean far = (a == null) || (me == null) || (me.dist(tilecenter(a.ul.add(a.sz().div(2)))) > 20 * MCache.tilesz.x);
+	/* Storage and the like: one character at a time, in the order they reach the arrival waypoint (Team). */
+	Team.checkin(this, z, far);
+	a = z.tiles(lc);
+	me = mypos();
 	/* Objects farther than about a screen away aren't loaded, so an area
 	 * judged from 30+ tiles off looked empty (a new pile was put on top of
 	 * a full one). Go there unless close, then let objects load. */
@@ -547,6 +552,8 @@ public class BotContext {
 	outcold();
 	/* Any bot, at any step: pause to drink when stamina is low (Needs). */
 	Needs.tick(this);
+	/* Checked in at a storage area and gone from it: the next character's turn. */
+	Team.tick(this);
 	straymenu();
     }
 
@@ -673,10 +680,47 @@ public class BotContext {
     /* Resource name of a gob, e.g. "gfx/terobjs/plants/carrot", or null if unknown/loading. */
     /* An animal is dead or knocked out when its pose ends in pose.dead. */
     public static boolean dead(Gob g) {
+	return(posed(g, "pose.dead"));
+    }
+
+    /*
+     * After Carry and a click on object id: waits until the character holds it over its head (Robert,
+     * 2026-12-20). Waited for while it walks there and while it is in the lifting pose; given up when the
+     * game says no (any game message but the bots' own) or once it stands still without lifting. Standing
+     * still counts after a second without moving, so the pose has come in when it stops right at the object.
+     * True when carried.
+     */
+    public boolean waitlifted(long id) {
+	long[] last = {System.currentTimeMillis()};
+	long msgat = gui.lastmsgat;
+	String[] said = {null};
+	waitfor(() -> {
+		if(carried(ui.sess.glob.oc.getgob(id)))
+		    return(true);
+		String m = gui.lastmsgtext;
+		if((gui.lastmsgat != msgat) && (m != null) && !m.startsWith("[bot]")) {
+		    said[0] = m;
+		    return(true);
+		}
+		long now = System.currentTimeMillis();
+		if(moving() || posed(player(), "pose.lift"))
+		    last[0] = now;
+		return(now - last[0] > 1000);
+	    }, 120000);
+	boolean ok = carried(ui.sess.glob.oc.getgob(id));
+	if(!ok && (said[0] != null))
+	    log("Lifting: the game said \"%s\"", said[0]);
+	return(ok);
+    }
+
+    /* Does g show a pose ending in one of the endings of the GameFacts list fact? */
+    public static boolean posed(Gob g, String fact) {
+	if(g == null)
+	    return(false);
 	Drawable d = g.getattr(Drawable.class);
 	if(!(d instanceof Composite))
 	    return(false);
-	List<String> ps = GameFacts.list("pose.dead");
+	List<String> ps = GameFacts.list(fact);
 	for(ResData r : new ArrayList<>(((Composite)d).seenposes)) {
 	    String nm = resname(r.res);
 	    if(nm == null)
