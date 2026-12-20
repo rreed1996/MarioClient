@@ -43,6 +43,7 @@ public class BotManager {
 	registry.put("cupboards", CupboardBot::new);
 	registry.put("clear", ClearBot::new);
 	registry.put("liftdump", LiftDump::new);
+	registry.put("pickitems", PickItems::new);
 	registry.put("landscape", LandscapeBot::new);
 	registry.put("pave", PaveBot::new);
 	registry.put("feed", FeedBot::new);
