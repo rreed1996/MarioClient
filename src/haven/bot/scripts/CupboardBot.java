@@ -49,6 +49,10 @@ public class CupboardBot extends Bot {
 	    if(ctx.holding())
 		throw(new IllegalStateException("Something is on the cursor and doesn't fit back in the inventory: put it away and start again"));
 	}
+	/* Carrying something (a log left from another job), the character can't use signs or storage. */
+	Gob load = House.carried(ctx);
+	if(load != null)
+	    throw(new IllegalStateException("The character is carrying " + BotContext.resname(load) + ": put it down and start again"));
 	String hn = arg(args, "houses", "").trim();
 	String why = null;
 	try {
