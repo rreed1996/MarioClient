@@ -13,14 +13,15 @@ import java.util.*;
  * counts the kinds of item lying there. A window then lists them with their counts; clicking one picks
  * up every item of that kind in the rectangle, section by section (Shift+right-click, which takes the
  * ones near of that kind), and stores them like deposit whenever the inventory fills and at the end.
- * The list then comes back with the kinds left, until Done. What no area takes stays carried: the
- * job never drops what it picked up.
+ * The list then comes back with the kinds left, until Done. Where several kinds of one group lie
+ * there (boards of different woods), an "Any board" button picks up all of them at once. What no
+ * area takes stays carried: the job never drops what it picked up.
  */
 public class PickItems extends Bot {
     /* The rectangle dragged by the player, absolute tiles; null until dragged. */
     private volatile Area rect = null;
-    /* The window's answer: null while open, "" for Done, else the kind clicked. */
-    private volatile String pick = null;
+    /* The window's answer: null while open, empty for Done, else the kinds clicked (one, or a group's). */
+    private volatile Set<String> pick = null;
     private MCache.RectOverlay ol = null;
 
     /* Inventory size of an item, learned from the first copy picked up (ground kind -> squares). */
@@ -53,12 +54,12 @@ public class PickItems extends Bot {
 		    ctx.log("Pick up items: nothing (more) lying in the rectangle");
 		    break;
 		}
-		String k = choose(ctx, kinds);
+		Set<String> k = choose(ctx, kinds);
 		if(k == null)
 		    break;
-		ctx.log("Pick up items: picking up %s", LiftDump.pretty(k));
+		ctx.log("Pick up items: picking up %s", names(k));
 		boolean ok = work(ctx, secs, k);
-		kinds.remove(k);
+		kinds.keySet().removeAll(k);
 		if(!ok)
 		    break;
 	    }
@@ -105,11 +106,11 @@ public class PickItems extends Bot {
 	return((res != null) && res.startsWith(GameFacts.s("dir.grounditems")) && !BotContext.carried(g));
     }
 
-    /* The items of kind k (any kind if null) lying in tiles, without those passed over. */
-    private List<Gob> items(BotContext ctx, Area tiles, String k) {
+    /* The items of kinds k (any kind if null) lying in tiles, without those passed over. */
+    private List<Gob> items(BotContext ctx, Area tiles, Set<String> k) {
 	return(ctx.gobs(BotContext.inarea(tiles).and(g -> {
 		    String r = BotContext.resname(g);
-		    return(item(g, r) && ((k == null) || k.equals(r)) && !passed.contains(g.id));
+		    return(item(g, r) && ((k == null) || k.contains(r)) && !passed.contains(g.id));
 		})));
     }
 
@@ -151,8 +152,32 @@ public class PickItems extends Bot {
 	    }, 3000);
     }
 
-    /* Opens the list and waits for a kind to be clicked (returned) or Done (null). */
-    private String choose(BotContext ctx, Map<String, Set<Long>> kinds) {
+    /* The kinds' names for the log: "Board-pine, Board-oak". */
+    private static String names(Set<String> ks) {
+	List<String> l = new ArrayList<>();
+	for(String k : ks)
+	    l.add(LiftDump.pretty(k));
+	return(String.join(", ", l));
+    }
+
+    /*
+     * The group a ground item belongs to, as the Areas window's Put lists know them ("Any board" takes
+     * board-pine, board-oak...), or null. Found from the item's inventory name.
+     */
+    static String group(String k) {
+	String ground = GameFacts.s("dir.grounditems");
+	if(!k.startsWith(ground))
+	    return(null);
+	String inv = GameFacts.s("dir.invitems") + k.substring(ground.length());
+	try {
+	    return(Areas.groupof(inv));
+	} catch(RuntimeException e) {
+	    return(null);
+	}
+    }
+
+    /* Opens the list and waits for kinds to be clicked (returned) or Done (null). */
+    private Set<String> choose(BotContext ctx, Map<String, Set<Long>> kinds) {
 	List<Map.Entry<String, Set<Long>>> es = new ArrayList<>(kinds.entrySet());
 	es.sort((a, b) -> (b.getValue().size() != a.getValue().size()) ? (b.getValue().size() - a.getValue().size())
 		: LiftDump.pretty(a.getKey()).compareTo(LiftDump.pretty(b.getKey())));
@@ -161,8 +186,28 @@ public class PickItems extends Bot {
 	    counts.put(e.getKey(), e.getValue().size());
 	pick = null;
 	ListWindow[] w = {null};
+	/* Groups with two kinds or more lying there get a button of their own. */
+	Map<String, Set<String>> groups = new TreeMap<>();
+	for(String k : counts.keySet()) {
+	    String gr = group(k);
+	    if(gr != null)
+		groups.computeIfAbsent(gr, x -> new TreeSet<>()).add(k);
+	}
+	groups.values().removeIf(m -> m.size() < 2);
+	Map<String, Set<String>> anys = new LinkedHashMap<>();
+	Map<String, Integer> anyn = new HashMap<>();
+	for(Map.Entry<String, Set<String>> e : groups.entrySet()) {
+	    String lbl = Areas.grouplabel(e.getKey());
+	    if(lbl == null)
+		continue;
+	    int n = 0;
+	    for(String k : e.getValue())
+		n += counts.get(k);
+	    anys.put(lbl, e.getValue());
+	    anyn.put(lbl, n);
+	}
 	synchronized(ctx.ui) {
-	    w[0] = Fit.fit(ctx.gui.add(new ListWindow(counts), Utils.getprefc("wndc-pickitems", UI.scale(300, 150))));
+	    w[0] = Fit.fit(ctx.gui.add(new ListWindow(counts, anys, anyn), Utils.getprefc("wndc-pickitems", UI.scale(300, 150))));
 	}
 	ctx.log("Pick up items: click the item to pick up in the window");
 	try {
@@ -184,26 +229,32 @@ public class PickItems extends Bot {
 
     /* The kinds lying in the rectangle, one button each. */
     private class ListWindow extends Window {
-	ListWindow(Map<String, Integer> counts) {
+	ListWindow(Map<String, Integer> counts, Map<String, Set<String>> anys, Map<String, Integer> anyn) {
 	    super(Coord.z, "Pick up items", true);
 	    Widget prev = add(new Label("Click an item to pick it all up and store it."), 0, 0);
+	    for(Map.Entry<String, Set<String>> e : anys.entrySet()) {
+		Set<String> ks = e.getValue();
+		Button b = new Button(UI.scale(240), String.format("%s (%d)", e.getKey(), anyn.get(e.getKey())), () -> pick = ks);
+		b.settip(names(ks));
+		prev = add(b, prev.pos("bl").adds(0, 4));
+	    }
 	    int total = 0;
 	    for(Map.Entry<String, Integer> e : counts.entrySet()) {
 		String k = e.getKey();
 		total += e.getValue();
-		Button b = new Button(UI.scale(240), String.format("%s (%d)", LiftDump.pretty(k), e.getValue()), () -> pick = k);
+		Button b = new Button(UI.scale(240), String.format("%s (%d)", LiftDump.pretty(k), e.getValue()), () -> pick = Collections.singleton(k));
 		b.settip(k);
 		prev = add(b, prev.pos("bl").adds(0, 4));
 	    }
 	    prev = add(new Label(String.format("%d items of %d kinds", total, counts.size())), prev.pos("bl").adds(0, 10));
 	    ((Label)prev).setcolor(Theme.TEXTDIM);
-	    add(new Button(UI.scale(90), "Done", () -> pick = ""), prev.pos("bl").adds(0, 10));
+	    add(new Button(UI.scale(90), "Done", () -> pick = Collections.emptySet()), prev.pos("bl").adds(0, 10));
 	    pack();
 	}
 
 	public void wdgmsg(Widget sender, String msg, Object... args) {
 	    if((sender == this) && (msg == "close")) {
-		pick = "";
+		pick = Collections.emptySet();
 		return;
 	    }
 	    super.wdgmsg(sender, msg, args);
@@ -212,16 +263,22 @@ public class PickItems extends Bot {
 
     /* Picking up */
 
-    /* Free squares an item of kind k needs: learned from the first copy, else one. */
-    private Coord size(String k) {
-	return(sizes.getOrDefault(k, Coord.of(1, 1)));
+    /* Free squares an item of kinds ks needs: the largest learned from copies picked up, else one. */
+    private Coord size(Set<String> ks) {
+	Coord ret = Coord.of(1, 1);
+	for(String k : ks) {
+	    Coord c = sizes.get(k);
+	    if(c != null)
+		ret = Coord.of(Math.max(ret.x, c.x), Math.max(ret.y, c.y));
+	}
+	return(ret);
     }
 
     /*
-     * Picks up every item of kind k in the rectangle, section by section, storing whenever no more fits
+     * Picks up every item of kinds k in the rectangle, section by section, storing whenever no more fits
      * and at the end. False when the inventory can't be emptied (no area has room), which ends the job.
      */
-    private boolean work(BotContext ctx, List<Area> secs, String k) throws Exception {
+    private boolean work(BotContext ctx, List<Area> secs, Set<String> k) throws Exception {
 	for(int i = 0; i < secs.size(); i++) {
 	    Area s = secs.get(i);
 	    while(true) {
@@ -231,17 +288,29 @@ public class PickItems extends Bot {
 		if(left.isEmpty())
 		    break;
 		if(secs.size() > 1)
-		    ctx.note("Section %d of %d: %d %s to pick up", i + 1, secs.size(), left.size(), LiftDump.pretty(k));
+		    ctx.note("Section %d of %d: %d %s to pick up", i + 1, secs.size(), left.size(), names(k));
 		if(ctx.fitcount(ctx.maininv(), size(k)) == 0) {
 		    if(!store(ctx))
 			return(false);
 		    continue;
 		}
 		Map<String, Integer> before = Inv.unitsbyname(ctx);
-		int n = Felling.pickground(ctx, s, k::equals, size(k));
+		Map<String, Integer> gbefore = counts(ctx, s, k);
+		int n = Felling.pickground(ctx, s, k::contains, size(k));
 		learn(ctx, k, before);
 		if(n > 0) {
-		    picked.merge(k, n, Integer::sum);
+		    /* Credited to the kinds that left the ground. */
+		    Map<String, Integer> gafter = counts(ctx, s, k);
+		    boolean any = false;
+		    for(Map.Entry<String, Integer> e : gbefore.entrySet()) {
+			int d = e.getValue() - gafter.getOrDefault(e.getKey(), 0);
+			if(d > 0) {
+			    picked.merge(e.getKey(), d, Integer::sum);
+			    any = true;
+			}
+		    }
+		    if(!any)
+			picked.merge(k.iterator().next(), n, Integer::sum);
 		    continue;
 		}
 		/* Nothing came in though there was room: what is left can't be reached. */
@@ -250,7 +319,7 @@ public class PickItems extends Bot {
 		    for(Gob g : still)
 			passed.add(g.id);
 		    if(!still.isEmpty())
-			ctx.log("%d %s in this section couldn't be picked up; passing them over", still.size(), LiftDump.pretty(k));
+			ctx.log("%d %s in this section couldn't be picked up; passing them over", still.size(), names(k));
 		    break;
 		}
 	    }
@@ -258,21 +327,32 @@ public class PickItems extends Bot {
 	return(store(ctx));
     }
 
-    /* Notes the inventory names that came in since before, and the size of k's copies. */
-    private void learn(BotContext ctx, String k, Map<String, Integer> before) {
+    /* How many of each kind in ks lie in tiles. */
+    private Map<String, Integer> counts(BotContext ctx, Area tiles, Set<String> ks) {
+	Map<String, Integer> ret = new HashMap<>();
+	for(Gob g : items(ctx, tiles, ks))
+	    ret.merge(BotContext.resname(g), 1, Integer::sum);
+	return(ret);
+    }
+
+    /* Notes the inventory names that came in since before, and the size of copies of kinds ks not yet known. */
+    private void learn(BotContext ctx, Set<String> ks, Map<String, Integer> before) {
 	Map<String, Integer> now = Inv.unitsbyname(ctx);
 	for(Map.Entry<String, Integer> e : now.entrySet()) {
 	    if(e.getValue() > before.getOrDefault(e.getKey(), 0))
 		got.add(e.getKey());
 	}
-	if(sizes.containsKey(k))
-	    return;
+	Coord big = null;
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
 	    if((nm != null) && (now.getOrDefault(nm, 0) > before.getOrDefault(nm, 0))) {
-		sizes.put(k, BotContext.itemsize(w));
-		return;
+		Coord c = BotContext.itemsize(w);
+		big = (big == null) ? c : Coord.of(Math.max(big.x, c.x), Math.max(big.y, c.y));
 	    }
+	}
+	if(big != null) {
+	    for(String k : ks)
+		sizes.putIfAbsent(k, big);
 	}
     }
 
