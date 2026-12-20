@@ -680,10 +680,17 @@ public class BotContext {
     /* Resource name of a gob, e.g. "gfx/terobjs/plants/carrot", or null if unknown/loading. */
     /* An animal is dead or knocked out when its pose ends in pose.dead. */
     public static boolean dead(Gob g) {
+	return(posed(g, "pose.dead"));
+    }
+
+    /* Does g show a pose ending in one of the endings of the GameFacts list fact? */
+    public static boolean posed(Gob g, String fact) {
+	if(g == null)
+	    return(false);
 	Drawable d = g.getattr(Drawable.class);
 	if(!(d instanceof Composite))
 	    return(false);
-	List<String> ps = GameFacts.list("pose.dead");
+	List<String> ps = GameFacts.list(fact);
 	for(ResData r : new ArrayList<>(((Composite)d).seenposes)) {
 	    String nm = resname(r.res);
 	    if(nm == null)
