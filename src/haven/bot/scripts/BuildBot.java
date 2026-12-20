@@ -854,7 +854,7 @@ public class BuildBot extends Bot {
     private static void stockcheck(BotContext ctx, Map<String, Integer> plan, int count, String what, Quality ql) {
 	List<String> lines = new ArrayList<>();
 	lines.add(String.format("Build: materials for %d %s%s", count, what, ql.any() ? "" : (" (" + ql.text() + ")")));
-	boolean shortany = false;
+	boolean shortany = false, ordered = false;
 	for(Map.Entry<String, Integer> e : plan.entrySet()) {
 	    ctx.check();
 	    String it = e.getKey();
@@ -915,12 +915,15 @@ public class BuildBot extends Bot {
 	    if(unknown) {
 		lines.add(String.format("%s: %d needed, at least %d counted; some piles couldn't be counted, nothing ordered", label(it), need, have));
 	    } else if(orderable(it)) {
-		Paving.requestorder(Areas.itempat(it), (int)miss, "building " + count + " " + what);
+		Paving.requestorder(Areas.itempat(it), (int)miss, "building " + count + " " + what, ctx.gui.chrid, ctx.mgr().currentjob());
+		ordered = true;
 		lines.add(String.format("%s: %d needed, %d in storage: ordered %d", label(it), need, have, miss));
 	    } else {
 		lines.add(String.format("%s: %d needed, %d in storage: %d missing (not a material the bot orders)", label(it), need, have, miss));
 	    }
 	}
+	if(ordered && (ctx.mgr().currentjob() != null))
+	    lines.add("This job starts again by itself once all of these orders are done");
 	for(String l : lines)
 	    ctx.log("%s", l);
 	if(shortany)

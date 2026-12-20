@@ -166,6 +166,8 @@ public class DiscordHub {
 		    b.append("**Finished**\n");
 		b.append(String.format("#%d %d %s: %s, %d gathered\n", o.id, o.amount, o.label, o.status, o.got));
 	    }
+	    for(SchedData.BuildWait w : data.buildwaits)
+		b.append(String.format("Starts again when orders %s are done: `%s` (%s / %s)\n", w.ordertext(), w.job, w.account, w.chr));
 	    for(SchedData.OrderWindow w : data.windows)
 		b.append(String.format("Window: %s / %s, %s %s-%s%s\n", w.account, w.chr, w.days, w.from, w.to,
 				       (SchedData.windowat(w, System.currentTimeMillis()) != null) ? " (open now)" : ""));
@@ -2252,7 +2254,7 @@ public class DiscordHub {
     }
 
     /* A game open on this PC: its process, character ("" at the login screen), run number ("" by hand), last heartbeat. */
-    private static class Game {
+    static class Game {
 	long pid, seen;
 	String chr, run;
 	Path file;
@@ -2261,7 +2263,7 @@ public class DiscordHub {
 	}
     }
 
-    private static List<Game> gamelist() {
+    static List<Game> gamelist() {
 	List<Game> ret = new ArrayList<>();
 	Path d = Store.dir().resolve(Notify.CLIENTS);
 	try(DirectoryStream<Path> ds = Files.newDirectoryStream(d, "alive-*.txt")) {

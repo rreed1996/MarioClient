@@ -13,6 +13,7 @@ import java.util.*;
  *   history.txt    start<TAB>end<TAB>schedule id<TAB>account/character<TAB>OK|FAILED<TAB>message<TAB>run log file
  *   reports.txt    id<TAB>on<TAB>when<TAB>kind<TAB>what<TAB>days<TAB>channel<TAB>last made
  *   owned.txt      day<TAB>item resource<TAB>count
+ *   buildwaits.txt id<TAB>account<TAB>character<TAB>job<TAB>order ids<TAB>since<TAB>what<TAB>noted
  *   settings.txt   key=value
  * When: daily HH:MM | days Mon,Wed HH:MM | every N (hours) | once YYYY-MM-DD HH:MM
  */
@@ -124,6 +125,35 @@ public class SchedData {
     /* When a character works on orders: days and a time span. Other schedules for it wait meanwhile. */
     public static class OrderWindow {
 	public String account = "", chr = "", days = "daily", from = "18:00", to = "22:00";
+    }
+
+    /*
+     * A construction job that ran short and ordered materials: started again (once, as a
+     * one-time schedule) when every one of its orders is done. A cancelled order drops it.
+     */
+    public static class BuildWait {
+	public int id;
+	public String account = "", chr = "", job = "", what = "";
+	public final Set<Integer> orders = new LinkedHashSet<>();
+	public long since;
+	/* Told that it waits for a game played by hand to close. */
+	public boolean noted = false;
+
+	public String ordertext() {
+	    StringBuilder b = new StringBuilder();
+	    for(int o : orders)
+		b.append((b.length() > 0) ? ", " : "").append('#').append(o);
+	    return(b.toString());
+	}
+    }
+
+    public final List<BuildWait> buildwaits = new ArrayList<>();
+
+    public int newwaitid() {
+	int id = 1;
+	for(BuildWait w : buildwaits)
+	    id = Math.max(id, w.id + 1);
+	return(id);
     }
 
     public final List<Order> orders = new ArrayList<>();
@@ -241,6 +271,27 @@ public class SchedData {
 	    } catch(RuntimeException e) {
 	    }
 	}
+	buildwaits.clear();
+	for(String ln : read("buildwaits.txt")) {
+	    String[] p = ln.split("\t", -1);
+	    if(p.length < 7)
+		continue;
+	    try {
+		BuildWait w = new BuildWait();
+		w.id = Integer.parseInt(p[0]);
+		w.account = p[1]; w.chr = p[2]; w.job = p[3];
+		for(String o : p[4].split(",")) {
+		    if(!o.trim().isEmpty())
+			w.orders.add(Integer.parseInt(o.trim()));
+		}
+		w.since = Long.parseLong(p[5]);
+		w.what = p[6];
+		if(p.length > 7)
+		    w.noted = p[7].equals("1");
+		buildwaits.add(w);
+	    } catch(RuntimeException e) {
+	    }
+	}
 	makers.clear();
 	for(String ln : read("makers.txt")) {
 	    String[] p = ln.split("\t", -1);
@@ -287,6 +338,15 @@ public class SchedData {
 	    out.add(String.join("\t", Integer.toString(o.id), clean(o.item), clean(o.label), Integer.toString(o.amount), Integer.toString(o.got),
 				Long.toString(o.placed), clean(o.status), clean(o.shortwin), Long.toString(o.spent), clean(o.usedtext())));
 	write("orders.txt", out);
+	out = new ArrayList<>();
+	for(BuildWait w : buildwaits) {
+	    StringBuilder ids = new StringBuilder();
+	    for(int o : w.orders)
+		ids.append((ids.length() > 0) ? "," : "").append(o);
+	    out.add(String.join("\t", Integer.toString(w.id), clean(w.account), clean(w.chr), clean(w.job), ids.toString(),
+				Long.toString(w.since), clean(w.what), w.noted ? "1" : "0"));
+	}
+	write("buildwaits.txt", out);
 	out = new ArrayList<>();
 	for(Maker m : makers)
 	    out.add(String.join("\t", Integer.toString(m.id), clean(m.item), clean(m.label), clean(m.account), clean(m.chr), clean(m.job), m.record ? "1" : "0"));

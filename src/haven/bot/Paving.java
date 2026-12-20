@@ -25,18 +25,33 @@ public class Paving {
 	return("");
     }
 
-    /* Order requests for the Scheduler: item TAB amount TAB why, one a line. It turns them into orders. */
+    /*
+     * Order requests for the Scheduler: item TAB amount TAB why, one a line. It turns them into orders.
+     * A request that names a job (run TAB character TAB job after why) has that job started again once
+     * every order asked for with the same character and job is done.
+     */
     public static final String ORDERREQ = "orderreq.txt";
 
     public static void requestorder(String item, int amount, String why) {
+	requestorder(item, amount, why, null, null);
+    }
+
+    public static void requestorder(String item, int amount, String why, String chr, String job) {
 	try {
 	    java.nio.file.Path f = Store.dir().resolve(ORDERREQ);
-	    String ln = item + "\t" + amount + "\t" + why.replace('\t', ' ').replace('\n', ' ') + "\n";
+	    String ln = item + "\t" + amount + "\t" + clean(why);
+	    if((job != null) && !job.trim().isEmpty())
+		ln += "\t" + clean(Notify.RUN) + "\t" + clean((chr == null) ? "" : chr) + "\t" + clean(job.trim());
+	    ln += "\n";
 	    java.nio.file.Files.write(f, ln.getBytes(java.nio.charset.StandardCharsets.UTF_8),
 				      java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
 	} catch(java.io.IOException e) {
 	    throw(new RuntimeException(e));
 	}
+    }
+
+    private static String clean(String s) {
+	return(s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' '));
     }
 
     /* The tile a kind of stone paves to, as learned in an earlier run, or null. */

@@ -204,6 +204,7 @@ public class SchedulerApp extends JFrame {
 	    if(amt <= 0)
 		continue;
 	    String item = p[0].trim(), why = (p.length > 2) ? p[2].trim() : "";
+	    String run = (p.length > 3) ? p[3].trim() : "", chr = (p.length > 4) ? p[4].trim() : "", job = (p.length > 5) ? p[5].trim() : "";
 	    String note;
 	    synchronized(data) {
 		SchedData.Order o = null;
@@ -212,8 +213,15 @@ public class SchedulerApp extends JFrame {
 			o = x;
 		}
 		if(o != null) {
-		    if(o.left() >= amt)
+		    if(o.left() >= amt) {
+			note = buildwait(o, run, chr, job, why);
+			data.save();
+			if(note != null) {
+			    hub.ordernote(String.format("Order #%d already covers %d %s. %s", o.id, amt, o.label, note));
+			    changed();
+			}
 			continue;
+		    }
 		    o.amount = o.got + amt;
 		    note = String.format("Order #%d raised to %d %s (%s ran short)", o.id, o.amount, o.label, why);
 		} else {
@@ -228,11 +236,143 @@ public class SchedulerApp extends JFrame {
 		    note = String.format("Order #%d placed: %d %s (%s ran short). %s", o.id, amt, o.label, why,
 					 (m == null) ? "No order script makes it yet (Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window."));
 		}
+		String w = buildwait(o, run, chr, job, why);
+		if(w != null)
+		    note += " " + w;
 		data.save();
 	    }
 	    hub.ordernote(note);
 	    changed();
 	}
+    }
+
+    /*
+     * The job that asked for order o (run: its schedule id, empty when started by hand) is
+     * started again once all its orders are done: o joins that job's wait. Null, or what to tell.
+     * Called holding data.
+     */
+    private String buildwait(SchedData.Order o, String run, String chr, String job, String why) {
+	if(job.isEmpty())
+	    return(null);
+	String account = "";
+	int limit = 120;
+	try {
+	    int sid = Integer.parseInt(run);
+	    for(SchedData.Schedule x : data.schedules) {
+		if(x.id == sid) {
+		    account = x.account;
+		    if(chr.isEmpty())
+			chr = x.chr;
+		}
+	    }
+	} catch(NumberFormatException e) {
+	}
+	if(account.isEmpty()) {
+	    for(SchedData.Account a : data.accounts) {
+		for(String c : a.chars) {
+		    if(c.equalsIgnoreCase(chr))
+			account = a.name;
+		}
+	    }
+	}
+	if(account.isEmpty())
+	    return(String.format("%s isn't a character of any account here, so `%s` won't be started again by itself.", chr.isEmpty() ? "The character" : chr, job));
+	SchedData.BuildWait w = null;
+	for(SchedData.BuildWait x : data.buildwaits) {
+	    if(x.account.equals(account) && x.chr.equalsIgnoreCase(chr) && x.job.equals(job))
+		w = x;
+	}
+	if(w == null) {
+	    w = new SchedData.BuildWait();
+	    w.id = data.newwaitid();
+	    w.account = account;
+	    w.chr = chr;
+	    w.job = job;
+	    w.what = why;
+	    w.since = System.currentTimeMillis();
+	    data.buildwaits.add(w);
+	}
+	w.orders.add(o.id);
+	w.noted = false;
+	return(String.format("`%s` (%s / %s) starts again once orders %s are all done.", job, account, chr, w.ordertext()));
+    }
+
+    /*
+     * Construction jobs waiting on orders: when every one of a job's orders is done, a one-time
+     * schedule starts it now (after any run on that account). A cancelled order drops the wait.
+     * While the character is played by hand the start waits for that game to close.
+     */
+    private void buildwaits() {
+	List<String> notes = new ArrayList<>();
+	boolean changed = false;
+	synchronized(data) {
+	    for(Iterator<SchedData.BuildWait> i = data.buildwaits.iterator(); i.hasNext();) {
+		SchedData.BuildWait w = i.next();
+		boolean done = true;
+		String gone = null;
+		for(int id : w.orders) {
+		    SchedData.Order o = data.order(id);
+		    if((o == null) || o.status.equals("cancelled"))
+			gone = "#" + id;
+		    else if(!o.status.equals("done"))
+			done = false;
+		}
+		if(gone != null) {
+		    i.remove();
+		    changed = true;
+		    notes.add(String.format("Order %s was cancelled, so `%s` (%s / %s) won't be started again by itself.", gone, w.job, w.account, w.chr));
+		    continue;
+		}
+		if(!done)
+		    continue;
+		if(playedbyhand(w.chr)) {
+		    if(!w.noted) {
+			w.noted = true;
+			changed = true;
+			notes.add(String.format("Orders %s are done. `%s` starts again once %s's game played by hand is closed.", w.ordertext(), w.job, w.chr));
+		    }
+		    continue;
+		}
+		long now = System.currentTimeMillis();
+		SchedData.Schedule s = new SchedData.Schedule();
+		s.id = data.newid();
+		s.account = w.account;
+		s.chr = w.chr;
+		s.job = w.job;
+		for(SchedData.Schedule x : data.schedules) {
+		    if(!x.temp && x.account.equals(w.account) && x.chr.equalsIgnoreCase(w.chr) && x.job.equals(w.job)) {
+			s.limit = x.limit;
+			s.record = x.record;
+		    }
+		}
+		s.waitbusy = true;
+		s.temp = true;
+		s.tag = "buildretry:" + w.id;
+		s.when = "once " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date(now));
+		s.last = 0;
+		data.schedules.add(s);
+		i.remove();
+		changed = true;
+		notes.add(String.format("Orders %s are done: `%s` (%s / %s) starts again (#%d).", w.ordertext(), w.job, w.account, w.chr, s.id));
+	    }
+	    if(changed)
+		data.save();
+	}
+	for(String n : notes)
+	    hub.ordernote(n);
+	if(changed)
+	    SwingUtilities.invokeLater(this::refresh);
+    }
+
+    /* Is a game of chr open that the Scheduler didn't start (seen in the last 2 minutes)? */
+    private static boolean playedbyhand(String chr) {
+	long now = System.currentTimeMillis();
+	for(DiscordHub.Game g : DiscordHub.gamelist()) {
+	    if(g.run.isEmpty() && g.chr.equalsIgnoreCase(chr) && (now - g.seen < 120000) &&
+	       ProcessHandle.of(g.pid).map(ProcessHandle::isAlive).orElse(false))
+		return(true);
+	}
+	return(false);
     }
 
     /* Running */
@@ -258,6 +398,7 @@ public class SchedulerApp extends JFrame {
 		reportsdue();
 		if(hub.updating())
 		    continue;
+		buildwaits();
 		ordersdue();
 		orderprogress();
 		long now = System.currentTimeMillis();
