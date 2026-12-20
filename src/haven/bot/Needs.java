@@ -419,33 +419,27 @@ public class Needs {
 	return(ret);
     }
 
+    /* Run once the character is home after the hearth fire trip, before the hubs (the clay bot stores its clay). */
+    public interface Athome {
+	public void run(BotContext ctx) throws Exception;
+    }
+
+    private static final ThreadLocal<Athome> athome = new ThreadLocal<>();
+
+    public static Held athome(Athome h) {
+	Athome prev = athome.get();
+	athome.set(h);
+	return(() -> athome.set(prev));
+    }
+
     /*
-     * Refills drinking vessels at the Drinking hubs, nearest first, moving on
+     * Refills drinking vessels at the Drinking hubs, nearest first (with no hub in the work's
+     * network, after the trip home to the hearth fire), moving on
      * when one runs out. Milk first; water from the hubs' water barrels only
      * when no hub had milk and water is allowed. Walks back after. False if
      * nothing was filled.
      */
-    /*
-     * Jobs that make their own milk trip (the clay bot: home to the hearth fire, store, then the hub;
-     * owner, 2026-12-20) hold off the walk to a hub from a drink: the drink ends and the job sees no milk.
-     */
-    private static final ThreadLocal<int[]> norefill = ThreadLocal.withInitial(() -> new int[1]);
-
-    public static Held norefill() {
-	norefill.get()[0]++;
-	return(() -> norefill.get()[0]--);
-    }
-
     public static boolean refill(BotContext ctx) {
-	if(norefill.get()[0] > 0) {
-	    ctx.log("Out of milk: no walk to a Drinking hub from here; the job makes its own milk trip");
-	    return(false);
-	}
-	return(refillnow(ctx));
-    }
-
-    /* The refill itself, even while held off (the job's own milk trip). */
-    public static boolean refillnow(BotContext ctx) {
 	/*
 	 * The hub is arrived at like any area, which would make it the work area: kept as it
 	 * was, so every later trip back also ends at the work area's arrival waypoint (owner,
@@ -508,6 +502,43 @@ public class Needs {
 		}
 	    }
 	}
+	/*
+	 * No Drinking hub in the network the bot works in: home to the hearth fire first, the hubs from
+	 * there, and back over the networks after. A hub in the same network is walked to.
+	 */
+	String worknet = (ctx.workarea != null) ? Networks.of(ctx.workarea, ctx.graph, ctx.lc) : null;
+	if(worknet == null)
+	    worknet = Networks.here(ctx, 30 * MCache.tilesz.x);
+	String homefrom = null;
+	if(worknet != null) {
+	    List<Areas.Area> local = new ArrayList<>();
+	    for(Areas.Area h : hubs) {
+		if(worknet.equals(Networks.of(h, ctx.graph, ctx.lc)))
+		    local.add(h);
+	    }
+	    if(local.isEmpty()) {
+		ctx.log("Out of milk: no Drinking hub in %s; travelling home to the hearth fire", worknet);
+		ctx.note("Travelling home for milk");
+		if(!Travel.home(ctx)) {
+		    Notify.alert("drinkhome", "Out of milk: the trip home to the hearth fire didn't move the character (no Drinking hub in %s)", worknet);
+		    return(false);
+		}
+		homefrom = worknet;
+		Athome h = athome.get();
+		if(h != null) {
+		    try {
+			h.run(ctx);
+		    } catch(RuntimeException e) {
+			throw(e);
+		    } catch(Exception e) {
+			throw(new RuntimeException(e));
+		    }
+		}
+		hubs = hubs(ctx);
+	    } else {
+		hubs = local;
+	    }
+	}
 	int milk = 0, wat = 0;
 	unreached.set(false);
 	readhubs.get().clear();
@@ -523,10 +554,7 @@ public class Needs {
 	/* Not reached: whether it has milk isn't known, so no water instead and no "no milk" alert. */
 	if((milk == 0) && unreached.get()) {
 	    ctx.log("Couldn't reach the Drinking hub%s; trying again in a minute", (hubs.size() == 1) ? "" : "s");
-	    if(back != null) {
-		ctx.note("Going back to where the bot was");
-		ctx.nav.go(back, 2 * MCache.tilesz.x, null, arr);
-	    }
+	    goback(ctx, back, arr, homefrom);
 	    return(false);
 	}
 	if((milk == 0) && water) {
@@ -549,11 +577,20 @@ public class Needs {
 	    Notify.alert("drinkhub", "The Drinking hubs have no milk%s left to refill with", water ? " or water" : "");
 	else
 	    refillpost(ctx, hubs, milk, wat);
+	goback(ctx, back, arr, homefrom);
+	return((milk + wat) > 0);
+    }
+
+    /* Back to where the refill started; from home, over the networks to net first. */
+    private static void goback(BotContext ctx, Locator.Loc back, int arr, String net) {
+	if(net != null) {
+	    ctx.note("Going back to %s", net);
+	    Networks.go(ctx, net, "");
+	}
 	if(back != null) {
 	    ctx.note("Going back to where the bot was");
 	    ctx.nav.go(back, 2 * MCache.tilesz.x, null, arr);
 	}
-	return((milk + wat) > 0);
     }
 
     /*
@@ -757,10 +794,6 @@ public class Needs {
 	if(!anymilk && !refilled) {
 	    refill(ctx);
 	    refilled = true;
-	}
-	if(drinks(ctx).isEmpty() && (norefill.get()[0] > 0)) {
-	    ctx.log("%s: no milk left; the job's own milk trip comes next", start);
-	    return(false);
 	}
 	if(drinks(ctx).isEmpty()) {
 	    Notify.alert("drink", "%s and nothing to drink (no milk%s on the character)", start, water ? " or water" : "");
