@@ -182,21 +182,43 @@ public class House {
 	}
     }
 
+    /* Set when the character left for storage: the way back is over the routes, however near the house is. */
+    private boolean away = false;
+
+    /*
+     * To where the character stands outside the door; null when that place can't be found. Back from
+     * storage, and from far off, over the routes; a house nearby (the next one of an area) is walked
+     * to straight, and over the routes when no straight path is found.
+     */
+    private Coord2d approach(BotContext ctx) {
+	Coord2d st = ctx.lc.resolve(outside), me = ctx.mypos();
+	boolean routes = away || (st == null) || (me == null) || (me.dist(st) > 60 * MCache.tilesz.x);
+	away = false;
+	if(routes) {
+	    ctx.nav.go(outside, 2 * MCache.tilesz.x);
+	    st = ctx.lc.resolve(outside);
+	}
+	if(st == null)
+	    return(null);
+	if(!ctx.walk(st, 1.5 * MCache.tilesz.x) && !routes) {
+	    ctx.nav.go(outside, 2 * MCache.tilesz.x);
+	    st = ctx.lc.resolve(outside);
+	    if(st == null)
+		return(null);
+	    ctx.walk(st, 1.5 * MCache.tilesz.x);
+	}
+	return(st);
+    }
+
     /* Goes in through the house's door from outside (travelling back to it first when away). */
     void enter(BotContext ctx) {
 	if(in)
 	    return;
 	if((outside == null) || (fact == null))
 	    throw(new IllegalStateException("The bot doesn't know the door of a " + kind + " yet"));
-	Coord2d st = ctx.lc.resolve(outside), me = ctx.mypos();
-	/* From far off, over the routes; a house nearby (the next one of an area) is walked to straight. */
-	if((st == null) || (me == null) || (me.dist(st) > 60 * MCache.tilesz.x)) {
-	    ctx.nav.go(outside, 2 * MCache.tilesz.x);
-	    st = ctx.lc.resolve(outside);
-	}
+	Coord2d st = approach(ctx);
 	if(st == null)
 	    throw(new IllegalStateException("Couldn't get back to the " + kind));
-	ctx.walk(st, 1.5 * MCache.tilesz.x);
 	Coord2d at = st;
 	ctx.waitfor(() -> shell(ctx, at) != null, 5000);
 	Gob house = shell(ctx, st);
@@ -229,14 +251,9 @@ public class House {
 	    } catch(Loading l) {
 	    }
 	}
-	Coord2d st = ctx.lc.resolve(outside), me = ctx.mypos();
-	if((st == null) || (me == null) || (me.dist(st) > 60 * MCache.tilesz.x)) {
-	    ctx.nav.go(outside, 2 * MCache.tilesz.x);
-	    st = ctx.lc.resolve(outside);
-	}
+	Coord2d st = approach(ctx);
 	if(st == null)
 	    return(null);
-	ctx.walk(st, 1.5 * MCache.tilesz.x);
 	Coord2d at = st;
 	ctx.waitfor(() -> shell(ctx, at) != null, 5000);
 	Gob house = shell(ctx, st);
@@ -332,6 +349,7 @@ public class House {
 	return(new BuildBot.Trip() {
 		public void out(BotContext ctx) {
 		    h.exit(ctx);
+		    h.away = true;
 		}
 
 		public Gob back(BotContext ctx) {
