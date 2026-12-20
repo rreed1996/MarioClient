@@ -28,6 +28,7 @@ public class Reports {
 	{"growth", "Growth", "Per crop and field: hours from planting until each stage was first seen on a quality farm run, the median with the fastest and slowest tile, and the seasons and nearby bee hives and mound beds."},
 	{"trees", "Tree growth", "Per tree kind: days from planting until each tree the tree farm bot planted was first seen fully grown, the median with the fastest and slowest tree, how many are growing now, and the seasons they were planted in."},
 	{"compare", "Bulk vs quality", "Per crop with both a bulk and a quality field: each run's average harvest quality on each, as its change since that field's first run in the span (both start at 0), and how much each rose, in all and per day."},
+	{"exp", "Experience", "Experience the characters got from encounters (the Lore list: a clay pit seen and the like) per day, per character with the hours logged in and the experience per hour, and which encounters gave the most. WHAT: a character, several with commas, or all."},
 	{"herd", "Herds", "Per kind of animal: the average herd score (the KEEP / CULL number) of the living animals after each herd run, for the whole herd, adults, males and females (young in both), and how each stat changed over the span. `all`: every kind. A stat after the kind charts that stat for the same four groups: `sheep quality`, `all milk#` (quality, breeding, meatq, meat#, milkq, milk#, woolq, wool#, hide, truffle, endurance, stamina, metabolism)."},
     };
 
@@ -39,6 +40,7 @@ public class Reports {
 	case "bulk": case "farm": case "bulkfarm": return("bulk");
 	case "swill": case "cistern": case "cisterns": case "feed": return("swill");
 	case "milk": return("milk");
+	case "exp": case "xp": case "experience": case "lore": case "encounters": return("exp");
 	case "items": case "item": case "owned": return("items");
 	case "runs": case "run": case "schedules": return("runs");
 	case "herd": case "herds": case "animals": case "animal": return("herd");
@@ -678,7 +680,7 @@ public class Reports {
     public static Made make(String kind, String what, int days, SchedData data) {
 	String k = kind(kind);
 	if(k == null)
-	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, compare, rolls, growth, trees, swill, milk, items, runs or herd)"));
+	    throw(new IllegalArgumentException("No report called \"" + kind + "\" (quality, bulk, compare, rolls, growth, trees, swill, milk, exp, items, runs or herd)"));
 	days = Math.max(1, Math.min(3650, days));
 	long to = System.currentTimeMillis(), from = to - days * 86400000L;
 	String span = "last " + days + " day" + ((days == 1) ? "" : "s");
@@ -800,6 +802,9 @@ public class Reports {
 	    img = bigcard("Milk", "", Collections.singletonList(s), from, to, span, null, null);
 	    break;
 	}
+	case "exp":
+	    img = ExpReports.chart(what, from, to, span);
+	    break;
 	case "items": {
 	    snapshot(true);
 	    Map<String, Series> by = items();

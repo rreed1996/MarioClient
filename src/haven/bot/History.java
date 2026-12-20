@@ -24,9 +24,13 @@ public class History {
 
     private static String clean(String s) {return((s == null) ? "" : s.replace('\t', ' ').replace('\n', ' ').trim());}
 
-    public static synchronized void add(String file, String... fields) {
+    public static void add(String file, String... fields) {
+	addat(file, System.currentTimeMillis(), fields);
+    }
+
+    /* A record of something that happened at time now. */
+    public static synchronized void addat(String file, long now, String... fields) {
 	try {
-	    long now = System.currentTimeMillis();
 	    StringBuilder b = new StringBuilder();
 	    b.append(now).append('-').append(Integer.toHexString(rnd.nextInt(0x10000))).append('\t').append(now);
 	    for(String f : fields)
@@ -36,6 +40,27 @@ public class History {
 	    Store.write(file, lines);
 	} catch(RuntimeException e) {
 	    /* A report missing a point is better than a bot failing over it. */
+	}
+    }
+
+    /* Adds record id, or replaces it: id TAB fields. */
+    public static synchronized void put(String file, String id, String... fields) {
+	try {
+	    StringBuilder b = new StringBuilder(id);
+	    for(String f : fields)
+		b.append('\t').append(clean(f));
+	    List<String> lines = Store.read(file);
+	    boolean had = false;
+	    for(ListIterator<String> i = lines.listIterator(); i.hasNext();) {
+		if(i.next().startsWith(id + "\t")) {
+		    i.set(b.toString());
+		    had = true;
+		}
+	    }
+	    if(!had)
+		lines.add(b.toString());
+	    Store.write(file, lines);
+	} catch(RuntimeException e) {
 	}
     }
 

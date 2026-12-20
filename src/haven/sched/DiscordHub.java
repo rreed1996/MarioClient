@@ -1145,10 +1145,11 @@ public class DiscordHub {
 	 + "JOB: a bot and its settings, as in the Scheduler, e.g. farmq field=\"Flax Q\" seeds=\"Q seeds\". CHARACTER may be ACCOUNT/CHARACTER. "
 	 + "Example: !add Mario | every 3 | farmq field=\"Flax Q\" seeds=\"Q seeds\""},
 	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char, busy (wait or skip: when its account is already running something, wait for that run to end or skip until the next time). Example: !edit 3 when=every 4 | limit=90 | busy=skip. A report schedule: when, report (KIND WHAT DAYS), what, days, channel, e.g. !edit 7 days=90 | channel=information"},
-	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), compare (how fast quality rises on the bulk field and the quality field of a crop, as the change since each one's first run), swill (cisterns and swill used), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report compare grapes 60`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
+	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), compare (how fast quality rises on the bulk field and the quality field of a crop, as the change since each one's first run), swill (cisterns and swill used), exp (experience from encounters per day, per character and per hour logged in), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report compare grapes 60`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
 	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need; then each kind of milk stored outside the hubs (Milk source cisterns, as last read by milking or hub top-ups). `!report milk` charts it."},
+	{"exp", "!exp [DAYS] [CHARACTER]", "Experience the characters got from encounters (the Lore list in the Character sheet: a clay pit seen and the like): how much, per character, per hour logged in, which encounters gave the most and the latest ones. DAYS: how far back, default 1. Examples: `!exp`, `!exp 7`, `!exp 7 Mario`. `!report exp` charts it per day."},
 	{"market", "!market ITEM", "Offers at the markets read by the market bot for items whose name holds ITEM, in stock first, cheapest first. `!market unreachable` lists the stands it couldn't get to."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
@@ -1218,6 +1219,16 @@ public class DiscordHub {
 				 min.equals("0") ? "" : (". Orders need " + min + " l (Scheduler, Orders tab)"))
 		   + ((Milk.day() != null) ? ("\n" + Milk.day()) : "")
 		   + "\n" + String.join("\n", Milk.storelines(null)));
+	}
+	case "exp": case "xp": {
+	    String[] w = rest.trim().split("\\s+", 2);
+	    int days = 1;
+	    String who = rest.trim();
+	    if(w[0].matches("\\d+")) {
+		days = Math.max(1, Math.min(3650, Integer.parseInt(w[0])));
+		who = (w.length > 1) ? w[1] : "";
+	    }
+	    return(ExpReports.text(who, days));
 	}
 	case "market":
 	    return(marketlist(rest.trim()));

@@ -426,6 +426,8 @@ public class CharWnd extends Window {
 	    }
 	} else if(nm == "exp") {
 	    exp = Utils.iv(args[0]);
+	    if(skill != null)
+		skill.expwatch.points(exp);
 	} else if(nm == "enc") {
 	    enc = Utils.iv(args[0]);
 	} else {

@@ -401,6 +401,19 @@ public class SkillWnd extends Widget {
 	super.attached();
     }
 
+    /* Records experience from encounters (haven.bot.ExpWatch). */
+    public final haven.bot.ExpWatch expwatch = new haven.bot.ExpWatch();
+
+    public void tick(double dt) {
+	super.tick(dt);
+	expwatch.tick(dt, getparent(GameUI.class));
+    }
+
+    public void dispose() {
+	expwatch.done();
+	super.dispose();
+    }
+
     public SkillWnd() {
 	Widget prev;
 
@@ -551,7 +564,16 @@ public class SkillWnd extends Widget {
 		credos.pcr(null, 0, 0, 0, 0, 0);
 	    }
 	} else if(nm == "exps") {
-	    exps.seen.update(decexplist(args, 0));
+	    List<Experience> l = decexplist(args, 0);
+	    exps.seen.update(l);
+	    List<Indir<Resource>> res = new ArrayList<>();
+	    int[] mt = new int[l.size()], sc = new int[l.size()];
+	    for(int i = 0; i < l.size(); i++) {
+		res.add(l.get(i).res);
+		mt[i] = l.get(i).mtime;
+		sc[i] = l.get(i).score;
+	    }
+	    expwatch.lore(res, mt, sc);
 	} else {
 	    super.uimsg(nm, args);
 	}
