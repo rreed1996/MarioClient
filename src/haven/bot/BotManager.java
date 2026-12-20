@@ -393,7 +393,7 @@ public class BotManager {
 	ctx.watch = new Danger.Watch();
 	/* Inside a scenario the first step's start counts: what it gained isn't owned. */
 	if(curctx != null)
-	    ctx.protect.addAll(curctx.protect);
+	    ctx.protect.putAll(curctx.protect);
 	else
 	    ctx.protectowned();
 	BotContext prev = curctx;

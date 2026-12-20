@@ -60,12 +60,6 @@ public class LandscapeBot extends Bot {
 	}
 	String what = (group.size() == 1) ? group.get(0).name : (ref.name + " (" + group.size() + " areas)");
 	area = group.get(0);
-	/* What is carried now stays all run; anything else but soil that comes in is dropped. */
-	for(WItem w : ctx.items(ctx.maininv())) {
-	    String nm = BotContext.itemname(w);
-	    if(nm != null)
-		keep.add(Inv.shortname(nm));
-	}
 	/* The reference's heights first: far off, its map isn't loaded. */
 	haven.Area rt = ctx.arrive(ref);
 	ctx.sleep(1000);
@@ -82,10 +76,10 @@ public class LandscapeBot extends Bot {
 		clear(ctx, z, arg(args, "drop", "yes"));
 	}
 	/*
-	 * From here on what is stuck on the cursor and won't fit back is dropped (soil, dug-up kinds, stone,
-	 * clay, branches, blocks, boards...), never what was carried at the start, vessels or tools.
+	 * From here on what is stuck on the cursor and won't fit back is dropped (soil, dug-up things, stone,
+	 * clay, branches, blocks, boards...); what was carried at the start is kept by ctx.drop itself.
 	 */
-	ctx.junk = nm -> issoil(nm) || !kept(nm);
+	ctx.junk = nm -> true;
 	List<Piece> pieces = pieces();
 	List<Piece> needsoil = new ArrayList<>();
 	int done = 0;
@@ -388,24 +382,10 @@ public class LandscapeBot extends Bot {
 	return((res != null) && res.equals(GameFacts.s("item.soil")));
     }
 
-    /* Item names carried when the run started: never dropped. */
-    private final Set<String> keep = new HashSet<>();
     /* Kinds (short names) that came into the inventory or onto the cursor while a survey dug: worms, tubers, roots. */
     private final Set<String> dug = new HashSet<>();
     /* What was in the inventory and on the cursor when the current dig began. */
     private final Set<WItem> atdig = Collections.newSetFromMap(new IdentityHashMap<>());
-
-    /* Never dropped: soil, what was carried at the start, drinking vessels, tools. */
-    private boolean kept(String nm) {
-	String sn = Inv.shortname(nm);
-	return(issoil(nm) || keep.contains(sn) || Arrays.asList(Needs.VESSELS).contains(sn.toLowerCase()) ||
-	       Felling.isaxe(nm) || Felling.ispickaxe(nm) || Felling.isshovel(nm) || Sawing.issaw(nm));
-    }
-
-    /* A kind a survey dug up this run, and not one of the kept. */
-    private boolean isdug(String nm) {
-	return((nm != null) && dug.contains(Inv.shortname(nm)) && !kept(nm));
-    }
 
     private void digstart(BotContext ctx) {
 	atdig.clear();
@@ -415,29 +395,30 @@ public class LandscapeBot extends Bot {
     }
 
     /*
-     * From the inventory only what the digging brought is dropped: a new item since the dig began is
-     * learned as dug up, and every item of a dug-up kind is dropped (the last of a stack too). What is
-     * on the cursor (no room for it) is dropped unless kept. Never the belt, equipment or what was carried.
+     * Everything but soil that comes into the inventory or onto the cursor while a survey digs is dug
+     * up, whatever it is (a lost flask too), and dropped where the character stands, as is every item
+     * of a kind dug up before (the last of a stack). What was carried at the start stays: ctx.drop
+     * refuses to take the number of a kind below what the job started with.
      */
     private void dropextras(BotContext ctx) {
 	WItem v = ctx.gui.vhand;
 	if(v != null) {
 	    String nm = BotContext.itemname(v);
-	    if((nm != null) && !atdig.contains(v) && !kept(nm))
+	    if((nm != null) && !issoil(nm) && !atdig.contains(v))
 		dug.add(Inv.shortname(nm));
-	    /* On the cursor: put back if there is room, dropped only when there isn't. */
-	    if(isdug(nm) || !ctx.putback()) {
-		v = ctx.gui.vhand;
-		nm = (v == null) ? null : BotContext.itemname(v);
-		if((nm != null) && (isdug(nm) || !kept(nm)))
-		    ctx.dropheld();
-	    }
+	    if((nm != null) && !issoil(nm) && (dug.contains(Inv.shortname(nm)) || !ctx.putback()))
+		ctx.dropheld();
 	}
-	for(WItem w : ctx.items(ctx.maininv())) {
+	/* The ones that just came first, so a kind also carried from the start loses the new one. */
+	List<WItem> inv = new ArrayList<>(ctx.items(ctx.maininv()));
+	inv.sort(Comparator.comparing(w -> atdig.contains(w)));
+	for(WItem w : inv) {
 	    String nm = BotContext.itemname(w);
-	    if((nm != null) && !atdig.contains(w) && !kept(nm))
+	    if((nm == null) || issoil(nm))
+		continue;
+	    if(!atdig.contains(w))
 		dug.add(Inv.shortname(nm));
-	    if(isdug(nm))
+	    if(dug.contains(Inv.shortname(nm)))
 		ctx.drop(w);
 	}
     }

@@ -102,9 +102,9 @@ public class EquipSets {
 	return(ret);
     }
 
-    /* Short names of everything worn, in the belt and bags, in the inventory and on the cursor. */
-    public static java.util.Set<String> owned(BotContext ctx) {
-	java.util.Set<String> ret = new HashSet<>();
+    /* How many of each kind (short name) are worn, in the belt and bags, in the inventory and on the cursor. */
+    public static Map<String, Integer> owned(BotContext ctx) {
+	Map<String, Integer> ret = new HashMap<>();
 	List<WItem> all = new ArrayList<>();
 	for(Inventory inv : carried(ctx))
 	    all.addAll(ctx.items(inv));
@@ -119,7 +119,7 @@ public class EquipSets {
 	for(WItem w : all) {
 	    String nm = resname(w);
 	    if(nm != null)
-		ret.add(Inv.shortname(nm));
+		ret.merge(Inv.shortname(nm), 1, Integer::sum);
 	}
 	return(ret);
     }

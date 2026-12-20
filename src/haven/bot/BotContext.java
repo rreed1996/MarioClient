@@ -1211,17 +1211,23 @@ public class BotContext {
 	return((t == null) || t.contains(GameFacts.s("tile.field")));
     }
 
-    /* Short names of what the character had on when the job started: never dropped by any job. */
-    public final Set<String> protect = new HashSet<>();
+    /*
+     * How many of each kind the character had on when the job started. Never dropped by any job: a kind
+     * is dropped only while more of it are carried than that (one dug up or gathered on top).
+     */
+    public final Map<String, Integer> protect = new HashMap<>();
     private final Set<String> refused = new HashSet<>();
 
     public void protectowned() {
-	protect.addAll(EquipSets.owned(this));
+	protect.putAll(EquipSets.owned(this));
     }
 
-    /* True (and logged once per kind) when item res was carried at the start and must stay. */
+    /* True (and logged once per kind) when dropping item res would take one of those carried at the start. */
     public boolean isprotected(String res) {
-	if((res == null) || !protect.contains(Inv.shortname(res)))
+	if(res == null)
+	    return(false);
+	int had = protect.getOrDefault(Inv.shortname(res), 0);
+	if((had == 0) || (EquipSets.owned(this).getOrDefault(Inv.shortname(res), 0) > had))
 	    return(false);
 	if(refused.add(Inv.shortname(res)))
 	    log("Not dropping %s: it was worn or carried when the job started", Inv.shortname(res));
