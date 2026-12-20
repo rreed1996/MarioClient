@@ -80,6 +80,11 @@ public class AreaOverlays {
 	}
     }
 
+    /* Redraw on the next tick (an area just changed). */
+    public void refresh() {
+	last = 0;
+    }
+
     public void clear() {
 	MCache map = gui.ui.sess.glob.map;
 	for(MCache.RectOverlay ol : shown.values())

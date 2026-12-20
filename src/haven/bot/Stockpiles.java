@@ -734,6 +734,13 @@ public class Stockpiles {
     private List<Packing.Box> takenboxes() {
 	List<Packing.Box> taken = new ArrayList<>(ctx.footprints(a, 30));
 	taken.addAll(badspots);
+	/* A painted area's unpainted tiles inside its rectangle are off limits. */
+	if(a instanceof ShapedArea) {
+	    for(Coord tc : haven.Area.corn(a.ul, a.br)) {
+		if(!a.contains(tc))
+		    taken.add(new Packing.Box(tc.x * MCache.tilesz.x, tc.y * MCache.tilesz.y, (tc.x + 1) * MCache.tilesz.x, (tc.y + 1) * MCache.tilesz.y));
+	    }
+	}
 	return(taken);
     }
 
@@ -744,7 +751,7 @@ public class Stockpiles {
 	for(int y = a.ul.y; y < a.br.y; y++) {
 	    for(int x = a.ul.x; x < a.br.x; x++) {
 		Coord tc = Coord.of(x, y);
-		if(ctx.plowed(tc))
+		if(!a.contains(tc) || ctx.plowed(tc))
 		    continue;
 		Coord2d c = BotContext.tilecenter(tc);
 		double d = (here == null) ? 0 : here.dist(c);

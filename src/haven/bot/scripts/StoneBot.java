@@ -303,7 +303,7 @@ public class StoneBot extends Bot {
 	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
 	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
 		Coord tc = Coord.of(x, y);
-		if(empty.contains(tc))
+		if(!tiles.contains(tc) || empty.contains(tc))
 		    continue;
 		double d = (me == null) ? 0 : me.dist(BotContext.tilecenter(tc));
 		String k = known.get(tc);

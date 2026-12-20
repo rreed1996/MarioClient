@@ -264,8 +264,11 @@ public class MCache implements MapSource {
 	public void fill(Area b, boolean[] buf) {
 	    Area ol = a.overlap(b);
 	    if(ol != null) {
-		for(Coord lc : ol)
-		    buf[b.ri(lc)] = true;
+		for(Coord lc : ol) {
+		    /* A painted (shaped) area fills only its painted tiles. */
+		    if(a.contains(lc))
+			buf[b.ri(lc)] = true;
+		}
 	    }
 	}
 

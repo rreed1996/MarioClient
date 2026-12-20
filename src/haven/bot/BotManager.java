@@ -643,6 +643,45 @@ public class BotManager {
 	    });
     }
 
+    /* Painting an area tile by tile (Paint tiles in the Areas window). */
+    private TilePainter painter = null;
+    private Areas.Area painting = null;
+
+    /* The area being painted, or null. */
+    public Areas.Area painting() {
+	if((painter != null) && !painter.active()) {
+	    painter.stop();
+	    painter = null;
+	    painting = null;
+	}
+	return(painting);
+    }
+
+    public void paintarea(Areas.Area a) {
+	stoppaint();
+	painting = a;
+	painter = new TilePainter(gui.map, (tiles, add) -> {
+		try {
+		    if(!areas.paint(lc, a, tiles, add)) {
+			log(add ? "Area \"" + a.name + "\" isn't on the loaded map; go nearer and try again."
+			    : "That would leave area \"" + a.name + "\" with no tiles; delete it instead.");
+			return;
+		    }
+		    overlays.refresh();
+		} catch(Loading l) {
+		    log("Map not loaded there yet; try again.");
+		}
+	    });
+	log("Painting area \"" + a.name + "\": left-drag adds tiles, right-drag removes them, Shift+drag fills a rectangle. Press Done painting to stop.");
+    }
+
+    public void stoppaint() {
+	if(painter != null)
+	    painter.stop();
+	painter = null;
+	painting = null;
+    }
+
     private AreaWindow awnd = null;
     public void openareas() {
 	synchronized(gui.ui) {

@@ -2087,6 +2087,11 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	if(this.grab == grab)
 	    this.grab = null;
     }
+
+    /* MarioClient: is grab the one taking the map's clicks? */
+    public boolean grabbing(Grabber grab) {
+	return(this.grab == grab);
+    }
     
     private UI.Grab camdrag = null;
 

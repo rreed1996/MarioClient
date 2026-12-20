@@ -294,8 +294,10 @@ public class Storing {
 	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
 	List<Coord2d> spots = new ArrayList<>();
 	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
-	    for(int x = tiles.ul.x; x < tiles.br.x; x++)
-		spots.add(BotContext.tilecenter(Coord.of(x, y)));
+	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
+		if(tiles.contains(Coord.of(x, y)))
+		    spots.add(BotContext.tilecenter(Coord.of(x, y)));
+	    }
 	}
 	spots.sort(Comparator.comparingDouble(c -> c.dist(mid)));
 	boolean in = false;

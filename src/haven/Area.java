@@ -41,7 +41,7 @@ public class Area implements Iterable<Coord>, java.io.Serializable {
     }
 
     public boolean equals(Object o) {
-	if(!(o instanceof Area))
+	if(!(o instanceof Area) || (o.getClass() != getClass()))
 	    return(false);
 	Area a = (Area)o;
 	return(a.ul.equals(ul) && a.br.equals(br));

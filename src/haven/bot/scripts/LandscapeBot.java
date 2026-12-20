@@ -143,9 +143,13 @@ public class LandscapeBot extends Bot {
 	List<Piece> ret = new ArrayList<>();
 	for(haven.Area c : Sections.snake(box, Sections.SIZE)) {
 	    for(int i = 0; i < group.size(); i++) {
-		haven.Area in = c.overlap(haven.Area.sized(offs.get(i), group.get(i).sz));
-		if(in != null)
-		    ret.add(new Piece(i, in.xl(offs.get(i).inv())));
+		/* A painted area: one piece per fully painted rectangle, so unpainted tiles are left alone. */
+		Areas.Area g = group.get(i);
+		for(haven.Area pr : ShapedArea.rects(ShapedArea.of(haven.Area.sized(offs.get(i), g.sz), g.shaped() ? g.mask : null))) {
+		    haven.Area in = c.overlap(pr);
+		    if(in != null)
+			ret.add(new Piece(i, in.xl(offs.get(i).inv())));
+		}
 	    }
 	}
 	return(ret);
@@ -177,6 +181,12 @@ public class LandscapeBot extends Bot {
 	    c.specs.add(Trees.CLEARING);
 	    if(!z.folder.isEmpty())
 		c.folder = z.folder;
+	    ctx.areas.save();
+	}
+	/* The clearing copy covers the same painted tiles. */
+	boolean[] zm = z.shaped() ? z.mask.clone() : null;
+	if(c.sz.equals(z.sz) && !Arrays.equals(c.mask, zm)) {
+	    c.mask = zm;
 	    ctx.areas.save();
 	}
 	/* Routes end where they end for the Landscaping area: its arrival waypoint, not one learned for the copy. */
@@ -469,6 +479,12 @@ public class LandscapeBot extends Bot {
 	int[] grid = new int[w * h];
 	for(int y = 0; y < h; y++) {
 	    for(int x = 0; x < w; x++) {
+		/* A corner that touches no painted tile of a painted area counts as level: that ground is left alone. */
+		if((t instanceof ShapedArea) && !t.contains(t.ul.add(x, y)) && !t.contains(t.ul.add(x - 1, y)) &&
+		   !t.contains(t.ul.add(x, y - 1)) && !t.contains(t.ul.add(x - 1, y - 1))) {
+		    grid[(y * w) + x] = target;
+		    continue;
+		}
 		try {
 		    grid[(y * w) + x] = Landscape.steps(map.getfz(t.ul.add(x, y)), gran);
 		} catch(Loading l) {

@@ -371,7 +371,7 @@ public class ClayBot extends Bot {
 	for(int y = tiles.ul.y; y < tiles.br.y; y++) {
 	    for(int x = tiles.ul.x; x < tiles.br.x; x++) {
 		Coord tc = Coord.of(x, y);
-		if(done.contains(tc.sub(tiles.ul)) || dug.contains(tc) || !shallow(ctx, tc))
+		if(!tiles.contains(tc) || done.contains(tc.sub(tiles.ul)) || dug.contains(tc) || !shallow(ctx, tc))
 		    continue;
 		double d = (me == null) ? 0 : me.dist(BotContext.tilecenter(tc));
 		if(d < bd) {bd = d; best = tc;}
