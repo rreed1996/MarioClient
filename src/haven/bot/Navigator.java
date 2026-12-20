@@ -231,6 +231,20 @@ public class Navigator {
 
     /* Edges to follow; the first entry is a pseudo-edge (a = -1) to the first node. Null if none. */
     private List<NavGraph.Edge> plan(Loc target, Set<NavGraph.Edge> bad, double tol) {
+	List<NavGraph.Edge> route = plan(target, bad, tol, true);
+	/*
+	 * The work area's arrival waypoint leads nowhere (a waypoint set by hand that no link joins to
+	 * the routes): the way is looked for from the waypoints near the character instead.
+	 */
+	if((route == null) && (departure(ctx.mypos()) != null)) {
+	    route = plan(target, bad, tol, false);
+	    if(route != null)
+		ctx.log("Routes: no way on from this area's arrival waypoint; going by the waypoints nearby instead");
+	}
+	return(route);
+    }
+
+    private List<NavGraph.Edge> plan(Loc target, Set<NavGraph.Edge> bad, double tol, boolean usedep) {
 	Loc here;
 	try {
 	    here = lc.here();
@@ -264,7 +278,7 @@ public class Navigator {
 	 */
 	/* Leaving an area (inside it or at its edge): its arrival waypoint first, when it can be walked to (owner). */
 	Coord2d me0 = ctx.mypos();
-	NavGraph.Node dep = departure(me0);
+	NavGraph.Node dep = usedep ? departure(me0) : null;
 	if(dep != null) {
 	    try {
 		Coord2d rc = lc.resolve(dep.loc);
@@ -291,7 +305,7 @@ public class Navigator {
 	 * waypoint is where the routes are joined (owner, 2026-12-18).
 	 */
 	if(q.isEmpty() && near.isEmpty()) {
-	    NavGraph.Node far = departure(me0, NEAR);
+	    NavGraph.Node far = usedep ? departure(me0, NEAR) : null;
 	    if(far != null) {
 		try {
 		    Coord2d rc = lc.resolve(far.loc);

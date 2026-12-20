@@ -781,11 +781,23 @@ public class BuildBot extends Bot {
 		ctx.check();
 		try {
 		    haven.Area tiles = ctx.arrive(a);
-		    PileRoom.Count c = PileRoom.count(ctx, tiles, Areas.itempat(it), "Build");
-		    if(c.least < 0)
+		    /* As when fetching: a pile's window names only the material (Board, Block of Wood), which stands for its kinds. */
+		    Predicate<String> isit = nm0 -> {
+			String nm = (nm0 == null) ? "" : nm0.toLowerCase();
+			if(match(it, nm))
+			    return(true);
+			String any = BuildGroups.any(nm);
+			return((any != null) && (Areas.isgroup(it) ? it.equals(any) : Areas.matchpat(any, it)));
+		    };
+		    PileRoom.Count c = PileRoom.count(ctx, tiles, isit, "Build");
+		    if(c.least < 0) {
+			/* Not every pile could be judged: what the opened ones hold is the least there is. */
 			unknown = true;
-		    else
+			for(PileRoom.Pile pl : c.piles)
+			    have += Math.max(0, pl.count);
+		    } else {
 			have += c.least;
+		    }
 		} catch(RuntimeException ex) {
 		    if(ex instanceof BotContext.Stopped)
 			throw(ex);

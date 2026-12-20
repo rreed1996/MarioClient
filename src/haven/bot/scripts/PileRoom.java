@@ -225,7 +225,11 @@ public class PileRoom {
      * (others size - 1).
      */
     public static Count count(BotContext ctx, Area tiles, String pat, String what) {
-	Predicate<String> isit = nm -> Areas.matchpat(pat, nm);
+	return(count(ctx, tiles, nm -> Areas.matchpat(pat, nm), what));
+    }
+
+    /* The same for the piles whose item isit takes (a pile's window may name only the material: Board, Stone). */
+    public static Count count(BotContext ctx, Area tiles, Predicate<String> isit, String what) {
 	Set<String> kinds = FullLooks.pilesof(isit);
 	Count c = new Count();
 	List<Gob> all = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Stockpiles.PILES))
