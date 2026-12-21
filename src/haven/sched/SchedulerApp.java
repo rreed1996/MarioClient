@@ -258,6 +258,9 @@ public class SchedulerApp extends JFrame {
 		reportsdue();
 		if(hub.updating())
 		    continue;
+		/* A server restart was announced: nothing starts until the hold is over (due runs start then). */
+		if(System.currentTimeMillis() < serverhold)
+		    continue;
 		ordersdue();
 		orderprogress();
 		long now = System.currentTimeMillis();
@@ -621,6 +624,8 @@ public class SchedulerApp extends JFrame {
 		}
 		hub.ordernote(String.format("Schedule #%d (%s) paused until looked into: %s. Turn it back on with !resume %d.", s.id, s.job, r.pause, s.id));
 	    }
+	    if(r.shutdown != null)
+		serverdown(s, r, end);
 	    if(s.tag.startsWith("order:"))
 		orderended(s, r, end - start);
 	    SwingUtilities.invokeLater(() -> {
@@ -634,6 +639,51 @@ public class SchedulerApp extends JFrame {
 		hub.afterrun();
 	    SwingUtilities.invokeLater(this::refresh);
 	}
+    }
+
+    /*
+     * A run ended because the server announced a restart (owner, 2026-12-21): no run starts for SERVERHOLD
+     * (the server is down meanwhile; runs due in it start after), and the cut-short run is done again once,
+     * then, unless its own next run comes soon after anyway. Order runs are left to their order, and helper
+     * runs come back with their main run.
+     */
+    static final long SERVERHOLD = 15 * 60000L;
+    private volatile long serverhold = 0;
+
+    private void serverdown(SchedData.Schedule s, Launcher.Result r, long end) {
+	long until = end + SERVERHOLD;
+	boolean first;
+	synchronized(this) {
+	    first = (serverhold < end);
+	    serverhold = Math.max(serverhold, until);
+	}
+	String when = new java.text.SimpleDateFormat("HH:mm").format(new Date(serverhold));
+	if(first)
+	    hub.servernote("The server announced a restart" + (r.shutdown.isEmpty() ? "" : " (" + r.shutdown + ")") +
+			   ". Running jobs end at a safe point; nothing new starts before " + when + ".");
+	if(s.tag.startsWith("order:") || s.tag.startsWith("helper:") || s.tag.startsWith("retry:"))
+	    return;
+	synchronized(data) {
+	    long own = nextof(s);
+	    if(s.on && !s.temp && (own <= serverhold + 60 * 60000L))
+		return;
+	    SchedData.Schedule c = new SchedData.Schedule();
+	    c.id = data.newid();
+	    c.account = s.account;
+	    c.chr = s.chr;
+	    c.job = s.job;
+	    c.limit = s.limit;
+	    c.record = s.record;
+	    c.helpers = s.helpers;
+	    c.waitbusy = true;
+	    c.temp = true;
+	    c.tag = "retry:" + s.id;
+	    c.when = "once " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date(serverhold));
+	    c.last = end;
+	    data.schedules.add(c);
+	    data.save();
+	}
+	hub.servernote(String.format("Schedule #%d (%s) runs again at %s, after the restart.", s.id, s.job, when));
     }
 
     /*

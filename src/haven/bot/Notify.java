@@ -71,6 +71,7 @@ public class Notify {
 	{"trees", "Tree farm run and survey"},
 	{"forage", "Forage run (waypoints visited, dangerous animals seen)"},
 	{"danger", "A job cancelled for a dangerous animal or a stranger"},
+	{"shutdown", "A job ended because the server announced a restart"},
 	{"orders", "Order done"},
 	{"milk", "Milk left in the Drinking hubs after a refill"},
 	{"tests", "Tests and setup tools (game check, self test, footprint, pathing, storage)"},

@@ -32,6 +32,8 @@ public class AutoRun {
     public static final long until = Long.parseLong(Utils.getprop("mario.until", "0"));
     /* Why the bot asks for its schedule to be paused until looked into (any failure on the market's way); null if not. */
     public static volatile String pause = null;
+    /* The server announced a restart while the run was on (its Shutdown window's reason, maybe ""); null if not. The Scheduler holds new runs and runs this one again. */
+    public static volatile String shutdown = null;
 
     /* How many items the run gathered and stored, for an order; -1 if the bot doesn't say. */
     public static volatile int made = -1;
@@ -246,9 +248,9 @@ public class AutoRun {
 			    }
 			    asleep = true;
 			});
-		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : "the job failed or was stopped"));
+		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : (shutdown != null) ? "the server announced a restart; the job ended at a safe point" : "the job failed or was stopped"));
 		    if(!m.startjob(job))
-			finish(false, "couldn't start the job: " + job);
+			finish(false, (shutdown != null) ? "the server announced a restart; the job wasn't started" : ("couldn't start the job: " + job));
 		} catch(InterruptedException e) {
 		}
 	    }, "Auto-run");
@@ -571,6 +573,8 @@ public class AutoRun {
 		    sb.append("USED: ").append(usedtext()).append('\n');
 		if(pause != null)
 		    sb.append("PAUSE: ").append(pause.replace('\n', ' ')).append('\n');
+		if(shutdown != null)
+		    sb.append("SHUTDOWN: ").append(shutdown.replace('\n', ' ')).append('\n');
 		if((gui != null) && (!ok || record || beta)) {
 		    try {
 			sb.append(((mgr != null) ? mgr : BotManager.get(gui)).recentlog());

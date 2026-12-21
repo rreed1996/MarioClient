@@ -546,6 +546,8 @@ public class BotContext {
     public void check() {
 	if(Thread.currentThread().isInterrupted())
 	    throw(new Stopped());
+	/* The server announced a restart: the job ends here, and at every later check. */
+	serverdown();
 	/* A job step in a flagged network: dangerous animals and strangers (Danger). */
 	Danger.tick(this);
 	/* Knocked out: home to the hearth fire on waking, the job ends and its schedule pauses (owner). */
@@ -555,6 +557,28 @@ public class BotContext {
 	/* Checked in at a storage area and gone from it: the next character's turn. */
 	Team.tick(this);
 	straymenu();
+    }
+
+    /* Set by BotManager while it cleans up after a failed step (cursor item, menus, tools): no server-restart stop then. */
+    public volatile boolean cleanup = false;
+
+    public static class ServerRestart extends RuntimeException {
+	public ServerRestart(String why) {super("the server announced a restart" + (why.isEmpty() ? "" : " (" + why + ")") + "; the job ended at a safe point");}
+    }
+
+    /*
+     * The game's "Shutdown" window (the server is about to restart): the job ends at its next step, the
+     * cursor item goes back in the inventory, menus close and tools go back (owner, 2026-12-21: every bot
+     * stops what it is doing and gets to a stopping point). BotManager keeps the notice once seen, also
+     * after the window is dismissed.
+     */
+    private void serverdown() {
+	if(cleanup)
+	    return;
+	String why = mgr.shuttingdown();
+	if(why == null)
+	    return;
+	throw(new ServerRestart(why));
     }
 
     /* Set once the character was knocked out: every later check ends the job with it. */

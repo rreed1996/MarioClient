@@ -20,6 +20,8 @@ public class Launcher {
 	public final Map<String, Double> used = new TreeMap<>();
 	/* The bot asked for its schedule to be paused ("PAUSE: why"), else null. */
 	public String pause = null;
+	/* The server announced a restart during the run ("SHUTDOWN: why", why may be empty), else null. */
+	public String shutdown = null;
 	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
     }
 
@@ -173,6 +175,9 @@ public class Launcher {
 	    java.util.regex.Matcher pm = java.util.regex.Pattern.compile("(?m)^PAUSE: (.*)$").matcher(log);
 	    if(pm.find())
 		r.pause = pm.group(1).trim();
+	    java.util.regex.Matcher sm = java.util.regex.Pattern.compile("(?m)^SHUTDOWN:(.*)$").matcher(log);
+	    if(sm.find())
+		r.shutdown = sm.group(1).trim();
 	    java.util.regex.Matcher um = java.util.regex.Pattern.compile("(?m)^USED: (.*)$").matcher(log);
 	    if(um.find())
 		SchedData.Order.parseused(um.group(1), r.used);

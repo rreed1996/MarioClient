@@ -82,6 +82,7 @@ public class GameFacts {
 	obj("obj.claypile", "gfx/terobjs/stockpile-clay", "A pile of clay (a guess until a bot sees one)");
 	f("num.travel.eye", Kind.NUMBER, "30", null, null, "Road and thingwall trips: not confirmed when a dangerous animal is this many tiles or less from where the other side's view lands (owner, 2026-12-18)");
 	f("win.outcold", Kind.WINDOW, "Out cold", null, null, "The window when the character faints (knocked out): what to do before waking up");
+	f("win.shutdown", Kind.WINDOW, "Shutdown", null, null, "The window the game shows when the server is about to restart (the reason, then Time remaining): every running bot ends at a safe point");
 	f("win.outcold.home", Kind.INFO, "hearth fire", null, null, "Part of that window's choice that travels home (Travel back to your hearth fire)");
 	f("msg.dugout", Kind.INFO, "already been dug out", null, null, "Part of the game's message on a tile dug already (clay)");
 	f("curs.dig", Kind.INFO, "dig", null, null, "Part of the Dig action cursor's name (a guess; the wait for it is capped at 2 s)");

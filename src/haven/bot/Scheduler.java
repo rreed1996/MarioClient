@@ -157,6 +157,11 @@ public class Scheduler {
 		Thread.sleep(10000);
 		long now = System.currentTimeMillis();
 		Entry next = null;
+		/* The server announced a restart: due jobs wait in the queue until it is back. */
+		if(mgr.shuttingdown() != null) {
+		    mgr.watchdog();
+		    continue;
+		}
 		synchronized(this) {
 		    for(Entry e : entries) {
 			if(e.due(now) && !pending.contains(e))

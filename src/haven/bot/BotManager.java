@@ -337,6 +337,10 @@ public class BotManager {
 	    log("Already running " + current + "; stop it first.");
 	    return(false);
 	}
+	if(shuttingdown() != null) {
+	    log("The server announced a restart: no new jobs until it is back");
+	    return(false);
+	}
 	current = job.trim();
 	note("Job started: " + current);
 	FullLooks.newrun();	/* what earlier runs opened and found full is checked afresh */
@@ -430,10 +434,12 @@ public class BotManager {
 	    e.printStackTrace(Debug.log);
 	    log(st.bot + " failed: " + e.getMessage());
 	    /* Get out of any half-done state before whatever comes next. */
+	    ctx.cleanup = true;
 	    try {ctx.reset();} catch(Throwable t2) {}
 	    throw(e);
 	} finally {
 	    /* Tools taken from Tool storage go back, and the hands are put back as they were. */
+	    ctx.cleanup = true;
 	    try {
 		haven.bot.scripts.Tools.finish(ctx);
 	    } catch(BotContext.Stopped e) {
@@ -505,6 +511,12 @@ public class BotManager {
 	beforebed.clear();
 	try {
 	    for(Step st : steps) {
+		/* A server restart was announced: no further steps, and no going to bed. */
+		if(shuttingdown() != null) {
+		    ok = false;
+		    stopped = true;
+		    break;
+		}
 		try {
 		    runstep(st);
 		} catch(BotContext.Stopped e) {
@@ -513,6 +525,10 @@ public class BotManager {
 		    break;
 		} catch(Throwable t) {
 		    ok = false;
+		    if(shuttingdown() != null) {
+			stopped = true;
+			break;
+		    }
 		    if(!st.args.containsKey("continue"))
 			break;
 		}
@@ -577,6 +593,59 @@ public class BotManager {
 	}
     }
 
+    /* Server restarts */
+
+    /*
+     * The server's "Shutdown" window (owner, 2026-12-21: the devs post one before a restart, and every bot
+     * must stop what it is doing and get to a stopping point). Kept once seen, also after it is dismissed:
+     * the running job ends at its next check (BotContext.serverdown), no new job starts, and the client's
+     * own schedule waits. The game session closes with the restart, which ends this manager; the notice
+     * lapses after SHUTDOWNHOLD in case the restart never came.
+     */
+    private volatile String shutdown = null;
+    private volatile long shutdownat = 0;
+    private Window shutdownwin = null;
+    static final long SHUTDOWNHOLD = 30 * 60000L;
+
+    /* Why the server is restarting ("" when the window gave no reason) while a restart is announced, else null. */
+    public String shuttingdown() {
+	String s = shutdown;
+	if((s == null) || (System.currentTimeMillis() - shutdownat > SHUTDOWNHOLD))
+	    return(null);
+	return(s);
+    }
+
+    /* On the UI thread: a new Shutdown window sets the notice. */
+    private void shutdowntick() {
+	String cap = GameFacts.s("win.shutdown");
+	Window w = null;
+	for(Window c : gui.children(Window.class)) {
+	    if(cap.equals(c.cap) && c.visible())
+		w = c;
+	}
+	if((w == null) || (w == shutdownwin))
+	    return;
+	shutdownwin = w;
+	List<String> parts = new ArrayList<>();
+	for(Label l : w.children(Label.class)) {
+	    String t = (l.texts == null) ? "" : l.texts.trim();
+	    /* The countdown's own caption says nothing on its own. */
+	    if(!t.isEmpty() && !t.toLowerCase().startsWith("time remaining"))
+		parts.add(t);
+	}
+	String why = String.join(" ", parts);
+	boolean first = (shuttingdown() == null);
+	shutdown = why;
+	shutdownat = System.currentTimeMillis();
+	haven.AutoRun.shutdown = why;
+	note("Server restart announced" + (why.isEmpty() ? "" : ": " + why));
+	if(first && running()) {
+	    log("The server announced a restart: ending " + current + " at a safe point; no new jobs until it is back");
+	    Notify.post("shutdown", "🔌 **" + current + ": server restart**",
+			"The server announced a restart" + (why.isEmpty() ? "" : " (" + why + ")") + ". The job ends at a safe point: whatever is on the cursor goes back in the inventory and tools go back. Nothing new starts until the server is back.");
+	}
+    }
+
     /* Areas and places */
 
     /* Called from GameUI.tick on the UI thread. */
@@ -594,6 +663,7 @@ public class BotManager {
     public void tick(double dt) {
 	try {
 	    overlays.tick(dt);
+	    shutdowntick();
 	    winlog.tick(this, dt);
 	    ActionLog.tick(this, dt);
 	    RosterMarks.tick(gui, dt);

@@ -184,6 +184,11 @@ public class DiscordHub {
 	post("notify", "📦 " + text);
     }
 
+    /* A server restart held the runs. */
+    public void servernote(String text) {
+	post("notify", "🔌 " + text);
+    }
+
     /* An !update is waiting for the runs to end: the Scheduler starts nothing new meanwhile. */
     public boolean updating() {return(updateafter);}
 
