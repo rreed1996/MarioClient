@@ -9,13 +9,13 @@ import java.util.*;
  * seeds area's fill percentage rides on its role ("qseeds:60").
  */
 public class FieldLinks {
-    public static final String LINK = "seedsfrom", PLOWED = "plowed", SWILL = "swillfield";
+    public static final String LINK = "seedsfrom", PLOWED = "plowed", SWILL = "swillfield", TROUGH = "troughat";
     public static final int QPCT = 50;
 
     /* Specs that are settings, not roles. */
     public static boolean hidden(String spec) {
 	String r = name(spec);
-	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(SWILL) || r.equalsIgnoreCase(Areas.STOREFILL) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec));
+	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(SWILL) || r.equalsIgnoreCase(TROUGH) || r.equalsIgnoreCase(Areas.STOREFILL) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec));
     }
 
     private static String name(String spec) {
@@ -155,6 +155,17 @@ public class FieldLinks {
 
     public static List<String> withswill(List<String> specs, boolean on) {
 	return(withnum(specs, SWILL, on ? 1 : 0));
+    }
+
+    /* The Swill trough area field f pours its swill into, or null if none or gone. */
+    public static Areas.Area trough(Areas areas, Areas.Area f) {
+	int id = num(f, TROUGH);
+	Areas.Area t = (id > 0) ? areas.get(id) : null;
+	return(((t != null) && t.has(Swill.FTROUGH, null)) ? t : null);
+    }
+
+    public static List<String> withtrough(List<String> specs, int id) {
+	return(withnum(specs, TROUGH, id));
     }
 
     /* Seed area a feeds only Swill fields (at least one). */

@@ -60,6 +60,7 @@ public class AreaWindow extends Window {
 	"Ball Clay: shallow water the ball clay job digs",
 	"Construction: buildings the construct job places and builds here, set in its settings",
 	"Liftable Object Dump: where the Move objects to dump job sets down the objects it lifts out of a dragged rectangle, packed as tightly as they fit from the side away from the open side. The closest one with room fills first",
+	"Swill trough: one or more troughs next to a field (pick it under Swill trough in the field's settings); the farm bot pours its swill here, fullest trough first, and Manage inventory carries every trough with anything in it to this area's Swill area, empties it into the cisterns and brings it back",
     };
 
     /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
@@ -433,7 +434,7 @@ public class AreaWindow extends Window {
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
-	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE))
+	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE) || role.equals(Swill.FTROUGH))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -477,6 +478,10 @@ public class AreaWindow extends Window {
 	if(r.equals("crop") && (FieldLinks.source(areas, a) != null)) {
 	    int c = spec.indexOf(':');
 	    return(((c < 0) ? "" : spec.substring(c + 1) + ", ") + "seeds from " + FieldLinks.source(areas, a).name + (FieldLinks.swill(a) ? ", swill" : ""));
+	}
+	if(r.equals(Swill.FTROUGH)) {
+	    Areas.Area s = Swill.source(areas, a, r);
+	    return((s != null) ? ("into " + s.name) : "into the nearest Swill area");
 	}
 	if(r.equals(Swill.CONSUMER) || r.equals(Swill.COMPOST)) {
 	    Areas.Area s = Swill.source(areas, a, r);
@@ -591,6 +596,7 @@ public class AreaWindow extends Window {
 				touch();
 			    });
 			p.add(sw, 0, y);
+			y = troughfor(p, cw, y + UI.scale(30)) - UI.scale(30);
 			sw.settip("A field grown for swill: what its seed area doesn't keep, and its produce and other harvest, go to swill (the Dumping zone below every Swill area's Min q) instead of Storage areas. It never takes excess quality seeds");
 			y += UI.scale(30);
 		    }
@@ -698,6 +704,9 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Swill.CONSUMER)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.CONSUMER, y);
+		} else if(r.equals(Swill.FTROUGH)) {
+		    y = head(p, pretty(r), y);
+		    y = swillfrom(p, cw, Swill.FTROUGH, y);
 		} else if(r.equals(Landscape.ROLE)) {
 		    y = head(p, pretty(r), y);
 		    y = heightref(p, cw, y);
@@ -1140,6 +1149,45 @@ public class AreaWindow extends Window {
 	}
 
 	/* The "Swill from" button for role: a menu of the Swill areas, or none. */
+	/* A field's "Swill trough" button: a menu of the Swill trough areas, or none. */
+	private int troughfor(Widget p, int cw, int y) {
+	    final String NONE = "(none)";
+	    p.add(new Label("Swill trough:"), 0, y + UI.scale(3));
+	    Areas.Area cur = FieldLinks.trough(areas, a);
+	    Button b = p.add(new Button(cw - LX, (cur == null) ? NONE : cur.name, (Runnable)null), LX, y - UI.scale(2));
+	    b.action(() -> {
+		    List<Areas.Area> ts = new ArrayList<>();
+		    for(Areas.Area s : areas.all()) {
+			if(s.has(Swill.FTROUGH, null))
+			    ts.add(s);
+		    }
+		    ts.sort((x, z) -> x.name.compareToIgnoreCase(z.name));
+		    List<String> names = new ArrayList<>(), tips = new ArrayList<>();
+		    for(Areas.Area s : ts) {
+			names.add(s.name);
+			tips.add("Pour this field's swill into the troughs in " + s.name);
+		    }
+		    names.add(NONE);
+		    tips.add("Take this field's swill to the Swill area");
+		    menuunder(this, b, b.sz.x, names, tips, n -> {
+			    int id = 0;
+			    for(Areas.Area s : ts) {
+				if(s.name.equals(n)) {
+				    id = s.id;
+				    break;
+				}
+			    }
+			    List<String> nsp = FieldLinks.withtrough(a.specs, id);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    b.change(n);
+			    touch();
+			});
+		});
+	    b.settip("Troughs next to this field: the farm bot pours its swill there (fullest first) instead of walking to the Swill area; Manage inventory empties them into the cisterns");
+	    return(y + UI.scale(30));
+	}
+
 	private int swillfrom(Widget p, int cw, String role, int y) {
 	    final String NONE = "(none)";
 	    p.add(new Label("Swill from:"), 0, y + UI.scale(3));
@@ -1158,7 +1206,7 @@ public class AreaWindow extends Window {
 			tips.add("Swill from " + s.name + ((c > 0) ? (" (Min q " + c + ")") : ""));
 		    }
 		    names.add(NONE);
-		    tips.add("No Swill area: not fed");
+		    tips.add(role.equals(Swill.FTROUGH) ? "The nearest Swill area" : "No Swill area: not fed");
 		    menuunder(this, b, b.sz.x, names, tips, n -> {
 			    int id = 0;
 			    for(Areas.Area s : sws) {
@@ -1174,7 +1222,8 @@ public class AreaWindow extends Window {
 			    touch();
 			});
 		});
-	    b.settip("The Swill area the feeding bot takes swill from for this area. None: it isn't fed");
+	    b.settip(role.equals(Swill.FTROUGH) ? "The Swill area whose cisterns Manage inventory empties these troughs into; the farm bot pours here only what that Swill area's Min q takes. None: the nearest Swill area"
+		     : "The Swill area the feeding bot takes swill from for this area. None: it isn't fed");
 	    return(y + UI.scale(30));
 	}
 
@@ -1473,7 +1522,7 @@ public class AreaWindow extends Window {
 	    List<String> sp = specs();
 	    if((i < sp.size()) && (ev.c.x >= sz.x - UI.scale(24))) {
 		String rn = rolename(sp.get(i));
-		boolean st = rn.equals(Areas.STORAGE) || rn.equals(Swill.ROLE) || rn.equals(Swill.CONSUMER) || rn.equals(Trees.COMPOST);
+		boolean st = rn.equals(Areas.STORAGE) || rn.equals(Swill.ROLE) || rn.equals(Swill.CONSUMER) || rn.equals(Trees.COMPOST) || rn.equals(Swill.FTROUGH);
 		a.specs.remove(sp.get(i));
 		areas.save();
 		if(st)

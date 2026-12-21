@@ -84,6 +84,8 @@ public class Swill {
     }
 
     public static final String ROLE = "swill", CONSUMER = "consumer", COMPOST = "compost";
+    /* A Swill trough area next to a field ("swilltrough:ID", ID: the Swill area it is emptied into). */
+    public static final String FTROUGH = "swilltrough";
 
     /* A Swill area's cut-off quality ("swill:500"), 0 when it takes any quality. */
     public static int cutoff(Areas.Area a) {
@@ -293,11 +295,214 @@ public class Swill {
 	}
 	List<Areas.Area> order = new ArrayList<>(to.values());
 	order.sort(Comparator.comparingInt((Areas.Area a) -> cutoff(a)).reversed());
+	/* A farm run on a field with a Swill trough area pours there first (the copies its Swill area takes). */
+	Areas.Area ft = (FieldLinks.current() == null) ? null : FieldLinks.trough(ctx.areas, FieldLinks.current());
+	Areas.Area ftsa = (ft == null) ? null : sink(ctx, ft);
 	for(Areas.Area sa : order) {
 	    ctx.check();
-	    pourto(ctx, sa, w -> what.test(w) && (target(ctx, BotContext.q(w)) == sa));
+	    Predicate<WItem> mine = w -> what.test(w) && (target(ctx, BotContext.q(w)) == sa);
+	    if((ft != null) && (ftsa == sa))
+		pourfield(ctx, ft, mine);
+	    pourto(ctx, sa, mine);
 	}
 	return(Inv.units(ctx, what));
+    }
+
+    /* The Swill area a Swill trough area is emptied into: its link, else the nearest Swill area. */
+    public static Areas.Area sink(BotContext ctx, Areas.Area t) {
+	Areas.Area s = source(ctx.areas, t, FTROUGH);
+	if(s != null)
+	    return(s);
+	List<Areas.Area> l = areaslist(ctx);
+	return(l.isEmpty() ? null : ctx.areas.nearest(ctx.lc, l));
+    }
+
+    /*
+     * Pours into the troughs of a Swill trough area by the field: the
+     * fullest trough that isn't full first, then the next. What doesn't fit
+     * stays carried (it goes to the Swill area as usual).
+     */
+    private static void pourfield(BotContext ctx, Areas.Area t, Predicate<WItem> what) {
+	if(Inv.units(ctx, what) == 0)
+	    return;
+	ctx.note("Pouring swill into the troughs in %s", t.name);
+	Area tiles = ctx.arrive(t);
+	List<Gob> trs = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(TROUGH)));
+	if(trs.isEmpty()) {
+	    ctx.log("Swill: no trough in %s; taking the swill to the Swill area", t.name);
+	    return;
+	}
+	Map<Gob, Double> lit = new HashMap<>();
+	for(Gob g : trs) {
+	    double[] lq = readtrough(ctx, g);
+	    lit.put(g, (lq == null) ? 0.0 : lq[0]);
+	}
+	trs.removeIf(g -> lit.get(g) >= TROUGHFULL_L - 0.05);
+	trs.sort(Comparator.comparingDouble((Gob g) -> lit.get(g)).reversed());
+	int poured = 0;
+	for(Gob g : trs) {
+	    if(Inv.units(ctx, what) == 0)
+		break;
+	    poured += pourone(ctx, g, what);
+	}
+	ctx.log("Swill: poured %d item(s) into the troughs in %s%s", poured, t.name,
+		(Inv.units(ctx, what) > 0) ? String.format("; %d didn't fit, to the Swill area", Inv.units(ctx, what)) : "");
+    }
+
+    /* Pours into one trough until it is full or nothing more goes in. Returns how many went in. */
+    private static int pourone(BotContext ctx, Gob trough, Predicate<WItem> what) {
+	int poured = 0;
+	SwillList sl = SwillList.get();
+	for(int i = 0; i < 200; i++) {
+	    ctx.check();
+	    WItem w = null;
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(what.test(o)) {
+		    w = o;
+		    break;
+		}
+	    }
+	    if((w == null) || troughfull(trough))
+		break;
+	    if(!ctx.approach(trough, 1.5 * MCache.tilesz.x))
+		break;
+	    String kind = BotContext.itemname(w);
+	    Predicate<WItem> k = o -> kind.equals(BotContext.itemname(o)) && what.test(o);
+	    int before = Inv.units(ctx, k);
+	    List<WItem> had = new ArrayList<>();
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(k.test(o))
+		    had.add(o);
+	    }
+	    Map<WItem, List<Tally.Rec>> snap = Tally.snap(had);
+	    ctx.take(w);
+	    if(!ctx.waitfor(ctx::holding, 3000))
+		continue;
+	    boolean others = false;
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(o == w)
+		    continue;
+		String on = BotContext.itemname(o);
+		others |= kind.equals(on) && !what.test(o);
+		others |= (on != null) && !kind.equals(on) && !what.test(o) && sl.listed(on);
+	    }
+	    ctx.itemactgob(trough, others ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
+	    settle(ctx, k);
+	    if(ctx.holding()) {
+		ctx.itemactgob(trough, 0);
+		ctx.waitfor(() -> !ctx.holding(), 2000);
+	    }
+	    if(ctx.holding())
+		ctx.putback();
+	    int after = Inv.units(ctx, k);
+	    if(after >= before)
+		break;	/* Nothing went in: full (or it won't take this kind). */
+	    poured += before - after;
+	    Tally.gone(Tally.SWILL, snap, ctx.items(ctx.maininv()));
+	}
+	return(poured);
+    }
+
+    /*
+     * Manage inventory: every trough in the Swill trough areas with anything
+     * in it is carried to its Swill area, emptied into the cisterns (most
+     * room first) and put back where it stood, facing the same way.
+     * Returns how many were emptied.
+     */
+    public static int collect(BotContext ctx, boolean dry) {
+	int n = 0;
+	for(Areas.Area t : ctx.areas.all()) {
+	    if(!t.has(FTROUGH, null))
+		continue;
+	    ctx.check();
+	    Areas.Area sa = sink(ctx, t);
+	    if(sa == null) {
+		ctx.log("Swill: no Swill area to empty the troughs in %s into", t.name);
+		continue;
+	    }
+	    Area tiles;
+	    try {
+		tiles = ctx.arrive(t);
+	    } catch(RuntimeException e) {
+		if(e instanceof BotContext.Stopped)
+		    throw(e);
+		ctx.log("Swill: can't reach %s: %s", t.name, e.getMessage());
+		continue;
+	    }
+	    List<Gob> trs = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(TROUGH)));
+	    if(trs.isEmpty())
+		ctx.log("Swill: no trough in %s", t.name);
+	    for(Gob g : trs) {
+		ctx.check();
+		ctx.arrive(t);
+		double[] lq = readtrough(ctx, g);
+		if(lq == null) {
+		    ctx.log("Swill: the trough at %s in %s didn't open; left", g.rc, t.name);
+		    continue;
+		}
+		if(lq[0] < 0.05)
+		    continue;
+		if(dry) {
+		    ctx.log("Swill: would carry the trough at %s in %s (%.0f l) to %s and empty it", g.rc, t.name, lq[0], sa.name);
+		    continue;
+		}
+		if(carryempty(ctx, t, sa, g, lq[0]))
+		    n++;
+	    }
+	}
+	return(n);
+    }
+
+    private static boolean carryempty(BotContext ctx, Areas.Area t, Areas.Area sa, Gob g, double litres) {
+	Coord2d pos = g.rc;
+	double a = g.a;
+	long id = g.id;
+	/* The cisterns are read first, so a trough is only carried when they have room for it. */
+	List<Cistern> room = new ArrayList<>();
+	double free = 0;
+	for(Cistern c : survey(ctx, ctx.arrive(sa))) {
+	    if(c.room()) {
+		room.add(c);
+		free += CISTERNFULL - c.litres;
+	    }
+	}
+	if(free < litres - 0.5) {
+	    ctx.log("Swill: the cisterns in %s have room for %.0f l, the trough at %s in %s holds %.0f l; left where it is", sa.name, free, pos, t.name, litres);
+	    return(false);
+	}
+	room.sort(Comparator.comparingDouble(c -> c.litres));
+	ctx.arrive(t);
+	Gob tr = null;
+	for(Gob o : ctx.gobs(o -> o.id == id))
+	    tr = o;
+	if(tr == null) {
+	    ctx.log("Swill: the trough at %s in %s is gone; skipped", pos, t.name);
+	    return(false);
+	}
+	ctx.note("Carrying the trough from %s to %s", t.name, sa.name);
+	if(!lift(ctx, tr))
+	    throw(new IllegalStateException("Couldn't lift the trough at " + pos + " in " + t.name));
+	ctx.arrive(sa);
+	double left = litres;
+	for(Cistern c : room) {
+	    ctx.check();
+	    if(left <= 0.05)
+		break;
+	    if(!ctx.approach(c.g, 1.5 * MCache.tilesz.x))
+		continue;
+	    ctx.rclick(c.g);
+	    ctx.waitstart(1500);
+	    ctx.waitidle(5000);
+	    left -= CISTERNFULL - c.litres;
+	}
+	ctx.note("Taking the trough back to %s", t.name);
+	ctx.arrive(t);
+	if(!putdown(ctx, tr, pos, a))
+	    throw(new IllegalStateException("Couldn't put the trough back in " + t.name + " (it may still be carried)"));
+	double[] after = readtrough(ctx, tr);
+	ctx.log("Swill: emptied the trough from %s into the cisterns in %s (%.0f l -> %s) and put it back", t.name, sa.name, litres,
+		(after == null) ? "?" : String.format("%.0f l", after[0]));
+	return(true);
     }
 
     private static List<Areas.Area> areaslist(BotContext ctx) {

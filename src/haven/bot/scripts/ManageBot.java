@@ -164,12 +164,14 @@ public class ManageBot extends Bot {
 	    qchest += Surplus.halve(ctx, a, dry);
 	}
 
-	/* 4: empty Drinking hub barrels filled from the fullest Milk source cistern. */
+	/* 4: troughs in the Swill trough areas by the fields: carried to their Swill area, emptied, put back. */
+	int ftr = Swill.collect(ctx, dry);
+	/* 5: empty Drinking hub barrels filled from the fullest Milk source cistern. */
 	int hub = HubFill.run(ctx, dry);
 	if(dry) {
 	    ctx.log("InvMan: plan only, nothing moved");
 	} else {
-	    ctx.log("InvMan: done; %d moved out above keep amounts, %d trimmed from Storage, %d barrel(s) emptied, %d pile(s) cleared, %d taken from quality chests, %d hub barrel(s) filled with milk", moved, trimmed, barrels, piles, qchest, hub);
+	    ctx.log("InvMan: done; %d moved out above keep amounts, %d trimmed from Storage, %d barrel(s) emptied, %d pile(s) cleared, %d taken from quality chests, %d field swill trough(s) emptied, %d hub barrel(s) filled with milk", moved, trimmed, barrels, piles, qchest, ftr, hub);
 	    /* The #information line the swill bot posted (swill totals over time). */
 	    boolean swillarea = false;
 	    for(Areas.Area a : ctx.areas.all())
