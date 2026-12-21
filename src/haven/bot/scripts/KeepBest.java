@@ -142,6 +142,15 @@ public class KeepBest {
 	for(int round = 0; round < 50; round++) {
 	    ctx.check();
 	    boolean moved = false;
+	    /* The better ones go in first while the chests have room, so the
+	     * inventory frees up before anything is taken out. */
+	    {
+		int c = Inv.units(ctx, w -> in.contains(w));
+		if(c > 0) {
+		    Storing.deposit(ctx, tiles, w -> in.contains(w), Storing.DEFCONTAINERS, null);
+		    moved |= Inv.units(ctx, w -> in.contains(w)) < c;
+		}
+	    }
 	    if(outn > 0) {
 		if(ctx.freeslots(ctx.maininv()) == 0) {
 		    gone += away(ctx, ours.and(w -> !in.contains(w)));

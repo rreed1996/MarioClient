@@ -354,8 +354,17 @@ public class Swill {
 		continue;
 	    /* Shift+Ctrl: every item of this kind goes in. Not while some are for another Swill area: one stack. */
 	    boolean others = false;
-	    for(WItem o : ctx.items(ctx.maininv()))
-		others |= kind.equals(BotContext.itemname(o)) && !what.test(o) && (o != w);
+	    /* The trough's Shift+Ctrl also takes other swillable kinds carried (pumpkin
+	     * flesh went in with a seed stack): only when nothing else on the Swill list
+	     * is carried that isn't meant for it. */
+	    SwillList sl = SwillList.get();
+	    for(WItem o : ctx.items(ctx.maininv())) {
+		if(o == w)
+		    continue;
+		String on = BotContext.itemname(o);
+		others |= kind.equals(on) && !what.test(o);
+		others |= (on != null) && !kind.equals(on) && !what.test(o) && sl.listed(on);
+	    }
 	    ctx.itemactgob(trough, others ? 0 : (UI.MOD_SHIFT | UI.MOD_CTRL));
 	    settle(ctx, k);
 	    if(ctx.holding()) {
