@@ -134,6 +134,9 @@ public class Team implements AutoCloseable {
 	try(FileChannel ch = FileChannel.open(lockfile, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
 	    FileLock l = ch.lock()) {
 	    return(f.get());
+	} catch(FileLockInterruptionException | ClosedByInterruptException e) {
+	    /* The job was stopped while waiting for the lock: a stop, not a failure. */
+	    throw(new BotContext.Stopped());
 	} catch(IOException e) {
 	    throw(new RuntimeException(e));
 	} finally {
@@ -397,9 +400,16 @@ public class Team implements AutoCloseable {
 
     /* Takes the given piece if nobody else holds it and its state is one of from; true if taken. */
     public boolean takeif(String id, String... from) {
+	return(takeif(id, null, from));
+    }
+
+    /* The same, not when busy (given the list as it is) says the piece is in the way of another character's. */
+    public boolean takeif(String id, BiPredicate<State, String> busy, String... from) {
 	return(change(s -> {
 		    Piece p = s.piece(id);
 		    if(p.held() && !p.who.equals(who))
+			return(false);
+		    if((busy != null) && busy.test(s, id))
 			return(false);
 		    String st = s.state(id);
 		    if(!Arrays.asList(from).contains(st))

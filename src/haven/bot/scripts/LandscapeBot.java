@@ -155,8 +155,8 @@ public class LandscapeBot extends Bot {
 			    if((p == null) || (!p.finished() && (p.tries < ClearBot.ROUNDS)))
 				return(false);
 			}
-			return(true);
-		    }, 1);
+			return(!touching(st, l));
+		    }, LTRIES);
 		if(id != null) {
 		    Piece pc = lv.get(id);
 		    area = group.get(pc.ai);
@@ -166,7 +166,16 @@ public class LandscapeBot extends Bot {
 			ctx.note("Landscaping %s: piece %d of %d%s%s", what, lids.indexOf(id) + 1, lids.size(), (group.size() == 1) ? "" : (" (" + area.name + ")"), others());
 			if(cb != null)
 			    cb.destroyin(ctx, copies.get(pc.ai), pc.rel);
-			int r = level(ctx, piece);
+			int r;
+			try {
+			    r = level(ctx, piece);
+			} catch(NoSurvey e) {
+			    /* Handed back for a later try; the job goes on with another piece. */
+			    notes.add(e.getMessage());
+			    ctx.log("Landscaping: %s; the piece is handed back and another one taken", e.getMessage());
+			    team.finish(id, Team.RETRY, null);
+			    continue;
+			}
 			team.finish(id, (r == 0) ? Team.DONE : (r == 1) ? Team.LOW : Team.GAVE, (r == 0) ? "level" : null);
 		    } finally {
 			mine = null;
@@ -177,14 +186,13 @@ public class LandscapeBot extends Bot {
 		Team.State st = team.look();
 		boolean dug = true;
 		for(String l : lids) {
-		    String s0 = st.state(l);
-		    if(!s0.equals(Team.DONE) && !s0.equals(Team.GAVE) && !s0.equals(Team.LOW))
+		    if(!lfinal(st, l) && !st.state(l).equals(Team.LOW))
 			dug = false;
 		}
 		if(dug) {
 		    String low = null;
 		    for(String l : nearest(ctx, lv, lids)) {
-			if(st.state(l).equals(Team.LOW) && team.takeif(l, Team.LOW)) {
+			if(st.state(l).equals(Team.LOW) && team.takeif(l, this::touching, Team.LOW)) {
 			    low = l;
 			    break;
 			}
@@ -293,12 +301,52 @@ public class LandscapeBot extends Bot {
 		return(false);
 	}
 	for(String l : lids) {
-	    String s = st.state(l);
-	    if(!s.equals(Team.DONE) && !s.equals(Team.GAVE))
+	    if(!lfinal(st, l))
 		return(false);
 	}
 	return(true);
     }
+
+    /* Tries at placing a survey over a piece before it is given up. */
+    static final int LTRIES = 3;
+
+    /* A levelling piece finished with: level, given up, or out of survey tries. */
+    private static boolean lfinal(Team.State st, String l) {
+	String s = st.state(l);
+	if(s.equals(Team.DONE) || s.equals(Team.GAVE))
+	    return(true);
+	Team.Piece p = st.get(l);
+	return(s.isEmpty() && (p != null) && (p.tries >= LTRIES));
+    }
+
+    /* No survey could be placed over a piece (thrown by level): the piece is tried again later. */
+    static class NoSurvey extends RuntimeException {
+	NoSurvey(String msg) {super(msg);}
+    }
+
+    /*
+     * Another character holds a levelling piece touching piece l (side or corner): surveys sharing an
+     * edge count as overlapping in the game, so l waits until that one is finished.
+     */
+    private boolean touching(Team.State st, String l) {
+	Piece me = allpieces.get(l);
+	if(me == null)
+	    return(false);
+	haven.Area mine0 = me.rel.xl(offs.get(me.ai));
+	haven.Area near = haven.Area.corn(mine0.ul.sub(1, 1), mine0.br.add(1, 1));
+	for(Map.Entry<String, Piece> e : allpieces.entrySet()) {
+	    if(e.getKey().equals(l))
+		continue;
+	    Team.Piece tp = st.get(e.getKey());
+	    if((tp == null) || !tp.held() || tp.who.equals(team.who))
+		continue;
+	    Piece o = e.getValue();
+	    if(near.overlap(o.rel.xl(offs.get(o.ai))) != null)
+		return(true);
+	}
+	return(false);
+    }
+
 
     /* The summary the last character to finish posts: pieces level, and who did how many. */
     private List<String> teamsummary(Team.State st, String what, boolean all) {
@@ -489,7 +537,7 @@ public class LandscapeBot extends Bot {
 	}
 	Window w = Landscape.place(ctx, piece);
 	if(w == null)
-	    throw(new IllegalStateException("No survey window came for the piece at " + piece.ul + " (5 surveys out already?)"));
+	    throw(new NoSurvey("no survey window came for the piece at " + piece.ul + " (ground surveyed by someone else, or 5 surveys out already)"));
 	settarget(ctx, w);
 	if(!Landscape.settarget(ctx, w, target))
 	    throw(new IllegalStateException("Couldn't set the survey's height"));
@@ -700,7 +748,7 @@ public class LandscapeBot extends Bot {
 		for(String l : nearest(ctx, allpieces, new ArrayList<>(allpieces.keySet()))) {
 		    if(soil(ctx) == 0)
 			break;
-		    if(l.equals(mine) || !st.state(l).equals(Team.LOW) || !team.takeif(l, Team.LOW))
+		    if(l.equals(mine) || !st.state(l).equals(Team.LOW) || !team.takeif(l, this::touching, Team.LOW))
 			continue;
 		    Piece pc = allpieces.get(l);
 		    area = group.get(pc.ai);
