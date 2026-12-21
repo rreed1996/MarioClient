@@ -108,7 +108,7 @@ public class KeepBest {
 	int[] k = plan(e, keep);
 
 	/* Chest stacks to take out, counted by quality: before a chest is opened only the quality is known. */
-	Map<Double, Integer> out = new HashMap<>();
+	Map<String, Integer> out = new HashMap<>();
 	int outn = 0, kept = 0;
 	double low = Double.MAX_VALUE;
 	for(int i = 0; i < e.size(); i++) {
@@ -117,7 +117,7 @@ public class KeepBest {
 		low = Math.min(low, e.get(i)[0]);
 	    }
 	    if((i < c0) && (k[i] == 0)) {
-		out.merge(e.get(i)[0], 1, Integer::sum);
+		out.merge(stkey(e.get(i)[0], (int)e.get(i)[1]), 1, Integer::sum);
 		outn++;
 	    }
 	}
@@ -217,7 +217,12 @@ public class KeepBest {
     }
 
     /* Takes chest stacks whose quality is in out (that many of each) into the inventory. Returns how many. */
-    private static int takeout(BotContext ctx, Area tiles, Predicate<WItem> isit, Map<Double, Integer> out) {
+    /* A chest stack by quality and size: two stacks of one quality but different sizes (a kept 50 and an unkept 3) are never mixed up. */
+    private static String stkey(double q, int units) {
+	return(String.format("%.1f/%d", q, Math.max(1, units)));
+    }
+
+    private static int takeout(BotContext ctx, Area tiles, Predicate<WItem> isit, Map<String, Integer> out) {
 	int n = 0;
 	Set<Long> done = new HashSet<>();
 	while(ctx.freeslots(ctx.maininv()) > 0) {
@@ -237,7 +242,7 @@ public class KeepBest {
 	    for(WItem w : ctx.items(inv)) {
 		if(ctx.freeslots(ctx.maininv()) == 0)
 		    break;
-		Double q = BotContext.q(w);
+		String q = stkey(BotContext.q(w), BotContext.units(w));
 		if(!isit.test(w) || (out.getOrDefault(q, 0) <= 0))
 		    continue;
 		int before = ctx.items(ctx.maininv()).size();

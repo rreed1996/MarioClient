@@ -311,7 +311,7 @@ public class FarmBot extends Bot {
 	/* The harvest was all stored; now the seed area keeps the best and the
 	 * rest leaves in one go (Storage, swill or the Dumping zone), then back to replant. */
 	Areas.Area own = FieldLinks.cursource(ctx.areas);
-	if((harvested > 0) && (own != null) && !own.has(Areas.QSEEDS, null)) {
+	if((own != null) && !own.has(Areas.QSEEDS, null)) {
 	    for(String it : keep) {
 		int k = KeepBest.keep(ctx.areas, own, it);
 		if((k > 0) && KeepBest.chests(ctx, ctx.arrive(own))) {
