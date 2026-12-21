@@ -453,24 +453,24 @@ public class Swill {
 	return(n);
     }
 
+    /*
+     * Carries a field trough to its Swill area and pours it into that area's
+     * trough; puts it down nearby, empties the area's trough the usual way
+     * (into the cisterns, the worst one emptied when all are full), pours
+     * again while anything is left, then takes it back to where it stood.
+     */
     private static boolean carryempty(BotContext ctx, Areas.Area t, Areas.Area sa, Gob g, double litres) {
 	Coord2d pos = g.rc;
 	double a = g.a;
 	long id = g.id;
-	/* The cisterns are read first, so a trough is only carried when they have room for it. */
-	List<Cistern> room = new ArrayList<>();
-	double free = 0;
-	for(Cistern c : survey(ctx, ctx.arrive(sa))) {
-	    if(c.room()) {
-		room.add(c);
-		free += CISTERNFULL - c.litres;
-	    }
-	}
-	if(free < litres - 0.5) {
-	    ctx.log("Swill: the cisterns in %s have room for %.0f l, the trough at %s in %s holds %.0f l; left where it is", sa.name, free, pos, t.name, litres);
-	    return(false);
-	}
-	room.sort(Comparator.comparingDouble(c -> c.litres));
+	/* The Swill area's own trough empty first, so the field trough's swill fits in it. */
+	Area stiles = ctx.arrive(sa);
+	Gob main = ctx.nearest(ctx.gobs(BotContext.inarea(stiles).and(BotContext.named(TROUGH))));
+	if(main == null)
+	    throw(new IllegalStateException("No trough in swill area " + sa.name));
+	double[] ml = readtrough(ctx, main);
+	if((ml != null) && (ml[0] > 0.05))
+	    main = empty(ctx, sa, stiles, main);
 	ctx.arrive(t);
 	Gob tr = null;
 	for(Gob o : ctx.gobs(o -> o.id == id))
@@ -482,27 +482,71 @@ public class Swill {
 	ctx.note("Carrying the trough from %s to %s", t.name, sa.name);
 	if(!lift(ctx, tr))
 	    throw(new IllegalStateException("Couldn't lift the trough at " + pos + " in " + t.name));
-	ctx.arrive(sa);
 	double left = litres;
-	for(Cistern c : room) {
+	for(int round = 0; (round < 5) && (left > 0.05); round++) {
 	    ctx.check();
-	    if(left <= 0.05)
+	    stiles = ctx.arrive(sa);
+	    final long mid = main.id;
+	    for(Gob o : ctx.gobs(o -> o.id == mid))
+		main = o;
+	    if(!BotContext.carried(tr) && !lift(ctx, tr))
+		throw(new IllegalStateException("Couldn't lift the trough from " + t.name + " again"));
+	    /* Poured into the area's trough: a right-click with the carried one. */
+	    if(ctx.approach(main, 1.5 * MCache.tilesz.x)) {
+		ctx.rclick(main);
+		ctx.waitstart(1500);
+		ctx.waitidle(5000);
+	    }
+	    /* Down close by, out of the way, so the area's trough can be carried. */
+	    if(!setaside(ctx, tr, main))
+		throw(new IllegalStateException("Couldn't put the trough from " + t.name + " down in " + sa.name + " (it may still be carried)"));
+	    double[] tl = readtrough(ctx, tr);
+	    double now = (tl == null) ? 0 : tl[0];
+	    ctx.log("Swill: poured the trough from %s into the trough in %s (%.0f l -> %.0f l)", t.name, sa.name, left, now);
+	    boolean poured = now < left - 0.05;
+	    left = now;
+	    /* The area's trough the usual way: into the cisterns. */
+	    main = empty(ctx, sa, stiles, main);
+	    if(!poured)
 		break;
-	    if(!ctx.approach(c.g, 1.5 * MCache.tilesz.x))
-		continue;
-	    ctx.rclick(c.g);
-	    ctx.waitstart(1500);
-	    ctx.waitidle(5000);
-	    left -= CISTERNFULL - c.litres;
 	}
+	if(left > 0.05)
+	    ctx.log("Swill: %.0f l stayed in the trough from %s (the Swill area's trough took no more)", left, t.name);
 	ctx.note("Taking the trough back to %s", t.name);
+	if(!BotContext.carried(tr) && !lift(ctx, tr))
+	    throw(new IllegalStateException("Couldn't lift the trough from " + t.name + " to take it back"));
 	ctx.arrive(t);
 	if(!putdown(ctx, tr, pos, a))
 	    throw(new IllegalStateException("Couldn't put the trough back in " + t.name + " (it may still be carried)"));
-	double[] after = readtrough(ctx, tr);
-	ctx.log("Swill: emptied the trough from %s into the cisterns in %s (%.0f l -> %s) and put it back", t.name, sa.name, litres,
-		(after == null) ? "?" : String.format("%.0f l", after[0]));
+	ctx.log("Swill: emptied the trough from %s through %s (%.0f l) and put it back", t.name, sa.name, litres);
 	return(true);
+    }
+
+    /* Puts the carried trough down on a clear spot near the Swill area's trough. */
+    private static boolean setaside(BotContext ctx, Gob tr, Gob main) {
+	double self = Math.max(BotContext.radius(tr), 4.0);
+	Gob pl = ctx.player();
+	List<Gob> near = ctx.gobs(o -> (o.rc.dist(main.rc) < 10 * MCache.tilesz.x) && ((pl == null) || (o.id != pl.id)) && (o.id != tr.id)
+				  && !Pathfinder.grounditem(GobView.resname(o)) && !BotContext.carried(o));
+	List<Coord2d> spots = new ArrayList<>();
+	for(double d : new double[] {2.5, 3.5, 5, 7}) {
+	    for(int k = 0; k < 16; k++) {
+		double ang = k * (Math.PI / 8);
+		Coord2d s = main.rc.add(Math.cos(ang) * d * MCache.tilesz.x, Math.sin(ang) * d * MCache.tilesz.x);
+		double clr = Double.MAX_VALUE;
+		for(Gob o : near)
+		    clr = Math.min(clr, s.dist(o.rc) - Math.max(BotContext.radius(o), 2.0));
+		/* Room for the trough and for the character beside it. */
+		if(clr > self + 2 * GobBox.PLAYERHALF + 6)
+		    spots.add(s);
+	    }
+	}
+	for(int i = 0; i < Math.min(spots.size(), 6); i++) {
+	    ctx.check();
+	    if(putdown(ctx, tr, spots.get(i), main.a))
+		return(true);
+	}
+	return(false);
     }
 
     private static List<Areas.Area> areaslist(BotContext ctx) {

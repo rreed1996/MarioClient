@@ -218,7 +218,7 @@ Farming surplus becomes swill, which feeds animals and compost bins.
 
 - An area with the **Swill trough** role holds one or more troughs next to a field. In its gear, **Swill from** names the Swill area it is emptied into (none: the nearest).
 - In the field's gear, **Swill trough** picks it. During a farm run on that field, what goes to swill is poured into those troughs instead of walking to the Swill area: the fullest trough that isn't full first, then the next. Only copies that Swill area's Min q takes go there; what doesn't fit goes to the Swill area as usual.
-- **Manage inventory** reads every trough in every Swill trough area. Each one with anything in it is lifted, carried to its Swill area, emptied into the cisterns (most room first) and carried back to the spot it stood on, facing the same way. A trough is only carried when the cisterns have room for all of it.
+- **Manage inventory** reads every trough in every Swill trough area. Each one with anything in it is carried to its Swill area and poured into that area's trough (emptied first if it held anything). It is set down close by while the area's trough is emptied into the cisterns the usual way (the worst cistern emptied when all are full), poured again while anything is left, then carried back to the spot it stood on, facing the same way.
 
 ## Feeding swill
 
