@@ -984,8 +984,14 @@ public class Swill {
 	/* If the trough's swill is worse than the worst cistern's,
 	 * throw the trough's away instead (its own Empty button). */
 	double[] tr = readtrough(ctx, trough);
-	if((tr != null) && (tr[1] >= 0) && (worst.q >= 0) && (tr[1] < worst.q)) {
-	    ctx.log("Swill: every cistern is full and the trough's swill (%.0f l q%.1f) is worse than the worst cistern (%s): emptying the trough", tr[0], tr[1], worst);
+	/* The worst cistern is only emptied for swill of higher quality: without a reading of both, nothing is thrown away. */
+	if((tr == null) || (tr[1] < 0) || (worst.q < 0)) {
+	    ctx.log("Swill: every cistern is full and the trough's or the worst cistern's quality couldn't be read (trough %s, worst %s); leaving the trough as it is",
+		    (tr == null) ? "?" : String.format("%.0f l q%.1f", tr[0], tr[1]), worst);
+	    return(trough);
+	}
+	if(tr[1] <= worst.q) {
+	    ctx.log("Swill: every cistern is full and the trough's swill (%.0f l q%.1f) is no better than the worst cistern (%s): emptying the trough", tr[0], tr[1], worst);
 	    if(!emptywindow(ctx, trough, TROUGHWND))
 		throw(new IllegalStateException("Every cistern in " + sa.name + " is full and the trough couldn't be emptied"));
 	    return(trough);
