@@ -141,6 +141,7 @@ Any onion can come out "crying"; crying onions are never replanted.
 
 Keeping the best seeds or produce:
 - During the harvest every copy of the replant item goes to bulk storage, also those below their Dump list cut-off, so they can all be compared.
+- A farm run puts the harvest straight into the field's seed area during the harvest (keeping the best only when the chests are full). Once harvesting and picking up are done, the seed area keeps the best and the rest leaves in one trip, then the bot goes back to replant.
 - A bulk area with chests and a keep amount (the Put entry's keep) holds only the best of the item in its chests, the keep amount in whole stacks. See "Best kept in chests" below.
 - What is not kept leaves: to a Storage area that takes it, else swill (at or above the Swill area's Min q), else the Dumping zone.
 - Storage full mid-harvest: the lowest there are, carried or stored, leave the same way, and the harvest carries on. Chests that keep the best are never taken from.

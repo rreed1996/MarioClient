@@ -301,7 +301,17 @@ public class DepositBot extends Bot {
 			if((k <= 0) || !any(ctx, w -> all.test(w) && nm.equals(BotContext.itemname(w))))
 			    continue;
 			kept.add(nm);
-			KeepBest.settle(ctx, a, nm, k, w -> all.test(w) && nm.equals(BotContext.itemname(w)), false, false);
+			Predicate<WItem> these = w -> all.test(w) && nm.equals(BotContext.itemname(w));
+			/* A farm run stores everything while it harvests; which to keep
+			 * is settled once, after the harvest (one trip for what leaves).
+			 * Only when the chests are full does it settle now, to make room. */
+			if(FieldLinks.current() != null) {
+			    Storing.deposit(ctx, tiles, these, Storing.DEFCONTAINERS, null);
+			    if(!any(ctx, these))
+				continue;
+			    ctx.log("%s: the chests are full; keeping the best now to make room", a.name);
+			}
+			KeepBest.settle(ctx, a, nm, k, these, false, false);
 			tiles = ctx.arrive(a);
 		    }
 		}
