@@ -394,7 +394,18 @@ public class Areas {
 	    return(RecipeGroups.takes(pat.substring(RecipeGroups.PREFIX.length()), item));
 	if(pat.startsWith(PILEGROUP))
 	    return(inpilegroup(pat.substring(PILEGROUP.length()), item) || RecipeGroups.takeslabel(grouplabel(pat), item));
-	return(item.toLowerCase().contains(pat.toLowerCase()));
+	String it = item.toLowerCase(), p = pat.toLowerCase();
+	int at = it.indexOf(p);
+	if(at < 0)
+	    return(false);
+	/* A whole item name ("gfx/invobjs/beet") is that item, not every longer
+	 * name it begins (beetleaves, strawhat); groups end in "-" or "/". */
+	if(p.contains("/") && !p.endsWith("-") && !p.endsWith("/")) {
+	    int end = at + p.length();
+	    if((end < it.length()) && Character.isLetterOrDigit(it.charAt(end)))
+		return(it.indexOf(p, at + 1) >= 0 && matchpat(pat, it.substring(at + 1)));
+	}
+	return(true);
     }
 
     /* Does the item go into piles named pile (e.g. stockpile-stone)? */
