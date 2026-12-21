@@ -884,6 +884,9 @@ public class SelfTestBot extends Bot {
 	    throw(new Fail("fill % not set: " + q));
 	if(!FieldLinks.withqpct(q, FieldLinks.QPCT).contains("qseeds"))
 	    throw(new Fail("the default fill % is written out"));
+	List<String> sf = Areas.withstorefill(new ArrayList<>(Arrays.asList("storage:containers")), 80);
+	if(!sf.contains("storefill:80") || !FieldLinks.hidden("storefill:80") || (Areas.withstorefill(sf, 0).size() != 1))
+	    throw(new Fail("Storage fill % not set or cleared: " + sf));
 	return("link, hidden settings and fill %");
     }
 

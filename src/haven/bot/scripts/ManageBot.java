@@ -9,7 +9,7 @@ import static haven.bot.scripts.PileRoom.*;
 /*
  * manage quality=AREA,AREA dry=yes   (alias: swill)
  *  1. Put items over their keep amount go to Storage, swill, dump or overflow.
- *  2. Storage areas over their limit are trimmed, lowest quality first.
+ *  2. Storage areas over their limit or Fill % are trimmed, lowest quality first.
  *  3. Quality seed chests are merged, halved and packed.
  *  4. Empty Drinking hub barrels are filled with milk.
  */
@@ -113,6 +113,9 @@ public class ManageBot extends Bot {
 		ctx.log("InvMan: skipping %s: %s (fix it in Bots > Areas)", s.name, prob);
 		continue;
 	    }
+	    /* Containers kept at most their Fill % full, lowest quality out. */
+	    if(Areas.KCONTAINERS.equals(kind) && (Areas.storefill(s) > 0))
+		trimmed += fill(ctx, s, Areas.storefill(s), dry);
 	    for(String e : new ArrayList<>(s.put)) {
 		ctx.check();
 		String pat = Areas.itempat(e);
@@ -172,6 +175,99 @@ public class ManageBot extends Bot {
 	    if(swillarea)
 		notes.add(Surplus.swillinfo(ctx));
 	}
+    }
+
+    /* Inventory squares an item takes. */
+    private static int squares(WItem w) {
+	Coord sz = w.sz.add(Inventory.sqsz).sub(1, 1).div(Inventory.sqsz);
+	return(Math.max(1, sz.x * sz.y));
+    }
+
+    /*
+     * A containers Storage area over its Fill %: the squares of all its
+     * containers are counted, and the lowest-quality stacks of its Put items,
+     * across the whole area, go out (swill, Dumping zone or Overflow) until
+     * it is at or just below. Returns how many units went.
+     */
+    static int fill(BotContext ctx, Areas.Area s, int pct, boolean dry) {
+	List<String> pats = new ArrayList<>();
+	for(String e : s.put) {
+	    String p = Areas.itempat(e);
+	    if(!pats.contains(p))
+		pats.add(p);
+	}
+	List<Map<Long, List<double[]>>> seen = new ArrayList<>();
+	for(int i = 0; i < pats.size(); i++)
+	    seen.add(new HashMap<>());
+	/* Each stack of a Put item: {quality, units, squares, which Put item}. */
+	List<double[]> stacks = new ArrayList<>();
+	int total = 0, used = 0, missed = 0;
+	Area tiles = ctx.arrive(s);
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)))) {
+	    ctx.check();
+	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x)) {
+		missed++;
+		continue;
+	    }
+	    Inventory inv = ctx.opencontainer(c, 5000);
+	    if(inv == null) {
+		missed++;
+		continue;
+	    }
+	    Storing.waitloaded(ctx, inv);
+	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());
+	    total += inv.isz.x * inv.isz.y;
+	    for(WItem w : ctx.items(inv)) {
+		int sq = squares(w);
+		used += sq;
+		String nm = BotContext.itemname(w);
+		if(nm == null)
+		    continue;
+		for(int i = 0; i < pats.size(); i++) {
+		    if(Areas.matchpat(pats.get(i), nm)) {
+			double[] st = {BotContext.q(w), BotContext.units(w)};
+			stacks.add(new double[] {st[0], st[1], sq, i});
+			seen.get(i).computeIfAbsent(c.id, k -> new ArrayList<>()).add(st);
+			break;
+		    }
+		}
+	    }
+	    ctx.closewait(inv);
+	}
+	if(total == 0) {
+	    ctx.log("InvMan: %s has no containers that could be read; Fill %% not checked", s.name);
+	    return(0);
+	}
+	int max = total * pct / 100, over = used - max;
+	ctx.log("InvMan: %s's containers use %d of %d squares (%d%%), keeps %d%%%s%s", s.name, used, total, used * 100 / total, pct,
+		(over > 0) ? (": " + over + " square(s) of the lowest quality to go") : "",
+		(missed > 0) ? (" (" + missed + " container(s) couldn't be opened, not counted)") : "");
+	if(over <= 0)
+	    return(0);
+	stacks.sort(Comparator.comparingDouble(st -> st[0]));
+	int[] need = new int[pats.size()];
+	int freed = 0;
+	for(double[] st : stacks) {
+	    if(freed >= over)
+		break;
+	    need[(int)st[3]] += (int)st[1];
+	    freed += (int)st[2];
+	}
+	if(freed < over)
+	    ctx.log("InvMan: only %s's Put items go out; %d square(s) are held by other things, so it stays over %d%%", s.name, over - freed, pct);
+	int sent = 0;
+	for(int i = 0; i < pats.size(); i++) {
+	    if(need[i] <= 0)
+		continue;
+	    String pat = pats.get(i);
+	    if(dry) {
+		ctx.log("InvMan: would take the lowest %d %s out of %s, to %s", need[i], Inv.shortname(pat), s.name, rest(pat));
+		continue;
+	    }
+	    Predicate<String> isit = nm -> Areas.matchpat(pat, nm);
+	    sent += Surplus.takeout(ctx, s, isit, pat, need[i], seen.get(i), w -> Storing.away(ctx, w, false));
+	}
+	return(sent);
     }
 
     /* Destination after Storage: swill, Dumping zone or Overflow. */

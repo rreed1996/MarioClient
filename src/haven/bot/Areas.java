@@ -306,6 +306,39 @@ public class Areas {
 	return(ret);
     }
 
+    /*
+     * A containers Storage area's Fill %: Manage inventory keeps its
+     * containers' squares at most this full, taking the lowest quality out.
+     * 0: no fill limit. Kept as a setting ("storefill:80"), not a role.
+     */
+    public static final String STOREFILL = "storefill";
+    public static int storefill(Area a) {
+	for(String s : a.specs) {
+	    int c = s.indexOf(':');
+	    if((c > 0) && s.substring(0, c).equalsIgnoreCase(STOREFILL)) {
+		try {
+		    return(Math.max(0, Math.min(100, Integer.parseInt(s.substring(c + 1).trim()))));
+		} catch(NumberFormatException e) {
+		    return(0);
+		}
+	    }
+	}
+	return(0);
+    }
+
+    /* specs with the Storage Fill % set (0 removes it). */
+    public static List<String> withstorefill(List<String> specs, int p) {
+	List<String> ret = new ArrayList<>();
+	for(String s : specs) {
+	    int c = s.indexOf(':');
+	    if(!((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(STOREFILL))
+		ret.add(s);
+	}
+	if(p > 0)
+	    ret.add(STOREFILL + ":" + Math.min(100, p));
+	return(ret);
+    }
+
     /* The specs with the Storage role's kind set (the role added if missing). */
     public static List<String> withkind(List<String> specs, String kind) {
 	List<String> ret = new ArrayList<>();

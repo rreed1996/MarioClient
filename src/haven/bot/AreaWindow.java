@@ -15,7 +15,7 @@ public class AreaWindow extends Window {
     public static final String[] ROLES = Areas.ROLES;
     private static final String[] ROLETIPS = {
 	"Field where the crop grows", "Where seeds for replanting the crop are kept",
-	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items; one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
+	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items, and containers to its Fill % (lowest quality out first); one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
 	"Overflow storage: items with no area of their own, or whose area is full, go to the nearest overflow area's containers (the next nearest when full)",
 	"Dumping zone: items on the dump list (Options > Custom settings) that would go to overflow are dropped on the ground here",
 	"Filling material: containers of spare items the calibrate bot uses to fill an empty container completely, to learn how a full one looks; it takes them back afterwards",
@@ -472,6 +472,8 @@ public class AreaWindow extends Window {
 	}
 	if(r.equals(Areas.QSEEDS))
 	    return("fill " + FieldLinks.qpct(a) + "%");
+	if(r.equals(Areas.STORAGE) && Areas.KCONTAINERS.equals(Areas.storagekind(a)) && (Areas.storefill(a) > 0))
+	    return("fill " + Areas.storefill(a) + "%");
 	if(r.equals("crop") && (FieldLinks.source(areas, a) != null)) {
 	    int c = spec.indexOf(':');
 	    return(((c < 0) ? "" : spec.substring(c + 1) + ", ") + "seeds from " + FieldLinks.source(areas, a).name);
@@ -589,6 +591,21 @@ public class AreaWindow extends Window {
 					      k -> setkind(a, k)));
 		    kb.settip("Which kind of storage this Storage area uses (bots use only that kind here)");
 		    y += UI.scale(30);
+		    if(Areas.KCONTAINERS.equals(Areas.storagekind(a))) {
+			p.add(new Label("Fill %:"), 0, y + UI.scale(3));
+			int k = Areas.storefill(a);
+			p.add(new TextEntry(UI.scale(60), (k > 0) ? Integer.toString(k) : "") {
+				protected void changed() {
+				    super.changed();
+				    String v = text().trim().replaceAll("[^0-9]", "");
+				    List<String> nsp = Areas.withstorefill(a.specs, v.isEmpty() ? 0 : Math.min(100, Integer.parseInt(v)));
+				    a.specs.clear();
+				    a.specs.addAll(nsp);
+				    touch();
+				}
+			    }, LX, y).settip("How full Manage inventory keeps this area's containers, in percent of all their squares: over it, the lowest quality of the Put items goes out (to swill, the Dumping zone or Overflow) until it is at or just below. Empty: no fill limit");
+			y += UI.scale(30);
+		    }
 		} else if(r.equals(Areas.MILK)) {
 		    y = head(p, pretty(r), y);
 		    p.add(new Label("Milk:"), 0, y + UI.scale(3));

@@ -15,6 +15,7 @@ Everything is set up in the **Areas** window (Bots > Areas).
 2. **Dumping zone:** an empty spot, role **Dumping zone**. What can't be swilled is dropped there.
 3. **Swill list and Dump list** (Options > Custom settings): add the seeds and produce you farm, with a quality cut-off on the Dump list if wanted.
 4. **Extra stock (optional):** an area with role **Storage** (kind in its gear, e.g. Barrels) and the item under Put. What a seed area doesn't keep goes there first, then to swill, then to the Dumping zone.
+   - Containers kind: **Fill %** in its gear (e.g. 80). Manage inventory counts every square of the area's containers and, when they are fuller than that, takes the lowest-quality stacks of its Put items out (swill, then the Dumping zone, else Overflow) until it is at or just below. Empty: no fill limit.
 
 ### A bulk field
 1. Plow the field and draw an area over it. Role **Crop**; in its gear pick the crop from the **Crop** list, e.g. Barley.
