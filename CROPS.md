@@ -134,8 +134,8 @@ Any onion can come out "crying"; crying onions are never replanted.
 1. Go to the field (an area with a Crop role, or `crop=`).
 2. Harvest the ripe plants, nearest first, storing in trips when 5 inventory squares are left. With "Only harvest when the whole field is ripe" (`whole=yes`, the default) nothing is harvested until every plant is ripe; in a scheduled run the bot posts the field's ripe percentage and asks the Scheduler to check again later (`recheck=` minutes).
 3. Pick up and store (or leave) what dropped on the ground.
-   - Lettuce, watermelon, pumpkin: in trips. As many heads as fit are picked up, all Split or Sliced, the seeds stored, then the leaves, slices or flesh. Back for more until none are left.
-   - With `extras=leave` the leaves, slices or flesh are dropped right after each Split or Slice.
+   - Lettuce, watermelon, pumpkin: in trips. As many heads as fit are picked up and all Split or Sliced; the leaves, slices or flesh are dropped on the field at once and the seeds stored. Back for more until none are left.
+   - The dropped leaves, slices or flesh (and radishes, crying onions) are picked up and stored after the replanting, or left with `extras=leave`.
 4. Replant every free plowed tile with the best seeds or produce there are: excess quality seeds first, then the best of all bulk storage (see below), in trips until the field is full.
 5. Store what is left, and post one line to #information: harvest quality and tiles, replanted quality and tiles.
 

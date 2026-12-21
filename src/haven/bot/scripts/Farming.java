@@ -447,8 +447,9 @@ public class Farming {
     private static boolean opentrip(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc, boolean keepextras) throws Exception {
 	Set<String> out = process(ctx, crop, picked, noproc);
 	Set<String> extras = notseeds(out);
-	if(!keepextras)
-	    dropextras(ctx, extras);
+	/* Leaves, slices and flesh go on the ground at once, so the trips carry only
+	 * seeds; with extras=store they are picked up after the replanting. */
+	dropextras(ctx, extras);
 	Set<String> seeds = new LinkedHashSet<>(out);
 	seeds.removeAll(extras);
 	/* Seeds picked up loose (lettuce) are stored with the rest. */
@@ -469,8 +470,6 @@ public class Farming {
 	ctx.note("Storing the seeds, then the rest");
 	if(Inv.units(ctx, seeds) > 0)
 	    store(ctx, seeds, KEEPALL);
-	if(keepextras && (Inv.units(ctx, extras) > 0))
-	    store(ctx, extras);
 	return(unopened.isEmpty());
     }
 
