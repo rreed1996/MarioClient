@@ -36,6 +36,13 @@ public class FarmBot extends Bot {
     }
 
     static void field(BotContext ctx, Map<String, String> args, int phase, Result res) throws Exception {
+	/* Storing and fetching keep to this field's own Seeds from area; a Swill field's surplus goes to swill. */
+	try(FieldLinks.Scope sc = FieldLinks.field(ctx.areas.byname(arg(args, "area", "")))) {
+	    field0(ctx, args, phase, res);
+	}
+    }
+
+    private static void field0(BotContext ctx, Map<String, String> args, int phase, Result res) throws Exception {
 	boolean doharvest = (phase & HARVEST) != 0, doreplant = (phase & REPLANT) != 0;
 	dropped.clear();
 	String an = arg(args, "area", "");
@@ -803,6 +810,9 @@ public class FarmBot extends Bot {
      * excess areas have no more of it (or there are none).
      */
     static boolean fromexcess(BotContext ctx, String item, int need) throws Exception {
+	/* A Swill field never takes the excess quality ones: they are kept for the food fields. */
+	if(FieldLinks.toswill())
+	    return(false);
 	List<Areas.Area> xs = ctx.areas.excessfor(ctx.lc, item);
 	if(xs.isEmpty())
 	    return(false);

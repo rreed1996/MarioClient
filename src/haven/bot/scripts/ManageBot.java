@@ -70,6 +70,8 @@ public class ManageBot extends Bot {
 	for(Areas.Area a : ctx.areas.all()) {
 	    if(a.has(Areas.QSEEDS, null) || a.has(Areas.EXCESS, null) || a.has(Areas.STORAGE, null))
 		continue;
+	    /* A seed area that feeds only Swill fields sends what it doesn't keep to swill. */
+	    try(FieldLinks.Scope sc = FieldLinks.swillonly(KeepBest.bulk(a) && FieldLinks.swillseeds(ctx.areas, a))) {
 	    for(String e : new ArrayList<>(a.put)) {
 		ctx.check();
 		String pat = Areas.itempat(e);
@@ -94,12 +96,13 @@ public class ManageBot extends Bot {
 		    continue;
 		if(dry) {
 		    List<String> to = new ArrayList<>();
-		    for(Areas.Area s : ctx.areas.storageareas(ctx.lc, pat, -1))
+		    for(Areas.Area s : FieldLinks.toswill() ? Collections.<Areas.Area>emptyList() : ctx.areas.storageareas(ctx.lc, pat, -1))
 			to.add(s.name + " (" + Areas.storagekind(s) + ")");
 		    ctx.log("InvMan: would go to %s", to.isEmpty() ? ("no Storage area lists it, so " + rest(pat)) : (String.join(", ", to) + ", then " + rest(pat)));
 		    continue;
 		}
 		moved += Surplus.takeout(ctx, a, isit, pat, extra, seen, w -> Storing.away(ctx, w, true));
+	    }
 	    }
 	}
 

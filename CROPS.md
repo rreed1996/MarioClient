@@ -23,6 +23,8 @@ Everything is set up in the **Areas** window (Bots > Areas).
    - Room: 1800 barley seeds is about 36 stacks, so one large chest.
    - Leave the keep amount empty. The field sets it.
 3. In the field's gear, **Seeds from:** pick the seed area.
+   - The field stores its harvest in, and replants only from, that seed area. Other bulk seed areas for the same crop are left alone.
+   - **Swill field** (tick it in the field's gear): what the seed area doesn't keep, and the field's produce and ground items, go to swill (the Dumping zone below every Swill area's Min q) instead of Storage areas. Manage inventory does the same for a seed area that feeds only Swill fields. A Swill field never takes excess quality seeds. The items must be on the Swill list.
 4. For straw, fibres and the like: an area whose Put lists them. Click the box badge on the item to allow stockpiles.
 5. Run **Farm a field** (right-click it on the bot bar), choosing the field.
    - The run counts the plowed tiles. From then on the seed area keeps exactly what the field needs: tiles x 5 seeds, or tiles x 1 produce, in whole stacks.

@@ -476,7 +476,7 @@ public class AreaWindow extends Window {
 	    return("fill " + Areas.storefill(a) + "%");
 	if(r.equals("crop") && (FieldLinks.source(areas, a) != null)) {
 	    int c = spec.indexOf(':');
-	    return(((c < 0) ? "" : spec.substring(c + 1) + ", ") + "seeds from " + FieldLinks.source(areas, a).name);
+	    return(((c < 0) ? "" : spec.substring(c + 1) + ", ") + "seeds from " + FieldLinks.source(areas, a).name + (FieldLinks.swill(a) ? ", swill" : ""));
 	}
 	if(r.equals(Swill.CONSUMER) || r.equals(Swill.COMPOST)) {
 	    Areas.Area s = Swill.source(areas, a, r);
@@ -580,8 +580,20 @@ public class AreaWindow extends Window {
 			});
 		    cb.settip("Which crop the Crop and Seed roles are for, e.g. Carrot");
 		    y += UI.scale(30);
-		    if(hasrole(a, "crop"))
+		    if(hasrole(a, "crop")) {
 			y = seedsfrom(p, cw, y);
+			CheckBox sw = new CheckBox("Swill field");
+			sw.a = FieldLinks.swill(a);
+			sw.changed(on -> {
+				List<String> nsp = FieldLinks.withswill(a.specs, on);
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				touch();
+			    });
+			p.add(sw, 0, y);
+			sw.settip("A field grown for swill: what its seed area doesn't keep, and its produce and other harvest, go to swill (the Dumping zone below every Swill area's Min q) instead of Storage areas. It never takes excess quality seeds");
+			y += UI.scale(30);
+		    }
 		} else if(r.equals(Areas.STORAGE)) {
 		    y = head(p, pretty(r), y);
 		    p.add(new Label("Storage kind:"), 0, y + UI.scale(3));

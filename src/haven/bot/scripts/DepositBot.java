@@ -21,6 +21,9 @@ public class DepositBot extends Bot {
 	/* only=a,b: store just these (e.g. what a farming bot harvested), keep the rest. */
 	List<String> only = Arrays.asList(Storing.split(arg(args, "only", "")));
 
+	Areas.Area fown = FieldLinks.cursource(ctx.areas);
+	boolean fswill = FieldLinks.toswill();
+	Set<String> fswillset = new LinkedHashSet<>();	/* a Swill field's items with no seed area: to swill */
 	/* Work out where everything goes, once, from where we stand. */
 	Map<String, Areas.Area> dest = new HashMap<>();	/* item resource name -> area */
 	Map<Integer, Set<String>> byarea = new LinkedHashMap<>();
@@ -36,6 +39,16 @@ public class DepositBot extends Bot {
 	    if((nm == null) || kept(nm, keep) || (!only.isEmpty() && !kept(nm, only)))
 		continue;
 	    List<Areas.Area> as = ctx.areas.putareas(ctx.lc, nm, BotContext.q(w));
+	    /* A farm run keeps to its field's own seed area; a Swill field's surplus skips the Storage areas. */
+	    if(fown != null)
+		as.removeIf(x -> (x != fown) && (x.has(Areas.BULKSEED, null) || x.has(SeedSort.ROLE, null)));
+	    if(fswill) {
+		as.removeIf(x -> x.has(Areas.STORAGE, null));
+		if(as.isEmpty()) {
+		    fswillset.add(nm);
+		    continue;
+		}
+	    }
 	    if(as.isEmpty()) {
 		if(!unassigned.contains(nm) && !dest.containsKey(nm))
 		    nowhere.add(Inv.shortname(nm));
@@ -72,7 +85,12 @@ public class DepositBot extends Bot {
 	boolean anyswill = false;
 	for(Areas.Area a : ctx.areas.all())
 	    anyswill |= a.has("swill", null);
-	if(byarea.isEmpty() && (unassigned.isEmpty() || (overflow.isEmpty() && !anydump && !anyswill))) {
+	if(!fswillset.isEmpty()) {
+	    List<String> l = new ArrayList<>();
+	    for(String nm : fswillset) l.add(Inv.shortname(nm));
+	    ctx.log("Swill field: to swill instead of storage: %s", String.join(", ", l));
+	}
+	if(byarea.isEmpty() && fswillset.isEmpty() && (unassigned.isEmpty() || (overflow.isEmpty() && !anydump && !anyswill))) {
 	    ctx.log("Nothing to deposit: no item in the inventory has an area to go to%s",
 		    nowhere.isEmpty() ? "" : " (no area for: " + String.join(", ", nowhere) +
 		    "; give an area the Overflow role to take such items)");
@@ -321,6 +339,12 @@ public class DepositBot extends Bot {
 		ctx.log("%s: %d item%s left over (%s): %s", a.name, n, (n == 1) ? "" : "s", String.join(", ", remain), why);
 	    }
 	    notstored += n;
+	}
+	/* A Swill field's surplus: swill (the Dumping zone below every Swill area's cut-off). */
+	if(!fswillset.isEmpty()) {
+	    Predicate<WItem> sw = w -> fswillset.contains(BotContext.itemname(w));
+	    if(Inv.units(ctx, sw) > 0)
+		Storing.away(ctx, sw, false);
 	}
 	/*
 	 * Overflow: everything from the plan still in the inventory, i.e. items

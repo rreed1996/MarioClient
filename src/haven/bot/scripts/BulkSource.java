@@ -133,7 +133,11 @@ public class BulkSource {
     /* Bulk storage areas for item (roles bulkseed or seedsort, item under Take). */
     static List<Areas.Area> areas(BotContext ctx, String item) {
 	List<Areas.Area> ret = new ArrayList<>();
+	/* A farm run on a field with a Seeds from area uses only that area. */
+	Areas.Area own = FieldLinks.cursource(ctx.areas);
 	for(Areas.Area a : ctx.areas.all()) {
+	    if((own != null) && (a != own))
+		continue;
 	    if(!(a.has(Areas.BULKSEED, null) || a.has(SeedSort.ROLE, null)))
 		continue;
 	    if(a.has(Areas.QSEEDS, null) || a.has(Areas.EXCESS, null))

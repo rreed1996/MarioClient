@@ -398,6 +398,9 @@ public class Storing {
      * poured or there is no Dumping zone.
      */
     public static void away(BotContext ctx, Predicate<WItem> want, boolean tostorage) {
+	/* A Swill field's surplus skips the Storage areas. */
+	if(tostorage && FieldLinks.toswill())
+	    tostorage = false;
 	if(tostorage) {
 	    Set<String> names = new LinkedHashSet<>();
 	    for(WItem w : ctx.items(ctx.maininv())) {

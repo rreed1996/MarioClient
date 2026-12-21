@@ -887,6 +887,9 @@ public class SelfTestBot extends Bot {
 	List<String> sf = Areas.withstorefill(new ArrayList<>(Arrays.asList("storage:containers")), 80);
 	if(!sf.contains("storefill:80") || !FieldLinks.hidden("storefill:80") || (Areas.withstorefill(sf, 0).size() != 1))
 	    throw(new Fail("Storage fill % not set or cleared: " + sf));
+	List<String> sw = FieldLinks.withswill(new ArrayList<>(Arrays.asList("crop:Pumpkin")), true);
+	if(!sw.contains("swillfield:1") || !FieldLinks.hidden("swillfield:1") || FieldLinks.withswill(sw, false).contains("swillfield:1"))
+	    throw(new Fail("Swill field not set or cleared: " + sw));
 	return("link, hidden settings and fill %");
     }
 

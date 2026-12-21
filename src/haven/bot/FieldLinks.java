@@ -9,13 +9,13 @@ import java.util.*;
  * seeds area's fill percentage rides on its role ("qseeds:60").
  */
 public class FieldLinks {
-    public static final String LINK = "seedsfrom", PLOWED = "plowed";
+    public static final String LINK = "seedsfrom", PLOWED = "plowed", SWILL = "swillfield";
     public static final int QPCT = 50;
 
     /* Specs that are settings, not roles. */
     public static boolean hidden(String spec) {
 	String r = name(spec);
-	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(Areas.STOREFILL) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec));
+	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(SWILL) || r.equalsIgnoreCase(Areas.STOREFILL) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec));
     }
 
     private static String name(String spec) {
@@ -147,4 +147,68 @@ public class FieldLinks {
 	}
 	return(ret);
     }
+
+    /* A Swill field: what its seed area doesn't keep, and its other produce, go to swill instead of Storage. */
+    public static boolean swill(Areas.Area f) {
+	return(num(f, SWILL) > 0);
+    }
+
+    public static List<String> withswill(List<String> specs, boolean on) {
+	return(withnum(specs, SWILL, on ? 1 : 0));
+    }
+
+    /* Seed area a feeds only Swill fields (at least one). */
+    public static boolean swillseeds(Areas areas, Areas.Area a) {
+	boolean any = false;
+	for(Areas.Area f : areas.all()) {
+	    if(source(areas, f) != a)
+		continue;
+	    if(!swill(f))
+		return(false);
+	    any = true;
+	}
+	return(any);
+    }
+
+    /*
+     * The field a farm run is working on (this thread), so storing and
+     * fetching keep to its own Seeds from area, and a Swill field's surplus
+     * goes to swill. Also set by Manage inventory for a Swill field's seed area.
+     */
+    private static final ThreadLocal<Areas.Area> CURFIELD = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> CURSWILL = new ThreadLocal<>();
+
+    public static Areas.Area current() {return(CURFIELD.get());}
+
+    /* The current field's Seeds from area, or null (no field, or none set). */
+    public static Areas.Area cursource(Areas areas) {
+	Areas.Area f = CURFIELD.get();
+	return((f == null) ? null : source(areas, f));
+    }
+
+    /* Surplus goes to swill, not Storage areas. */
+    public static boolean toswill() {
+	Boolean b = CURSWILL.get();
+	if((b != null) && b)
+	    return(true);
+	Areas.Area f = CURFIELD.get();
+	return((f != null) && swill(f));
+    }
+
+    public static class Scope implements AutoCloseable {
+	private final Areas.Area pf;
+	private final Boolean ps;
+	Scope(Areas.Area f, Boolean sw) {
+	    pf = CURFIELD.get(); ps = CURSWILL.get();
+	    CURFIELD.set(f); CURSWILL.set(sw);
+	}
+	public void close() {
+	    CURFIELD.set(pf); CURSWILL.set(ps);
+	}
+    }
+
+    /* Within a farm run on field f. */
+    public static Scope field(Areas.Area f) {return(new Scope(f, null));}
+    /* Surplus to swill (Manage inventory on a Swill field's seed area). */
+    public static Scope swillonly(boolean on) {return(new Scope(CURFIELD.get(), on));}
 }
