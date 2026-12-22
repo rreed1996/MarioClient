@@ -79,6 +79,21 @@ public class Navigator {
 
     private int arrival = -1;
 
+    /*
+     * The Travel Weariness (percent) the roads on the way from here to area z cost, as far as known; 0 with
+     * no road on the way or no route from here. Only plans, walks nowhere.
+     */
+    public double roadneed(Areas.Area z) {
+	int prev = arrival;
+	arrival = Arrival.node(z);
+	try {
+	    List<NavGraph.Edge> route = plan(z.center(), Collections.emptySet(), 3 * MCache.tilesz.x);
+	    return((route == null) ? 0 : Travel.roadneed(route));
+	} finally {
+	    arrival = prev;
+	}
+    }
+
     private java.util.function.Supplier<haven.Area> area = null;
 
     /* Close enough to step from here onto the area's edge: within this of the edge point nearest. */

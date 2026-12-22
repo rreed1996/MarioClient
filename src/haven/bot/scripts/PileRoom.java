@@ -12,6 +12,9 @@ import java.util.function.*;
  * than its Limit, whichever is less. Piles that look full are not opened.
  */
 public class PileRoom {
+    /* An area the last room() call couldn't get to (its room wasn't counted); null if it saw them all. */
+    static volatile String unreached = null;
+
     /*
      * what: shown in the log (Boards, Stone); names: item names to test the
      * Put lists with; pileres: the pile object; oneload: room counted for new
@@ -22,6 +25,7 @@ public class PileRoom {
     public static int room(BotContext ctx, String what, List<String> names, String pileres, int oneload) {
 	long total = 0;
 	boolean any = false;
+	unreached = null;
 	for(Areas.Area a : ctx.areas.all()) {
 	    String e = null;
 	    for(String nm : names) {
@@ -43,6 +47,7 @@ public class PileRoom {
 		if(ex instanceof BotContext.Stopped)
 		    throw(ex);
 		ctx.log("%s: can't reach %s to see how much room is left: %s", what, a.name, ex.getMessage());
+		unreached = a.name;
 		continue;
 	    }
 	    List<PileRoom.Pile> ps = piles(ctx, tiles, pileres, what);

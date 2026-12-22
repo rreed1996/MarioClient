@@ -150,17 +150,23 @@ public class Travel {
 	return("road " + l.encode());
     }
 
+    /* What the roads on a route cost together, in percent, as far as known. */
+    static double roadneed(List<NavGraph.Edge> route) {
+	double need = 0;
+	for(NavGraph.Edge e : route) {
+	    if(e.portal && (e.gobloc != null) && e.gobres.startsWith(GameFacts.s("dir.milestone")))
+		need += Math.max(0, cost(roadkey(e.gobloc)));
+	}
+	return(need);
+    }
+
     /*
      * Before setting out on a route: the known costs of its roads must fit under the maximum, so the
      * character doesn't walk to a milestone it can't use (owner, 2026-12-22). A road not travelled yet has
      * no known cost; confirm checks that one at the milestone.
      */
     static void checkroads(BotContext ctx, List<NavGraph.Edge> route) {
-	double need = 0;
-	for(NavGraph.Edge e : route) {
-	    if(e.portal && (e.gobloc != null) && e.gobres.startsWith(GameFacts.s("dir.milestone")))
-		need += Math.max(0, cost(roadkey(e.gobloc)));
-	}
+	double need = roadneed(route);
 	if(need <= 0)
 	    return;
 	double used = weariness(ctx);

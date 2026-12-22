@@ -61,6 +61,9 @@ public class ClayBot extends Bot {
 	    }
 	}
 	List<Areas.Area> das = digareas(ctx, arg(args, "area", ""));
+	if(tooweary(ctx, das))
+	    return;
+	homestart(ctx);
 	String err = Tools.put(ctx, Felling::isshovel, "shovel");
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig clay: " + err));
@@ -165,6 +168,50 @@ public class ClayBot extends Bot {
 		    (why != null) ? ("⚠ Stopped: " + why) : ((want <= 0) ? "Every shallow water tile is dug out" : ""));
 	if(why != null)
 	    throw(new IllegalStateException("Dug " + made + " clay: " + why));
+    }
+
+    /*
+     * Before anything else (owner, 2026-12-22: "it should have just went to bed"): without the Travel
+     * Weariness for the road to any of the clay areas, nothing is dug and the character goes straight to
+     * bed, which clears it. Not a failure.
+     */
+    static boolean tooweary(BotContext ctx, List<Areas.Area> das) {
+	double used = Travel.weariness(ctx), least = Double.MAX_VALUE;
+	for(Areas.Area da : das)
+	    least = Math.min(least, ctx.nav.roadneed(da));
+	if(das.isEmpty() || (least <= 0) || (used + least < 100))
+	    return(false);
+	String m = String.format("%.1f%% Travel Weariness used, the road to the clay costs %.1f%%", used, least);
+	ctx.log("Clay: %s; going to bed instead", m);
+	Notify.post("clay", "🟤 **Clay: went to bed instead of digging**", m);
+	AutoRun.setmade(0);
+	if(carried(ctx) > 0)
+	    ctx.mgr().beforebed.addAll(ctx.mgr().parsejob("clay store=only"));
+	ctx.mgr().weary = true;
+	return(true);
+    }
+
+    /*
+     * Starting in another network than the clay's storage (a run cut off on the way leaves the character
+     * there): home to the hearth fire first, as on every trip back to the storage. The storage is looked at
+     * before digging, and there may be no route to it from here.
+     */
+    static void homestart(BotContext ctx) {
+	String here = Networks.here(ctx, 30 * MCache.tilesz.x), other = null;
+	if(here == null)
+	    return;
+	for(Areas.Area a : ctx.areas.all()) {
+	    boolean takes = false;
+	    for(String nm : GameFacts.list("item.ballclay"))
+		takes |= (a.putentry(nm) != null);
+	    String net = takes ? Networks.of(a, ctx.graph, ctx.lc) : null;
+	    if(here.equals(net))
+		return;
+	    if(net != null)
+		other = net;
+	}
+	if(other != null)
+	    hearth(ctx, "starting in " + here + ", the storage is in " + other);
     }
 
     /*
@@ -555,6 +602,9 @@ public class ClayBot extends Bot {
 	List<String> names = GameFacts.list("item.ballclay");
 	int load = Math.max(1, ctx.freeslots(ctx.maininv()) - KEEPFREE) * 3;
 	int r = PileRoom.room(ctx, "Ball clay", names, GameFacts.s("obj.claypile"), load);
+	/* Not seen is not full. */
+	if((r <= 0) && (PileRoom.unreached != null))
+	    throw(new IllegalStateException("can't reach " + PileRoom.unreached + " to see how much room is left"));
 	if(r <= 0)
 	    ctx.log("Clay: the Ball Clay storage is full (make room, or raise the area's Limit or Most stockpiles)");
 	else if(r < Integer.MAX_VALUE) {
