@@ -179,9 +179,10 @@ public class DiscordHub {
 	    post("info", "✅ **" + title + "**" + (text.isEmpty() ? "" : ("\n" + text)));
     }
 
-    /* Orders: said in the notifications. */
+    /* A game server down or back up, when runs wait for it. */
     public void servernote(String text) {post("notify", text);}
 
+    /* Orders: said in the notifications. */
     public void ordernote(String text) {
 	post("notify", "📦 " + text);
     }
