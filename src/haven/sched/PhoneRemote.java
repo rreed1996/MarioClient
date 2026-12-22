@@ -108,6 +108,7 @@ public class PhoneRemote {
 			push("status", this::status);
 			push("schedules", this::schedules);
 			push("runs", this::runs);
+			push("scenarios", this::scenarios);
 			if(now - fullat > 60000) {
 			    push("forms", this::forms);
 			    fullat = now;
@@ -209,10 +210,13 @@ public class PhoneRemote {
 		    next = (n == Long.MAX_VALUE) ? 0 : n;
 		} catch(RuntimeException e) {
 		}
+		List<Object> helpers = new ArrayList<>();
+		for(String[] h : SchedData.helpers(s.helpers))
+		    helpers.add(Json.map("account", h[0], "chr", h[1]));
 		ret.add(Json.map("id", s.id, "on", s.on, "account", s.account, "chr", s.chr, "when", s.when, "job", s.job,
 				 "title", DiscordHub.shortjob(s.job, 60), "bot", w.isEmpty() ? "" : w.get(0), "values", (v == null) ? new HashMap<>() : v,
 				 "limit", s.limit, "record", s.record, "wait", s.waitbusy, "temp", s.temp, "next", next, "running", app.isrunning(s),
-				 "server", app.serverof(s), "held", app.held(s)));
+				 "server", app.serverof(s), "held", app.held(s), "helpers", helpers));
 	    }
 	}
 	return(ret);
@@ -235,6 +239,50 @@ public class PhoneRemote {
     }
 
     private static String picof(String file) {return(file.replaceFirst("\\.txt$", "") + ".png");}
+
+    /* Every scenario with its steps. A step is its line, and its bot and values when it is one plain job. */
+    private Object scenarios() {
+	List<Object> ret = new ArrayList<>();
+	for(Scenarios.Scenario s : Scenarios.current().all()) {
+	    List<Object> steps = new ArrayList<>();
+	    for(String st : s.steps) {
+		List<String> w = BotManager.words(st);
+		String bot = w.isEmpty() ? "" : w.get(0);
+		boolean plain = (BotParams.get(bot) != null) && (BotManager.splitjob(st).size() == 1);
+		steps.add(Json.map("line", st, "bot", plain ? bot : "", "values", plain ? BotParams.values(st) : new HashMap<>()));
+	    }
+	    List<Object> used = new ArrayList<>();
+	    synchronized(data) {
+		for(SchedData.Schedule sc : data.schedules) {
+		    if(runs(sc.job, s))
+			used.add(sc.id);
+		}
+	    }
+	    ret.add(Json.map("id", s.id, "rev", rev(s), "name", s.name, "stop", s.stoponfail, "steps", steps, "vars", new ArrayList<>(vars(s)), "schedules", used));
+	}
+	return(ret);
+    }
+
+    /* Changes when the scenario does, so a phone can't save over a change it hasn't seen. */
+    private static String rev(Scenarios.Scenario s) {
+	return(Integer.toHexString(Objects.hash(s.name, s.stoponfail, s.steps)));
+    }
+
+    private static Set<String> vars(Scenarios.Scenario s) {
+	Set<String> ret = new TreeSet<>();
+	for(String st : s.steps)
+	    ret.addAll(ScenarioBot.variables(st));
+	return(ret);
+    }
+
+    /* Does this job run scenario s? */
+    private static boolean runs(String job, Scenarios.Scenario s) {
+	List<String> w = BotManager.words(job);
+	if(w.isEmpty() || !w.get(0).equals("scenario"))
+	    return(false);
+	Map<String, String> v = BotParams.values(job);
+	return(v.containsKey("id") ? v.get("id").equals(Integer.toString(s.id)) : v.getOrDefault("name", "").trim().equalsIgnoreCase(s.name));
+    }
 
     /* What the schedule form needs: bots with their settings, scenarios with their variables, characters, and the lists to pick from. */
     private Object forms() {
@@ -290,7 +338,7 @@ public class PhoneRemote {
 	}
 	List<Object> scens = new ArrayList<>();
 	List<String> names = new ArrayList<>();
-	for(Scenarios.Scenario s : Scenarios.get().all()) {
+	for(Scenarios.Scenario s : Scenarios.current().all()) {
 	    Set<String> vars = new TreeSet<>();
 	    for(String st : s.steps)
 		vars.addAll(ScenarioBot.variables(st));
@@ -436,6 +484,15 @@ public class PhoneRemote {
 	}
 	case "botlog":
 	    return(new Answer(clip(DiscordHub.tail(Store.dir().resolve("botlog.txt"), 200)), null));
+	case "savescenario":
+	    return(new Answer(savescenario(a), null));
+	case "deletescenario": {
+	    Scenarios all = Scenarios.reload();
+	    Scenarios.Scenario s = scenario(all, a);
+	    all.remove(s);
+	    app.scenarioschanged();
+	    return(new Answer("Deleted " + s.name, null));
+	}
 	case "update":
 	    return(new Answer(plain(hub.startupdate()), null));
 	case "switch": {
@@ -468,6 +525,112 @@ public class PhoneRemote {
 	}
     }
 
+    /* The scenario a phone names, if it is as the phone last saw it. */
+    private static Scenarios.Scenario scenario(Scenarios all, Map<String, Object> a) {
+	Scenarios.Scenario s = all.get(Integer.parseInt(arg(a, "id")));
+	if(s == null)
+	    throw(new IllegalStateException("That scenario is gone: it was deleted on the computer"));
+	if(!rev(s).equals(arg(a, "rev")))
+	    throw(new IllegalStateException("This scenario was changed on the computer meanwhile. Nothing was saved: open it again"));
+	return(s);
+    }
+
+    private static String line(String s) {return(s.replaceAll("[\\r\\n\\t]+", " ").trim());}
+
+    /* A whole scenario, new (no id) or changed. All is checked before anything is saved. */
+    private synchronized String savescenario(Map<String, Object> a) {
+	Scenarios all = Scenarios.reload();
+	Scenarios.Scenario s = arg(a, "id").isEmpty() ? null : scenario(all, a);
+	String name = line(arg(a, "name")).replace("\"", "");
+	if(name.isEmpty())
+	    throw(new IllegalArgumentException("Give the scenario a name"));
+	Scenarios.Scenario other = all.byname(name);
+	if((other != null) && (other != s))
+	    throw(new IllegalArgumentException("There is a scenario called " + other.name + " already"));
+	Set<String> lines = new HashSet<>();
+	for(Scenarios.Scenario o : all.all())
+	    lines.addAll(o.steps);
+	List<String> steps = new ArrayList<>();
+	if(a.get("steps") instanceof List) {
+	    for(Object o : (List<?>)a.get("steps"))
+		steps.add(step(Json.obj(o), steps.size() + 1, lines));
+	}
+	List<String> notes = new ArrayList<>();
+	Set<String> had = (s == null) ? new TreeSet<>() : vars(s);
+	List<SchedData.Schedule> used = new ArrayList<>();
+	if(s == null) {
+	    s = all.create(name);
+	} else {
+	    synchronized(data) {
+		boolean renamed = false;
+		for(SchedData.Schedule sc : data.schedules) {
+		    if(!runs(sc.job, s))
+			continue;
+		    used.add(sc);
+		    if(!s.name.equals(name) && !BotParams.values(sc.job).containsKey("id")) {
+			sc.job = withname(sc.job, name);
+			renamed = true;
+		    }
+		}
+		for(SchedData.Maker m : data.makers) {
+		    if(!s.name.equals(name) && runs(m.job, s) && !BotParams.values(m.job).containsKey("id")) {
+			m.job = withname(m.job, name);
+			renamed = true;
+		    }
+		}
+		if(renamed) {
+		    data.save();
+		    notes.add("this computer's schedules use the new name");
+		}
+	    }
+	    s.name = name;
+	}
+	s.stoponfail = !Boolean.FALSE.equals(a.get("stop"));
+	s.steps.clear();
+	s.steps.addAll(steps);
+	all.save();
+	app.scenarioschanged();
+	app.changed();
+	/* A variable that is new needs a value in each schedule. */
+	for(SchedData.Schedule sc : used) {
+	    Set<String> miss = vars(s);
+	    miss.removeAll(had);
+	    miss.removeAll(BotParams.values(sc.job).keySet());
+	    if(!miss.isEmpty())
+		notes.add("schedule #" + sc.id + " now needs a value for " + String.join(", ", miss));
+	}
+	return("Saved " + name + (notes.isEmpty() ? "" : ("; " + String.join("; ", notes))));
+    }
+
+    private static String withname(String job, String name) {
+	Map<String, String> v = BotParams.values(job);
+	v.put("name", name);
+	return(BotParams.job("scenario", v));
+    }
+
+    /* A step's line: one kept as it was, or a bot with its values, checked as the step window does. */
+    private static String step(Map<String, Object> o, int n, Set<String> lines) {
+	String bot = arg(o, "bot");
+	if(bot.isEmpty()) {
+	    String ln = arg(o, "line");
+	    if(!lines.contains(ln))
+		throw(new IllegalArgumentException("Step " + n + ": choose what to run"));
+	    return(ln);
+	}
+	Map<String, String> v = new LinkedHashMap<>();
+	Map<String, Object> vals = Json.obj(o.get("values"));
+	for(String k : vals.keySet())
+	    v.put(k, line(arg(vals, k)));
+	if(bot.equals("scenario"))
+	    throw(new IllegalArgumentException("Step " + n + ": a scenario can't run another scenario"));
+	if((BotParams.get(bot) == null) || Unfinished.hidden(bot, v))
+	    throw(new IllegalArgumentException("Step " + n + ": no bot called " + bot));
+	List<String> miss = BotParams.missing(bot, v);
+	if(!miss.isEmpty())
+	    throw(new IllegalArgumentException("Step " + n + " (" + BotParams.get(bot).title + ") needs: " + String.join(", ", miss)));
+	return(BotParams.job(bot, v));
+    }
+
     /* Only the files the run history names. */
     private static Path runfile(String file) {
 	for(String[] h : SchedData.history()) {
@@ -481,6 +644,20 @@ public class PhoneRemote {
     private void fill(SchedData.Schedule s, Map<String, Object> a) {
 	if(a.containsKey("chr"))
 	    hub.setchar(s, arg(a, "account") + "/" + arg(a, "chr"));
+	if(a.get("helpers") instanceof List) {
+	    List<String> hs = new ArrayList<>();
+	    for(Object o : (List<?>)a.get("helpers")) {
+		SchedData.Schedule h = new SchedData.Schedule();
+		hub.setchar(h, arg(Json.obj(o), "account") + "/" + arg(Json.obj(o), "chr"));
+		hs.add(h.account + "/" + h.chr);
+	    }
+	    s.helpers = String.join(", ", hs);
+	}
+	if(a.containsKey("chr") || a.containsKey("helpers")) {
+	    List<String> bad = data.checkhelpers(s.account, s.helpers);
+	    if(!bad.isEmpty())
+		throw(new IllegalArgumentException("Please " + String.join(", ", bad)));
+	}
 	if(a.containsKey("when"))
 	    hub.setwhen(s, arg(a, "when"));
 	if(a.containsKey("bot")) {
@@ -489,7 +666,7 @@ public class PhoneRemote {
 		v.put(e.getKey(), arg(Json.obj(a.get("values")), e.getKey()));
 	    String bot = arg(a, "bot");
 	    if(bot.equals("scenario")) {
-		Scenarios.Scenario sc = Scenarios.get().byname(v.getOrDefault("name", ""));
+		Scenarios.Scenario sc = Scenarios.current().byname(v.getOrDefault("name", ""));
 		if(sc == null)
 		    throw(new IllegalArgumentException("Choose a scenario"));
 		for(String st : sc.steps) {

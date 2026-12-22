@@ -28,6 +28,10 @@ public class SchedulerApp extends JFrame {
     private final Map<Integer, SchedData.Schedule> runs = new java.util.concurrent.ConcurrentHashMap<>();
     final DiscordHub hub;
     final PhoneRemote phone;
+    private final ScenarioTab scentab;
+
+    /* Scenarios changed from the phone: refresh their tab. */
+    void scenarioschanged() {SwingUtilities.invokeLater(scentab::again);}
     final ServerStatus server = new ServerStatus();
 
     /* Setting "holddown" (on unless "off"): nothing starts while the game server is down. */
@@ -150,7 +154,7 @@ public class SchedulerApp extends JFrame {
 	JTabbedPane tabs = new JTabbedPane();
 	tabs.add("Schedules", schedtab());
 	/* Make and change scenarios here too, steps with the schedule form. */
-	tabs.add("Scenarios", new ScenarioTab());
+	tabs.add("Scenarios", scentab = new ScenarioTab());
 	/* Charts and reports for #information, scheduled here. */
 	tabs.add("Reports", reporttab = new ReportTab(this, data, hub));
 	/* Orders: an item and an amount, gathered by order scripts in each character's order window. */

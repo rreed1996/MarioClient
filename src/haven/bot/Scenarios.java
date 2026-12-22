@@ -9,7 +9,7 @@ import java.util.*;
  *   step<TAB>job line
  */
 public class Scenarios {
-    private static final String FILE = "scenarios.txt";
+    public static final String FILE = "scenarios.txt";
     private static Scenarios instance = null;
 
     public static class Scenario {
@@ -54,6 +54,18 @@ public class Scenarios {
     /* Reads the file again. */
     public static synchronized Scenarios reload() {
 	instance = new Scenarios();
+	return(instance);
+    }
+
+    private static long readat = -1;
+
+    /* As get(), read again if the file has changed since (saved in a game or on another computer). */
+    public static synchronized Scenarios current() {
+	long t = Store.dir().resolve(FILE).toFile().lastModified();
+	if((instance == null) || (t != readat)) {
+	    readat = t;
+	    instance = new Scenarios();
+	}
 	return(instance);
     }
 

@@ -228,17 +228,7 @@ public class SchedDialog extends JDialog {
 	if(ch.isEmpty()) problems.add("give a character");
 	problems.addAll(what.problems());
 	if(bad != null) problems.add("when: " + bad);
-	Set<String> accs = new HashSet<>();
-	if(a != null)
-	    accs.add(a);
-	for(String[] h : SchedData.helpers(helpertext())) {
-	    if(data.account(h[0]) == null)
-		problems.add("give helpers as Account/Character (no account called " + h[0] + ")");
-	    else if(h[1].isEmpty())
-		problems.add("give each helper's character (" + h[0] + "/Character)");
-	    else if(!accs.add(h[0]))
-		problems.add("use another account for each helper (" + h[0] + " is in twice; one account plays one character at a time)");
-	}
+	problems.addAll(data.checkhelpers(a, helpertext()));
 	if(!problems.isEmpty()) {
 	    JOptionPane.showMessageDialog(this, "Please " + String.join(", ", problems) + ".");
 	    return;

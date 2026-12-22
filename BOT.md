@@ -721,5 +721,7 @@ The phone app shows and changes the Scheduler of any computer that is on. It goe
 - The app needs the project URL and the publishable key. The secret key stays on the computers.
 - A command that no computer picks up within 2 minutes is dropped. It never runs late.
 - Update and Switch to beta or stable do what `!update`, `!betaupdate` and `!stableupdate` do. They wait for the runs going on.
+- Scenarios can be made, changed and deleted. Renaming one renames it in this computer's schedules too.
+- A schedule can have more characters (Also run by). They run the same job at the same time, one per account.
 - `!phones` lists the paired phones. `!phones remove N` shuts one out.
 - Game logins are never sent to the database.

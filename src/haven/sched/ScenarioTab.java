@@ -94,6 +94,12 @@ public class ScenarioTab extends JPanel {
 	showsteps();
     }
 
+    /* Changed from the phone: shown again, the same scenario chosen. */
+    void again() {
+	int i = slist.getSelectedIndex();
+	refresh(((i < 0) || (i >= ids.size())) ? -1 : ids.get(i));
+    }
+
     private void showsteps() {
 	int sel = steplist.getSelectedIndex();
 	steps.clear();

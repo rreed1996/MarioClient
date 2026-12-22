@@ -67,6 +67,23 @@ public class SchedData {
 	return(ret);
     }
 
+    /* What is wrong with these helpers for a schedule of this account; empty if nothing. */
+    public List<String> checkhelpers(String account, String text) {
+	List<String> problems = new ArrayList<>();
+	Set<String> accs = new HashSet<>();
+	if(account != null)
+	    accs.add(account);
+	for(String[] h : helpers(text)) {
+	    if(account(h[0]) == null)
+		problems.add("give helpers as Account/Character (no account called " + h[0] + ")");
+	    else if(h[1].isEmpty())
+		problems.add("give each helper's character (" + h[0] + "/Character)");
+	    else if(!accs.add(h[0]))
+		problems.add("use another account for each helper (" + h[0] + " is in twice; one account plays one character at a time)");
+	}
+	return(problems);
+    }
+
     /* An order: an item (or item group pattern) and how many to gather. */
     public static class Order {
 	public int id;

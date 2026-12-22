@@ -2584,6 +2584,7 @@ public class DiscordHub {
     void change(SchedData.Schedule s, SchedData.Schedule c) {
 	synchronized(data) {
 	    s.when = c.when; s.job = c.job; s.account = c.account; s.chr = c.chr; s.limit = c.limit; s.record = c.record; s.waitbusy = c.waitbusy;
+	    s.helpers = c.helpers;
 	    data.save();
 	}
 	app.changed();
