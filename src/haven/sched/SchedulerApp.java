@@ -27,6 +27,7 @@ public class SchedulerApp extends JFrame {
     /* Runs in progress by schedule id. One per account, at most data.maxruns(). */
     private final Map<Integer, SchedData.Schedule> runs = new java.util.concurrent.ConcurrentHashMap<>();
     final DiscordHub hub;
+    final PhoneRemote phone;
 
     /* The runs going on now. */
     List<SchedData.Schedule> runs() {return(new ArrayList<>(runs.values()));}
@@ -121,6 +122,7 @@ public class SchedulerApp extends JFrame {
 	data.load();
 	Autostart.apply(data);
 	hub = new DiscordHub(this, data);
+	phone = new PhoneRemote(this, data, hub);
 	setIconImage(icon(32));
 	JTabbedPane tabs = new JTabbedPane();
 	tabs.add("Schedules", schedtab());
@@ -169,6 +171,7 @@ public class SchedulerApp extends JFrame {
 	tray();
 	refresh();
 	hub.restart();
+	phone.start();
 	Thread t = new Thread(this::loop, "Scheduler");
 	t.setDaemon(true);
 	t.start();
@@ -1323,6 +1326,15 @@ public class SchedulerApp extends JFrame {
 		    }
 		    JOptionPane.showMessageDialog(this, (err == null) ? "Saved." : "Saved, but starting with Windows couldn't be set: " + err);
 		}));
+	JLabel ph = new JLabel("Phone app: " + phone.state());
+	new javax.swing.Timer(3000, e -> ph.setText("Phone app: " + phone.state())).start();
+	p.add(ph);
+	JPanel pb = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+	pb.add(button("Pair a phone", () -> new Thread(() -> {
+		    String r = phone.pairtext().replaceAll("[*`]", "");
+		    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this, r));
+		}, "Pair phone").start()));
+	p.add(pb);
 	p.add(new JLabel("Data, tokens and run logs: " + SchedData.dir()));
 	JPanel outer = new JPanel(new BorderLayout());
 	outer.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));

@@ -1159,6 +1159,8 @@ public class DiscordHub {
 	{"yes", "!yes N", "Answers yes to a run's question N (posted in #scheduler-notifications), e.g. whether the clearing job may destroy a kind of object."},
 	{"no", "!no N", "Answers no to a run's question N."},
 	{"close", "!close [N|CHARACTER]", "Lists the games open on this PC, numbered; `!close 2` or `!close Mario` closes that game's program at once, also one opened by hand, with no log out first. One still open after 10 s is ended by force."},
+	{"pair", "!pair", "A code to pair the phone app with your computers: type it in the app within 10 minutes. It works once."},
+	{"phones", "!phones [remove N]", "The paired phones; `!phones remove 2` shuts one out (a lost phone, for example)."},
 	{"stop", "!stop N", "Stops run N (`!stop` alone when only one is going on); it ends and logs out."},
 	{"videos", "!videos", "The recorded runs in #run-videos, numbered, newest first."},
 	{"delvideo", "!delvideo N", "Deletes run videos from Discord: `!delvideo 3`, `!delvideo 2-5`, `!delvideo 1,4`, `!delvideo older 7` (days), `!delvideo all`. Add `everything` to also delete the PC's recordings, frames and comments for those runs (the run log and screenshot stay); `!delvideo everything` (or `all everything`) also deletes recordings whose threads are already gone. Typing `!delete` inside a run's thread deletes that thread and the recording on the PC."},
@@ -1367,13 +1369,7 @@ public class DiscordHub {
 	    setchar(s, p[0].trim());
 	    setwhen(s, p[1].trim());
 	    setjob(s, p[2].trim());
-	    synchronized(data) {
-		s.id = data.newid();
-		s.last = System.currentTimeMillis();	/* due at the next time, not at once */
-		data.schedules.add(s);
-		data.save();
-	    }
-	    app.changed();
+	    add(s);
 	    return("Added: " + describe(s));
 	}
 	case "edit": {
@@ -1403,11 +1399,7 @@ public class DiscordHub {
 		default: throw(new IllegalArgumentException("Can't change \"" + k + "\": use when, job, limit, record, busy or char"));
 		}
 	    }
-	    synchronized(data) {
-		s.when = c.when; s.job = c.job; s.account = c.account; s.chr = c.chr; s.limit = c.limit; s.record = c.record; s.waitbusy = c.waitbusy;
-		data.save();
-	    }
-	    app.changed();
+	    change(s, c);
 	    return("Changed: " + describe(s));
 	}
 	case "delete": {
@@ -1416,21 +1408,13 @@ public class DiscordHub {
 	    if((w.length < 2) || !w[1].equalsIgnoreCase("yes")) {
 		return("Delete " + describe(s) + "?\nConfirm with `!delete " + s.id + " yes`");
 	    }
-	    synchronized(data) {
-		data.schedules.remove(s);
-		data.save();
-	    }
-	    app.changed();
+	    delete(s);
 	    return("Deleted #" + s.id + ".");
 	}
 	case "pause":
 	case "resume": {
 	    SchedData.Schedule s = byid(rest);
-	    synchronized(data) {
-		s.on = cmd.equals("resume");
-		data.save();
-	    }
-	    app.changed();
+	    turn(s, cmd.equals("resume"));
 	    return((s.on ? "Resumed: " : "Paused: ") + describe(s));
 	}
 	case "run": {
@@ -1675,6 +1659,10 @@ public class DiscordHub {
 	    return("Build: " + Updater.version(data));
 	case "close":
 	    return(close(rest.trim()));
+	case "pair":
+	    return(app.phone.pairtext());
+	case "phones":
+	    return(app.phone.phones(rest.trim()));
 	case "yes":
 	case "no":
 	    return(answer(rest, cmd));
@@ -1692,8 +1680,8 @@ public class DiscordHub {
 		return("Several runs are going on: " + ids(rs) + ". Say which, e.g. `!stop " + rs.get(0).id + "`.");
 	    }
 	    try {
-		Files.write(Store.dir().resolve(Notify.forrun(Notify.STOPREQ, (r == null) ? "" : Integer.toString(r.id))), new byte[0]);
-	    } catch(Exception e) {
+		askstop((r == null) ? "" : Integer.toString(r.id));
+	    } catch(java.io.IOException e) {
 		return("Couldn't ask the client to stop: " + e.getMessage());
 	    }
 	    return((r == null) ? "Asked a client started by hand to stop its bot (no scheduled run is going on)." : ("Stopping #" + r.id + "; it will log out."));
@@ -1891,17 +1879,8 @@ public class DiscordHub {
 		id = Integer.toString(rs.get(0).id);
 	    else if(rs.size() > 1)
 		return("Several runs are going on: " + ids(rs) + ". Say which, e.g. `!shot " + rs.get(0).id + "`.");
-	    Path png = Store.dir().resolve(Notify.forrun(Notify.SHOT, id)), req = Store.dir().resolve(Notify.forrun(Notify.SHOTREQ, id));
-	    long before = png.toFile().lastModified();
-	    try {
-		Files.write(req, new byte[0]);
-		long end = System.currentTimeMillis() + 20000;
-		while((png.toFile().lastModified() == before) && (System.currentTimeMillis() < end))
-		    Thread.sleep(500);
-		Files.deleteIfExists(req);
-	    } catch(Exception e) {
-	    }
-	    if(png.toFile().lastModified() == before)
+	    Path png = shot(id);
+	    if(png == null)
 		return("No picture came back: is " + (id.isEmpty() ? "a client" : ("#" + id)) + " running?");
 	    postfile("commands", id.isEmpty() ? "The game now:" : ("#" + id + " now:"), png);
 	    return(null);
@@ -1914,6 +1893,26 @@ public class DiscordHub {
 	default:
 	    return("Unknown command !" + cmd + ". `!help` lists them.");
 	}
+    }
+
+    /* Asks run id's game ("": one started by hand) to stop its bot. */
+    static void askstop(String id) throws java.io.IOException {
+	Files.write(Store.dir().resolve(Notify.forrun(Notify.STOPREQ, id)), new byte[0]);
+    }
+
+    /* A picture of run id's game as it is now ("": a game started by hand); null if none comes within 20 s. */
+    static Path shot(String id) {
+	Path png = Store.dir().resolve(Notify.forrun(Notify.SHOT, id)), req = Store.dir().resolve(Notify.forrun(Notify.SHOTREQ, id));
+	long before = png.toFile().lastModified();
+	try {
+	    Files.write(req, new byte[0]);
+	    long end = System.currentTimeMillis() + 20000;
+	    while((png.toFile().lastModified() == before) && (System.currentTimeMillis() < end))
+		Thread.sleep(500);
+	    Files.deleteIfExists(req);
+	} catch(Exception e) {
+	}
+	return((png.toFile().lastModified() == before) ? null : png);
     }
 
     private static String meterline(Map<String, Object> c) {
@@ -2118,7 +2117,7 @@ public class DiscordHub {
     }
 
     /* The Scheduler's own build, as it started (!status shows the version actually running). */
-    private final String startbuild;
+    final String startbuild;
 
     /* !status card: build, runs, open games, storage, next 5 schedules. */
     private String status() {
@@ -2252,7 +2251,7 @@ public class DiscordHub {
     }
 
     /* A game open on this PC: its process, character ("" at the login screen), run number ("" by hand), last heartbeat. */
-    private static class Game {
+    static class Game {
 	long pid, seen;
 	String chr, run;
 	Path file;
@@ -2261,7 +2260,7 @@ public class DiscordHub {
 	}
     }
 
-    private static List<Game> gamelist() {
+    static List<Game> gamelist() {
 	List<Game> ret = new ArrayList<>();
 	Path d = Store.dir().resolve(Notify.CLIENTS);
 	try(DirectoryStream<Path> ds = Files.newDirectoryStream(d, "alive-*.txt")) {
@@ -2320,7 +2319,10 @@ public class DiscordHub {
 	    if(g == null)
 		return("No open game plays " + which + ". `!close` lists them.");
 	}
-	Game t = g;
+	return(close(g));
+    }
+
+    static String close(Game t) {
 	if(!t.run.isEmpty()) {
 	    try {
 		Path runs = SchedData.dir().resolve("runs");
@@ -2447,7 +2449,7 @@ public class DiscordHub {
 			     s.account, s.chr, s.when, s.job, s.limit, s.record ? "on" : "off", s.waitbusy ? "wait" : "skip", nx) + (s.temp ? " · re-check, deletes itself after running" : ""));
     }
 
-    private SchedData.Schedule byid(String n) {
+    SchedData.Schedule byid(String n) {
 	int id;
 	try {
 	    id = Integer.parseInt(n.trim().replaceFirst("^#", ""));
@@ -2463,7 +2465,7 @@ public class DiscordHub {
 	throw(new IllegalArgumentException("No schedule #" + id + " (`!schedules` lists them)"));
     }
 
-    private static SchedData.Schedule copy(SchedData.Schedule s) {
+    static SchedData.Schedule copy(SchedData.Schedule s) {
 	SchedData.Schedule c = new SchedData.Schedule();
 	c.id = s.id; c.on = s.on; c.account = s.account; c.chr = s.chr; c.when = s.when; c.job = s.job; c.last = s.last; c.limit = s.limit; c.record = s.record;
 	c.waitbusy = s.waitbusy;
@@ -2472,6 +2474,43 @@ public class DiscordHub {
 	c.until = s.until;
 	c.helpers = s.helpers;
 	return(c);
+    }
+
+    /* Changes to the schedules, saved and shown in the window (Discord and the phone). */
+
+    void add(SchedData.Schedule s) {
+	synchronized(data) {
+	    s.id = data.newid();
+	    s.last = System.currentTimeMillis();	/* due at the next time, not at once */
+	    data.schedules.add(s);
+	    data.save();
+	}
+	app.changed();
+    }
+
+    /* Gives s what was changed on its copy c. */
+    void change(SchedData.Schedule s, SchedData.Schedule c) {
+	synchronized(data) {
+	    s.when = c.when; s.job = c.job; s.account = c.account; s.chr = c.chr; s.limit = c.limit; s.record = c.record; s.waitbusy = c.waitbusy;
+	    data.save();
+	}
+	app.changed();
+    }
+
+    void delete(SchedData.Schedule s) {
+	synchronized(data) {
+	    data.schedules.remove(s);
+	    data.save();
+	}
+	app.changed();
+    }
+
+    void turn(SchedData.Schedule s, boolean on) {
+	synchronized(data) {
+	    s.on = on;
+	    data.save();
+	}
+	app.changed();
     }
 
     /* busy=wait or busy=skip (for a schedule whose account is already running something). */
@@ -2486,14 +2525,14 @@ public class DiscordHub {
 
     /* The same checks as the Scheduler's window. */
 
-    private void setwhen(SchedData.Schedule s, String when) {
+    void setwhen(SchedData.Schedule s, String when) {
 	String bad = SchedData.checkwhen(when);
 	if(bad != null)
 	    throw(new IllegalArgumentException("When \"" + when + "\": " + bad));
 	s.when = when;
     }
 
-    private void setjob(SchedData.Schedule s, String job) {
+    void setjob(SchedData.Schedule s, String job) {
 	List<String> w = BotManager.words(job);
 	if(w.isEmpty())
 	    throw(new IllegalArgumentException("The job is empty"));
@@ -2509,7 +2548,7 @@ public class DiscordHub {
 	s.job = job;
     }
 
-    private void setchar(SchedData.Schedule s, String spec) {
+    void setchar(SchedData.Schedule s, String spec) {
 	String acct = null, chr = spec;
 	int sl = spec.indexOf('/');
 	if(sl >= 0) {
@@ -2537,7 +2576,7 @@ public class DiscordHub {
 	s.chr = chr;
     }
 
-    private static List<String> tail(Path p, int n) {
+    static List<String> tail(Path p, int n) {
 	try {
 	    List<String> all = Files.readAllLines(p, StandardCharsets.UTF_8);
 	    return(all.subList(Math.max(0, all.size() - n), all.size()));

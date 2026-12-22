@@ -705,3 +705,17 @@ create table public.kv (
 grant usage on schema public to service_role;
 grant select, insert, update, delete on table public.kv to service_role;
 ```
+
+## Phone app
+
+The phone app shows and changes the Scheduler of any computer that is on. It goes through the Supabase project of the shared setup, so no port is opened.
+
+1. Set up the shared setup above on each computer.
+2. Run `etc/phone/setup.sql` once in Supabase's SQL editor.
+3. Restart the Scheduler. Settings shows "Phone app: ready".
+4. Type `!pair` in Discord, or press Pair a phone under Settings, and type the code in the app. One code is enough for all computers.
+
+- The app needs the project URL and the publishable key. The secret key stays on the computers.
+- A command that no computer picks up within 2 minutes is dropped. It never runs late.
+- `!phones` lists the paired phones. `!phones remove N` shuts one out.
+- Game logins are never sent to the database.

@@ -1,0 +1,534 @@
+package haven.sched;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.Duration;
+import java.util.*;
+import java.util.List;
+import java.util.concurrent.*;
+import haven.bot.*;
+import haven.bot.scripts.ScenarioBot;
+
+/*
+ * The phone app's side of the Scheduler, through the shared setup's Supabase project
+ * (etc/phone/setup.sql). Asks for commands every 10 s, every 2 s while a phone is looking,
+ * and sends what the phone shows when it changes. Only outgoing connections.
+ */
+public class PhoneRemote {
+    private final SchedulerApp app;
+    private final SchedData data;
+    private final DiscordHub hub;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+    private final ExecutorService work = Executors.newCachedThreadPool(r -> {
+	    Thread t = new Thread(r, "Phone command");
+	    t.setDaemon(true);
+	    return(t);
+	});
+    private final Map<String, String> sent = new HashMap<>();
+    private volatile String state = "starting";
+    private String url = "", key = "";
+    private final String computer = computer();
+
+    PhoneRemote(SchedulerApp app, SchedData data, DiscordHub hub) {
+	this.app = app;
+	this.data = data;
+	this.hub = hub;
+    }
+
+    String state() {return(state);}
+
+    private static String computer() {
+	String n = System.getenv("COMPUTERNAME");
+	if((n != null) && !n.isEmpty())
+	    return(n);
+	try {
+	    return(java.net.InetAddress.getLocalHost().getHostName());
+	} catch(IOException e) {
+	    return("computer");
+	}
+    }
+
+    void start() {
+	Thread t = new Thread(this::loop, "Phone remote");
+	t.setDaemon(true);
+	t.start();
+    }
+
+    /* The database */
+
+    private static class Refused extends IOException {
+	final int code;
+	Refused(int code, String msg) {super(msg); this.code = code;}
+    }
+
+    private boolean setup() {
+	Properties p = Sync.settings();
+	url = p.getProperty("url", "").trim();
+	key = p.getProperty("secret", "").trim();
+	return(!url.isEmpty() && !key.isEmpty());
+    }
+
+    private Object call(String method, String path, Object body, String prefer) throws IOException, InterruptedException {
+	HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url + "/rest/v1/" + path)).timeout(Duration.ofSeconds(30))
+	    .header("apikey", key).header("Content-Type", "application/json");
+	if(prefer != null)
+	    b.header("Prefer", prefer);
+	b.method(method, (body == null) ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(Json.write(body), StandardCharsets.UTF_8));
+	HttpResponse<String> r = http.send(b.build(), HttpResponse.BodyHandlers.ofString());
+	if(r.statusCode() / 100 != 2)
+	    throw(new Refused(r.statusCode(), "the database said " + r.statusCode() + ": " + r.body()));
+	return(r.body().trim().isEmpty() ? null : Json.parse(r.body()));
+    }
+
+    private void loop() {
+	long fullat = 0;
+	int fails = 0;
+	while(true) {
+	    long wait = 10000;
+	    try {
+		if(!setup()) {
+		    state = "needs the shared setup (game: Custom settings > Shared setup)";
+		    wait = 60000;
+		} else {
+		    Map<String, Object> r = Json.obj(call("POST", "rpc/remote_beat", Json.map("p_computer", computer), null));
+		    boolean looking = Boolean.TRUE.equals(r.get("looking"));
+		    Object cmds = r.get("commands");
+		    if(cmds instanceof List) {
+			for(Object c : (List<?>)cmds)
+			    take(Json.obj(c));
+		    }
+		    /* Nobody looking: kept fresh once a minute, for the first look. */
+		    long now = System.currentTimeMillis();
+		    if(looking || (now - fullat > 60000)) {
+			push("status", this::status);
+			push("schedules", this::schedules);
+			push("runs", this::runs);
+			if(now - fullat > 60000) {
+			    push("forms", this::forms);
+			    fullat = now;
+			}
+		    }
+		    state = "ready (this computer is \"" + computer + "\")" + (looking ? ", a phone is connected" : "");
+		    fails = 0;
+		    wait = looking ? 2000 : 10000;
+		}
+	    } catch(InterruptedException e) {
+		return;
+	    } catch(Refused e) {
+		state = (e.code == 404) ? "the database isn't set up for the phone yet (etc/phone/setup.sql in Supabase's SQL Editor)" : e.getMessage();
+		wait = 60000;
+	    } catch(Exception e) {
+		state = "offline: " + ((e.getMessage() == null) ? e.getClass().getSimpleName() : e.getMessage());
+		wait = Math.min(60000, 5000L << Math.min(4, fails++));
+	    }
+	    try {
+		Thread.sleep(wait);
+	    } catch(InterruptedException e) {
+		return;
+	    }
+	}
+    }
+
+    private void push(String part, Callable<Object> what) throws IOException, InterruptedException {
+	Object v;
+	try {
+	    v = what.call();
+	} catch(Exception e) {
+	    e.printStackTrace();
+	    return;
+	}
+	String text = Json.write(v);
+	if(text.equals(sent.get(part)))
+	    return;
+	call("POST", "remote_state?on_conflict=computer,part",
+	     Json.map("computer", computer, "part", part, "value", v, "changed", "now"), "resolution=merge-duplicates,return=minimal");
+	sent.put(part, text);
+    }
+
+    /* What the phone shows */
+
+    private Object status() {
+	List<Object> rs = new ArrayList<>(), gs = new ArrayList<>();
+	List<SchedData.Schedule> going = app.runs();
+	List<String> log = (going.size() == 1) ? DiscordHub.tail(Store.dir().resolve("botlog.txt"), 1) : Collections.emptyList();
+	for(SchedData.Schedule s : going)
+	    rs.add(Json.map("id", s.id, "title", DiscordHub.shortjob(s.job, 60), "account", s.account, "chr", s.chr, "started", s.last,
+			    "now", log.isEmpty() ? "" : log.get(0)));
+	for(DiscordHub.Game g : DiscordHub.gamelist()) {
+	    if(System.currentTimeMillis() - g.seen < 90000)
+		gs.add(Json.map("pid", g.pid, "chr", g.chr, "run", g.run));
+	}
+	return(Json.map("build", hub.startbuild.replaceFirst(" \\([^()]*ago\\)$", ""), "updating", hub.updating(), "maxruns", data.maxruns(), "runs", rs, "games", gs));
+    }
+
+    private Object schedules() {
+	List<Object> ret = new ArrayList<>();
+	synchronized(data) {
+	    for(SchedData.Schedule s : data.schedules) {
+		List<String> w = BotManager.words(s.job);
+		Map<String, String> v = BotParams.values(s.job);
+		long next = 0;
+		try {
+		    long n = SchedData.next(s.when, s.last, System.currentTimeMillis());
+		    next = (n == Long.MAX_VALUE) ? 0 : n;
+		} catch(RuntimeException e) {
+		}
+		ret.add(Json.map("id", s.id, "on", s.on, "account", s.account, "chr", s.chr, "when", s.when, "job", s.job,
+				 "title", DiscordHub.shortjob(s.job, 60), "bot", w.isEmpty() ? "" : w.get(0), "values", (v == null) ? new HashMap<>() : v,
+				 "limit", s.limit, "record", s.record, "wait", s.waitbusy, "temp", s.temp, "next", next, "running", app.isrunning(s)));
+	    }
+	}
+	return(ret);
+    }
+
+    private Object runs() {
+	List<Object> ret = new ArrayList<>();
+	Path dir = SchedData.dir().resolve("runs");
+	for(String[] h : SchedData.history()) {
+	    if(ret.size() >= 40)
+		break;
+	    String file = (h.length > 6) ? h[6] : "";
+	    try {
+		ret.add(Json.map("start", Long.parseLong(h[0]), "end", Long.parseLong(h[1]), "id", Integer.parseInt(h[2]), "who", h[3],
+				 "ok", h[4].equals("OK"), "msg", h[5], "file", file, "picture", !file.isEmpty() && Files.exists(dir.resolve(picof(file)))));
+	    } catch(RuntimeException e) {
+	    }
+	}
+	return(ret);
+    }
+
+    private static String picof(String file) {return(file.replaceFirst("\\.txt$", "") + ".png");}
+
+    /* What the schedule form needs: bots with their settings, scenarios with their variables, characters, and the lists to pick from. */
+    private Object forms() {
+	List<Areas.Area> areas;
+	try {
+	    areas = new Areas("Scheduler").all();
+	} catch(RuntimeException e) {
+	    areas = new ArrayList<>();
+	}
+	Map<String, Object> lists = new TreeMap<>();
+	lists.put("area", areanames(areas, null));
+	List<Object> bots = new ArrayList<>();
+	for(BotParams.Bot b : BotParams.all()) {
+	    if(Unfinished.hidden(b.id, null))
+		continue;
+	    List<Object> ps = new ArrayList<>();
+	    for(BotParams.P p : b.params) {
+		String list = "";
+		switch(p.kind) {
+		case AREA:
+		    list = (p.role == null) ? "area" : ("area:" + p.role);
+		    if(!lists.containsKey(list))
+			lists.put(list, areanames(areas, p.role));
+		    break;
+		case SCENARIO:
+		    list = "scenario";
+		    break;
+		case STONE:
+		    list = "stone";
+		    if(!lists.containsKey(list))
+			lists.put(list, new ArrayList<>(Paving.stonenames(areas)));
+		    break;
+		case WOOD:
+		    list = "wood";
+		    if(!lists.containsKey(list)) {
+			Trees.reload();
+			lists.put(list, new ArrayList<>(Trees.kindnames()));
+		    }
+		    break;
+		case TOOL:
+		    list = "tool";
+		    if(!lists.containsKey(list)) {
+			ToolLib.reload();
+			lists.put(list, new ArrayList<>(ToolLib.names()));
+		    }
+		    break;
+		default:
+		}
+		ps.add(Json.map("name", p.name, "label", p.label, "desc", p.desc, "kind", p.kind.name().toLowerCase(Locale.ROOT), "def", p.def,
+				"required", p.required, "choices", Arrays.asList(p.choices), "list", list));
+	    }
+	    bots.add(Json.map("id", b.id, "title", b.title, "desc", b.desc, "params", ps));
+	}
+	List<Object> scens = new ArrayList<>();
+	List<String> names = new ArrayList<>();
+	for(Scenarios.Scenario s : Scenarios.get().all()) {
+	    Set<String> vars = new TreeSet<>();
+	    for(String st : s.steps)
+		vars.addAll(ScenarioBot.variables(st));
+	    names.add(s.name);
+	    scens.add(Json.map("name", s.name, "vars", new ArrayList<>(vars)));
+	}
+	lists.put("scenario", names);
+	List<Object> accts = new ArrayList<>();
+	synchronized(data) {
+	    for(SchedData.Account a : data.accounts)
+		accts.add(Json.map("name", a.name, "chars", new ArrayList<>(a.chars)));
+	}
+	return(Json.map("bots", bots, "scenarios", scens, "accounts", accts, "lists", lists));
+    }
+
+    private static List<String> areanames(List<Areas.Area> areas, String role) {
+	Set<String> ret = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+	for(Areas.Area a : areas) {
+	    if((role == null) || a.has(role, null))
+		ret.add(a.name);
+	}
+	return(new ArrayList<>(ret));
+    }
+
+    /* Commands */
+
+    private static class Answer {
+	final String text, picture;
+	Answer(String text, String picture) {this.text = text; this.picture = picture;}
+    }
+
+    private void take(Map<String, Object> c) {
+	String id = Json.str(c.get("id"));
+	work.execute(() -> {
+		boolean ok = true;
+		Answer a;
+		try {
+		    a = run(Json.str(c.get("action")), Json.obj(c.get("args")));
+		} catch(Exception e) {
+		    ok = false;
+		    a = new Answer((e.getMessage() == null) ? e.toString() : e.getMessage().replaceAll(" \\(`![^)]*\\)", "").replace("`", ""), null);
+		}
+		answer(id, ok, a);
+	    });
+    }
+
+    private void answer(String id, boolean ok, Answer a) {
+	Map<String, Object> row = Json.map("state", ok ? "done" : "failed", "answer", a.text, "picture", a.picture, "ended", "now");
+	for(int i = 0; i < 4; i++) {
+	    try {
+		call("PATCH", "remote_commands?id=eq." + id, row, "return=minimal");
+		return;
+	    } catch(InterruptedException e) {
+		return;
+	    } catch(IOException e) {
+		try {
+		    Thread.sleep(2000L << i);
+		} catch(InterruptedException e2) {
+		    return;
+		}
+	    }
+	}
+	System.err.println("Phone: the answer to a command couldn't be sent");
+    }
+
+    private static String arg(Map<String, Object> a, String k) {
+	Object v = a.get(k);
+	if(v instanceof Double)
+	    return(Long.toString(((Double)v).longValue()));
+	return((v == null) ? "" : v.toString().trim());
+    }
+
+    private Answer run(String action, Map<String, Object> a) throws Exception {
+	switch(action) {
+	case "run": {
+	    SchedData.Schedule s = hub.byid(arg(a, "id"));
+	    if(hub.updating())
+		throw(new IllegalStateException("Not started: an update is waiting for the runs to end"));
+	    String why = app.start(s);
+	    if(why != null)
+		throw(new IllegalStateException("Not started: " + why));
+	    return(new Answer("Starting #" + s.id, null));
+	}
+	case "stop": {
+	    SchedData.Schedule s = hub.byid(arg(a, "id"));
+	    if(!app.isrunning(s))
+		throw(new IllegalStateException("#" + s.id + " isn't running"));
+	    DiscordHub.askstop(Integer.toString(s.id));
+	    return(new Answer("Stopping #" + s.id + "; it will log out", null));
+	}
+	case "pause":
+	case "resume": {
+	    SchedData.Schedule s = hub.byid(arg(a, "id"));
+	    hub.turn(s, action.equals("resume"));
+	    return(new Answer((s.on ? "Resumed #" : "Paused #") + s.id, null));
+	}
+	case "delete": {
+	    SchedData.Schedule s = hub.byid(arg(a, "id"));
+	    hub.delete(s);
+	    return(new Answer("Deleted #" + s.id, null));
+	}
+	case "add": {
+	    SchedData.Schedule s = new SchedData.Schedule();
+	    fill(s, a);
+	    if(s.chr.isEmpty())
+		throw(new IllegalArgumentException("Choose a character"));
+	    hub.add(s);
+	    return(new Answer("Added #" + s.id, null));
+	}
+	case "edit": {
+	    SchedData.Schedule s = hub.byid(arg(a, "id")), c = DiscordHub.copy(s);
+	    fill(c, a);
+	    hub.change(s, c);
+	    return(new Answer("Changed #" + s.id, null));
+	}
+	case "shot": {
+	    Path png = DiscordHub.shot(arg(a, "id"));
+	    if(png == null)
+		throw(new IllegalStateException("No picture came back: is the game running?"));
+	    return(new Answer("", picture(png)));
+	}
+	case "log": {
+	    Path f = runfile(arg(a, "file"));
+	    if(!Files.exists(f))
+		throw(new IllegalStateException("This run's log is no longer on the computer"));
+	    return(new Answer(clip(DiscordHub.tail(f, 600)), null));
+	}
+	case "runpicture": {
+	    String file = arg(a, "file");
+	    Path f = runfile(file).resolveSibling(picof(file));
+	    if(!Files.exists(f))
+		throw(new IllegalStateException("This run has no picture"));
+	    return(new Answer("", picture(f)));
+	}
+	case "botlog":
+	    return(new Answer(clip(DiscordHub.tail(Store.dir().resolve("botlog.txt"), 200)), null));
+	case "launch": {
+	    String err = Launcher.play(data);
+	    if(err != null)
+		throw(new IllegalStateException("Couldn't launch the game: " + err));
+	    return(new Answer("Game started", null));
+	}
+	case "close": {
+	    for(DiscordHub.Game g : DiscordHub.gamelist()) {
+		if(Long.toString(g.pid).equals(arg(a, "pid")))
+		    return(new Answer(DiscordHub.close(g), null));
+	    }
+	    throw(new IllegalStateException("That game is already closed"));
+	}
+	default:
+	    throw(new IllegalArgumentException("This Scheduler doesn't know \"" + action + "\": update it"));
+	}
+    }
+
+    /* Only the files the run history names. */
+    private static Path runfile(String file) {
+	for(String[] h : SchedData.history()) {
+	    if((h.length > 6) && !file.isEmpty() && h[6].equals(file))
+		return(SchedData.dir().resolve("runs").resolve(file));
+	}
+	throw(new IllegalArgumentException("No such run"));
+    }
+
+    /* The schedule fields a phone gave, with the same checks as the window's. */
+    private void fill(SchedData.Schedule s, Map<String, Object> a) {
+	if(a.containsKey("chr"))
+	    hub.setchar(s, arg(a, "account") + "/" + arg(a, "chr"));
+	if(a.containsKey("when"))
+	    hub.setwhen(s, arg(a, "when"));
+	if(a.containsKey("bot")) {
+	    Map<String, String> v = new LinkedHashMap<>();
+	    for(Map.Entry<String, Object> e : Json.obj(a.get("values")).entrySet())
+		v.put(e.getKey(), arg(Json.obj(a.get("values")), e.getKey()));
+	    String bot = arg(a, "bot");
+	    if(bot.equals("scenario")) {
+		Scenarios.Scenario sc = Scenarios.get().byname(v.getOrDefault("name", ""));
+		if(sc == null)
+		    throw(new IllegalArgumentException("Choose a scenario"));
+		for(String st : sc.steps) {
+		    for(String var : ScenarioBot.variables(st)) {
+			if(v.getOrDefault(var, "").isEmpty())
+			    throw(new IllegalArgumentException("Fill in $" + var));
+		    }
+		}
+	    }
+	    hub.setjob(s, BotParams.job(bot, v));
+	}
+	if(a.containsKey("limit")) {
+	    int l = Integer.parseInt(arg(a, "limit"));
+	    if((l < 5) || (l > 24 * 60))
+		throw(new IllegalArgumentException("The limit is in minutes, 5 to 1440"));
+	    s.limit = l;
+	}
+	if(a.containsKey("record"))
+	    s.record = Boolean.TRUE.equals(a.get("record"));
+	if(a.containsKey("wait"))
+	    s.waitbusy = Boolean.TRUE.equals(a.get("wait"));
+    }
+
+    /* The last 100,000 characters. */
+    private static String clip(List<String> lines) {
+	String s = String.join("\n", lines);
+	return((s.length() > 100000) ? s.substring(s.length() - 100000) : s);
+    }
+
+    /* A picture as base64 JPEG, at most 1600 wide. */
+    private static String picture(Path png) throws IOException {
+	BufferedImage in = javax.imageio.ImageIO.read(png.toFile());
+	if(in == null)
+	    throw(new IOException("The picture couldn't be read"));
+	double k = Math.min(1.0, 1600.0 / in.getWidth());
+	int w = (int)Math.round(in.getWidth() * k), h = (int)Math.round(in.getHeight() * k);
+	BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+	Graphics2D g = out.createGraphics();
+	g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+	g.drawImage(in, 0, 0, w, h, null);
+	g.dispose();
+	ByteArrayOutputStream b = new ByteArrayOutputStream();
+	javax.imageio.ImageIO.write(out, "jpg", b);
+	return(Base64.getEncoder().encodeToString(b.toByteArray()));
+    }
+
+    /* Pairing */
+
+    private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
+    String pairtext() {
+	if(!setup())
+	    return("The phone app needs the shared setup first (game: Custom settings > Shared setup).");
+	java.security.SecureRandom rnd = new java.security.SecureRandom();
+	StringBuilder b = new StringBuilder();
+	for(int i = 0; i < 10; i++)
+	    b.append(LETTERS.charAt(rnd.nextInt(LETTERS.length())));
+	try {
+	    byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(b.toString().getBytes(StandardCharsets.UTF_8));
+	    call("POST", "remote_pairs", Json.map("code_hash", haven.Utils.hex.enc(d).toLowerCase(Locale.ROOT)), "return=minimal");
+	} catch(Refused e) {
+	    return((e.code == 404) ? "The database isn't set up for the phone yet: run etc/phone/setup.sql in Supabase's SQL Editor." : ("No code: " + e.getMessage()));
+	} catch(Exception e) {
+	    return("No code: " + e.getMessage());
+	}
+	return("Pairing code: **" + b.substring(0, 5) + "-" + b.substring(5) + "**\nType it in the phone app within 10 minutes. It works once, for all your computers.\nProject URL: " + url);
+    }
+
+    /* The paired phones, or "remove N". */
+    String phones(String rest) {
+	try {
+	    if(!setup())
+		return("The phone app needs the shared setup first.");
+	    Object r = call("GET", "remote_phones?select=id,name,seen&order=paired", null, null);
+	    List<?> l = (r instanceof List) ? (List<?>)r : new ArrayList<>();
+	    if(rest.toLowerCase(Locale.ROOT).startsWith("remove")) {
+		String n = rest.substring(6).trim();
+		if(!n.matches("\\d{1,4}") || (Integer.parseInt(n) < 1) || (Integer.parseInt(n) > l.size()))
+		    return("Use `!phones remove N` with a number from `!phones`.");
+		Map<String, Object> p = Json.obj(l.get(Integer.parseInt(n) - 1));
+		call("DELETE", "remote_phones?id=eq." + Json.str(p.get("id")), null, "return=minimal");
+		return("Removed " + Json.str(p.get("name")) + ". It can no longer see or do anything.");
+	    }
+	    StringBuilder b = new StringBuilder();
+	    int i = 1;
+	    for(Object o : l) {
+		Map<String, Object> p = Json.obj(o);
+		long at = java.time.OffsetDateTime.parse(Json.str(p.get("seen"))).toInstant().toEpochMilli();
+		b.append(i++).append(". ").append(Json.str(p.get("name"))).append(", last seen ")
+		    .append(new java.text.SimpleDateFormat("EEE d MMM HH:mm").format(new Date(at))).append('\n');
+	    }
+	    return((b.length() == 0) ? "No phone is paired. `!pair` gives a code." : b.toString());
+	} catch(Exception e) {
+	    return("Couldn't read the phones: " + e.getMessage());
+	}
+    }
+}
