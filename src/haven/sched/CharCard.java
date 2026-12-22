@@ -275,7 +275,7 @@ public class CharCard {
 	}
     }
 
-    private static final String[][] SKILLS = {{"unarmed", "Unarmed"}, {"melee", "Melee"}, {"ranged", "Marksmanship"}, {"explore", "Exploration"},
+    static final String[][] SKILLS = {{"unarmed", "Unarmed"}, {"melee", "Melee"}, {"ranged", "Marksmanship"}, {"explore", "Exploration"},
 					      {"stealth", "Stealth"}, {"sewing", "Sewing"}, {"smithing", "Smithing"}, {"masonry", "Masonry"},
 					      {"carpentry", "Carpentry"}, {"cooking", "Cooking"}, {"farming", "Farming"}, {"survive", "Survival"}, {"lore", "Lore"}};
 

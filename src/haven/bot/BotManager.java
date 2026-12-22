@@ -612,6 +612,7 @@ public class BotManager {
 	    Notify.tick(this, dt);
 	    Ledger.tick(this, dt);
 	    LookWatch.tick(this, dt);
+	    PileWatch.tick(this, dt);
 	    TreeWatch.tick(this, dt);
 	    ToolLib.tick(this, dt);
 	    GroupWatch.tick(this, dt);

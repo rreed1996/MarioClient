@@ -87,7 +87,7 @@ public class LookWatch {
 	return(-1);
     }
 
-    private static List<String> texts(Window w) {
+    static List<String> texts(Window w) {
 	List<String> ret = new ArrayList<>();
 	for(Widget c : w.children(Widget.class)) {
 	    if(c instanceof Label) {

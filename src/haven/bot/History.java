@@ -76,7 +76,7 @@ public class History {
 	return(ret);
     }
 
-    static long parselong(String s) {
+    public static long parselong(String s) {
 	try {
 	    return(Long.parseLong(s.trim()));
 	} catch(NumberFormatException e) {

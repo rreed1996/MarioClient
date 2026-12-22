@@ -62,12 +62,28 @@ public class Ledger {
     /* Scanning (BotManager.tick) */
 
     private static double t = 0, at = 0, charat = -1000;
-    private static final Map<Window, Double> opened = new WeakHashMap<>();
-    private static final Map<Window, String> owner = new WeakHashMap<>();
-    private static String lastchar = null;
+    private static double winat = 0;
+
+    /* An open container window: whose it is, and what it held when last looked at. */
+    private static class Open {
+	double first, still, saved = -100;
+	int n = -1;
+	String key = null, area = "";
+	boolean loaded = false;
+	Map<String, Object> rec = null;
+    }
+    private static final Map<Window, Open> open = new IdentityHashMap<>();
 
     static void tick(BotManager m, double dt) {
 	t += dt;
+	if(t - winat >= 0.2) {
+	    winat = t;
+	    try {
+		containers(m);
+	    } catch(Loading l) {
+	    } catch(RuntimeException e) {
+	    }
+	}
 	if(t - at < 3)
 	    return;
 	at = t;
@@ -95,56 +111,96 @@ public class Ledger {
 		save(ICONS, icons);
 	    }
 	}
-	/* Containers: windows holding an inventory that isn't the character's. */
+	/* The character, at most once a minute when something changed. */
+	if(t - charat >= 60) {
+	    charat = t;
+	    snapshot(m, false);
+	}
+    }
+
+    /* The object clicked just before a window opened, or null. */
+    static Gob clickedgob(BotManager m) {
+	return(((System.currentTimeMillis() - lastgobat) < 8000) ? m.gui.ui.sess.glob.oc.getgob(lastgob) : null);
+    }
+
+    /*
+     * Containers: windows holding an inventory that isn't the character's. Looked at often, since
+     * the bots open and close them quickly; saved while open and once more when closed.
+     */
+    private static void containers(BotManager m) {
+	GameUI gui = m.gui;
+	Set<Window> now = Collections.newSetFromMap(new IdentityHashMap<>());
 	for(Window w : gui.children(Window.class)) {
-	    if(!w.visible())
+	    if(!w.visible() || (w instanceof GItem.ContentsWindow))
 		continue;
 	    Inventory inv = null;
 	    for(Widget c = w.child; c != null; c = c.next) {
 		if(c instanceof Inventory)
 		    inv = (Inventory)c;
 	    }
-	    if((inv == null) || (inv == gui.maininv) || (w instanceof GItem.ContentsWindow))
+	    if((inv == null) || (inv == gui.maininv))
 		continue;
-	    Double first = opened.get(w);
-	    if(first == null) {
-		opened.put(w, t);
-		/* Which object: the one clicked just before the window opened. */
-		Gob g = ((System.currentTimeMillis() - lastgobat) < 8000) ? gui.ui.sess.glob.oc.getgob(lastgob) : null;
-		String key = null;
+	    now.add(w);
+	    Open o = open.get(w);
+	    if(o == null) {
+		o = new Open();
+		o.first = o.still = t;
+		Gob g = clickedgob(m);
 		if(g != null) {
 		    try {
-			key = m.lc.loc(g.rc).encode() + "|" + GobView.resname(g);
-			owner.put(w, key + "\u0001" + areaof(m, g));
+			String key = m.lc.loc(g.rc).encode() + "|" + GobView.resname(g);
+			o.area = areaof(m, g);
+			o.key = key;
 		    } catch(Loading l) {
 		    }
 		}
-		continue;
+		open.put(w, o);
 	    }
-	    if(t - first < 1.5)
-		continue;	/* Let its contents arrive. */
-	    String own = owner.get(w);
-	    if(own == null)
+	    if(o.key == null)
 		continue;
-	    String[] ka = own.split("\u0001", -1);
 	    Map<String, Object> rec = contents(inv);
+	    int n = (int)Math.round((Double)rec.get("used"));
+	    if(n != o.n) {
+		o.n = n;
+		o.still = t;
+	    }
+	    /* Contents arrive after the window; an empty one is given longer (as Storing.waitloaded). */
+	    o.loaded |= (t - o.still >= ((n == 0) ? 1.2 : 0.4));
 	    rec.put("window", w.cap);
-	    rec.put("area", ka[1]);
-	    rec.put("at", (double)System.currentTimeMillis());
-	    String js = Json.write(rec);
-	    synchronized(Ledger.class) {
-		String was = stock.get(ka[0]);
-		if((was == null) || !samecontents(was, js)) {
-		    stock.put(ka[0], js);
-		    save(STOCK, stock);
-		}
+	    rec.put("area", o.area);
+	    o.rec = rec;
+	    if(o.loaded && (t - o.saved >= 3)) {
+		o.saved = t;
+		putstock(o);
 	    }
 	}
-	/* The character, at most once a minute when something changed. */
-	if(t - charat >= 60) {
-	    charat = t;
-	    snapshot(m, false);
+	for(Iterator<Map.Entry<Window, Open>> i = open.entrySet().iterator(); i.hasNext();) {
+	    Map.Entry<Window, Open> e = i.next();
+	    if(now.contains(e.getKey()))
+		continue;
+	    i.remove();
+	    if(e.getValue().loaded)
+		putstock(e.getValue());
 	}
+    }
+
+    /* A record is written again unchanged once it is this old, so its time says when it was last seen. */
+    public static final long FRESH = 3 * 3600000L;
+
+    static boolean old(Map<String, Object> rec) {
+	return(!(rec.get("at") instanceof Double) || (System.currentTimeMillis() - (Double)rec.get("at") > FRESH));
+    }
+
+    private static synchronized void putstock(Open o) {
+	loadall();
+	String js = Json.write(o.rec), was = stock.get(o.key);
+	if((was != null) && samecontents(was, js) && !old(Json.obj(Json.parse(was))))
+	    return;
+	o.rec.put("at", (double)System.currentTimeMillis());
+	/* Another client on this computer may have saved since: its records are kept. */
+	stock = load(STOCK);
+	stock.put(o.key, Json.write(o.rec));
+	save(STOCK, stock);
     }
 
     private static void collect(Widget w, List<WItem> out) {
@@ -154,12 +210,24 @@ public class Ledger {
 	    collect(c, out);
     }
 
-    private static String areaof(BotManager m, Gob g) {
-	Coord tc = g.rc.floor(MCache.tilesz);
+    /* The areas' tiles here, by name. */
+    static Map<String, haven.Area> tiles(BotManager m) {
+	Map<String, haven.Area> ret = new LinkedHashMap<>();
 	for(Areas.Area a : m.areas.all()) {
 	    haven.Area ta = a.tiles(m.lc);
-	    if((ta != null) && ta.contains(tc))
-		return(a.name);
+	    if(ta != null)
+		ret.putIfAbsent(a.name, ta);
+	}
+	return(ret);
+    }
+
+    static String areaof(BotManager m, Gob g) {return(areaof(tiles(m), g));}
+
+    static String areaof(Map<String, haven.Area> tiles, Gob g) {
+	Coord tc = g.rc.floor(MCache.tilesz);
+	for(Map.Entry<String, haven.Area> a : tiles.entrySet()) {
+	    if(a.getValue().contains(tc))
+		return(a.getKey());
 	}
 	return("");
     }
@@ -357,6 +425,7 @@ public class Ledger {
 		if(p != null)
 		    full.put("portrait", p);
 	    }
+	    chars = load(CHARS);
 	    chars.put(gui.chrid, Json.write(full));
 	    save(CHARS, chars);
 	}
@@ -435,6 +504,7 @@ public class Ledger {
 			if(b64.equals(rec.get("portrait")))
 			    return;
 			rec.put("portrait", b64);
+			chars = load(CHARS);
 			chars.put(chr, Json.write(rec));
 			save(CHARS, chars);
 		    }

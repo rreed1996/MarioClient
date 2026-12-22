@@ -29,6 +29,7 @@ public class PhoneRemote {
 	    t.setDaemon(true);
 	    return(t);
 	});
+    private final PhoneItems items;
     private final Map<String, String> sent = new HashMap<>();
     private volatile String state = "starting";
     private String url = "", key = "";
@@ -38,6 +39,7 @@ public class PhoneRemote {
 	this.app = app;
 	this.data = data;
 	this.hub = hub;
+	this.items = new PhoneItems(data);
     }
 
     String state() {return(state);}
@@ -111,6 +113,9 @@ public class PhoneRemote {
 			push("scenarios", this::scenarios);
 			if(now - fullat > 60000) {
 			    push("forms", this::forms);
+			    items.reload();
+			    push("characters", items::characters);
+			    push("storage", items::storage);
 			    fullat = now;
 			}
 		    }
@@ -484,6 +489,10 @@ public class PhoneRemote {
 	}
 	case "botlog":
 	    return(new Answer(clip(DiscordHub.tail(Store.dir().resolve("botlog.txt"), 200)), null));
+	case "icons":
+	    return(new Answer(items.icons((a.get("res") instanceof List) ? (List<?>)a.get("res") : new ArrayList<>()), null));
+	case "portrait":
+	    return(new Answer("", items.portrait(arg(a, "name"))));
 	case "savescenario":
 	    return(new Answer(savescenario(a), null));
 	case "deletescenario": {
