@@ -91,7 +91,7 @@ public class Travel {
 	/* An animal on the Dangerous animals list near the other side's view: stay (owner, 2026-12-18). */
 	String near = dangernear(ctx);
 	if(near != null) {
-	    ctx.rclickmap(me);
+	    stay(ctx, me, w[0]);
 	    String msg = "Didn't travel (" + key + "): " + (near.startsWith("stranger") ? "a " : "a dangerous ") + near + " is on the other side, within " + GameFacts.i("num.travel.eye", 30) + " tiles of where it lands";
 	    ctx.log("Travel: %s", msg);
 	    String job = ctx.mgr().currentjob();
@@ -99,7 +99,7 @@ public class Travel {
 	    throw(new Danger.Cancelled(msg));
 	}
 	if((c >= 0) && (used + c >= 100)) {
-	    ctx.rclickmap(me);
+	    stay(ctx, me, w[0]);
 	    /* The job then ends in bed, which clears it (owner, 2026-12-18). */
 	    ctx.mgr().weary = true;
 	    throw(new IllegalStateException(String.format("Not enough Travel Weariness left: %.1f%% used, the trip costs %.1f%%", used, c)));
@@ -111,6 +111,22 @@ public class Travel {
 	ctx.waitfor(() -> ctx.window(cap) == null, 5000);
 	ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now));}, 15000);
 	ctx.sleep(1000);
+    }
+
+    /*
+     * Turns the trip down (right-click) and waits until the character is back on the map: while the other
+     * side shows there is none, and whatever runs next (going to bed) failed with "No player".
+     */
+    static void stay(BotContext ctx, Coord2d me, Window w) {
+	ctx.rclickmap(me);
+	if(!ctx.waitfor(() -> (ctx.window(GameFacts.s("win.travel")) != w) && onmap(ctx), 15000))
+	    ctx.log("Travel: the character isn't back on the map 15 s after turning the trip down");
+    }
+
+    /* The character is on the map and the map around it is loaded. */
+    static boolean onmap(BotContext ctx) {
+	Coord2d me = ctx.mypos();
+	return((me != null) && ctx.lc.loaded(me));
     }
 
     /*
@@ -129,6 +145,31 @@ public class Travel {
 
     }
 
+    /* The COSTS key of the road from the milestone at l. */
+    static String roadkey(Locator.Loc l) {
+	return("road " + l.encode());
+    }
+
+    /*
+     * Before setting out on a route: the known costs of its roads must fit under the maximum, so the
+     * character doesn't walk to a milestone it can't use (owner, 2026-12-22). A road not travelled yet has
+     * no known cost; confirm checks that one at the milestone.
+     */
+    static void checkroads(BotContext ctx, List<NavGraph.Edge> route) {
+	double need = 0;
+	for(NavGraph.Edge e : route) {
+	    if(e.portal && (e.gobloc != null) && e.gobres.startsWith(GameFacts.s("dir.milestone")))
+		need += Math.max(0, cost(roadkey(e.gobloc)));
+	}
+	if(need <= 0)
+	    return;
+	double used = weariness(ctx);
+	if(used + need >= 100) {
+	    ctx.mgr().weary = true;
+	    throw(new IllegalStateException(String.format("Not enough Travel Weariness left, so not setting out: %.1f%% used, the way there costs %.1f%%", used, need)));
+	}
+    }
+
     /* Travels a road from milestone m: right-click, Travel, then the cost check. */
     public static void road(BotContext ctx, Gob m) {
 	try(Timing.Span t = Timing.begin("fast travel")) {
@@ -141,7 +182,7 @@ public class Travel {
 	    if(b == null)
 		throw(new IllegalStateException("The milestone's window has no " + GameFacts.s("btn.travel") + " button"));
 	    synchronized(ctx.ui) {b.click();}
-	    confirm(ctx, "road " + ctx.lc.loc(m.rc).encode());
+	    confirm(ctx, roadkey(ctx.lc.loc(m.rc)));
 	}
     }
 
@@ -189,13 +230,36 @@ public class Travel {
 		ctx.act(a);
 		boolean moved = ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && (before != null) && (now.dist(before) > Recorder.JUMP));}, 30000);
 		if(moved) {
-		    ctx.waitfor(() -> {Coord2d now = ctx.mypos(); return((now != null) && ctx.lc.loaded(now));}, 15000);
+		    ctx.waitfor(() -> onmap(ctx), 15000);
+		    ctx.mgr().homeat = ctx.mypos();
 		    return(true);
 		}
 		if(i == 0)
 		    ctx.log("Trip home: the cast didn't move the character; trying once more");
 	    }
 	    return(false);
+	}
+    }
+
+    /*
+     * After a job that failed, before going to bed (owner, 2026-12-22): home to the hearth fire, wherever it
+     * failed. Not when it stands where its last trip home put it (the job already ran home). Knocked out,
+     * it wakes up first (the Out cold window goes).
+     */
+    public static void homeafterfail(BotContext ctx) throws Exception {
+	long start = System.currentTimeMillis();
+	/* No waitfor here: its check would report the knockout a second time. */
+	while((ctx.window(GameFacts.s("win.outcold")) != null) && (System.currentTimeMillis() - start < 300000))
+	    Thread.sleep(500);
+	try(AutoCloseable h = Needs.hold()) {
+	    if(!ctx.waitfor(() -> onmap(ctx), 15000))
+		throw(new IllegalStateException("the character isn't on the map"));
+	    Coord2d me = ctx.mypos(), at = ctx.mgr().homeat;
+	    if((me != null) && (at != null) && (me.dist(at) <= 3 * MCache.tilesz.x))
+		return;
+	    ctx.log("The job failed: travelling home to the hearth fire, then to bed");
+	    if(!home(ctx))
+		ctx.log("The trip home didn't move the character; trying for a bed from here");
 	}
     }
 }

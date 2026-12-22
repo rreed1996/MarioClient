@@ -478,6 +478,8 @@ public class BotManager {
     /* Steps run before going to bed, e.g. storing what a job that ended early still carries (ClayBot). */
     public final List<Step> beforebed = new java.util.concurrent.CopyOnWriteArrayList<>();
     public volatile boolean weary = false;
+    /* Where this job's last trip home to the hearth fire put the character (Travel.home); null: none yet. */
+    public volatile Coord2d homeat = null;
 
     static boolean wantsbed(Step st) {
 	String v = st.args.get("bed");
@@ -502,6 +504,7 @@ public class BotManager {
 	lastok = null;
 	bedwanted = false;
 	weary = false;
+	homeat = null;
 	beforebed.clear();
 	try {
 	    for(Step st : steps) {
@@ -529,6 +532,15 @@ public class BotManager {
 	    if(!stopped && !gone && (bedwanted || weary)) {
 		if(weary && !bedwanted)
 		    log("Not enough Travel Weariness left: going to bed to clear it");
+		if(!ok) {
+		    try {
+			Travel.homeafterfail(new BotContext(gui, this));
+		    } catch(InterruptedException e) {
+			Thread.currentThread().interrupt();
+		    } catch(Throwable t) {
+			log("Going home after the failure didn't work: " + t.getMessage());
+		    }
+		}
 		for(Step b : new ArrayList<>(beforebed)) {
 		    try {
 			runstep(b);

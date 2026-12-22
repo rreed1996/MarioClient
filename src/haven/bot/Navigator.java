@@ -216,6 +216,7 @@ public class Navigator {
 		}
 		return(ok);
 	    }
+	    Travel.checkroads(ctx, route);
 	    NavGraph.Edge failed = follow(route, target, tol);
 	    /* At the end, but with no walk onto the area (a wall between): that last leg is out; plan again. */
 	    if((failed == null) && !arrived(ctx.mypos(), lc.resolve(target), tol))
