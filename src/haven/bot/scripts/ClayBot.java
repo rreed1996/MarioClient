@@ -61,9 +61,10 @@ public class ClayBot extends Bot {
 	    }
 	}
 	List<Areas.Area> das = digareas(ctx, arg(args, "area", ""));
+	/* Home first, then the weariness: the trip home may change it (owner, 2026-12-22). */
+	homestart(ctx);
 	if(tooweary(ctx, das))
 	    return;
-	homestart(ctx);
 	String err = Tools.put(ctx, Felling::isshovel, "shovel");
 	if(err != null)
 	    throw(new IllegalStateException("Can't dig clay: " + err));
@@ -171,7 +172,7 @@ public class ClayBot extends Bot {
     }
 
     /*
-     * Before anything else (owner, 2026-12-22: "it should have just went to bed"): without the Travel
+     * Before any work, once home (owner, 2026-12-22: "it should have just went to bed"): without the Travel
      * Weariness for the road to any of the clay areas, nothing is dug and the character goes straight to
      * bed, which clears it. Not a failure.
      */
@@ -210,8 +211,11 @@ public class ClayBot extends Bot {
 	    if(net != null)
 		other = net;
 	}
-	if(other != null)
+	if(other != null) {
 	    hearth(ctx, "starting in " + here + ", the storage is in " + other);
+	    /* The new place and the character's meters come in. */
+	    ctx.waitquiet(1000, 5000);
+	}
     }
 
     /*
