@@ -717,5 +717,6 @@ The phone app shows and changes the Scheduler of any computer that is on. It goe
 
 - The app needs the project URL and the publishable key. The secret key stays on the computers.
 - A command that no computer picks up within 2 minutes is dropped. It never runs late.
+- Update and Switch to beta or stable do what `!update`, `!betaupdate` and `!stableupdate` do. They wait for the runs going on.
 - `!phones` lists the paired phones. `!phones remove N` shuts one out.
 - Game logins are never sent to the database.

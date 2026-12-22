@@ -163,7 +163,29 @@ public class PhoneRemote {
 	    if(System.currentTimeMillis() - g.seen < 90000)
 		gs.add(Json.map("pid", g.pid, "chr", g.chr, "run", g.run));
 	}
-	return(Json.map("build", hub.startbuild.replaceFirst(" \\([^()]*ago\\)$", ""), "updating", hub.updating(), "maxruns", data.maxruns(), "runs", rs, "games", gs));
+	return(Json.map("build", hub.startbuild.replaceFirst(" \\([^()]*ago\\)$", ""), "updating", hub.updating(), "maxruns", data.maxruns(), "runs", rs, "games", gs,
+			"version", Updater.kind(data), "beta", version("beta"), "stable", version("stable"),
+			"update", Json.map("now", hub.updnow, "waiting", hub.updating(), "last", hub.updlast, "failed", hub.updfailed)));
+    }
+
+    private final Map<String, Object[]> phoned = new HashMap<>();
+
+    /* A version's folder ("" if none is remembered), and whether its build can talk to the phone (looked up again when rebuilt). */
+    private Map<String, Object> version(String name) {
+	String f = data.settings.getProperty(name + "client", "");
+	boolean has = false;
+	if(!f.isEmpty()) {
+	    try {
+		Path jar = Paths.get(f).resolve("bin").resolve("hafen.jar");
+		String k = jar + " " + jar.toFile().lastModified();
+		Object[] c = phoned.get(name);
+		if((c == null) || !c[0].equals(k))
+		    phoned.put(name, c = new Object[] {k, Updater.hasphone(Paths.get(f))});
+		has = (Boolean)c[1];
+	    } catch(InvalidPathException e) {
+	    }
+	}
+	return(Json.map("folder", f, "phone", has));
     }
 
     private Object schedules() {
@@ -324,6 +346,8 @@ public class PhoneRemote {
 	System.err.println("Phone: the answer to a command couldn't be sent");
     }
 
+    private static String plain(String s) {return(s.replaceAll("[*`]", ""));}
+
     private static String arg(Map<String, Object> a, String k) {
 	Object v = a.get(k);
 	if(v instanceof Double)
@@ -395,6 +419,20 @@ public class PhoneRemote {
 	}
 	case "botlog":
 	    return(new Answer(clip(DiscordHub.tail(Store.dir().resolve("botlog.txt"), 200)), null));
+	case "update":
+	    return(new Answer(plain(hub.startupdate()), null));
+	case "switch": {
+	    String to = arg(a, "to");
+	    if(!to.equals("beta") && !to.equals("stable"))
+		throw(new IllegalArgumentException("Switch to beta or stable"));
+	    if(arg(a, "folder").isEmpty() && data.settings.getProperty(to + "client", "").isEmpty())
+		throw(new IllegalArgumentException("This computer has no " + to + " folder set: give its folder"));
+	    return(new Answer(plain(hub.startswitch(to.equals("beta"), arg(a, "folder"), !Boolean.TRUE.equals(a.get("force")))), null));
+	}
+	case "cancelupdate":
+	    if(!hub.cancelupdate())
+		throw(new IllegalStateException("No update is waiting"));
+	    return(new Answer("The update is called off", null));
 	case "launch": {
 	    String err = Launcher.play(data);
 	    if(err != null)

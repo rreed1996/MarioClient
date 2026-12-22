@@ -242,6 +242,26 @@ public class Updater {
 	return(true);
     }
 
+    /* Which version this Scheduler runs: "beta", "stable", or "" for another branch. */
+    static String kind(SchedData d) {
+	Path dir = Launcher.clientdir(d);
+	try {
+	    String h = new String(Files.readAllBytes(dir.resolve(".git").resolve("HEAD")), StandardCharsets.UTF_8).trim();
+	    return(h.endsWith("/beta") ? "beta" : h.endsWith("/bot") ? "stable" : "");
+	} catch(IOException e) {
+	    return((stamp(dir) != null) ? "stable" : "");
+	}
+    }
+
+    /* Does the build in dir have the phone remote? */
+    static boolean hasphone(Path dir) {
+	try(java.util.zip.ZipFile z = new java.util.zip.ZipFile(dir.resolve("bin").resolve("hafen.jar").toFile())) {
+	    return(z.getEntry("haven/sched/PhoneRemote.class") != null);
+	} catch(IOException e) {
+	    return(false);
+	}
+    }
+
     /* The build's commit, e.g. "4f732b8 Discord bot makes its own channels", or "?". */
     public static String version(SchedData d) {
 	return(version(Launcher.clientdir(d)));

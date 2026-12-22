@@ -201,10 +201,17 @@ public class DiscordHub {
 
     /* Called when the last run going on has ended. */
     public void afterrun() {
-	if(updateafter) {
+	boolean go;
+	Path to;
+	synchronized(this) {
+	    go = updateafter;
+	    to = switchafter;
 	    updateafter = false;
-	    Path to = switchafter;
 	    switchafter = null;
+	    if(go)
+		updnow = "Building the " + ((to == null) ? "update" : ((switchbeta ? "beta" : "stable") + " version"));
+	}
+	if(go) {
 	    reply("The run ended; updating now...");
 	    if(to != null)
 		doswitch(to, switchbeta);
@@ -217,11 +224,106 @@ public class DiscordHub {
     private volatile Path switchafter = null;
     private volatile boolean switchbeta;
 
-    private synchronized void doswitch(Path dir, boolean beta) {
+    /* Asked from the phone: a build without the phone remote isn't switched to. */
+    private volatile boolean keepphone = false;
+    /* One build at a time; not the hub's own lock, so commands are answered meanwhile. */
+    private final Object building = new Object();
+
+    /* The update for the phone: what is going on ("" when nothing), and how the last one went. */
+    volatile String updnow = "", updlast = "";
+    volatile boolean updfailed = false;
+
+    private void updended(String failed) {
+	updnow = "";
+	updfailed = true;
+	updlast = failed;
+    }
+
+    /* Updates now, or once the runs going on have ended. Says which. */
+    synchronized String startupdate() {
+	if(updnow.startsWith("Building"))
+	    return("An update is being built already.");
+	List<SchedData.Schedule> rs = app.runs();
+	if(!rs.isEmpty()) {
+	    switchafter = null;
+	    updateafter = true;
+	    updfailed = false;
+	    updlast = "";
+	    updnow = "Waiting for the runs to end, then updating";
+	    return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll update when they have ended (or stop them first).");
+	}
+	updfailed = false;
+	updlast = "";
+	updnow = "Building the update";
+	new Thread(this::doupdate, "Update").start();
+	return("Updating: pulling the latest code and building (a minute or two)...");
+    }
+
+    /* The same for a switch to the beta or stable folder; folder "" is the one remembered. */
+    synchronized String startswitch(boolean beta, String folder, boolean phone) {
+	String name = beta ? "beta" : "stable", key = name + "client";
+	if(updnow.startsWith("Building"))
+	    return("An update is being built already.");
+	String f = folder.isEmpty() ? data.settings.getProperty(key, "") : folder;
+	if(f.isEmpty())
+	    throw(new IllegalArgumentException(beta ? "Which folder is the beta one? `!betaupdate FOLDER` (a git checkout on the beta branch); it is remembered."
+					       : "Which folder is the stable one? `!stableupdate FOLDER` (the client folder made by MarioClient.exe); it is remembered."));
+	Path dir = Paths.get(f);
+	if(!Files.exists(dir.resolve("Scheduler.bat")))
+	    throw(new IllegalArgumentException(dir + " has no Scheduler.bat; is it the client folder?"));
+	synchronized(data) {
+	    data.settings.setProperty(key, f);
+	    /* The folder in use, so the other version can switch back to it. */
+	    String here = beta ? "stable" : "beta";
+	    if(Updater.kind(data).equals(here) && data.settings.getProperty(here + "client", "").isEmpty())
+		data.settings.setProperty(here + "client", Launcher.clientdir(data).toAbsolutePath().normalize().toString());
+	    data.save();
+	}
+	keepphone = phone;
+	List<SchedData.Schedule> rs = app.runs();
+	if(!rs.isEmpty()) {
+	    switchafter = dir;
+	    switchbeta = beta;
+	    updateafter = true;
+	    updfailed = false;
+	    updlast = "";
+	    updnow = "Waiting for the runs to end, then switching to " + name;
+	    return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll switch to " + name + " when they have ended (or stop them first).");
+	}
+	updfailed = false;
+	updlast = "";
+	updnow = "Building the " + name + " version";
+	new Thread(() -> doswitch(dir, beta), beta ? "Beta update" : "Stable update").start();
+	return("Updating the " + name + " folder " + dir + ": building its latest version (a minute or two)...");
+    }
+
+    /* Drops an update that is still waiting for the runs; false if none is. */
+    synchronized boolean cancelupdate() {
+	if(!updateafter)
+	    return(false);
+	updateafter = false;
+	switchafter = null;
+	updnow = "";
+	return(true);
+    }
+
+    private void doswitch(Path dir, boolean beta) {
+	synchronized(building) {
+	    doswitch0(dir, beta);
+	}
+    }
+
+    private void doswitch0(Path dir, boolean beta) {
 	String name = beta ? "beta" : "stable";
 	Updater.Result r = beta ? Updater.betaupdate(dir) : Updater.stableupdate(dir);
 	if(!r.ok) {
 	    reply("❌ Update of the " + name + " folder failed; nothing changed, this Scheduler keeps running.\n```\n" + r.msg.replace("```", "'''") + "\n```");
+	    updended("The " + name + " version couldn't be built; nothing changed.\n" + r.msg);
+	    return;
+	}
+	if(keepphone && !Updater.hasphone(dir)) {
+	    reply("The " + name + " version can't talk to the phone app yet, so this Scheduler keeps running.");
+	    updended("The " + name + " version can't talk to this app yet, so nothing was switched.");
 	    return;
 	}
 	reply("✅ " + r.msg + "\nClosing every Scheduler and starting the " + name + " one from " + dir + "...");
@@ -231,21 +333,38 @@ public class DiscordHub {
 	    reply("Starting at Windows sign-in couldn't be moved to " + dir + ": " + err);
 	String note = (beta ? "Beta" : "Stable") + " Scheduler started after `!" + name + "update`, from " + dir + ". Build: " + Updater.version(dir);
 	if(!Updater.switchto(dir, note))
-	    reply("❌ Couldn't start the Scheduler in " + dir + "; this one keeps running.");
+	    couldntstart(name, dir);
     }
 
-    private synchronized void doupdate() {
+    private void couldntstart(String name, Path dir) {
+	reply("❌ Couldn't start the Scheduler in " + dir + "; this one keeps running.");
+	updended("The " + name + " Scheduler couldn't be started; this one keeps running.");
+    }
+
+    private void doupdate() {
+	synchronized(building) {
+	    doupdate0();
+	}
+    }
+
+    private void doupdate0() {
 	Updater.Result r = Updater.update(data);
 	if(!r.ok) {
 	    reply("❌ Update failed; nothing changed, the Scheduler keeps the build it has.\n```\n" + r.msg.replace("```", "'''") + "\n```");
+	    updended("The update failed; nothing changed.\n" + r.msg);
 	    return;
 	}
 	reply("✅ " + r.msg + "\nRestarting the Scheduler on the new build...");
 	Updater.restart(data, "Scheduler restarted after `!update`. Build: " + Updater.version(data));
+	updended("The update is built, but the Scheduler couldn't restart itself.");
     }
 
     /* The previous Scheduler's note (after !update), posted once connected. */
     private String hello = Updater.restarted();
+    {
+	if(hello != null)
+	    updlast = hello.replace("`", "");
+    }
 
     private static long size(Path p) {
 	try {
@@ -1619,41 +1738,11 @@ public class DiscordHub {
 		   + (bad.isEmpty() ? "" : "\nNot deleted:\n" + String.join("\n", bad)));
 	}
 	case "update": {
-	    List<SchedData.Schedule> rs = app.runs();
-	    if(!rs.isEmpty()) {
-		switchafter = null;
-		updateafter = true;
-		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll update when they have ended (or `!stop` them first).");
-	    }
-	    new Thread(this::doupdate, "Update").start();
-	    return("Updating: pulling the latest code and building (a minute or two)...");
+	    return(startupdate());
 	}
 	case "betaupdate":
 	case "stableupdate": {
-	    boolean beta = cmd.equals("betaupdate");
-	    String name = beta ? "beta" : "stable";
-	    String key = name + "client";
-	    String f = rest.trim();
-	    if(!f.isEmpty()) {
-		data.settings.setProperty(key, f);
-		data.save();
-	    }
-	    String bc = data.settings.getProperty(key, "");
-	    if(bc.isEmpty())
-		return(beta ? "Which folder is the beta one? `!betaupdate FOLDER` (a git checkout on the beta branch); it is remembered."
-		       : "Which folder is the stable one? `!stableupdate FOLDER` (the client folder made by MarioClient.exe); it is remembered.");
-	    Path dir = Paths.get(bc);
-	    if(!Files.exists(dir.resolve("Scheduler.bat")))
-		return(dir + " has no Scheduler.bat; is it the client folder?");
-	    List<SchedData.Schedule> rs = app.runs();
-	    if(!rs.isEmpty()) {
-		switchafter = dir;
-		switchbeta = beta;
-		updateafter = true;
-		return(rs.size() + " run(s) going on (" + ids(rs) + "): no new runs start; I'll switch to " + name + " when they have ended (or `!stop` them first).");
-	    }
-	    new Thread(() -> doswitch(dir, beta), beta ? "Beta update" : "Stable update").start();
-	    return("Updating the " + name + " folder " + dir + ": building its latest version (a minute or two)...");
+	    return(startswitch(cmd.equals("betaupdate"), rest.trim(), false));
 	}
 	case "version":
 	    return("Build: " + Updater.version(data));
