@@ -604,6 +604,9 @@ Buff alerts: when a buff appears on a character that it didn't have at the end o
 
 The bot menu also has simple in-game schedules (`every 60 JOB`, `daily 06:30 JOB`), which need the client to stay logged in.
 
+- While a character's game server is down its runs wait. They start once it is back up. Settings has a switch for it.
+- The states come from the feed the login screen reads. A character's world is learned from the character list at login; until then it counts as the main world.
+
 ### Orders
 
 An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders tab has three lists:

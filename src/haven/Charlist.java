@@ -243,6 +243,7 @@ public class Charlist extends Widget {
 	} else if(msg == "srv") {
 	    String cnm = (String)args[0];
 	    String disc = (String)args[1];
+	    haven.bot.CharWorlds.saw(ui.sess.user.name, cnm, disc);
 	    synchronized(chars) {
 		for(Char c : chars) {
 		    if(c.name.equals(cnm)) {

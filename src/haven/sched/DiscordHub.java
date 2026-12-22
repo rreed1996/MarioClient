@@ -180,6 +180,8 @@ public class DiscordHub {
     }
 
     /* Orders: said in the notifications. */
+    public void servernote(String text) {post("notify", text);}
+
     public void ordernote(String text) {
 	post("notify", "📦 " + text);
     }

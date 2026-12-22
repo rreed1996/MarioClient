@@ -28,6 +28,27 @@ public class SchedulerApp extends JFrame {
     private final Map<Integer, SchedData.Schedule> runs = new java.util.concurrent.ConcurrentHashMap<>();
     final DiscordHub hub;
     final PhoneRemote phone;
+    final ServerStatus server = new ServerStatus();
+
+    /* Setting "holddown" (on unless "off"): nothing starts while the game server is down. */
+    boolean held(SchedData.Schedule s) {
+	return(!"off".equals(data.settings.getProperty("holddown", "on").trim()) && ServerStatus.isdown(server.state(serverof(s))));
+    }
+
+    /* The server a schedule's character is on; the main one until the character list has said. */
+    String serverof(SchedData.Schedule s) {
+	SchedData.Account a = data.account(s.account);
+	return(ServerStatus.server((a == null) ? "" : CharWorlds.of(a.user, s.chr)));
+    }
+
+    /* "World 16 is down" */
+    private String downtext(SchedData.Schedule s) {
+	String srv = serverof(s);
+	return(ServerStatus.worldname(srv) + " is " + ServerStatus.text(server.state(srv)));
+    }
+
+    /* The schedules that are due and wait for the server to be back. */
+    volatile List<Integer> waiting = Collections.emptyList();
 
     /* The runs going on now. */
     List<SchedData.Schedule> runs() {return(new ArrayList<>(runs.values()));}
@@ -57,6 +78,8 @@ public class SchedulerApp extends JFrame {
     synchronized String cantstart(SchedData.Schedule s) {
 	if(runs.containsKey(s.id))
 	    return("#" + s.id + " is running already");
+	if(held(s))
+	    return("its game server isn't up (" + downtext(s) + ")");
 	SchedData.Schedule b = runningon(s.account);
 	if(b != null)
 	    return("account " + s.account + " is busy with #" + b.id);
@@ -171,6 +194,7 @@ public class SchedulerApp extends JFrame {
 	tray();
 	refresh();
 	hub.restart();
+	server.start();
 	phone.start();
 	Thread t = new Thread(this::loop, "Scheduler");
 	t.setDaemon(true);
@@ -280,6 +304,7 @@ public class SchedulerApp extends JFrame {
 		}
 		/* The one due longest goes first. */
 		due.sort(Comparator.comparingLong(at::get));
+		holdruns(due);
 		boolean changed = false;
 		for(SchedData.Schedule s : due) {
 		    SchedData.Schedule b = runningon(s.account);
@@ -302,6 +327,29 @@ public class SchedulerApp extends JFrame {
 		e.printStackTrace();
 	    }
 	}
+    }
+
+    private String heldsaid = "";
+
+    /* Takes the runs whose server is down out of due: they stay due and start once it is back up. */
+    private void holdruns(List<SchedData.Schedule> due) {
+	List<Integer> ids = new ArrayList<>();
+	Set<String> why = new TreeSet<>();
+	for(Iterator<SchedData.Schedule> i = due.iterator(); i.hasNext();) {
+	    SchedData.Schedule s = i.next();
+	    if(held(s)) {
+		ids.add(s.id);
+		why.add(downtext(s));
+		i.remove();
+	    }
+	}
+	waiting = ids;
+	String now = String.join(", ", why);
+	if(!now.isEmpty() && heldsaid.isEmpty())
+	    hub.servernote("⏸ " + now + ": runs that are due there wait until it is back up.");
+	else if(now.isEmpty() && !heldsaid.isEmpty())
+	    hub.servernote("▶ The runs that waited for the game server go on. " + server.text() + ".");
+	heldsaid = now;
     }
 
     /*
@@ -687,6 +735,10 @@ public class SchedulerApp extends JFrame {
 		best = n;
 		nx = s;
 	    }
+	}
+	if(!waiting.isEmpty()) {
+	    status.setText("Waiting for the game server (" + server.text() + ")");
+	    return;
 	}
 	status.setText((nx == null) ? "Nothing scheduled" : ("Next: " + DF.format(new Date(Math.max(best, System.currentTimeMillis()))) +
 							   ": " + nx.account + " / " + nx.chr + ": " + nx.job));
@@ -1313,6 +1365,11 @@ public class SchedulerApp extends JFrame {
 	p.add(auto);
 	JCheckBox hidden = new JCheckBox("Hidden runs: scheduled runs open no game window and play no sound (videos still recorded)", Launcher.hidden(data));
 	p.add(hidden);
+	JCheckBox hold = new JCheckBox("Wait while a character's game server is down: its runs that are due start once it is back up", !"off".equals(data.settings.getProperty("holddown", "on").trim()));
+	p.add(hold);
+	JLabel gs = new JLabel("Game servers: " + server.text());
+	new javax.swing.Timer(3000, e -> gs.setText("Game servers: " + server.text())).start();
+	p.add(gs);
 	p.add(button("Save settings", () -> {
 		    String err;
 		    synchronized(data) {
@@ -1321,6 +1378,7 @@ public class SchedulerApp extends JFrame {
 			data.settings.setProperty("maxruns", maxruns.getValue().toString());
 			data.settings.setProperty("autostart", auto.isSelected() ? "on" : "off");
 			data.settings.setProperty("hidden", hidden.isSelected() ? "on" : "off");
+			data.settings.setProperty("holddown", hold.isSelected() ? "on" : "off");
 			data.save();
 			err = Autostart.apply(data);
 		    }

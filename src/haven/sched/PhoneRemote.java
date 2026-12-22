@@ -165,6 +165,7 @@ public class PhoneRemote {
 	}
 	return(Json.map("build", hub.startbuild.replaceFirst(" \\([^()]*ago\\)$", ""), "updating", hub.updating(), "maxruns", data.maxruns(), "runs", rs, "games", gs,
 			"version", Updater.kind(data), "beta", version("beta"), "stable", version("stable"),
+			"servers", servers(), "players", app.server.users(), "waiting", app.waiting,
 			"update", Json.map("now", hub.updnow, "waiting", hub.updating(), "last", hub.updlast, "failed", hub.updfailed)));
     }
 
@@ -188,6 +189,14 @@ public class PhoneRemote {
 	return(Json.map("folder", f, "phone", has));
     }
 
+    /* The game servers: the world's name, the state as the feed says it and in words. */
+    private List<Object> servers() {
+	List<Object> ret = new ArrayList<>();
+	for(String s : app.server.servers())
+	    ret.add(Json.map("id", s, "name", ServerStatus.worldname(s), "state", app.server.state(s), "text", ServerStatus.text(app.server.state(s))));
+	return(ret);
+    }
+
     private Object schedules() {
 	List<Object> ret = new ArrayList<>();
 	synchronized(data) {
@@ -202,7 +211,8 @@ public class PhoneRemote {
 		}
 		ret.add(Json.map("id", s.id, "on", s.on, "account", s.account, "chr", s.chr, "when", s.when, "job", s.job,
 				 "title", DiscordHub.shortjob(s.job, 60), "bot", w.isEmpty() ? "" : w.get(0), "values", (v == null) ? new HashMap<>() : v,
-				 "limit", s.limit, "record", s.record, "wait", s.waitbusy, "temp", s.temp, "next", next, "running", app.isrunning(s)));
+				 "limit", s.limit, "record", s.record, "wait", s.waitbusy, "temp", s.temp, "next", next, "running", app.isrunning(s),
+				 "server", app.serverof(s), "held", app.held(s)));
 	    }
 	}
 	return(ret);
@@ -290,8 +300,15 @@ public class PhoneRemote {
 	lists.put("scenario", names);
 	List<Object> accts = new ArrayList<>();
 	synchronized(data) {
-	    for(SchedData.Account a : data.accounts)
-		accts.add(Json.map("name", a.name, "chars", new ArrayList<>(a.chars)));
+	    for(SchedData.Account a : data.accounts) {
+		Map<String, Object> worlds = new TreeMap<>();
+		for(String c : a.chars) {
+		    String w = CharWorlds.of(a.user, c);
+		    if(!w.isEmpty())
+			worlds.put(c, ServerStatus.server(w));
+		}
+		accts.add(Json.map("name", a.name, "chars", new ArrayList<>(a.chars), "servers", worlds));
+	    }
 	}
 	return(Json.map("bots", bots, "scenarios", scens, "accounts", accts, "lists", lists));
     }

@@ -42,6 +42,9 @@ public class GameFacts {
     private static void obj(String key, String res, String note) {f(key, Kind.OBJECT, res, res, null, note);}
 
     static {
+	f("srv.main", Kind.INFO, "hafen", null, null, "The main world's name in the server status feed");
+	f("srv.alt", Kind.INFO, "alt-", null, null, "The other worlds' names in the server status feed, before their number (alt-2 is World 16.2)");
+	f("srv.world", Kind.INFO, "World 16", null, null, "The main world's name for players");
 	/* Objects (probed on the server by name). */
 	obj("obj.barrel", "gfx/terobjs/barrel", "Barrels (bulk storage, water, milk)");
 	obj("obj.chest", "gfx/terobjs/chest", "Chests");
