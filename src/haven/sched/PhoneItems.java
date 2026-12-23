@@ -15,7 +15,7 @@ class PhoneItems {
     /* Reads the files again. */
     void reload() {
 	Ledger.reload();
-	cat = Ledger.items();
+	cat = LedgerTabs.cat = Ledger.items();
     }
 
     private static double num(Object v) {return((v instanceof Double) ? (Double)v : -1);}

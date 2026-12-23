@@ -725,6 +725,7 @@ The phone app shows and changes the Scheduler of any computer that is on. It goe
 - Update and Switch to beta or stable do what `!update`, `!betaupdate` and `!stableupdate` do. They wait for the runs going on.
 - Scenarios can be made, changed and deleted. Renaming one renames it in this computer's schedules too.
 - A schedule can have more characters (Also run by). They run the same job at the same time, one per account.
+- Orders, order scripts, order windows and the milk orders need can be managed as on the Orders tab. An open order's amount can be changed too. Construction groups are only on the computer.
 - Characters and what they carry come from the last time each one played with this client. Storage comes from the last time each container, stockpile or barrel in an area was opened. A stockpile whose looks are learned is also told full or nearly empty when a character passes it.
 - `!phones` lists the paired phones. `!phones remove N` shuts one out.
 - Game logins are never sent to the database.

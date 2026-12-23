@@ -376,6 +376,34 @@ public class SchedData {
 	return(id);
     }
 
+    /* A new open order, saved. */
+    public synchronized Order addorder(String item, String label, int amount) {
+	Order o = new Order();
+	o.id = neworderid();
+	o.item = item;
+	o.label = label;
+	o.amount = amount;
+	o.placed = System.currentTimeMillis();
+	orders.add(o);
+	save();
+	return(o);
+    }
+
+    /* Cancels open order id; what was gathered stays on it. */
+    public synchronized Order cancelorder(int id) {
+	Order o = order(id);
+	if((o == null) || !o.status.equals("open"))
+	    throw(new IllegalArgumentException("No open order #" + id));
+	o.status = "cancelled";
+	save();
+	return(o);
+    }
+
+    public synchronized void clearorders() {
+	orders.removeIf(o -> !o.status.equals("open"));
+	save();
+    }
+
     public int newmakerid() {
 	int id = 1;
 	for(Maker m : makers)

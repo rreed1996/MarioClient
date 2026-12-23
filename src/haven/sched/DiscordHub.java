@@ -173,6 +173,15 @@ public class DiscordHub {
 	return(b.toString().equals("**Orders**\n") ? "No orders. `!order 50 any board` places one." : b.toString());
     }
 
+    /* Places an order for item (or group) res; says so, and who makes it. */
+    String placeorder(String res, int amt) {
+	SchedData.Order o = data.addorder(res, LedgerTabs.itemname(res), amt);
+	app.changed();
+	SchedData.Maker m = data.makerfor(res);
+	return(String.format("Order #%d placed: %d %s. %s", o.id, amt, o.label,
+			     (m == null) ? "No order script makes it yet (Scheduler, Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window.")));
+    }
+
     /* A finished order and its cost, in #information (kind "orders", !mute orders). */
     public void orderinfo(String title, String text) {
 	if(!Notify.muted("orders"))
@@ -1361,15 +1370,9 @@ public class DiscordHub {
 	case "order": {
 	    String[] w = rest.trim().split("\\s+", 2);
 	    if((w.length == 2) && w[0].equalsIgnoreCase("cancel")) {
-		synchronized(data) {
-		    SchedData.Order o = data.order(Integer.parseInt(w[1].replaceFirst("^#", "").trim()));
-		    if((o == null) || !o.status.equals("open"))
-			throw(new IllegalArgumentException("No open order " + w[1]));
-		    o.status = "cancelled";
-		    data.save();
-		    app.changed();
-		    return("Cancelled order #" + o.id + " (" + o.got + " of " + o.amount + " " + o.label + " gathered).");
-		}
+		SchedData.Order o = data.cancelorder(Integer.parseInt(w[1].replaceFirst("^#", "").trim()));
+		app.changed();
+		return("Cancelled order #" + o.id + " (" + o.got + " of " + o.amount + " " + o.label + " gathered).");
 	    }
 	    if((w.length == 2) && w[0].equalsIgnoreCase("run")) {
 		String why = app.runorder(Integer.parseInt(w[1].replaceFirst("^#", "").trim()));
@@ -1386,20 +1389,7 @@ public class DiscordHub {
 	    String res = finditem(w[1]);
 	    if(res == null)
 		return("Several items match \"" + w[1] + "\": be more precise (`!item " + w[1] + "` lists them).");
-	    SchedData.Order o = new SchedData.Order();
-	    synchronized(data) {
-		o.id = data.neworderid();
-		o.item = res;
-		o.label = LedgerTabs.itemname(res);
-		o.amount = amt;
-		o.placed = System.currentTimeMillis();
-		data.orders.add(o);
-		data.save();
-	    }
-	    app.changed();
-	    SchedData.Maker m = data.makerfor(res);
-	    return(String.format("Order #%d placed: %d %s. %s", o.id, amt, o.label,
-				 (m == null) ? "No order script makes it yet (Scheduler, Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window.")));
+	    return(placeorder(res, amt));
 	}
 	case "report":
 	case "reports": {

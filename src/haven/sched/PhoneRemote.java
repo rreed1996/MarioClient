@@ -30,6 +30,7 @@ public class PhoneRemote {
 	    return(t);
 	});
     private final PhoneItems items;
+    private final PhoneOrders orders;
     private final Map<String, String> sent = new HashMap<>();
     private volatile String state = "starting";
     private String url = "", key = "";
@@ -40,6 +41,7 @@ public class PhoneRemote {
 	this.data = data;
 	this.hub = hub;
 	this.items = new PhoneItems(data);
+	this.orders = new PhoneOrders(app, data, hub);
     }
 
     String state() {return(state);}
@@ -112,11 +114,13 @@ public class PhoneRemote {
 			push("schedules", this::schedules);
 			push("runs", this::runs);
 			push("scenarios", this::scenarios);
+			push("orders", orders::orders);
 			if(now - fullat > 60000) {
 			    push("forms", this::forms);
 			    items.reload();
 			    push("characters", items::characters);
 			    push("storage", items::storage);
+			    push("orderitems", orders::items);
 			    fullat = now;
 			}
 		    }
@@ -504,6 +508,36 @@ public class PhoneRemote {
 	    app.scenarioschanged();
 	    return(new Answer("Deleted " + s.name, null));
 	}
+	case "placeorder":
+	    return(new Answer(orders.place(arg(a, "item"), arg(a, "amount")), null));
+	case "changeorder":
+	    return(new Answer(orders.change(num(a, "id"), arg(a, "amount")), null));
+	case "cancelorder":
+	    return(new Answer(orders.cancel(num(a, "id")), null));
+	case "runorder":
+	    return(new Answer(orders.run(num(a, "id")), null));
+	case "clearorders":
+	    return(new Answer(orders.clear(), null));
+	case "savescript": {
+	    SchedData.Schedule s = orders.scriptrun(num(a, "id"));
+	    if(a.containsKey("bot"))
+		a.put("values", PhoneOrders.counted(arg(a, "bot"), Json.obj(a.get("values"))));
+	    fill(s, a);
+	    return(new Answer(orders.savescript(num(a, "id"), arg(a, "item"), s), null));
+	}
+	case "deletescript":
+	    return(new Answer(orders.deletescript(num(a, "id")), null));
+	case "savewindow": {
+	    SchedData.Schedule s = new SchedData.Schedule();
+	    hub.setchar(s, arg(a, "account") + "/" + arg(a, "chr"));
+	    SchedData.OrderWindow w = new SchedData.OrderWindow();
+	    w.account = s.account; w.chr = s.chr; w.days = line(arg(a, "days")); w.from = line(arg(a, "from")); w.to = line(arg(a, "to"));
+	    return(new Answer(orders.savewindow(arg(a, "key"), w), null));
+	}
+	case "deletewindow":
+	    return(new Answer(orders.deletewindow(arg(a, "key")), null));
+	case "ordermilk":
+	    return(new Answer(orders.setmilk(arg(a, "litres")), null));
 	case "sync":
 	    /* All parts are read again and sent at once, whatever becomes of the sync itself. */
 	    try {
@@ -552,6 +586,9 @@ public class PhoneRemote {
 	    throw(new IllegalStateException("This scenario was changed on the computer meanwhile. Nothing was saved: open it again"));
 	return(s);
     }
+
+    /* A number, 0 when left out. */
+    private static int num(Map<String, Object> a, String k) {return(arg(a, k).isEmpty() ? 0 : Integer.parseInt(arg(a, k)));}
 
     private static String line(String s) {return(s.replaceAll("[\\r\\n\\t]+", " ").trim());}
 

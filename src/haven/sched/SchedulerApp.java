@@ -331,13 +331,7 @@ public class SchedulerApp extends JFrame {
 		    o.amount = o.got + amt;
 		    note = String.format("Order #%d raised to %d %s (%s ran short)", o.id, o.amount, o.label, why);
 		} else {
-		    o = new SchedData.Order();
-		    o.id = data.neworderid();
-		    o.item = item;
-		    o.label = LedgerTabs.itemname(item);
-		    o.amount = amt;
-		    o.placed = System.currentTimeMillis();
-		    data.orders.add(o);
+		    o = data.addorder(item, LedgerTabs.itemname(item), amt);
 		    SchedData.Maker m = data.makerfor(item);
 		    note = String.format("Order #%d placed: %d %s (%s ran short). %s", o.id, amt, o.label, why,
 					 (m == null) ? "No order script makes it yet (Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window."));

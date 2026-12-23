@@ -14,12 +14,13 @@ public class LedgerTabs {
     private static final Map<String, ImageIcon> iconcache = new HashMap<>();
 
     /* The item catalog, read once per refresh (it is used for every row and every paint). */
-    private static Map<String, Map<String, Object>> cat = null;
+    static volatile Map<String, Map<String, Object>> cat = null;
 
     static Map<String, Map<String, Object>> cat() {
-	if(cat == null)
-	    cat = Ledger.items();
-	return(cat);
+	Map<String, Map<String, Object>> c = cat;
+	if(c == null)
+	    cat = c = Ledger.items();
+	return(c);
     }
 
     static class AreaItem {
@@ -537,8 +538,8 @@ public class LedgerTabs {
     /* Picks an item from the catalog (with a search), or a typed name part; null if cancelled. */
     static String pickitem(Component owner) {return(pickitem(owner, false));}
 
-    /* With groups: item groups ("Any board") are listed too, first. */
-    static String pickitem(Component owner, boolean groups) {
+    /* Every item seen, by name; with groups the item groups ("Any board") first. */
+    static List<String> pickable(boolean groups) {
 	List<String> res = new ArrayList<>(Ledger.items().keySet());
 	res.sort(Comparator.comparing(r -> itemname(r).toLowerCase()));
 	if(groups) {
@@ -553,6 +554,12 @@ public class LedgerTabs {
 	    gs.add(haven.bot.scripts.BuildBot.ORDER);
 	    res.addAll(0, gs);
 	}
+	return(res);
+    }
+
+    /* With groups: item groups ("Any board") are listed too, first. */
+    static String pickitem(Component owner, boolean groups) {
+	List<String> res = pickable(groups);
 	DefaultListModel<String> m = new DefaultListModel<>();
 	res.forEach(m::addElement);
 	JList<String> l = new JList<>(m);

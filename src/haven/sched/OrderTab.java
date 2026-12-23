@@ -97,10 +97,7 @@ public class OrderTab extends JPanel {
 		}));
 	ob.add(button("Construction groups...", () -> BuildGroupsDialog.open(this)));
 	ob.add(button("Remove finished", () -> {
-		    synchronized(data) {
-			data.orders.removeIf(o -> !o.status.equals("open"));
-			data.save();
-		    }
+		    data.clearorders();
 		    fire();
 		}));
 
@@ -295,17 +292,7 @@ public class OrderTab extends JPanel {
 	    JOptionPane.showMessageDialog(this, "No item chosen.");
 	    return;
 	}
-	SchedData.Order o;
-	synchronized(data) {
-	    o = new SchedData.Order();
-	    o.id = data.neworderid();
-	    o.item = pick[0];
-	    o.label = pick[1];
-	    o.amount = (Integer)amt.getValue();
-	    o.placed = System.currentTimeMillis();
-	    data.orders.add(o);
-	    data.save();
-	}
+	SchedData.Order o = data.addorder(pick[0], pick[1], (Integer)amt.getValue());
 	app.hub.ordernote(String.format("Order #%d placed: %d %s.", o.id, o.amount, o.label));
 	if(data.makerfor(o.item) == null)
 	    JOptionPane.showMessageDialog(this, "No order script makes " + o.label + " yet: add one below, or the order just waits.");
