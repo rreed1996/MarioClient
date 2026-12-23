@@ -332,6 +332,7 @@ public class FarmBot extends Bot {
 	    }
 	}
 	int planted = 0;
+	String noseeds = null;
 	failed.clear();
 	excessq.clear();
 	mixed.clear();
@@ -385,9 +386,11 @@ public class FarmBot extends Bot {
 		}
 	    }
 	    if(use == null) {
-		if(planted == 0)
-		    throw(new IllegalStateException("Nothing to replant " + crop.title + " with (none carried or fetched)"));
-		ctx.log("Farm: nothing more to replant with; %d tiles stay empty", free);
+		/* A warning, not a failure: the scenario goes on with the next field. */
+		String sa = (own != null) ? own.name : "bulk storage";
+		noseeds = String.format("⚠️ No %s to replant with in %s: %d tile%s left empty", (order.size() == 1) ? Inv.shortname(order.get(0).item) : (crop.title + " seeds"), sa, free, (free == 1) ? "" : "s");
+		Notify.alert("noseeds" + area.id, "%s: %s", area.name, noseeds.substring(3));
+		ctx.log("Farm: nothing %sto replant %s with; %d tiles stay empty (warning, the job goes on)", (planted == 0) ? "" : "more ", crop.title, free);
 		break;
 	    }
 	    Set<String> it = Collections.singleton(use.item);
@@ -453,6 +456,8 @@ public class FarmBot extends Bot {
 		h = hq.get(nm);
 	}
 	List<String> fp = new ArrayList<>(post(crop.title, area.name, h, harvested, pq, planted));
+	if(noseeds != null)
+	    fp.add(noseeds);
 	if(ownpost) {
 	    /* Extras dropped while harvesting were picked up again with extras=store. */
 	    if(keepextras)
