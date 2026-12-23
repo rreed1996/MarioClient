@@ -9,6 +9,7 @@ import java.util.*;
  * Paves every Paving area (or one) with the stone chosen in its role settings: every tile not already paved
  * with it, unpaved ground first, then paving of other stone. Stone comes from Storage areas whose Take list
  * names that stone (not Any stone); what they lack is ordered from the Scheduler at the end.
+ * Tiles that won't pave as they are (forest floor) are hand-plowed once the rest is paved, then paved.
  * Tiles the game won't pave (forest, under objects) are left alone without a word.
  */
 public class PaveBot extends Bot {
@@ -18,6 +19,12 @@ public class PaveBot extends Bot {
     private String kind;
     private Areas.Area area;
     private final Set<Coord> skip = new HashSet<>();
+    /* Tiles a rectangle laid nothing on: hand-plowed once nothing else is left, then paved (owner, 2026-12-23). */
+    private final Set<Coord> plow = new HashSet<>();
+    private int plowed = 0;
+    private boolean noplow = false;
+    /* Stamina (0-1) a plowed tile costs, learned like the paving cost. */
+    private double plowcost = 0.02;
     private int laid = 0, fetched = 0;
     /* Stamina (0-1) a tile costs, learned from each rectangle; laying never stops for a drink, so a rectangle is sized to it. */
     private double cost = 0.02;
@@ -78,7 +85,8 @@ public class PaveBot extends Bot {
 	kind = k;
 	area = z;
 	skip.clear();
-	laid = fetched = 0;
+	plow.clear();
+	laid = fetched = plowed = 0;
 	ctx.log("Paving %s with %s", z.name, kind);
 	/* Only the chosen stone is carried, so the game can't lay another kind. */
 	if(StoneBot.carried(ctx, "") > StoneBot.carried(ctx, kind))
@@ -97,14 +105,20 @@ public class PaveBot extends Bot {
 		haven.Area r = Paving.nextrect(todo, tiles, Sections.SIZE);
 		if(r == null) {
 		    haven.Area u = unloaded(ctx, tiles);
-		    if(u == null)
-			break;
-		    Sections.enter(ctx, area, u);
-		    if(unloaded(ctx, u) != null) {
-			for(Coord c : u)
-			    skip.add(c);
+		    if(u != null) {
+			Sections.enter(ctx, area, u);
+			if(unloaded(ctx, u) != null) {
+			    for(Coord c : u)
+				skip.add(c);
+			}
+			continue;
 		    }
-		    continue;
+		    /* Everything pavable is done: plow what wouldn't pave, and pave it next round. */
+		    if(!plow.isEmpty()) {
+			plowpass(ctx, tiles);
+			continue;
+		    }
+		    break;
 		}
 		if(StoneBot.carried(ctx, kind) == 0) {
 		    if(!fetch(ctx, left)) {
@@ -128,10 +142,10 @@ public class PaveBot extends Bot {
 		if(n > 0) {
 		    stuck = 0;
 		} else if(n == 0) {
-		    /* Nothing laid with stone carried: the game won't pave these. */
+		    /* Nothing laid with stone carried: the game won't pave these as they are; plowed later. */
 		    for(Coord c : r) {
 			if(todo[idx(tiles, c)])
-			    skip.add(c);
+			    (noplow ? skip : plow).add(c);
 		    }
 		} else if(++stuck >= STUCK) {
 		    why = "too tired to go on, and drinking didn't help";
@@ -142,7 +156,8 @@ public class PaveBot extends Bot {
 	    if(ft != null)
 		left = count(todo(ctx, ft));
 	}
-	return(String.format("Paving %s with %s: %d tiles laid, %d stone fetched, %s", z.name, kind, laid, fetched,
+	return(String.format("Paving %s with %s: %d tiles laid%s, %d stone fetched, %s", z.name, kind, laid,
+			     (plowed > 0) ? String.format(" (%d plowed first)", plowed) : "", fetched,
 			     (left == 0) ? "all done" : (((left < 0) ? "?" : Integer.toString(left)) + " tiles left" + ((why == null) ? "" : (" (" + why + ")")))));
     }
 
@@ -164,7 +179,7 @@ public class PaveBot extends Bot {
 	boolean[] ret = new boolean[tiles.sz().x * tiles.sz().y];
 	for(Coord c : tiles) {
 	    String t = ctx.tilename(c);
-	    ret[idx(tiles, c)] = (t != null) && !skip.contains(c) && !Paving.paved(t, kind);
+	    ret[idx(tiles, c)] = (t != null) && !skip.contains(c) && !plow.contains(c) && !Paving.paved(t, kind);
 	}
 	return(ret);
     }
@@ -246,6 +261,75 @@ public class PaveBot extends Bot {
 		return(-1);
 	}
 	return(n);
+    }
+
+    /*
+     * Hand-plows a rectangle of the tiles that wouldn't pave, sized to the stamina left like paving. Tiles
+     * that changed go back to paving; tiles that didn't (under objects, water) are left alone for the run.
+     */
+    private void plowpass(BotContext ctx, haven.Area tiles) {
+	boolean[] cand = new boolean[tiles.sz().x * tiles.sz().y];
+	for(Coord c : plow) {
+	    if(tiles.contains(c))
+		cand[idx(tiles, c)] = true;
+	}
+	/* Tiles of the plow set outside the area as it lies now: nothing to do with them. */
+	plow.removeIf(c -> !tiles.contains(c));
+	double st = ctx.stamina();
+	if((st >= 0) && (st < Needs.drinkto / 100.0) && (st < 0.9))
+	    Needs.drink(ctx);
+	st = ctx.stamina();
+	int most = (st < 0) ? 25 : (int)Math.floor((st - GameFacts.i("num.pave.floor") / 100.0) / plowcost);
+	haven.Area r = Paving.nextrect(cand, tiles, Sections.SIZE, Math.max(1, most));
+	if(r == null) {
+	    plow.clear();
+	    return;
+	}
+	Map<Coord, String> before = new HashMap<>();
+	for(Coord c : r) {
+	    if(cand[idx(tiles, c)])
+		before.put(c, ctx.tilename(c));
+	}
+	double s0 = ctx.stamina();
+	ctx.note("Plowing %s: %dx%d tiles at %s that wouldn't pave", area.name, r.sz().x, r.sz().y, r.ul);
+	boolean ok = ctx.menuact(GameFacts.s("act.handplow")) && ctx.selectarea(r);
+	if(ok) {
+	    try(Timing.Span t = Timing.begin("plowing"); AutoCloseable nodrink = Needs.hold()) {
+		ctx.sleep(1500);
+		ctx.waitquiet(3000, 10 * 60 * 1000);
+	    } catch(RuntimeException e) {
+		throw(e);
+	    } catch(Exception e) {
+		throw(new RuntimeException(e));
+	    }
+	} else {
+	    ctx.log("Paving: couldn't start Hand plow; tiles that won't pave are left alone");
+	    noplow = true;
+	}
+	/* The plow cursor stays after the rectangle, like the paving one. */
+	Coord2d me = ctx.mypos();
+	if(me != null)
+	    ctx.rclickmap(me);
+	ctx.sleep(600);
+	int n = 0;
+	for(Map.Entry<Coord, String> e : before.entrySet()) {
+	    String now = ctx.tilename(e.getKey());
+	    plow.remove(e.getKey());
+	    if(ok && (now != null) && !now.equals(e.getValue()))
+		n++;
+	    else
+		skip.add(e.getKey());
+	}
+	plowed += n;
+	if(noplow) {
+	    skip.addAll(plow);
+	    plow.clear();
+	}
+	double s1 = ctx.stamina();
+	if((n >= 3) && (s0 >= 0) && (s1 >= 0) && (s0 > s1)) {
+	    plowcost = Math.max(0.002, (s0 - s1) / n);
+	    ctx.log("Paving: plowing %.1f%% stamina a tile", plowcost * 100);
+	}
     }
 
     /* The tile most of the laid tiles turned into is what this stone paves to. */
