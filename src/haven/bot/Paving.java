@@ -42,7 +42,18 @@ public class Paving {
     /* The tile a kind of stone paves to, as learned in an earlier run, or null. */
     public static String learned(String kind) {
 	String s = Utils.getpref("mc-pave-tile-" + kind, "");
-	return(s.isEmpty() ? null : s);
+	/* A tile named after another stone was learned from mixed stone; it is wrong. */
+	if(s.isEmpty() || othertile(s, kind))
+	    return(null);
+	return(s);
+    }
+
+    /* Is tile a paving tile named after a stone other than kind? */
+    public static boolean othertile(String tile, String kind) {
+	if(!tile.startsWith(GameFacts.s("dir.paving")))
+	    return(false);
+	String sh = Inv.shortname(tile);
+	return(!sh.equalsIgnoreCase(kind) && stonenames(null).contains(sh.toLowerCase()));
     }
 
     public static void learn(String kind, String tile) {

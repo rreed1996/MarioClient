@@ -255,6 +255,7 @@ public class PaveBot extends Bot {
 	}
 	laid += n;
 	learn(ctx, before);
+	samestone(ctx, r, todo, tiles, before, n);
 	if(wastired) {
 	    Needs.drink(ctx);
 	    if(n == 0)
@@ -332,6 +333,38 @@ public class PaveBot extends Bot {
 	}
     }
 
+    /*
+     * Stone was used but no tile to do changed: they already were this stone, so what was learned for it is
+     * wrong. The tile they show is learned instead (when it's not named after another stone), and they're left.
+     */
+    private void samestone(BotContext ctx, haven.Area r, boolean[] todo, haven.Area tiles, Map<Coord, String> before, int used) {
+	if(used < 3)
+	    return;
+	Map<String, Integer> same = new HashMap<>();
+	List<Coord> left = new ArrayList<>();
+	for(Coord c : r) {
+	    if(!todo[idx(tiles, c)])
+		continue;
+	    String now = ctx.tilename(c);
+	    if((now == null) || !now.equals(before.get(c)))
+		return;
+	    same.merge(now, 1, Integer::sum);
+	    left.add(c);
+	}
+	if(left.isEmpty())
+	    return;
+	String t = null;
+	for(Map.Entry<String, Integer> e : same.entrySet())
+	    if((t == null) || (e.getValue() > same.get(t))) t = e.getKey();
+	if(Paving.othertile(t, kind) || !t.startsWith(GameFacts.s("dir.paving"))) {
+	    ctx.log("Paving: %d %s laid changed none of %d tiles (%s); leaving them", used, kind, left.size(), t);
+	} else {
+	    Paving.learn(kind, t);
+	    ctx.log("Paving: %d %s laid changed nothing, so these tiles already were %s; %s paves to %s", used, kind, kind, kind, t);
+	}
+	skip.addAll(left);
+    }
+
     /* The tile most of the laid tiles turned into is what this stone paves to. */
     private void learn(BotContext ctx, Map<Coord, String> before) {
 	Map<String, Integer> to = new HashMap<>();
@@ -341,13 +374,62 @@ public class PaveBot extends Bot {
 		to.merge(now, 1, Integer::sum);
 	}
 	String best = null;
+	int all = 0;
 	for(Map.Entry<String, Integer> e : to.entrySet()) {
+	    all += e.getValue();
 	    if((best == null) || (e.getValue() > to.get(best)))
 		best = e.getKey();
 	}
-	if((best != null) && !best.equals(Paving.learned(kind))) {
+	/* Only a clear majority, and never a tile named after another stone (mixed stone in a pile). */
+	if((best == null) || (to.get(best) * 2 <= all) || Paving.othertile(best, kind))
+	    return;
+	if(!best.equals(Paving.learned(kind))) {
 	    Paving.learn(kind, best);
 	    ctx.log("Paving: %s paves to %s", kind, best);
+	}
+    }
+
+    /* A trusted pile can still hold other stone; the game would lay it too, so it goes where stone goes, or on the ground. */
+    private void putothers(BotContext ctx) {
+	try {
+	    putothers0(ctx);
+	} catch(RuntimeException e) {
+	    throw(e);
+	} catch(Exception e) {
+	    throw(new RuntimeException(e));
+	}
+    }
+
+    private void putothers0(BotContext ctx) throws Exception {
+	Set<String> names = new TreeSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(StoneBot.isstone(nm, "") && !StoneBot.isstone(nm, kind))
+		names.add(nm);
+	}
+	if(names.isEmpty())
+	    return;
+	ctx.log("Paving: other stone came with the %s (%s), putting it away", kind, String.join(", ", names));
+	try {
+	    for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
+		ctx.mgr().runstep(st);
+	} catch(InterruptedException | BotContext.Stopped | Danger.Cancelled e) {
+	    throw(e);
+	} catch(Exception e) {
+	    ctx.check();
+	    ctx.log("Paving: couldn't store it (%s)", e.getMessage());
+	}
+	int dropped = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    String nm = BotContext.itemname(w);
+	    if(StoneBot.isstone(nm, "") && !StoneBot.isstone(nm, kind)) {
+		ctx.drop(w);
+		dropped++;
+	    }
+	}
+	if(dropped > 0) {
+	    ctx.log("Paving: dropped %d other stone on the ground", dropped);
+	    ctx.sleep(300);
 	}
     }
 
@@ -365,6 +447,7 @@ public class PaveBot extends Bot {
 	    Taking.frompiles(ctx, t, nm -> StoneBot.isstone(nm, kind), need, sn);
 	    Taking.settle(ctx, nm -> StoneBot.isstone(nm, kind));
 	    fetched += Math.max(0, StoneBot.carried(ctx, kind) - c0);
+	    putothers(ctx);
 	    if(StoneBot.carried(ctx, kind) > 0) {
 		ctx.arrive(area);
 		return(true);
