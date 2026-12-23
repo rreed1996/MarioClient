@@ -19,7 +19,7 @@ public class PaveBot extends Bot {
     private String kind;
     private Areas.Area area;
     private final Set<Coord> skip = new HashSet<>();
-    /* Tiles a rectangle laid nothing on: hand-plowed once nothing else is left, then paved (owner, 2026-12-23). */
+    /* Tiles a rectangle laid nothing on: hand-plowed once nothing else is left, then paved. */
     private final Set<Coord> plow = new HashSet<>();
     private int plowed = 0;
     private boolean noplow = false;
