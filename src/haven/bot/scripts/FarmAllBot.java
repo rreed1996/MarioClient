@@ -10,7 +10,33 @@ import java.util.*;
  * turn, then each replanted in full from the best. See CROPS.md.
  */
 public class FarmAllBot extends Bot {
+    /* One post for the whole run: what was stored, swilled and dropped over every field. */
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	boolean own = Tally.startstore();
+	try {
+	    run0(ctx, args);
+	} finally {
+	    if(own) {
+		try {
+		    if(!arg(args, "extras", "store").equalsIgnoreCase("leave"))
+			Tally.forget(Tally.FIELD);
+		    List<String> lines = Tally.postlines(ctx);
+		    if(!lines.isEmpty()) {
+			List<String> post = new ArrayList<>();
+			post.add("🌾 **Farm all: " + arg(args, "seeds", "") + " fields, where it all went**");
+			post.addAll(lines);
+			Notify.post("farm", post);
+		    }
+		} catch(RuntimeException e) {
+		    /* A stopped run still ends its count. */
+		} finally {
+		    Tally.stopstore();
+		}
+	    }
+	}
+    }
+
+    private void run0(BotContext ctx, Map<String, String> args) throws Exception {
 	String sn = arg(args, "seeds", "");
 	Areas.Area sa = ctx.areas.byname(sn);
 	if(sa == null)

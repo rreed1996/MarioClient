@@ -35,10 +35,21 @@ public class FarmBot extends Bot {
 	Map<String, double[]> hq = new TreeMap<>();
     }
 
+    /* This field's run started the stored/swilled count, so its post carries it. */
+    private static boolean ownpost = false;
+
     static void field(BotContext ctx, Map<String, String> args, int phase, Result res) throws Exception {
 	/* Storing and fetching keep to this field's own Seeds from area; a Swill field's surplus goes to swill. */
+	/* The run's post says what was stored, swilled and dropped (farmall's fields: in its own post). */
+	boolean own = Tally.startstore();
+	boolean was = ownpost;
+	ownpost = own;
 	try(FieldLinks.Scope sc = FieldLinks.field(ctx.areas.byname(arg(args, "area", "")))) {
 	    field0(ctx, args, phase, res);
+	} finally {
+	    ownpost = was;
+	    if(own)
+		Tally.stopstore();
 	}
     }
 
@@ -441,7 +452,14 @@ public class FarmBot extends Bot {
 	    if((h == null) && (nm != null) && hq.containsKey(nm) && (hq.get(nm)[0] > 0))
 		h = hq.get(nm);
 	}
-	Notify.post("farm", post(crop.title, area.name, h, harvested, pq, planted));
+	List<String> fp = new ArrayList<>(post(crop.title, area.name, h, harvested, pq, planted));
+	if(ownpost) {
+	    /* Extras dropped while harvesting were picked up again with extras=store. */
+	    if(keepextras)
+		Tally.forget(Tally.FIELD);
+	    fp.addAll(Tally.postlines(ctx));
+	}
+	Notify.post("farm", fp);
 	/* Harvest and replant quality totals for the report. */
 	boolean hh = (h != null) && (h[0] > 0), ph = (pq != null) && (pq[0] > 0);
 	History.add(History.BULK, crop.title, area.name,
@@ -623,6 +641,7 @@ public class FarmBot extends Bot {
     }
 
     private static boolean plantpass(BotContext ctx, Area tiles, String item, boolean first) {
+	Tally.leave(ctx);
     	try(Timing.Span t = Timing.begin("planting")) {
     	    return(plantpass0(ctx, tiles, item, first));
     	}
@@ -670,6 +689,7 @@ public class FarmBot extends Bot {
      * how many.
      */
     private static int plantsingly(BotContext ctx, Area tiles, String item, int per) {
+	Tally.leave(ctx);
     	try(Timing.Span t = Timing.begin("planting")) {
     	    return(plantsingly0(ctx, tiles, item, per));
     	}

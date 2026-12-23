@@ -281,6 +281,7 @@ public class Storing {
     }
 
     private static void dump0(BotContext ctx, Areas.Area z, Predicate<WItem> junk) {
+	Tally.leave(ctx);
 	Area tiles;
 	try {
 	    tiles = ctx.arrive(z);

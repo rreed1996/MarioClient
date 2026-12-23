@@ -32,6 +32,7 @@ public class Farming {
 
     /* side: first stand on a tile beside the plant's tile, in its row or column (sidetile). */
     public static Harvested harvest(BotContext ctx, Gob p, BooleanSupplier stop, boolean side) {
+	Tally.leave(ctx);
     	try(Timing.Span t = Timing.begin("harvesting")) {
     	    return(harvest0(ctx, p, stop, side));
     	}
@@ -172,6 +173,7 @@ public class Farming {
      * be picked up at the end. Returns how many were dropped.
      */
     public static int dropextras(BotContext ctx, Set<String> names) {
+	Tally.leave(ctx);
 	if(names.isEmpty() || (Inv.units(ctx, names) == 0))
 	    return(0);
 	Set<Long> was = groundnear(ctx);
@@ -192,6 +194,7 @@ public class Farming {
 
     /* Picks up the extras dropped this run, which stack as they come in, and stores them. */
     public static void pickextras(BotContext ctx, Areas.Area area, Crops.Crop crop) throws Exception {
+	Tally.leave(ctx);
 	if(dropped.isEmpty())
 	    return;
 	ctx.note("Picking up the extras dropped during the run (%s)", String.join(", ", Inv.shortnames(dropped)));
@@ -208,6 +211,7 @@ public class Farming {
 	    return(0);
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(names.contains(BotContext.itemname(w))) {
+		Tally.add(Tally.FIELD, w);
 		ctx.drop(w);
 		ctx.sleep(150);
 		n++;
@@ -235,6 +239,7 @@ public class Farming {
      * besides seeds is dropped at once. keepseeds: seeds stay for replanting.
      */
     public static void collect(BotContext ctx, Areas.Area area, Crops.Crop crop, boolean keepseeds, Predicate<Gob> what, int margin, boolean open) throws Exception {
+	Tally.leave(ctx);
     	try(Timing.Span t = Timing.begin("picking up from the ground")) {
     	    collect0(ctx, area, crop, keepseeds, what, margin, open);
     	}
@@ -445,6 +450,7 @@ public class Farming {
 
     /* One trip's load: open it all, store the seeds, then the rest. False if some could not be opened. */
     private static boolean opentrip(BotContext ctx, Crops.Crop crop, Set<String> picked, Set<String> noproc, boolean keepextras) throws Exception {
+	Tally.leave(ctx);
 	Set<String> out = process(ctx, crop, picked, noproc);
 	Set<String> extras = notseeds(out);
 	/* Leaves, slices and flesh go on the ground at once, so the trips carry only

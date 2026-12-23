@@ -137,7 +137,7 @@ Any onion can come out "crying"; crying onions are never replanted.
    - Lettuce, watermelon, pumpkin: in trips. As many heads as fit are picked up and all Split or Sliced; the leaves, slices or flesh are dropped on the field at once and the seeds stored. Back for more until none are left.
    - The dropped leaves, slices or flesh (and radishes, crying onions) are picked up and stored after the replanting, or left with `extras=leave`.
 4. Replant every free plowed tile with the best seeds or produce there are: excess quality seeds first, then the best of all bulk storage (see below), in trips until the field is full.
-5. Store what is left, and post one line to #information: harvest quality and tiles, replanted quality and tiles.
+5. Store what is left, and post to #information: harvest quality and tiles, replanted quality and tiles, then where it all went. "Stored in" lines name each storage area with the items left there (count and quality range); "Taken from" lines name what came out of one (seeds fetched to replant, or the worse ones the seed area sent on). Swilled, Dropped in the Dumping zone and Left on the field (extras=leave) lines are only there when something went there. A farmall run posts one such list for all its fields.
 
 Keeping the best seeds or produce:
 - During the harvest every copy of the replant item goes to bulk storage, also those below their Dump list cut-off, so they can all be compared.

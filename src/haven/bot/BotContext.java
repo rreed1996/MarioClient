@@ -145,7 +145,10 @@ public class BotContext {
 
     public Area arrive(Areas.Area z) {
     	try(Timing.Span t = Timing.begin("travelling")) {
-    	    return(arrive0(z));
+    	    Area ret = arrive0(z);
+    	    /* A farm run's report counts what is put in or taken out while at a storage area. */
+    	    Tally.arrived(this, z);
+    	    return(ret);
     	}
     }
 

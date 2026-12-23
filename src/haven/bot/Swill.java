@@ -277,6 +277,7 @@ public class Swill {
 
     /* Each copy goes to the Swill area with the highest cut-off it meets; copies none takes stay. */
     private static int pour0(BotContext ctx, Predicate<WItem> what) {
+	Tally.leave(ctx);
 	if(Inv.units(ctx, what) == 0)
 	    return(0);
 	Map<Integer, Areas.Area> to = new LinkedHashMap<>();
