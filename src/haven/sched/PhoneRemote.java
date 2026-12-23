@@ -87,8 +87,9 @@ public class PhoneRemote {
 	return(r.body().trim().isEmpty() ? null : Json.parse(r.body()));
     }
 
+    private volatile long fullat = 0;
+
     private void loop() {
-	long fullat = 0;
 	int fails = 0;
 	while(true) {
 	    long wait = 10000;
@@ -171,6 +172,7 @@ public class PhoneRemote {
 	}
 	return(Json.map("build", hub.startbuild.replaceFirst(" \\([^()]*ago\\)$", ""), "updating", hub.updating(), "maxruns", data.maxruns(), "runs", rs, "games", gs,
 			"version", Updater.kind(data), "beta", version("beta"), "stable", version("stable"),
+			"sync", Json.map("can", SchedulerApp.cansync(), "now", app.syncing, "waiting", app.syncwait, "at", app.syncedat, "last", app.syncsaid),
 			"servers", servers(), "players", app.server.users(), "waiting", app.waiting,
 			"update", Json.map("now", hub.updnow, "waiting", hub.updating(), "last", hub.updlast, "failed", hub.updfailed)));
     }
@@ -502,6 +504,13 @@ public class PhoneRemote {
 	    app.scenarioschanged();
 	    return(new Answer("Deleted " + s.name, null));
 	}
+	case "sync":
+	    /* All parts are read again and sent at once, whatever becomes of the sync itself. */
+	    try {
+		return(new Answer(SchedulerApp.cansync() ? app.sync() : "Refreshed. The shared setup isn't set up on this computer", null));
+	    } finally {
+		fullat = 0;
+	    }
 	case "update":
 	    return(new Answer(plain(hub.startupdate()), null));
 	case "switch": {

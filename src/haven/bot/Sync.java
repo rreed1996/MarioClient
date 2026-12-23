@@ -400,7 +400,7 @@ public class Sync {
 	    if(queue.isEmpty())
 		status = "connected (" + profile + "), up to date";
 	} catch(Exception e) {
-	    status = "offline (" + e.getMessage() + "); working on this computer's copy";
+	    status = "offline (" + ((e.getMessage() == null) ? "no connection" : e.getMessage()) + "); working on this computer's copy";
 	    failed("couldn't read", e);
 	}
 	return(true);

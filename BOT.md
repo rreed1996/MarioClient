@@ -709,6 +709,8 @@ grant usage on schema public to service_role;
 grant select, insert, update, delete on table public.kv to service_role;
 ```
 
+**Sync now** in the Scheduler (and in the phone app) gets the other computers' changes and sends this one's. While a game is open on the computer it waits until that has closed.
+
 ## Phone app
 
 The phone app shows and changes the Scheduler of any computer that is on. It goes through the Supabase project of the shared setup, so no port is opened.

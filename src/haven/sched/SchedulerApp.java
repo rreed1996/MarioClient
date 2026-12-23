@@ -82,6 +82,8 @@ public class SchedulerApp extends JFrame {
     synchronized String cantstart(SchedData.Schedule s) {
 	if(runs.containsKey(s.id))
 	    return("#" + s.id + " is running already");
+	if(syncing)
+	    return("the shared setup is syncing; try again in a moment");
 	if(held(s))
 	    return("its game server isn't up (" + downtext(s) + ")");
 	SchedData.Schedule b = runningon(s.account);
@@ -102,6 +104,70 @@ public class SchedulerApp extends JFrame {
 	return(null);
     }
 
+
+    /* Sync now: the shared setup's sync, asked for in the window or on the phone. */
+    volatile boolean syncing = false, syncwait = false;
+    volatile String syncsaid = "";
+    volatile long syncedat = 0;
+
+    private boolean gamesopen() {
+	if(!runs.isEmpty())
+	    return(true);
+	for(DiscordHub.Game g : DiscordHub.gamelist()) {
+	    if(ProcessHandle.of(g.pid).map(ProcessHandle::isAlive).orElse(false))
+		return(true);
+	}
+	return(false);
+    }
+
+    static boolean cansync() {
+	java.util.Properties p = Sync.settings();
+	return(!p.getProperty("url", "").trim().isEmpty() && !p.getProperty("secret", "").trim().isEmpty());
+    }
+
+    /*
+     * Gets the other computers' changes and sends this one's; returns what came of it. An open game
+     * holds the files in memory and would save its old copy over what was fetched, so then it waits.
+     */
+    String sync() {
+	if(!cansync())
+	    throw(new IllegalStateException("The shared setup isn't set up on this computer (game: Custom settings > Shared setup)"));
+	synchronized(this) {
+	    if(syncing)
+		return("Syncing already");
+	    if(gamesopen()) {
+		syncwait = true;
+		return("A game is open on this computer, so it syncs once that has closed. The game sends its own changes meanwhile");
+	    }
+	    syncing = true;
+	    syncwait = false;
+	}
+	String st;
+	try {
+	    st = Sync.pull();
+	    syncsaid = st;
+	    if(!st.startsWith("offline"))
+		syncedat = System.currentTimeMillis();
+	} finally {
+	    syncing = false;
+	}
+	scenarioschanged();
+	changed();
+	if(st.startsWith("offline"))
+	    throw(new IllegalStateException("Not synced: " + st));
+	return("Synced with the shared setup");
+    }
+
+    /* A sync that waited for the games to close. */
+    private void syncdue() {
+	if(!syncwait || gamesopen())
+	    return;
+	try {
+	    sync();
+	} catch(RuntimeException e) {
+	    System.err.println(e.getMessage());
+	}
+    }
 
     /* Schedules changed from elsewhere (Discord): refresh the window. */
     void changed() {SwingUtilities.invokeLater(this::refresh);}
@@ -183,6 +249,23 @@ public class SchedulerApp extends JFrame {
 	/* Its own row above the tabs, so it never covers them, whatever the width. */
 	JPanel bar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
 	bar.setOpaque(false);
+	JButton sync = button("Sync now", () -> {
+		status.setText("Syncing...");
+		new Thread(() -> {
+			String r;
+			try {
+			    r = sync();
+			} catch(RuntimeException e) {
+			    r = e.getMessage();
+			}
+			String fr = r;
+			SwingUtilities.invokeLater(() -> status.setText(fr + "."));
+		    }, "Sync now").start();
+	    });
+	sync.setToolTipText("Get the areas, scenarios and lists changed on the other computers, and send this one's");
+	sync.setMargin(new Insets(1, 10, 1, 10));
+	bar.add(sync);
+	bar.add(Box.createHorizontalStrut(6));
 	bar.add(launch);
 	JPanel top = new JPanel(new BorderLayout(0, 4));
 	top.setOpaque(false);
@@ -287,6 +370,7 @@ public class SchedulerApp extends JFrame {
 		Thread.sleep(20000);
 		rechecks();
 		reportsdue();
+		syncdue();
 		if(hub.updating())
 		    continue;
 		ordersdue();
