@@ -10,7 +10,7 @@ import java.util.*;
  * with it, unpaved ground first, then paving of other stone. Stone comes from Storage areas whose Take list
  * names that stone (not Any stone); what they lack is ordered from the Scheduler at the end.
  * Tiles that won't pave as they are (forest floor) are hand-plowed once the rest is paved, then paved.
- * Tiles the game won't pave (forest, under objects) are left alone without a word.
+ * Tiles that change neither way (under objects) are left alone without a word.
  */
 public class PaveBot extends Bot {
     /* Selections in a row that laid nothing before the run gives up. */
