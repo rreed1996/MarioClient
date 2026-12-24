@@ -104,8 +104,53 @@ public class Sites {
      * stands on the map (null: read off the sign there). False when it can't be walked up to.
      */
     public static boolean go(BotContext ctx, Locator.Loc at, double[] box) {
+	return(go(ctx, at, box, -1));
+    }
+
+    /*
+     * The waypoint with the shortest walk from where the character stands beside a site, or -1. Kept before
+     * a trip for the way back: from far off, walls round the site aren't loaded and the nearest waypoint
+     * can be behind one.
+     */
+    public static int waypoint(BotContext ctx) {
+	Coord2d me = ctx.mypos();
+	int best = -1;
+	if(me == null)
+	    return(best);
+	Map<Integer, Double> near = new HashMap<>();
+	Map<Integer, Coord2d> pos = new HashMap<>();
+	for(NavGraph.Node n : ctx.navnodes()) {
+	    Coord2d c;
+	    try {
+		c = ctx.lc.resolve(n.loc);
+	    } catch(RuntimeException e) {
+		continue;
+	    }
+	    if((c != null) && (me.dist(c) <= Navigator.NEAR)) {
+		near.put(n.id, me.dist(c));
+		pos.put(n.id, c);
+	    }
+	}
+	List<Integer> ids = new ArrayList<>(near.keySet());
+	ids.sort(Comparator.comparingDouble(near::get));
+	double bd = Double.POSITIVE_INFINITY;
+	for(int id : ids.subList(0, Math.min(Navigator.STARTS, ids.size()))) {
+	    /* No walk is shorter than the straight way. */
+	    if(near.get(id) >= bd)
+		break;
+	    double d = ctx.pathlen(me, pos.get(id));
+	    if(d < bd) {
+		bd = d;
+		best = id;
+	    }
+	}
+	return(best);
+    }
+
+    /* The same by way of waypoint by, when a route leads to it (-1: any near the site). */
+    public static boolean go(BotContext ctx, Locator.Loc at, double[] box, int by) {
 	double near = (box == null) ? NEAR : Math.max(NEAR, Math.max(Math.max(-box[0], box[2]), Math.max(-box[1], box[3])) + EDGE);
-	ctx.nav.go(at, near, () -> tiles(ctx, at, box));
+	ctx.nav.go(at, near, () -> tiles(ctx, at, box), by);
 	Coord2d c = ctx.lc.resolve(at);
 	if(c == null)
 	    return(false);

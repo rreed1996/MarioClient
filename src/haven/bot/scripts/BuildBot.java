@@ -58,7 +58,7 @@ public class BuildBot extends Bot {
 	    ctx.check();
 	    tried.add(l);
 	    Locator.Loc at = Locator.Loc.decode(l);
-	    if(!gotosite(ctx, at, null)) {
+	    if(!gotosite(ctx, at, null, -1)) {
 		ctx.log("Build: the sign at %s can't be walked up to; left for another run", l);
 		continue;
 	    }
@@ -166,10 +166,11 @@ public class BuildBot extends Bot {
 	return(null);
     }
 
-    /* Travels to a remembered sign and stands beside its site (box: its footprint, null to read it there); false when it can't be walked up to. */
-    private static boolean gotosite(BotContext ctx, Locator.Loc at, double[] box) {
+    /* Travels to a remembered sign and stands beside its site (box: its footprint, null to read it there;
+     * by: the waypoint to come by, or -1); false when it can't be walked up to. */
+    private static boolean gotosite(BotContext ctx, Locator.Loc at, double[] box, int by) {
 	try(Timing.Span t = Timing.begin("travelling")) {
-	    return(Sites.go(ctx, at, box));
+	    return(Sites.go(ctx, at, box, by));
 	}
     }
 
@@ -425,6 +426,8 @@ public class BuildBot extends Bot {
 	    boolean keep = (trip != null) && !away;
 	    if(!keep)
 		ctx.closewindow(w);
+	    /* The way back ends at the waypoint on this side of any wall round the site. */
+	    int by = (trip == null) ? Sites.waypoint(ctx) : -1;
 	    if(away)
 		trip.out(ctx);
 	    List<String> out = new ArrayList<>();
@@ -470,7 +473,7 @@ public class BuildBot extends Bot {
 	    Gob back;
 	    if(trip == null) {
 		Locator.Loc at = Locator.Loc.decode(l);
-		if(!gotosite(ctx, at, site)) {
+		if(!gotosite(ctx, at, site, by)) {
 		    ctx.log("Build: the %s sign can't be walked up to on the way back with its materials", bname);
 		    return(Result.FAILED);
 		}
