@@ -31,6 +31,7 @@ public class PhoneRemote {
 	});
     private final PhoneItems items;
     private final PhoneOrders orders;
+    private final PhoneAreas areas;
     private final Map<String, String> sent = new HashMap<>();
     private volatile String state = "starting";
     private String url = "", key = "";
@@ -42,6 +43,7 @@ public class PhoneRemote {
 	this.hub = hub;
 	this.items = new PhoneItems(data);
 	this.orders = new PhoneOrders(app, data, hub);
+	this.areas = new PhoneAreas(data);
     }
 
     String state() {return(state);}
@@ -115,7 +117,10 @@ public class PhoneRemote {
 			push("runs", this::runs);
 			push("scenarios", this::scenarios);
 			push("orders", orders::orders);
+			push("areas", areas::areas);
 			if(now - fullat > 60000) {
+			    areas.reload();
+			    push("areaforms", areas::forms);
 			    push("forms", this::forms);
 			    items.reload();
 			    push("characters", items::characters);
@@ -536,6 +541,15 @@ public class PhoneRemote {
 	}
 	case "deletewindow":
 	    return(new Answer(orders.deletewindow(arg(a, "key")), null));
+	case "savearea":
+	    return(new Answer(areas.save(a), null));
+	case "deletearea":
+	    return(new Answer(areas.delete(a), null));
+	case "newfolder":
+	case "renamefolder":
+	case "movefolder":
+	case "deletefolder":
+	    return(new Answer(areas.folder(action, a), null));
 	case "ordermilk":
 	    return(new Answer(orders.setmilk(arg(a, "litres")), null));
 	case "sync":

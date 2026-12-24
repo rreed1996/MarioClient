@@ -2053,7 +2053,7 @@ public class DiscordHub {
 	    String[] w = act.split("\\s+", 3);
 	    String verb = w[0].toLowerCase();
 	    if(verb.equals("rename") && (w.length > 1)) {
-		ar.edit(a, act.substring(6).trim(), String.join(",", a.specs), String.join(",", a.put), String.join(",", a.take));
+		ar.edit(a, act.substring(6).trim(), a.specs, a.put, a.take);
 		done.add("renamed to " + a.name);
 	    } else if(verb.equals("folder")) {
 		ar.setfolder(a, act.substring(6).trim());
@@ -2070,7 +2070,7 @@ public class DiscordHub {
 		    specs.removeIf(s -> s.equalsIgnoreCase(role) || s.toLowerCase().startsWith(role.toLowerCase() + ":"));
 		    done.add("role " + role + " removed");
 		}
-		ar.edit(a, a.name, String.join(",", specs), String.join(",", a.put), String.join(",", a.take));
+		ar.edit(a, a.name, specs, a.put, a.take);
 	    } else if(verb.equals("storage") && (w.length > 1)) {
 		String k = w[1].toLowerCase();
 		if(k.equals("pile") || k.equals("stockpiles")) k = Areas.KPILES;
@@ -2081,7 +2081,7 @@ public class DiscordHub {
 		String prob = Areas.kindproblem(k, a.put, a.take);
 		if(prob != null)
 		    return("Not changed: " + prob + ".");
-		ar.edit(a, a.name, String.join(",", Areas.withkind(a.specs, k)), String.join(",", a.put), String.join(",", a.take));
+		ar.edit(a, a.name, Areas.withkind(a.specs, k), a.put, a.take);
 		done.add("Storage area of " + k);
 	    } else if((verb.equals("put") || verb.equals("take")) && (w.length > 2)) {
 		List<String> list = new ArrayList<>(verb.equals("put") ? a.put : a.take);
@@ -2142,7 +2142,7 @@ public class DiscordHub {
 		String prob = (kind == null) ? null : Areas.kindproblem(kind, np, nt);
 		if(prob != null)
 		    return("Not changed: " + prob + ".");
-		ar.edit(a, a.name, String.join(",", a.specs), String.join(",", np), String.join(",", nt));
+		ar.edit(a, a.name, a.specs, np, nt);
 	    } else {
 		return("Don't understand \"" + act + "\". `!help area` shows the changes.");
 	    }

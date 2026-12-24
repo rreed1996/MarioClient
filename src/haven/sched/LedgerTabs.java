@@ -413,7 +413,7 @@ public class LedgerTabs {
 		    }
 		}
 		a.color = col[0];
-		ar.edit(a, name.getText(), String.join(",", specs), String.join(",", Collections.list(put.elements())), String.join(",", Collections.list(take.elements())));
+		ar.edit(a, name.getText(), specs, Collections.list(put.elements()), Collections.list(take.elements()));
 		ar.setfolder(a, folder.getText().trim());
 		saved.setText("Saved.");
 		refill.run();

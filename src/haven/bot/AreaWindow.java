@@ -13,61 +13,6 @@ public class AreaWindow extends Window {
     private static final Text.Foundry dimf = new Text.Foundry(Theme.uifont, 11, Theme.TEXTDIM).aa(true);
     private static final Text.Foundry headf = new Text.Foundry(Theme.uifont, 13, Theme.TEXT).aa(true);
     public static final String[] ROLES = Areas.ROLES;
-    private static final String[] ROLETIPS = {
-	"Field where the crop grows", "Where seeds for replanting the crop are kept",
-	"Where surplus seeds go", "Storage: the Manage inventory bot's storage, filled with what bulk areas hold above their keep amounts and trimmed to the limits set on its Put items, and containers to its Fill % (lowest quality out first); one kind of storage (containers, barrels or stockpiles: chosen beside the colour), barrels and stockpiles holding one item", "Water source: a well and a barrel; the feeding bot fills the barrel at the well to water the chicken coops (bring your own vessels here to fill them)",
-	"Overflow storage: items with no area of their own, or whose area is full, go to the nearest overflow area's containers (the next nearest when full)",
-	"Dumping zone: items on the dump list (Options > Custom settings) that would go to overflow are dropped on the ground here",
-	"Filling material: containers of spare items the calibrate bot uses to fill an empty container completely, to learn how a full one looks; it takes them back afterwards",
-	"Stockpile calibration zone: free ground where the calibrate bot puts a one-item pile, to learn how an almost empty pile looks; it puts the item back afterwards",
-	"Milk source: barrels and cisterns where the herd bot keeps its milk. Bots don't drink from it",
-	"Drinking hub: barrels and cisterns of milk, and barrels of water. A bot out of milk fills its waterskins, jugs and buckets here (nearest hub first, the next when one runs out); water only when no hub has milk. Order runs check the milk here",
-	"Swill: the trough and the cisterns. Surplus on the Swill list goes into the trough of the Swill area with the highest Min q it meets; below every Min q it is dumped. A full trough is carried to a cistern and put back",
-	"Swill consumers: feeding troughs and chicken coops; the feeding bot fills them with swill from the Swill area chosen under Swill from (none chosen: not fed)",
-	"Compost: compost bins; the feeding bot fills them with swill from the Swill area chosen under From, once every consumer trough is full and enough swill is stored. Worms: the earthworms the tree farm leaves in each bin",
-	"Excess quality seeds: chests for what the quality seed chests have too much of (items in both its Put and Take lists); the bulk farm replants with it first. Ordinary storing and fetching leave it alone",
-	"Bulk seed sorting: barrels for one crop's seeds (in its Put and Take lists), kept apart by quality: each stack goes into the best barrel not better than it (better than all: an empty barrel); replanting takes from the top barrel, swill from the lowest",
-	"Quality seeds: containers of seeds kept apart by quality for the quality run (farmq). Bulk farming, storing, fetching and overflow never use it, whatever its Put and Take lists say; Manage inventory keeps its chests at most half full, or the Fill % in its role settings",
-	"Normal bulk seeds/produce: containers (and barrels, piles) of seeds or produce for the bulk fields (in its Take list). Replanting takes the best quality from all of these and the Bulk seed sorting areas, after the excess quality seeds",
-	"Pathing testing: containers the path test bot (pathtest) opens one by one, timing how long it takes to reach and open each",
-	"Stockpile testing: piles the pile test bot (piletest) takes an item from and puts it back into, timed",
-	"Container testing: containers the container test bot (conttest) takes an item from and puts it back into, timed",
-	"Self test: the test character's fenced area; the self test bot uses the containers here (anything in it may be lost)",
-	"Logs: logs lying here are sawn into boards by the board sawing bot",
-	"Stone digging: ground the stone digging bot digs stone from (it learns which tile gives which stone). Set the stone dug here in its settings (any by default)",
-	"Low traffic: walks keep out of this area unless the job starts or ends inside it. Any way around is taken, however long; only with no way around does a walk go through. For pens and other busy places",
-	"Sheep pen: the sheep the herd bot looks after (memorizing, milking, shearing, culling); give it Low traffic too so other walks go around",
-	"Milking barrel: one barrel, kept empty, that the herd bot carries to milk the animals",
-	"Butcher area: where carcasses are carried and butchered, when the herd setting says so",
-	"Goat pen: the goats the herd bot looks after (memorizing, milking, shearing, culling); give it Low traffic too so other walks go around",
-	"Cattle pen: the cattle the herd bot looks after (memorizing, milking, culling); give it Low traffic too so other walks go around",
-	"Pig pen: the pigs the herd bot looks after (memorizing, culling); give it Low traffic too so other walks go around",
-	"Horse pen: the horses the herd bot looks after (memorizing, culling); give it Low traffic too so other walks go around",
-	"Hitbox measuring: a clear area of about 10x10 tiles with one object in its middle; the footprint job walks into the object from every side to measure it",
-	"Tree farm: trees are planted here on a grid, one kind of tree; set the kind and the gaps (empty tiles between trees) on the area. The edge tiles stay empty",
-	"Tree pots: containers holding the empty treeplanter's pots",
-	"Tree soil: containers of soil or mulch for the pots (4 each), best quality first. With the Compost role too, mulch is taken from its compost bins",
-	"Tree water: water for the pots (1 l each): barrels first, then a well",
-	"Herbalist tables: where filled pots sprout, 4 pots to a table",
-	"Log recovery: ground where felled trees land outside the Tree farm; logs and blocks of its wood (or any) are collected here too",
-	"Clearing: an area the clearing job empties of boulders, bushes, trees, stumps and logs, without replanting; set the side trees are felled from. The job deletes the area once everything is cleared",
-	"Thingwall: around a thingwall; trips by Charter Secret start here",
-	"Bed: beds the Go to bed job sleeps in. List the characters it is for in its settings; with none listed it is shared by any character",
-	"Landscaping: ground the landscaping job levels to the height of its Height reference (chosen in its settings), clearing it first",
-	"Height reference: flat ground whose height Landscaping areas are levelled to (a village centre, say)",
-	"Paving: ground the paving job lays stone paving over, with the stone chosen in its settings. Tiles already paved with that stone are left; other paving is replaced",
-	"Tool storage: containers of tools. A bot needing a tool that isn't on the character takes the best one here and puts it back after the job",
-	"Ball Clay: shallow water the ball clay job digs",
-	"Construction: buildings the construct job places and builds here, set in its settings",
-	"Liftable Object Dump: where the Move objects to dump job sets down the objects it lifts out of a dragged rectangle, packed as tightly as they fit from the side away from the open side. The closest one with room fills first",
-	"Swill trough: one or more troughs next to a field (pick it under Swill trough in the field's settings); the farm bot pours its swill here, fullest trough first, and Manage inventory carries every trough with anything in it to this area's Swill area, empties it into the cisterns and brings it back",
-    };
-
-    /* The tooltip for ROLES[i]; a role added without one gets none instead of breaking the window. */
-    static String roletip(int i) {
-	return(((i >= 0) && (i < ROLETIPS.length)) ? ROLETIPS[i] : "");
-    }
-
     private static final String STONEDIG = "stonedig";
     private final BotManager mgr;
     private final Areas areas;
@@ -354,10 +299,7 @@ public class AreaWindow extends Window {
 
     /* Roles (stored as specs; crop and seed carry the crop: "crop:Carrot") */
 
-    static String rolename(String spec) {
-	int c = spec.indexOf(':');
-	return(((c < 0) ? spec : spec.substring(0, c)).toLowerCase());
-    }
+    static String rolename(String spec) {return(Areas.rolename(spec));}
 
     /* The role on a whose detail is a wood (Log recovery, Logs), or null. */
     static String woodrole(Areas.Area a) {
@@ -366,51 +308,18 @@ public class AreaWindow extends Window {
 	return(null);
     }
 
-    static String croptype(Areas.Area a) {
-	for(String s : a.specs) {
-	    int c = s.indexOf(':');
-	    String r = rolename(s);
-	    if((c > 0) && (r.equals("crop") || r.equals("seed")))
-		return(s.substring(c + 1));
-	}
-	return("");
-    }
-
-    /* A Milk source's kind ("Sheepsmilk"), or "" for any kind. */
-    static String milkkind(Areas.Area a) {
-	for(String s : a.specs) {
-	    int c = s.indexOf(':');
-	    if((c > 0) && rolename(s).equals(Areas.MILK))
-		return(s.substring(c + 1));
-	}
-	return("");
-    }
-
     private void setmilkkind(Areas.Area a, String kind) {
-	for(int i = 0; i < a.specs.size(); i++) {
-	    if(rolename(a.specs.get(i)).equals(Areas.MILK))
-		a.specs.set(i, kind.isEmpty() ? Areas.MILK : (Areas.MILK + ":" + kind));
-	}
+	a.setspecs(Areas.withmilk(a.specs, kind));
 	areas.save();
 	rebuild();
     }
 
-    private static String spec(String role, String type) {
-	return(((role.equals("crop") || role.equals("seed")) && !type.isEmpty()) ? (role + ":" + type) : role);
-    }
-
     static boolean hasrole(Areas.Area a, String role) {
-	for(String s : a.specs)
-	    if(rolename(s).equals(role)) return(true);
-	return(false);
+	return(a.has(role, null));
     }
 
     private void setcroptype(Areas.Area a, String type) {
-	for(int i = 0; i < a.specs.size(); i++) {
-	    String r = rolename(a.specs.get(i));
-	    if(r.equals("crop") || r.equals("seed"))
-		a.specs.set(i, spec(r, type));
-	}
+	a.setspecs(Areas.withcrop(a.specs, type));
 	touch();
     }
 
@@ -430,7 +339,7 @@ public class AreaWindow extends Window {
 
     private void addrole(Areas.Area a, String role) {
 	if(!hasrole(a, role)) {
-	    a.specs.add(spec(role, croptype(a)));
+	    a.setspecs(Areas.withrole(a.specs, role));
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
@@ -570,8 +479,8 @@ public class AreaWindow extends Window {
 		    p.add(new Label("Crop:"), 0, y + UI.scale(3));
 		    /* A drop-down of the crops the bots know. */
 		    final String UNSET = "(not set)";
-		    Crops.Crop cc = Crops.find(croptype(a));
-		    String cur = (cc != null) ? cc.title : croptype(a).isEmpty() ? UNSET : croptype(a);
+		    Crops.Crop cc = Crops.find(Areas.croptype(a.specs));
+		    String cur = (cc != null) ? cc.title : Areas.croptype(a.specs).isEmpty() ? UNSET : Areas.croptype(a.specs);
 		    Button cb = p.add(new Button(cw - LX, cur, (Runnable)null), LX, y - UI.scale(2));
 		    cb.action(() -> {
 			    List<String> names = new ArrayList<>(Collections.singletonList(UNSET));
@@ -627,7 +536,7 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Areas.MILK)) {
 		    y = head(p, pretty(r), y);
 		    p.add(new Label("Milk:"), 0, y + UI.scale(3));
-		    String cur = milkkind(a);
+		    String cur = Areas.milkkind(a.specs);
 		    Button mb = p.add(new Button(cw - LX, cur.isEmpty() ? "Any kind" : cur, (Runnable)null), LX, y - UI.scale(2));
 		    List<String> kinds = new ArrayList<>(Collections.singletonList("Any kind"));
 		    kinds.addAll(GameFacts.list("milk.kinds"));
@@ -1352,7 +1261,7 @@ public class AreaWindow extends Window {
 	for(int i = 0; i < ROLES.length; i++) {
 	    if(!hasrole(a, ROLES[i])) {
 		opts.add(pretty(ROLES[i]));
-		tips.add(roletip(i));
+		tips.add(Areas.roletip(ROLES[i]));
 	    }
 	}
 	if(opts.isEmpty())
@@ -1540,8 +1449,7 @@ public class AreaWindow extends Window {
 	    List<String> sp = specs();
 	    if(i >= sp.size())
 		return(null);
-	    int k = Arrays.asList(ROLES).indexOf(rolename(sp.get(i)));
-	    String t = roletip(k);
+	    String t = Areas.roletip(rolename(sp.get(i)));
 	    return((t.isEmpty() ? "" : t + ". ") + "Click the x to remove.");
 	}
     }

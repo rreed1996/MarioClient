@@ -726,6 +726,7 @@ The phone app shows and changes the Scheduler of any computer that is on. It goe
 - Scenarios can be made, changed and deleted. Renaming one renames it in this computer's schedules too.
 - A schedule can have more characters (Also run by). They run the same job at the same time, one per account.
 - Orders, order scripts, order windows and the milk orders need can be managed as on the Orders tab. An open order's amount can be changed too. Construction groups are only on the computer.
+- Areas can be changed as in the Areas window: name, folder, color, shown on the map, roles with their settings, and the Put and Take lists. Folders too. Drawing an area, its tiles and its waypoint are only in the game. A building can be chosen for a Construction area once it has been chosen in the game on that computer.
 - Characters and what they carry come from the last time each one played with this client. Storage comes from the last time each container, stockpile or barrel in an area was opened. A stockpile whose looks are learned is also told full or nearly empty when a character passes it.
 - `!phones` lists the paired phones. `!phones remove N` shuts one out.
 - Game logins are never sent to the database.

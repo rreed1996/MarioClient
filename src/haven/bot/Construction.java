@@ -130,6 +130,14 @@ public class Construction {
 	return(kinds.get(name));
     }
 
+    /* Every building learned so far, read again from the file. */
+    public static synchronized List<Kind> learned() {
+	loaded = false;
+	kinds.clear();
+	ensure();
+	return(new ArrayList<>(kinds.values()));
+    }
+
     private static synchronized void put(Kind k) {
 	ensure();
 	kinds.put(k.name, k);
