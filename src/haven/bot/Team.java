@@ -144,6 +144,29 @@ public class Team implements AutoCloseable {
 	}
     }
 
+    /*
+     * Runs f, which gives something back (a place in line, held pieces), to its end also on a stopped job's
+     * thread: file locks refuse an interrupted thread. The thread is left interrupted if it was.
+     */
+    static <T> T always(Supplier<T> f) {
+	boolean stopped = Thread.interrupted();
+	try {
+	    while(true) {
+		try {
+		    return(f.get());
+		} catch(RuntimeException e) {
+		    /* Stopped in the middle: once more. */
+		    if(!Thread.interrupted())
+			throw(e);
+		    stopped = true;
+		}
+	    }
+	} finally {
+	    if(stopped)
+		Thread.currentThread().interrupt();
+	}
+    }
+
     static List<String> readlines(Path p) {
 	try {
 	    return(Files.exists(p) ? new ArrayList<>(Files.readAllLines(p, StandardCharsets.UTF_8)) : new ArrayList<>());
@@ -311,7 +334,7 @@ public class Team implements AutoCloseable {
 	    return(false);
 	open = false;
 	try {
-	    return(change(s -> {
+	    return(always(() -> change(s -> {
 			for(Piece p : s.pieces.values()) {
 			    if(p.state.equals(HELD) && p.who.equals(who)) {
 				p.state = "";
@@ -339,7 +362,7 @@ public class Team implements AutoCloseable {
 			    return(true);
 			}
 			return(false);
-		    }));
+		    })));
 	} finally {
 	    stopbeat();
 	}
@@ -444,14 +467,14 @@ public class Team implements AutoCloseable {
 
     /* Hands a piece back untouched (free again, no try counted). */
     public void release(String id) {
-	change(s -> {
+	always(() -> change(s -> {
 		Piece p = s.piece(id);
 		if(p.state.equals(HELD) && p.who.equals(who)) {
 		    p.state = "";
 		    p.who = "";
 		}
 		return(null);
-	    });
+	    }));
     }
 
     /* Done pieces among ids made free again (something new may lie there); held ones are left. */
@@ -525,15 +548,41 @@ public class Team implements AutoCloseable {
 		return;
 	    open = false;
 	    try {
-		withlock(lockfile, () -> {
-			List<String> q = readlines(file);
-			q.removeIf(ln -> ln.split("\t", -1)[0].equals(who));
-			writelines(file, q);
+		always(() -> withlock(lockfile, () -> {
+			stepout(file, who);
 			return(null);
-		    });
+		    }));
 	    } finally {
 		stopbeat();
 	    }
+	}
+    }
+
+    private static void stepout(Path file, String who) {
+	List<String> q = readlines(file);
+	if(q.removeIf(ln -> ln.split("\t", -1)[0].equals(who)))
+	    writelines(file, q);
+    }
+
+    /*
+     * Takes who out of every line: a client that was closed or crashed at a spot leaves its place behind,
+     * and the character's later visits elsewhere would keep that place alive.
+     */
+    private static void stepoutall(String who) {
+	List<Path> lines = new ArrayList<>();
+	try(DirectoryStream<Path> d = Files.newDirectoryStream(dir(), "queue-*.txt")) {
+	    for(Path p : d)
+		lines.add(p);
+	} catch(IOException | DirectoryIteratorException e) {
+	    return;
+	}
+	for(Path p : lines) {
+	    String nm = p.getFileName().toString();
+	    Path lock = p.resolveSibling(nm.substring(0, nm.length() - 4) + ".lock");
+	    withlock(lock, () -> {
+		    stepout(p, who);
+		    return(null);
+		});
 	}
     }
 
@@ -665,6 +714,8 @@ public class Team implements AutoCloseable {
 	checkout();
 	if(!queued(z))
 	    return;
+	/* One place in line at a time: any other is left from a client that was closed. */
+	stepoutall(me(ctx));
 	if(far)
 	    nearby(ctx, z, "Going to %s's arrival waypoint to check in").run();
 	Turn t = turn(ctx, "area-" + z.id, z.name, nearby(ctx, z));
