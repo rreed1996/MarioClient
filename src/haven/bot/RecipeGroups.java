@@ -136,7 +136,7 @@ public class RecipeGroups {
 	Group g = groups().get(res);
 	if(g == null)
 	    return(false);
-	if(g.members.contains(item))
+	if(ItemKind.in(g.members, item))
 	    return(true);
 	String pile = pilefor(g.name);
 	return((pile != null) && Areas.inpilegroup(pile, item));
@@ -145,7 +145,7 @@ public class RecipeGroups {
     /* Is item a learned member of a recipe group labelled label ("Any stone")? */
     public static synchronized boolean takeslabel(String label, String item) {
 	for(Group g : groups().values()) {
-	    if(("Any " + g.name).equalsIgnoreCase(label) && g.members.contains(item))
+	    if(("Any " + g.name).equalsIgnoreCase(label) && ItemKind.in(g.members, item))
 		return(true);
 	}
 	return(false);

@@ -548,7 +548,10 @@ public class LedgerTabs {
 		String g = Areas.groupof(r);
 		if(g != null)
 		    gs.add(g);
+		if(haven.bot.ItemKind.base(r) != null)
+		    gs.add(haven.bot.ItemKind.base(r));
 	    }
+	    res.removeIf(haven.bot.ItemKind::any);
 	    for(haven.bot.RecipeGroups.Group rg : haven.bot.RecipeGroups.all())
 		gs.add(haven.bot.RecipeGroups.PREFIX + rg.res);
 	    gs.add(haven.bot.scripts.BuildBot.ORDER);

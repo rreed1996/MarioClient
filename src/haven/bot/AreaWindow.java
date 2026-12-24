@@ -1470,8 +1470,10 @@ public class AreaWindow extends Window {
 	    String p = Areas.itempat(entry);
 	    String ir = Areas.iconres(entry);
 	    this.group = Areas.isgroup(entry);
-	    this.res = ((ir != null) && ir.contains("/")) ? Resource.remote().load(ir) : null;
-	    this.name = group ? Areas.grouplabel(entry) : p.substring(p.lastIndexOf('/') + 1);
+	    this.res = ((ir != null) && ir.contains("/") && !ItemKind.kind(ir)) ? Resource.remote().load(ir) : null;
+	    this.name = group ? Areas.grouplabel(entry) : ItemList.catalogname(p);
+	    if(ItemKind.kind(ir))
+		this.icon = ItemList.catalogicon(ir);
 	}
 
 	/* Loads the icon and proper name when the resource is ready. */
@@ -1831,7 +1833,7 @@ public class AreaWindow extends Window {
 	/* Drop an item held on the cursor here to add it. */
 	public boolean drop(Drop ev) {
 	    try {
-		additem(ev.src.item.resource().name);
+		additem(ItemKind.of(ev.src.item));
 	    } catch(Loading l) {
 	    }
 	    return(true);

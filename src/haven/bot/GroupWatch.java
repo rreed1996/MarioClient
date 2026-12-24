@@ -45,7 +45,7 @@ public class GroupWatch {
 		    continue;
 		String[] in = inputs.get(((Number)e[1]).intValue());
 		String item = BotContext.itemname(w);
-		if((in == null) || (item == null) || same(in[0], item))
+		if((in == null) || (item == null) || same(in[0], item) || in[0].equals(ItemKind.base(item)))
 		    continue;
 		if(RecipeGroups.learn(in[0], in[1], item)) {
 		    learned = true;

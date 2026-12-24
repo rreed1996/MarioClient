@@ -278,11 +278,16 @@ public class Ledger {
     /* The item's picture as a small PNG, base64; null if not loaded yet. */
     private static String icon(WItem wi) {
 	try {
-	    Resource r = wi.item.resource();
-	    Resource.Image img = r.layer(Resource.imgc);
-	    if(img == null)
+	    java.awt.image.BufferedImage bi;
+	    if(ItemKind.kind(BotContext.itemname(wi))) {
+		GSprite spr = BotContext.single(wi).sprite();
+		bi = (spr instanceof GSprite.ImageSprite) ? ((GSprite.ImageSprite)spr).image() : null;
+	    } else {
+		Resource.Image img = wi.item.resource().layer(Resource.imgc);
+		bi = (img == null) ? null : img.img;
+	    }
+	    if(bi == null)
 		return(null);
-	    java.awt.image.BufferedImage bi = img.img;
 	    int w = bi.getWidth(), h = bi.getHeight();
 	    if(Math.max(w, h) > 64) {
 		double s = 64.0 / Math.max(w, h);

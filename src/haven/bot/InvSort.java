@@ -40,7 +40,7 @@ public class InvSort {
      * Throws Loading until known.
      */
     public static String kind(WItem w) {
-	return(BotContext.single(w).resource().name);
+	return(ItemKind.of(BotContext.single(w)));
     }
 
     private static final Comparator<It> order = (a, b) -> {

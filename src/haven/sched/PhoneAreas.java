@@ -417,8 +417,16 @@ class PhoneAreas {
 	ar.edit(z, name, z.specs, put, take);
 	if(a.containsKey("folder") && !str(a, "folder").equals(z.folder))
 	    ar.setfolder(z, str(a, "folder"));
+	/* Saving takes out what a group in the same list covers. */
+	Set<String> gone = new LinkedHashSet<>(put);
+	gone.addAll(take);
+	gone.removeAll(z.put);
+	gone.removeAll(z.take);
+	List<String> covered = new ArrayList<>();
+	for(String e : gone)
+	    covered.add(LedgerTabs.itemname(Areas.itempat(e)));
 	List<String> by = z.name.equalsIgnoreCase(was) ? null : uses().get(was.toLowerCase());
-	return("Saved " + z.name + ((by == null) ? "" : ("; " + String.join(", ", by) + " still " + ((by.size() == 1) ? "names" : "name") + " it " + was)));
+	return("Saved " + z.name + (covered.isEmpty() ? "" : ("; left out " + String.join(", ", covered) + ", which an Any item in the same list already takes")) + ((by == null) ? "" : ("; " + String.join(", ", by) + " still " + ((by.size() == 1) ? "names" : "name") + " it " + was)));
     }
 
     /* The area's roles as listed; settings of those that stay are kept. */

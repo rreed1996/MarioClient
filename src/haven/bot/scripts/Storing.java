@@ -163,7 +163,7 @@ public class Storing {
 		    done.add(nm);
 		    boolean allofit = true;
 		    for(WItem o : ctx.items(ctx.maininv())) {
-			if(nm.equals(BotContext.itemname(o)) && !what.test(o)) {
+			if(ItemKind.sameitem(nm, BotContext.itemname(o)) && !what.test(o)) {
 			    allofit = false;
 			    break;
 			}

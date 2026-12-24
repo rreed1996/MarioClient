@@ -1627,7 +1627,9 @@ public class BotContext {
 
     public static String itemname(WItem w) {
 	try {
-	    return(w.item.resource().name);
+	    String nm = ItemKind.of(w.item);
+	    /* A stack that doesn't say its kind itself: that of the items in it. */
+	    return((ItemKind.any(nm) && (single(w) != w.item)) ? ItemKind.of(single(w)) : nm);
 	} catch(Loading l) {
 	    return(null);
 	}

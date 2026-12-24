@@ -34,8 +34,10 @@ public class ItemList extends Widget implements DTarget {
 	    String p = Areas.itempat(entry);
 	    String ir = Areas.iconres(entry);
 	    this.group = Areas.isgroup(entry);
-	    this.res = ((ir != null) && ir.contains("/")) ? Resource.remote().load(ir) : null;
-	    this.name = group ? Areas.grouplabel(entry) : p.substring(p.lastIndexOf('/') + 1);
+	    this.res = ((ir != null) && ir.contains("/") && !ItemKind.kind(ir)) ? Resource.remote().load(ir) : null;
+	    this.name = group ? Areas.grouplabel(entry) : catalogname(p);
+	    if(ItemKind.kind(ir))
+		this.icon = catalogicon(ir);
 	}
 
 	void update() {
@@ -52,6 +54,23 @@ public class ItemList extends Widget implements DTarget {
 	    } catch(Loading l) {
 	    } catch(RuntimeException e) {
 	    }
+	}
+    }
+
+    /* A kind of meat has no resource to ask: its name and picture are those the item catalog keeps. */
+    public static String catalogname(String p) {
+	Map<String, Object> e = ItemKind.kind(p) ? Ledger.items().get(p) : null;
+	return(((e != null) && (e.get("name") instanceof String)) ? (String)e.get("name") : Inv.shortname(p));
+    }
+
+    static Tex catalogicon(String res) {
+	String png = Ledger.icon(res);
+	if(png == null)
+	    return(null);
+	try {
+	    return(new TexI(javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(png)))));
+	} catch(java.io.IOException | RuntimeException e) {
+	    return(null);
 	}
     }
 
@@ -260,7 +279,7 @@ public class ItemList extends Widget implements DTarget {
     /* Drop an item held on the cursor here to add it. */
     public boolean drop(Drop ev) {
 	try {
-	    additem(ev.src.item.resource().name);
+	    additem(ItemKind.of(ev.src.item));
 	} catch(Loading l) {
 	}
 	return(true);

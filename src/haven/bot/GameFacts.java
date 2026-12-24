@@ -66,6 +66,7 @@ public class GameFacts {
 	obj("obj.boardpile", "gfx/terobjs/stockpile-board", "A pile of boards (every wood shares it)");
 	f("item.wblock", Kind.OBJECT, "/wblock-", null, null, "Part of every wooden block's name; the wood comes after the dash (wblock-maple, 2x1)");
 	obj("obj.blockpile", "gfx/terobjs/stockpile-wblock", "A pile of wooden blocks, 80 a pile (every wood shares it)");
+	f("item.layered", Kind.INFO, "gfx/invobjs/meat", null, null, "Items the game sends as one item whose kind is in its picture's layers (every meat); each kind is named and listed by itself");
 	f("group.names", Kind.INFO, "wblock=block", null, null, "Item groups shown by another word: Any wblock reads Any block");
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
 	f("pilegroup.stockpile-stone", Kind.OBJECT, "granite,soapstone", null, null, "Stones known to go into stone piles (Any stone); more are learned as bots stockpile them");

@@ -509,6 +509,9 @@ public class Areas {
 	    return(RecipeGroups.takes(pat.substring(RecipeGroups.PREFIX.length()), item));
 	if(pat.startsWith(PILEGROUP))
 	    return(inpilegroup(pat.substring(PILEGROUP.length()), item) || RecipeGroups.takeslabel(grouplabel(pat), item));
+	/* One kind of meat isn't every kind its name begins. */
+	if(ItemKind.kind(pat))
+	    return(pat.equalsIgnoreCase(item));
 	String it = item.toLowerCase(), p = pat.toLowerCase();
 	int at = it.indexOf(p);
 	if(at < 0)
@@ -553,7 +556,7 @@ public class Areas {
 
     /* The group pattern of an item pattern, or null if it has none (or is one). */
     public static String groupof(String pat) {
-	if(pat.endsWith("-") || pat.startsWith(PILEGROUP) || pat.startsWith(RecipeGroups.PREFIX))
+	if(isgroup(pat))
 	    return(null);
 	String sh = pat.substring(pat.lastIndexOf('/') + 1);
 	int d = sh.lastIndexOf('-');
@@ -565,7 +568,7 @@ public class Areas {
 
     public static boolean isgroup(String entry) {
 	String p = itempat(entry);
-	return(p.endsWith("-") || p.startsWith(PILEGROUP) || p.startsWith(RecipeGroups.PREFIX));
+	return(p.endsWith("-") || p.startsWith(PILEGROUP) || p.startsWith(RecipeGroups.PREFIX) || ItemKind.any(p));
     }
 
     /* "Any board" or "Any stone" for a group entry, else null. */
@@ -577,8 +580,13 @@ public class Areas {
 	    String k = p.substring(PILEGROUP.length());
 	    return("Any " + (k.startsWith("stockpile-") ? k.substring("stockpile-".length()) : k));
 	}
+	if(ItemKind.any(p))
+	    return("Any " + Inv.shortname(p));
 	if(!p.endsWith("-"))
 	    return(null);
+	String b = ItemKind.base(p);
+	if((b != null) && (p.length() > b.length() + 1))	/* "Any raw meat" */
+	    return("Any " + p.substring(b.length() + 1, p.length() - 1).replace('-', ' ') + " " + Inv.shortname(b));
 	String sh = p.substring(p.lastIndexOf('/') + 1);
 	sh = sh.substring(0, sh.length() - 1);
 	/* A group with a plainer word (Any wblock -> Any block). */

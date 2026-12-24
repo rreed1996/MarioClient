@@ -265,7 +265,7 @@ public class Tally {
     private static Rec read(GItem it, int n) {
 	String res, name;
 	try {
-	    res = it.resource().name;
+	    res = ItemKind.of(it);
 	    name = name(it, res);
 	} catch(Loading l) {
 	    res = name = "unknown item";

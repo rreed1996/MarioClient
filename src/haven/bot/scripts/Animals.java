@@ -123,7 +123,7 @@ public class Animals {
 	    known.addAll(g);
 	}
 	for(String nm : counts(ctx).keySet()) {
-	    if(known.contains(nm))
+	    if(ItemKind.in(known, nm))
 		g.add(nm);
 	}
 	return(g);

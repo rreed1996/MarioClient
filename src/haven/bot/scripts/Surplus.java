@@ -111,6 +111,8 @@ public class Surplus {
     static String itemtitle(String pat) {
 	if(Areas.isgroup(pat))
 	    return(Areas.grouplabel(pat));
+	if(ItemKind.kind(pat))
+	    return(ItemList.catalogname(pat));
 	if(pat.contains("/")) {
 	    try {
 		Resource.Tooltip tt = Resource.remote().loadwait(pat).layer(Resource.tooltip);
