@@ -185,7 +185,7 @@ public class BotParams {
 	    choice("do", "Job", "all", "all: harvest, plant, then prepare new pots; or one of them. plan: only report what stands on the grid", "all", "harvest", "plant", "prepare", "plan"));
 	bot("footprint", "Map a footprint", "Measures the footprint of an object that shows no box: Shift+left-click it in a Hitbox measuring area and the character walks into it from every side. An object with a box (a chest) measures the character instead, which is needed once first.");
 	bot("clear", "Clear an area", "Empties a Clearing area of boulders, bushes, logs, trees and stumps, then deletes the area.",
-	    area("area", "Clearing area", Trees.CLEARING, false, "The area to clear. Empty: the nearest area with the Clearing role"),
+	    area("area", "Clearing area", Trees.CLEARING, false, "The area to clear. Empty: every area with the Clearing role, nearest first; a character with no free section left goes on to the next area"),
 	    yesno("drop", "Drop at once", "no", "Everything gathered, chipped or chopped is dropped where it comes in, never stored; what falls is left lying, and every log is sawn into boards on the spot"),
 	    yesno("logsonly", "Only logs from trees", "no", "Nothing is taken off trees and bushes (no seeds, bark, branches) and what falls from them, stumps and bushes is left on the ground; logs still go to the Logs area"));
 	bot("liftdump", "Move objects to dump", "Drag a rectangle on the map; the character walks through it to list the kinds of object there, you untick the ones to leave alone, and the rest are lifted and carried to the closest Liftable Object Dump area with room.");

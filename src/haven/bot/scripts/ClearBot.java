@@ -35,7 +35,7 @@ public class ClearBot extends Bot {
 	    if(z == null)
 		throw(new IllegalStateException("No area named " + an));
 	    try {
-		clearone(ctx, z);
+		clearone(ctx, z, false);
 	    } catch(LogsFull e) {
 	    }
 	    return;
@@ -57,7 +57,7 @@ public class ClearBot extends Bot {
 		z = left.get(0);
 	    tried.add(z.id);
 	    try {
-		clearone(ctx, z);
+		clearone(ctx, z, true);
 	    } catch(LogsFull e) {
 		/* The summary already said so: no more areas until the Logs area has room. */
 		return;
@@ -82,7 +82,11 @@ public class ClearBot extends Bot {
      * 31x31 section. Alone, the list is just its own. A section is passed over once it has had ROUNDS
      * tries (a pass where nothing moved counts as 4).
      */
-    private void clearone(BotContext ctx, Areas.Area z) throws Exception {
+    /*
+     * moveon (no area named, every Clearing area to do): with no free section left and the rest held by
+     * others, the character leaves this area to them and goes on to the next (Robert, 2026-12-23).
+     */
+    private void clearone(BotContext ctx, Areas.Area z, boolean moveon) throws Exception {
 	if(Trees.clearing(z) == null)
 	    throw(new IllegalStateException(z.name + " doesn't have the Clearing role"));
 	haven.Area tiles = ctx.arrive(z);
@@ -95,7 +99,7 @@ public class ClearBot extends Bot {
 	List<String> ids = new ArrayList<>(byid.keySet());
 	Team t = Team.join(ctx, "clear-area-" + z.id);
 	team(t);
-	boolean finished = false;
+	boolean finished = false, handed = false;
 	boolean[] all = {false};
 	try {
 	    while(true) {
@@ -116,12 +120,17 @@ public class ClearBot extends Bot {
 		/* Nothing free: finished when nothing is held either, else wait for the others. */
 		if(settled(t.look(), ids))
 		    break;
-		ctx.note("Clearing %s: every free section is taken; waiting for%s", z.name, others(t));
+		if(moveon) {
+		    ctx.note("Clearing %s: the sections left are being worked%s; going on to the next Clearing area", z.name, others(t));
+		    handed = true;
+		    break;
+		}
+		ctx.note("Clearing %s: every free section is taken; waiting for the others%s", z.name, others(t));
 		t.waitchange(ctx);
 	    }
 	    finished = true;
 	    /* Questions still open: up to 5 minutes from each question for its answer, then the kinds answered yes are destroyed (by one character). */
-	    if(waitanswers(ctx) && t.once("destroy")) {
+	    if(!handed && waitanswers(ctx) && t.once("destroy")) {
 		for(haven.Area rel : secs)
 		    destroyin(ctx, z, rel);
 	    }
@@ -144,9 +153,11 @@ public class ClearBot extends Bot {
 		ctx.areas.remove(z);
 		t.forget();
 	    }
-	    String s = summary(z.name, finished && (last ? all[0] : cleared(t.look(), ids)));
+	    String s = summary(handed ? (z.name + " (the rest left to the others)") : z.name, finished && !handed && (last ? all[0] : cleared(t.look(), ids)));
 	    ctx.log("%s", s);
-	    Notify.info("%s", s);
+	    /* Handed on without doing anything there: nothing to say. */
+	    if(!handed || any())
+		Notify.info("%s", s);
 	    forgetquestions();
 	}
     }
