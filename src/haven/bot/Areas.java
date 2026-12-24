@@ -585,7 +585,7 @@ public class Areas {
 	if(!p.endsWith("-"))
 	    return(null);
 	String b = ItemKind.base(p);
-	if((b != null) && (p.length() > b.length() + 1))	/* "Any raw meat" */
+	if((b != null) && (p.length() > b.length() + 1))	/* "Any horse meat" */
 	    return("Any " + p.substring(b.length() + 1, p.length() - 1).replace('-', ' ') + " " + Inv.shortname(b));
 	String sh = p.substring(p.lastIndexOf('/') + 1);
 	sh = sh.substring(0, sh.length() - 1);

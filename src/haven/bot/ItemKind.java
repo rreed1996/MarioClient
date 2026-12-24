@@ -5,8 +5,8 @@ import java.util.*;
 
 /*
  * Item names that tell kinds apart. The game sends every meat as one item (gfx/invobjs/meat) with the
- * resources its picture is made of (meat-raw, meat-horse) in its data. Its name here has them all:
- * "gfx/invobjs/meat-raw-horse". The plain name, in a list, stands for every kind.
+ * resources its picture is made of (meat-horse, meat-raw) in its data. Its name here has them all:
+ * "gfx/invobjs/meat-horse-raw". The plain name, in a list, stands for every kind.
  */
 public class ItemKind {
     private static volatile Object[] fact = {null, null};
@@ -35,7 +35,7 @@ public class ItemKind {
     /* The plain name: any kind of it. */
     public static boolean any(String name) {return((name != null) && name.equals(base(name)));}
 
-    /* One kind ("gfx/invobjs/meat-raw-horse"), not a group ("gfx/invobjs/meat-raw-"). No such resource exists. */
+    /* One kind ("gfx/invobjs/meat-horse-raw"), not a group ("gfx/invobjs/meat-horse-"). No such resource exists. */
     public static boolean kind(String name) {
 	String b = base(name);
 	return((b != null) && !name.equals(b) && !name.endsWith("-"));
