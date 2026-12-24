@@ -98,7 +98,7 @@ public class ClearPath {
 	} else {
 	    if(res != null) {
 		try {
-		    local.addAll(GobBox.shapes(res));
+		    local.addAll(Sites.shapes(g, res));
 		} catch(Loading l) {
 		}
 	    }
@@ -160,7 +160,7 @@ public class ClearPath {
 		gobs.add(g);
 	}
 	/* Big objects reach this far from their middle at most. */
-	double m = 4 * MCache.tilesz.x;
+	double m = 7 * MCache.tilesz.x;
 	for(Gob g : gobs) {
 	    if(skip.contains(g.id))
 		continue;

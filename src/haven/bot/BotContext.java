@@ -1208,7 +1208,7 @@ public class BotContext {
 		Resource res = (d == null) ? null : d.getres();
 		if(res == null)
 		    continue;
-		sh = GobBox.shapes(res);
+		sh = Sites.shapes(g, res);
 		if(sh.isEmpty()) {
 		    Coord2d[] cr = GobBox.fallback(res.name);
 		    if(cr != null)
@@ -1981,6 +1981,17 @@ public class BotContext {
 	for(Packing.Box b : footprints(Area.sized(tc.sub(2, 2), Coord.of(5, 5)), 0)) {
 	    if((s.x > b.x1 - m) && (s.x < b.x2 + m) && (s.y > b.y1 - m) && (s.y < b.y2 + m))
 		return(false);
+	}
+	/* A building site reaches further from its middle than the tiles looked at above. */
+	for(Gob g : gobs(g -> g.rc.dist(s) < 7 * MCache.tilesz.x)) {
+	    for(Coord2d[] p : Sites.ropes(g, Pathfinder.gobres(g))) {
+		Coord2d[] w = new Coord2d[p.length];
+		for(int i = 0; i < p.length; i++)
+		    w[i] = p[i].rot(g.a).add(g.rc);
+		Packing.Box b = Packing.Box.of(w);
+		if((s.x > b.x1 - m) && (s.x < b.x2 + m) && (s.y > b.y1 - m) && (s.y < b.y2 + m))
+		    return(false);
+	    }
 	}
 	return(true);
     }

@@ -57,7 +57,12 @@ public class BuildBot extends Bot {
 		break;
 	    ctx.check();
 	    tried.add(l);
-	    Gob g = gotosign(ctx, Locator.Loc.decode(l));
+	    Locator.Loc at = Locator.Loc.decode(l);
+	    if(!gotosite(ctx, at, null)) {
+		ctx.log("Build: the sign at %s can't be walked up to; left for another run", l);
+		continue;
+	    }
+	    Gob g = signat(ctx, at);
 	    if(g == null) {
 		ctx.log("Build: no sign at %s any more; forgotten", l);
 		signs.remove(l);
@@ -161,14 +166,15 @@ public class BuildBot extends Bot {
 	return(null);
     }
 
-    /* A sign covers its whole building, which can't be walked into: travel ends this near its middle. */
-    static final double SIGNNEAR = 8 * MCache.tilesz.x;
-
-    /* Travels to a remembered sign; the sign there, or null if it is gone. */
-    private static Gob gotosign(BotContext ctx, Locator.Loc at) {
+    /* Travels to a remembered sign and stands beside its site (box: its footprint, null to read it there); false when it can't be walked up to. */
+    private static boolean gotosite(BotContext ctx, Locator.Loc at, double[] box) {
 	try(Timing.Span t = Timing.begin("travelling")) {
-	    ctx.nav.go(at, SIGNNEAR);
+	    return(Sites.go(ctx, at, box));
 	}
+    }
+
+    /* The sign standing at a remembered place, or null if it is gone. */
+    private static Gob signat(BotContext ctx, Locator.Loc at) {
 	Coord2d c = ctx.lc.resolve(at);
 	if(c == null)
 	    return(null);
@@ -267,6 +273,8 @@ public class BuildBot extends Bot {
 	public String only = null;
 	public Trip trip = null;
 	public java.util.function.Supplier<Gob> replace = null;
+	/* The building's footprint from its middle, as it stands (Construction.box); null: read off the sign. */
+	public double[] site = null;
 	public Quality quality = Quality.ANY;
 	/*
 	 * How many buildings like this one are to be built in all: this sign's
@@ -307,6 +315,7 @@ public class BuildBot extends Bot {
     private int fresh = 0;
     private int carry = 1;
     private String what = "";
+    private double[] site = null;
 
     static Result buildsign(BotContext ctx, Gob g, Opts o) {
 	BuildBot b = new BuildBot();
@@ -316,6 +325,7 @@ public class BuildBot extends Bot {
 	b.fresh = o.fresh;
 	b.carry = Math.max(1, o.carry);
 	b.what = o.what;
+	b.site = o.site;
 	if(o.isshort != null)
 	    b.isshort = o.isshort;
 	Result r = b.buildone(ctx, g, o.only, o.trip, o.replace);
@@ -457,7 +467,17 @@ public class BuildBot extends Bot {
 		return(Result.SHORT);
 	    }
 	    /* Back at the sign: build from the inventory only. */
-	    Gob back = (trip == null) ? gotosign(ctx, ctx.lc.loc(g.rc)) : (away ? trip.back(ctx) : g);
+	    Gob back;
+	    if(trip == null) {
+		Locator.Loc at = Locator.Loc.decode(l);
+		if(!gotosite(ctx, at, site)) {
+		    ctx.log("Build: the %s sign can't be walked up to on the way back with its materials", bname);
+		    return(Result.FAILED);
+		}
+		back = signat(ctx, at);
+	    } else {
+		back = away ? trip.back(ctx) : g;
+	    }
 	    if((back == null) && (replace != null)) {
 		ctx.log("Build: the %s sign is gone (an empty sign doesn't stay); placing it again", bname);
 		back = replace.get();

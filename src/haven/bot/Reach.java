@@ -126,7 +126,7 @@ public class Reach {
 	    Resource res = Pathfinder.gobres(g);
 	    if(res == null)
 		return(null);
-	    sh = GobBox.shapes(res);
+	    sh = Sites.shapes(g, res);
 	    if(sh.isEmpty()) {
 		Coord2d[] fb = GobBox.fallback(res.name);
 		if(fb == null)
@@ -168,8 +168,8 @@ public class Reach {
 
     /* Distance from the character to where the straight way first meets g's footprint. */
     /*
-     * Is the window just opened g's: the character within OPENREACH of its edge. A building sign's
-     * edge isn't known (it covers the whole building), so for one: no other sign nearer the character.
+     * Is the window just opened g's: the character within OPENREACH of its edge. For a
+     * building sign also from further off, when no other sign is nearer the character.
      */
     static boolean own(BotContext ctx, Gob g) {
 	if(edgedist(ctx, g) <= OPENREACH)

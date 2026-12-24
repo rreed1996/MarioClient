@@ -362,7 +362,7 @@ public class Pathfinder {
 	    if(res != null) {
 		try {
 		    /* Obstacle polygons, or the "neg" footprint box (barrels, chests...). */
-		    for(Coord2d[] poly : GobBox.shapes(res)) {
+		    for(Coord2d[] poly : Sites.shapes(g, res)) {
 			Coord2d[] wp = new Coord2d[poly.length];
 			for(int i = 0; i < poly.length; i++)
 			    wp[i] = poly[i].rot(g.a).add(rc);
