@@ -1397,6 +1397,37 @@ public class BotContext {
 	return(cursoris("harvest"));
     }
 
+    /*
+     * An action's cursor (Destroy, Dig, Carry...) still on the map: a click on the ground then doesn't walk.
+     * Dropped with a right-click where the character stands (Mario Demoerez stuck 2026-12-23 after a
+     * Destroy cut short by a milk run). An item held on the cursor is left alone.
+     */
+    public void dropactioncursor() {
+	if((gui == null) || (gui.map == null) || holding())
+	    return;
+	String nm = null;
+	try {
+	    if(gui.map.cursor != null)
+		nm = gui.map.cursor.get().name;
+	} catch(Loading l) {
+	    return;
+	}
+	if((nm == null) || nm.equals("gfx/hud/curs/arw"))
+	    return;
+	Coord2d me = mypos();
+	if(me == null)
+	    return;
+	log("Dropping the %s cursor before walking", nm.substring(nm.lastIndexOf('/') + 1));
+	rclickmap(me);
+	waitfor(() -> {
+		try {
+		    return((gui.map.cursor == null) || gui.map.cursor.get().name.equals("gfx/hud/curs/arw"));
+		} catch(Loading l) {
+		    return(false);
+		}
+	    }, 2000);
+    }
+
     /* Is the cursor one whose resource name contains part (an action's cursor, "dig")? */
     public boolean cursoris(String part) {
 	for(Widget w : new Widget[] {gui.map, gui, ui.root}) {

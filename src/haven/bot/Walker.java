@@ -62,6 +62,7 @@ public class Walker {
 
     private Outcome walk0(Coord2d goal, double tol, Set<Long> ignore, long timeout) {
 	ctx.note("Walking to %s", goal);
+	ctx.dropactioncursor();
 	long deadline = System.currentTimeMillis() + timeout;
 	int stuck = 0, replans = 0, side = 1;
 	double bestgoal = Double.MAX_VALUE;
@@ -111,6 +112,7 @@ public class Walker {
 		break;
 	    case STUCK:
 		ctx.note("Walking: stuck (%d of %d), stepping aside and re-planning", stuck + 1, MAXSTUCK);
+		ctx.dropactioncursor();
 		if(ctx.walkstuck())
 		    return(fail("stuck too long; went home and back"));
 		if(++stuck >= MAXSTUCK)
