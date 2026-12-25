@@ -22,6 +22,8 @@ public class Stockpiles {
     /* Set once a new pile was found not to fit: no more attempts this run. */
     private boolean noroom = false;
     private boolean fullnoted = false;
+    /* An area had no ground left for another pile since this was last cleared (order runs filling a storage). */
+    public static volatile boolean outofroom = false;
     /* Calibration: place new piles with just the held item, whatever the kind. */
     private boolean one = false;
     /* The last ghost footprint seen per item, to check for room before making a ghost. */
@@ -790,6 +792,7 @@ public class Stockpiles {
 	    if(Packing.find(areabox(), est, takenboxes(), ctx::plowed) == null) {
 		ctx.log("Stockpiles: no room left in the area for another pile");
 		noroom = true;
+		outofroom = true;
 		return(false);
 	    }
 	}
@@ -830,6 +833,7 @@ public class Stockpiles {
 	if(spot == null) {
 	    ctx.log("Stockpiles: no room left in the area for another pile");
 	    noroom = true;
+	    outofroom = true;
 	    ctx.cancelplace();
 	    ctx.waitfor(() -> !ctx.placing(), 300);
 	    putback();

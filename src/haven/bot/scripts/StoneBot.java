@@ -26,6 +26,13 @@ public class StoneBot extends Bot {
 	}
 	if(want <= 0)
 	    throw(new IllegalArgumentException("count= must be 1 or more"));
+	if(AutoRun.fill)
+	    want = Integer.MAX_VALUE / 2;
+	/* " of 50", or nothing for an order to fill the storage. */
+	String of = AutoRun.fill ? "" : (" of " + want);
+	/* An order to fill the storage: how many the last deposit had no room for, -1 while there was room. */
+	int leftover = -1;
+	boolean filled = false;
 	String sarg = arg(args, "stone", "").trim();
 	Areas.Area da = digarea(ctx, arg(args, "area", ""), stonename(sarg));
 	/* No stone given: the one set on the area (any when none is). */
@@ -40,7 +47,8 @@ public class StoneBot extends Bot {
 	    AutoRun.setmade(0);
 	    throw(new IllegalStateException(mc));
 	}
-	ctx.log("Stone: digging %d %s in %s", want, kind.isEmpty() ? "stone of any kind" : kind, da.name);
+	ctx.log("Stone: digging %s in %s", (AutoRun.fill ? "" : (want + " ")) + (kind.isEmpty() ? "stone of any kind" : kind) +
+		(AutoRun.fill ? " until the storage is full" : ""), da.name);
 	/* What digging gives that isn't stone never counts as stone, even if learned as one before. */
 	for(String j : GameFacts.list("item.dig.drop"))
 	    FullLooks.forgetpile(j);
@@ -70,7 +78,8 @@ public class StoneBot extends Bot {
 		sroom = room(ctx, kind);
 	    long sleft = order ? (sroom - 1 - carried(ctx, kind)) : Long.MAX_VALUE;
 	    if((ctx.freeslots(ctx.maininv()) <= KEEPFREE) || ((sleft <= 0) && (carried(ctx, kind) > 0))) {
-		store(ctx, kind);
+		if((leftover = store(ctx, kind)) >= 0)
+		    break;
 		AutoRun.setmade(made);
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
 		cyclestart = System.currentTimeMillis();
@@ -84,7 +93,8 @@ public class StoneBot extends Bot {
 		}
 	    }
 	    if(sleft <= 0) {
-		why = "the stone storage is full (its most stockpiles or limit)";
+		filled = PileRoom.filled();
+		why = "the stone storage is full" + (AutoRun.fill ? "" : " (its most stockpiles or limit)");
 		break;
 	    }
 	    int trip = (int)Math.min(want - made, sleft);
@@ -134,22 +144,28 @@ public class StoneBot extends Bot {
 		}
 	    }
 	    made += got;
-	    ctx.log("Stone: %d %s from tile %s (%d of %d)", got, (gave == null) ? "stone" : gave, t, made, want);
+	    ctx.log("Stone: %d %s from tile %s (%d%s)", got, (gave == null) ? "stone" : gave, t, made, of);
 	}
-	store(ctx, kind);
+	if(leftover < 0)
+	    leftover = store(ctx, kind);
+	if(leftover >= 0) {
+	    filled = true;
+	    why = "the stone storage is full; " + leftover + " stay in the inventory";
+	    made = Math.max(0, made - leftover);
+	}
 	AutoRun.setmade(made);
 	List<String> l = new ArrayList<>();
 	for(Map.Entry<String, Integer> e : bykind.entrySet())
 	    l.add(e.getValue() + " " + e.getKey());
 	String qs = (qlo <= qhi) ? String.format(", q%.1f-q%.1f", qlo, qhi) : "";
-	String line = String.format("Stone: dug and stored %d of %d (%s%s)", made, want, l.isEmpty() ? "none" : String.join(", ", l), qs);
+	String line = String.format("Stone: dug and stored %d%s (%s%s)", made, of, l.isEmpty() ? "none" : String.join(", ", l), qs);
 	String tail = (why != null) ? ("; stopped: " + why) : windowend ? "; stopped for the end of the order window" : "";
 	ctx.log("%s%s", line, tail);
-	Notify.post("stone", String.format("🪨 **Stone: %d of %d dug and stored**", made, want),
+	Notify.post("stone", String.format("🪨 **Stone: %d%s dug and stored**", made, of),
 		    (l.isEmpty() ? "None" : String.join(", ", l)) + ((qlo <= qhi) ? (" · q" + Notify.range(qlo, qhi)) : ""),
-		    (why != null) ? ("⚠ Stopped: " + why) : windowend ? "Stopped for the end of the order window" : "");
-	if((made < want) && (why != null))
-	    throw(new IllegalStateException("Dug " + made + " of " + want + " stone: " + why));
+		    filled ? ("Done: " + why) : (why != null) ? ("⚠ Stopped: " + why) : windowend ? "Stopped for the end of the order window" : "");
+	if((made < want) && (why != null) && !filled)
+	    throw(new IllegalStateException("Dug " + made + of + " stone: " + why));
     }
 
     /*
@@ -261,8 +277,8 @@ public class StoneBot extends Bot {
 	return(n);
     }
 
-    /* Stores every carried stone where stone goes. */
-    static void store(BotContext ctx, String kind) throws Exception {
+    /* Stores every carried stone where stone goes. Returns -1, or how many an order to fill the storage found no room for. */
+    static int store(BotContext ctx, String kind) throws Exception {
 	Set<String> names = new TreeSet<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    String nm = BotContext.itemname(w);
@@ -270,13 +286,17 @@ public class StoneBot extends Bot {
 		names.add(nm);
 	}
 	if(names.isEmpty())
-	    return;
+	    return(-1);
 	ctx.note("Storing the stone");
+	Stockpiles.outofroom = false;
 	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
 	    ctx.mgr().runstep(st);
 	int left = carried(ctx, "");
+	if((left > 0) && PileRoom.leftover(ctx, "Stone", left))
+	    return(left);
 	if(left > 0)
 	    throw(new IllegalStateException(left + " stone couldn't be stored: give an area stone in its Put list (double-click a stone there for Any stone; allow stockpiles with the badge)"));
+	return(-1);
     }
 
     /* Order runs: how many more stones the stone storage takes (see PileRoom). */

@@ -60,6 +60,8 @@ public class ClayBot extends Bot {
 		throw(new IllegalArgumentException("count= must be a number of clay (or empty for every tile)"));
 	    }
 	}
+	if(AutoRun.fill)
+	    want = 0;
 	List<Areas.Area> das = digareas(ctx, arg(args, "area", ""));
 	/* Home first, then the weariness: the trip home may change it (owner, 2026-12-22). */
 	homestart(ctx);
@@ -76,6 +78,7 @@ public class ClayBot extends Bot {
 	int made = 0;
 	double qlo = Double.MAX_VALUE, qhi = -Double.MAX_VALUE;
 	String why = null;
+	boolean full = false;
 	int tiles = 0;
 	outer:
 	for(Areas.Area da : das) {
@@ -92,6 +95,7 @@ public class ClayBot extends Bot {
 		    }
 		    if(sroom <= 0) {
 			why = "the Ball Clay storage is full";
+			full = true;
 			break outer;
 		    }
 		}
@@ -167,7 +171,7 @@ public class ClayBot extends Bot {
 	Notify.post("clay", String.format("🟤 **Clay: %d ball clay dug and stored**", made),
 		    String.format("%d tile(s) dug%s", tiles, qs),
 		    (why != null) ? ("⚠ Stopped: " + why) : ((want <= 0) ? "Every shallow water tile is dug out" : ""));
-	if(why != null)
+	if((why != null) && !(full && PileRoom.filled()))
 	    throw(new IllegalStateException("Dug " + made + " clay: " + why));
     }
 

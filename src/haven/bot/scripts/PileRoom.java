@@ -20,11 +20,13 @@ public class PileRoom {
      * Put lists with; pileres: the pile object; oneload: room counted for new
      * piles while a pile's size is still unknown. MAX_VALUE when nothing caps
      * it (an area listing the item without either setting, or not a Storage
-     * area). Reads the piles' windows, so it walks there.
+     * area). Reads the piles' windows, so it walks there. Orders to fill the
+     * storage go by the free ground without either setting, and count only
+     * Storage areas for stockpiles.
      */
     public static int room(BotContext ctx, String what, List<String> names, String pileres, int oneload) {
 	long total = 0;
-	boolean any = false;
+	boolean any = false, fill = AutoRun.fill;
 	unreached = null;
 	for(Areas.Area a : ctx.areas.all()) {
 	    String e = null;
@@ -34,9 +36,11 @@ public class PileRoom {
 	    }
 	    if(e == null)
 		continue;
+	    if(fill && !Areas.KPILES.equals(Areas.storagekind(a)))
+		continue;
 	    any = true;
 	    int most = Areas.maxpiles(e), lim = Areas.limit(e);
-	    if((Areas.storagekind(a) == null) || ((most <= 0) && (lim <= 0))) {
+	    if(!fill && ((Areas.storagekind(a) == null) || ((most <= 0) && (lim <= 0)))) {
 		ctx.note("%s: %s takes them without a most-stockpiles or limit setting; no cap", what, a.name);
 		return(Integer.MAX_VALUE);
 	    }
@@ -70,6 +74,9 @@ public class PileRoom {
 		/* No pile seen yet: its size is unknown, so room for one load until one is made. */
 		r = free + ((cap > 0) ? ((long)newpiles * cap) : ((newpiles > 0) ? oneload : 0));
 	    }
+	    /* The ground can't be judged yet: one more load, then it is read again. */
+	    else if(fill)
+		r = free + oneload;
 	    if(lim > 0)
 		r = Math.min(r, Math.max(0, lim - held));
 	    ctx.log("%s: %s holds %d in %d pile(s)%s%s%s: room for %d more", what, a.name, held, ps.size(),
@@ -77,9 +84,31 @@ public class PileRoom {
 		    (lim > 0) ? (", limit " + lim) : "", r);
 	    total += r;
 	}
+	if(!any && fill)
+	    throw(new IllegalStateException("an order to fill the storage needs a Storage area for stockpiles that takes " + what.toLowerCase()));
 	if(!any)
 	    return(Integer.MAX_VALUE);
-	return((int)Math.min(Integer.MAX_VALUE, total));
+	int ret = (int)Math.min(Integer.MAX_VALUE, total);
+	/* A storage not seen is not full. */
+	if(ret < Integer.MAX_VALUE)
+	    AutoRun.setroom((unreached == null) ? ret : ((ret > 0) ? ret : -1));
+	return(ret);
+    }
+
+    /* The run found no room left: an order to fill the storage is done, unless an area wasn't seen. */
+    static boolean filled() {
+	if(!AutoRun.fill || (unreached != null))
+	    return(false);
+	AutoRun.setroom(0);
+	return(true);
+    }
+
+    /* Items a deposit left over because no ground was left for another pile: an order to fill the storage is done. */
+    static boolean leftover(BotContext ctx, String what, int left) {
+	if(!AutoRun.fill || !Stockpiles.outofroom || !filled())
+	    return(false);
+	ctx.log("%s: the storage is full; %d stay in the inventory", what, left);
+	return(true);
     }
 
     /* How many a pile of each kind holds, from the last of its windows read. */

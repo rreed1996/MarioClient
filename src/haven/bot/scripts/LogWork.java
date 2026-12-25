@@ -56,7 +56,13 @@ public class LogWork {
     /* Logs used up this run, each counted once for the order's cost. */
     private final Set<Long> usedlogs = new HashSet<>();
 
+    /* An order to fill the storage: how many the last deposit had no room for, -1 while there was room. */
+    private int leftover = -1;
+
     private LogWork(Product p) {this.p = p;}
+
+    /* " of 50", or nothing for an order to fill the storage. */
+    private static String of(int want) {return(AutoRun.fill ? "" : (" of " + want));}
 
     private void go(BotContext ctx, Map<String, String> args) throws Exception {
 	int want;
@@ -67,6 +73,9 @@ public class LogWork {
 	}
 	if(want <= 0)
 	    throw(new IllegalArgumentException("count= must be 1 or more"));
+	if(AutoRun.fill)
+	    want = Integer.MAX_VALUE / 2;
+	boolean filled = false;
 	String wood = woodname(Bot.arg(args, "wood", "any"));
 	Areas.Area la = logsarea(ctx, Bot.arg(args, "logs", ""));
 	String err = Tools.put(ctx, p.istool, p.tool);
@@ -78,7 +87,7 @@ public class LogWork {
 	    AutoRun.setmade(0);
 	    throw(new IllegalStateException(mc));
 	}
-	ctx.log("%s: %s %d from %s logs in %s", p.title, p.ing.toLowerCase(), want, wood.isEmpty() ? "any" : wood, la.name);
+	ctx.log("%s: %s %s from %s logs in %s", p.title, p.ing.toLowerCase(), AutoRun.fill ? "until the storage is full" : Integer.toString(want), wood.isEmpty() ? "any" : wood, la.name);
 
 	Map<String, Integer> bywood = new TreeMap<>();
 	double qlo = Double.MAX_VALUE, qhi = -Double.MAX_VALUE;
@@ -93,7 +102,7 @@ public class LogWork {
 	long sroom = Long.MIN_VALUE;
 	/* The logs left in the Logs area as last seen there, for the end-of-run line. */
 	String logsleft = null;
-	while(made < want) {
+	while((made < want) && (leftover < 0)) {
 	    ctx.check();
 	    /* A refill on the way found the milk under the orders' setpoint. */
 	    if(order && Milk.low) {
@@ -111,6 +120,8 @@ public class LogWork {
 	    int room = ctx.fitcount(ctx.maininv(), p.size) - 1;
 	    if((room <= 0) || ((sleft <= 0) && (carried(ctx) > 0))) {
 		storeall(ctx);
+		if(leftover >= 0)
+		    break;
 		AutoRun.setmade(made);
 		cycle = Math.max(60000L, System.currentTimeMillis() - cyclestart);
 		cyclestart = System.currentTimeMillis();
@@ -125,7 +136,8 @@ public class LogWork {
 		}
 	    }
 	    if(sleft <= 0) {
-		why = "the " + p.one + " storage is full (its most stockpiles or limit)";
+		filled = PileRoom.filled();
+		why = "the " + p.one + " storage is full" + (AutoRun.fill ? "" : " (its most stockpiles or limit)");
 		break;
 	    }
 	    int trip = (int)Math.min(Math.min(want - made, room), sleft);
@@ -205,7 +217,7 @@ public class LogWork {
 		}
 	    }
 	    made += got;
-	    ctx.log("%s: %d from the %s (%d of %d)", p.title, got, Inv.shortname(GobView.resname(log)), made, want);
+	    ctx.log("%s: %d from the %s (%d%s)", p.title, got, Inv.shortname(GobView.resname(log)), made, of(want));
 	    if((made < want) && (ctx.fitcount(ctx.maininv(), p.size) - 1 <= 0)) {
 		storeall(ctx);
 		AutoRun.setmade(made);
@@ -214,7 +226,13 @@ public class LogWork {
 		sroom = Long.MIN_VALUE;	/* read again: the piles just took them */
 	    }
 	}
-	storeall(ctx);
+	if(leftover < 0)
+	    storeall(ctx);
+	if(leftover >= 0) {
+	    filled = true;
+	    why = "the " + p.one + " storage is full" + ((leftover > 0) ? ("; " + leftover + " stay in the inventory") : "");
+	    made = Math.max(0, made - leftover);
+	}
 	AutoRun.setmade(made);
 	if(windowend)
 	    ctx.log("%s: stopping for the end of the order window (a trip and storing take about %d min)", p.title, cycle / 60000);
@@ -222,16 +240,16 @@ public class LogWork {
 	for(Map.Entry<String, Integer> e : bywood.entrySet())
 	    l.add(e.getValue() + " " + e.getKey());
 	String qs = (qlo <= qhi) ? String.format(", q%.1f-q%.1f", qlo, qhi) : "";
-	String line = String.format("%s: %s and stored %d of %d (%s%s)", p.title, p.done, made, want, l.isEmpty() ? "none" : String.join(", ", l), qs);
+	String line = String.format("%s: %s and stored %d%s (%s%s)", p.title, p.done, made, of(want), l.isEmpty() ? "none" : String.join(", ", l), qs);
 	String logs = (logsleft == null) ? "" : ("; logs left in " + la.name + ": " + logsleft);
 	String tail = (why != null) ? ("; stopped: " + why) : windowend ? "; stopped for the end of the order window" : "";
 	ctx.log("%s%s", line, tail + logs);
-	Notify.post(p.notify, String.format("%s **%s: %d of %d %s and stored**", p.icon, p.title, made, want, p.done),
+	Notify.post(p.notify, String.format("%s **%s: %d%s %s and stored**", p.icon, p.title, made, of(want), p.done),
 		    (l.isEmpty() ? "None" : String.join(", ", l)) + ((qlo <= qhi) ? (" · q" + Notify.range(qlo, qhi)) : ""),
 		    (logsleft == null) ? "" : ("Logs left in " + la.name + ": " + logsleft),
-		    (why != null) ? ("⚠ Stopped: " + why) : windowend ? "Stopped for the end of the order window" : "");
-	if((made < want) && (why != null))
-	    throw(new IllegalStateException(p.title + ": " + p.done + " " + made + " of " + want + ": " + why));
+		    filled ? ("Done: " + why) : (why != null) ? ("⚠ Stopped: " + why) : windowend ? "Stopped for the end of the order window" : "");
+	if((made < want) && (why != null) && !filled)
+	    throw(new IllegalStateException(p.title + ": " + p.done + " " + made + of(want) + ": " + why));
     }
 
     private void usedup(long id) {
@@ -286,6 +304,7 @@ public class LogWork {
 	if(names.isEmpty())
 	    return;
 	ctx.note("Storing the %s", p.many);
+	Stockpiles.outofroom = false;
 	for(BotManager.Step st : ctx.mgr().parsejob("deposit mode=bulk only=" + String.join(",", names)))
 	    ctx.mgr().runstep(st);
 	int left = 0;
@@ -301,6 +320,10 @@ public class LogWork {
 	    }
 	}
 	String any = Areas.grouplabel(Areas.groupof("gfx/invobjs" + GameFacts.s(p.item) + "x"));
+	if((left > 0) && PileRoom.leftover(ctx, p.title, left)) {
+	    leftover = left;
+	    return;
+	}
 	if(left > 0) {
 	    if(listed.isEmpty())
 		throw(new IllegalStateException(left + " " + p.one + "(s) couldn't be stored: no area has " + p.many + " in its Put list (drop a " + p.one + " there; double-click it for " + any + ")"));

@@ -322,7 +322,7 @@ public class SchedulerApp extends JFrame {
 	    synchronized(data) {
 		SchedData.Order o = null;
 		for(SchedData.Order x : data.orders) {
-		    if(x.status.equals("open") && x.item.equals(item))
+		    if(x.status.equals("open") && !x.fill && x.item.equals(item))
 			o = x;
 		}
 		if(o != null) {
@@ -498,7 +498,8 @@ public class SchedulerApp extends JFrame {
     /*
      * Orders: in each character's order window, the oldest open order it has an
      * order script for runs for what is still needed, until the window ends. An
-     * order that came up short waits for the next window.
+     * order that came up short waits for the next window. Orders to fill a
+     * storage come after the ones with an amount.
      */
     private void ordersdue() {
 	long now = System.currentTimeMillis();
@@ -520,7 +521,9 @@ public class SchedulerApp extends JFrame {
 		    SchedData.Maker xm = data.makerfor(x.item);
 		    if((xm == null) || !xm.account.equals(w.account) || !xm.chr.equalsIgnoreCase(w.chr))
 			continue;
-		    if((o == null) || (x.placed < o.placed)) {
+		    if(x.fill && !SchedData.canfill(xm.job))
+			continue;
+		    if((o == null) || ((x.fill == o.fill) ? (x.placed < o.placed) : o.fill)) {
 			o = x;
 			m = xm;
 		    }
@@ -577,6 +580,23 @@ public class SchedulerApp extends JFrame {
 	return(s);
     }
 
+    static final String NOFILL = "only the boards, blocks, stone and clay bots can go on until the storage is full";
+
+    /* The stockpile Storage areas an order for item fills. */
+    static List<haven.bot.Areas.Area> fillareas(String item) {
+	List<haven.bot.Areas.Area> ret = new ArrayList<>();
+	for(haven.bot.Areas.Area a : new haven.bot.Areas("").all()) {
+	    if(!haven.bot.Areas.KPILES.equals(haven.bot.Areas.storagekind(a)))
+		continue;
+	    boolean takes = a.puts(item);
+	    for(String e : a.put)
+		takes |= haven.bot.Areas.itempat(e).equalsIgnoreCase(item) || (haven.bot.Areas.isgroup(item) && haven.bot.Areas.matchpat(item, haven.bot.Areas.itempat(e)));
+	    if(takes)
+		ret.add(a);
+	}
+	return(ret);
+    }
+
     /* Runs order id now, outside its window (Run now, !order run). Null, or why not. */
     String runorder(int id) {
 	SchedData.Schedule s;
@@ -587,6 +607,8 @@ public class SchedulerApp extends JFrame {
 	    SchedData.Maker m = data.makerfor(o.item);
 	    if(m == null)
 		return("no order script makes " + o.label);
+	    if(o.fill && !SchedData.canfill(m.job))
+		return(NOFILL);
 	    s = orderrun(o, m, 0);
 	    data.save();
 	}
@@ -607,7 +629,7 @@ public class SchedulerApp extends JFrame {
 	try {
 	    SchedData.Order o = data.order(Integer.parseInt(s.tag.split(":")[1]));
 	    if(o != null)
-		hub.ordernote(String.format("Order #%d: %s / %s starts on %d %s (%d of %d gathered)%s.", o.id, s.account, s.chr, o.left(), o.label, o.got, o.amount,
+		hub.ordernote(String.format("Order #%d: %s / %s starts on %s (%s)%s.", o.id, s.account, s.chr, o.fill ? o.title() : (o.left() + " " + o.label), o.oftext(),
 					    (s.until > 0) ? (", until " + new java.text.SimpleDateFormat("HH:mm").format(new Date(s.until))) : ""));
 	} catch(RuntimeException e) {
 	}
@@ -622,19 +644,24 @@ public class SchedulerApp extends JFrame {
 	boolean changed = false;
 	synchronized(data) {
 	    for(SchedData.Order o : data.orders) {
-		int now = -1;
+		int now = -1, space = o.space;
 		for(SchedData.Schedule r : runs.values()) {
 		    if(r.tag.startsWith("order:" + o.id + ":")) {
 			try {
 			    String ln = new String(java.nio.file.Files.readAllBytes(progressfile(o.id)), "UTF-8").trim();
-			    now = Integer.parseInt(ln.split("\t")[1].trim());
+			    String[] pf = ln.split("\t");
+			    now = Integer.parseInt(pf[1].trim());
+			    if(pf.length > 3)
+				space = Math.max(Integer.parseInt(pf[3].trim()), -1);
 			} catch(Exception e) {
 			    now = 0;
 			}
 		    }
 		}
-		if(now != o.running) {
+		if((now != o.running) || (o.fill && (space >= 0) && (space != o.space))) {
 		    o.running = now;
+		    if(o.fill && (space >= 0))
+			o.space = space;
 		    changed = true;
 		}
 	    }
@@ -660,12 +687,14 @@ public class SchedulerApp extends JFrame {
 	    o.running = -1;
 	    try {
 		/* No count in the result (the game was ended or crashed): what its last storing said. */
-		if(((r.made < 0) || r.used.isEmpty()) && java.nio.file.Files.exists(progressfile(id))) {
+		if(((r.made < 0) || r.used.isEmpty() || (r.room < 0)) && java.nio.file.Files.exists(progressfile(id))) {
 		    String[] pf = new String(java.nio.file.Files.readAllBytes(progressfile(id)), "UTF-8").trim().split("\t");
 		    if(r.made < 0)
 			r.made = Integer.parseInt(pf[1].trim());
 		    if(r.used.isEmpty() && (pf.length > 2))
 			SchedData.Order.parseused(pf[2], r.used);
+		    if((r.room < 0) && (pf.length > 3))
+			r.room = Integer.parseInt(pf[3].trim());
 		}
 		java.nio.file.Files.deleteIfExists(progressfile(id));
 	    } catch(Exception e) {
@@ -677,7 +706,13 @@ public class SchedulerApp extends JFrame {
 	    o.spent += Math.max(0, took);
 	    for(Map.Entry<String, Double> e : r.used.entrySet())
 		o.used.merge(e.getKey(), e.getValue(), Double::sum);
-	    if(o.left() <= 0) {
+	    if(o.fill && (r.room >= 0))
+		o.space = r.room;
+	    if(o.fill && (r.room == 0)) {
+		o.status = "done";
+		note = String.format("Order #%d done: the %s storage is full, %d gathered.", o.id, o.label, o.got);
+		hub.orderinfo(String.format("Order #%d done: %s storage full, %d gathered", o.id, o.label, o.got), o.costshort());
+	    } else if(o.left() <= 0) {
 		o.status = "done";
 		note = String.format("Order #%d done: %d %s gathered.", o.id, o.got, o.label);
 		hub.orderinfo(String.format("Order #%d done: %d %s", o.id, o.got, o.label), o.costshort());
@@ -685,8 +720,8 @@ public class SchedulerApp extends JFrame {
 		/* Came up short (materials ran out, or it failed): not again in this window. */
 		if((made < asked) && (t.length > 2) && !t[2].equals("now"))
 		    o.shortwin = t[2];
-		note = String.format("Order #%d: %d %s this run (%s); %d of %d gathered, %d still to go%s.", o.id, made, o.label,
-				     r.ok ? "OK" : ("failed: " + r.msg), o.got, o.amount, o.left(),
+		note = String.format("Order #%d: %d %s this run (%s); %s, %s%s.", o.id, made, o.label,
+				     r.ok ? "OK" : ("failed: " + r.msg), o.oftext(), o.togotext(),
 				     (r.made < 0) ? " (the bot didn't say how many it made)" : "");
 	    }
 	    data.save();

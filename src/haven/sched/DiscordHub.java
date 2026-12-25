@@ -152,7 +152,7 @@ public class DiscordHub {
 		if(!o.status.equals("open"))
 		    continue;
 		SchedData.Maker m = data.makerfor(o.item);
-		b.append(String.format("#%d %d %s: %s gathered, %d to go%s\n", o.id, o.amount, o.label, o.gotext(), o.togo(),
+		b.append(String.format("#%d %s: %s gathered, %s%s\n", o.id, o.title(), o.gotext(), o.togotext(),
 				       (m == null) ? " (no order script)" : !o.shortwin.isEmpty() ? " (short; next window)" : (" (" + m.chr + ")")));
 		if(o.spent > 0)
 		    b.append("    so far: ").append(o.costtext()).append("\n");
@@ -164,7 +164,7 @@ public class DiscordHub {
 		SchedData.Order o = fin.get(i);
 		if(done++ == 0)
 		    b.append("**Finished**\n");
-		b.append(String.format("#%d %d %s: %s, %d gathered\n", o.id, o.amount, o.label, o.status, o.got));
+		b.append(String.format("#%d %s: %s, %d gathered\n", o.id, o.title(), o.status, o.got));
 	    }
 	    for(SchedData.OrderWindow w : data.windows)
 		b.append(String.format("Window: %s / %s, %s %s-%s%s\n", w.account, w.chr, w.days, w.from, w.to,
@@ -180,6 +180,50 @@ public class DiscordHub {
 	SchedData.Maker m = data.makerfor(res);
 	return(String.format("Order #%d placed: %d %s. %s", o.id, amt, o.label,
 			     (m == null) ? "No order script makes it yet (Scheduler, Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window.")));
+    }
+
+    /* Places an order to fill the storage of item (or group) res; says so, and who makes it. */
+    String placefill(String res) {
+	String label = LedgerTabs.itemname(res);
+	List<Areas.Area> as = SchedulerApp.fillareas(res);
+	if(as.isEmpty())
+	    throw(new IllegalArgumentException("Not placed: no Storage area for stockpiles has " + label + " in its Put list, so there is nothing to fill."));
+	SchedData.Maker m = data.makerfor(res);
+	if((m != null) && !SchedData.canfill(m.job))
+	    throw(new IllegalArgumentException("Not placed: " + SchedulerApp.NOFILL + "."));
+	SchedData.Order o;
+	synchronized(data) {
+	    o = data.fillorder(res);
+	    if(o != null)
+		throw(new IllegalArgumentException("Order #" + o.id + " is filling the " + label + " storage already."));
+	    o = data.addfill(res, label);
+	}
+	app.changed();
+	List<String> names = new ArrayList<>();
+	for(Areas.Area a : as)
+	    names.add(a.name);
+	return(String.format("Order #%d placed: %s until %s %s full. %s", o.id, label, String.join(" and ", names), (names.size() == 1) ? "is" : "are",
+			     (m == null) ? "No order script makes it yet (Scheduler, Orders tab): it waits." : ("Made by " + m.account + " / " + m.chr + " in its order window.")));
+    }
+
+    /* What "!order fill NAME" fills: a stockpile Storage area by its name, else an item or group ("boards" is Any board). */
+    private String fillitem(String name) {
+	for(Areas.Area a : new Areas("").all()) {
+	    if(a.name.equalsIgnoreCase(name) && Areas.KPILES.equals(Areas.storagekind(a)) && !a.put.isEmpty()) {
+		if(a.put.size() > 1)
+		    throw(new IllegalArgumentException(a.name + " takes several items: name the item to fill it with."));
+		return(Areas.itempat(a.put.get(0)));
+	    }
+	}
+	String res = finditem(name);
+	if((res != null) && !SchedulerApp.fillareas(res).isEmpty())
+	    return(res);
+	String any = finditem("any " + name.toLowerCase().replaceFirst("^any ", "").replaceFirst("s$", ""));
+	if((any != null) && !SchedulerApp.fillareas(any).isEmpty())
+	    return(any);
+	if(res == null)
+	    throw(new IllegalArgumentException("Several items match \"" + name + "\": be more precise (`!item " + name + "` lists them)."));
+	return(res);
     }
 
     /* A finished order and its cost, in #information (kind "orders", !mute orders). */
@@ -1278,7 +1322,7 @@ public class DiscordHub {
 	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char, busy (wait or skip: when its account is already running something, wait for that run to end or skip until the next time). Example: !edit 3 when=every 4 | limit=90 | busy=skip. A report schedule: when, report (KIND WHAT DAYS), what, days, channel, e.g. !edit 7 days=90 | channel=information"},
 	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), compare (how fast quality rises on the bulk field and the quality field of a crop, as the change since each one's first run), swill (cisterns and swill used), exp (experience from encounters per day, per character and per hour logged in), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report compare grapes 60`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
-	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
+	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order fill any board, any block` has no amount: it goes on until their Storage areas are full (an area's name works too). `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
 	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need; then each kind of milk stored outside the hubs (Milk source cisterns, as last read by milking or hub top-ups). `!report milk` charts it."},
 	{"exp", "!exp [DAYS] [CHARACTER]", "Experience the characters got from encounters (the Lore list in the Character sheet: a clay pit seen and the like): how much, per character, per hour logged in, which encounters gave the most and the latest ones. DAYS: how far back, default 1. Examples: `!exp`, `!exp 7`, `!exp 7 Mario`. `!report exp` charts it per day."},
 	{"market", "!market ITEM", "Offers at the markets read by the market bot for items whose name holds ITEM, in stock first, cheapest first. `!market unreachable` lists the stands it couldn't get to."},
@@ -1372,11 +1416,22 @@ public class DiscordHub {
 	    if((w.length == 2) && w[0].equalsIgnoreCase("cancel")) {
 		SchedData.Order o = data.cancelorder(Integer.parseInt(w[1].replaceFirst("^#", "").trim()));
 		app.changed();
-		return("Cancelled order #" + o.id + " (" + o.got + " of " + o.amount + " " + o.label + " gathered).");
+		return("Cancelled order #" + o.id + ": " + o.title() + " (" + o.oftext() + ").");
 	    }
 	    if((w.length == 2) && w[0].equalsIgnoreCase("run")) {
 		String why = app.runorder(Integer.parseInt(w[1].replaceFirst("^#", "").trim()));
 		return((why == null) ? "Started." : ("Not started: " + why));
+	    }
+	    if((w.length == 2) && w[0].equalsIgnoreCase("fill")) {
+		List<String> said = new ArrayList<>();
+		for(String nm : w[1].trim().split("(?i)\\s*,\\s*(and\\s+)?|\\s+and\\s+")) {
+		    try {
+			said.add(placefill(fillitem(nm.trim())));
+		    } catch(IllegalArgumentException e) {
+			said.add(nm + ": " + e.getMessage());
+		    }
+		}
+		return(String.join("\n", said));
 	    }
 	    int amt;
 	    try {

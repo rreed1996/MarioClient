@@ -84,7 +84,7 @@ public class SchedData {
 	return(problems);
     }
 
-    /* An order: an item (or item group pattern) and how many to gather. */
+    /* An order: an item (or item group pattern) and how many to gather, or to fill its storage. */
     public static class Order {
 	public int id;
 	public String item = "", label = "";
@@ -94,7 +94,23 @@ public class SchedData {
 	public String status = "open";
 	/* The window (its key) in which a run came up short: not tried again in it. */
 	public String shortwin = "";
-	public int left() {return(Math.max(0, amount - got));}
+	/* No amount: gathered until the Storage areas that take the item are full. */
+	public boolean fill = false;
+	/* Fill orders: how many more the storage takes, as last read by a run; -1 while not known. */
+	public int space = -1;
+	/* A fill order's count for its bot: more than any storage holds. */
+	public static final int FILLCOUNT = 1000000;
+	public int left() {return(fill ? FILLCOUNT : Math.max(0, amount - got));}
+	/* "50 Any board" or "Any board until the storage is full". */
+	public String title() {return(fill ? (label + " until the storage is full") : (amount + " " + label));}
+	/* "35 of 50 gathered" or "35 gathered". */
+	public String oftext() {return(fill ? (got + " gathered") : (got + " of " + amount + " gathered"));}
+	/* "15 to go", "room for about 1200 more" or "room not read yet". */
+	public String togotext() {
+	    if(!fill)
+		return(togo() + " to go");
+	    return((space < 0) ? "room not read yet" : ("room for about " + space + " more"));
+	}
 	/* Cost so far, over all its runs: time in runs (ms) and what they used up (milk litres, logs...). */
 	public long spent = 0;
 	public final Map<String, Double> used = new TreeMap<>();
@@ -146,7 +162,7 @@ public class SchedData {
 	/* "35 (+14 this run)" or "35". */
 	public String gotext() {return(got + ((running > 0) ? (" (+" + running + " this run)") : ""));}
 	/* Still to go, counting what the run going on has stored. */
-	public int togo() {return(Math.max(0, left() - Math.max(0, running)));}
+	public int togo() {return(fill ? Math.max(0, space) : Math.max(0, left() - Math.max(0, running)));}
     }
 
     /* An order script: the bot job that gathers an item, and who runs it. */
@@ -274,6 +290,10 @@ public class SchedData {
 		    o.spent = Long.parseLong(p[8]);
 		if(p.length > 9)
 		    Order.parseused(p[9], o.used);
+		if((p.length > 10) && p[10].startsWith("fill:")) {
+		    o.fill = true;
+		    o.space = Integer.parseInt(p[10].substring(5));
+		}
 		orders.add(o);
 	    } catch(RuntimeException e) {
 	    }
@@ -322,7 +342,7 @@ public class SchedData {
 	out = new ArrayList<>();
 	for(Order o : orders)
 	    out.add(String.join("\t", Integer.toString(o.id), clean(o.item), clean(o.label), Integer.toString(o.amount), Integer.toString(o.got),
-				Long.toString(o.placed), clean(o.status), clean(o.shortwin), Long.toString(o.spent), clean(o.usedtext())));
+				Long.toString(o.placed), clean(o.status), clean(o.shortwin), Long.toString(o.spent), clean(o.usedtext()), o.fill ? ("fill:" + o.space) : ""));
 	write("orders.txt", out);
 	out = new ArrayList<>();
 	for(Maker m : makers)
@@ -387,6 +407,26 @@ public class SchedData {
 	orders.add(o);
 	save();
 	return(o);
+    }
+
+    /* A new order to fill the item's storage, saved. */
+    public synchronized Order addfill(String item, String label) {
+	Order o = addorder(item, label, 0);
+	o.fill = true;
+	save();
+	return(o);
+    }
+
+    /* The open order to fill the item's storage, or null. */
+    public synchronized Order fillorder(String item) {
+	for(Order o : orders)
+	    if(o.status.equals("open") && o.fill && o.item.equalsIgnoreCase(item)) return(o);
+	return(null);
+    }
+
+    /* Can this job's bot go on until the storage is full? */
+    public static boolean canfill(String job) {
+	return(job.trim().matches("(?s)(boards|blocks|stone|clay)(\\s.*)?"));
     }
 
     /* Cancels open order id; what was gathered stays on it. */

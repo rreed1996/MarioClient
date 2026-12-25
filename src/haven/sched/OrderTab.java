@@ -33,9 +33,9 @@ public class OrderTab extends JPanel {
 		switch(c) {
 		case 0: return(Integer.toString(o.id));
 		case 1: return(o.label);
-		case 2: return(Integer.toString(o.amount));
+		case 2: return(o.fill ? "Until full" : Integer.toString(o.amount));
 		case 3: return(o.gotext());
-		case 4: return(Integer.toString(o.togo()));
+		case 4: return(o.fill ? o.togotext() : Integer.toString(o.togo()));
 		case 5: return(o.status.equals("open") ? ((data.makerfor(o.item) == null) ? "open: no order script for it" :
 							   o.shortwin.isEmpty() ? "open" : "open: short, waits for the next window") : o.status);
 		default: return(DF.format(new Date(o.placed)));
@@ -168,7 +168,7 @@ public class OrderTab extends JPanel {
 	sp.setResizeWeight(0.55);
 	add(sp, BorderLayout.CENTER);
 	JLabel help = new JLabel("<html>In its window, a character works on the oldest open order it has a script for, for what is still needed, and stops in time to store everything. "
-				 + "An order that comes up short waits for the next window. Discord: <b>!order 50 any board</b>, <b>!orders</b>, <b>!order cancel N</b>, <b>!order run N</b>.</html>");
+				 + "An order that comes up short waits for the next window. Orders to fill a storage come after the ones with an amount. Discord: <b>!order 50 any board</b>, <b>!order fill any board</b>, <b>!orders</b>, <b>!order cancel N</b>, <b>!order run N</b>.</html>");
 	help.setForeground(SteelLaf.TEXTDIM);
 	help.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
 	add(help, BorderLayout.SOUTH);
@@ -286,10 +286,25 @@ public class OrderTab extends JPanel {
 	GridBagConstraints c = gbc();
 	row(p, c, 0, "Item:", itempick(pick));
 	row(p, c, 1, "Amount:", amt);
+	JCheckBox fill = new JCheckBox("No amount: until its Storage area is full");
+	fill.setToolTipText("Full is the area's Most stockpiles or Limit, or its free ground when neither is set");
+	fill.addActionListener(e -> amt.setEnabled(!fill.isSelected()));
+	row(p, c, 2, "", fill);
 	if(JOptionPane.showConfirmDialog(this, p, "New order", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != 0)
 	    return;
 	if(pick[0].isEmpty()) {
 	    JOptionPane.showMessageDialog(this, "No item chosen.");
+	    return;
+	}
+	if(fill.isSelected()) {
+	    try {
+		String said = app.hub.placefill(pick[0]);
+		app.hub.ordernote(said);
+		JOptionPane.showMessageDialog(this, said);
+	    } catch(IllegalArgumentException e) {
+		JOptionPane.showMessageDialog(this, e.getMessage());
+	    }
+	    fire();
 	    return;
 	}
 	SchedData.Order o = data.addorder(pick[0], pick[1], (Integer)amt.getValue());

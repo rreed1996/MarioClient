@@ -16,6 +16,7 @@ import haven.bot.*;
  *   mario.record=0         keep only the result line of successful runs
  *   mario.until=MS         end of the order window (epoch ms): bots stop in time to empty the inventory
  *   mario.order=N          the order an order run works on: its items never go to Overflow
+ *   mario.fill=1           that order has no amount: it goes on until the item's storage is full
  *   mario.every=N          the schedule's interval in minutes, for the quality tile records (TileLog)
  */
 public class AutoRun {
@@ -38,17 +39,32 @@ public class AutoRun {
     /* The order an order run works on (mario.order), "" otherwise. */
     public static final String order = Utils.getprop("mario.order", "");
 
-    /* Files the Scheduler reads order runs' progress from: order-progress-ORDER.txt, "ORDER<TAB>stored so far". */
+    /* An order to fill the storage (mario.fill): no amount, done once room is 0. */
+    public static final boolean fill = !order.isEmpty() && "1".equals(Utils.getprop("mario.fill", "0"));
+    /* How many more the item's storage takes, as last read; 0 once it is full, -1 while not known. */
+    public static volatile int room = -1;
+
+    /* Files the Scheduler reads order runs' progress from: order-progress-ORDER.txt, "ORDER<TAB>stored so far<TAB>used<TAB>room". */
     public static final String PROGRESS = "order-progress-";
 
     /* What the run has gathered and stored so far; order runs also tell the Scheduler at once. */
     public static void setmade(int n) {
 	made = n;
+	progress();
+    }
+
+    /* The room left in the storage; order runs also tell the Scheduler at once. */
+    public static void setroom(int n) {
+	room = n;
+	progress();
+    }
+
+    private static void progress() {
 	if(order.isEmpty())
 	    return;
 	try {
 	    Path f = Store.dir().resolve(PROGRESS + order + ".txt"), tmp = Store.dir().resolve(PROGRESS + order + ".tmp");
-	    Files.write(tmp, (order + "\t" + n + "\t" + usedtext() + "\n").getBytes("UTF-8"));
+	    Files.write(tmp, (order + "\t" + Math.max(0, made) + "\t" + usedtext() + "\t" + room + "\n").getBytes("UTF-8"));
 	    Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
 	} catch(IOException e) {
 	}
@@ -567,6 +583,8 @@ public class AutoRun {
 		sb.append(ok ? "OK: " : "FAILED: ").append(why).append('\n');
 		if(made >= 0)
 		    sb.append("MADE: ").append(made).append('\n');
+		if(room >= 0)
+		    sb.append("ROOM: ").append(room).append('\n');
 		if(!used.isEmpty())
 		    sb.append("USED: ").append(usedtext()).append('\n');
 		if(pause != null)

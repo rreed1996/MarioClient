@@ -18,9 +18,19 @@ public class Launcher {
 	public int made = -1;
 	/* What the run used up ("USED: logs=9 milk=12.40"), for an order's cost. */
 	public final Map<String, Double> used = new TreeMap<>();
+	/* How many more the item's storage takes ("ROOM: N"), 0 when it is full, -1 if not said. */
+	public int room = -1;
 	/* The bot asked for its schedule to be paused ("PAUSE: why"), else null. */
 	public String pause = null;
 	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
+    }
+
+    /* Is s a run of an order to fill the storage? */
+    private static boolean fills(SchedData d, SchedData.Schedule s) {
+	if(!s.tag.startsWith("order:"))
+	    return(false);
+	SchedData.Order o = d.order(Integer.parseInt(s.tag.split(":")[1]));
+	return((o != null) && o.fill);
     }
 
     /* The client's errors kept with this run (client-err-N.txt is written over by the schedule's next run). */
@@ -134,6 +144,8 @@ public class Launcher {
 							     "-Dmario.until=" + s.until,
 							     /* Order runs: the order number (their items never go to Overflow). */
 							     "-Dmario.order=" + (s.tag.startsWith("order:") ? s.tag.split(":")[1] : ""),
+							     /* An order to fill the storage: the bot goes on until it is full. */
+							     "-Dmario.fill=" + (fills(d, s) ? "1" : "0"),
 							     /* Order runs: the milk the Drinking hubs must hold (Orders tab), 0 for no check. */
 							     "-Dmario.milkmin=" + (s.tag.startsWith("order:") ? d.settings.getProperty("milkmin", "0").trim() : "0"),
 							     /* The schedule's interval in minutes, kept with each quality tile record (TileLog). */
@@ -170,6 +182,9 @@ public class Launcher {
 	    java.util.regex.Matcher mm = java.util.regex.Pattern.compile("(?m)^MADE: (\\d+)\\s*$").matcher(log);
 	    if(mm.find())
 		r.made = Integer.parseInt(mm.group(1));
+	    java.util.regex.Matcher rm = java.util.regex.Pattern.compile("(?m)^ROOM: (\\d+)\\s*$").matcher(log);
+	    if(rm.find())
+		r.room = Integer.parseInt(rm.group(1));
 	    java.util.regex.Matcher pm = java.util.regex.Pattern.compile("(?m)^PAUSE: (.*)$").matcher(log);
 	    if(pm.find())
 		r.pause = pm.group(1).trim();

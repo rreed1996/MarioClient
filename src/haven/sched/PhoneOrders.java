@@ -32,7 +32,7 @@ class PhoneOrders {
 	synchronized(data) {
 	    for(SchedData.Order o : data.orders) {
 		SchedData.Maker m = data.makerfor(o.item);
-		os.add(Json.map("id", o.id, "item", o.item, "label", o.label, "amount", o.amount, "got", o.got, "running", o.running, "togo", o.togo(),
+		os.add(Json.map("id", o.id, "item", o.item, "label", o.label, "amount", o.fill ? Math.max(1, o.got + o.togo()) : o.amount, "fill", o.fill, "space", o.space, "got", o.got, "running", o.running, "togo", o.togo(),
 				"status", o.status, "short", !o.shortwin.isEmpty(), "placed", o.placed, "script", (m == null) ? 0 : m.id,
 				"cost", (o.spent > 0) ? o.costshort() : ""));
 	    }
@@ -97,13 +97,14 @@ class PhoneOrders {
 	return(Integer.parseInt(s));
     }
 
+    /* An amount, or "fill" to go on until the storage is full. */
     String place(String res, String amt) {
-	String ret = hub.placeorder(item(res), amount(amt));
+	String ret = amt.equals("fill") ? hub.placefill(item(res)) : hub.placeorder(item(res), amount(amt));
 	hub.ordernote(ret);
 	return(ret);
     }
 
-    /* Another amount for an open order. */
+    /* Another amount for an open order; a fill order given one becomes an order for that many. */
     String change(int id, String amt) {
 	int n = amount(amt);
 	synchronized(data) {
@@ -114,6 +115,7 @@ class PhoneOrders {
 	    if(n <= have)
 		throw(new IllegalArgumentException(have + " are gathered already: cancel the order instead, or ask for more than that"));
 	    o.amount = n;
+	    o.fill = false;
 	    data.save();
 	    app.changed();
 	    return("Order #" + id + " is now for " + n + " " + o.label + ((o.running >= 0) ? "; the run going on still gathers what it was started for" : ""));
@@ -123,7 +125,7 @@ class PhoneOrders {
     String cancel(int id) {
 	SchedData.Order o = data.cancelorder(id);
 	app.changed();
-	return("Cancelled order #" + id + " (" + o.got + " of " + o.amount + " " + o.label + " gathered)" +
+	return("Cancelled order #" + id + ": " + o.title() + " (" + o.oftext() + ")" +
 	       ((o.running >= 0) ? ". Its run goes on until it ends: stop it under Now" : ""));
     }
 

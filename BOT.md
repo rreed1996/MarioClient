@@ -618,6 +618,13 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 - **Order scripts**: which bot gathers an item, with its settings, account and character. The amount still needed goes in as `count=`, so the bot needs a count setting (Saw boards has one).
 - **Order windows**: when a character works on orders, e.g. daily 18:00-22:00 (a window may run past midnight). Its other schedules wait until the window ends; adding one inside it gives a warning.
 
+Orders to fill a storage have no amount: tick "No amount: until its Storage area is full" in "New order...", or `!order fill any board, any block`. An area's name works too (`!order fill granite storage`).
+
+- Full is the Most stockpiles or Limit on the area's Put entry. With neither set, it is when no more piles fit on the ground.
+- It needs a Storage area for stockpiles with the item in its Put list, and an order script running the boards, blocks, stone or clay bot.
+- The orders list shows how much room the storage had when the bot last looked.
+- Orders with an amount go first. When the logs or stone run out, the order stays open and goes on in the next window.
+
 Milk: at the start of every order run the character reads the milk in every Drinking hub (barrels and cisterns). With a milk amount set and no Drinking hub, the run ends at once. Below the Orders tab's "Orders need at least N l of milk" the run ends at once and the order waits for the next window; a refill mid-run that finds it below ends the run after storing. `!milk` shows the last reading, `!report milk` charts it, and an alert says when it goes under.
 
 When an order is complete, #information gets its cost over all its runs: "✅ Order #3 done: 500 Any stone", then "74 min · 12.4 l milk" (boards add "· 9 logs"; milk is left out when none was drunk). `!orders` shows the cost so far. Time is the runs' length; milk is what the character drank; logs are the logs sawn up (a part-sawn log counts once it is finished).
@@ -626,7 +633,7 @@ Building orders: order "Buildings (building signs)" with an amount of buildings 
 
 Order runs never put anything in Overflow: what its own area can't take stays carried and the run stops, leaving the rest of the order open (also `deposit overflow=no`).
 
-In a window, the character takes the oldest open order it has a script for. The bot stops in time to store what it carries before the window ends. An order that comes up short (materials ran out) keeps the rest open and waits for the next window; the next order starts if there is time. "Run now" (`!order run N`) runs one outside its window. Order news goes to #scheduler-notifications. Files: `orders.txt`, `makers.txt`, `orderwin.txt`.
+In a window, the character takes the oldest open order it has a script for. Orders to fill a storage come after the ones with an amount. The bot stops in time to store what it carries before the window ends. An order that comes up short (materials ran out) keeps the rest open and waits for the next window; the next order starts if there is time. "Run now" (`!order run N`) runs one outside its window. Order news goes to #scheduler-notifications. Files: `orders.txt`, `makers.txt`, `orderwin.txt`.
 
 ## Pathfinding
 
