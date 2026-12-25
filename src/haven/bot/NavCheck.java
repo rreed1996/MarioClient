@@ -85,7 +85,8 @@ public class NavCheck {
 		    if((pass == 1) || nodes.get(id).net().equals(NavGraph.HOME))
 			cnt++;
 		}
-		if(cnt > bn) {
+		/* Two as large: the one holding the lowest waypoint number, so every computer and the phone agree. */
+		if((cnt > bn) || ((cnt > 0) && (cnt == bn) && (comps.get(i).get(0) < comps.get(base).get(0)))) {
 		    bn = cnt;
 		    base = i;
 		}
@@ -110,7 +111,7 @@ public class NavCheck {
 		    if(nodes.get(id).net().equals(net))
 			cnt++;
 		}
-		if(cnt > bn) {
+		if((cnt > bn) || ((cnt > 0) && (cnt == bn) && (comps.get(i).get(0) < comps.get(best).get(0)))) {
 		    bn = cnt;
 		    best = i;
 		}
