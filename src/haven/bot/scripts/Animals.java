@@ -1162,8 +1162,11 @@ public class Animals {
 	List<String> order = GameFacts.list("menu.butcher");
 	String bones = order.get(order.size() - 1);
 	int fails = 0;
-	/* Reaching the carcass, as for animals: up to 2 minutes in all, then it is left for the next run. */
-	long reachend = System.currentTimeMillis() + CHASE;
+	/*
+	 * Reaching the carcass, as for animals: up to 2 minutes, then it is left for the next run.
+	 * 0 starts the 2 minutes again, after a step that ran or a trip to storage.
+	 */
+	long reachend = 0;
 	List<Coord2d> tried = new ArrayList<>();
 	if(!tool(ctx, h, "tbutcher", "butchering", at))
 	    return(false);
@@ -1173,6 +1176,10 @@ public class Animals {
 		Area tiles = ctx.arrive(at);
 		if(byid(ctx, id) == null)
 		    return(true);
+		if(reachend == 0) {
+		    reachend = System.currentTimeMillis() + CHASE;
+		    tried.clear();
+		}
 		/* Spots stay inside a pen; a Butcher area may be drawn small round its spot. */
 		if(!near(ctx, id, reachend, tried, at.has(Areas.BUTCHER, null) ? null : tiles)) {
 		    if(byid(ctx, id) == null)
@@ -1208,6 +1215,7 @@ public class Animals {
 		if(!room(ctx)) {
 		    closemenu(ctx);
 		    makeroom(ctx, h, () -> room(ctx));
+		    reachend = 0;
 		    continue;
 		}
 		ctx.choose(step, 1000);
@@ -1223,6 +1231,7 @@ public class Animals {
 		    continue;
 		}
 		int w = watch(ctx, () -> {Gob x = byid(ctx, id); return((x == null) || !BotContext.looks(x).equals(before));}, () -> !room(ctx), 300000, 1500);
+		reachend = 0;
 		if(w == FULL) {
 		    makeroom(ctx, h, () -> room(ctx));
 		} else if((w == IDLE) && (total(ctx) > units)) {
