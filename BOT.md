@@ -125,7 +125,7 @@ Add `continue` to a step to go on if it fails.
 Empties the inventory into the areas whose Put list matches each item.
 
 - Order in an area: barrels (bulk items), containers, then stockpiles if the badge allows.
-- Every container opened to store in has its loose items and part stacks combined into full stacks, before and after storing. Each item keeps its quality. Seeds are never combined, nor anything in a Quality seeds area. `manage` does the same in every container it opens, and `tidy` in every container of the area once the strays are out.
+- Every container opened to store in has its loose items and part stacks combined into full stacks, before and after storing. Each item keeps its quality. Seeds are never combined. `manage` does the same in every container it opens, and `tidy` in every container of the area once the strays are out.
 - No area, or area full: nearest Overflow area.
 - Items on the dump list (Custom settings > Bots) go to the nearest Dumping zone. A dump entry can have a quality cut-off; copies below it are always dumped.
 - Swill-list items that don't fit go to the swill trough before overflow.

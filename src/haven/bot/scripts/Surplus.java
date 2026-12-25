@@ -46,7 +46,7 @@ public class Surplus {
 	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    if(combine)
-		StackUp.run(ctx, c, inv);
+		StackUp.run(ctx, inv);
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
 		if(isit.test(BotContext.itemname(w))) {
@@ -237,7 +237,7 @@ public class Surplus {
 	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
 	    if(combine)
-		StackUp.run(ctx, c, inv);
+		StackUp.run(ctx, inv);
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
 		if(want.test(w))
@@ -548,6 +548,7 @@ public class Surplus {
 		    int m = mergeclose(ctx, inv);
 		    if(m > 0)
 			ctx.log("InvMan: merged %d seed pile(s) in the quality chest at %s into piles of close quality (within %.1f) before counting", m, c.rc, CLOSEQ);
+		    StackUp.run(ctx, inv);
 		}
 		int squares = inv.isz.x * inv.isz.y, items = ctx.items(inv).size();
 		int over = items - (squares * pct / 100);

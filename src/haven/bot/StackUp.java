@@ -5,8 +5,7 @@ import java.util.*;
 
 /*
  * Combines the loose items and part stacks in an open inventory into as few squares as the game
- * allows. Items in a stack keep their own quality. Seeds are left alone (their amounts average), and
- * so is everything in a Quality seeds area.
+ * allows. Items in a stack keep their own quality. Seeds are left alone: their amounts average.
  */
 public class StackUp {
     /* The most a stack of each item holds, once an attempt showed it (1: doesn't stack). Kept while the client runs. */
@@ -85,22 +84,9 @@ public class StackUp {
 	}
     }
 
-    /* Does c stand in a Quality seeds area? What is planted from there stays as it was put in. */
-    private static boolean planting(BotContext ctx, Gob c) {
-	Coord t = BotContext.tileof(c.rc);
-	for(Areas.Area a : ctx.areas.all()) {
-	    if(!a.has(Areas.QSEEDS, null))
-		continue;
-	    Area tiles = a.tiles(ctx.lc);
-	    if((tiles != null) && tiles.contains(t))
-		return(true);
-	}
-	return(false);
-    }
-
-    /* Combines what can be combined in container c, open as inv. Returns how many squares that freed. */
-    public static int run(BotContext ctx, Gob c, Inventory inv) {
-	if(ctx.holding() || planting(ctx, c))
+    /* Combines what can be combined in inv. Returns how many squares that freed. */
+    public static int run(BotContext ctx, Inventory inv) {
+	if(ctx.holding())
 	    return(0);
 	Map<String, List<WItem>> all = read(ctx, inv);
 	int freed = 0;
