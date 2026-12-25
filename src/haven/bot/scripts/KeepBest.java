@@ -138,6 +138,7 @@ public class KeepBest {
 	    return(0);
 
 	int gone = 0;
+	/* The chests' loose items are combined only once nothing is to come out: out goes by stack quality and size. */
 	/* Rounds: make room in the chests, put the best in, send the rest away when the inventory is full. */
 	for(int round = 0; round < 50; round++) {
 	    ctx.check();
@@ -147,7 +148,7 @@ public class KeepBest {
 	    {
 		int c = Inv.units(ctx, w -> in.contains(w));
 		if(c > 0) {
-		    Storing.deposit(ctx, tiles, w -> in.contains(w), Storing.DEFCONTAINERS, null);
+		    Storing.deposit(ctx, tiles, w -> in.contains(w), Storing.DEFCONTAINERS, null, outn == 0);
 		    moved |= Inv.units(ctx, w -> in.contains(w)) < c;
 		}
 	    }
@@ -162,7 +163,7 @@ public class KeepBest {
 	    }
 	    int c = Inv.units(ctx, w -> in.contains(w));
 	    if(c > 0) {
-		Storing.deposit(ctx, tiles, w -> in.contains(w), Storing.DEFCONTAINERS, null);
+		Storing.deposit(ctx, tiles, w -> in.contains(w), Storing.DEFCONTAINERS, null, outn == 0);
 		moved |= Inv.units(ctx, w -> in.contains(w)) < c;
 	    }
 	    if(((outn == 0) && (Inv.units(ctx, w -> in.contains(w)) == 0)) || !moved)

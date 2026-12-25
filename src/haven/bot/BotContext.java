@@ -1856,6 +1856,11 @@ public class BotContext {
 	touch(); synchronized(ui) {w.item.wdgmsg("itemact", 0);}
     }
 
+    /* The same with keys held: Shift+Ctrl combines every item of the kind in w's inventory into full stacks. */
+    public void itemact(WItem w, int mods) {
+	touch(); synchronized(ui) {w.item.wdgmsg("itemact", mods);}
+    }
+
     /* Puts the held item into an inventory at slot sc. */
     public void putheld(Inventory inv, Coord sc) {
 	touch(); synchronized(ui) {inv.wdgmsg("drop", sc);}

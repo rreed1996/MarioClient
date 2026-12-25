@@ -47,12 +47,17 @@ public class Storing {
      * lowest quality first). Returns how many are left.
      */
     public static int deposit(BotContext ctx, Area a, Predicate<WItem> what, String[] conts, Comparator<WItem> order) {
+	return(deposit(ctx, a, what, conts, order, true));
+    }
+
+    /* combine: loose items and part stacks in each container opened are combined (StackUp). */
+    public static int deposit(BotContext ctx, Area a, Predicate<WItem> what, String[] conts, Comparator<WItem> order, boolean combine) {
     	try(Timing.Span t = Timing.begin("storing in containers")) {
-    	    return(deposit0(ctx, a, what, conts, order));
+    	    return(deposit0(ctx, a, what, conts, order, combine));
     	}
     }
 
-    private static int deposit0(BotContext ctx, Area a, Predicate<WItem> what, String[] conts, Comparator<WItem> order) {
+    private static int deposit0(BotContext ctx, Area a, Predicate<WItem> what, String[] conts, Comparator<WItem> order, boolean combine) {
 	Set<Long> full = new HashSet<>();
 	while(true) {
 	    ctx.check();
@@ -100,6 +105,10 @@ public class Storing {
 	    boolean wasempty = ctx.items(inv).isEmpty();
 	    if(wasempty)
 		FullLooks.learnempty(rn, mk);
+	    /* Full until its loose items were combined: the look from before is a full one. */
+	    boolean wasfull = !wasempty && (ctx.freeslots(inv) == 0);
+	    if(combine && !wasempty && (StackUp.run(ctx, inv) > 0) && wasfull)
+		FullLooks.learnfull(rn, mk);
 	    /* Loaded: no free squares means full, no need to try an item. */
 	    if(ctx.freeslots(inv) == 0) {
 		full.add(c.id);
@@ -122,7 +131,7 @@ public class Storing {
 	    }
 	    if(first == null) {
 		full.add(c.id);
-		if(!wasempty)
+		if(!wasempty && !wasfull)
 		    FullLooks.learnpart(rn, mk);
 		ctx.log("The container at %s has %d free square(s), but none of our items fits there; trying the next one", c.rc, ctx.freeslots(inv));
 		ctx.closewait(inv);
@@ -141,7 +150,7 @@ public class Storing {
 		ctx.closewait(inv);
 		continue;
 	    }
-	    if(!wasempty)
+	    if(!wasempty && !wasfull)
 		FullLooks.learnpart(rn, mk);
 	    FullLooks.sawroom(c);
 	    if(order == null) {
@@ -213,6 +222,11 @@ public class Storing {
 	    }
 	    ctx.sleep(400);
 	    int left = Inv.items(ctx, what);
+	    /* What went in is combined with what was there; with squares freed, the rest gets another try here. */
+	    if(combine && (StackUp.run(ctx, inv) > 0) && (left > 0) && (left < todo.size())) {
+		ctx.closewait(inv);
+		continue;
+	    }
 	    boolean nofree = (ctx.freeslots(inv) == 0);
 	    /*
 	     * Everything was tried, so what is left doesn't fit: skip this container

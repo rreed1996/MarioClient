@@ -85,6 +85,7 @@ public class SelfTestBot extends Bot {
 	test("Open side and logs across", this::openside);
 	test("Arrival waypoint kept with the area", this::arrival);
 	test("Best in chests plan", this::keepbest);
+	test("Combining loose items: when it frees a square", this::stackup);
 	test("Field link and fill settings", this::fieldlinks);
 	test("Farm all fields: ripeness choices", this::farmall);
 	test("Item groups and building shares", this::groups);
@@ -924,6 +925,26 @@ public class SelfTestBot extends Bot {
 		throw(new Fail("keep " + c[0] + ": " + Arrays.toString(got) + ", expected " + Arrays.toString((int[])c[2])));
 	}
 	return(cases.length + " plans");
+    }
+
+    /* {sizes}, limit (0 unknown), largest seen, whether combining is worth a try. */
+    private String stackup() {
+	Object[][] cases = {
+	    {new int[] {1, 1}, 0, 1, true},
+	    {new int[] {1, 1}, 1, 1, false},
+	    {new int[] {1, 1, 3}, 3, 3, true},
+	    {new int[] {1, 3, 3}, 3, 3, false},
+	    {new int[] {2, 2}, 3, 3, false},
+	    {new int[] {2, 2, 2}, 3, 3, true},
+	    {new int[] {3, 3}, 0, 3, true},
+	    {new int[] {3, 3}, 3, 3, false},
+	    {new int[] {1}, 0, 3, false},
+	};
+	for(Object[] c : cases) {
+	    if(StackUp.gains((int[])c[0], (Integer)c[1], (Integer)c[2]) != (Boolean)c[3])
+		throw(new Fail(Arrays.toString((int[])c[0]) + ", limit " + c[1] + ", largest " + c[2] + ": expected " + c[3]));
+	}
+	return(cases.length + " cases");
     }
 
     /* wood=plane from the menu takes planetree logs and boards, not other woods; "Any wood" is any. */
