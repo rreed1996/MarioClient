@@ -146,6 +146,15 @@ public class WaypointWindow extends Window {
 	y += UI.scale(28);
 	add(new Button(bw, "Cancel", () -> {Waypoints.picked = -1; say("");}), 0, y)
 	    .settip("Forgets the blue waypoint");
+	add(new Button(bw, "Check connections", () -> {
+		    NavCheck.Result r = NavCheck.run(mgr.graph, mgr.areas);
+		    for(String ln : r.problems)
+			mgr.log("Connections: " + ln);
+		    say(r.summary());
+		    RouteView.recheck();
+		    CheckWnd.open(this, r);
+	    }), x2, y)
+	    .settip("Lists every waypoint and area not joined to the routes both ways: no links, cut off, or reached with no way back. With Show routes on those have a red (cut off) or orange (one way) ring");
 	y += UI.scale(30);
 	msg = add(new Label(""), 0, y);
 	y += UI.scale(18);
@@ -212,6 +221,41 @@ public class WaypointWindow extends Window {
 	if(!netlist.contains(mgr.graph.cur))
 	    mgr.graph.setcur(netlist.get(0));
 	netbox.change(mgr.graph.cur);
+    }
+
+    /* What Check connections found, as a list to scroll. */
+    static class CheckWnd extends Window {
+	private static CheckWnd open = null;
+
+	static void open(WaypointWindow ww, NavCheck.Result r) {
+	    if((open != null) && (open.parent != null))
+		open.reqdestroy();
+	    open = ww.parent.add(new CheckWnd(r), ww.c.add(UI.scale(30), UI.scale(60)));
+	}
+
+	private CheckWnd(NavCheck.Result r) {
+	    super(Coord.z, "Connections", true);
+	    Textlog log = add(new Textlog(UI.scale(Coord.of(520, 300))), 0, 0);
+	    log.append(r.summary(), r.problems.isEmpty() ? new java.awt.Color(120, 220, 120) : new java.awt.Color(255, 190, 60));
+	    for(String ln : r.problems) {
+		log.append(" ");
+		log.append(ln);
+	    }
+	    for(String ln : r.notes) {
+		log.append(" ");
+		log.append("Note: " + ln, new java.awt.Color(170, 170, 170));
+	    }
+	    pack();
+	}
+
+	public void wdgmsg(Widget sender, String msg, Object... args) {
+	    if((sender == this) && (msg == "close")) {
+		reqdestroy();
+		open = null;
+	    } else {
+		super.wdgmsg(sender, msg, args);
+	    }
+	}
     }
 
     /* The small window naming a new network (from == null) or renaming one. */

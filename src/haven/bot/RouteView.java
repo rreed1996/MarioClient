@@ -11,6 +11,8 @@ import java.util.*;
  * in blue, and for each area a yellow line to the waypoint its
  * routes end at, or a red cross when none is near enough. Drawn over the map
  * view each frame from positions worked out once a second (areas: every 10 s).
+ * Waypoints not joined to the routes both ways (NavCheck, worked out every 10 s) have a ring under
+ * their icon: red when cut off or with no links, orange when joined one way only.
  * Only the network chosen in the Waypoints window, or with "all" (pref mc-showallnets) the others dimmer.
  */
 public class RouteView {
@@ -54,6 +56,16 @@ public class RouteView {
 	return(door ? dooricon : walkicon);
     }
     static final Color PICK = new Color(60, 150, 255);
+    static final Color CUT = new Color(230, 40, 40), ONEWAY = new Color(255, 150, 30);
+    private static volatile List<Coord3f> cutdots = new ArrayList<>(), onewaydots = new ArrayList<>();
+    private static volatile NavCheck.Result check = null;
+    private static double clast = 0;
+
+    /* The connection rings are worked out again at the next refresh (after Check connections). */
+    public static void recheck() {
+	clast = 0;
+	last = 0;
+    }
 
     /* Called from MapView.draw. */
     public static void draw(MapView map, GOut g) {
@@ -103,6 +115,16 @@ public class RouteView {
 		int pr = UI.scale(14);
 		g.chcolor(PICK);
 		g.fellipse(s.round2(), Coord.of(pr, pr));
+	    }
+	}
+	/* Not joined to the routes both ways: red when cut off, orange when one way only. */
+	for(int k = 0; k < 2; k++) {
+	    g.chcolor((k == 0) ? CUT : ONEWAY);
+	    int cr = UI.scale(13);
+	    for(Coord3f d : (k == 0) ? cutdots : onewaydots) {
+		Coord3f s = map.screenxf(d);
+		if(s != null)
+		    g.fellipse(s.round2(), Coord.of(cr, cr));
 	    }
 	}
 	g.chcolor();
@@ -226,6 +248,20 @@ public class RouteView {
 	dimportals = dps;
 	dimlines = dls;
 	pick = pos.get(Waypoints.picked);
+	double now = Utils.rtime();
+	if((check == null) || (now - clast > 10.0)) {
+	    clast = now;
+	    check = NavCheck.run(mgr.graph, mgr.areas);
+	}
+	List<Coord3f> cd = new ArrayList<>(), od = new ArrayList<>();
+	for(Map.Entry<Integer, Coord3f> e : pos.entrySet()) {
+	    if(check.cut.contains(e.getKey()))
+		cd.add(e.getValue());
+	    else if(check.oneway.contains(e.getKey()))
+		od.add(e.getValue());
+	}
+	cutdots = cd;
+	onewaydots = od;
     }
 
     private static double alast = 0;

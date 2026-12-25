@@ -1324,6 +1324,7 @@ public class DiscordHub {
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order fill any board, any block` has no amount: it goes on until their Storage areas are full (an area's name works too). `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
 	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need; then each kind of milk stored outside the hubs (Milk source cisterns, as last read by milking or hub top-ups). `!report milk` charts it."},
+	{"connections", "!connections", "Checks that every waypoint and area is joined to the routes both ways, from the saved routes (no game needed): waypoints with no links, parts that are cut off, parts that can be reached with no way back (or left with no way in) and through which door, ladder, mine hole or road, and areas with no arrival waypoint. In the game: Waypoints window, Check connections; with Show routes on, cut-off waypoints have a red ring and one-way ones an orange ring."},
 	{"exp", "!exp [DAYS] [CHARACTER]", "Experience the characters got from encounters (the Lore list in the Character sheet: a clay pit seen and the like): how much, per character, per hour logged in, which encounters gave the most and the latest ones. DAYS: how far back, default 1. Examples: `!exp`, `!exp 7`, `!exp 7 Mario`. `!report exp` charts it per day."},
 	{"market", "!market ITEM", "Offers at the markets read by the market bot for items whose name holds ITEM, in stock first, cheapest first. `!market unreachable` lists the stands it couldn't get to."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
@@ -1396,6 +1397,15 @@ public class DiscordHub {
 				 min.equals("0") ? "" : (". Orders need " + min + " l (Scheduler, Orders tab)"))
 		   + ((Milk.day() != null) ? ("\n" + Milk.day()) : "")
 		   + "\n" + String.join("\n", Milk.storelines(null)));
+	}
+	case "connections": case "connection": case "connected": {
+	    NavCheck.Result r = NavCheck.fromfiles();
+	    StringBuilder b = new StringBuilder((r.problems.isEmpty() ? "✅ " : "⚠️ ") + "**" + r.summary() + "**");
+	    for(String ln : r.problems)
+		b.append("\n• ").append(ln);
+	    for(String ln : r.notes)
+		b.append("\n_Note: ").append(ln).append('_');
+	    return(b.toString());
 	}
 	case "exp": case "xp": {
 	    String[] w = rest.trim().split("\\s+", 2);
