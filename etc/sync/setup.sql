@@ -65,6 +65,7 @@ create trigger kv_stamp before insert or update on public.kv for each row execut
 -- The phone's way to the same records. Charter Secrets stay on the computers.
 
 -- Records changed after number p_since (0: all that exist), up to 2000 at a time; "more" says to ask again from "rev".
+-- "secretnets": every network that has a Charter Secret, by name only, in full each time.
 create or replace function public.sync_pull(p_token text, p_since bigint default 0) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_rows jsonb; v_rev bigint; v_n int;
@@ -79,6 +80,8 @@ begin
             and (coalesce(p_since, 0) > 0 or not k.deleted)
           order by k.rev limit 2000) t;
   return jsonb_build_object('rev', coalesce(v_rev, coalesce(p_since, 0)), 'more', v_n = 2000, 'rows', v_rows,
+    'secretnets', coalesce((select jsonb_agg(distinct substr(k.key, 3)) from public.kv k
+      where starts_with(k.scope, 'file:nav-') and k.profile = '' and starts_with(k.key, 'S:') and not k.deleted), '[]'::jsonb),
     'format', (select to_jsonb(k.value) #>> '{}' from public.kv k where k.scope = 'meta' and k.profile = '' and k.key = 'format'));
 end $$;
 
