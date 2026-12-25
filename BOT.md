@@ -721,6 +721,8 @@ grant select, insert, update, delete on table public.kv to service_role;
 
 **Sync now** in the Scheduler (and in the phone app) gets the other computers' changes and sends this one's. While a game is open on the computer it waits until that has closed.
 
+A running game that saves a file keeps what other computers, the phone or the Scheduler added, changed or removed in it since the game read it, record by record. Where both changed the same record, the game's own change is saved.
+
 ## Phone app
 
 The phone app shows and changes the Scheduler of any computer that is on. It goes through the Supabase project of the shared setup, so no port is opened.

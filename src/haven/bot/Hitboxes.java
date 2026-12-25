@@ -9,6 +9,12 @@ public class Hitboxes {
     private final Map<String, Double> radii = new HashMap<>();
 
     public Hitboxes() {
+	reload();
+    }
+
+    /* Reads the file, again after a sync brought another computer's (running bots hold this object). */
+    public synchronized void reload() {
+	radii.clear();
 	for(String ln : Store.read(FILE)) {
 	    int sp = ln.lastIndexOf(' ');
 	    if(sp > 0) {

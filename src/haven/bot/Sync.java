@@ -664,7 +664,12 @@ public class Sync {
 	    Herds.reload();
 	    Danger.reload();
 	    Footprints.load();
-	    return("Synced. Areas, routes and lists from other computers show after restarting the client; recipes at once.");
+	    Trees.reload();
+	    ToolLib.reload();
+	    FullLooks.reload();
+	    Ledger.reload();
+	    BotManager.hitboxes().reload();
+	    return("Synced. Areas, routes and lists from other computers show after restarting the client; recipes and learned things at once.");
 	} catch(Exception e) {
 	    return("Couldn't sync: " + e.getMessage());
 	}

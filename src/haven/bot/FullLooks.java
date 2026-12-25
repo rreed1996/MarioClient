@@ -85,6 +85,18 @@ public class FullLooks {
 	}
     }
 
+    /* Read again at the next use: a sync brought another computer's looks. */
+    static synchronized void reload() {
+	full.clear();
+	part.clear();
+	empty.clear();
+	room.clear();
+	piles.clear();
+	caps.clear();
+	grids.clear();
+	loaded = false;
+    }
+
     private static void lines(List<String> out, String state, Map<String, Integer> set) {
 	for(String k : new TreeSet<>(set.keySet()))
 	    out.add(state + "\t" + k + "\t" + set.get(k));
