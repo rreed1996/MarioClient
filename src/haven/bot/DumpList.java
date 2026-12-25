@@ -24,6 +24,9 @@ public class DumpList {
 	return(instance);
     }
 
+    /* Read again at the next use: a game, a separate program, may have changed the file. */
+    public static synchronized void reload() {instance = null;}
+
     public synchronized void save() {
 	Store.write(FILE, new ArrayList<>(items));
     }

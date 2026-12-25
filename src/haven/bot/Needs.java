@@ -9,14 +9,26 @@ import java.util.function.*;
  * (handtick). Skipped while an item is held or a ghost is up. Milk first, water only for stamina.
  */
 public class Needs {
-    public static boolean drinkon = Utils.getprefb("mc-drink-on", true);
-    public static int drinkat = Utils.clip(Utils.getprefi("mc-drink-at", 50), 5, 95);
-    public static boolean water = Utils.getprefb("mc-drink-water", true);
+    public static boolean drinkon, water;
+    public static int drinkat;
     /* Stamina to drink up to; drinking is stopped there (milk never stops by itself). */
-    public static int drinkto = Utils.clip(Utils.getprefi("mc-drink-to", 95), 10, 100);
+    public static int drinkto;
     /* Energy to start drinking milk at, and to drink up to (milk raises energy too). */
-    public static int energyat = Utils.clip(Utils.getprefi("mc-energy-at", 50), 5, 95);
-    public static int energyto = Utils.clip(Utils.getprefi("mc-energy-to", 90), 10, 100);
+    public static int energyat, energyto;
+    /* Drinking with no job running, at the same levels. */
+    public static boolean handon;
+    static {reload();}
+
+    /* Also read again by the Scheduler, a separate program, before it shows them. */
+    public static void reload() {
+	drinkon = Utils.getprefb("mc-drink-on", true);
+	drinkat = Utils.clip(Utils.getprefi("mc-drink-at", 50), 5, 95);
+	water = Utils.getprefb("mc-drink-water", true);
+	drinkto = Utils.clip(Utils.getprefi("mc-drink-to", 95), 10, 100);
+	energyat = Utils.clip(Utils.getprefi("mc-energy-at", 50), 5, 95);
+	energyto = Utils.clip(Utils.getprefi("mc-energy-to", 90), 10, 100);
+	handon = Utils.getprefb("mc-drink-hand", true);
+    }
 
     public static void setdrinkon(boolean on) {drinkon = on; Utils.setprefb("mc-drink-on", on);}
     public static void setdrinkat(int pct) {drinkat = Utils.clip(pct, 5, 95); Utils.setprefi("mc-drink-at", drinkat);}
@@ -24,8 +36,6 @@ public class Needs {
     public static void setdrinkto(int pct) {drinkto = Utils.clip(pct, 10, 100); Utils.setprefi("mc-drink-to", drinkto);}
     public static void setenergyat(int pct) {energyat = Utils.clip(pct, 5, 95); Utils.setprefi("mc-energy-at", energyat);}
     public static void setenergyto(int pct) {energyto = Utils.clip(pct, 10, 100); Utils.setprefi("mc-energy-to", energyto);}
-    /* Drinking with no job running, at the same levels. */
-    public static boolean handon = Utils.getprefb("mc-drink-hand", true);
     public static void sethandon(boolean on) {handon = on; Utils.setprefb("mc-drink-hand", on);}
 
     /* Per bot context: busy (re-entry from checks inside drinking), and timing. */
