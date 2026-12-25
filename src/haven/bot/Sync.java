@@ -31,6 +31,12 @@ public class Sync {
 	       || file.equals(Danger.FILE) || file.equals(ToolLib.FILE));
     }
 
+    /* Files of what the client learned from play, which the phone app can delete from. */
+    private static final Set<String> LEARNED = new HashSet<>(Arrays.asList(Trees.FILE, ToolLib.FILE, Crops.FILE, FullLooks.FILE, Hitboxes.FILE, Footprints.FILE,
+	RecipeGroups.FILE, BuildGroups.FILE, Cookbook.FILE, Ledger.ITEMS, Ledger.ICONS, Construction.FILE, TreeFall.FILE, Travel.COSTS, haven.bot.scripts.Animals.PRODUCTS));
+
+    static boolean learned(String file) {return(LEARNED.contains(file));}
+
     /* Options never synced: logins and machine-specific things. */
     static final String[] PREFSKIP = {"savedtoken-", "lasttoken-", "saved-tokens", "loginname", "token-id", "mapfile", "newsfeed-seen", "sync-"};
     /* Options per profile (computer kind): window places, HUD, display. */
@@ -82,11 +88,11 @@ public class Sync {
 	if(file.equals("cropitems.txt") || file.startsWith("beltbots-") || file.startsWith("equipsets-") || file.equals(Cookbook.FILE) || file.equals(Cookbook.NOTES)
 	   || file.equals(Ledger.ITEMS) || file.equals(Ledger.ICONS) || file.equals(Ledger.STOCK) || file.equals(PileWatch.FILE) || file.equals(Ledger.CHARS) || file.startsWith("hist-")
 	   || file.equals(Lineage.NAMES) || file.equals(Trees.FILE) || file.equals(RecipeGroups.FILE) || file.equals(BuildGroups.FILE) || file.equals(Market.FILE)
-	   || file.equals(ToolLib.FILE)) {
+	   || file.equals(ToolLib.FILE) || file.equals(Construction.FILE) || file.equals(Travel.COSTS) || file.equals(haven.bot.scripts.Animals.PRODUCTS)) {
 	    int i = ln.indexOf('\t');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}
-	if(file.equals("hitboxes.txt") || file.equals(Footprints.FILE) || file.startsWith("schedule")) {
+	if(file.equals("hitboxes.txt") || file.equals(Footprints.FILE) || file.equals(TreeFall.FILE) || file.startsWith("schedule")) {
 	    int i = ln.indexOf(' ');
 	    return((i < 0) ? ln : ln.substring(0, i));
 	}

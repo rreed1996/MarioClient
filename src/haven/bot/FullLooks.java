@@ -16,7 +16,7 @@ import java.util.*;
  * Lines without a count are read as confirmed.
  */
 public class FullLooks {
-    private static final String FILE = "fulllooks.txt";
+    public static final String FILE = "fulllooks.txt";
     private static final Map<String, Integer> full = new HashMap<>(), part = new HashMap<>(), empty = new HashMap<>(), room = new HashMap<>();
     /* Sightings are not counted past this (it only matters that there are enough). */
     private static final int MAXSEEN = 50;
@@ -83,6 +83,13 @@ public class FullLooks {
 	} else {
 	    room.putAll(oldroom);
 	}
+    }
+
+    /* Read again at the next use: the Scheduler, a separate program, sees what the client added since. */
+    public static synchronized void reload() {
+	for(Map<?, ?> m : Arrays.asList(full, part, empty, room, piles, caps, grids))
+	    m.clear();
+	loaded = false;
     }
 
     private static void lines(List<String> out, String state, Map<String, Integer> set) {

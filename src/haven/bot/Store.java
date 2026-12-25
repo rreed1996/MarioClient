@@ -23,9 +23,12 @@ public class Store {
 
     public static List<String> read(String file) {
 	List<String> ret = rawread(file);
-	if(Sync.synced(file)) {
+	if(Sync.synced(file) || Sync.learned(file)) {
 	    synchronized(known) {
-		known.computeIfAbsent(file, k -> new HashSet<>()).addAll(Sync.split(file, ret).keySet());
+		Map<String, String> kn = known.computeIfAbsent(file, k -> new HashMap<>());
+		if(Sync.learned(file))
+		    kn.clear();
+		kn.putAll(Sync.split(file, ret));
 	    }
 	}
 	return(ret);
@@ -43,24 +46,34 @@ public class Store {
     }
 
     /*
-     * Records of each synced file this process has seen. A record it never saw
-     * was added by another computer and must survive the next save.
+     * Records of each synced or learned file as this process last saw them. A record it never saw
+     * was added by another program and must survive the next save. A learned one it still has as it
+     * was, but the file no longer, was deleted or changed by another program: the file's is kept.
      */
-    private static final Map<String, Set<String>> known = new HashMap<>();
+    private static final Map<String, Map<String, String>> known = new HashMap<>();
 
     /* Atomic write. Synced files are also passed to Sync. */
     public static void write(String file, List<String> lines) {
-	if(Sync.synced(file)) {
+	boolean learned = Sync.learned(file);
+	if(Sync.synced(file) || learned) {
 	    LinkedHashMap<String, String> now = Sync.split(file, lines);
+	    Map<String, String> mine = new HashMap<>(now);
 	    LinkedHashMap<String, String> was = Sync.split(file, rawread(file));
 	    List<String> keep = new ArrayList<>(lines);
 	    synchronized(known) {
-		Set<String> kn = known.computeIfAbsent(file, k -> new HashSet<>());
+		Map<String, String> kn = known.computeIfAbsent(file, k -> new HashMap<>());
+		if(learned && !was.isEmpty()) {
+		    now.entrySet().removeIf(e -> !was.containsKey(e.getKey()) && e.getValue().equals(kn.get(e.getKey())));
+		    now.replaceAll((k, v) -> (was.containsKey(k) && v.equals(kn.get(k))) ? was.get(k) : v);
+		    keep = Sync.join(now);
+		}
 		for(Map.Entry<String, String> e : was.entrySet()) {
-		    if(!now.containsKey(e.getKey()) && !kn.contains(e.getKey()))
+		    if(!now.containsKey(e.getKey()) && !kn.containsKey(e.getKey()))
 			keep.addAll(Arrays.asList(e.getValue().split("\n", -1)));
 		}
-		kn.addAll(now.keySet());
+		if(learned)
+		    kn.clear();
+		kn.putAll(mine);
 	    }
 	    lines = keep;
 	}

@@ -4,7 +4,7 @@ import java.util.*;
 
 /* Learned collision radii for gob types without obstacle data. */
 public class Hitboxes {
-    private static final String FILE = "hitboxes.txt";
+    public static final String FILE = "hitboxes.txt";
     private static final double MAXR = 8.0;
     private final Map<String, Double> radii = new HashMap<>();
 

@@ -110,7 +110,7 @@ public class SchedulerApp extends JFrame {
     volatile String syncsaid = "";
     volatile long syncedat = 0;
 
-    private boolean gamesopen() {
+    boolean gamesopen() {
 	if(!runs.isEmpty())
 	    return(true);
 	for(DiscordHub.Game g : DiscordHub.gamelist()) {

@@ -33,6 +33,7 @@ public class PhoneRemote {
     private final PhoneOrders orders;
     private final PhoneAreas areas;
     private final PhoneSettings settings;
+    private final PhoneLearned learned;
     private final Map<String, String> sent = new HashMap<>();
     private volatile String state = "starting";
     private String url = "", key = "";
@@ -45,6 +46,7 @@ public class PhoneRemote {
 	this.items = new PhoneItems(data);
 	this.orders = new PhoneOrders(app, data, hub);
 	this.areas = new PhoneAreas(data);
+	this.learned = new PhoneLearned(app);
 	this.settings = new PhoneSettings(app, data, hub);
     }
 
@@ -130,6 +132,7 @@ public class PhoneRemote {
 			    push("characters", items::characters);
 			    push("storage", items::storage);
 			    push("orderitems", orders::items);
+			    push("learned", learned::kinds);
 			    fullat = now;
 			}
 		    }
@@ -558,6 +561,14 @@ public class PhoneRemote {
 	    return(new Answer(settings.save(a), null));
 	case "forgetsettings":
 	    return(new Answer(settings.forget(a), null));
+	case "learnedlist":
+	    return(new Answer(learned.list(arg(a, "id")), null));
+	case "forgetlearned":
+	    try {
+		return(new Answer(learned.forget(arg(a, "id"), (a.get("keys") instanceof List) ? (List<?>)a.get("keys") : new ArrayList<>()), null));
+	    } finally {
+		fullat = 0;
+	    }
 	case "ordermilk":
 	    return(new Answer(orders.setmilk(arg(a, "litres")), null));
 	case "sync":

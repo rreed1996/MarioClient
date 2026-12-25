@@ -96,7 +96,7 @@ public class Animals {
     }
 
     /* Products learned from earlier runs (items a herd job brought), in herdproducts.txt. */
-    static final String PRODUCTS = "herdproducts.txt";
+    public static final String PRODUCTS = "herdproducts.txt";
 
     static Set<String> products() {
 	Set<String> ret = new TreeSet<>(GameFacts.list("herd.products"));
