@@ -77,7 +77,7 @@ public class KeepBest {
 	/* Carried copies of the run, and anything of the item taken out here. */
 	Predicate<WItem> ours = w -> isit.test(w) && (what.test(w) || !before.contains(w));
 
-	Map<Long, List<double[]>> seen = Surplus.survey(ctx, tiles, isit);
+	Map<Long, List<double[]>> seen = Surplus.survey(ctx, tiles, isit, !dry);
 	List<WItem> carried = new ArrayList<>();
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(isit.test(w) && what.test(w))

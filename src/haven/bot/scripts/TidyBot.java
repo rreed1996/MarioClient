@@ -165,8 +165,12 @@ public class TidyBot extends Bot {
 	    /* Anything stray still inside (no room, or the move failed) brings us back. */
 	    for(WItem w : ctx.items(inv))
 		left |= stray.test(w);
-	    if(!left)
+	    if(!left) {
 		clean.add(c.id);
+		/* Only once what doesn't belong is out: a stack is judged by its average quality. */
+		if(plan == null)
+		    StackUp.run(ctx, inv);
+	    }
 	    ctx.closewait(inv);
 	    if(left)
 		return(true);

@@ -33,8 +33,8 @@ public class Surplus {
 	}
     }
 
-    /* Amount of the item in the area: containers, barrels and stockpiles. */
-    static int stock(BotContext ctx, Area tiles, Predicate<String> isit, String pat, Map<Long, List<double[]>> seen) {
+    /* Amount of the item in the area: containers, barrels and stockpiles. combine: loose items in the containers are combined first. */
+    static int stock(BotContext ctx, Area tiles, Predicate<String> isit, String pat, Map<Long, List<double[]>> seen, boolean combine) {
 	int n = 0;
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
@@ -45,6 +45,8 @@ public class Surplus {
 		continue;
 	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
+	    if(combine)
+		StackUp.run(ctx, inv);
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
 		if(isit.test(BotContext.itemname(w))) {
@@ -220,7 +222,10 @@ public class Surplus {
     static Map<Long, double[]> plan(Map<Long, List<double[]>> seen, int need) {return(plan(seen, need, false));}
 
     /* What every container in the area holds of the item: per container id, {quality, units} per item. */
-    static Map<Long, List<double[]>> survey(BotContext ctx, Area tiles, Predicate<WItem> want) {
+    static Map<Long, List<double[]>> survey(BotContext ctx, Area tiles, Predicate<WItem> want) {return(survey(ctx, tiles, want, false));}
+
+    /* combine: loose items in the containers are combined before they are read. */
+    static Map<Long, List<double[]>> survey(BotContext ctx, Area tiles, Predicate<WItem> want, boolean combine) {
 	Map<Long, List<double[]>> seen = new HashMap<>();
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g)))) {
 	    ctx.check();
@@ -231,6 +236,8 @@ public class Surplus {
 		continue;
 	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());	/* found empty: not opened again this task to take from */
+	    if(combine)
+		StackUp.run(ctx, inv);
 	    List<double[]> here = new ArrayList<>();
 	    for(WItem w : ctx.items(inv)) {
 		if(want.test(w))
@@ -541,6 +548,7 @@ public class Surplus {
 		    int m = mergeclose(ctx, inv);
 		    if(m > 0)
 			ctx.log("InvMan: merged %d seed pile(s) in the quality chest at %s into piles of close quality (within %.1f) before counting", m, c.rc, CLOSEQ);
+		    StackUp.run(ctx, inv);
 		}
 		int squares = inv.isz.x * inv.isz.y, items = ctx.items(inv).size();
 		int over = items - (squares * pct / 100);

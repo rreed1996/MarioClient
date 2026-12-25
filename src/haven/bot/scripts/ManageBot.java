@@ -89,7 +89,7 @@ public class ManageBot extends Bot {
 		}
 		Predicate<String> isit = nm -> Areas.matchpat(pat, nm);
 		Map<Long, List<double[]>> seen = new HashMap<>();
-		int have = Surplus.stock(ctx, tiles, isit, pat, seen);
+		int have = Surplus.stock(ctx, tiles, isit, pat, seen, !dry);
 		int extra = have - keep;
 		ctx.log("InvMan: %s holds %d %s, keeps %d%s", a.name, have, Inv.shortname(pat), keep, (extra > 0) ? (": " + extra + " to move out") : "");
 		if(extra <= 0)
@@ -134,7 +134,7 @@ public class ManageBot extends Bot {
 		    int lim = Areas.limit(e);
 		    Area tiles = ctx.arrive(s);
 		    Map<Long, List<double[]>> seen = new HashMap<>();
-		    int have = Surplus.stock(ctx, tiles, isit, pat, seen);
+		    int have = Surplus.stock(ctx, tiles, isit, pat, seen, !dry);
 		    int over = have - Math.max(lim, keep);
 		    ctx.log("InvMan: %s holds %d %s, limit %d%s%s", s.name, have, Inv.shortname(pat), lim, (keep > lim) ? (", keeps " + keep) : "",
 			    (over > 0) ? (": " + over + " lowest to " + rest(pat)) : "");
