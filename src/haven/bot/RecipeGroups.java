@@ -133,6 +133,9 @@ public class RecipeGroups {
      * with the same label ("Any stone" from piles and from recipes are one group).
      */
     public static synchronized boolean takes(String res, String item) {
+	String wg = Areas.wordgroupof(res);
+	if((wg != null) && Areas.matchpat(wg, item))
+	    return(true);
 	Group g = groups().get(res);
 	if(g == null)
 	    return(false);

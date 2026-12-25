@@ -463,7 +463,8 @@ public class Stockpiles {
 	 * once. Otherwise Shift+Ctrl moves only the held kind.
 	 */
 	String grp = Areas.groupof(kn);
-	if((grp != null) && !groupwanted(grp))
+	/* Fresh hides go kind by kind: plain Shift could take dried ones along. */
+	if((grp != null) && ((Areas.wordgroupof(kn) != null) || !groupwanted(grp)))
 	    grp = null;
 	final String fg = grp;
 	IntSupplier count = (fg != null) ? () -> countgroup(fg) : () -> countkind(kn);

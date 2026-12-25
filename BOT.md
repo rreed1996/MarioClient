@@ -81,6 +81,7 @@ The full bot menu opens with the Bots button under the portrait, Ctrl+Shift+B, o
 
    - Groups from recipes: when a craft window is open, the game marks each carried item that fits an "Any ..." input (Any String). The client learns those items into that group. Type `any string` in a Put or Take list to use it. Bots tab of Custom settings, **Item groups...**, lists what each group has learned and removes a wrong item. A recipe group with the same name as a pile group (Any stone) is the same group.
    - The game sends every meat as one item. Here each kind is an item of its own (Raw Horse, Horse Bollock, Raw Beef), listed once the client has seen it. Double-click turns one into **Any horse meat**. Plain meat, as in lists made earlier, is **Any meat** and takes every kind; remove it from a list to keep only the kinds named there.
+   - **Any fresh hide** takes every fresh hide and skin (cattle, sheep, goat, pig, horse, wild animals), not dried ones. It counts as one item, so a stockpile Storage area can hold them all. Double-click a fresh hide to turn it into the group.
    - A list never holds a group and its own items: adding Any board removes the single boards from that list, and an item learned into a group later is removed from every list holding the group.
 
 Areas are shared by all characters and work out of render range. The minimap must be enabled.

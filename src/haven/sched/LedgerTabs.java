@@ -552,8 +552,11 @@ public class LedgerTabs {
 		    gs.add(haven.bot.ItemKind.base(r));
 	    }
 	    res.removeIf(haven.bot.ItemKind::any);
-	    for(haven.bot.RecipeGroups.Group rg : haven.bot.RecipeGroups.all())
-		gs.add(haven.bot.RecipeGroups.PREFIX + rg.res);
+	    gs.addAll(Areas.wordgroups());
+	    for(haven.bot.RecipeGroups.Group rg : haven.bot.RecipeGroups.all()) {
+		if(Areas.wordgroupof(rg.res) == null)
+		    gs.add(haven.bot.RecipeGroups.PREFIX + rg.res);
+	    }
 	    gs.add(haven.bot.scripts.BuildBot.ORDER);
 	    res.addAll(0, gs);
 	}

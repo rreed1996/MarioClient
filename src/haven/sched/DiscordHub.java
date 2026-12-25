@@ -2169,6 +2169,10 @@ public class DiscordHub {
 	/* "any board": the item group of that name (see Areas.groupof). */
 	if(s.startsWith("any ") && (s.length() > 4)) {
 	    String kind = s.substring(4).trim();
+	    for(String g : Areas.wordgroups()) {
+		if(Areas.grouplabel(g).equalsIgnoreCase("any " + kind))
+		    return(g);
+	    }
 	    /* A group learned from craft windows ("any string"). */
 	    String rg = haven.bot.RecipeGroups.bylabel("any " + kind);
 	    if(rg != null)

@@ -501,6 +501,38 @@ public class Areas {
      */
     public static final String PILEGROUP = "@";
 
+    /*
+     * Items whose names end alike (cowhide-blood, goathide-blood) are one group too; its entry is
+     * that ending ("hide-blood"). The fact group.words has each: ending=words=the game's own name.
+     */
+    private static String[] wordgroup(String item) {
+	String sh = item.substring(item.lastIndexOf('/') + 1);
+	for(String s : GameFacts.list("group.words")) {
+	    String[] g = s.trim().split("=");
+	    if((g.length == 3) && (sh.toLowerCase().endsWith(g[0]) || sh.equalsIgnoreCase(g[2])))
+		return(g);
+	}
+	return(null);
+    }
+
+    /* The entry of the word group item is in ("hide-blood"), or null. */
+    public static String wordgroupof(String item) {
+	String[] g = wordgroup(item);
+	return((g == null) ? null : g[0]);
+    }
+
+    private static boolean iswordgroup(String p) {
+	return((p.indexOf('/') < 0) && p.equalsIgnoreCase(wordgroupof(p)));
+    }
+
+    /* The entries of every word group. */
+    public static List<String> wordgroups() {
+	List<String> ret = new ArrayList<>();
+	for(String s : GameFacts.list("group.words"))
+	    ret.add(s.trim().split("=")[0]);
+	return(ret);
+    }
+
     /* Does pattern pat take the item (resource name)? "Name contains", or a pile group. */
     public static boolean matchpat(String pat, String item) {
 	if((pat == null) || (item == null) || pat.isEmpty())
@@ -509,6 +541,8 @@ public class Areas {
 	    return(RecipeGroups.takes(pat.substring(RecipeGroups.PREFIX.length()), item));
 	if(pat.startsWith(PILEGROUP))
 	    return(inpilegroup(pat.substring(PILEGROUP.length()), item) || RecipeGroups.takeslabel(grouplabel(pat), item));
+	if(iswordgroup(pat))
+	    return(pat.equalsIgnoreCase(wordgroupof(item)));
 	/* One kind of meat isn't every kind its name begins. */
 	if(ItemKind.kind(pat))
 	    return(pat.equalsIgnoreCase(item));
@@ -558,6 +592,9 @@ public class Areas {
     public static String groupof(String pat) {
 	if(isgroup(pat))
 	    return(null);
+	String wg = wordgroupof(pat);
+	if(wg != null)
+	    return(wg);
 	String sh = pat.substring(pat.lastIndexOf('/') + 1);
 	int d = sh.lastIndexOf('-');
 	if(d > 0)
@@ -568,7 +605,7 @@ public class Areas {
 
     public static boolean isgroup(String entry) {
 	String p = itempat(entry);
-	return(p.endsWith("-") || p.startsWith(PILEGROUP) || p.startsWith(RecipeGroups.PREFIX) || ItemKind.any(p));
+	return(p.endsWith("-") || iswordgroup(p) || p.startsWith(PILEGROUP) || p.startsWith(RecipeGroups.PREFIX) || ItemKind.any(p));
     }
 
     /* "Any board" or "Any stone" for a group entry, else null. */
@@ -580,6 +617,8 @@ public class Areas {
 	    String k = p.substring(PILEGROUP.length());
 	    return("Any " + (k.startsWith("stockpile-") ? k.substring("stockpile-".length()) : k));
 	}
+	if(iswordgroup(p))
+	    return("Any " + wordgroup(p)[1]);
 	if(ItemKind.any(p))
 	    return("Any " + Inv.shortname(p));
 	if(!p.endsWith("-"))
@@ -598,13 +637,18 @@ public class Areas {
 	return("Any " + sh);
     }
 
+    /* Groups whose entry isn't the start of the item's name: "|from" has the whole name. */
+    private static boolean wholefrom(String g) {
+	return(g.startsWith(PILEGROUP) || iswordgroup(g));
+    }
+
     /* The item a group entry was made from (its pattern), or null. */
     public static String groupfrom(String entry) {
 	if(!isgroup(entry))
 	    return(null);
 	for(String o : opts(entry)) {
 	    if(o.startsWith("from") && (o.length() > 4))
-		return(itempat(entry).startsWith(PILEGROUP) ? o.substring(4) : (itempat(entry) + o.substring(4)));
+		return(wholefrom(itempat(entry)) ? o.substring(4) : (itempat(entry) + o.substring(4)));
 	}
 	return(null);
     }
@@ -623,7 +667,7 @@ public class Areas {
 	if(g == null)
 	    return(null);
 	o.removeIf(s -> s.startsWith("from"));
-	o.add("from" + (g.startsWith(PILEGROUP) ? p : p.substring(g.length())));
+	o.add("from" + (wholefrom(g) ? p : p.substring(g.length())));
 	return(join(g, o));
     }
 
@@ -676,6 +720,8 @@ public class Areas {
 	    }
 	} catch(RuntimeException e) {
 	}
+	if(iswordgroup(p))
+	    return("gfx/invobjs/" + wordgroup(p)[2]);
 	return(null);
     }
 
