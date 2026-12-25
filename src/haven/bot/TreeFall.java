@@ -11,7 +11,7 @@ import java.util.function.*;
  * Where felled logs came to lie is kept in fallenlogs.txt, "x y resname", until each is taken.
  */
 public class TreeFall {
-    private static final String FILE = "treefall.txt";
+    public static final String FILE = "treefall.txt";
     /* Kept beyond the furthest seen, along and across the strip. */
     static final double MARGIN = 2.0;
     private static Map<String, double[]> seen = null;

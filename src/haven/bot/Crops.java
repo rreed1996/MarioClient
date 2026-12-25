@@ -119,7 +119,7 @@ public class Crops {
 	return(ret);
     }
 
-    private static final String FILE = "cropitems.txt";
+    public static final String FILE = "cropitems.txt";
 
     /* Is this the crop's seeds (true) or produce: seed crops' main item is seeds. */
     private static String key(Crop c, boolean seed) {

@@ -23,7 +23,7 @@ public class Store {
 
     public static List<String> read(String file) {
 	List<String> ret = rawread(file);
-	if(Sync.synced(file)) {
+	if(Sync.synced(file) || Sync.learned(file)) {
 	    synchronized(known) {
 		known.put(file, Sync.split(file, ret));
 	    }
@@ -43,7 +43,7 @@ public class Store {
     }
 
     /*
-     * Each synced file's records as this process last read or saved them. A record it saves
+     * Each synced or learned file's records as this process last read or saved them. A record it saves
      * unchanged since then is no change of its own: if the file holds another value by now, or no
      * longer has the record, that came from another program or computer and is kept.
      */
@@ -51,7 +51,7 @@ public class Store {
 
     /* Atomic write. Synced files are also passed to Sync. */
     public static void write(String file, List<String> lines) {
-	if(!Sync.synced(file)) {
+	if(!Sync.synced(file) && !Sync.learned(file)) {
 	    rawwrite(file, lines);
 	    return;
 	}

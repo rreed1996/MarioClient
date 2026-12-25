@@ -250,6 +250,16 @@ public class Trees {
 	    take(ln);
     }
 
+    /* The lines of the file that come with the client: they are there again however often deleted. */
+    public static Set<String> builtin() {
+	Set<String> ret = new HashSet<>();
+	for(String e : GameFacts.list("tree.seen"))
+	    ret.add(e.startsWith("seed:") ? (e.trim() + "\t1") : e.trim().replaceFirst(":(?=[^:]*$)", "\t"));
+	for(String e : GameFacts.list("menu.treeseed"))
+	    ret.add("pick:" + e.trim().replaceFirst(":", "\t"));
+	return(ret);
+    }
+
     private static void take(String ln) {
 	String[] f = ln.split("\t", -1);
 	String[] k = f[0].split(":", 3);
