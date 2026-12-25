@@ -85,20 +85,58 @@ public class EquipSets {
 	}
     }
 
-    /* The main inventory, then everything held by worn things (the belt, bags). */
+    /* Everything held by worn things (the belt, a quiver, bags), then the main inventory: for counting what the character has. */
     public static List<Inventory> carried(BotContext ctx) {
 	List<Inventory> ret = new ArrayList<>();
-	if(ctx.gui.maininv != null)
-	    ret.add(ctx.gui.maininv);
-	List<Inventory> worn = new ArrayList<>();
 	synchronized(ctx.ui) {
 	    for(GItem.ContentsWindow cw : ctx.gui.children(GItem.ContentsWindow.class)) {
 		if((cw.inv instanceof Inventory) && (cw.cont.getparent(Equipory.class) != null))
-		    worn.add((Inventory)cw.inv);
+		    ret.add((Inventory)cw.inv);
 	    }
 	}
-	/* The belt first: that is where spare gear is kept. */
-	ret.addAll(0, worn);
+	if(ctx.gui.maininv != null)
+	    ret.add(ctx.gui.maininv);
+	return(ret);
+    }
+
+    /* The Belt equipment slot (Equipory.ecoords 5). */
+    public static final int BELT = 5;
+
+    /*
+     * The belt's inventory: what the item worn in the Belt slot holds, or null with no belt on.
+     * Owner: the belt is that one slot; other worn containers are for one kind of item (a quiver
+     * only takes arrows) and are never used for tools.
+     */
+    public static Inventory belt(BotContext ctx) {
+	Equipory equ = own(ctx.gui);
+	if(equ == null)
+	    return(null);
+	synchronized(ctx.ui) {
+	    GItem b = null;
+	    for(WItem w : equ.children(WItem.class)) {
+		if(equ.epat(w.c) == BELT) {
+		    b = w.item;
+		    break;
+		}
+	    }
+	    if(b == null)
+		return(null);
+	    for(GItem.ContentsWindow cw : ctx.gui.children(GItem.ContentsWindow.class)) {
+		if((cw.cont == b) && (cw.inv instanceof Inventory))
+		    return((Inventory)cw.inv);
+	    }
+	}
+	return(null);
+    }
+
+    /* Where tools are kept and looked for: the belt first, then the main inventory. */
+    public static List<Inventory> stowed(BotContext ctx) {
+	List<Inventory> ret = new ArrayList<>();
+	Inventory b = belt(ctx);
+	if(b != null)
+	    ret.add(b);
+	if((ctx.gui.maininv != null) && (ctx.gui.maininv != b))
+	    ret.add(ctx.gui.maininv);
 	return(ret);
     }
 
@@ -233,7 +271,7 @@ public class EquipSets {
 	    ctx.putback();
 	WItem src = null;
 	Inventory from = null;
-	for(Inventory inv : carried(ctx)) {
+	for(Inventory inv : stowed(ctx)) {
 	    for(WItem w : ctx.items(inv)) {
 		String r = resname(w);
 		if((r != null) && isit.test(r) && ((src == null) || (BotContext.q(w) > BotContext.q(src)))) {
@@ -448,7 +486,7 @@ public class EquipSets {
 	    return(null);
 	WItem src = null;
 	Inventory from = null;
-	for(Inventory inv : carried(ctx)) {
+	for(Inventory inv : stowed(ctx)) {
 	    for(WItem w : ctx.items(inv)) {
 		String r = resname(w);
 		if((r != null) && isit.test(r)) {
@@ -498,20 +536,20 @@ public class EquipSets {
 	return((worn(ctx, isit) != null) ? null : ("the " + title + " didn't stay on"));
     }
 
-    /* Puts the held item into a free square of a worn container (the belt). True when it went. */
-    /* Room to take a tool out of the hands: a free slot in the belt (or another worn container), else room in the inventory. */
+    /* Room to take a tool out of the hands: a free square in the belt, else room in the inventory. */
     public static boolean swaproom(BotContext ctx) {
 	Inventory main = ctx.gui.maininv;
-	for(Inventory i : carried(ctx)) {
+	for(Inventory i : stowed(ctx)) {
 	    if((i != main) && (ctx.freeslot(i) != null))
 		return(true);
 	}
 	return((ctx.fitcount(main, Coord.of(1, 4)) > 0) || (ctx.fitcount(main, Coord.of(2, 2)) > 0));
     }
 
+    /* Puts the held item into a free square of the belt. True when it went. */
     private static boolean tobelt(BotContext ctx) {
 	Inventory main = ctx.gui.maininv;
-	for(Inventory i : carried(ctx)) {
+	for(Inventory i : stowed(ctx)) {
 	    if(i == main)
 		continue;
 	    Coord fs = ctx.freeslot(i);
@@ -525,14 +563,14 @@ public class EquipSets {
     }
 
     /*
-     * Makes sure an item isit takes is worn or in the belt (or another worn
-     * container): one in the main inventory is moved into the belt. Returns null
+     * Makes sure an item isit takes is worn or in the belt: one in the main
+     * inventory is moved into the belt. Returns null
      * when it is there, else why not.
      */
     public static String inbelt(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
 	if(worn(ctx, isit) != null)
 	    return(null);
-	List<Inventory> inv = carried(ctx);
+	List<Inventory> inv = stowed(ctx);
 	Inventory main = ctx.gui.maininv;
 	for(Inventory i : inv) {
 	    if(i == main)
@@ -571,11 +609,11 @@ public class EquipSets {
 	    ctx.putback();
 	    return("the belt wouldn't take the " + title);
 	}
-	return("the " + title + " is in the inventory and the belt has no free square");
+	return("the " + title + " is in the inventory and " + ((belt(ctx) == null) ? "no belt is on" : "the belt has no free square"));
     }
 
     /*
-     * Moves every item isit takes out of the hands and the worn containers (the belt) into the main
+     * Moves every item isit takes out of the hands and the belt into the main
      * inventory. Owner: a scythe on the belt is put on by itself at Harvest, and one in the hands
      * harvests 3 rows; in the main inventory it stays put. moved gets {from the hands, from the belt}.
      * Null when none is left in the hands or belt, else why not.
@@ -604,7 +642,7 @@ public class EquipSets {
 		}
 	    }
 	    if(src == null) {
-		for(Inventory i : carried(ctx)) {
+		for(Inventory i : stowed(ctx)) {
 		    if(i == main)
 			continue;
 		    for(WItem w : ctx.items(i)) {
@@ -671,7 +709,7 @@ public class EquipSets {
 	    }
 	    WItem src = null;
 	    Inventory from = null;
-	    for(Inventory inv : carried(ctx)) {
+	    for(Inventory inv : stowed(ctx)) {
 		for(WItem w : ctx.items(inv)) {
 		    if(want.equals(resname(w))) {
 			src = w;
@@ -709,7 +747,7 @@ public class EquipSets {
 		/* What it replaced is on the cursor: into the square just emptied, else any free one. */
 		ctx.putheld(from, sq);
 		if(!ctx.waitfor(() -> settled(ctx) && !ctx.holding(), 3000)) {
-		    for(Inventory inv : carried(ctx)) {
+		    for(Inventory inv : stowed(ctx)) {
 			Coord fs = ctx.freeslot(inv);
 			if(fs == null)
 			    continue;
