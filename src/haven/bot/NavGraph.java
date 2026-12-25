@@ -84,6 +84,64 @@ public class NavGraph {
 	cur = Utils.getpref("mc-navnet", HOME);
 	if(!networks().contains(cur))
 	    cur = HOME;
+	synchronized(open) {
+	    open.add(this);
+	}
+    }
+
+    /* The graphs of the games open in this program. */
+    private static final Set<NavGraph> open = Collections.newSetFromMap(new WeakHashMap<>());
+    /* Waypoints or links added and not saved yet; the file changed meanwhile. */
+    private boolean dirty = false, behind = false;
+
+    /* The routes file was changed by a sync or another program. */
+    static void reloadall() {
+	List<NavGraph> all;
+	synchronized(open) {
+	    all = new ArrayList<>(open);
+	}
+	for(NavGraph g : all)
+	    g.reload();
+    }
+
+    private static String line(Node n) {
+	return(String.join("\n", lines(Collections.singletonList(n), new ArrayList<>(), new ArrayList<>())));
+    }
+
+    /*
+     * Takes over the file as another program or computer left it. Waypoints that are the same
+     * stay the same objects. While something added here isn't saved yet, it waits for that save.
+     */
+    public synchronized void reload() {
+	if(dirty) {
+	    behind = true;
+	    return;
+	}
+	behind = false;
+	List<String> lines = Store.read(file);
+	if(lines.isEmpty())
+	    return;
+	Map<Integer, Node> n = new LinkedHashMap<>();
+	List<Edge> e = new ArrayList<>();
+	List<String> k = new ArrayList<>();
+	int max = parse(lines, n, e, k);
+	for(Map.Entry<Integer, Node> x : n.entrySet()) {
+	    Node o = nodes.get(x.getKey());
+	    if((o != null) && line(o).equals(line(x.getValue())))
+		x.setValue(o);
+	}
+	nodes.clear(); nodes.putAll(n);
+	edges.clear(); edges.addAll(e);
+	nets.clear(); nets.addAll(k);
+	if(nets.isEmpty())
+	    nets.add(HOME);
+	secrets.clear(); readsecrets(lines, secrets);
+	danger.clear(); readdanger(lines, danger);
+	nextid = Math.max(nextid, max + 1);
+	goneedges.clear(); gonenodes.clear(); gonenets.clear(); gonedanger.clear(); gonesecrets.clear();
+	cleared = false;
+	if(!networks().contains(cur))
+	    cur = HOME;
     }
 
     /* Reads route lines into nodes and edges; returns the highest node id. */
@@ -236,11 +294,15 @@ public class NavGraph {
      * take out, is kept.
      */
     public synchronized void save() {
+	/* Read without counting as this program's view of the file: what it holds unchanged since it
+	 * last read or saved follows the file when saving (Store.write). */
+	List<String> disk = Store.rawread(file);
+	disk.removeIf(ln -> ln.indexOf('\0') >= 0);
 	if(!cleared) {
 	    Map<Integer, Node> dn = new LinkedHashMap<>();
 	    List<Edge> de = new ArrayList<>();
 	    List<String> dk = new ArrayList<>();
-	    parse(Store.read(file), dn, de, dk);
+	    parse(disk, dn, de, dk);
 	    for(Node n : dn.values()) {
 		if(!gonenodes.contains(n.id) && !gonenets.contains(n.net()))
 		    nodes.putIfAbsent(n.id, n);
@@ -258,7 +320,7 @@ public class NavGraph {
 	}
 	if(!cleared) {
 	    Map<String, String> ds = new LinkedHashMap<>();
-	    readsecrets(Store.read(file), ds);
+	    readsecrets(disk, ds);
 	    for(Map.Entry<String, String> e : ds.entrySet()) {
 		if(!gonenets.contains(e.getKey()) && !gonesecrets.contains(e.getKey()))
 		    secrets.putIfAbsent(e.getKey(), e.getValue());
@@ -266,7 +328,7 @@ public class NavGraph {
 	}
 	if(!cleared) {
 	    Set<String> dd = new LinkedHashSet<>();
-	    readdanger(Store.read(file), dd);
+	    readdanger(disk, dd);
 	    for(String k : dd) {
 		if(!gonenets.contains(k) && !gonedanger.contains(k))
 		    danger.add(k);
@@ -278,6 +340,10 @@ public class NavGraph {
 	for(String k : danger)
 	    out.add("D\t" + k);
 	Store.write(file, out);
+	dirty = false;
+	/* What others changed or removed in the file was kept by that save: taken over here too. */
+	if(behind || !cleared)
+	    reload();
     }
 
     private final Set<String> gonesecrets = new HashSet<>();
@@ -474,6 +540,7 @@ public class NavGraph {
 	Node n = new Node(nid, loc, null);
 	n.net = cur.equals(HOME) ? null : cur;
 	nodes.put(n.id, n);
+	dirty = true;
 	return(n);
     }
 
@@ -494,6 +561,7 @@ public class NavGraph {
 		return;
 	}
 	edges.add(new Edge(a.id, b.id));
+	dirty = true;
     }
 
     /* Adds (or replaces) the portal edge a -> b. */
@@ -501,6 +569,7 @@ public class NavGraph {
 	edges.removeIf(e -> e.portal && (e.a == a.id) && (e.b == b.id));
 	Edge e = new Edge(a.id, b.id, true, gobres, gobloc, opt);
 	edges.add(e);
+	dirty = true;
 	return(e);
     }
 

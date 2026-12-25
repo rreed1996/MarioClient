@@ -22,10 +22,40 @@ public class Store {
     }
 
     public static List<String> read(String file) {
+	boolean synced = Sync.synced(file);
+	long at = synced ? mtime(file) : 0;
 	List<String> ret = rawread(file);
-	if(Sync.synced(file) || Sync.learned(file)) {
+	if(synced || Sync.learned(file)) {
 	    synchronized(known) {
 		known.put(file, Sync.split(file, ret));
+		if(synced)
+		    readat.put(file, at);
+	    }
+	}
+	return(ret);
+    }
+
+    /* When each synced file this program read or saved was last changed on disk, as of then. */
+    private static final Map<String, Long> readat = new HashMap<>();
+
+    private static long mtime(String file) {
+	try {
+	    return(Files.getLastModifiedTime(dir().resolve(file)).to(java.util.concurrent.TimeUnit.MICROSECONDS));
+	} catch(IOException e) {
+	    return(0);
+	}
+    }
+
+    /* The synced files this program has read that changed on disk since, by a sync or another program. Each is told once. */
+    static List<String> changed() {
+	List<String> ret = new ArrayList<>();
+	synchronized(known) {
+	    for(Map.Entry<String, Long> e : readat.entrySet()) {
+		long at = mtime(e.getKey());
+		if(at != e.getValue()) {
+		    e.setValue(at);
+		    ret.add(e.getKey());
+		}
 	    }
 	}
 	return(ret);
@@ -55,12 +85,17 @@ public class Store {
 	    rawwrite(file, lines);
 	    return;
 	}
-	/* Not while Sync merges the same files. */
-	synchronized(Sync.class) {
-	    lines = merged(file, lines);
-	    rawwrite(file, lines);
-	    Sync.written(file, lines);
-	}
+	/* Not while Sync, or another program on this computer, works on the same files. */
+	Sync.lockedrun(() -> {
+		List<String> out = merged(file, lines);
+		rawwrite(file, out);
+		if(Sync.synced(file)) {
+		    synchronized(known) {
+			readat.put(file, mtime(file));
+		    }
+		}
+		Sync.written(file, out);
+	    });
     }
 
     /* The lines to save: the caller's, with what others changed in the file since it was read. */

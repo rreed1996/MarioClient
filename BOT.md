@@ -719,9 +719,20 @@ grant usage on schema public to service_role;
 grant select, insert, update, delete on table public.kv to service_role;
 ```
 
-**Sync now** in the Scheduler (and in the phone app) gets the other computers' changes and sends this one's. While a game is open on the computer it waits until that has closed.
+### Live sync
 
-A running game that saves a file keeps what other computers, the phone or the Scheduler added, changed or removed in it since the game read it, record by record. Where both changed the same record, the game's own change is saved. Waypoints are the exception: only added ones are kept, so change or remove waypoints elsewhere while no game is open.
+Run `etc/sync/setup.sql` once in Supabase's SQL editor (after `etc/phone/setup.sql`). From then on:
+
+- Every open game and Scheduler asks the database for changes every 20 seconds and sends its own within seconds. Areas, waypoints, scenarios and lists changed elsewhere show in the open program without a restart. The status line says when it last checked.
+- The database numbers each change in the order it arrived and stamps its time, so the computers' clocks don't matter.
+- The game and the Scheduler on one computer take turns on the files (`sync.lock`), so **Sync now** never waits for a game to close. It only asks at once instead of at the next 20 seconds.
+- Where two places change the same record before either knew of the other, the later one is kept and the other is saved in the `kv_clashes` table for 30 days, with a line in `botlog.txt`.
+- A client older than the shared setup's record format says so in its status and syncs nothing until it is updated.
+- The phone apps reach the same records through `sync_pull` and `sync_push` with their pairing token. Charter Secrets stay on the computers.
+
+Without the script everything works as before: changes are fetched when a program starts and on **Sync now**.
+
+A running game that saves a file keeps what other computers, the phone or the Scheduler added, changed or removed in it since the game read it, record by record. Where both changed the same record, the game's own change is saved.
 
 ## Phone app
 

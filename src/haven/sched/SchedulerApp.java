@@ -135,16 +135,14 @@ public class SchedulerApp extends JFrame {
 	synchronized(this) {
 	    if(syncing)
 		return("Syncing already");
-	    if(gamesopen()) {
-		syncwait = true;
-		return("A game is open on this computer, so it syncs once that has closed. The game sends its own changes meanwhile");
-	    }
+	    /* Open games share the files and the sync state under a lock, and read again what changes. */
 	    syncing = true;
 	    syncwait = false;
 	}
 	String st;
 	try {
 	    st = Sync.pull();
+	    Sync.reread();
 	    syncsaid = st;
 	    if(!st.startsWith("offline"))
 		syncedat = System.currentTimeMillis();
@@ -158,14 +156,11 @@ public class SchedulerApp extends JFrame {
 	return("Synced with the shared setup");
     }
 
-    /* A sync that waited for the games to close. */
+    /* Live sync: when the shared setup was last checked, for the window and the phone. */
     private void syncdue() {
-	if(!syncwait || gamesopen())
-	    return;
-	try {
-	    sync();
-	} catch(RuntimeException e) {
-	    System.err.println(e.getMessage());
+	if(Sync.live() && (Sync.checkedat() > 0)) {
+	    syncedat = Sync.checkedat();
+	    syncsaid = Sync.status();
 	}
     }
 
@@ -216,6 +211,12 @@ public class SchedulerApp extends JFrame {
 	Autostart.apply(data);
 	hub = new DiscordHub(this, data);
 	phone = new PhoneRemote(this, data, hub);
+	/* Live sync: what other computers changed shows without Sync now. */
+	Sync.onchange(file -> {
+		if(file.equals("scenarios.txt"))
+		    scenarioschanged();
+		changed();
+	    });
 	setIconImage(icon(32));
 	JTabbedPane tabs = new JTabbedPane();
 	tabs.add("Schedules", schedtab());
