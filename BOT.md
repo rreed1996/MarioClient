@@ -721,7 +721,7 @@ grant select, insert, update, delete on table public.kv to service_role;
 
 **Sync now** in the Scheduler (and in the phone app) gets the other computers' changes and sends this one's. While a game is open on the computer it waits until that has closed.
 
-A running game that saves a file keeps what other computers, the phone or the Scheduler added, changed or removed in it since the game read it, record by record. Where both changed the same record, the game's own change is saved.
+A running game that saves a file keeps what other computers, the phone or the Scheduler added, changed or removed in it since the game read it, record by record. Where both changed the same record, the game's own change is saved. Waypoints are the exception: only added ones are kept, so change or remove waypoints elsewhere while no game is open.
 
 ## Phone app
 
