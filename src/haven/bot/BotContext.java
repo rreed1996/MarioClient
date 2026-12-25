@@ -1319,8 +1319,9 @@ public class BotContext {
 
     /*
      * After an action chosen on an object: true once the hourglass shows. False when the character
-     * stopped moving and no hourglass came within 0.25 s (owner: it can't get to the object), or,
-     * never having moved, none came within 1.5 s (seen: up to 0.9 s standing beside it).
+     * stopped moving and no hourglass came within 0.25 s (it can't get to the object), but never before
+     * 1.5 s: the walk up to the object can still be ending when the action is chosen, and the hourglass
+     * takes up to 0.9 s standing beside it.
      */
     public boolean workstarted(long timeout) {
 	long start = System.currentTimeMillis(), still = 0, sent = lastaction;
@@ -1339,7 +1340,7 @@ public class BotContext {
 		} else if(moved) {
 		    if(still == 0)
 			still = now;
-		    else if(now - still >= 250)
+		    else if((now - still >= 250) && (now - start >= 1500))
 			return(progseen >= sent);
 		} else if(now - start >= 1500) {
 		    return(progseen >= sent);

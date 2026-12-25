@@ -50,8 +50,10 @@ public class LogWork {
     private long current = 0;
     /* Other items that came in from the logs (a splinter, a woodshaving and the like). */
     private final Set<String> extras = new TreeSet<>();
-    /* Logs the character couldn't get to this run. */
+    /* Logs passed over: the character couldn't get to them. */
     private final Set<Long> unreachable = new HashSet<>();
+    /* Has a log given something since those were last tried again? */
+    private boolean cleared = false;
 
     /* Logs used up this run, each counted once for the order's cost. */
     private final Set<Long> usedlogs = new HashSet<>();
@@ -154,10 +156,18 @@ public class LogWork {
 	    }
 	    if(log == null)
 		log = OpenSide.front(ctx, ctx.gobs(BotContext.inarea(tiles).and(g -> islog(GobView.resname(g), wood) && !unreachable.contains(g.id))), OpenSide.dir(la));
+	    /* Only logs passed over are left: with others gone since, the way to them may be open now. */
+	    if((log == null) && !unreachable.isEmpty() && cleared) {
+		ctx.log("%s: trying the %d log(s) passed over again", p.title, unreachable.size());
+		unreachable.clear();
+		cleared = false;
+		continue;
+	    }
 	    current = (log == null) ? 0 : log.id;
 	    logsleft = logcount(ctx, tiles, wood);
 	    if(log == null) {
-		why = "no more " + (wood.isEmpty() ? "" : (wood + " ")) + "logs in " + la.name;
+		why = unreachable.isEmpty() ? ("no more " + (wood.isEmpty() ? "" : (wood + " ")) + "logs in " + la.name)
+		    : ("can't get to the logs left in " + la.name);
 		break;
 	    }
 	    Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -205,6 +215,7 @@ public class LogWork {
 		continue;
 	    }
 	    fails = 0;
+	    cleared = true;
 	    for(WItem w : ctx.items(ctx.maininv())) {
 		String nm = BotContext.itemname(w);
 		if(before.contains(w) || !p.is(nm))
