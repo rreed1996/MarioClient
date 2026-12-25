@@ -583,9 +583,11 @@ public class SchedulerApp extends JFrame {
     static final String NOFILL = "only the boards, blocks, stone and clay bots can go on until the storage is full";
 
     /* The stockpile Storage areas an order for item fills. */
-    static List<haven.bot.Areas.Area> fillareas(String item) {
+    static List<haven.bot.Areas.Area> fillareas(String item) {return(fillareas(item, new haven.bot.Areas("").all()));}
+
+    static List<haven.bot.Areas.Area> fillareas(String item, Collection<haven.bot.Areas.Area> all) {
 	List<haven.bot.Areas.Area> ret = new ArrayList<>();
-	for(haven.bot.Areas.Area a : new haven.bot.Areas("").all()) {
+	for(haven.bot.Areas.Area a : all) {
 	    if(!haven.bot.Areas.KPILES.equals(haven.bot.Areas.storagekind(a)))
 		continue;
 	    boolean takes = a.puts(item);

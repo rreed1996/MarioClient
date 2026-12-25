@@ -15,14 +15,18 @@ class PhoneOrders {
 	this.hub = hub;
     }
 
-    /* What can be ordered: groups first, each item with the group it belongs to. */
+    /* What can be ordered: groups first, each item with the group it belongs to and the areas an order to fill would fill. */
     Object items() {
 	List<Object> ret = new ArrayList<>();
+	List<Areas.Area> all = new ArrayList<>(new Areas("").all());
 	for(String r : LedgerTabs.pickable(true)) {
 	    if(r.equals(haven.bot.scripts.BuildBot.ORDER))
 		continue;
 	    String g = Areas.isgroup(r) ? null : Areas.groupof(r);
-	    ret.add(Json.map("res", r, "name", LedgerTabs.itemname(r), "any", Areas.isgroup(r), "group", (g == null) ? "" : g));
+	    List<String> fills = new ArrayList<>();
+	    for(Areas.Area a : SchedulerApp.fillareas(r, all))
+		fills.add(a.name);
+	    ret.add(Json.map("res", r, "name", LedgerTabs.itemname(r), "any", Areas.isgroup(r), "group", (g == null) ? "" : g, "fills", fills));
 	}
 	return(ret);
     }
