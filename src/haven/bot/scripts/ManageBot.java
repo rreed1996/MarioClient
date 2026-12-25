@@ -222,7 +222,7 @@ public class ManageBot extends Bot {
 	    Storing.waitloaded(ctx, inv);
 	    FullLooks.sawcontents(c, ctx.items(inv).isEmpty());
 	    if(!dry)
-		StackUp.run(ctx, inv);
+		StackUp.run(ctx, c, inv);
 	    total += inv.isz.x * inv.isz.y;
 	    for(WItem w : ctx.items(inv)) {
 		int sq = squares(w);

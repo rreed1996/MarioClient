@@ -107,7 +107,7 @@ public class Storing {
 		FullLooks.learnempty(rn, mk);
 	    /* Full until its loose items were combined: the look from before is a full one. */
 	    boolean wasfull = !wasempty && (ctx.freeslots(inv) == 0);
-	    if(combine && !wasempty && (StackUp.run(ctx, inv) > 0) && wasfull)
+	    if(combine && !wasempty && (StackUp.run(ctx, c, inv) > 0) && wasfull)
 		FullLooks.learnfull(rn, mk);
 	    /* Loaded: no free squares means full, no need to try an item. */
 	    if(ctx.freeslots(inv) == 0) {
@@ -223,7 +223,7 @@ public class Storing {
 	    ctx.sleep(400);
 	    int left = Inv.items(ctx, what);
 	    /* What went in is combined with what was there; with squares freed, the rest gets another try here. */
-	    if(combine && (StackUp.run(ctx, inv) > 0) && (left > 0) && (left < todo.size())) {
+	    if(combine && (StackUp.run(ctx, c, inv) > 0) && (left > 0) && (left < todo.size())) {
 		ctx.closewait(inv);
 		continue;
 	    }

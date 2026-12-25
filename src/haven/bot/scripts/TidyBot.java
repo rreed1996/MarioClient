@@ -169,7 +169,7 @@ public class TidyBot extends Bot {
 		clean.add(c.id);
 		/* Only once what doesn't belong is out: a stack is judged by its average quality. */
 		if(plan == null)
-		    StackUp.run(ctx, inv);
+		    StackUp.run(ctx, c, inv);
 	    }
 	    ctx.closewait(inv);
 	    if(left)
