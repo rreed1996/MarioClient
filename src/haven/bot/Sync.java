@@ -342,7 +342,7 @@ public class Sync {
 	    }
 	} catch(Exception e) {
 	}
-	pulledat = pulled;
+	pulledat = Math.max(Math.max(pulledat, pulled), pulled());
 	queue.clear();
 	try {
 	    for(String ln : Files.readAllLines(queuefile(), StandardCharsets.UTF_8)) {
@@ -356,6 +356,17 @@ public class Sync {
 	} catch(Exception e) {
 	}
 	stamp = stamp();
+    }
+
+    /* When a program on this computer last asked the database for changes: its own small file, written at every check. */
+    static Path pulledfile() {return(Store.dir().resolve("sync-checked.txt"));}
+
+    private static long pulled() {
+	try {
+	    return(Long.parseLong(new String(Files.readAllBytes(pulledfile()), StandardCharsets.UTF_8).trim()));
+	} catch(Exception e) {
+	    return(0);
+	}
     }
 
     private static void savefile(Path f, List<String> lines) throws java.io.IOException {
@@ -657,7 +668,7 @@ public class Sync {
 	    return;
 	try {
 	    long now = System.currentTimeMillis();
-	    long[] st = locked(() -> new long[] {cursor, pulledat, fullat});
+	    long[] st = locked(() -> new long[] {cursor, pulledat = Math.max(pulledat, pulled()), fullat});
 	    if(whole || force || (now - st[1] >= 15000)) {
 		boolean all = (st[0] == 0) || (whole && ((now - st[2] > 86400000L) || damaged()));
 		List<Row> rows;
@@ -692,10 +703,19 @@ public class Sync {
     private static void merged(List<Row> rows, boolean whole, boolean all) throws Exception {
 	long now = System.currentTimeMillis();
 	locked(() -> {
+		long was = cursor;
+		int wasf = dbformat;
 		merge(rows, whole, all);
 		for(Row r : rows)
 		    cursor = Math.max(cursor, r.rev);
 		pulledat = now;
+		try {
+		    Files.write(pulledfile(), Long.toString(now).getBytes(StandardCharsets.UTF_8));
+		} catch(Exception e) {
+		}
+		/* Nothing new: the state is as it was saved. */
+		if(!whole && !all && rows.isEmpty() && (cursor == was) && (dbformat == wasf) && (dbformat == FORMAT))
+		    return(null);
 		if(all)
 		    fullat = now;
 		if(dbformat > FORMAT) {
@@ -993,7 +1013,6 @@ public class Sync {
 	} finally {
 	    applying = false;
 	}
-	savestate();
     }
 
     /* Has the database a change of this record that this computer hasn't agreed to yet? */
