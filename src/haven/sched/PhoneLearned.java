@@ -105,7 +105,7 @@ class PhoneLearned {
 	lines("crops", "Crop items", "What each crop gives when harvested, and what it is planted with.", Crops.FILE, ln -> {
 		String[] f = ln.split("\t");
 		String p = f[0].replace("#seed", "");
-		Crops.Crop c = Crops.all.stream().filter(x -> x.plant.equals(p)).findFirst().orElse(null);
+		Crops.Crop c = Crops.all.stream().filter(x -> x.plant.equals(sh(p))).findFirst().orElse(null);
 		return(item(ln, f[1], ((c == null) ? sh(p) : c.title) + (f[0].endsWith("#seed") ? ", seeds" : "")));
 	    });
 	KINDS.add(new Kind("groups", "Item groups", "The items craft windows took for an \"Any ...\" input.", () -> {
