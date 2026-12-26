@@ -220,14 +220,7 @@ class PhoneAreas {
 					     opt(Areas.KBARRELS, "Barrels", "One item, the same in Put and Take"), opt(Areas.KPILES, "Stockpiles", "One item, the same in Put and Take"),
 					     opt(Areas.KLIFT, "Liftable objects", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here"),
 					     opt(Areas.KLIQ, "Liquids", "Barrels and cisterns of one liquid or flour; moved by carrying the barrel")));
-	Set<String> liq = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-	liq.addAll(Arrays.asList("Water", "Honey", "Milk", "Cowsmilk", "Goatsmilk", "Sheepsmilk"));
-	liq.addAll(haven.bot.Recipes.liquids());
-	for(Areas.Area a : ar.all()) {
-	    if(!Areas.liquid(a).isEmpty())
-		liq.add(Areas.liquid(a));
-	}
-	ret.put("liquid", opts("Not set", liq));
+	ret.put("liquid", opts("Not set", ar.liquidnames()));
 	ret.put("milk", opts("Any kind", GameFacts.list("milk.kinds")));
 	Trees.reload();
 	ret.put("tree", opts("Not chosen", Trees.kindnames()));
