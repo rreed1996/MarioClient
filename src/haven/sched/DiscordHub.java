@@ -2141,8 +2141,9 @@ public class DiscordHub {
 		if(k.equals("pile") || k.equals("stockpiles")) k = Areas.KPILES;
 		if(k.equals("container") || k.equals("chests")) k = Areas.KCONTAINERS;
 		if(k.equals("barrel")) k = Areas.KBARRELS;
+		if(k.equals("liftable") || k.equals("objects")) k = Areas.KLIFT;
 		if(!Areas.KINDS.contains(k))
-		    return("Storage kinds: containers, barrels, piles.");
+		    return("Storage kinds: containers, barrels, piles, liftables.");
 		String prob = Areas.kindproblem(k, a.put, a.take);
 		if(prob != null)
 		    return("Not changed: " + prob + ".");

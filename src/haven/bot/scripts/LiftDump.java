@@ -376,7 +376,7 @@ public class LiftDump extends Bot {
     /* A dump area within this many tiles is walked to straight, not over the route graph. */
     private static final double NEAR = 50;
 
-    private static Area tiles(BotContext ctx, Areas.Area z) {
+    static Area tiles(BotContext ctx, Areas.Area z) {
 	try {
 	    return(z.tiles(ctx.lc));
 	} catch(Loading l) {
@@ -385,7 +385,7 @@ public class LiftDump extends Bot {
     }
 
     /* The point of tiles t nearest p, in world units. */
-    private static Coord2d edge(Area t, Coord2d p) {
+    static Coord2d edge(Area t, Coord2d p) {
 	double w = MCache.tilesz.x;
 	return(Coord2d.of(Math.max(t.ul.x * w, Math.min(t.br.x * w, p.x)), Math.max(t.ul.y * w, Math.min(t.br.y * w, p.y))));
     }
@@ -423,31 +423,44 @@ public class LiftDump extends Bot {
     private boolean put(BotContext ctx, long id, String k, double[] fp) {
 	for(Areas.Area z : dumps(ctx)) {
 	    ctx.check();
-	    Area tiles = into(ctx, z);
-	    Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
-	    Coord2d open = OpenSide.dir(z);
-	    if(open == null) {
-		Coord2d me = ctx.mypos();
-		open = LogStack.cardinal(((me == null) ? mid.add(0, 1) : me).sub(mid));
-	    }
-	    List<Packing.Box> bad = new ArrayList<>();
-	    for(int n = 0; n < 6; n++) {
-		Gob o = ctx.ui.sess.glob.oc.getgob(id);
-		if(o == null)
-		    return(false);
-		double[] at = spot(ctx, tiles, fp, open, o, bad);
-		if(at == null)
-		    break;
-		Coord2d c = Coord2d.of(at[0], at[1]);
-		OpenSide.goentry(ctx, tiles, OpenSide.dir(z));
-		if(Swill.putdown(ctx, o, c, at[2]))
-		    return(true);
-		ctx.note("The %s didn't go down at %s; trying the next spot", pretty(k), c);
-		Packing.Box fb = box(fp, at[2]);
-		bad.add(new Packing.Box(c.x + fb.x1, c.y + fb.y1, c.x + fb.x2, c.y + fb.y2));
-	    }
+	    if(ctx.ui.sess.glob.oc.getgob(id) == null)
+		return(false);
+	    if(putin(ctx, z, id, k, fp))
+		return(true);
 	    ctx.log("Liftable Object Dump %s is full", z.name);
 	    full.add(z.id);
+	}
+	return(false);
+    }
+
+    /*
+     * Carries the lifted object into area z and sets it down as tightly as it fits, filled from the side
+     * away from the area's open side (or the side the character comes in from). False when it has no room
+     * there. Shared with the Tidy job's liftable objects Storage areas.
+     */
+    public static boolean putin(BotContext ctx, Areas.Area z, long id, String k, double[] fp) {
+	Area tiles = into(ctx, z);
+	Coord2d mid = BotContext.tilecenter(tiles.ul.add(tiles.sz().div(2)));
+	Coord2d open = OpenSide.dir(z);
+	if(open == null) {
+	    Coord2d me = ctx.mypos();
+	    open = LogStack.cardinal(((me == null) ? mid.add(0, 1) : me).sub(mid));
+	}
+	List<Packing.Box> bad = new ArrayList<>();
+	for(int n = 0; n < 6; n++) {
+	    Gob o = ctx.ui.sess.glob.oc.getgob(id);
+	    if(o == null)
+		return(false);
+	    double[] at = spot(ctx, tiles, fp, open, o, bad);
+	    if(at == null)
+		break;
+	    Coord2d c = Coord2d.of(at[0], at[1]);
+	    OpenSide.goentry(ctx, tiles, OpenSide.dir(z));
+	    if(Swill.putdown(ctx, o, c, at[2]))
+		return(true);
+	    ctx.note("The %s didn't go down at %s; trying the next spot", pretty(k), c);
+	    Packing.Box fb = box(fp, at[2]);
+	    bad.add(new Packing.Box(c.x + fb.x1, c.y + fb.y1, c.x + fb.x2, c.y + fb.y2));
 	}
 	return(false);
     }
@@ -486,7 +499,7 @@ public class LiftDump extends Bot {
     }
 
     /* The object's footprint in its own frame (x1, y1, x2, y2): measured, else from the game, else a 1-tile square. */
-    private static double[] footprint(Gob g, String res) {
+    public static double[] footprint(Gob g, String res) {
 	double[] fp = Footprints.get(res);
 	if(fp != null)
 	    return(fp);
@@ -518,7 +531,7 @@ public class LiftDump extends Bot {
     }
 
     /* Sets the carried object down where the character stands. */
-    private static void downhere(BotContext ctx, long id) {
+    public static void downhere(BotContext ctx, long id) {
 	Gob o = ctx.ui.sess.glob.oc.getgob(id);
 	if((o == null) || !BotContext.carried(o))
 	    return;

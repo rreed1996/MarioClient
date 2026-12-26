@@ -407,7 +407,11 @@ public class Areas {
     /* Where bots refill their drinking vessels, and where the order milk check reads. */
     public static final String DRINKHUB = "drinkhub";
     public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";
-    public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES);
+    /* Liftable objects themselves are kept here (empty barrels); which kinds is a setting (Liftables). Items are never stored in it. */
+    public static final String KLIFT = "liftables";
+    public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES, KLIFT);
+    public static final List<String> KINDTIPS = Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take",
+							      "Stockpiles; one item, the same in Put and Take", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here");
 
     /* A Storage area's kind of storage (containers if not set); null if it isn't a Storage area. */
     public static String storagekind(Area a) {
@@ -1251,7 +1255,8 @@ public class Areas {
     public List<Area> putareas(Locator lc, String item, double q) {
 	List<Area> c = new ArrayList<>();
 	for(Area a : all()) {
-	    if(a.putsq(item, q) && !a.has(EXCESS, null) && !a.has(QSEEDS, null))
+	    /* A liftable objects Storage area holds objects, never items. */
+	    if(a.putsq(item, q) && !a.has(EXCESS, null) && !a.has(QSEEDS, null) && !KLIFT.equals(storagekind(a)))
 		c.add(a);
 	}
 	List<Area> ret = new ArrayList<>();

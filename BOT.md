@@ -105,7 +105,7 @@ Add `continue` to a step to go on if it fails.
 | `farmall` | `seeds=AREA ripe=all/field/any extras=store/leave recheck=60` |
 | `farmq` | `field=AREA seeds=AREA crop=NAME extras=store/leave stage=N` |
 | `manage` | `quality=AREA,AREA dry=yes` |
-| `tidy` | `area=NAME dry=yes` |
+| `tidy` | `net=NAME dry=yes` |
 | `boards` | `count=N wood=any/NAME logs=AREA` |
 | `stone` | `count=N stone=any/NAME area=AREA` |
 | `clear` | `area=AREA drop=no/yes` |
@@ -196,12 +196,13 @@ At the end the log lists what went to swill and what went to the dump: each item
 
 Still being built: it is not in the client yet.
 
-Clears out what doesn't belong in a Storage area: the nearest one, or `area=`.
+Walks every waypoint of one route network (`net=NAME`, else the network the character stands in) and finds a home for what is out of place around each, up to 40 tiles from the waypoint.
 
-- Out of place: not on the area's Put list, or outside its quality range. In an Overflow area, only items another area now takes.
-- Taken out of the containers in inventory loads and stored the way `deposit` stores them: their own area, swill, Dumping zone (dump list), Overflow.
-- Whatever is still left goes to the nearest Dumping zone, even if it is not on the dump list.
-- Barrels and stockpiles holding the wrong item are only reported (log and alert).
+- Containers first. In a containers Storage area: the items not on its Put list, or outside its quality range. In containers outside every area: every item. Containers inside any other area are left alone.
+- An item is taken out only when an area of the network takes it at its quality. It is stored the way `deposit` stores it, in its own areas only.
+- Then liftable objects: an empty one of a known kind standing outside every area is carried to the nearest Storage area of the kind "liftable objects" that lists it, and set down as tightly as it fits (from the side away from the open side). The first kind is Empty barrels; a barrel holding anything is never moved. The kinds an area keeps are tick boxes under its Storage kind.
+- Nothing is ever dumped: no Dumping zone, dump list, swill or Overflow. What has no home stays where it is. What turns out to have no room goes back where it came from, and that kind is left alone for the rest of the run.
+- Loose items on the ground are ignored. Filled barrels that don't belong in a Storage area are only reported.
 - Water skins and the like are never moved. `dry=yes` lists what would move where.
 
 ### boards
