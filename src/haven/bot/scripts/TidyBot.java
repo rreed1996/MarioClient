@@ -249,7 +249,7 @@ public class TidyBot extends Bot {
 	}
 	/* Filled barrels that don't belong in a Storage area seen from here: reported, never moved. */
 	for(Map.Entry<Areas.Area, Area> e : tiles.entrySet()) {
-	    if((Areas.storagekind(e.getKey()) != null) && !Areas.KLIFT.equals(Areas.storagekind(e.getKey())) && barrelsread.add(e.getKey().id))
+	    if((Areas.storagekind(e.getKey()) != null) && !Areas.KLIFT.equals(Areas.storagekind(e.getKey())) && !Areas.KLIQ.equals(Areas.storagekind(e.getKey())) && barrelsread.add(e.getKey().id))
 		wrongbarrels(ctx, e.getKey(), e.getValue());
 	}
 	for(Map.Entry<Integer, List<Gob>> e : groups.entrySet()) {

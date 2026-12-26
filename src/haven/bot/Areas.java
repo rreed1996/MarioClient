@@ -409,9 +409,40 @@ public class Areas {
     public static final String KCONTAINERS = "containers", KBARRELS = "barrels", KPILES = "piles";
     /* Liftable objects themselves are kept here (empty barrels); which kinds is a setting (Liftables). Items are never stored in it. */
     public static final String KLIFT = "liftables";
-    public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES, KLIFT);
+    /*
+     * Barrels and cisterns holding a liquid or flour, one content per area ("liquid:Water"). The content only
+     * moves by carrying the whole barrel, so items are never stored in it and it has no Put or Take list.
+     */
+    public static final String KLIQ = "liquids";
+    public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES, KLIFT, KLIQ);
     public static final List<String> KINDTIPS = Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take",
-							      "Stockpiles; one item, the same in Put and Take", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here");
+							      "Stockpiles; one item, the same in Put and Take", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here",
+							      "Barrels and cisterns of one liquid or flour (water, honey, milk, flour); moved by carrying the barrel");
+
+    /* The content a liquids Storage area holds, as its barrels' windows name it ("Water"); "" if not set. A setting, not a role. */
+    public static final String LIQUID = "liquid";
+    public static String liquid(Area a) {
+	for(String s : a.specs) {
+	    int c = s.indexOf(':');
+	    if((c > 0) && s.substring(0, c).equalsIgnoreCase(LIQUID))
+		return(s.substring(c + 1).trim());
+	}
+	return("");
+    }
+
+    /* specs with the liquids content set ("" removes it). */
+    public static List<String> withliquid(List<String> specs, String name) {
+	List<String> ret = new ArrayList<>();
+	for(String s : specs) {
+	    int c = s.indexOf(':');
+	    if(!((c < 0) ? s : s.substring(0, c)).equalsIgnoreCase(LIQUID))
+		ret.add(s);
+	}
+	name = name.trim().replaceAll("[,;:|]", " ").trim();
+	if(!name.isEmpty())
+	    ret.add(LIQUID + ":" + name);
+	return(ret);
+    }
 
     /* A Storage area's kind of storage (containers if not set); null if it isn't a Storage area. */
     public static String storagekind(Area a) {
@@ -1255,8 +1286,8 @@ public class Areas {
     public List<Area> putareas(Locator lc, String item, double q) {
 	List<Area> c = new ArrayList<>();
 	for(Area a : all()) {
-	    /* A liftable objects Storage area holds objects, never items. */
-	    if(a.putsq(item, q) && !a.has(EXCESS, null) && !a.has(QSEEDS, null) && !KLIFT.equals(storagekind(a)))
+	    /* A liftable objects or liquids Storage area never takes items. */
+	    if(a.putsq(item, q) && !a.has(EXCESS, null) && !a.has(QSEEDS, null) && !KLIFT.equals(storagekind(a)) && !KLIQ.equals(storagekind(a)))
 		c.add(a);
 	}
 	List<Area> ret = new ArrayList<>();

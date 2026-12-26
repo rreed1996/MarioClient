@@ -554,6 +554,18 @@ public class AreaWindow extends Window {
 			    y += UI.scale(22);
 			}
 			y += UI.scale(8);
+		    } else if(Areas.KLIQ.equals(Areas.storagekind(a))) {
+			p.add(new Label("Holds:"), 0, y + UI.scale(3));
+			p.add(new TextEntry(cw - LX, Areas.liquid(a)) {
+				protected void changed() {
+				    super.changed();
+				    List<String> nsp = Areas.withliquid(a.specs, text());
+				    a.specs.clear();
+				    a.specs.addAll(nsp);
+				    touch();
+				}
+			    }, LX, y).settip("The one liquid or flour this area's barrels and cisterns hold, as a barrel's window names it (Water, Honey, Cowsmilk, Barley Flour). Bots trust it. Known so far: " + (Recipes.liquids().isEmpty() ? "none yet" : String.join(", ", Recipes.liquids())));
+			y += UI.scale(30);
 		    }
 		} else if(r.equals(Areas.MILK)) {
 		    y = head(p, pretty(r), y);

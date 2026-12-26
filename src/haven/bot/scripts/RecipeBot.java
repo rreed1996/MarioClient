@@ -597,7 +597,7 @@ public class RecipeBot extends Bot {
 		continue;
 	    }
 	    String kind = Areas.storagekind(a);
-	    if(((kind != null) && !kind.equals(Areas.KPILES)) || liquidarea(a))
+	    if(((kind != null) && !kind.equals(Areas.KPILES) && !kind.equals(Areas.KLIFT)) || liquidarea(a))
 		todo.add(a);
 	}
 	if(todo.isEmpty())
