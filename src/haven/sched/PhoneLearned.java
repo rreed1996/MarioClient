@@ -169,6 +169,54 @@ class PhoneLearned {
 			});
 		    return(ret);
 		}, keys -> keys.forEach(k -> GameFacts.set(k, null))));
+	KINDS.add(new Kind("craftrecipes", "Craft recipes", "Every recipe the Learn recipes job read from the craft menu, with how many versions storage could make. A deleted one is read again on the next run.", () -> {
+		    List<Entry> ret = new ArrayList<>();
+		    Map<String, Recipes.Fit> fits = Recipes.fits();
+		    List<Cookbook.Recipe> book = Cookbook.all();
+		    for(Recipes.Recipe r : Recipes.all().values()) {
+			long v = Recipes.versions(r, fits);
+			List<String> miss = Recipes.missing(r, fits);
+			String d = "Needs " + r.inline() + (r.tools.isEmpty() ? "" : ("; tools: " + String.join(", ", r.tools)));
+			if(v >= 0)
+			    d += String.format("; %,d version(s) from storage, %d in the cookbook", v, Recipes.incookbook(r, book)) + (miss.isEmpty() ? "" : ("; nothing in storage for " + String.join(", ", miss)));
+			ret.add(new Entry(r.id, r.name + (r.menu.isEmpty() ? "" : (" (" + r.menu + ")")), d, r.out.isEmpty() ? "" : r.out.get(0).res));
+		    }
+		    return(ret);
+		}, keys -> {
+		    List<String> ls = Store.read(Recipes.FILE);
+		    ls.removeIf(ln -> (ln.indexOf('\t') > 0) && keys.contains(ln.substring(0, ln.indexOf('\t'))));
+		    Store.write(Recipes.FILE, ls);
+		}));
+	KINDS.add(new Kind("recipefits", "What counts as each ingredient", "The things in storage the game accepted for each recipe ingredient, found by the Learn recipes job's storage walk. A deleted one is found again on the next full walk.", () -> {
+		    List<Entry> ret = new ArrayList<>();
+		    for(Recipes.Fit f : Recipes.fits().values()) {
+			List<String> names = new ArrayList<>();
+			for(String k : f.kinds)
+			    names.add(Recipes.kindname(k));
+			ret.add(new Entry(f.res, f.name, names.isEmpty() ? "nothing in storage" : String.join(", ", names), f.res));
+		    }
+		    return(ret);
+		}, keys -> {
+		    Map<String, Recipes.Fit> m = Recipes.fits();
+		    m.keySet().removeAll(keys);
+		    Recipes.savefits(m);
+		    /* Checked again by the next walk. */
+		    Map<String, Set<String>> t = Recipes.tested();
+		    for(Set<String> v : t.values())
+			v.removeAll(keys);
+		    Recipes.savetested(t);
+		}));
+	KINDS.add(new Kind("tocheck", "Items to check against recipes", "Items the game has shown that haven't been shown to the recipes yet, with the areas they were last seen in. Learn recipes with What to do = new checks those in storage. Deleting one takes it off this list.", () -> {
+		    List<Entry> ret = new ArrayList<>();
+		    for(Map.Entry<String, Set<String>> e : Recipes.unchecked().entrySet())
+			ret.add(new Entry(e.getKey(), Recipes.kindname(e.getKey()), e.getValue().isEmpty() ? "not seen in storage" : ("in " + String.join(", ", e.getValue())), e.getKey()));
+		    return(ret);
+		}, keys -> {
+		    Map<String, Set<String>> t = Recipes.tested();
+		    for(String k : keys)
+			t.computeIfAbsent(k, x -> new TreeSet<>());
+		    Recipes.savetested(t);
+		}));
 	lines("recipes", "Food recipes", "Foods in the cookbook. A deleted one is learned again when the food is seen.", Cookbook.FILE, ln -> {
 		Map<String, Object> m = Json.obj(Json.parse(ln.substring(ln.indexOf('\t') + 1)));
 		return(new Entry(ln.substring(0, ln.indexOf('\t')), Json.str(m.get("name")), String.join(", ", Json.obj(m.get("ings")).keySet()), Json.str(m.get("res"))));
