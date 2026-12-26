@@ -80,6 +80,17 @@ class PhoneAreas {
 	    a -> Areas.storagekind(a), (a, v) -> Areas.withkind(a.specs, v));
 	add("storefill", "Fill %", "number", "", "How full Manage inventory keeps the containers here, in percent of their squares; over it the lowest quality goes out. Empty: no limit", Areas.STORAGE,
 	    a -> text(Areas.storefill(a)), (a, v) -> Areas.withstorefill(a.specs, num(v))).when(Areas.KCONTAINERS).max(100);
+	/* A liftable objects Storage area: one switch per kind of object it keeps. */
+	for(Liftables.Kind lk : Liftables.KINDS) {
+	    add("lift" + lk.key, lk.label, "check", "", "Kept in this area: " + lk.tip, Areas.STORAGE,
+		a -> Liftables.kinds(a).contains(lk.key) ? "1" : "", (a, v) -> {
+		    List<String> ks = Liftables.kinds(a);
+		    ks.remove(lk.key);
+		    if(!v.isEmpty())
+			ks.add(lk.key);
+		    return(Liftables.withkinds(a.specs, ks));
+		}).when(Areas.KLIFT);
+	}
 	add("milk", "Milk", "choice", "milk", "Which milk this Milk source holds; the herd bot pours each kind only where it belongs", Areas.MILK,
 	    a -> Areas.milkkind(a.specs), (a, v) -> Areas.withmilk(a.specs, v));
 	add("tree", "Tree", "choice", "tree", "The kind of tree or bush grown here", FARM, a -> Trees.farm(a).kind, (a, v) -> farm(a, f -> new Trees.Farm(v, f.ew, f.ns, f.from, f.logs)));
@@ -204,7 +215,8 @@ class PhoneAreas {
 	crops.addAll(Crops.TRELLIS);
 	ret.put("crop", opts("Not set", crops));
 	ret.put("storagekind", Arrays.asList(opt(Areas.KCONTAINERS, "Containers", "Chests, cupboards and the like; any number of items"),
-					     opt(Areas.KBARRELS, "Barrels", "One item, the same in Put and Take"), opt(Areas.KPILES, "Stockpiles", "One item, the same in Put and Take")));
+					     opt(Areas.KBARRELS, "Barrels", "One item, the same in Put and Take"), opt(Areas.KPILES, "Stockpiles", "One item, the same in Put and Take"),
+					     opt(Areas.KLIFT, "Liftable objects", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here")));
 	ret.put("milk", opts("Any kind", GameFacts.list("milk.kinds")));
 	Trees.reload();
 	ret.put("tree", opts("Not chosen", Trees.kindnames()));

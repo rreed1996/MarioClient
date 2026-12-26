@@ -7,10 +7,12 @@ import java.util.function.*;
 import static haven.bot.scripts.Storing.*;
 
 /*
- * deposit mode=bulk|quality keep=a,b only=a,b dry=yes reserve=N|all
+ * deposit mode=bulk|quality keep=a,b only=a,b dry=yes reserve=N|all away=no
  * Empties the inventory into the areas whose Put list matches each item:
  * containers first, then stockpiles where allowed, then Overflow areas.
  * Quality mode stores lowest first and skips barrels.
+ * away=no (the Tidy job): only the items' own areas are used; nothing goes to
+ * swill, a Dumping zone or Overflow, and what has no room stays carried.
  */
 public class DepositBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) {
@@ -74,7 +76,8 @@ public class DepositBot extends Bot {
 	/* Overflow areas take items that have no area of their own. */
 	Set<Integer> overflow = new LinkedHashSet<>();
 	/* Order runs (and overflow=no) never use Overflow: what its own area can't take stays carried. */
-	boolean nooverflow = !AutoRun.order.isEmpty() || arg(args, "overflow", "yes").toLowerCase().startsWith("n");
+	boolean noaway = arg(args, "away", "yes").toLowerCase().startsWith("n");
+	boolean nooverflow = noaway || !AutoRun.order.isEmpty() || arg(args, "overflow", "yes").toLowerCase().startsWith("n");
 	for(Areas.Area a : ctx.areas.all()) {
 	    if(a.has("overflow", null) && !nooverflow)
 		overflow.add(a.id);
@@ -172,7 +175,7 @@ public class DepositBot extends Bot {
 	 * storing never carries them along (3 straw below the cut-off went into
 	 * a pile with the others), and storing can use the fast "move all"
 	 * shortcuts. */
-	if(!lows.isEmpty()) {
+	if(!lows.isEmpty() && !noaway) {
 	    Predicate<WItem> lowmine = w -> {
 		String nm = BotContext.itemname(w);
 		return((nm != null) && !kept(nm, keep) && (only.isEmpty() || kept(nm, only)) && low.test(w));
@@ -375,7 +378,7 @@ public class DepositBot extends Bot {
 	 */
 	Predicate<WItem> toswill = w -> fromplan.test(w) && !lowq.test(w) && Swill.swills(ctx.areas, BotContext.itemname(w), BotContext.q(w));
 	Predicate<WItem> swlow = w -> fromplan.test(w) && Swill.toolow(ctx.areas, BotContext.itemname(w), BotContext.q(w));
-	if(any(ctx, toswill)) {
+	if(!noaway && any(ctx, toswill)) {
 	    /* The Shift+Ctrl pour takes every item of a kind: the low
 	     * copies of the kinds about to be poured are dropped in the Dumping
 	     * zone first; a kind whose low copies stay carried isn't poured. */
@@ -417,7 +420,7 @@ public class DepositBot extends Bot {
 	 * in the nearest Dumping zone instead of going to overflow.
 	 */
 	Predicate<WItem> junk = w -> fromplan.test(w) && !reserved.contains(w) && (dl.dumps(BotContext.itemname(w)) || low.test(w) || swlow.test(w));
-	if(any(ctx, junk)) {
+	if(!noaway && any(ctx, junk)) {
 	    Set<Integer> dumps = new LinkedHashSet<>();
 	    for(Areas.Area a : ctx.areas.all()) {
 		if(a.has("dump", null))
@@ -470,7 +473,7 @@ public class DepositBot extends Bot {
 	    ctx.log("Inventory deposited.");
 	else
 	    ctx.log("Deposit finished; still in the inventory: %s%s", String.join(", ", still),
-		    nooverflow ? " (an order run: Overflow is not used)" : overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
+		    noaway ? " (no room in their areas)" : nooverflow ? " (an order run: Overflow is not used)" : overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
     }
 
     private static boolean kept(String nm, List<String> keep) {

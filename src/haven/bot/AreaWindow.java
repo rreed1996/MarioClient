@@ -514,7 +514,7 @@ public class AreaWindow extends Window {
 		    p.add(new Label("Storage kind:"), 0, y + UI.scale(3));
 		    Button kb = p.add(new Button(cw - LX, Areas.storagekind(a), (Runnable)null), LX, y - UI.scale(2));
 		    kb.action(() -> menuunder(this, kb, kb.sz.x, Areas.KINDS,
-					      Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take", "Stockpiles; one item, the same in Put and Take"),
+					      Areas.KINDTIPS,
 					      k -> setkind(a, k)));
 		    kb.settip("Which kind of storage this Storage area uses (bots use only that kind here)");
 		    y += UI.scale(30);
@@ -532,6 +532,28 @@ public class AreaWindow extends Window {
 				}
 			    }, LX, y).settip("How full Manage inventory keeps this area's containers, in percent of all their squares: over it, the lowest quality of the Put items goes out (to swill, the Dumping zone or Overflow) until it is at or just below. Empty: no fill limit");
 			y += UI.scale(30);
+		    } else if(Areas.KLIFT.equals(Areas.storagekind(a))) {
+			/* Which liftable objects are kept here: one tick box per kind the bots know. */
+			p.add(new Label("Objects kept here:"), 0, y + UI.scale(3));
+			y += UI.scale(22);
+			for(Liftables.Kind lk : Liftables.KINDS) {
+			    CheckBox cb = new CheckBox(lk.label);
+			    cb.a = Liftables.kinds(a).contains(lk.key);
+			    cb.changed(on -> {
+				    List<String> ks = Liftables.kinds(a);
+				    ks.remove(lk.key);
+				    if(on)
+					ks.add(lk.key);
+				    List<String> nsp = Liftables.withkinds(a.specs, ks);
+				    a.specs.clear();
+				    a.specs.addAll(nsp);
+				    touch();
+				});
+			    cb.settip(lk.tip);
+			    p.add(cb, 0, y);
+			    y += UI.scale(22);
+			}
+			y += UI.scale(8);
 		    }
 		} else if(r.equals(Areas.MILK)) {
 		    y = head(p, pretty(r), y);

@@ -156,8 +156,7 @@ public class BotParams {
 	bot("manage", "Manage inventory", "Above keep amounts into Storage areas (then swill, the Dumping zone for Dump-list items, else Overflow); Storage areas over their limits, Fill % or most piles trimmed, lowest quality first (barrels: the lowest emptied); quality seed chests merged, down to half full (or their Fill %) and packed. Replaces Surplus to swill.",
 	    text("quality", "Quality seed areas", "", false, "Names of the quality seed areas, comma separated (empty: every area with the Quality seeds role): their chests are kept at most half full, or their Fill %"),
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
-	bot("tidy", "Tidy storage", "Takes what doesn't belong in a Storage area's containers to where it belongs (its area, swill, Overflow, else the Dumping zone); wrong barrels and stockpiles are reported.",
-	    area("area", "Storage area", Areas.STORAGE, false, "The Storage area to tidy. Empty: the nearest one"),
+	bot("tidy", "Tidy storage", "Walks every waypoint of a route network (Route network below; empty: the one the character stands in) and finds a home for what is out of place: items in containers that belong in another area, and empty barrels outside every area, which go to a liftable objects Storage area. Nothing is ever dumped; what has no home stays where it is.",
 	    yesno("dry", "Only show the plan", "no", "Open the containers and say what would move where, without moving anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
