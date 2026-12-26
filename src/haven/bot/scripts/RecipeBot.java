@@ -29,6 +29,7 @@ public class RecipeBot extends Bot {
     private Map<String, Set<String>> tested;
     private final Map<String, int[]> baseline = new HashMap<>();
     private boolean dirty = false;
+    private final Set<Long> visited = new HashSet<>();
     private int newfits = 0, opened = 0, barrels = 0, skipped = 0;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
@@ -220,6 +221,65 @@ public class RecipeBot extends Bot {
 	return(m);
     }
 
+    /*
+     * Opens e's craft window for the storage walk, where only its ingredients' places matter: the new
+     * window with its ingredients, without closing the one before or waiting for names and tools.
+     */
+    static Makewindow show(BotContext ctx, Entry e) {
+	Makewindow before = craftwnd(ctx);
+	synchronized(ctx.ui) {
+	    e.pag.button().use(new MenuGrid.Interaction(1, 0));
+	}
+	ctx.touch();
+	Makewindow[] got = {null};
+	ctx.waitfor(() -> {
+		Makewindow m = craftwnd(ctx);
+		if((m != null) && (m != before) && !m.outputs.isEmpty())
+		    got[0] = m;
+		return(got[0] != null);
+	    }, 4000);
+	return(got[0]);
+    }
+
+    /* The marks on inv's items once they have stopped changing for 200 ms (at most 1.5 s). */
+    private static Map<WItem, Set<Integer>> settledmarks(BotContext ctx, Inventory inv) {
+	Map<WItem, Set<Integer>> mk = marks(ctx, inv);
+	long still = System.currentTimeMillis(), end = still + 1500;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(50);
+	    Map<WItem, Set<Integer>> now = marks(ctx, inv);
+	    if(!now.equals(mk)) {
+		mk = now;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 200) {
+		break;
+	    }
+	}
+	return(mk);
+    }
+
+    /* The ingredient counts of m once they have stopped changing for 200 ms (at most 1.5 s). */
+    private static int[] settledcounts(BotContext ctx, Makewindow m) {
+	int[] c = counts(ctx, m);
+	long still = System.currentTimeMillis(), end = still + 1500;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(50);
+	    int[] now = counts(ctx, m);
+	    if(!Arrays.equals(now, c)) {
+		c = now;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 200) {
+		break;
+	    }
+	}
+	return(c);
+    }
+
+    /* An item's resource without the small/ folder some recipes and items name it by. */
+    static String plainres(String res) {
+	return(res.replace("/small/", "/"));
+    }
+
     private static List<String> names(BotContext ctx, List<Indir<Resource>> rs) {
 	List<String> ret = new ArrayList<>();
 	List<Indir<Resource>> l;
@@ -388,11 +448,6 @@ public class RecipeBot extends Bot {
 	return(ret);
     }
 
-    /* The game has counted every ingredient of the window (one count message each). */
-    private static void waitcounted(BotContext ctx, Makewindow m) {
-	ctx.waitfor(() -> m.uses >= m.inputs.size(), 1500);
-    }
-
     private static int[] counts(BotContext ctx, Makewindow m) {
 	synchronized(ctx.ui) {
 	    int[] ret = new int[m.inputs.size()];
@@ -484,13 +539,15 @@ public class RecipeBot extends Bot {
 	tested = Recipes.tested();
 	/* Every ingredient, and those that may take several kinds: an ingredient named by an item the game
 	 * has shown as itself takes that item; the rest (Milk, Block of Wood) are tried against storage. */
-	Set<String> known = new HashSet<>(Ledger.items().keySet());
+	Set<String> known = new HashSet<>();
+	for(String k : Ledger.items().keySet())
+	    known.add(plainres(k));
 	Map<String, String> allin = new LinkedHashMap<>();
 	Set<String> groups = new TreeSet<>();
 	for(Recipes.Recipe r : rs) {
 	    for(Recipes.Part p : r.in) {
 		allin.put(p.res, p.name);
-		if(thorough || !known.contains(p.res))
+		if(thorough || !known.contains(plainres(p.res)))
 		    groups.add(p.res);
 	    }
 	}
@@ -574,6 +631,8 @@ public class RecipeBot extends Bot {
 
     private void containers(BotContext ctx, Areas.Area a, Area tiles, Map<String, Entry> entries, List<Recipes.Recipe> cover, Set<String> groups, Map<String, String> allin, Set<String> pend) {
 	List<Gob> left = new ArrayList<>(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g))));
+	/* Areas overlap: a container is opened once a run. */
+	left.removeIf(g -> !visited.add(g.id));
 	/* Only the containers that held something unchecked. */
 	if(pend != null)
 	    left.removeIf(g -> !pend.contains(stockkey(ctx, g)));
@@ -603,8 +662,10 @@ public class RecipeBot extends Bot {
 	    FullLooks.sawcontents(c, kinds.isEmpty());
 	    /* An ingredient named by this very item. */
 	    for(String k : kinds) {
-		if(allin.containsKey(k))
-		    addfit(ctx, k, allin.get(k), k);
+		for(Map.Entry<String, String> in : allin.entrySet()) {
+		    if(plainres(in.getKey()).equals(plainres(k)))
+			addfit(ctx, in.getKey(), in.getValue(), k);
+		}
 	    }
 	    Set<String> need = new HashSet<>();
 	    for(String k : plain) {
@@ -616,29 +677,25 @@ public class RecipeBot extends Bot {
 	    }
 	    if(!need.isEmpty()) {
 		ctx.note("Showing %d kind(s) in the %s at %s (%s) to the recipes", kinds.size(), Inv.shortname(BotContext.resname(c)), c.rc, a.name);
-		Set<String> shown = new HashSet<>();
 		for(Recipes.Recipe r : showing(cover, need)) {
 		    ctx.check();
-		    /* The marks of the recipe before are gone before the next one is opened. */
-		    closecraft(ctx);
-		    ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
-		    Makewindow m = open(ctx, entries.get(r.id));
+		    Makewindow m = show(ctx, entries.get(r.id));
 		    if(m == null)
 			continue;
-		    waitcounted(ctx, m);
-		    /* Marks come item by item: read once they have stopped changing. */
-		    Map<WItem, Set<Integer>> mk = marks(ctx, inv);
-		    long still = System.currentTimeMillis(), end = still + 1500;
-		    while(System.currentTimeMillis() < end) {
-			ctx.sleep(50);
-			Map<WItem, Set<Integer>> now = marks(ctx, inv);
-			if(!now.equals(mk)) {
-			    mk = now;
-			    still = System.currentTimeMillis();
-			} else if(System.currentTimeMillis() - still >= 250) {
-			    break;
-			}
-		    }
+		    Map<WItem, Set<Integer>> mk = settledmarks(ctx, inv);
+		    if(mk.isEmpty())
+			continue;
+		    /*
+		     * Something is marked. Marks left from the recipe before would be read as this one's, so
+		     * a find is read again the careful way: the window closed, every mark gone, then this
+		     * recipe alone.
+		     */
+		    closecraft(ctx);
+		    ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
+		    m = open(ctx, entries.get(r.id));
+		    if(m == null)
+			continue;
+		    mk = settledmarks(ctx, inv);
 		    for(Map.Entry<WItem, Set<Integer>> e : mk.entrySet()) {
 			String k = kindof(e.getKey());
 			for(int idx : e.getValue()) {
@@ -646,8 +703,9 @@ public class RecipeBot extends Bot {
 				addfit(ctx, r.in.get(idx).res, r.in.get(idx).name, k);
 			}
 		    }
-		    shown.addAll(resof(r));
 		}
+		/* Shown or not (a window that didn't open): not tried again for these kinds. */
+		Set<String> shown = new HashSet<>(need);
 		shown.retainAll(groups);
 		for(String k : plain) {
 		    if(!tested.containsKey(k))
@@ -658,6 +716,9 @@ public class RecipeBot extends Bot {
 		closecraft(ctx);
 	    }
 	    ctx.closewait(inv);
+	    /* Kept as it goes: a run stopped midway loses nothing. */
+	    if(dirty)
+		save();
 	}
     }
 
@@ -666,11 +727,10 @@ public class RecipeBot extends Bot {
 	int[] b = baseline.get(r.id);
 	if(b != null)
 	    return(b);
-	Makewindow m = open(ctx, e);
+	Makewindow m = show(ctx, e);
 	if(m == null)
 	    return(null);
-	waitcounted(ctx, m);
-	b = counts(ctx, m);
+	b = settledcounts(ctx, m);
 	baseline.put(r.id, b);
 	return(b);
     }
@@ -678,7 +738,7 @@ public class RecipeBot extends Bot {
     private void barrels(BotContext ctx, Areas.Area a, Area tiles, Map<String, Entry> entries, List<Recipes.Recipe> cover, Set<String> groups) {
 	List<Gob> left = new ArrayList<>();
 	for(Gob b : Barrels.inarea(ctx, tiles)) {
-	    if(Barrels.filled(b))
+	    if(Barrels.filled(b) && visited.add(b.id))
 		left.add(b);
 	}
 	Map<String, String> stock = new LinkedHashMap<>();
@@ -737,20 +797,10 @@ public class RecipeBot extends Bot {
 		    int[] bs = bases.get(r.id);
 		    if(bs == null)
 			continue;
-		    Makewindow m = open(ctx, entries.get(r.id));
+		    Makewindow m = show(ctx, entries.get(r.id));
 		    if(m == null)
 			continue;
-		    waitcounted(ctx, m);
-		    /* The count rises once the game has looked into the barrel: wait for a rise, a short while. */
-		    ctx.waitfor(() -> {
-			    int[] now = counts(ctx, m);
-			    for(int i = 0; (i < now.length) && (i < bs.length); i++) {
-				if(now[i] > bs[i])
-				    return(true);
-			    }
-			    return(false);
-			}, 600);
-		    int[] now = counts(ctx, m);
+		    int[] now = settledcounts(ctx, m);
 		    for(int i = 0; (i < now.length) && (i < bs.length) && (i < r.in.size()); i++) {
 			Recipes.Part p = r.in.get(i);
 			if(now[i] > bs[i])
@@ -760,6 +810,7 @@ public class RecipeBot extends Bot {
 		    }
 		    shown.addAll(resof(r));
 		}
+		shown.addAll(need);
 		shown.retainAll(groups);
 		if(tested.computeIfAbsent(key, x -> new TreeSet<>()).addAll(shown))
 		    dirty = true;
