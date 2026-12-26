@@ -678,7 +678,7 @@ Under `~/.haven-bot/`:
 - `treelog.txt`: every tree the tree farm planted, with when and its quality
 - `treehistory.txt`: the records of trees the tree farm planted and later felled, for `!report trees`
 - `buffs.txt`: every buff seen per character with when it was last there and its text, for buff alerts
-- `recipes.txt`, `recipefits.txt`, `recipetested.txt`, `recipeliquids.txt`: the craft recipes read by `recipes`, what in storage fits each ingredient, which kinds were already checked, and what each barrel held
+- `recipes.txt`, `recipefits.txt`, `recipechecked.txt`, `recipeliquids.txt`: the craft recipes read by `recipes`, what in storage fits each ingredient, which kinds were already checked, and what each barrel held
 - `danger.txt`: the dangerous animal list and the distance kept (shared by Shared setup)
 - `postmute.txt`: kinds of #information post not posted (`!mute`)
 - `buffmute.txt`: buffs not alerted (`!mutebuff`; `text:NAME` lines silence text changes)

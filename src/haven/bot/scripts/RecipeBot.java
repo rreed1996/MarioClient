@@ -30,6 +30,8 @@ public class RecipeBot extends Bot {
     private final Map<String, int[]> baseline = new HashMap<>();
     private boolean dirty = false;
     private final Set<Long> visited = new HashSet<>();
+    /* How long after a recipe is shown its marks may still arrive. */
+    private static final long LAG = 1500;
     private int newfits = 0, opened = 0, barrels = 0, skipped = 0;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
@@ -241,13 +243,13 @@ public class RecipeBot extends Bot {
 	return(got[0]);
     }
 
-    /* The marks on inv's items once they have stopped changing for 200 ms (at most 1.5 s). */
-    private static Map<WItem, Set<Integer>> settledmarks(BotContext ctx, Inventory inv) {
-	Map<WItem, Set<Integer>> mk = marks(ctx, inv);
+    /* The marks on inv's items, by kind, once they have stopped changing for 200 ms (at most 1.5 s). */
+    private static Map<String, Set<Integer>> settledmarks(BotContext ctx, Inventory inv) {
+	Map<String, Set<Integer>> mk = marks(ctx, inv);
 	long still = System.currentTimeMillis(), end = still + 1500;
 	while(System.currentTimeMillis() < end) {
 	    ctx.sleep(50);
-	    Map<WItem, Set<Integer>> now = marks(ctx, inv);
+	    Map<String, Set<Integer>> now = marks(ctx, inv);
 	    if(!now.equals(mk)) {
 		mk = now;
 		still = System.currentTimeMillis();
@@ -436,13 +438,30 @@ public class RecipeBot extends Bot {
     }
 
     /* The marks the game put on the items of inv for the open recipe: item -> ingredient places. */
-    private static Map<WItem, Set<Integer>> marks(BotContext ctx, Inventory inv) {
-	Map<WItem, Set<Integer>> ret = new IdentityHashMap<>();
+    private static Map<String, Set<Integer>> marks(BotContext ctx, Inventory inv) {
+	Map<String, Set<Integer>> ret = new TreeMap<>();
 	String key = GameFacts.s("info.craftprep");
 	for(WItem w : ctx.items(inv)) {
-	    for(Object[] e : ActionLog.rawentries(w.item)) {
-		if(key.equals(e[0]) && (e.length >= 2) && (e[1] instanceof Number))
-		    ret.computeIfAbsent(w, k -> new TreeSet<>()).add(((Number)e[1]).intValue());
+	    String k = kindof(w);
+	    if(k == null)
+		continue;
+	    /* A stack is marked on the items inside it. */
+	    List<GItem> its = new ArrayList<>();
+	    its.add(w.item);
+	    synchronized(ctx.ui) {
+		Widget c = w.item.contents;
+		if(c != null) {
+		    for(Widget ch = c.child; ch != null; ch = ch.next) {
+			if(ch instanceof GItem)
+			    its.add((GItem)ch);
+		    }
+		}
+	    }
+	    for(GItem it : its) {
+		for(Object[] e : ActionLog.rawentries(it)) {
+		    if(key.equals(e[0]) && (e.length >= 2) && (e[1] instanceof Number))
+			ret.computeIfAbsent(k, x -> new TreeSet<>()).add(((Number)e[1]).intValue());
+		}
 	    }
 	}
 	return(ret);
@@ -677,32 +696,73 @@ public class RecipeBot extends Bot {
 	    }
 	    if(!need.isEmpty()) {
 		ctx.note("Showing %d kind(s) in the %s at %s (%s) to the recipes", kinds.size(), Inv.shortname(BotContext.resname(c)), c.rc, a.name);
-		for(Recipes.Recipe r : showing(cover, need)) {
+		/*
+		 * The marks of a recipe come a moment after its window, often when the next recipe is already
+		 * up. So a mark is not taken as the shown recipe's: it names the recipes shown just before it
+		 * as the ones to read again, each alone, and only that reading is recorded.
+		 */
+		Map<String, Set<String>> no = new HashMap<>();
+		Deque<Object[]> recent = new ArrayDeque<>();
+		List<Recipes.Recipe> list = showing(cover, need);
+		for(int i = 0; i <= list.size(); i++) {
 		    ctx.check();
-		    Makewindow m = show(ctx, entries.get(r.id));
-		    if(m == null)
-			continue;
-		    Map<WItem, Set<Integer>> mk = settledmarks(ctx, inv);
+		    Map<String, Set<Integer>> mk;
+		    if(i < list.size()) {
+			Recipes.Recipe r = list.get(i);
+			if(show(ctx, entries.get(r.id)) == null)
+			    continue;
+			recent.add(new Object[] {r, System.currentTimeMillis()});
+			mk = marks(ctx, inv);
+		    } else {
+			/* The last recipes' marks may still be on their way. */
+			mk = settledmarks(ctx, inv);
+		    }
+		    long now = System.currentTimeMillis();
+		    while(!recent.isEmpty() && (now - (Long)recent.peekFirst()[1] > LAG))
+			recent.removeFirst();
 		    if(mk.isEmpty())
 			continue;
-		    /*
-		     * Something is marked. Marks left from the recipe before would be read as this one's, so
-		     * a find is read again the careful way: the window closed, every mark gone, then this
-		     * recipe alone.
-		     */
-		    closecraft(ctx);
-		    ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
-		    m = open(ctx, entries.get(r.id));
-		    if(m == null)
+		    List<Recipes.Recipe> again = new ArrayList<>();
+		    for(Object[] rc : recent) {
+			Recipes.Recipe x = (Recipes.Recipe)rc[0];
+			boolean open = false;
+			for(Map.Entry<String, Set<Integer>> e : mk.entrySet()) {
+			    for(int idx : e.getValue()) {
+				if((idx < 0) || (idx >= x.in.size()))
+				    continue;
+				String ing = x.in.get(idx).res;
+				Recipes.Fit f = fits.get(ing);
+				Set<String> n = no.get(e.getKey());
+				if(((f == null) || !f.kinds.contains(e.getKey())) && ((n == null) || !n.contains(ing)))
+				    open = true;
+			    }
+			}
+			if(open)
+			    again.add(x);
+		    }
+		    if(again.isEmpty())
 			continue;
-		    mk = settledmarks(ctx, inv);
-		    for(Map.Entry<WItem, Set<Integer>> e : mk.entrySet()) {
-			String k = kindof(e.getKey());
-			for(int idx : e.getValue()) {
-			    if((k != null) && (idx >= 0) && (idx < r.in.size()))
-				addfit(ctx, r.in.get(idx).res, r.in.get(idx).name, k);
+		    for(Recipes.Recipe x : again) {
+			ctx.check();
+			closecraft(ctx);
+			ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
+			if(open(ctx, entries.get(x.id)) == null)
+			    continue;
+			ctx.waitfor(() -> !marks(ctx, inv).isEmpty(), LAG);
+			Map<String, Set<Integer>> got = settledmarks(ctx, inv);
+			for(String k : kinds) {
+			    Set<Integer> at = got.get(k);
+			    for(int idx = 0; idx < x.in.size(); idx++) {
+				if((at != null) && at.contains(idx))
+				    addfit(ctx, x.in.get(idx).res, x.in.get(idx).name, k);
+				else
+				    no.computeIfAbsent(k, z -> new HashSet<>()).add(x.in.get(idx).res);
+			    }
 			}
 		    }
+		    closecraft(ctx);
+		    ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
+		    recent.clear();
 		}
 		/* Shown or not (a window that didn't open): not tried again for these kinds. */
 		Set<String> shown = new HashSet<>(need);
