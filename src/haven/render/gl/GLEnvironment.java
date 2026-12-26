@@ -389,12 +389,31 @@ public abstract class GLEnvironment implements Environment {
 	return(new Submission(gcmd));
     }
 
+    /* How long finish() waits for a query the graphics card is late answering (nanoseconds). */
+    private static final long LATEQUERY = 5000000000L;
+
     public void finish(GL gl) throws InterruptedException {
 	synchronized(drawmon) {
 	    gl.glFinish();
 	    checkqueries(gl);
-	    if(!queries.isEmpty())
-		throw(new AssertionError("active queries left after glFinish"));
+	    if(!queries.isEmpty()) {
+		/* glFinish doesn't promise that a query's answer can be read the moment it returns: now
+		 * and then a driver hands it over a little later. That is waited for (it is asked again
+		 * until it is there) instead of failing the frame; only an answer that never comes is an error. */
+		int left = queries.size();
+		String kind = queries.get(0).getClass().getSimpleName();
+		long start = System.nanoTime();
+		while(true) {
+		    Thread.sleep(1);
+		    gl.glFinish();
+		    checkqueries(gl);
+		    if(queries.isEmpty())
+			break;
+		    if(System.nanoTime() - start > LATEQUERY)
+			throw(new AssertionError("active queries left after glFinish (" + queries.size() + " still unanswered after " + ((System.nanoTime() - start) / 1000000) + " ms, first a " + queries.get(0).getClass().getSimpleName() + ")"));
+		}
+		System.err.println(java.time.LocalTime.now().withNano(0) + " graphics: " + left + " late answer(s) from the graphics card (" + kind + ") waited for, " + ((System.nanoTime() - start) / 1000000) + " ms");
+	    }
 	    synccallbacks();
 	}
     }
