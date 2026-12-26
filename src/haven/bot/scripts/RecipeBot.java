@@ -9,7 +9,7 @@ import java.util.*;
  * recipes do=all|learn|walk|new area= only= relearn=no thorough=no
  * learn: opens every recipe of the craft menu and records what its craft window shows
  *        (ingredients, optional ones, results, tools, quality skills). Uses no materials.
- * walk:  goes through the Storage areas (containers and barrels, never stockpiles) with
+ * walk:  goes through the Storage areas (containers and barrels, never stockpiles) and the Milk source and Drinking hub areas (barrels and cisterns) with
  *        craft windows open and records which kinds in storage the game accepts for each
  *        ingredient: an item by the mark the game puts on it, a barrel's contents by the
  *        ingredient's count rising while the barrel's window is open.
@@ -592,7 +592,7 @@ public class RecipeBot extends Bot {
 		continue;
 	    }
 	    String kind = Areas.storagekind(a);
-	    if((kind != null) && !kind.equals(Areas.KPILES))
+	    if(((kind != null) && !kind.equals(Areas.KPILES)) || liquidarea(a))
 		todo.add(a);
 	}
 	if(todo.isEmpty())
@@ -708,6 +708,16 @@ public class RecipeBot extends Bot {
 	    if(dirty)
 		save();
 	}
+    }
+
+    /* Milk source and Drinking hub areas: barrels and cisterns of milk and water. */
+    private static boolean liquidarea(Areas.Area a) {
+	for(String sp : a.specs) {
+	    String r = Areas.rolename(sp);
+	    if(r.equals(Areas.MILK) || r.equals(Areas.DRINKHUB))
+		return(true);
+	}
+	return(false);
     }
 
     private boolean known(String ing, String kind) {
@@ -948,6 +958,13 @@ public class RecipeBot extends Bot {
 	    if(Barrels.filled(b) && visited.add(b.id))
 		left.add(b);
 	}
+	Set<Long> cisterns = new HashSet<>();
+	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Swill.CISTERN)))) {
+	    if(visited.add(c.id)) {
+		left.add(c);
+		cisterns.add(c.id);
+	    }
+	}
 	Map<String, String> stock = new LinkedHashMap<>();
 	for(String ln : Store.read(Recipes.LIQUIDS)) {
 	    int t = ln.indexOf('\t');
@@ -959,7 +976,24 @@ public class RecipeBot extends Bot {
 	    ctx.check();
 	    Gob b = ctx.nearest(left);
 	    left.remove(b);
-	    String look = Barrels.contents(b);
+	    boolean cistern = cisterns.contains(b.id);
+	    String cap = GameFacts.s(cistern ? "win.cistern" : "win.barrel"), what = cistern ? "Cistern" : "Barrel";
+	    String look = cistern ? null : Barrels.contents(b);
+	    if(cistern) {
+		/* Nothing on a cistern shows what it holds: its window is read once first. */
+		closecraft(ctx);
+		Window pre = Reach.openwnd(ctx, b, cap);
+		if(pre == null) {
+		    skipped++;
+		    continue;
+		}
+		ctx.waitfor(() -> !ctx.texts(pre).isEmpty(), 1500);
+		String nm = liquidname(ctx.texts(pre));
+		ctx.closewait(pre);
+		if(nm.isEmpty())
+		    continue;
+		look = "cistern:" + nm;
+	    }
 	    String key = Recipes.LIQUID + ((look == null) ? "?" : look);
 	    Set<String> t = tested.get(key);
 	    Set<String> need = new HashSet<>();
@@ -978,7 +1012,7 @@ public class RecipeBot extends Bot {
 		    bases.put(r.id, bs);
 	    }
 	    closecraft(ctx);
-	    Window w = Reach.openwnd(ctx, b, GameFacts.s("win.barrel"));
+	    Window w = Reach.openwnd(ctx, b, cap);
 	    if(w == null) {
 		skipped++;
 		continue;
@@ -988,7 +1022,7 @@ public class RecipeBot extends Bot {
 	    List<String> tx = ctx.texts(w);
 	    String name = liquidname(tx);
 	    double q = ctx.quality(w);
-	    ctx.note("Barrel at %s (%s): %s", b.rc, a.name, String.join(" / ", tx));
+	    ctx.note("%s at %s (%s): %s", what, b.rc, a.name, String.join(" / ", tx));
 	    try {
 		String sk = ctx.lc.loc(b.rc).encode() + "|" + BotContext.resname(b);
 		stock.put(sk, Json.write(Json.map("name", name, "text", String.join(" / ", tx), "q", q, "look", (look == null) ? "" : look,
@@ -1013,7 +1047,7 @@ public class RecipeBot extends Bot {
 			if(now[i] > bs[i])
 			    addfit(ctx, p.res, p.name, Recipes.LIQUID + name);
 			else if(!p.opt && (bs[i] >= p.num) && groups.contains(p.res))
-			    ctx.note("%s: %s is already covered by what the character carries; the barrel can't be told apart", r.name, p.name);
+			    ctx.note("%s: %s is already covered by what the character carries; the %s can't be told apart", r.name, p.name, what.toLowerCase());
 		    }
 		    shown.addAll(resof(r));
 		}
