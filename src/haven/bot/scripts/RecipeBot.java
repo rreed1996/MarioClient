@@ -28,6 +28,10 @@ public class RecipeBot extends Bot {
     private Map<String, Recipes.Fit> fits;
     private Map<String, Set<String>> tested;
     private final Map<String, int[]> baseline = new HashMap<>();
+    /* The recipes this character can open, and per ingredient the recipe to show a liquid with where the
+     * usual one is already filled by what the character carries (null: none asks for more than is carried). */
+    private List<Recipes.Recipe> mine = new ArrayList<>();
+    private final Map<String, Recipes.Recipe> larger = new HashMap<>();
     private boolean dirty = false;
     private final Set<Long> visited = new HashSet<>();
     /* How long after a recipe is shown its marks may still arrive. */
@@ -573,6 +577,7 @@ public class RecipeBot extends Bot {
 	    }
 	}
 	List<Recipes.Recipe> cover = cover(rs, groups);
+	mine = rs;
 	ctx.log("Recipes: %d recipes use %d different ingredients; %d of them may take several kinds, shown to storage with %d recipes",
 		rs.size(), allin.size(), groups.size(), cover.size());
 	Set<String> pendareas = new HashSet<>();
@@ -708,6 +713,15 @@ public class RecipeBot extends Bot {
 	    if(dirty)
 		save();
 	}
+    }
+
+    private static int numof(Recipes.Recipe r, String res) {
+	int n = 0;
+	for(Recipes.Part p : r.in) {
+	    if(p.res.equals(res))
+		n = Math.max(n, p.num);
+	}
+	return(n);
     }
 
     /* Milk source and Drinking hub areas: barrels and cisterns of milk and water. */
@@ -979,37 +993,79 @@ public class RecipeBot extends Bot {
 	    boolean cistern = cisterns.contains(b.id);
 	    String cap = GameFacts.s(cistern ? "win.cistern" : "win.barrel"), what = cistern ? "Cistern" : "Barrel";
 	    String look = cistern ? null : Barrels.contents(b);
-	    if(cistern) {
-		/* Nothing on a cistern shows what it holds: its window is read once first. */
-		closecraft(ctx);
-		Window pre = Reach.openwnd(ctx, b, cap);
-		if(pre == null) {
-		    skipped++;
-		    continue;
-		}
-		ctx.waitfor(() -> !ctx.texts(pre).isEmpty(), 1500);
-		String nm = liquidname(ctx.texts(pre));
-		ctx.closewait(pre);
-		if(nm.isEmpty())
-		    continue;
-		look = "cistern:" + nm;
+	    /* Barrels of different milks look alike and nothing on a cistern shows what it holds: the window is read once first. */
+	    closecraft(ctx);
+	    Window pre = Reach.openwnd(ctx, b, cap);
+	    if(pre == null) {
+		skipped++;
+		continue;
 	    }
-	    String key = Recipes.LIQUID + ((look == null) ? "?" : look);
+	    ctx.waitfor(() -> !ctx.texts(pre).isEmpty(), 1500);
+	    String nm = liquidname(ctx.texts(pre));
+	    ctx.closewait(pre);
+	    String key = Recipes.LIQUID + (nm.isEmpty() ? "?" : nm);
 	    Set<String> t = tested.get(key);
 	    Set<String> need = new HashSet<>();
 	    for(String g : groups) {
 		if((t == null) || !t.contains(g))
 		    need.add(g);
 	    }
-	    List<Recipes.Recipe> show = showing(cover, need);
+	    List<Recipes.Recipe> show = new ArrayList<>(nm.isEmpty() ? Collections.<Recipes.Recipe>emptyList() : showing(cover, need));
 	    /* Counts without the barrel first, while no storage window is open. */
-	    closecraft(ctx);
 	    Map<String, int[]> bases = new HashMap<>();
-	    for(Recipes.Recipe r : show) {
+	    Set<String> carried = new HashSet<>();
+	    for(Recipes.Recipe r : new ArrayList<>(show)) {
 		ctx.check();
 		int[] bs = base(ctx, r, entries.get(r.id));
-		if(bs != null)
-		    bases.put(r.id, bs);
+		if(bs == null)
+		    continue;
+		bases.put(r.id, bs);
+		/*
+		 * A count stops at what the recipe asks for. Where the character's own milk or water already
+		 * fills it, the barrel changes nothing: a recipe asking for more than is carried is shown too.
+		 */
+		for(int i = 0; (i < bs.length) && (i < r.in.size()); i++) {
+		    Recipes.Part p = r.in.get(i);
+		    if(!need.contains(p.res) || (bs[i] < p.num))
+			continue;
+		    if(!larger.containsKey(p.res)) {
+			List<Recipes.Recipe> cands = new ArrayList<>();
+			for(Recipes.Recipe x : mine) {
+			    for(Recipes.Part xp : x.in) {
+				if(xp.res.equals(p.res) && (xp.num > p.num)) {
+				    cands.add(x);
+				    break;
+				}
+			    }
+			}
+			cands.sort((x, y) -> Integer.compare(numof(y, p.res), numof(x, p.res)));
+			Recipes.Recipe found = null;
+			for(Recipes.Recipe x : cands.subList(0, Math.min(3, cands.size()))) {
+			    int[] xb = base(ctx, x, entries.get(x.id));
+			    if(xb == null)
+				continue;
+			    boolean free = false;
+			    for(int j = 0; (j < xb.length) && (j < x.in.size()); j++) {
+				if(x.in.get(j).res.equals(p.res) && (xb[j] < x.in.get(j).num))
+				    free = true;
+			    }
+			    if(free) {
+				found = x;
+				break;
+			    }
+			}
+			larger.put(p.res, found);
+			if(found == null)
+			    ctx.log("Recipes: the character carries enough %s for every recipe, so %ss can't be checked for it; put it away and run again", p.name, what.toLowerCase());
+		    }
+		    Recipes.Recipe x = larger.get(p.res);
+		    if(x == null) {
+			carried.add(p.res);
+		    } else if(!bases.containsKey(x.id)) {
+			show.add(x);
+			bases.put(x.id, base(ctx, x, entries.get(x.id)));
+		    }
+		}
 	    }
 	    closecraft(ctx);
 	    Window w = Reach.openwnd(ctx, b, cap);
@@ -1046,13 +1102,13 @@ public class RecipeBot extends Bot {
 			Recipes.Part p = r.in.get(i);
 			if(now[i] > bs[i])
 			    addfit(ctx, p.res, p.name, Recipes.LIQUID + name);
-			else if(!p.opt && (bs[i] >= p.num) && groups.contains(p.res))
-			    ctx.note("%s: %s is already covered by what the character carries; the %s can't be told apart", r.name, p.name, what.toLowerCase());
 		    }
 		    shown.addAll(resof(r));
 		}
 		shown.addAll(need);
 		shown.retainAll(groups);
+		/* Left to a run where the character doesn't carry it. */
+		shown.removeAll(carried);
 		if(tested.computeIfAbsent(key, x -> new TreeSet<>()).addAll(shown))
 		    dirty = true;
 		closecraft(ctx);
