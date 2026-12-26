@@ -565,6 +565,27 @@ public class AutoRun {
 	if(done)
 	    return;
 	done = true;
+	/*
+	 * The client always closes: with the graphics driver reset under it, the screenshot, the video's
+	 * end or the exit itself can wait on the graphics for good, and the Scheduler would keep the run
+	 * as going. Closed by force when the orderly way hasn't ended it in time.
+	 */
+	Thread hard = new HackThread(() -> {
+		try {
+		    Thread.sleep(Hidden.glost ? 20000 : 300000);
+		} catch(InterruptedException e) {
+		    return;
+		}
+		System.err.println(java.time.LocalTime.now().withNano(0) + " auto-run: the client didn't close by itself; closing it by force");
+		try {
+		    if((result != null) && !Files.exists(Paths.get(result)))
+			Files.write(Paths.get(result), ((ok ? "OK: " : "FAILED: ") + why + "\n").getBytes("UTF-8"));
+		} catch(Exception e) {
+		}
+		Runtime.getRuntime().halt(ok ? 0 : 2);
+	    }, "Auto-run forced exit");
+	hard.setDaemon(true);
+	hard.start();
 	/* The character as it ends the run (Characters tab, !char). */
 	if((gui != null) && !loginmode && !asleep && !lost) {
 	    try {
@@ -575,7 +596,7 @@ public class AutoRun {
 	    }
 	}
 	/* Recorded runs always get a screenshot, failures too. */
-	if(!ok || record)
+	if((!ok || record) && !Hidden.glost)
 	    screenshot();
 	try {
 	    if(result != null) {
