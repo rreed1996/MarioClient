@@ -7,12 +7,12 @@ import java.util.*;
  * Every craft recipe a character could open, read from its craft window
  * (recipes.txt, a line per recipe: menu action, tab, json), and what in storage
  * fits each ingredient (recipefits.txt: ingredient resource, tab, its name, tab,
- * the kinds that fit, comma separated). recipechecked.txt remembers which
+ * the kinds that fit, comma separated). recipeseen.txt remembers which
  * ingredients each kind in storage was already shown to. All three are written
  * by the Recipes job (scripts/RecipeBot).
  */
 public class Recipes {
-    public static final String FILE = "recipes.txt", FITS = "recipefits.txt", TESTED = "recipechecked.txt", LIQUIDS = "recipeliquids.txt";
+    public static final String FILE = "recipes.txt", FITS = "recipefits.txt", TESTED = "recipeseen.txt", LIQUIDS = "recipeliquids.txt";
     /* A fitting kind that is the contents of a barrel, not an item: "~Barley Flour". */
     public static final String LIQUID = "~";
 
