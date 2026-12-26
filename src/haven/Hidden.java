@@ -57,24 +57,101 @@ public class Hidden {
 	    work.release();
 	}
 
-	/* A frame that fails to draw is reported and the next one drawn: with this thread gone the
-	 * game's menus, placing and window closing stop working. */
+	/* When the frame being drawn was handed to the graphics card (0 when none is), and frames drawn so far. */
+	private volatile long drawing = 0;
+	private long frames = 0;
+
+	/*
+	 * A frame that fails to draw is reported and the next one drawn: with this thread gone the
+	 * game's menus, placing and window closing stop working. A lost graphics context (the driver was
+	 * reset under the game) never comes back, though: the run is ended, so the Scheduler sees it at once.
+	 */
 	private void loop() {
-	    int failed = 0;
+	    int failed = 0, row = 0;
+	    Thread wd = new HackThread(this::watch, "Hidden run drawing watch");
+	    wd.setDaemon(true);
+	    wd.start();
 	    try {
 		while(true) {
 		    work.acquire();
 		    work.drainPermits();
+		    long t0 = System.currentTimeMillis();
+		    drawing = t0;
 		    try {
 			gl.buf.display();
+			row = 0;
 		    } catch(RuntimeException | AssertionError e) {
+			row++;
+			note("frame " + frames + " failed to draw (" + row + " in a row): " + cause(e));
 			if(failed++ < 5)
 			    new Warning(e, "hidden run: a frame failed to draw; going on").issue();
+			if(contextlost(e) || (row >= 200)) {
+			    lost("the graphics were lost (the graphics driver was reset): the game can't draw any more");
+			    return;
+			}
+		    } finally {
+			drawing = 0;
+			frames++;
+		    }
+		    long took = System.currentTimeMillis() - t0;
+		    if(took >= SLOW)
+			note("frame " + frames + " took " + took + " ms to draw");
+		}
+	    } catch(InterruptedException e) {
+	    }
+	}
+
+	/* A frame the graphics card never finishes holds the drawing thread for good: the run is ended then too. */
+	private void watch() {
+	    try {
+		while(true) {
+		    Thread.sleep(1000);
+		    long t = drawing;
+		    if((t != 0) && (System.currentTimeMillis() - t >= STUCK)) {
+			note("frame " + frames + " has been drawing for " + (System.currentTimeMillis() - t) + " ms; giving up on the graphics");
+			lost("the graphics stopped answering (a frame never finished drawing)");
+			return;
 		    }
 		}
 	    } catch(InterruptedException e) {
 	    }
 	}
+    }
+
+    /* A frame slower than this is noted in the client's error file (milliseconds). */
+    private static final long SLOW = 1000;
+    /* A frame still drawing after this long means the graphics card isn't coming back (milliseconds). */
+    private static final long STUCK = 60000;
+    /* Set once the graphics are gone: nothing that needs a picture is tried any more. */
+    public static volatile boolean glost = false;
+
+    private static void note(String msg) {
+	System.err.println(java.time.LocalTime.now().withNano(0) + " hidden run: " + msg);
+    }
+
+    private static String cause(Throwable e) {
+	Throwable c = e;
+	while(c.getCause() != null)
+	    c = c.getCause();
+	return(String.valueOf(c));
+    }
+
+    /* GL error 1287 is GL_CONTEXT_LOST: the driver was reset and this context is dead. */
+    private static boolean contextlost(Throwable e) {
+	for(Throwable c = e; c != null; c = c.getCause()) {
+	    String m = c.getMessage();
+	    if((m != null) && m.contains("GL Error: 1287"))
+		return(true);
+	}
+	return(false);
+    }
+
+    private static void lost(String why) {
+	if(glost)
+	    return;
+	glost = true;
+	note(why);
+	AutoRun.finish(false, why);
     }
 
     /* Runs the game hidden until it ends. False when not a hidden run, or offscreen drawing
