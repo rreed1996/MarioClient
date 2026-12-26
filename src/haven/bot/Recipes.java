@@ -153,6 +153,16 @@ public class Recipes {
 	Store.write(FITS, out);
     }
 
+    /* The liquids and flours the storage walk has read from barrel and cistern windows. */
+    public static synchronized List<String> liquids() {
+	Set<String> ret = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+	for(String k : tested().keySet()) {
+	    if(k.startsWith(LIQUID) && !k.equals(LIQUID + "?") && (k.length() > LIQUID.length()))
+		ret.add(k.substring(LIQUID.length()));
+	}
+	return(new ArrayList<>(ret));
+    }
+
     /* Kind in storage -> the ingredient resources it was shown to with a craft window open. */
     public static synchronized Map<String, Set<String>> tested() {
 	Map<String, Set<String>> ret = new LinkedHashMap<>();

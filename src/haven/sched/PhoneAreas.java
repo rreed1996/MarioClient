@@ -91,6 +91,8 @@ class PhoneAreas {
 		    return(Liftables.withkinds(a.specs, ks));
 		}).when(Areas.KLIFT);
 	}
+	add("liquid", "Holds", "choice", "liquid", "The one liquid or flour this area's barrels and cisterns hold. The list is what the Learn recipes job has read from barrels so far", Areas.STORAGE,
+	    a -> Areas.liquid(a), (a, v) -> Areas.withliquid(a.specs, v)).when(Areas.KLIQ);
 	add("milk", "Milk", "choice", "milk", "Which milk this Milk source holds; the herd bot pours each kind only where it belongs", Areas.MILK,
 	    a -> Areas.milkkind(a.specs), (a, v) -> Areas.withmilk(a.specs, v));
 	add("tree", "Tree", "choice", "tree", "The kind of tree or bush grown here", FARM, a -> Trees.farm(a).kind, (a, v) -> farm(a, f -> new Trees.Farm(v, f.ew, f.ns, f.from, f.logs)));
@@ -216,7 +218,16 @@ class PhoneAreas {
 	ret.put("crop", opts("Not set", crops));
 	ret.put("storagekind", Arrays.asList(opt(Areas.KCONTAINERS, "Containers", "Chests, cupboards and the like; any number of items"),
 					     opt(Areas.KBARRELS, "Barrels", "One item, the same in Put and Take"), opt(Areas.KPILES, "Stockpiles", "One item, the same in Put and Take"),
-					     opt(Areas.KLIFT, "Liftable objects", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here")));
+					     opt(Areas.KLIFT, "Liftable objects", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here"),
+					     opt(Areas.KLIQ, "Liquids", "Barrels and cisterns of one liquid or flour; moved by carrying the barrel")));
+	Set<String> liq = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+	liq.addAll(Arrays.asList("Water", "Honey", "Milk", "Cowsmilk", "Goatsmilk", "Sheepsmilk"));
+	liq.addAll(haven.bot.Recipes.liquids());
+	for(Areas.Area a : ar.all()) {
+	    if(!Areas.liquid(a).isEmpty())
+		liq.add(Areas.liquid(a));
+	}
+	ret.put("liquid", opts("Not set", liq));
 	ret.put("milk", opts("Any kind", GameFacts.list("milk.kinds")));
 	Trees.reload();
 	ret.put("tree", opts("Not chosen", Trees.kindnames()));

@@ -343,7 +343,7 @@ public class LedgerTabs {
 	String k0 = Areas.storagekind(a);
 	JComboBox<String> kindf = new JComboBox<>(Areas.KINDS.toArray(new String[0]));
 	kindf.setSelectedItem((k0 == null) ? Areas.KCONTAINERS : k0);
-	kindf.setToolTipText("Storage role only: containers (any number of items), barrels or stockpiles (one item, the same in Put and Take), or liftables (empty barrels and the like, brought by the Tidy job)");
+	kindf.setToolTipText("Storage role only: containers (any number of items), barrels or stockpiles (one item, the same in Put and Take), liftables (empty barrels and the like, brought by the Tidy job), or liquids (barrels and cisterns of one liquid or flour)");
 	row.accept("Storage kind (Storage role):", kindf);
 	Color[] col = {a.color};
 	/* A swatch of the colour; click it to choose another. */
