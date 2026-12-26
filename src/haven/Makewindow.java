@@ -43,6 +43,8 @@ public class Makewindow extends Widget {
     public List<SpecWidget> outputs = Collections.emptyList();
     public List<Indir<Resource>> qmod = Collections.emptyList();
     public List<Indir<Resource>> tools = new ArrayList<>();;
+    /* Ingredient count messages received since the window opened. */
+    public volatile int uses = 0;
     private final int xoff = UI.scale(45), qmy = UI.scale(38), outy = UI.scale(65);
 
     @RName("make")
@@ -237,6 +239,7 @@ public class Makewindow extends Widget {
 	    tools.add(ui.sess.getresv(args[0]));
 	} else if(msg == "use") {
 	    inputs.get(INT.of(args[0])).using(INT.of(args[1]));
+	    uses++;
 	} else if(msg == "inprcps") {
 	    int idx = INT.of(args[0]);
 	    List<MenuGrid.Pagina> rcps = new ArrayList<>();

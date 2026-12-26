@@ -233,6 +233,12 @@ public class BotParams {
 	    tool("tslaughter", "Slaughter tool", "Put on to slaughter"),
 	    tool("tbutcher", "Butcher tool", "Put on to skin, clean, butcher and collect bones"),
 	    tool("tshear", "Shearing tool", "Put on to shear"));
+	bot("recipes", "Learn recipes", "Reads every recipe of the craft menu from its craft window (no materials used), then walks the Storage areas and records what in cupboards, chests and barrels counts as each ingredient. Stockpiles are never opened.",
+	    choice("do", "What to do", "all", "All: read the recipes, then walk storage. Learn: only read the recipes. Walk: only walk storage with the recipes already read.", "all", "learn", "walk"),
+	    area("area", "Only this area", null, false, "Walk only this area. Empty: every Storage area with containers or barrels"),
+	    text("only", "Only recipes with", "", false, "Walk storage only for recipes whose menu page or name has this text, e.g. Food. Empty: every recipe"),
+	    yesno("relearn", "Read known recipes again", "no", "Off: recipes already recorded are skipped. On: every craft window is opened and recorded again"),
+	    yesno("thorough", "Try every ingredient", "no", "Off: only ingredients that aren't an item by themselves (Milk, Block of Wood) are tried against storage. On: every ingredient is, which takes much longer"));
 	bot("plants", "Scan plants", "Lists every plant around you and what the crop data is missing for each kind.");
 	bot("goto", "Go to", "Travels to a saved place or area, or onto another route network (through gates, roads and thingwalls).",
 	    text("to", "Place or area", "", false, "Name of a saved place or area"),

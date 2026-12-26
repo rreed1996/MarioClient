@@ -177,6 +177,8 @@ public class BotCatalog {
 		      "bot-log", null, m -> ActionLog.toggle(m), false),
 	    new Entry("plants", "tools", "Scan plants", "Lists every plant loaded around you by kind, with the stages seen, and says which kinds the farming engine and the crop markers don't know yet. Moves nothing.",
 		      "bot-harvest", "plants", null, false),
+	    new Entry("recipes", "tools", "Learn recipes", "Opens every recipe in your craft menu and records what its craft window shows: ingredients, optional ones, what it makes, tools and quality skills. Uses no materials. Then walks the Storage areas with craft windows open, opening each cupboard, chest and barrel (never stockpiles), and records which things in storage the game accepts for each ingredient (every onion that counts as an onion, every flour, every milk). Kinds already checked are skipped on later runs. The Scheduler's Recipes tab lists every recipe with the number of versions storage could make. Right-click for its settings.",
+		      "bot-cookbook", "recipes", null, false),
 	    new Entry("cookbook", "tools", "Cookbook", "Every food recipe seen, with its FEPs at quality 10: search by name or ingredient, filter (str2>3, int>50%), sort, favourites and notes. Recipes are recorded by themselves whenever food is shown.",
 		      "bot-cookbook", null, m -> CookbookWindow.open(m.gui), false),
 	    new Entry("areas", "tools", "Areas", "Draw, organise and set up areas: roles, and items to put and take.",

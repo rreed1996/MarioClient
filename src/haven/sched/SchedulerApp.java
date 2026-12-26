@@ -232,6 +232,7 @@ public class SchedulerApp extends JFrame {
 	tabs.add("Areas", LedgerTabs.areas(this));
 	tabs.add("Items", LedgerTabs.items());
 	tabs.add("Cookbook", cooktab());
+	tabs.add("Recipes", recipetab());
 	tabs.add("Discord", discordtab());
 	tabs.add("Settings", settab());
 	/* A riveted steel frame around everything, as the client's windows. */
@@ -1214,6 +1215,90 @@ public class SchedulerApp extends JFrame {
 	p.add(note, BorderLayout.NORTH);
 	p.add(new JScrollPane(t), BorderLayout.CENTER);
 	p.add(button("Refresh", this::refresh), BorderLayout.SOUTH);
+	return(p);
+    }
+
+    /* Recipes tab: every craft recipe the Learn recipes job has read, with what storage could make of it. */
+    private JComponent recipetab() {
+	String[] cols = {"Recipe", "Menu", "Makes", "Ingredients", "Tools", "Versions", "In cookbook", "Nothing in storage for"};
+	DefaultTableModel m = new DefaultTableModel(cols, 0) {
+		public boolean isCellEditable(int r, int c) {return(false);}
+		public Class<?> getColumnClass(int c) {return(((c == 5) || (c == 6)) ? Long.class : String.class);}
+	    };
+	JTable t = new JTable(m);
+	SteelLaf.header(t);
+	t.setAutoCreateRowSorter(true);
+	t.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+	int[] widths = {150, 170, 150, 330, 150, 65, 80, 220};
+	for(int i = 0; i < widths.length; i++)
+	    t.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+	t.setDefaultRenderer(Long.class, new javax.swing.table.DefaultTableCellRenderer() {
+		{setHorizontalAlignment(RIGHT);}
+		protected void setValue(Object v) {setText(((v instanceof Long) && ((Long)v >= 0)) ? (((Long)v >= 1000000000L) ? "1,000,000,000+" : String.format("%,d", (Long)v)) : "");}
+	    });
+	JTextField q = new JTextField(30);
+	q.setToolTipText("Words from the recipe's name, menu page, ingredients, results or tools");
+	JLabel n = new JLabel(" ");
+	List<haven.bot.Recipes.Recipe> rows = new ArrayList<>();
+	Map<String, haven.bot.Recipes.Fit> fits = new HashMap<>();
+	Runnable fill = () -> {
+	    haven.bot.Cookbook.reload();
+	    List<haven.bot.Cookbook.Recipe> book = haven.bot.Cookbook.all();
+	    fits.clear();
+	    fits.putAll(haven.bot.Recipes.fits());
+	    List<haven.bot.Recipes.Recipe> l = haven.bot.Recipes.search(q.getText());
+	    l.sort(Comparator.comparing((haven.bot.Recipes.Recipe r) -> r.menu).thenComparing(r -> r.name));
+	    rows.clear();
+	    rows.addAll(l);
+	    m.setRowCount(0);
+	    long total = 0;
+	    for(haven.bot.Recipes.Recipe r : l) {
+		long v = haven.bot.Recipes.versions(r, fits);
+		if(v > 0)
+		    total += v;
+		m.addRow(new Object[] {r.name, r.menu, r.outline(), r.inline(), String.join(", ", r.tools), v,
+				       (long)haven.bot.Recipes.incookbook(r, book), (v < 0) ? "" : String.join(", ", haven.bot.Recipes.missing(r, fits))});
+	    }
+	    n.setText(String.format("%d recipe(s), %,d version(s) storage could make", l.size(), total));
+	};
+	q.addActionListener(e -> fill.run());
+	t.addMouseListener(new MouseAdapter() {
+		public void mouseClicked(MouseEvent e) {
+		    int v = t.getSelectedRow();
+		    if((e.getClickCount() != 2) || (v < 0))
+			return;
+		    haven.bot.Recipes.Recipe r = rows.get(t.convertRowIndexToModel(v));
+		    StringBuilder sb = new StringBuilder("<html><b>" + r.name + "</b> makes " + r.outline());
+		    if(!r.tools.isEmpty())
+			sb.append("<br>Tools: ").append(String.join(", ", r.tools));
+		    if(!r.qmod.isEmpty())
+			sb.append("<br>Quality from: ").append(String.join(", ", r.qmod));
+		    sb.append("<br><br>What storage has for each ingredient:");
+		    for(haven.bot.Recipes.Part p : r.in) {
+			haven.bot.Recipes.Fit f = fits.get(p.res);
+			List<String> names = new ArrayList<>();
+			if(f != null) {
+			    for(String k : f.kinds)
+				names.add(haven.bot.Recipes.kindname(k));
+			}
+			sb.append("<br>").append(p).append(": ").append(names.isEmpty() ? ((f == null) ? "not checked yet" : "nothing") : String.join(", ", names));
+		    }
+		    sb.append("</html>");
+		    JOptionPane.showMessageDialog(SchedulerApp.this, new JLabel(sb.toString()), "Recipe", JOptionPane.PLAIN_MESSAGE);
+		}
+	    });
+	JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
+	top.add(new JLabel("Search:"));
+	top.add(q);
+	top.add(button("Search", fill));
+	top.add(n);
+	JLabel note = new JLabel("Filled by the Learn recipes job. Versions: the different ingredient mixes storage could make; In cookbook: those already seen. Double-click a recipe for what fits each ingredient.");
+	note.setForeground(SteelLaf.TEXTDIM);
+	JPanel p = new JPanel(new BorderLayout());
+	p.add(top, BorderLayout.NORTH);
+	p.add(new JScrollPane(t), BorderLayout.CENTER);
+	p.add(note, BorderLayout.SOUTH);
+	fill.run();
 	return(p);
     }
 

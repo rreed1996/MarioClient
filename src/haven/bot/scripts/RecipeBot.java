@@ -1,0 +1,700 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import haven.sched.Json;
+import java.util.*;
+
+/*
+ * recipes do=all|learn|walk area= only= relearn=no thorough=no
+ * learn: opens every recipe of the craft menu and records what its craft window shows
+ *        (ingredients, optional ones, results, tools, quality skills). Uses no materials.
+ * walk:  goes through the Storage areas (containers and barrels, never stockpiles) with
+ *        craft windows open and records which kinds in storage the game accepts for each
+ *        ingredient: an item by the mark the game puts on it, a barrel's contents by the
+ *        ingredient's count rising while the barrel's window is open.
+ * Data in Recipes.
+ */
+public class RecipeBot extends Bot {
+    /* A recipe in this character's craft menu. */
+    static class Entry {
+	String id, name, menu;
+	String[] ad;
+	MenuGrid.Pagina pag;
+    }
+
+    private Map<String, Recipes.Fit> fits;
+    private Map<String, Set<String>> tested;
+    private final Map<String, int[]> baseline = new HashMap<>();
+    private boolean dirty = false;
+    private int newfits = 0, opened = 0, barrels = 0, skipped = 0;
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	String what = arg(args, "do", "all").toLowerCase();
+	boolean relearn = arg(args, "relearn", "no").toLowerCase().startsWith("y");
+	boolean thorough = arg(args, "thorough", "no").toLowerCase().startsWith("y");
+	String only = rest(args, "only").trim().toLowerCase();
+	String area = rest(args, "area").trim();
+	List<String> report = new ArrayList<>();
+	try {
+	    List<Entry> menu = craftable(ctx);
+	    if(menu.isEmpty())
+		throw(new IllegalStateException("No recipes found in the craft menu"));
+	    if(!what.equals("walk"))
+		report.add(learn(ctx, menu, relearn));
+	    if(!what.equals("learn"))
+		report.add(walk(ctx, menu, area, only, thorough));
+	} finally {
+	    closecraft(ctx);
+	    if(dirty)
+		save();
+	}
+	List<String> post = new ArrayList<>(Notify.titled("\uD83D\uDCD6", "Recipes"));
+	post.addAll(report);
+	Notify.post("recipes", post);
+    }
+
+    /* The craft menu */
+
+    /* Every recipe in the character's menu: a button whose action starts with "craft". */
+    static List<Entry> craftable(BotContext ctx) {
+	List<Entry> ret = new ArrayList<>();
+	long end = System.currentTimeMillis() + 10000;
+	while(true) {
+	    ctx.check();
+	    boolean loading = false;
+	    ret.clear();
+	    synchronized(ctx.ui) {
+		MenuGrid menu = ctx.gui.menu;
+		if(menu == null)
+		    throw(new IllegalStateException("The action menu isn't there yet"));
+		List<MenuGrid.Pagina> pags;
+		synchronized(menu.paginae) {
+		    pags = new ArrayList<>(menu.paginae);
+		}
+		for(MenuGrid.Pagina p : pags) {
+		    try {
+			Resource.AButton a = p.button().act();
+			if((a == null) || (a.ad == null) || (a.ad.length < 2) || !a.ad[0].equals("craft"))
+			    continue;
+			Entry e = new Entry();
+			e.pag = p;
+			e.ad = a.ad;
+			e.id = a.ad[a.ad.length - 1];
+			e.name = a.name;
+			e.menu = path(p);
+			ret.add(e);
+		    } catch(Loading l) {
+			loading = true;
+		    } catch(RuntimeException x) {
+		    }
+		}
+	    }
+	    if(!loading || (System.currentTimeMillis() > end))
+		break;
+	    ctx.sleep(200);
+	}
+	ret.sort(Comparator.comparing((Entry e) -> e.menu).thenComparing(e -> e.name));
+	return(ret);
+    }
+
+    /* The menu pages above a recipe: "Craft > Food > Baking". */
+    private static String path(MenuGrid.Pagina p) {
+	LinkedList<String> l = new LinkedList<>();
+	MenuGrid.Pagina at = p.parent();
+	for(int i = 0; (at != null) && (i < 8); i++) {
+	    l.addFirst(at.button().name());
+	    at = at.parent();
+	}
+	return(String.join(" > ", l));
+    }
+
+    static Makewindow craftwnd(BotContext ctx) {
+	synchronized(ctx.ui) {
+	    for(Makewindow m : ctx.gui.children(Makewindow.class))
+		return(m);
+	}
+	return(null);
+    }
+
+    /* Closes the craft window and goes on once the game has taken it away. */
+    static void closecraft(BotContext ctx) {
+	Makewindow m = craftwnd(ctx);
+	if(m == null)
+	    return;
+	synchronized(ctx.ui) {
+	    m.wdgmsg("close");
+	}
+	ctx.waitfor(() -> craftwnd(ctx) == null, 3000);
+    }
+
+    /* Every ingredient and result has its resource and name. */
+    private static boolean loaded(BotContext ctx, Makewindow m) {
+	synchronized(ctx.ui) {
+	    if(m.outputs.isEmpty())
+		return(false);
+	    for(Makewindow.Input in : m.inputs) {
+		if(part(in.spec) == null)
+		    return(false);
+	    }
+	    for(Makewindow.SpecWidget out : m.outputs) {
+		if(part(out.spec) == null)
+		    return(false);
+	    }
+	}
+	return(true);
+    }
+
+    /* A craft window's ingredient or result; null while its resource or name loads. */
+    private static Recipes.Part part(Makewindow.Spec sp) {
+	try {
+	    ItemInfo.Name nm = ItemInfo.find(ItemInfo.Name.class, sp.info());
+	    if((sp.item == null) || (nm == null) || (nm.str == null) || (nm.str.text == null) || nm.str.text.isEmpty())
+		return(null);
+	    return(new Recipes.Part(sp.item.res.get().name, nm.str.text, sp.num, sp.opt()));
+	} catch(Loading l) {
+	    return(null);
+	} catch(RuntimeException e) {
+	    return(null);
+	}
+    }
+
+    private static String shape(BotContext ctx, Makewindow m) {
+	synchronized(ctx.ui) {
+	    return(m.inputs.size() + "/" + m.outputs.size() + "/" + m.tools.size() + "/" + m.qmod.size());
+	}
+    }
+
+    /*
+     * Opens e's craft window: a new window, every name in it loaded, and its parts no longer
+     * changing (the tools and quality skills come in messages of their own, with nothing that
+     * marks the last one). Null if it didn't open.
+     */
+    static Makewindow open(BotContext ctx, Entry e) {
+	Makewindow before = craftwnd(ctx);
+	synchronized(ctx.ui) {
+	    e.pag.button().use(new MenuGrid.Interaction(1, 0));
+	}
+	ctx.touch();
+	Makewindow[] got = {null};
+	ctx.waitfor(() -> {
+		Makewindow m = craftwnd(ctx);
+		if((m != null) && (m != before))
+		    got[0] = m;
+		return(got[0] != null);
+	    }, 4000);
+	Makewindow m = got[0];
+	if(m == null)
+	    return(null);
+	if(!ctx.waitfor(() -> loaded(ctx, m), 6000))
+	    return(null);
+	String last = shape(ctx, m);
+	long still = System.currentTimeMillis(), end = still + 2000;
+	while(System.currentTimeMillis() < end) {
+	    ctx.sleep(50);
+	    String now = shape(ctx, m);
+	    if(!now.equals(last)) {
+		last = now;
+		still = System.currentTimeMillis();
+	    } else if(System.currentTimeMillis() - still >= 250) {
+		break;
+	    }
+	}
+	return(m);
+    }
+
+    private static List<String> names(BotContext ctx, List<Indir<Resource>> rs) {
+	List<String> ret = new ArrayList<>();
+	List<Indir<Resource>> l;
+	synchronized(ctx.ui) {
+	    l = new ArrayList<>(rs);
+	}
+	for(Indir<Resource> r : l) {
+	    String[] nm = {null};
+	    ctx.waitfor(() -> {
+		    Resource res = r.get();
+		    Resource.Tooltip tt = res.layer(Resource.tooltip);
+		    nm[0] = ((tt != null) && (tt.t != null) && !tt.t.isEmpty()) ? tt.t : res.name;
+		    return(true);
+		}, 3000);
+	    if(nm[0] != null)
+		ret.add(nm[0]);
+	}
+	return(ret);
+    }
+
+    /* Learning the recipes */
+
+    private String learn(BotContext ctx, List<Entry> menu, boolean relearn) {
+	Map<String, Recipes.Recipe> have = Recipes.all();
+	List<Recipes.Recipe> batch = new ArrayList<>();
+	List<String> failed = new ArrayList<>();
+	int done = 0, already = 0;
+	ctx.log("Recipes: %d recipes in the craft menu, %d already recorded", menu.size(), have.size());
+	for(Entry e : menu) {
+	    ctx.check();
+	    Recipes.Recipe was = have.get(e.id);
+	    if(!relearn && (was != null) && !was.out.isEmpty()) {
+		already++;
+		continue;
+	    }
+	    ctx.note("Reading recipe %s (%d of %d)", e.name, done + already + failed.size() + 1, menu.size());
+	    Makewindow m = open(ctx, e);
+	    if(m == null) {
+		failed.add(e.name);
+		continue;
+	    }
+	    Recipes.Recipe r = new Recipes.Recipe(e.id);
+	    r.name = e.name;
+	    r.menu = e.menu;
+	    r.act = e.ad;
+	    r.who = (ctx.gui.chrid == null) ? "" : ctx.gui.chrid;
+	    r.seen = System.currentTimeMillis();
+	    boolean ok = true;
+	    synchronized(ctx.ui) {
+		for(Makewindow.Input in : m.inputs) {
+		    Recipes.Part p = part(in.spec);
+		    ok &= (p != null);
+		    if(p != null) r.in.add(p);
+		}
+		for(Makewindow.SpecWidget out : m.outputs) {
+		    Recipes.Part p = part(out.spec);
+		    ok &= (p != null);
+		    if(p != null) r.out.add(p);
+		}
+	    }
+	    if(!ok) {
+		failed.add(e.name);
+		continue;
+	    }
+	    r.tools.addAll(names(ctx, m.tools));
+	    r.qmod.addAll(names(ctx, m.qmod));
+	    batch.add(r);
+	    done++;
+	    if(batch.size() >= 25) {
+		Recipes.put(batch);
+		batch.clear();
+	    }
+	}
+	if(!batch.isEmpty())
+	    Recipes.put(batch);
+	closecraft(ctx);
+	if(!failed.isEmpty())
+	    ctx.log("Recipes: %d craft window(s) didn't open or load: %s", failed.size(), String.join(", ", failed));
+	String s = String.format("Read %d recipe(s) from the craft menu (%d already recorded%s). %d recorded in all.", done, already,
+				 failed.isEmpty() ? "" : (", " + failed.size() + " didn't open"), Recipes.all().size());
+	ctx.log("Recipes: %s", s);
+	return(s);
+    }
+
+    /* What fits what */
+
+    private void save() {
+	Recipes.savefits(fits);
+	Recipes.savetested(tested);
+	dirty = false;
+    }
+
+    private void addfit(BotContext ctx, String res, String name, String kind) {
+	Recipes.Fit f = fits.get(res);
+	if(f == null)
+	    fits.put(res, f = new Recipes.Fit(res, name));
+	if(f.kinds.add(kind)) {
+	    newfits++;
+	    dirty = true;
+	    if(!kind.equals(res))
+		ctx.log("Recipes: %s counts as %s", Recipes.kindname(kind), name);
+	}
+    }
+
+    /* The name of what an item holds (a bucket of water), or null. */
+    private static String contentsname(WItem w) {
+	try {
+	    for(ItemInfo inf : w.item.info()) {
+		if(inf instanceof ItemInfo.Contents) {
+		    ItemInfo.Name nm = ItemInfo.find(ItemInfo.Name.class, ((ItemInfo.Contents)inf).sub);
+		    if((nm != null) && (nm.str != null))
+			return(liquidname(Collections.singletonList(nm.str.text)));
+		}
+	    }
+	} catch(Loading l) {
+	} catch(RuntimeException e) {
+	}
+	return(null);
+    }
+
+    /* What an item in storage is, for the lists: its kind, or what it holds. */
+    private static String kindof(WItem w) {
+	String c = contentsname(w);
+	if((c != null) && !c.isEmpty())
+	    return(Recipes.LIQUID + c);
+	return(BotContext.itemname(w));
+    }
+
+    /* "17.65 l of Water" -> "Water": the words after the amount. */
+    static String liquidname(List<String> texts) {
+	for(String t : texts) {
+	    java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*[0-9][0-9.,]*\\s*\\S*\\s+of\\s+(.+?)\\s*$").matcher(t);
+	    if(m.find())
+		return(m.group(1));
+	}
+	for(String t : texts) {
+	    if(!t.trim().isEmpty() && !t.matches(".*[0-9].*"))
+		return(t.trim());
+	}
+	return(texts.isEmpty() ? "" : texts.get(0).trim());
+    }
+
+    /* The marks the game put on the items of inv for the open recipe: item -> ingredient places. */
+    private static Map<WItem, Set<Integer>> marks(BotContext ctx, Inventory inv) {
+	Map<WItem, Set<Integer>> ret = new IdentityHashMap<>();
+	String key = GameFacts.s("info.craftprep");
+	for(WItem w : ctx.items(inv)) {
+	    for(Object[] e : ActionLog.rawentries(w.item)) {
+		if(key.equals(e[0]) && (e.length >= 2) && (e[1] instanceof Number))
+		    ret.computeIfAbsent(w, k -> new TreeSet<>()).add(((Number)e[1]).intValue());
+	    }
+	}
+	return(ret);
+    }
+
+    /* The game has counted every ingredient of the window (one count message each). */
+    private static void waitcounted(BotContext ctx, Makewindow m) {
+	ctx.waitfor(() -> m.uses >= m.inputs.size(), 1500);
+    }
+
+    private static int[] counts(BotContext ctx, Makewindow m) {
+	synchronized(ctx.ui) {
+	    int[] ret = new int[m.inputs.size()];
+	    for(int i = 0; i < ret.length; i++)
+		ret[i] = m.inputs.get(i).using;
+	    return(ret);
+	}
+    }
+
+    private static Set<String> resof(Recipes.Recipe r) {
+	Set<String> ret = new HashSet<>();
+	for(Recipes.Part p : r.in)
+	    ret.add(p.res);
+	return(ret);
+    }
+
+    /* The fewest recipes (greedily) whose ingredients cover every resource of want. */
+    static List<Recipes.Recipe> cover(Collection<Recipes.Recipe> from, Set<String> want) {
+	Set<String> left = new HashSet<>(want);
+	List<Recipes.Recipe> pool = new ArrayList<>(from), ret = new ArrayList<>();
+	while(!left.isEmpty()) {
+	    Recipes.Recipe best = null;
+	    int bn = 0;
+	    for(Recipes.Recipe r : pool) {
+		int n = 0;
+		for(String res : resof(r)) {
+		    if(left.contains(res))
+			n++;
+		}
+		if(n > bn) {
+		    bn = n;
+		    best = r;
+		}
+	    }
+	    if(best == null)
+		break;
+	    ret.add(best);
+	    pool.remove(best);
+	    left.removeAll(resof(best));
+	}
+	return(ret);
+    }
+
+    private String walk(BotContext ctx, List<Entry> menu, String area, String only, boolean thorough) {
+	Map<String, Entry> entries = new HashMap<>();
+	for(Entry e : menu)
+	    entries.put(e.id, e);
+	/* Only recipes this character can open, and those the filter names. */
+	List<Recipes.Recipe> rs = new ArrayList<>();
+	for(Recipes.Recipe r : Recipes.all().values()) {
+	    if(!entries.containsKey(r.id))
+		continue;
+	    if(!only.isEmpty() && !(r.menu + " " + r.name).toLowerCase().contains(only))
+		continue;
+	    rs.add(r);
+	}
+	if(rs.isEmpty())
+	    throw(new IllegalStateException(only.isEmpty() ? "No recipes recorded yet: run the job with do=learn first" : ("No recorded recipe has \"" + only + "\" in its menu or name")));
+	fits = Recipes.fits();
+	tested = Recipes.tested();
+	/* Every ingredient, and those that may take several kinds: an ingredient named by an item the game
+	 * has shown as itself takes that item; the rest (Milk, Block of Wood) are tried against storage. */
+	Set<String> known = new HashSet<>(Ledger.items().keySet());
+	Map<String, String> allin = new LinkedHashMap<>();
+	Set<String> groups = new TreeSet<>();
+	for(Recipes.Recipe r : rs) {
+	    for(Recipes.Part p : r.in) {
+		allin.put(p.res, p.name);
+		if(thorough || !known.contains(p.res))
+		    groups.add(p.res);
+	    }
+	}
+	List<Recipes.Recipe> cover = cover(rs, groups);
+	ctx.log("Recipes: %d recipes use %d different ingredients; %d of them may take several kinds, shown to storage with %d recipes",
+		rs.size(), allin.size(), groups.size(), cover.size());
+	List<Areas.Area> todo = new ArrayList<>();
+	for(Areas.Area a : ctx.mgr().areas.all()) {
+	    if(!area.isEmpty()) {
+		if(a.name.equalsIgnoreCase(area))
+		    todo.add(a);
+		continue;
+	    }
+	    String kind = Areas.storagekind(a);
+	    if((kind != null) && !kind.equals(Areas.KPILES))
+		todo.add(a);
+	}
+	if(todo.isEmpty())
+	    throw(new IllegalStateException(area.isEmpty() ? "No Storage areas with containers or barrels" : ("No area named " + area)));
+	int visited = 0;
+	List<String> unreached = new ArrayList<>();
+	for(Areas.Area a : todo) {
+	    ctx.check();
+	    Area tiles;
+	    try {
+		tiles = ctx.arrive(a);
+	    } catch(BotContext.Stopped s) {
+		throw(s);
+	    } catch(RuntimeException e) {
+		ctx.log("Recipes: couldn't get to %s (%s); going on", a.name, e.getMessage());
+		unreached.add(a.name);
+		continue;
+	    }
+	    if(tiles == null) {
+		unreached.add(a.name);
+		continue;
+	    }
+	    visited++;
+	    containers(ctx, a, tiles, entries, cover, groups, allin);
+	    barrels(ctx, a, tiles, entries, cover, groups);
+	    if(dirty)
+		save();
+	}
+	closecraft(ctx);
+	int ngroups = 0;
+	for(String g : groups) {
+	    Recipes.Fit f = fits.get(g);
+	    if((f != null) && !f.kinds.isEmpty())
+		ngroups++;
+	}
+	String s = String.format("Storage walk: %d of %d area(s), %d container(s) and %d barrel(s) opened%s. %d new match(es); %d of %d open ingredients have something in storage.",
+				 visited, todo.size(), opened, barrels, (skipped > 0) ? (", " + skipped + " didn't open") : "", newfits, ngroups, groups.size());
+	if(!unreached.isEmpty())
+	    s += " Not reached: " + String.join(", ", unreached) + ".";
+	ctx.log("Recipes: %s", s);
+	return(s);
+    }
+
+    /* The cover recipes that hold an ingredient of need. */
+    private static List<Recipes.Recipe> showing(List<Recipes.Recipe> cover, Set<String> need) {
+	List<Recipes.Recipe> ret = new ArrayList<>();
+	for(Recipes.Recipe r : cover) {
+	    for(String res : resof(r)) {
+		if(need.contains(res)) {
+		    ret.add(r);
+		    break;
+		}
+	    }
+	}
+	return(ret);
+    }
+
+    private void containers(BotContext ctx, Areas.Area a, Area tiles, Map<String, Entry> entries, List<Recipes.Recipe> cover, Set<String> groups, Map<String, String> allin) {
+	List<Gob> left = new ArrayList<>(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g))));
+	while(!left.isEmpty()) {
+	    ctx.check();
+	    Gob c = ctx.nearest(left);
+	    left.remove(c);
+	    /* No craft window while walking up and opening: its marks belong to one container at a time. */
+	    closecraft(ctx);
+	    Inventory inv = ctx.opencontainer(c, 5000);
+	    if(inv == null) {
+		skipped++;
+		continue;
+	    }
+	    opened++;
+	    Storing.waitloaded(ctx, inv);
+	    Set<String> kinds = new TreeSet<>();
+	    for(WItem w : ctx.items(inv)) {
+		String k = kindof(w);
+		if(k != null)
+		    kinds.add(k);
+	    }
+	    FullLooks.sawcontents(c, kinds.isEmpty());
+	    /* An ingredient named by this very item. */
+	    for(String k : kinds) {
+		if(allin.containsKey(k))
+		    addfit(ctx, k, allin.get(k), k);
+	    }
+	    Set<String> need = new HashSet<>();
+	    for(String k : kinds) {
+		Set<String> t = tested.get(k);
+		for(String g : groups) {
+		    if((t == null) || !t.contains(g))
+			need.add(g);
+		}
+	    }
+	    if(!need.isEmpty()) {
+		ctx.note("Showing %d kind(s) in the %s at %s (%s) to the recipes", kinds.size(), Inv.shortname(BotContext.resname(c)), c.rc, a.name);
+		Set<String> shown = new HashSet<>();
+		for(Recipes.Recipe r : showing(cover, need)) {
+		    ctx.check();
+		    /* The marks of the recipe before are gone before the next one is opened. */
+		    closecraft(ctx);
+		    ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
+		    Makewindow m = open(ctx, entries.get(r.id));
+		    if(m == null)
+			continue;
+		    waitcounted(ctx, m);
+		    /* Marks come item by item: read once they have stopped changing. */
+		    Map<WItem, Set<Integer>> mk = marks(ctx, inv);
+		    long still = System.currentTimeMillis(), end = still + 1500;
+		    while(System.currentTimeMillis() < end) {
+			ctx.sleep(50);
+			Map<WItem, Set<Integer>> now = marks(ctx, inv);
+			if(!now.equals(mk)) {
+			    mk = now;
+			    still = System.currentTimeMillis();
+			} else if(System.currentTimeMillis() - still >= 250) {
+			    break;
+			}
+		    }
+		    for(Map.Entry<WItem, Set<Integer>> e : mk.entrySet()) {
+			String k = kindof(e.getKey());
+			for(int idx : e.getValue()) {
+			    if((k != null) && (idx >= 0) && (idx < r.in.size()))
+				addfit(ctx, r.in.get(idx).res, r.in.get(idx).name, k);
+			}
+		    }
+		    shown.addAll(resof(r));
+		}
+		shown.retainAll(groups);
+		for(String k : kinds) {
+		    if(tested.computeIfAbsent(k, x -> new TreeSet<>()).addAll(shown))
+			dirty = true;
+		}
+		closecraft(ctx);
+	    }
+	    ctx.closewait(inv);
+	}
+    }
+
+    /* A recipe's ingredient counts with no storage window open: what the character carries. */
+    private int[] base(BotContext ctx, Recipes.Recipe r, Entry e) {
+	int[] b = baseline.get(r.id);
+	if(b != null)
+	    return(b);
+	Makewindow m = open(ctx, e);
+	if(m == null)
+	    return(null);
+	waitcounted(ctx, m);
+	b = counts(ctx, m);
+	baseline.put(r.id, b);
+	return(b);
+    }
+
+    private void barrels(BotContext ctx, Areas.Area a, Area tiles, Map<String, Entry> entries, List<Recipes.Recipe> cover, Set<String> groups) {
+	List<Gob> left = new ArrayList<>();
+	for(Gob b : Barrels.inarea(ctx, tiles)) {
+	    if(Barrels.filled(b))
+		left.add(b);
+	}
+	Map<String, String> stock = new LinkedHashMap<>();
+	for(String ln : Store.read(Recipes.LIQUIDS)) {
+	    int t = ln.indexOf('\t');
+	    if(t > 0)
+		stock.put(ln.substring(0, t), ln.substring(t + 1));
+	}
+	boolean stockchanged = false;
+	while(!left.isEmpty()) {
+	    ctx.check();
+	    Gob b = ctx.nearest(left);
+	    left.remove(b);
+	    String look = Barrels.contents(b);
+	    String key = Recipes.LIQUID + ((look == null) ? "?" : look);
+	    Set<String> t = tested.get(key);
+	    Set<String> need = new HashSet<>();
+	    for(String g : groups) {
+		if((t == null) || !t.contains(g))
+		    need.add(g);
+	    }
+	    List<Recipes.Recipe> show = showing(cover, need);
+	    /* Counts without the barrel first, while no storage window is open. */
+	    closecraft(ctx);
+	    Map<String, int[]> bases = new HashMap<>();
+	    for(Recipes.Recipe r : show) {
+		ctx.check();
+		int[] bs = base(ctx, r, entries.get(r.id));
+		if(bs != null)
+		    bases.put(r.id, bs);
+	    }
+	    closecraft(ctx);
+	    Window w = Reach.openwnd(ctx, b, GameFacts.s("win.barrel"));
+	    if(w == null) {
+		skipped++;
+		continue;
+	    }
+	    barrels++;
+	    ctx.waitfor(() -> !ctx.texts(w).isEmpty(), 1500);
+	    List<String> tx = ctx.texts(w);
+	    String name = liquidname(tx);
+	    double q = ctx.quality(w);
+	    ctx.note("Barrel at %s (%s): %s", b.rc, a.name, String.join(" / ", tx));
+	    try {
+		String sk = ctx.lc.loc(b.rc).encode() + "|" + BotContext.resname(b);
+		stock.put(sk, Json.write(Json.map("name", name, "text", String.join(" / ", tx), "q", q, "look", (look == null) ? "" : look,
+						  "area", a.name, "at", (double)System.currentTimeMillis())));
+		stockchanged = true;
+	    } catch(Loading l) {
+	    } catch(RuntimeException e) {
+	    }
+	    if(!name.isEmpty() && !show.isEmpty()) {
+		Set<String> shown = new HashSet<>();
+		for(Recipes.Recipe r : show) {
+		    ctx.check();
+		    int[] bs = bases.get(r.id);
+		    if(bs == null)
+			continue;
+		    Makewindow m = open(ctx, entries.get(r.id));
+		    if(m == null)
+			continue;
+		    waitcounted(ctx, m);
+		    /* The count rises once the game has looked into the barrel: wait for a rise, a short while. */
+		    ctx.waitfor(() -> {
+			    int[] now = counts(ctx, m);
+			    for(int i = 0; (i < now.length) && (i < bs.length); i++) {
+				if(now[i] > bs[i])
+				    return(true);
+			    }
+			    return(false);
+			}, 600);
+		    int[] now = counts(ctx, m);
+		    for(int i = 0; (i < now.length) && (i < bs.length) && (i < r.in.size()); i++) {
+			Recipes.Part p = r.in.get(i);
+			if(now[i] > bs[i])
+			    addfit(ctx, p.res, p.name, Recipes.LIQUID + name);
+			else if(!p.opt && (bs[i] >= p.num) && groups.contains(p.res))
+			    ctx.note("%s: %s is already covered by what the character carries; the barrel can't be told apart", r.name, p.name);
+		    }
+		    shown.addAll(resof(r));
+		}
+		shown.retainAll(groups);
+		if(tested.computeIfAbsent(key, x -> new TreeSet<>()).addAll(shown))
+		    dirty = true;
+		closecraft(ctx);
+	    }
+	    ctx.closewait(w);
+	}
+	if(stockchanged) {
+	    List<String> out = new ArrayList<>();
+	    for(Map.Entry<String, String> e : stock.entrySet())
+		out.add(e.getKey() + "\t" + e.getValue());
+	    Store.write(Recipes.LIQUIDS, out);
+	}
+    }
+}

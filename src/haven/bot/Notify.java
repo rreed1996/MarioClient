@@ -73,6 +73,7 @@ public class Notify {
 	{"danger", "A job cancelled for a dangerous animal or a stranger"},
 	{"orders", "Order done"},
 	{"milk", "Milk left in the Drinking hubs after a refill"},
+	{"recipes", "Recipes read and storage walked for ingredients"},
 	{"tests", "Tests and setup tools (game check, self test, footprint, pathing, storage)"},
     };
     public static final String KIND = "@kind:", MUTE = "postmute.txt";

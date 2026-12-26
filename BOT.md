@@ -115,6 +115,7 @@ Add `continue` to a step to go on if it fails.
 | `gamecheck` | `open=yes/no range=40 fix=no/yes` |
 | `scenario` | `id=N` or `name=NAME` |
 | `plants` | |
+| `recipes` | `do=all/learn/walk area=NAME only=TEXT relearn=yes/no thorough=yes/no` |
 | `plow` | `area=NAME times=N` |
 | `selftest` | `only= pause=3 area=` |
 | `footprint` | |
@@ -502,6 +503,11 @@ Measures the footprint of an object that shows no box, such as a log.
 - `approach`: a test for how the herd bots reach an animal. Turn on "Approach test" in the bot menu, then Shift+right-click an animal: the character reaches it the way the herd bots do (staying inside the pen it stands in) and Inspects it. The log says how it went and how long it took. Shift+right-click on other things is unchanged.
 - `plants`: lists the plant kinds loaded nearby with their stages. Report in `plantscan.txt`.
 - `plow`: hand-plows an area repeatedly.
+- `recipes`: learns the craft recipes and what in storage fits them. Tools > Learn recipes, or from the Scheduler.
+  - First it opens every recipe in the character's craft menu and records what the craft window shows: ingredients and how many, which are optional, what it makes, tools and quality skills. No materials are used. Recipes already recorded are skipped (`relearn=yes` reads them again). Only recipes the character knows are in its menu; run it on other characters to add theirs.
+  - Then it walks every Storage area set to containers or barrels (`area=` for one area), opening each cupboard, chest and barrel. Stockpiles are never opened. With a craft window open the game marks the items that fit an ingredient, and an ingredient's count rises while a barrel that fits is open; both are recorded, so every onion that counts as an onion is listed, and every flour and milk.
+  - A kind of item is shown to the recipes once; later runs only check kinds that are new. Ingredients that are an item by themselves are taken as that item; `thorough=yes` tries every ingredient against storage, which takes much longer. `only=Food` keeps the walk to recipes with that text in their menu page or name.
+  - The Scheduler's Recipes tab lists every recipe with its ingredients, tools, the number of versions storage could make (the kinds that fit each ingredient multiplied, an optional one adding "left out"), how many of them the cookbook has, and the ingredients storage has nothing for. Double-click a recipe for what fits each ingredient.
 - `scenario`: runs a saved scenario (bot menu > Scenarios). Steps may use `$NAME` variables, filled from the job: `scenario name=Pumpkins AREA="Pumpkin field"`.
 
 ## Drinking
@@ -671,6 +677,7 @@ Under `~/.haven-bot/`:
 - `treelog.txt`: every tree the tree farm planted, with when and its quality
 - `treehistory.txt`: the records of trees the tree farm planted and later felled, for `!report trees`
 - `buffs.txt`: every buff seen per character with when it was last there and its text, for buff alerts
+- `recipes.txt`, `recipefits.txt`, `recipetested.txt`, `recipeliquids.txt`: the craft recipes read by `recipes`, what in storage fits each ingredient, which kinds were already checked, and what each barrel held
 - `danger.txt`: the dangerous animal list and the distance kept (shared by Shared setup)
 - `postmute.txt`: kinds of #information post not posted (`!mute`)
 - `buffmute.txt`: buffs not alerted (`!mutebuff`; `text:NAME` lines silence text changes)

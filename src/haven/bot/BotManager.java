@@ -49,6 +49,7 @@ public class BotManager {
 	registry.put("feed", FeedBot::new);
 	registry.put("herd", HerdBot::new);
 	registry.put("plants", PlantScanBot::new);
+	registry.put("recipes", RecipeBot::new);
 	registry.put("walktest", WalkTestBot::new);
 	registry.put("pathtest", PathTestBot::new);
 	registry.put("approach", ApproachBot::new);
