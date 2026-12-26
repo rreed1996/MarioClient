@@ -256,6 +256,9 @@ public class Needs {
 	return((nm == null) ? "?" : nm.substring(nm.lastIndexOf('/') + 1));
     }
 
+    /* Litres below which a container no longer offers Drink (one mouthful is 0.05 l). */
+    private static final double DREGS = 0.045;
+
     private static double amount(GItem it) {
 	String l = liquid(it);
 	return((l == null) ? 0 : Swill.number(l));
@@ -838,6 +841,18 @@ public class Needs {
 		break;
 	    }
 	    String l = liquid(it);
+	    /*
+	     * Less than one mouthful (0.05 l) offers no Drink, only Empty, and a container with a drop of
+	     * another milk in it isn't topped up at the hub: poured out, so the next refill fills it.
+	     */
+	    double left = amount(it);
+	    if((left > 0) && (left < DREGS)) {
+		GItem dregs = it;
+		ctx.log("Emptying the last %s out of the %s, so it is refilled on the next trip", (l == null) ? "drop" : l.toLowerCase(), name(it));
+		if(!pick(ctx, it, GameFacts.s("menu.emptydrink")) || !ctx.waitfor(() -> liquid(dregs) == null, 3000))
+		    spent.add(it);
+		continue;
+	    }
 	    double sb = ctx.stamina(), eb = ctx.energy();
 	    ctx.log("%s: drinking %s", levels(ctx), (l == null) ? "?" : l.toLowerCase());
 	    double t0 = Utils.rtime();

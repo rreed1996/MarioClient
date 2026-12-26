@@ -424,6 +424,9 @@ public class EquipSets {
 	/* A sack with items in its squares would drop them: they are moved first, else it stays on. */
 	if(issack(resname(g)) && !clearsacks(ctx, sacksworn(ctx)))
 	    return("the inventory has items in the squares the " + nm + " adds, and no room for them elsewhere");
+	/* Something else still held (a board off a sawn log) would be swapped into the hand slot by the take. */
+	if(ctx.holding() && !ctx.emptyhand(null))
+	    return("something else is held on the cursor and can't be put down");
 	ctx.take(g);
 	/* On the cursor the item is a new widget: only that something is held can be checked. */
 	if(!ctx.waitfor(() -> ctx.holding() && (held(ctx) != null), 3000))

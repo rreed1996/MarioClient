@@ -1808,6 +1808,15 @@ public class BotContext {
 	if((v != null) && (((drop != null) && drop.test(nm)) || ((junk != null) && (nm != null) && !vessel && junk.test(nm)))) {
 	    dropheld();
 	    waitfor(() -> !holding(), 2000);
+	} else if((v != null) && !vessel) {
+	    /*
+	     * Anything else with no room in the inventory (a sawn board that came onto the cursor) goes on the
+	     * ground too: held, it would block every tool change and menu from here on. dropheld keeps what was
+	     * worn or carried when the job started.
+	     */
+	    dropheld();
+	    if(waitfor(() -> !holding(), 2000))
+		log("Dropped the held %s on the ground: no room for it in the inventory", (nm == null) ? "item" : Inv.shortname(nm));
 	}
 	return(!holding());
     }
