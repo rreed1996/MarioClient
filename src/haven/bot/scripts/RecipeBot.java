@@ -33,6 +33,8 @@ public class RecipeBot extends Bot {
     /* How long after a recipe is shown its marks may still arrive. */
     private static final long LAG = 1500;
     private int newfits = 0, opened = 0, barrels = 0, skipped = 0;
+    /* Ingredients something in the character's own inventory is used for first: not checkable this run. */
+    private final Set<String> masked = new HashSet<>();
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	String what = arg(args, "do", "all").toLowerCase();
@@ -694,92 +696,237 @@ public class RecipeBot extends Bot {
 			need.add(g);
 		}
 	    }
+	    need.removeAll(masked);
 	    if(!need.isEmpty()) {
 		ctx.note("Showing %d kind(s) in the %s at %s (%s) to the recipes", kinds.size(), Inv.shortname(BotContext.resname(c)), c.rc, a.name);
-		/*
-		 * The marks of a recipe come a moment after its window, often when the next recipe is already
-		 * up. So a mark is not taken as the shown recipe's: it names the recipes shown just before it
-		 * as the ones to read again, each alone, and only that reading is recorded.
-		 */
-		Map<String, Set<String>> no = new HashMap<>();
-		Deque<Object[]> recent = new ArrayDeque<>();
-		List<Recipes.Recipe> list = showing(cover, need);
-		for(int i = 0; i <= list.size(); i++) {
-		    ctx.check();
-		    Map<String, Set<Integer>> mk;
-		    if(i < list.size()) {
-			Recipes.Recipe r = list.get(i);
-			if(show(ctx, entries.get(r.id)) == null)
-			    continue;
-			recent.add(new Object[] {r, System.currentTimeMillis()});
-			mk = marks(ctx, inv);
-		    } else {
-			/* The last recipes' marks may still be on their way. */
-			mk = settledmarks(ctx, inv);
-		    }
-		    long now = System.currentTimeMillis();
-		    while(!recent.isEmpty() && (now - (Long)recent.peekFirst()[1] > LAG))
-			recent.removeFirst();
-		    if(mk.isEmpty())
-			continue;
-		    List<Recipes.Recipe> again = new ArrayList<>();
-		    for(Object[] rc : recent) {
-			Recipes.Recipe x = (Recipes.Recipe)rc[0];
-			boolean open = false;
-			for(Map.Entry<String, Set<Integer>> e : mk.entrySet()) {
-			    for(int idx : e.getValue()) {
-				if((idx < 0) || (idx >= x.in.size()))
-				    continue;
-				String ing = x.in.get(idx).res;
-				Recipes.Fit f = fits.get(ing);
-				Set<String> n = no.get(e.getKey());
-				if(((f == null) || !f.kinds.contains(e.getKey())) && ((n == null) || !n.contains(ing)))
-				    open = true;
-			    }
-			}
-			if(open)
-			    again.add(x);
-		    }
-		    if(again.isEmpty())
-			continue;
-		    for(Recipes.Recipe x : again) {
-			ctx.check();
-			closecraft(ctx);
-			ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
-			if(open(ctx, entries.get(x.id)) == null)
-			    continue;
-			ctx.waitfor(() -> !marks(ctx, inv).isEmpty(), LAG);
-			Map<String, Set<Integer>> got = settledmarks(ctx, inv);
-			for(String k : kinds) {
-			    Set<Integer> at = got.get(k);
-			    for(int idx = 0; idx < x.in.size(); idx++) {
-				if((at != null) && at.contains(idx))
-				    addfit(ctx, x.in.get(idx).res, x.in.get(idx).name, k);
-				else
-				    no.computeIfAbsent(k, z -> new HashSet<>()).add(x.in.get(idx).res);
-			    }
-			}
-		    }
-		    closecraft(ctx);
-		    ctx.waitfor(() -> marks(ctx, inv).isEmpty(), 1500);
-		    recent.clear();
-		}
-		/* Shown or not (a window that didn't open): not tried again for these kinds. */
-		Set<String> shown = new HashSet<>(need);
-		shown.retainAll(groups);
-		for(String k : plain) {
-		    if(!tested.containsKey(k))
-			dirty = true;
-		    if(tested.computeIfAbsent(k, x -> new TreeSet<>()).addAll(shown))
-			dirty = true;
-		}
-		closecraft(ctx);
+		inv = showto(ctx, c, inv, kinds, plain, need, cover, groups, entries);
+		if(inv == null)
+		    continue;
 	    }
 	    ctx.closewait(inv);
 	    /* Kept as it goes: a run stopped midway loses nothing. */
 	    if(dirty)
 		save();
 	}
+    }
+
+    private boolean known(String ing, String kind) {
+	Recipes.Fit f = fits.get(ing);
+	return((f != null) && f.kinds.contains(kind));
+    }
+
+    private static boolean has(Map<String, Set<String>> m, String k, String v) {
+	Set<String> s = m.get(k);
+	return((s != null) && s.contains(v));
+    }
+
+    private static boolean at(Map<String, Set<Integer>> mk, int idx) {
+	for(Set<Integer> s : mk.values()) {
+	    if(s.contains(idx))
+		return(true);
+	}
+	return(false);
+    }
+
+    /*
+     * Shows the recipes to the open container inv of c and records what its kinds count as. Returns the
+     * container's inventory, open (it is opened again after a kind was checked alone), or null if it
+     * could not be opened again.
+     *
+     * The marks of a recipe come a moment after its window, often when the next recipe is already up. So
+     * a mark is not taken as the shown recipe's: it names the recipes shown just before it as the ones
+     * to read again, each alone, and only that reading is recorded.
+     *
+     * The game marks only what it would use, the first thing that fits. So where one kind is marked for
+     * an ingredient, the other kinds beside it are not thereby known not to fit: each of those is taken
+     * into the inventory and shown the recipe alone, the container closed, and put back.
+     */
+    private Inventory showto(BotContext ctx, Gob c, Inventory inv, Set<String> kinds, Set<String> plain, Set<String> need,
+			     List<Recipes.Recipe> cover, Set<String> groups, Map<String, Entry> entries) {
+	Map<String, Set<String>> no = new HashMap<>();
+	/* Kind -> ingredient -> a recipe to check it with, alone. */
+	Map<String, Map<String, Recipes.Recipe>> alone = new TreeMap<>();
+	Set<String> ownno = new HashSet<>();
+	Deque<Object[]> recent = new ArrayDeque<>();
+	List<Recipes.Recipe> list = showing(cover, need);
+	for(int i = 0; i <= list.size(); i++) {
+	    ctx.check();
+	    Inventory cur = inv;
+	    Map<String, Set<Integer>> mk, own;
+	    if(i < list.size()) {
+		Recipes.Recipe r = list.get(i);
+		if(show(ctx, entries.get(r.id)) == null)
+		    continue;
+		recent.add(new Object[] {r, System.currentTimeMillis()});
+		mk = marks(ctx, cur);
+	    } else {
+		/* The last recipes' marks may still be on their way. */
+		mk = settledmarks(ctx, cur);
+	    }
+	    own = marks(ctx, ctx.maininv());
+	    long now = System.currentTimeMillis();
+	    while(!recent.isEmpty() && (now - (Long)recent.peekFirst()[1] > LAG))
+		recent.removeFirst();
+	    if(mk.isEmpty() && own.isEmpty())
+		continue;
+	    List<Recipes.Recipe> again = new ArrayList<>();
+	    for(Object[] rc : recent) {
+		Recipes.Recipe x = (Recipes.Recipe)rc[0];
+		boolean open = false;
+		for(int idx = 0; idx < x.in.size(); idx++) {
+		    String ing = x.in.get(idx).res;
+		    if(at(mk, idx)) {
+			/* Read alone unless every kind here is already settled for this ingredient. */
+			for(String k : kinds) {
+			    if(!known(ing, k) && !has(no, k, ing) && !(alone.containsKey(k) && alone.get(k).containsKey(ing)))
+				open = true;
+			}
+		    }
+		    if(at(own, idx) && !masked.contains(ing) && !ownno.contains(ing))
+			open = true;
+		}
+		if(open)
+		    again.add(x);
+	    }
+	    if(again.isEmpty())
+		continue;
+	    for(Recipes.Recipe x : again) {
+		ctx.check();
+		closecraft(ctx);
+		ctx.waitfor(() -> marks(ctx, cur).isEmpty() && marks(ctx, ctx.maininv()).isEmpty(), 1500);
+		if(open(ctx, entries.get(x.id)) == null)
+		    continue;
+		ctx.waitfor(() -> !marks(ctx, cur).isEmpty() || !marks(ctx, ctx.maininv()).isEmpty(), LAG);
+		Map<String, Set<Integer>> got = settledmarks(ctx, cur);
+		Map<String, Set<Integer>> mine = marks(ctx, ctx.maininv());
+		for(int idx = 0; idx < x.in.size(); idx++) {
+		    String ing = x.in.get(idx).res;
+		    boolean any = at(got, idx), carried = at(mine, idx);
+		    if(carried) {
+			if(masked.add(ing))
+			    ctx.log("Recipes: something the character carries is used first as %s, so storage can't be checked for it this run", x.in.get(idx).name);
+		    } else {
+			ownno.add(ing);
+		    }
+		    for(String k : kinds) {
+			Set<Integer> s = got.get(k);
+			if((s != null) && s.contains(idx))
+			    addfit(ctx, ing, x.in.get(idx).name, k);
+			else if(known(ing, k))
+			    continue;
+			else if(carried)
+			    continue;
+			else if(any)
+			    alone.computeIfAbsent(k, z -> new TreeMap<>()).putIfAbsent(ing, x);
+			else
+			    no.computeIfAbsent(k, z -> new HashSet<>()).add(ing);
+		    }
+		}
+	    }
+	    closecraft(ctx);
+	    ctx.waitfor(() -> marks(ctx, cur).isEmpty(), 1500);
+	    recent.clear();
+	}
+	closecraft(ctx);
+	/* Kind -> ingredients that stay unchecked for it. */
+	Map<String, Set<String>> open = new HashMap<>();
+	for(Map.Entry<String, Map<String, Recipes.Recipe>> e : alone.entrySet()) {
+	    String k = e.getKey();
+	    Map<String, Recipes.Recipe> todo = new TreeMap<>(e.getValue());
+	    todo.keySet().removeIf(ing -> known(ing, k) || masked.contains(ing));
+	    if(todo.isEmpty())
+		continue;
+	    ctx.check();
+	    Inventory from = inv;
+	    WItem sample = null;
+	    for(WItem w : ctx.items(from)) {
+		if(k.equals(kindof(w))) {
+		    sample = w;
+		    break;
+		}
+	    }
+	    if((sample == null) || (ctx.fitcount(ctx.maininv(), BotContext.itemsize(sample)) == 0)) {
+		if(sample != null)
+		    ctx.log("Recipes: no room in the inventory to check %s alone", Recipes.kindname(k));
+		open.computeIfAbsent(k, z -> new HashSet<>()).addAll(todo.keySet());
+		continue;
+	    }
+	    Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
+	    before.addAll(ctx.items(ctx.maininv()));
+	    ctx.transfer(sample);
+	    if(!ctx.waitfor(() -> ctx.items(ctx.maininv()).size() > before.size(), 3000)) {
+		open.computeIfAbsent(k, z -> new HashSet<>()).addAll(todo.keySet());
+		continue;
+	    }
+	    ctx.closewait(from);
+	    ctx.note("Checking %s alone against %d ingredient(s)", Recipes.kindname(k), todo.size());
+	    Set<String> done = new HashSet<>();
+	    for(Map.Entry<String, Recipes.Recipe> t : todo.entrySet()) {
+		if(done.contains(t.getKey()))
+		    continue;
+		ctx.check();
+		Recipes.Recipe x = t.getValue();
+		closecraft(ctx);
+		ctx.waitfor(() -> marks(ctx, ctx.maininv()).isEmpty(), 1500);
+		if(open(ctx, entries.get(x.id)) == null) {
+		    open.computeIfAbsent(k, z -> new HashSet<>()).add(t.getKey());
+		    continue;
+		}
+		ctx.waitfor(() -> !marks(ctx, ctx.maininv()).isEmpty(), LAG);
+		Map<String, Set<Integer>> mine = settledmarks(ctx, ctx.maininv());
+		for(int idx = 0; idx < x.in.size(); idx++) {
+		    String ing = x.in.get(idx).res;
+		    if(!todo.containsKey(ing))
+			continue;
+		    Set<Integer> s = mine.get(k);
+		    if((s != null) && s.contains(idx)) {
+			addfit(ctx, ing, x.in.get(idx).name, k);
+			done.add(ing);
+		    } else if(at(mine, idx)) {
+			/* Something else carried took its place. */
+			open.computeIfAbsent(k, z -> new HashSet<>()).add(ing);
+			done.add(ing);
+		    } else if(x == todo.get(ing)) {
+			done.add(ing);
+		    }
+		}
+	    }
+	    closecraft(ctx);
+	    inv = ctx.opencontainer(c, 5000);
+	    if(inv == null) {
+		ctx.log("Recipes: couldn't open the %s again to put the %s back; it stays in the inventory", Inv.shortname(BotContext.resname(c)), Recipes.kindname(k));
+		break;
+	    }
+	    Storing.waitloaded(ctx, inv);
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		if(before.contains(w))
+		    continue;
+		int n = ctx.items(ctx.maininv()).size();
+		ctx.transfer(w);
+		ctx.waitfor(() -> ctx.items(ctx.maininv()).size() < n, 3000);
+	    }
+	}
+	/* Shown or not (a window that didn't open): not tried again for these kinds. */
+	Set<String> shown = new HashSet<>(need);
+	shown.retainAll(groups);
+	for(String k : plain) {
+	    Set<String> add = new HashSet<>(shown);
+	    if(open.containsKey(k))
+		add.removeAll(open.get(k));
+	    if(inv == null) {
+		/* The kinds still waiting to be checked alone. */
+		Map<String, Recipes.Recipe> w = alone.get(k);
+		if(w != null)
+		    add.removeAll(w.keySet());
+	    }
+	    if(!tested.containsKey(k))
+		dirty = true;
+	    if(tested.computeIfAbsent(k, x -> new TreeSet<>()).addAll(add))
+		dirty = true;
+	}
+	if(dirty)
+	    save();
+	return(inv);
     }
 
     /* A recipe's ingredient counts with no storage window open: what the character carries. */
