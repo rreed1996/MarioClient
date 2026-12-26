@@ -177,6 +177,28 @@ public class Recipes {
 	Store.write(TESTED, out);
     }
 
+    /*
+     * Kinds of item the game has shown that no craft window has been shown to yet, each with the
+     * areas whose containers held it when last opened (none: not seen in storage).
+     */
+    public static Map<String, Set<String>> unchecked() {
+	Map<String, Set<String>> t = tested();
+	Map<String, Set<String>> ret = new TreeMap<>();
+	for(String k : Ledger.items().keySet()) {
+	    if(!t.containsKey(k))
+		ret.put(k, new TreeSet<>());
+	}
+	for(Map<String, Object> rec : Ledger.stock().values()) {
+	    String area = str(rec.get("area"));
+	    for(String k : Json.obj(rec.get("items")).keySet()) {
+		Set<String> s = ret.get(k);
+		if((s != null) && !area.isEmpty())
+		    s.add(area);
+	    }
+	}
+	return(ret);
+    }
+
     /* A kind as shown to the player: a barrel's contents by its name, an item by its catalog name. */
     public static String kindname(String kind) {
 	if(kind.startsWith(LIQUID))

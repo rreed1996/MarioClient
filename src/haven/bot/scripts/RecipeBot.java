@@ -6,13 +6,15 @@ import haven.sched.Json;
 import java.util.*;
 
 /*
- * recipes do=all|learn|walk area= only= relearn=no thorough=no
+ * recipes do=all|learn|walk|new area= only= relearn=no thorough=no
  * learn: opens every recipe of the craft menu and records what its craft window shows
  *        (ingredients, optional ones, results, tools, quality skills). Uses no materials.
  * walk:  goes through the Storage areas (containers and barrels, never stockpiles) with
  *        craft windows open and records which kinds in storage the game accepts for each
  *        ingredient: an item by the mark the game puts on it, a barrel's contents by the
  *        ingredient's count rising while the barrel's window is open.
+ * new:   reads new recipes, then walks only to the containers that held a kind of item not
+ *        shown to the recipes yet when they were last opened (Ledger's stock records).
  * Data in Recipes.
  */
 public class RecipeBot extends Bot {
@@ -43,7 +45,7 @@ public class RecipeBot extends Bot {
 	    if(!what.equals("walk"))
 		report.add(learn(ctx, menu, relearn));
 	    if(!what.equals("learn"))
-		report.add(walk(ctx, menu, area, only, thorough));
+		report.add(walk(ctx, menu, area, only, thorough, what.equals("new")));
 	} finally {
 	    closecraft(ctx);
 	    if(dirty)
@@ -406,7 +408,36 @@ public class RecipeBot extends Bot {
 	return(ret);
     }
 
-    private String walk(BotContext ctx, List<Entry> menu, String area, String only, boolean thorough) {
+    /* The stock record key of a container (as Ledger keeps it), or null while it loads. */
+    private static String stockkey(BotContext ctx, Gob g) {
+	try {
+	    return(ctx.lc.loc(g.rc).encode() + "|" + BotContext.resname(g));
+	} catch(Loading l) {
+	    return(null);
+	} catch(RuntimeException e) {
+	    return(null);
+	}
+    }
+
+    /* The containers (by stock record key) that held a kind not yet shown to every ingredient of groups, and their areas. */
+    private Set<String> pending(Set<String> groups, Set<String> areas) {
+	Set<String> ret = new HashSet<>();
+	for(Map.Entry<String, Map<String, Object>> e : Ledger.stock().entrySet()) {
+	    for(String k : Json.obj(e.getValue().get("items")).keySet()) {
+		Set<String> t = tested.get(k);
+		if((t == null) || !t.containsAll(groups)) {
+		    ret.add(e.getKey());
+		    Object a = e.getValue().get("area");
+		    if(a != null)
+			areas.add(a.toString());
+		    break;
+		}
+	    }
+	}
+	return(ret);
+    }
+
+    private String walk(BotContext ctx, List<Entry> menu, String area, String only, boolean thorough, boolean newonly) {
 	Map<String, Entry> entries = new HashMap<>();
 	for(Entry e : menu)
 	    entries.put(e.id, e);
@@ -438,8 +469,17 @@ public class RecipeBot extends Bot {
 	List<Recipes.Recipe> cover = cover(rs, groups);
 	ctx.log("Recipes: %d recipes use %d different ingredients; %d of them may take several kinds, shown to storage with %d recipes",
 		rs.size(), allin.size(), groups.size(), cover.size());
+	Set<String> pendareas = new HashSet<>();
+	Set<String> pend = newonly ? pending(groups, pendareas) : null;
+	if(newonly && pend.isEmpty()) {
+	    String s = "Storage walk: no container is known to hold an item that hasn't been checked.";
+	    ctx.log("Recipes: %s", s);
+	    return(s);
+	}
 	List<Areas.Area> todo = new ArrayList<>();
 	for(Areas.Area a : ctx.mgr().areas.all()) {
+	    if(newonly && !pendareas.contains(a.name))
+		continue;
 	    if(!area.isEmpty()) {
 		if(a.name.equalsIgnoreCase(area))
 		    todo.add(a);
@@ -470,7 +510,7 @@ public class RecipeBot extends Bot {
 		continue;
 	    }
 	    visited++;
-	    containers(ctx, a, tiles, entries, cover, groups, allin);
+	    containers(ctx, a, tiles, entries, cover, groups, allin, pend);
 	    barrels(ctx, a, tiles, entries, cover, groups);
 	    if(dirty)
 		save();
@@ -504,8 +544,11 @@ public class RecipeBot extends Bot {
 	return(ret);
     }
 
-    private void containers(BotContext ctx, Areas.Area a, Area tiles, Map<String, Entry> entries, List<Recipes.Recipe> cover, Set<String> groups, Map<String, String> allin) {
+    private void containers(BotContext ctx, Areas.Area a, Area tiles, Map<String, Entry> entries, List<Recipes.Recipe> cover, Set<String> groups, Map<String, String> allin, Set<String> pend) {
 	List<Gob> left = new ArrayList<>(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)).and(g -> !FullLooks.looksempty(g))));
+	/* Only the containers that held something unchecked. */
+	if(pend != null)
+	    left.removeIf(g -> !pend.contains(stockkey(ctx, g)));
 	while(!left.isEmpty()) {
 	    ctx.check();
 	    Gob c = ctx.nearest(left);
@@ -519,12 +562,16 @@ public class RecipeBot extends Bot {
 	    }
 	    opened++;
 	    Storing.waitloaded(ctx, inv);
-	    Set<String> kinds = new TreeSet<>();
+	    /* A bucket of water is water to the recipes, and a bucket to the list of items still to check. */
+	    Set<String> kinds = new TreeSet<>(), plain = new TreeSet<>();
 	    for(WItem w : ctx.items(inv)) {
-		String k = kindof(w);
+		String k = kindof(w), pk = BotContext.itemname(w);
 		if(k != null)
 		    kinds.add(k);
+		if(pk != null)
+		    plain.add(pk);
 	    }
+	    plain.addAll(kinds);
 	    FullLooks.sawcontents(c, kinds.isEmpty());
 	    /* An ingredient named by this very item. */
 	    for(String k : kinds) {
@@ -532,7 +579,7 @@ public class RecipeBot extends Bot {
 		    addfit(ctx, k, allin.get(k), k);
 	    }
 	    Set<String> need = new HashSet<>();
-	    for(String k : kinds) {
+	    for(String k : plain) {
 		Set<String> t = tested.get(k);
 		for(String g : groups) {
 		    if((t == null) || !t.contains(g))
@@ -574,7 +621,9 @@ public class RecipeBot extends Bot {
 		    shown.addAll(resof(r));
 		}
 		shown.retainAll(groups);
-		for(String k : kinds) {
+		for(String k : plain) {
+		    if(!tested.containsKey(k))
+			dirty = true;
 		    if(tested.computeIfAbsent(k, x -> new TreeSet<>()).addAll(shown))
 			dirty = true;
 		}

@@ -1291,6 +1291,23 @@ public class SchedulerApp extends JFrame {
 	top.add(new JLabel("Search:"));
 	top.add(q);
 	top.add(button("Search", fill));
+	top.add(button("Items to check...", () -> {
+		    Map<String, Set<String>> un = haven.bot.Recipes.unchecked();
+		    DefaultTableModel um = new DefaultTableModel(new String[] {"Item", "Seen in storage at"}, 0) {
+			    public boolean isCellEditable(int r, int c) {return(false);}
+			};
+		    for(Map.Entry<String, Set<String>> e : un.entrySet())
+			um.addRow(new Object[] {haven.bot.Recipes.kindname(e.getKey()), e.getValue().isEmpty() ? "" : String.join(", ", e.getValue())});
+		    JTable ut = new JTable(um);
+		    SteelLaf.header(ut);
+		    ut.setAutoCreateRowSorter(true);
+		    JScrollPane sp = new JScrollPane(ut);
+		    sp.setPreferredSize(new Dimension(620, 420));
+		    JPanel up = new JPanel(new BorderLayout(0, 6));
+		    up.add(new JLabel(un.size() + " kind(s) of item the game has shown that haven't been shown to the recipes. Learn recipes with What to do = new checks those in storage."), BorderLayout.NORTH);
+		    up.add(sp, BorderLayout.CENTER);
+		    JOptionPane.showMessageDialog(SchedulerApp.this, up, "Items to check", JOptionPane.PLAIN_MESSAGE);
+		}));
 	top.add(n);
 	JLabel note = new JLabel("Filled by the Learn recipes job. Versions: the different ingredient mixes storage could make; In cookbook: those already seen. Double-click a recipe for what fits each ingredient.");
 	note.setForeground(SteelLaf.TEXTDIM);

@@ -234,7 +234,7 @@ public class BotParams {
 	    tool("tbutcher", "Butcher tool", "Put on to skin, clean, butcher and collect bones"),
 	    tool("tshear", "Shearing tool", "Put on to shear"));
 	bot("recipes", "Learn recipes", "Reads every recipe of the craft menu from its craft window (no materials used), then walks the Storage areas and records what in cupboards, chests and barrels counts as each ingredient. Stockpiles are never opened.",
-	    choice("do", "What to do", "all", "All: read the recipes, then walk storage. Learn: only read the recipes. Walk: only walk storage with the recipes already read.", "all", "learn", "walk"),
+	    choice("do", "What to do", "all", "All: read the recipes, then walk storage. Learn: only read the recipes. Walk: only walk storage with the recipes already read. New: read new recipes, then go only to the containers that held an item not checked yet when they were last opened.", "all", "learn", "walk", "new"),
 	    area("area", "Only this area", null, false, "Walk only this area. Empty: every Storage area with containers or barrels"),
 	    text("only", "Only recipes with", "", false, "Walk storage only for recipes whose menu page or name has this text, e.g. Food. Empty: every recipe"),
 	    yesno("relearn", "Read known recipes again", "no", "Off: recipes already recorded are skipped. On: every craft window is opened and recorded again"),
