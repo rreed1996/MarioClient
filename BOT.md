@@ -202,6 +202,12 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - An item is taken out only when an area of the network takes it at its quality. It is stored the way `deposit` stores it, in its own areas only.
 - Then liftable objects: an empty one of a known kind standing outside every area is carried to the nearest Storage area of the kind "liftable objects" that lists it, and set down as tightly as it fits (from the side away from the open side). The first kind is Empty barrels; a barrel holding anything is never moved. The kinds an area keeps are tick boxes under its Storage kind.
 - Storage areas of the kind "liquids" (barrels and cisterns of one liquid or flour, named in the area's "Holds" setting) are left alone: nothing is stored in them and their barrels are not reported.
+
+### Fill liquid storage (`liquids area=NAME dry=yes`)
+- Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk only so far.
+- Each completely empty barrel is lifted, carried to a Milk source cistern whose window names exactly the area's content, filled with a right-click while carried, and set down where it stood.
+- A barrel holding anything is never taken. A cistern holding less than a whole barrel (100 l) is passed over. Cisterns are read once, before the first barrel is lifted (a click while carrying would fill).
+- Every filled barrel is read after it is set down; if it holds something else than the area does, an alert goes out and the job stops.
 - Nothing is ever dumped: no Dumping zone, dump list, swill or Overflow. What has no home stays where it is. What turns out to have no room goes back where it came from, and that kind is left alone for the rest of the run.
 - Loose items on the ground are ignored. Filled barrels that don't belong in a Storage area are only reported.
 - Water skins and the like are never moved. `dry=yes` lists what would move where.

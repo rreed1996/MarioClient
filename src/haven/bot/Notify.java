@@ -74,6 +74,7 @@ public class Notify {
 	{"orders", "Order done"},
 	{"milk", "Milk left in the Drinking hubs after a refill"},
 	{"recipes", "Recipes read and storage walked for ingredients"},
+	{"liquids", "Liquid storage barrels filled"},
 	{"tests", "Tests and setup tools (game check, self test, footprint, pathing, storage)"},
     };
     public static final String KIND = "@kind:", MUTE = "postmute.txt";
