@@ -158,6 +158,9 @@ public class BotParams {
 	    yesno("dry", "Only show the plan", "no", "Read every area and say what would move where, without moving anything"));
 	bot("tidy", "Tidy storage", "Walks every waypoint of a route network (Route network below; empty: the one the character stands in) and finds a home for what is out of place: items in containers that belong in another area, and empty barrels outside every area, which go to a liftable objects Storage area. Nothing is ever dumped; what has no home stays where it is.",
 	    yesno("dry", "Only show the plan", "no", "Open the containers and say what would move where, without moving anything"));
+	bot("liquids", "Fill liquid storage", "Fills the empty barrels of the liquids Storage areas. Milk only so far: each empty barrel is carried to a Milk source cistern holding exactly what the area holds, filled and set back. A barrel holding anything is never topped up, and kinds are never mixed.",
+	    text("area", "Area", "", false, "Name of one liquids Storage area (empty: every one)"),
+	    yesno("dry", "Only show the plan", "no", "Read the areas and cisterns and say what would be filled, without lifting anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, cherry...): only those logs are sawn"),

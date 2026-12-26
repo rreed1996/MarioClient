@@ -11,12 +11,16 @@ import java.util.*;
  */
 public class HubFill {
     static final double BARREL_L = 100;
+    /* Whose log lines these are: the liquid storage job borrows the carrying. */
+    static String TAG = "HubFill";
 
     static class Src {
 	final Areas.Area area;
 	final long id;
 	final Coord2d rc;
 	double l;
+	/* What the cistern's window calls its content ("Cowsmilk"). */
+	String name = "";
 	Src(Areas.Area area, Gob g, double l) {this.area = area; this.id = g.id; this.rc = g.rc; this.l = l;}
     }
 
@@ -44,22 +48,22 @@ public class HubFill {
 		if(!Barrels.filled(b))
 		    empty.add(b.id);
 	    }
-	    ctx.log("HubFill: %s has %d empty barrel(s)", hub.name, empty.size());
+	    ctx.log(TAG + ": %s has %d empty barrel(s)", hub.name, empty.size());
 	    if(!empty.isEmpty() && (srcs == null)) {
 		srcs = sources(ctx);
 		if(srcs.isEmpty())
-		    ctx.log("HubFill: no Milk source cistern holds milk; nothing to fill with");
+		    ctx.log(TAG + ": no Milk source cistern holds milk; nothing to fill with");
 		ctx.arrive(hub);
 	    }
 	    if(dry) {
 		if(!empty.isEmpty())
-		    ctx.log("HubFill: would fill %d barrel(s) in %s", empty.size(), hub.name);
+		    ctx.log(TAG + ": would fill %d barrel(s) in %s", empty.size(), hub.name);
 		continue;
 	    }
 	    for(long id : empty) {
 		ctx.check();
 		if(fullest(ctx, srcs) == null) {
-		    ctx.log("HubFill: the Milk source cisterns are empty; stopping");
+		    ctx.log(TAG + ": the Milk source cisterns are empty; stopping");
 		    break;
 		}
 		int r = fillone(ctx, hub, id, srcs);
@@ -102,17 +106,20 @@ public class HubFill {
 	    boolean all = true;
 	    for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Swill.CISTERN)))) {
 		ctx.check();
-		String[] kind = {""};
+		String[] kind = {"", ""};
 		double l = readmilk(ctx, c, kind);
 		if(l < 0) {
-		    ctx.log("HubFill: the cistern at %s in %s didn't open; passed over", c.rc, a.name);
+		    ctx.log(TAG + ": the cistern at %s in %s didn't open; passed over", c.rc, a.name);
 		    all = false;
 		    continue;
 		}
-		ctx.log("HubFill: Milk source cistern at %s in %s: %.0f l", c.rc, a.name, l);
+		ctx.log(TAG + ": Milk source cistern at %s in %s: %.0f l", c.rc, a.name, l);
 		seen.add(new Object[] {c.id, kind[0], l});
-		if(l > 0.5)
-		    ret.add(new Src(a, c, l));
+		if(l > 0.5) {
+		    Src sr = new Src(a, c, l);
+		    sr.name = kind[1];
+		    ret.add(sr);
+		}
 	    }
 	    /* For the milk stored outside the hubs (refill posts, !milk). */
 	    if(all)
@@ -129,7 +136,7 @@ public class HubFill {
 	return(readmilk(ctx, c, new String[1]));
     }
 
-    /* As above; kind[0] gets the kind of milk the window names ("" if none). */
+    /* As above; kind[0] gets the kind of milk the window names ("" if none), and kind[1], if there, the content's whole name. */
     static double readmilk(BotContext ctx, Gob c, String[] kind) {
 	Window w = Swill.openwnd(ctx, c, Swill.CISTERNWND);
 	if(w == null)
@@ -139,6 +146,8 @@ public class HubFill {
 	for(String s : tx)
 	    milk |= Needs.ismilk(s);
 	kind[0] = milk ? haven.bot.Milk.kind(tx) : "";
+	if(kind.length > 1)
+	    kind[1] = RecipeBot.liquidname(tx);
 	double l = Swill.readcistern(tx)[0];
 	ctx.closewait(w);
 	return(milk ? l : 0);
@@ -177,13 +186,13 @@ public class HubFill {
 	if(b == null)
 	    return(0);
 	if(Barrels.filled(b) || (readbarrel(ctx, b) != 0)) {
-	    ctx.log("HubFill: the barrel at %s isn't empty (or wouldn't open); left alone", b.rc);
+	    ctx.log(TAG + ": the barrel at %s isn't empty (or wouldn't open); left alone", b.rc);
 	    return(-1);
 	}
 	Coord2d pos = b.rc;
 	double ang = b.a;
 	if(!Swill.lift(ctx, b)) {
-	    ctx.log("HubFill: couldn't lift the barrel at %s", pos);
+	    ctx.log(TAG + ": couldn't lift the barrel at %s", pos);
 	    return(0);
 	}
 	boolean ok = false;
@@ -198,26 +207,26 @@ public class HubFill {
 		    throw(new IllegalStateException("The hub barrel is no longer carried"));
 		/* Never at a cistern with anything in the barrel: it would pour in. */
 		if(Barrels.filled(cb)) {
-		    ctx.log("HubFill: the carried barrel holds %s; not taking it to a cistern", Barrels.contents(cb));
+		    ctx.log(TAG + ": the carried barrel holds %s; not taking it to a cistern", Barrels.contents(cb));
 		    break;
 		}
-		ctx.log("HubFill: filling the barrel from %s at %s (%.0f l)", from.area.name, from.rc, from.l);
+		ctx.log(TAG + ": filling the barrel from %s at %s (%.0f l)", from.area.name, from.rc, from.l);
 		ok = fillat(ctx, from, cb);
 		if(ok) {
 		    /* A cistern window can't be opened while carrying: a barrel takes up to 100 l. */
 		    from.l = Math.max(0, from.l - BARREL_L);
-		    ctx.log("HubFill: filled; the cistern at %s holds about %.0f l now", from.rc, from.l);
+		    ctx.log(TAG + ": filled; the cistern at %s holds about %.0f l now", from.rc, from.l);
 		    haven.bot.Milk.stored(from.area.name, from.id, "", from.l, true);
 		    break;
 		}
-		ctx.log("HubFill: the cistern at %s gave nothing; trying the next", from.rc);
+		ctx.log(TAG + ": the cistern at %s gave nothing; trying the next", from.rc);
 		from.l = 0;
 	    }
 	} finally {
 	    ctx.arrive(hub);
 	    Gob back = Animals.byid(ctx, id);
 	    if((back != null) && BotContext.carried(back) && !Swill.putdown(ctx, back, pos, ang))
-		ctx.log("HubFill: couldn't put the barrel back where it stood at %s", pos);
+		ctx.log(TAG + ": couldn't put the barrel back where it stood at %s", pos);
 	}
 	return(ok ? 1 : 0);
     }
@@ -282,14 +291,14 @@ public class HubFill {
 		Bar src = room.get(0);
 		List<Bar> to = new ArrayList<>(room.subList(1, room.size()));
 		to.sort(Comparator.comparingDouble(b -> -b.l));
-		ctx.log("HubFill: joining the %.0f l barrel at %s into the fullest with room in %s", src.l, src.rc, hub.name);
+		ctx.log(TAG + ": joining the %.0f l barrel at %s into the fullest with room in %s", src.l, src.rc, hub.name);
 		if(!pourout(ctx, hub, src, to))
 		    break;
 		if(src.l <= 0.5)
 		    emptied++;
 	    }
 	    if(emptied > 0)
-		ctx.log("HubFill: %d barrel(s) in %s emptied into the others", emptied, hub.name);
+		ctx.log(TAG + ": %d barrel(s) in %s emptied into the others", emptied, hub.name);
 	    return(emptied);
 	}
     }
@@ -304,7 +313,7 @@ public class HubFill {
 	if((b == null) || !Barrels.filled(b))
 	    return(false);
 	if(!Swill.lift(ctx, b)) {
-	    ctx.log("HubFill: couldn't lift the barrel at %s", src.rc);
+	    ctx.log(TAG + ": couldn't lift the barrel at %s", src.rc);
 	    return(false);
 	}
 	double start = src.l;
@@ -335,7 +344,7 @@ public class HubFill {
 	    ctx.arrive(hub);
 	    Gob back = Animals.byid(ctx, src.id);
 	    if((back != null) && BotContext.carried(back) && !Swill.putdown(ctx, back, src.rc, src.a))
-		ctx.log("HubFill: couldn't put the barrel back where it stood at %s", src.rc);
+		ctx.log(TAG + ": couldn't put the barrel back where it stood at %s", src.rc);
 	}
 	if(touched.isEmpty())
 	    return(false);
@@ -350,9 +359,9 @@ public class HubFill {
 	    if(dl >= 0)
 		d.l = dl;
 	}
-	ctx.log("HubFill: the barrel at %s now holds %.0f l", src.rc, src.l);
+	ctx.log(TAG + ": the barrel at %s now holds %.0f l", src.rc, src.l);
 	if((sl >= 0) && (sl >= start - 0.5)) {
-	    ctx.log("HubFill: nothing poured out of it; joining stops here");
+	    ctx.log(TAG + ": nothing poured out of it; joining stops here");
 	    return(false);
 	}
 	return(true);
