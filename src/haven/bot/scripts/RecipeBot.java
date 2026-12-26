@@ -147,13 +147,20 @@ public class RecipeBot extends Bot {
 	return(true);
     }
 
+    /* Off once an ingredient's data didn't give its kind: the plain resource is recorded from then on. */
+    private static volatile boolean kinds = true;
+
     /* A craft window's ingredient or result; null while its resource or name loads. */
     private static Recipes.Part part(Makewindow.Spec sp) {
 	try {
 	    ItemInfo.Name nm = ItemInfo.find(ItemInfo.Name.class, sp.info());
 	    if((sp.item == null) || (nm == null) || (nm.str == null) || (nm.str.text == null) || nm.str.text.isEmpty())
 		return(null);
-	    return(new Recipes.Part(sp.item.res.get().name, nm.str.text, sp.num, sp.opt()));
+	    /* Meat is one resource for every kind: the kind is in its data, as with items. */
+	    String res = sp.item.res.get().name;
+	    if(kinds)
+		res = ItemKind.of(res, sp.item.sdt, sp.context(Session.class));
+	    return(new Recipes.Part(res, nm.str.text.trim(), sp.num, sp.opt()));
 	} catch(Loading l) {
 	    return(null);
 	} catch(RuntimeException e) {
@@ -188,8 +195,16 @@ public class RecipeBot extends Bot {
 	Makewindow m = got[0];
 	if(m == null)
 	    return(null);
-	if(!ctx.waitfor(() -> loaded(ctx, m), 6000))
-	    return(null);
+	if(!ctx.waitfor(() -> loaded(ctx, m), kinds ? 3000 : 6000)) {
+	    if(!kinds)
+		return(null);
+	    kinds = false;
+	    if(!ctx.waitfor(() -> loaded(ctx, m), 3000)) {
+		kinds = true;
+		return(null);
+	    }
+	    ctx.log("Recipes: an ingredient of %s doesn't say its kind the way items do; kinds of meat are not told apart in this run", m.rcpnm);
+	}
 	String last = shape(ctx, m);
 	long still = System.currentTimeMillis(), end = still + 2000;
 	while(System.currentTimeMillis() < end) {
@@ -227,6 +242,19 @@ public class RecipeBot extends Bot {
 
     /* Learning the recipes */
 
+    /* Recorded before ingredients made of layers (meat) were told apart: read again. */
+    private static boolean plainlayered(Recipes.Recipe r) {
+	for(Recipes.Part p : r.in) {
+	    if(ItemKind.any(p.res))
+		return(true);
+	}
+	for(Recipes.Part p : r.out) {
+	    if(ItemKind.any(p.res))
+		return(true);
+	}
+	return(false);
+    }
+
     private String learn(BotContext ctx, List<Entry> menu, boolean relearn) {
 	Map<String, Recipes.Recipe> have = Recipes.all();
 	List<Recipes.Recipe> batch = new ArrayList<>();
@@ -236,7 +264,7 @@ public class RecipeBot extends Bot {
 	for(Entry e : menu) {
 	    ctx.check();
 	    Recipes.Recipe was = have.get(e.id);
-	    if(!relearn && (was != null) && !was.out.isEmpty()) {
+	    if(!relearn && (was != null) && !was.out.isEmpty() && !plainlayered(was)) {
 		already++;
 		continue;
 	    }

@@ -78,6 +78,17 @@ public class ItemKind {
 	return(ret);
     }
 
+    /* The name of an item given by its resource and data (a recipe's ingredient), as of(GItem). Throws Loading until it is known. */
+    public static String of(String res, MessageBuf sdt, Session sess) {
+	if(!any(res) || (sdt == null) || (sess == null))
+	    return(res);
+	List<String> layers = new ArrayList<>();
+	MessageBuf m = sdt.clone();
+	while(m.rem() >= 2)
+	    layers.add(sess.getres(m.uint16()).get().name);
+	return(name(res, layers));
+    }
+
     /* The plain name with what each layer adds to it, in the game's order. */
     static String name(String res, List<String> layers) {
 	StringBuilder sb = new StringBuilder(res);
