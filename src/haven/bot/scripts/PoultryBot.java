@@ -900,12 +900,39 @@ public class PoultryBot extends Bot {
 	return(!startnames.contains(nm));
     }
 
+    /* Storage was full: the products are dropped at the feet for the rest of this run, as the herd jobs do. */
+    private boolean dropping = false;
+
+    /*
+     * The eggs and bird products carried are stored. When storing can't place them (the Storage areas
+     * and the Overflow are full), what is left is dropped at the feet instead, for the rest of the run,
+     * so the coops are still looked after (owner, 2026-12-27). The next run stores again.
+     */
     private void putaway(BotContext ctx) {
 	if(Inv.units(ctx, this::product) == 0)
 	    return;
 	close(ctx);
-	arrived = null;
-	Storing.away(ctx, this::product, true);
+	if(!dropping) {
+	    arrived = null;
+	    try {
+		Storing.away(ctx, this::product, true);
+	    } catch(BotContext.Stopped e) {
+		throw(e);
+	    } catch(RuntimeException e) {
+		if(Thread.currentThread().isInterrupted())
+		    throw(e);
+		ctx.log("Poultry: %s", e.getMessage());
+	    }
+	    if(Inv.units(ctx, this::product) == 0)
+		return;
+	    dropping = true;
+	    problem(ctx, "Storage full: chicken and duck products are dropped on the ground for the rest of the run");
+	}
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(product(w))
+		ctx.drop(w);
+	}
+	ctx.waitfor(() -> Inv.units(ctx, this::product) == 0, 5000);
     }
 
     private void report(BotContext ctx, boolean dry, String mode) {
