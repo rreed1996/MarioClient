@@ -348,16 +348,15 @@ Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `l
 
 ### branches
 
-Makes `count` new branches from wooden blocks and stores them in the Fuel areas and in storage.
+Makes `count` new branches from wooden blocks and stores them.
 
 - Blocks are taken from the areas that list them under Take, nearest first, then from those that list them under Put: containers first, then stockpiles.
 - `wood=any` takes any block. `wood=maple` takes only maple blocks, and only from areas whose list names that block itself, never from an "Any block" area.
 - Each block is split from its item menu (Split) in the inventory. No tool is put on.
-- Each trip takes only as many blocks as their branches have room for (5 squares a block, one kept free), then stores the branches: first as stockpiles in the areas with the Fuel role set to Branches, nearest first, then what those have no ground for like `deposit`.
+- Each trip takes only as many blocks as their branches have room for (5 squares a block, one kept free), then stores the branches like `deposit`.
 - A block gives several branches, so the run may end a few over `count`.
 - Blocks that were fetched but not split are put back where blocks go at the end.
-- With only Fuel areas taking branches, the run ends once they are full, the rest staying in the inventory.
-- In an order run it never makes more than the branch storage takes, the same way as `boards`; the room in Fuel areas is not counted, they are simply filled first. Order "Branch" and set the order's job to `branches`. An order to fill the storage works too.
+- In an order run it never makes more than the branch storage takes, the same way as `boards`. Order "Branch" and set the order's job to `branches`. An order to fill the storage works too.
 - Stops at `count`, when storage has no more blocks, or when no branches came from a block three times in a row; a summary goes to #information.
 
 ### build
