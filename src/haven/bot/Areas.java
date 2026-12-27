@@ -13,7 +13,7 @@ import java.util.*;
  */
 public class Areas {
     /* Every role an area can have, in the order the Areas window offers them. */
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "landscape", "heightref", "paving", "tools", "ballclay", "construction", "liftdump", "swilltrough", "mill", "granary", "coops"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "landscape", "heightref", "paving", "tools", "ballclay", "construction", "liftdump", "swilltrough", "mill", "granary", "coops", "kiln", "potter", "lighting", "fuel", "garden"};
     public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
 
     /* A role's name as shown to players. */
@@ -32,6 +32,16 @@ public class Areas {
 	    return("Granary");
 	if(s.equals("coops"))
 	    return("Coop");
+	if(s.equals("kiln"))
+	    return("Kiln");
+	if(s.equals("potter"))
+	    return("Potter");
+	if(s.equals("lighting"))
+	    return("Lighting");
+	if(s.equals("fuel"))
+	    return("Fuel");
+	if(s.equals("garden"))
+	    return("Garden");
 	if(s.equals("drinkhub"))
 	    return("Drinking hub");
 	if(s.equals("swill"))
@@ -161,6 +171,11 @@ public class Areas {
 	"Flour mill: the milling machine and one empty barrel; the Flour mill job grinds seed here",
 	"Granary: the granary the Flour mill job keeps stocked with flour, at the amounts set in its settings",
 	"Coop: the chicken coops the Chickens and ducks job looks after. In its settings, Set coop types says which coop is for chickens or ducks, and whether it is Egg laying, Breeding or Growing. Give the area Swill consumers too for the feeding bot to fill the coops",
+	"Kiln: the kilns the Garden pots job loads, fuels, lights and empties",
+	"Potter: the potter's wheel the Garden pots job shapes pots at (a better wheel gives better unfired pots). Clay stockpiles standing in the area are used first",
+	"Lighting: a brazier and a torch post. Jobs that light a fire take the torch here, light it on the brazier and hang it back put out. The Brazier refill job keeps every Lighting area's brazier full of coal",
+	"Fuel: stockpiles of one fuel for kilns; its settings say which (branches, coal, blocks). Give the area the Storage role too (stockpiles, the fuel on Put) for bots to store that fuel here",
+	"Garden: where garden pots stand. Its settings give the plant grown here and the grid the pots are set down on, and place an order for pots",
     };
 
     /* What a role is for; "" for one without a text. */

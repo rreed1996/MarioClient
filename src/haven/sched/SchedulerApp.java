@@ -468,7 +468,18 @@ public class SchedulerApp extends JFrame {
 		    }
 		    if(o == null)
 			continue;
-		    String tag = "recheck:" + p[2].trim();
+		    /* A follow-up of an order run (a sixth column: the order) runs as that order, so what it brings counts. */
+		    String oid = (p.length > 5) ? p[5].trim() : "";
+		    if(!oid.isEmpty()) {
+			SchedData.Order ord = null;
+			try {
+			    ord = data.order(Integer.parseInt(oid));
+			} catch(NumberFormatException e) {
+			}
+			if((ord == null) || !ord.status.equals("open"))
+			    oid = "";
+		    }
+		    String tag = oid.isEmpty() ? ("recheck:" + p[2].trim()) : ("order:" + oid + ":follow");
 		    data.schedules.removeIf(x -> x.temp && tag.equals(x.tag) && !runs.containsKey(x.id));
 		    SchedData.Schedule s = new SchedData.Schedule();
 		    s.id = data.newid();
@@ -722,7 +733,7 @@ public class SchedulerApp extends JFrame {
 		hub.orderinfo(String.format("Order #%d done: %d %s", o.id, o.got, o.label), o.costshort());
 	    } else {
 		/* Came up short (materials ran out, or it failed): not again in this window. */
-		if((made < asked) && (t.length > 2) && !t[2].equals("now"))
+		if((made < asked) && (t.length > 2) && !t[2].equals("now") && !t[2].equals("follow"))
 		    o.shortwin = t[2];
 		note = String.format("Order #%d: %d %s this run (%s); %s, %s%s.", o.id, made, o.label,
 				     r.ok ? "OK" : ("failed: " + r.msg), o.oftext(), o.togotext(),

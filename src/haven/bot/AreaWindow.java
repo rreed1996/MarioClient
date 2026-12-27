@@ -343,7 +343,7 @@ public class AreaWindow extends Window {
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Mill.GRANARY) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
-	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE) || role.equals(Swill.FTROUGH) || role.equals(Coops.ROLE))
+	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE) || role.equals(Swill.FTROUGH) || role.equals(Coops.ROLE) || role.equals(Pottery.FUEL) || role.equals(Pottery.GARDEN))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -358,6 +358,14 @@ public class AreaWindow extends Window {
 	if(r.equals(STONEDIG)) {
 	    String st = Paving.stoneof(a, STONEDIG);
 	    return(st.isEmpty() ? "any stone" : st);
+	}
+	if(r.equals(Pottery.FUEL)) {
+	    Pottery.Fuel pf = Pottery.fuelof(a);
+	    return((pf == null) ? "" : pf.label);
+	}
+	if(r.equals(Pottery.GARDEN)) {
+	    String gp = Pottery.plantof(a);
+	    return(gp.isEmpty() ? "no plant chosen" : Pottery.plantname(gp));
 	}
 	if(r.equals(Construction.ROLE)) {
 	    Construction.Plan cp = Construction.plan(a);
@@ -704,6 +712,12 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Coops.ROLE)) {
 		    y = head(p, pretty(r), y);
 		    y = coopbtn(p, cw, y);
+		} else if(r.equals(Pottery.FUEL)) {
+		    y = head(p, pretty(r), y);
+		    y = fueltype(p, cw, y);
+		} else if(r.equals(Pottery.GARDEN)) {
+		    y = head(p, pretty(r), y);
+		    y = garden(p, cw, y);
 		} else if(r.equals(Swill.FTROUGH)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.FTROUGH, y);
@@ -953,6 +967,132 @@ public class AreaWindow extends Window {
 	    p.add(new Label("Gaps and offsets are in units: 1 tile = " + Construction.num(Construction.UNITS) + " units."), 0, y);
 	    y += UI.scale(18);
 	    p.add(new Label("The outlines on the map are the buildings the Construct job will place."), 0, y);
+	    y += UI.scale(22);
+	    Construction.show(a);
+	    return(y);
+	}
+
+	/* A Fuel area: which fuel its stockpiles hold. */
+	private int fueltype(Widget p, int cw, int y) {
+	    Pottery.Fuel f = Pottery.fuelof(a);
+	    p.add(new Label("Fuel type:"), 0, y + UI.scale(3));
+	    Button fb = p.add(new Button(cw - LX, f.label, (Runnable)null), LX, y - UI.scale(2));
+	    fb.action(() -> {
+		    List<String> names = new ArrayList<>();
+		    for(Pottery.Fuel x : Pottery.FUELS)
+			names.add(x.label);
+		    menuunder(this, fb, Math.max(fb.sz.x, UI.scale(140)), names, null, t -> {
+			    Pottery.Fuel nf = Pottery.fuel(t);
+			    if(nf == null)
+				return;
+			    List<String> nsp = Trees.withdetail(a.specs, Pottery.FUEL, nf.key);
+			    a.specs.clear();
+			    a.specs.addAll(nsp);
+			    touch();
+			    fb.change(nf.label);
+			});
+		});
+	    fb.settip("The fuel the stockpiles in this area hold. Kilns are fed from the nearest Fuel area. Branches are the tested one: 23 fill a kiln for one firing of garden pots");
+	    y += UI.scale(30);
+	    p.add(new Label("For bots to store this fuel here, also give the area the"), 0, y);
+	    y += UI.scale(16);
+	    p.add(new Label("Storage role (stockpiles) with the fuel on its Put list."), 0, y);
+	    return(y + UI.scale(22));
+	}
+
+	/*
+	 * A Garden area: the plant grown in its pots, and the grid the pots stand on (gaps between pots,
+	 * offsets from the area's east and south sides). The spots are drawn on the map while these
+	 * settings are open. Pots are ordered here.
+	 */
+	private int garden(Widget p, int cw, int y) {
+	    Construction.Plan f = Pottery.plan(a);
+	    String[] plant = {Pottery.plantof(a)};
+	    String[] labels = {"Gap east-west:", "Gap north-south:", "Offset from east:", "Offset from south:"};
+	    String conv = String.format(". In the game's placement units: 1 tile = %s units (half a tile = %s); decimals are allowed", Construction.num(Construction.UNITS), Construction.num(Construction.UNITS / 2));
+	    String[] tips = {"Space between two pots in a row, edge to edge" + conv, "Space between two rows, edge to edge" + conv,
+			     "Space between the area's east side and the first pot" + conv, "Space between the area's south side and the first row" + conv};
+	    double[] vals = {f.gew, f.gns, f.oe, f.os};
+	    TextEntry[] te = new TextEntry[4];
+	    Runnable save = () -> {
+		double[] n = new double[4];
+		for(int i = 0; i < 4; i++) {
+		    try {
+			n[i] = Double.parseDouble(te[i].text().trim());
+		    } catch(RuntimeException e) {
+		    }
+		}
+		List<String> nsp = Trees.withdetail(a.specs, Pottery.GARDEN, Pottery.gardendetail(plant[0], n[0], n[1], n[2], n[3]));
+		a.specs.clear();
+		a.specs.addAll(nsp);
+		touch();
+		Construction.refresh();
+	    };
+	    final String UNSET = "(not set)";
+	    p.add(new Label("Plant:"), 0, y + UI.scale(3));
+	    Button pb = p.add(new Button(cw - LX, plant[0].isEmpty() ? UNSET : Pottery.plantname(plant[0]), (Runnable)null), LX, y - UI.scale(2));
+	    pb.action(() -> {
+		    List<String> names = new ArrayList<>(Collections.singletonList(UNSET));
+		    for(String[] x : Pottery.PLANTS)
+			names.add(x[1]);
+		    menuunder(this, pb, Math.max(pb.sz.x, UI.scale(160)), names, null, t -> {
+			    plant[0] = "";
+			    for(String[] x : Pottery.PLANTS) {
+				if(x[1].equals(t))
+				    plant[0] = x[0];
+			    }
+			    pb.change(plant[0].isEmpty() ? UNSET : Pottery.plantname(plant[0]));
+			    save.run();
+			});
+		});
+	    pb.settip("The one plant grown in this area's pots, like a field's crop. The gardening job reads it; the Garden pots job only brings the pots");
+	    y += UI.scale(30);
+	    for(int i = 0; i < 4; i++) {
+		p.add(new Label(labels[i]), 0, y + UI.scale(3));
+		te[i] = p.add(new TextEntry(UI.scale(50), Construction.num(vals[i])) {
+			protected void changed() {super.changed(); save.run();}
+		    }, LX + UI.scale(20), y);
+		te[i].settip(tips[i]);
+		p.add(new Label("units"), LX + UI.scale(76), y + UI.scale(3)).settip("1 tile = " + Construction.num(Construction.UNITS) + " units");
+		y += UI.scale(30);
+	    }
+	    p.add(new Label("Gaps and offsets are in units: 1 tile = " + Construction.num(Construction.UNITS) + " units."), 0, y);
+	    y += UI.scale(18);
+	    p.add(new Label("The squares on the map are where pots will stand."), 0, y);
+	    y += UI.scale(26);
+	    /* The order: so many pots made and brought here. */
+	    p.add(new Label("Produce"), 0, y + UI.scale(3));
+	    TextEntry ne = p.add(new TextEntry(UI.scale(40), ""), UI.scale(52), y);
+	    p.add(new Label("garden pots"), UI.scale(98), y + UI.scale(3));
+	    Button ob = p.add(new Button(UI.scale(60), "Order", false), UI.scale(170), y - UI.scale(2));
+	    y += UI.scale(28);
+	    int owed0 = Pottery.owed(a);
+	    Label ol = p.add(new Label((owed0 > 0) ? (owed0 + " ordered pots still to come here.") : ""), 0, y);
+	    ob.action(() -> {
+		    int n;
+		    try {
+			n = Integer.parseInt(ne.text().trim());
+		    } catch(NumberFormatException e) {
+			n = 0;
+		    }
+		    if(n <= 0) {
+			ui.msg("Type how many garden pots to produce first.");
+			return;
+		    }
+		    try {
+			Paving.requestorder(Pottery.ORDER, n, "Garden pots for " + a.name);
+		    } catch(RuntimeException e) {
+			ui.msg("Couldn't write the order: " + e.getMessage());
+			return;
+		    }
+		    Pottery.setowed(a, Pottery.owed(a) + n);
+		    touch();
+		    ne.settext("");
+		    ol.settext(Pottery.owed(a) + " ordered pots still to come here.");
+		    ui.msg("Order for " + n + " garden pots sent to the Scheduler (Orders tab). It needs an order script for Garden pots with the job: pots");
+		});
+	    ob.settip("Places an order with the Scheduler for this many garden pots. The Garden pots job first brings the finished pots that are in the kilns, makes what is still missing and comes back by itself after each firing until the order is filled. Pots ordered here are brought to this area first");
+	    ne.settip("How many garden pots to make and bring to this area");
 	    y += UI.scale(22);
 	    Construction.show(a);
 	    return(y);

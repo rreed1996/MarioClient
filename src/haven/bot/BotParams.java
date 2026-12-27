@@ -163,6 +163,12 @@ public class BotParams {
 	    yesno("dry", "Only show the plan", "no", "Read the areas and cisterns and say what would be filled, without lifting anything"));
 	bot("mill", "Flour mill", "Keeps the granary's flour at the amounts set on the Granary area: carries finished flour from the mill to the granary by barrel, then puts just the missing seed from the mill's queue barrels into the mill, 50 seeds at a time. It never waits at the mill; it asks for its own follow-up run when the load should be ground.",
 	    yesno("dry", "Only show the plan", "no", "Read the mill and the granary and say what would be done, without carrying anything"));
+	bot("pots", "Garden pots", "Brings garden pots to the Garden areas: finished pots from the kilns first, then new ones are shaped, loaded, fuelled and lit. It asks for its own follow-up run after each firing until the number is reached.",
+	    number("count", "Pots to bring", "", true, "How many garden pots are still to be set down in the Garden areas. Pots already in the kilns, finished or firing, count toward it"),
+	    yesno("dry", "Only show the plan", "no", "Open the kilns and say what would be carried and made, without doing it"));
+	bot("lighting", "Brazier refill", "Fills the brazier of every Lighting area with coal until it takes no more and puts the leftover back. A brazier found out is lit again with a firebrand.",
+	    yesno("relight", "Light braziers that are out", "yes", "A brazier found out gets coal and is lit with a firebrand made from 2 branches. No: it is only filled and reported"),
+	    yesno("dry", "Only show the plan", "no", "Look at the braziers and say what would be done, without carrying anything"));
 	bot("honey", "Collect honey", "Carries a barrel from the liquids Storage area that holds Domestic Honey to every field with \"Beehives here\" ticked, takes the honey of each hive that has some, and puts the barrel back where it stood when it is full or the hives are done.",
 	    yesno("dry", "Only show the plan", "no", "Walk the fields and say how many hives have honey, without lifting a barrel"));
 	bot("poultry", "Chickens and ducks", "Stores the eggs of the Egg laying and Growing coops, moves a Breeding coop's young to a Growing coop, swaps better grown birds into the Breeding and Egg laying coops and processes the rest. Coop types are set in the role settings of the area with the Coop role.",

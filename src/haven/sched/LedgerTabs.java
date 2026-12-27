@@ -50,6 +50,8 @@ public class LedgerTabs {
     static String itemname(String res) {
 	if(res.equals(haven.bot.scripts.BuildBot.ORDER))
 	    return("Buildings (building signs)");
+	if(res.equals(haven.bot.Pottery.ORDER))
+	    return(haven.bot.Pottery.ORDERLABEL);
 	if(Areas.isgroup(res))
 	    return(Areas.grouplabel(res));
 	Map<String, Object> e = cat().get(res);
@@ -558,6 +560,8 @@ public class LedgerTabs {
 		    gs.add(haven.bot.RecipeGroups.PREFIX + rg.res);
 	    }
 	    gs.add(haven.bot.scripts.BuildBot.ORDER);
+	    res.remove(haven.bot.Pottery.ORDER);
+	    gs.add(haven.bot.Pottery.ORDER);
 	    res.addAll(0, gs);
 	}
 	return(res);

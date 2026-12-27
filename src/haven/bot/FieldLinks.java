@@ -15,7 +15,7 @@ public class FieldLinks {
     /* Specs that are settings, not roles. */
     public static boolean hidden(String spec) {
 	String r = name(spec);
-	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(SWILL) || r.equalsIgnoreCase(HIVES) || r.equalsIgnoreCase(TROUGH) || r.equalsIgnoreCase(Areas.STOREFILL) || r.equalsIgnoreCase(Areas.LIQUID) || Mill.isspec(spec) || Liftables.isspec(spec) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec) || Coops.isspec(spec));
+	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(SWILL) || r.equalsIgnoreCase(HIVES) || r.equalsIgnoreCase(TROUGH) || r.equalsIgnoreCase(Areas.STOREFILL) || r.equalsIgnoreCase(Areas.LIQUID) || Mill.isspec(spec) || Liftables.isspec(spec) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec) || Coops.isspec(spec) || Pottery.isspec(spec));
     }
 
     private static String name(String spec) {

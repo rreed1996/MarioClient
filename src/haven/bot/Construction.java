@@ -36,6 +36,8 @@ public class Construction {
 	/* Material quality: -1 lowest first, 1 highest first, 0 any; and the range allowed (NaN: no limit). */
 	public final int qorder;
 	public final double qmin, qmax;
+	/* A footprint that isn't a learned building's (a Garden area's pots): {x1, y1, x2, y2}. Null: the building's. */
+	public double[] fixed = null;
 
 	public Plan(String build, double gew, double gns, double oe, double os, int ang) {
 	    this(build, gew, gns, oe, os, ang, 0, Double.NaN, Double.NaN);
@@ -231,7 +233,7 @@ public class Construction {
     public static double[] box(Plan p) {
 	Kind k = known(p.build);
 	double h = MCache.tilesz.x / 2;
-	double[] b = (k == null) ? new double[] {-h, -h, h, h} : new double[] {k.x1, k.y1, k.x2, k.y2};
+	double[] b = (p.fixed != null) ? p.fixed.clone() : (k == null) ? new double[] {-h, -h, h, h} : new double[] {k.x1, k.y1, k.x2, k.y2};
 	for(int i = 0; i < p.ang / 90; i++)
 	    b = new double[] {-b[3], b[0], -b[1], b[2]};	/* a quarter turn: (x, y) -> (-y, x) */
 	return(b);
@@ -314,6 +316,10 @@ public class Construction {
 	MCache mc = map.ui.sess.glob.map;
 	Gob pl = map.player();
 	Plan p = plan(a);
+	/* A Garden area's pot spots are drawn the same way, without the facing arrow. */
+	boolean garden = (p == null);
+	if(garden)
+	    p = Pottery.plan(a);
 	if((pl == null) || (p == null))
 	    return;
 	haven.Area r;
@@ -336,6 +342,8 @@ public class Construction {
 		    ns.add(new Object[] {p3(mc, q[i]), p3(mc, q[(i + 1) % 4]), BOX, 2});
 		ns.add(new Object[] {p3(mc, q[0]), p3(mc, q[2]), BOX, 1});
 		ns.add(new Object[] {p3(mc, q[1]), p3(mc, q[3]), BOX, 1});
+		if(garden)
+		    continue;
 		/* The way it faces: an arrow from its middle out over its front edge. */
 		Coord2d mid = c.add((b[0] + b[2]) / 2, (b[1] + b[3]) / 2);
 		double len = ((Math.abs(dir.x) > 0.5) ? (b[2] - b[0]) : (b[3] - b[1])) * 0.75;
