@@ -213,7 +213,7 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 
 ### Collect honey (`honey dry=yes`)
 - Fields with "Beehives here" ticked are visited; hives inside the field or within 3 tiles of it count. A hive has honey when its marker has the honey bits (39 full, 6 taken).
-- The barrel comes from a liquids Storage area whose Holds names honey: one part full of honey first, then empty ones. It is carried, each hive right-clicked (5 l), the hive's look changing is the cue. A hive that doesn't change means the barrel is full: it goes back where it stood and the next is fetched.
+- The barrel comes from a liquids Storage area whose Holds names honey: one part full of honey first, then empty ones. It is carried, each hive right-clicked (5 l), the hive's look changing is the cue, waited for as long as the character is still walking to it. Standing still with the hive unchanged means the barrel is full: it goes back where it stood and the next is fetched.
 - Wax is left in the hives.
 
 ### Fill liquid storage (`liquids area=NAME dry=yes`)
