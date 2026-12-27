@@ -217,7 +217,9 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - Wax is left in the hives.
 
 ### Fill liquid storage (`liquids area=NAME dry=yes`)
-- Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk only so far.
+- Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk and water so far.
+- Water: each empty barrel is carried to the well of the nearest Water source area, held to it until the well is ready again, and set down where it stood. The Water source's own barrel is left alone.
+- The recipe walk also visits Granary areas: one stack is taken from each slot (Take with nothing carried), shown to the recipes from the inventory, and put back by right-clicking the slot with the stack held.
 - Each completely empty barrel is lifted, carried to a Milk source cistern whose window names exactly the area's content, filled with a right-click while carried, and set down where it stood.
 - A barrel holding anything is never taken. A cistern holding less than a whole barrel (100 l) is passed over. Cisterns are read once, before the first barrel is lifted (a click while carrying would fill).
 - Every filled barrel is read after it is set down; if it holds something else than the area does, an alert goes out and the job stops.

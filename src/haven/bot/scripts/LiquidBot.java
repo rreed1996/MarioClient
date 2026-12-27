@@ -6,7 +6,8 @@ import java.util.*;
 
 /*
  * liquids area=NAME dry=yes
- * Fills the empty barrels of the liquids Storage areas (area=NAME for one). Milk only so far: each
+ * Fills the empty barrels of the liquids Storage areas (area=NAME for one). Water barrels are filled
+ * at the well of the nearest Water source area. Milk: each
  * empty barrel is lifted, carried to a Milk source cistern whose window names exactly what the area
  * holds, filled with a right-click while carried, and set down where it stood. Rules:
  *  - Only a completely empty barrel is taken; one holding anything is never topped up.
@@ -50,9 +51,18 @@ public class LiquidBot extends Bot {
 		    a = todo.get(0);
 		todo.remove(a);
 		String holds = Areas.liquid(a);
+		if(holds.equalsIgnoreCase("Water")) {
+		    int got = water(ctx, a, dry);
+		    filled += Math.max(0, got);
+		    if(got > 0)
+			lines.add(String.format("%s: %d barrel%s filled with Water", a.name, got, (got == 1) ? "" : "s"));
+		    else if(got < 0)
+			lines.add(a.name + ": no Water source area with a well");
+		    continue;
+		}
 		if(!Needs.ismilk(holds)) {
-		    ctx.log("Liquids: %s holds %s; only milk can be filled so far", a.name, holds);
-		    lines.add(a.name + ": " + holds + " can't be filled yet (milk only so far)");
+		    ctx.log("Liquids: %s holds %s; only milk and water can be filled so far", a.name, holds);
+		    lines.add(a.name + ": " + holds + " can't be filled yet (milk and water only so far)");
 		    continue;
 		}
 		Area tiles = ctx.arrive(a);
@@ -133,6 +143,95 @@ public class LiquidBot extends Bot {
 	    lines.add(0, String.format("🛢️ **Liquid storage**: %d barrel%s filled", filled, (filled == 1) ? "" : "s"));
 	    Notify.post("liquids", lines);
 	}
+    }
+
+    /*
+     * Water: each empty barrel of liquids area a is carried to the well of the nearest Water source area,
+     * held to it (the well goes ready -> filling -> ready), and set down where it stood. Returns the
+     * barrels filled, or -1 with no well to go to.
+     */
+    private static int water(BotContext ctx, Areas.Area a, boolean dry) {
+	Area tiles = ctx.arrive(a);
+	List<Long> empty = new ArrayList<>();
+	int other = 0;
+	for(Gob b : Barrels.inarea(ctx, tiles)) {
+	    ctx.waitfor(() -> Barrels.loaded(b), 2000);
+	    if(!Barrels.filled(b))
+		empty.add(b.id);
+	    else
+		other++;
+	}
+	ctx.log("Liquids: %s (Water) has %d empty barrel(s) and %d holding something", a.name, empty.size(), other);
+	if(empty.isEmpty())
+	    return(0);
+	List<Areas.Area> wells = new ArrayList<>();
+	for(Areas.Area w : ctx.areas.all()) {
+	    if(w.has("water", null))
+		wells.add(w);
+	}
+	if(wells.isEmpty()) {
+	    ctx.log("Liquids: no Water source area (Bots > Areas); the barrels of %s stay empty", a.name);
+	    return(-1);
+	}
+	if(dry) {
+	    ctx.log("Liquids: would fill %d empty barrel(s) in %s with water at a well", empty.size(), a.name);
+	    return(0);
+	}
+	long ready = GameFacts.i("mark.well.ready"), filling = GameFacts.i("mark.well.filling");
+	int n = 0;
+	for(long id : empty) {
+	    ctx.check();
+	    ctx.arrive(a);
+	    Gob b = Animals.byid(ctx, id);
+	    if((b == null) || Barrels.filled(b))
+		continue;
+	    Coord2d pos = b.rc;
+	    double ang = b.a;
+	    ctx.note("Liquids: filling a barrel of %s with water", a.name);
+	    if(!Swill.lift(ctx, b)) {
+		ctx.log("Liquids: couldn't lift the barrel at %s", pos);
+		continue;
+	    }
+	    boolean ok = false, nowell = false;
+	    try {
+		Areas.Area wa = ctx.areas.nearest(ctx.lc, wells);
+		if(wa == null)
+		    wa = wells.get(0);
+		Area wt = ctx.arrive(wa);
+		Gob well = ctx.nearest(ctx.gobs(BotContext.inarea(wt).and(BotContext.named(GameFacts.s("obj.well")))));
+		if(well == null) {
+		    ctx.log("Liquids: the Water source area %s has no well", wa.name);
+		    nowell = true;
+		} else {
+		    if(!ctx.reach(well))
+			ctx.note("Couldn't walk next to the well; right-clicking it so the game walks there");
+		    ctx.waitfor(() -> BotContext.marker(well) == ready, 5000);
+		    ctx.rclick(well);
+		    if(ctx.waitfor(() -> BotContext.marker(well) == filling, 8000))
+			ctx.waitfor(() -> BotContext.marker(well) == ready, 120000);
+		    Gob cb = Animals.byid(ctx, id);
+		    final Gob fcb = (cb != null) ? cb : b;
+		    ctx.waitfor(() -> Barrels.watery(fcb), 3000);
+		    ok = Barrels.watery(fcb);
+		    if(!ok)
+			ctx.log("Liquids: the barrel got no water at the well in %s", wa.name);
+		}
+	    } finally {
+		ctx.arrive(a);
+		Gob back = Animals.byid(ctx, id);
+		if((back != null) && BotContext.carried(back) && !Swill.putdown(ctx, back, pos, ang)) {
+		    ctx.log("Liquids: couldn't put the barrel back where it stood at %s; setting it down here", pos);
+		    LiftDump.downhere(ctx, id);
+		}
+	    }
+	    if(ok)
+		n++;
+	    else if(nowell)
+		break;
+	    else
+		break;
+	}
+	return(n);
     }
 
     /* What barrel b's window says it holds; "" if empty or it won't open. */

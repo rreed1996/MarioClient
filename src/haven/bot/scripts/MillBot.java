@@ -244,7 +244,7 @@ public class MillBot extends Bot {
     }
 
     /* Right-clicks the granary (also with a barrel carried) and returns its window once every slot has its text. */
-    private static Window opengranary(BotContext ctx, Area tiles) {
+    static Window opengranary(BotContext ctx, Area tiles) {
 	Gob g = ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(GameFacts.s("obj.granary")))));
 	if(g == null)
 	    throw(new IllegalStateException("No granary in the Granary area"));
