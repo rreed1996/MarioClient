@@ -597,7 +597,7 @@ public class RecipeBot extends Bot {
 		continue;
 	    }
 	    String kind = Areas.storagekind(a);
-	    if(((kind != null) && !kind.equals(Areas.KPILES) && !kind.equals(Areas.KLIFT)) || liquidarea(a))
+	    if(((kind != null) && !kind.equals(Areas.KPILES) && !kind.equals(Areas.KLIFT)) || liquidarea(a) || a.has(Mill.GRANARY, null))
 		todo.add(a);
 	}
 	if(todo.isEmpty())
@@ -623,6 +623,8 @@ public class RecipeBot extends Bot {
 	    visited++;
 	    containers(ctx, a, tiles, entries, cover, groups, allin, pend);
 	    barrels(ctx, a, tiles, entries, cover, groups);
+	    if(a.has(Mill.GRANARY, null))
+		granary(ctx, a, tiles, entries, cover, groups, allin);
 	    if(dirty)
 		save();
 	}
@@ -713,6 +715,122 @@ public class RecipeBot extends Bot {
 	    if(dirty)
 		save();
 	}
+    }
+
+    /*
+     * A granary: one stack is taken out of each slot (its Take button with nothing carried), the window
+     * closed, the stack shown each recipe alone from the inventory, and put back by right-clicking the
+     * slot with the stack held.
+     */
+    private void granary(BotContext ctx, Areas.Area a, Area tiles, Map<String, Entry> entries, List<Recipes.Recipe> cover, Set<String> groups, Map<String, String> allin) {
+	closecraft(ctx);
+	Window w = MillBot.opengranary(ctx, tiles);
+	if(w == null) {
+	    ctx.log("Recipes: the granary in %s didn't open", a.name);
+	    skipped++;
+	    return;
+	}
+	opened++;
+	int n = MillBot.slots(ctx, w).size();
+	Set<String> seen = new HashSet<>();
+	for(int i = 0; i < n; i++) {
+	    ctx.check();
+	    if(w == null)
+		w = MillBot.opengranary(ctx, tiles);
+	    if(w == null)
+		return;
+	    List<MillBot.Slot> sl = MillBot.slots(ctx, w);
+	    if((i >= sl.size()) || sl.get(i).empty() || !seen.add(sl.get(i).label.replaceAll("^[0-9.,]+\\s*\\S+\\s+of\\s+", "")))
+		continue;
+	    if(ctx.freeslots(ctx.maininv()) == 0) {
+		ctx.log("Recipes: no room in the inventory to check the granary's contents");
+		break;
+	    }
+	    Set<WItem> before = Collections.newSetFromMap(new IdentityHashMap<>());
+	    before.addAll(ctx.items(ctx.maininv()));
+	    final MillBot.Slot from = sl.get(i);
+	    synchronized(ctx.ui) {from.w.wdgmsg("take");}
+	    if(!ctx.waitfor(() -> ctx.items(ctx.maininv()).size() > before.size(), 4000)) {
+		ctx.log("Recipes: the granary gave nothing from \"%s\"", from.label);
+		continue;
+	    }
+	    WItem got = null;
+	    for(WItem it : ctx.items(ctx.maininv())) {
+		if(!before.contains(it))
+		    got = it;
+	    }
+	    final WItem item = got;
+	    ctx.waitfor(() -> kindof(item) != null, 2000);
+	    String k = kindof(item), pk = BotContext.itemname(item);
+	    ctx.closewait(w);
+	    w = null;
+	    if(k != null) {
+		for(Map.Entry<String, String> in : allin.entrySet()) {
+		    if(plainres(in.getKey()).equals(plainres(k)))
+			addfit(ctx, in.getKey(), in.getValue(), k);
+		}
+		Set<String> need = new HashSet<>();
+		Set<String> t = tested.get(k);
+		for(String g : groups) {
+		    if((t == null) || !t.contains(g))
+			need.add(g);
+		}
+		need.removeAll(masked);
+		if(!need.isEmpty()) {
+		    ctx.note("Checking %s from the granary in %s against %d ingredient(s)", Recipes.kindname(k), a.name, need.size());
+		    Set<String> shown = new HashSet<>();
+		    for(Recipes.Recipe x : showing(cover, need)) {
+			ctx.check();
+			closecraft(ctx);
+			ctx.waitfor(() -> marks(ctx, ctx.maininv()).isEmpty(), 1500);
+			if(open(ctx, entries.get(x.id)) == null)
+			    continue;
+			ctx.waitfor(() -> !marks(ctx, ctx.maininv()).isEmpty(), LAG);
+			Map<String, Set<Integer>> mine = settledmarks(ctx, ctx.maininv());
+			for(int idx = 0; idx < x.in.size(); idx++) {
+			    String ing = x.in.get(idx).res;
+			    if(!need.contains(ing))
+				continue;
+			    Set<Integer> s = mine.get(k);
+			    if((s != null) && s.contains(idx))
+				addfit(ctx, ing, x.in.get(idx).name, k);
+			    /* Something else carried took its place: left unchecked. */
+			    if((s != null) && s.contains(idx) || !at(mine, idx))
+				shown.add(ing);
+			}
+		    }
+		    closecraft(ctx);
+		    if(!tested.containsKey(k))
+			dirty = true;
+		    if(tested.computeIfAbsent(k, z -> new TreeSet<>()).addAll(shown))
+			dirty = true;
+		    if((pk != null) && !pk.equals(k) && tested.computeIfAbsent(pk, z -> new TreeSet<>()).addAll(shown))
+			dirty = true;
+		}
+	    }
+	    /* Back into its slot. */
+	    w = MillBot.opengranary(ctx, tiles);
+	    boolean back = false;
+	    if(w != null) {
+		List<MillBot.Slot> again = MillBot.slots(ctx, w);
+		if(i < again.size()) {
+		    ctx.take(item);
+		    if(ctx.waitfor(ctx::holding, 3000)) {
+			final MillBot.Slot to = again.get(i);
+			synchronized(ctx.ui) {to.w.wdgmsg("itemiact", 0);}
+			back = ctx.waitfor(() -> !ctx.holding(), 4000);
+			if(!back)
+			    ctx.putback();
+		    }
+		}
+	    }
+	    if(!back)
+		ctx.log("Recipes: couldn't put the %s back into the granary; it stays in the inventory", (k == null) ? "stack" : Recipes.kindname(k));
+	    if(dirty)
+		save();
+	}
+	if(w != null)
+	    ctx.closewait(w);
     }
 
     private static int numof(Recipes.Recipe r, String res) {
