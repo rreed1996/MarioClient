@@ -321,12 +321,6 @@ public class PotBot extends Bot {
 		k.done--;
 		k.free++;
 		final long pid = pot.id;
-		/* Its real footprint, once: Garden grids are planned with it from then on. */
-		if(Footprints.get(Pottery.POTOBJ) == null) {
-		    double[] fp = LiftDump.footprint(pot, Pottery.POTOBJ);
-		    if((fp != null) && (fp[2] - fp[0] > 0.5))
-			Footprints.put(Pottery.POTOBJ, fp[0], fp[1], fp[2], fp[3]);
-		}
 		Area tiles = ctx.arrive(ga);
 		Gob cp = Animals.byid(ctx, pid);
 		if((cp == null) || !BotContext.carried(cp)) {

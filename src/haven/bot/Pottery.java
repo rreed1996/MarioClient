@@ -112,11 +112,11 @@ public class Pottery {
 	return(d.split(",", -1)[0].trim());
     }
 
-    /* A pot's footprint about its middle: measured off a pot once one was seen, else about half a tile. */
+    /*
+     * The square a pot is given on a Garden grid, about its middle: half a tile wide. Not its hitbox, which
+     * is far smaller than the pot looks (1.8 units; planned by it, pots stood inside each other).
+     */
     public static double[] potbox() {
-	double[] fp = Footprints.get(POTOBJ);
-	if(fp != null)
-	    return(fp);
 	double h = GameFacts.d("num.gardenpot.half");
 	return(new double[] {-h, -h, h, h});
     }
