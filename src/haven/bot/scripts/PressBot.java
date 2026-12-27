@@ -38,7 +38,7 @@ public class PressBot extends Bot {
     private long pid;
     private Bar cur = null;
     private Coord2d spot = null;
-    private boolean nograpes = false, stuck = false;
+    private boolean nograpes = false, stuck = false, lastgrapes = false, seedhome = true;
     private int pressed = 0, full = 0;
     /* Grapes pressed since the juice was last drawn off. */
     private int inpress = 0;
@@ -606,6 +606,10 @@ public class PressBot extends Bot {
 
     /* Takes grapes from the feed areas, nearest first. Sets nograpes when none could be had. */
     private void fetchgrapes(BotContext ctx, int n) {
+	if(lastgrapes) {
+	    nograpes = true;
+	    return;
+	}
 	String it = GameFacts.s("item.grapes");
 	/* Squares kept free for the seeds of one load (grapes come three to a square). */
 	int free = ctx.freeslots(ctx.maininv());
@@ -639,6 +643,12 @@ public class PressBot extends Bot {
 	}
 	int got = Inv.units(ctx, PressBot::grape);
 	ctx.log("Press: %d grape(s) carried from the feed areas", got);
+	/* Fewer than asked for with room left to carry more: every feed area is empty, and no trip is made to look again. */
+	if((got == 0) || ((got < goal) && left.isEmpty() && (ctx.freeslots(ctx.maininv()) > 0))) {
+	    if(got > 0)
+		ctx.log("Press: those were the last grapes in the feed areas");
+	    lastgrapes = true;
+	}
 	if(got == 0)
 	    nograpes = true;
     }
@@ -647,12 +657,17 @@ public class PressBot extends Bot {
     private void seedsaway(BotContext ctx) {
 	if(Inv.units(ctx, PressBot::seed) == 0)
 	    return;
-	try {
-	    Storing.away(ctx, PressBot::seed, true);
-	} catch(BotContext.Stopped e) {
-	    throw(e);
-	} catch(RuntimeException e) {
-	    ctx.log("Press: %s", e.getMessage());
+	/* Once nothing took the seeds, no further trip is made for them: they are dropped where the character stands. */
+	if(seedhome) {
+	    try {
+		Storing.away(ctx, PressBot::seed, true);
+	    } catch(BotContext.Stopped e) {
+		throw(e);
+	    } catch(RuntimeException e) {
+		ctx.log("Press: %s", e.getMessage());
+	    }
+	    if(Inv.units(ctx, PressBot::seed) > 0)
+		seedhome = false;
 	}
 	int n = 0;
 	for(WItem w : ctx.items(ctx.maininv())) {
