@@ -339,6 +339,19 @@ Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `l
 - A Cruel Splinter or anything else that comes in while chopping is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
 - Stops at `count`, or when the logs run out; a summary goes to #information with the logs left.
 
+### branches
+
+Makes `count` new branches from wooden blocks and stores them.
+
+- Blocks are taken from the areas that list them under Take, nearest first, then from those that list them under Put: containers first, then stockpiles.
+- `wood=any` takes any block. `wood=maple` takes only maple blocks, and only from areas whose list names that block itself, never from an "Any block" area.
+- Each block is split from its item menu (Split) in the inventory. No tool is put on.
+- Each trip takes only as many blocks as their branches have room for (5 squares a block, one kept free), then stores the branches like `deposit`.
+- A block gives several branches, so the run may end a few over `count`.
+- Blocks that were fetched but not split are put back where blocks go at the end.
+- In an order run it never makes more than the branch storage takes, the same way as `boards`. Order "Branch" and set the order's job to `branches`. An order to fill the storage works too.
+- Stops at `count`, when storage has no more blocks, or when no branches came from a block three times in a row; a summary goes to #information.
+
 ### build
 
 Builds the building signs it finds, from the materials chosen for them.
@@ -651,7 +664,7 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 Orders to fill a storage have no amount: tick "No amount: until its Storage area is full" in "New order...", or `!order fill any board, any block`. An area's name works too (`!order fill granite storage`).
 
 - Full is the Most stockpiles or Limit on the area's Put entry. With neither set, it is when no more piles fit on the ground.
-- It needs a Storage area for stockpiles with the item in its Put list, and an order script running the boards, blocks, stone or clay bot.
+- It needs a Storage area for stockpiles with the item in its Put list, and an order script running the boards, blocks, branches, stone or clay bot.
 - The orders list shows how much room the storage had when the bot last looked.
 - Orders with an amount go first. When the logs or stone run out, the order stays open and goes on in the next window.
 

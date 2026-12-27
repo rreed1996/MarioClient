@@ -9,7 +9,7 @@ import static haven.HudIcons.*;
 public class BotIcons {
     public static final String[] NAMES = {
 	"cat-storage", "cat-farming", "cat-travel", "cat-tools",
-	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-build", "bot-market", "bot-forage", "bot-stone", "bot-clay", "bot-clear", "bot-landscape", "bot-pave",
+	"bot-deposit", "bot-depositq", "bot-fetch", "bot-store", "bot-sortq", "bot-manage", "bot-tidy", "bot-boards", "bot-blocks", "bot-branches", "bot-build", "bot-market", "bot-forage", "bot-stone", "bot-clay", "bot-clear", "bot-landscape", "bot-pave",
 	"bot-plow", "bot-harvest", "bot-farmall", "bot-farmq", "bot-swill", "bot-feed", "bot-sheep", "bot-sheepadd", "bot-sheepmilk", "bot-sheepshear", "bot-sheepcull",
 	"bot-goat", "bot-goatadd", "bot-goatmilk", "bot-goatshear", "bot-goatcull",
 	"bot-cattle", "bot-cattleadd", "bot-cattlemilk", "bot-cattlecull",
@@ -42,6 +42,7 @@ public class BotIcons {
 	case "bot-tidy":      chest(g); line(g, BLUE, 2.2f, 20, 20, 30, 10); line(g, BLUE, 2.2f, 30, 10, 30, 16); line(g, BLUE, 2.2f, 30, 10, 24, 10); return(true);
 	case "bot-boards":    planks(g); return(true);
 	case "bot-blocks":    blocks(g); return(true);
+	case "bot-branches":  branches(g); return(true);
 	case "bot-build":     house(g); return(true);
 	case "bot-market":    stall(g); return(true);
 	case "bot-forage":    forage(g); return(true);
@@ -238,6 +239,23 @@ public class BotIcons {
 	    g.setColor(WOODDK);
 	    g.draw(new Line2D.Double(r[0] + 2, r[1] + 4, r[0] + r[2] - 2, r[1] + 4));
 	}
+    }
+
+    /* A bundle of branches: three sticks with a twig each. */
+    private static void branches(Graphics2D g) {
+	double[][] b = {{5, 25, 25, 9, 14, 20, 12, 13}, {4, 19, 27, 16, 16, 18, 20, 23}, {7, 13, 24, 22, 13, 16, 11, 21}};
+	Stroke st = g.getStroke();
+	for(double[] r : b) {
+	    g.setStroke(new BasicStroke(4.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	    g.setColor(WOODDK);
+	    g.draw(new Line2D.Double(r[0], r[1], r[2], r[3]));
+	    g.draw(new Line2D.Double(r[4], r[5], r[6], r[7]));
+	    g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+	    g.setColor(WOOD);
+	    g.draw(new Line2D.Double(r[0], r[1], r[2], r[3]));
+	    g.draw(new Line2D.Double(r[4], r[5], r[6], r[7]));
+	}
+	g.setStroke(st);
     }
 
     /* A market stall: a striped awning over a counter. */

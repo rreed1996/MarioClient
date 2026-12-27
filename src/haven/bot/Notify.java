@@ -64,6 +64,7 @@ public class Notify {
 	{"cellar", "Cellar digging"},
 	{"boards", "Boards sawn"},
 	{"blocks", "Blocks chopped"},
+	{"branches", "Branches made"},
 	{"feed", "Feeding"},
 	{"manage", "Manage inventory"},
 	{"herd", "Herd run"},

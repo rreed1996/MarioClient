@@ -69,6 +69,9 @@ public class GameFacts {
 	obj("obj.boardpile", "gfx/terobjs/stockpile-board", "A pile of boards (every wood shares it)");
 	f("item.wblock", Kind.OBJECT, "/wblock-", null, null, "Part of every wooden block's name; the wood comes after the dash (wblock-maple, 2x1)");
 	obj("obj.blockpile", "gfx/terobjs/stockpile-wblock", "A pile of wooden blocks, 80 a pile (every wood shares it)");
+	obj("item.branch", "gfx/invobjs/branch", "A branch (1x1): taken off trees, and what a wooden block splits into");
+	obj("obj.branchpile", "gfx/terobjs/stockpile-branch", "A pile of branches, 60 a pile");
+	f("branch.perblock", Kind.NUMBER, "5", null, null, "Branches one wooden block is planned to give when split; the job counts what really comes");
 	f("item.layered", Kind.INFO, "gfx/invobjs/meat", null, null, "Items the game sends as one item whose kind is in its picture's layers (every meat); each kind is named and listed by itself");
 	f("group.names", Kind.INFO, "wblock=block", null, null, "Item groups shown by another word: Any wblock reads Any block");
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
@@ -195,7 +198,7 @@ public class GameFacts {
 	f("menu.drink", Kind.MENU, "Drink", null, null, "Right-clicking a drink container");
 	f("menu.emptydrink", Kind.MENU, "Empty", null, null, "Right-clicking a drink container with anything in it: pours it out");
 	f("menu.sip", Kind.MENU, "Sip", null, null, "Right-clicking a drink: one mouthful; chosen while drinking it ends the drink without stopping other work");
-	f("menu.split", Kind.MENU, "Split", null, null, "Right-clicking a head of lettuce");
+	f("menu.split", Kind.MENU, "Split", null, null, "Right-clicking a head of lettuce; on a wooden block it makes branches");
 	f("menu.slice", Kind.MENU, "Slice", null, null, "Right-clicking a watermelon or pumpkin");
 	/* Window bars (part of the bar's name). */
 	f("bar.fodder", Kind.BAR, "fodder", null, "obj.chickencoop", "A coop window's food bar");

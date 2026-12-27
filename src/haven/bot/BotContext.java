@@ -1541,16 +1541,27 @@ public class BotContext {
      * asked for again (3 tries). False only when no menu came or it lacks opt.
      */
     public boolean itemmenu(WItem w, String opt) {
+	return(itemmenu(w.item, opt));
+    }
+
+    /* The same for one item of a stack (single). */
+    public boolean itemmenu(GItem it, String opt) {
 	for(int a = 0; a < 3; a++) {
 	    waitquiet(300, 8000);
 	    /* A menu still showing from the option picked just before (it takes a moment to go) would be
 	     * taken for this item's and lack opt: dead ducks went unplucked that way (2026-12-27). */
 	    if(!waitfor(() -> flowermenu() == null, 1500))
 		closemenu();
-	    iact(w);
+	    touch(); synchronized(ui) {it.wdgmsg("iact", Coord.z, 0);}
 	    if(waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, 250))
 		return(choose(opt, 500));
-	    note("No menu on %s yet; trying again", Inv.shortname(itemname(w)));
+	    String nm;
+	    try {
+		nm = ItemKind.of(it);
+	    } catch(Loading l) {
+		nm = null;
+	    }
+	    note("No menu on %s yet; trying again", Inv.shortname(nm));
 	}
 	return(false);
     }
