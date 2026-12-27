@@ -164,6 +164,9 @@ public class TrellisFarm {
 	    Set<Long> skip = new HashSet<>();
 	    /* The column being worked: after a trip to store, the harvest goes on there. */
 	    long last = -1;
+	    /* Where ripe plants were last seen, and the plants of columns given up on. */
+	    List<Coord2d> seen = new ArrayList<>();
+	    Set<Long> left = new HashSet<>();
 	    while(true) {
 		ctx.check();
 		final Area ft = tiles;
@@ -172,6 +175,12 @@ public class TrellisFarm {
 		List<Gob> rp = null;
 		double best = Double.MAX_VALUE;
 		Coord2d me = ctx.mypos();
+		/* Every plant in sight settles what is remembered about its spot: ripe, or not any more. */
+		for(Gob g : ctx.gobs(BotContext.inarea(ft).and(g -> k.gob().equals(BotContext.resname(g))))) {
+		    seen.removeIf(c -> c.dist(g.rc) <= TrellisQualityBot.SAME);
+		    if((CropMarker.stage(g) >= k.ripe) && !left.contains(g.id))
+			seen.add(g.rc);
+		}
 		for(List<Gob> c : cols) {
 		    if(skip.contains(c.get(0).id))
 			continue;
@@ -185,9 +194,21 @@ public class TrellisFarm {
 			rp = r;
 		    }
 		}
-		if(col == null)
-		    break;
-		last = col.get(0).id;
+		/*
+		 * Ripe plants seen earlier that have gone out of sight aren't harvested (seen 2026-12-27: two
+		 * left at the far end of a 55 tile column): go and look before finishing.
+		 */
+		Coord2d away = null;
+		if(col == null) {
+		    for(Coord2d c : seen) {
+			if((me == null) || (away == null) || (c.dist(me) < away.dist(me)))
+			    away = c;
+		    }
+		    if(away == null)
+			break;
+		} else {
+		    last = col.get(0).id;
+		}
 		if(full(ctx)) {
 		    ctx.note("Inventory nearly full: storing the harvest");
 		    store(ctx, k, hq);
@@ -198,10 +219,24 @@ public class TrellisFarm {
 		    }
 		    continue;
 		}
+		if(away != null) {
+		    ctx.note("A ripe plant at %s is out of sight: going back to look", BotContext.tileof(away));
+		    final Coord2d fa = away;
+		    Predicate<Gob> there = g -> k.gob().equals(BotContext.resname(g)) && (g.rc.dist(fa) <= TrellisQualityBot.SAME);
+		    ctx.walk(away, 3 * MCache.tilesz.x);
+		    ctx.waitfor(() -> !ctx.gobs(there).isEmpty(), 3000);
+		    if(ctx.gobs(there).isEmpty()) {
+			ctx.log("Farm: the ripe plant seen at %s can't be found again; leaving it", BotContext.tileof(away));
+			seen.remove(away);
+		    }
+		    continue;
+		}
 		int got = column(ctx, col, rp, k);
 		if(got <= 0) {
 		    ctx.log("Farm: the column of %d trellises at %s wasn't harvested; leaving it", col.size(), BotContext.tileof(col.get(0).rc));
 		    skip.add(col.get(0).id);
+		    for(Gob g : rp)
+			left.add(g.id);
 		}
 		harvested += Math.max(0, got);
 	    }
@@ -315,7 +350,13 @@ public class TrellisFarm {
 		fails++;
 	    left = now;
 	}
-	int got = start - ripe(ctx, col, k).size();
+	/* Only a plant seen below ripe counts: one out of sight may not have been harvested. */
+	int got = 0;
+	for(Gob g : rp0) {
+	    Gob p = TrellisQualityBot.byid(ctx, g.id);
+	    if((p != null) && (CropMarker.stage(p) < k.ripe))
+		got++;
+	}
 	return((got > 0) ? got : -1);
     }
 
