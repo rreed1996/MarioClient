@@ -8,7 +8,8 @@ import java.util.function.*;
 /*
  * branches count=N wood=any|NAME
  * Takes wooden blocks from storage, splits each into branches in the inventory and stores the
- * branches where branches go. Each trip takes only as many blocks as its branches have room for.
+ * branches in the Fuel areas set to branches, then where branches go. Each trip takes only as
+ * many blocks as its branches have room for.
  */
 public class BranchBot extends Bot {
     private static final String TITLE = "Branches";
@@ -191,10 +192,51 @@ public class BranchBot extends Bot {
 	return(Inv.units(ctx, w -> is.test(BotContext.itemname(w))));
     }
 
+    /* Fuel areas set to branches, nearest first. */
+    private static List<Areas.Area> fuelareas(BotContext ctx) {
+	List<Areas.Area> c = new ArrayList<>(), ret = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    Pottery.Fuel f = Pottery.fuelof(a);
+	    if((f != null) && f.is(GameFacts.s("item.branch")))
+		c.add(a);
+	}
+	while(!c.isEmpty()) {
+	    Areas.Area n = ctx.areas.nearest(ctx.lc, c);
+	    if(n == null)
+		n = c.get(0);
+	    ret.add(n);
+	    c.remove(n);
+	}
+	return(ret);
+    }
+
+    /* Branches go to the Fuel areas set to branches first, as stockpiles; what they have no ground for is stored like deposit. */
     private void store(BotContext ctx) throws Exception {
 	if(branches(ctx) == 0)
 	    return;
 	ctx.note("Storing the branches");
+	Predicate<WItem> isw = w -> isbranch(BotContext.itemname(w));
+	List<Areas.Area> fuel = fuelareas(ctx);
+	for(Areas.Area a : fuel) {
+	    ctx.check();
+	    int n0 = branches(ctx);
+	    if(n0 == 0)
+		return;
+	    haven.Area tiles;
+	    try {
+		tiles = ctx.arrive(a);
+	    } catch(RuntimeException ex) {
+		if(ex instanceof BotContext.Stopped)
+		    throw(ex);
+		ctx.log("%s: can't reach %s: %s", TITLE, a.name, ex.getMessage());
+		continue;
+	    }
+	    new Stockpiles(ctx, tiles, false).open(a).store(isw);
+	    int n1 = branches(ctx);
+	    ctx.log("%s: %d into %s%s", TITLE, n0 - n1, a.name, (n1 > 0) ? " (no room for the rest)" : "");
+	}
+	if(branches(ctx) == 0)
+	    return;
 	int left = deposit(ctx, BranchBot::isbranch);
 	if(left == 0)
 	    return;
@@ -208,8 +250,14 @@ public class BranchBot extends Bot {
 	    if(a.puts(br))
 		listed.add(a.name + (Areas.STOCKPILE.equals(a.putmode(br)) ? "" : " (containers only)"));
 	}
+	/* Only Fuel areas take branches and they are full: the run ends there. */
+	if(listed.isEmpty() && !fuel.isEmpty()) {
+	    ctx.log("%s: the Fuel area(s) are full; %d stay in the inventory", TITLE, left);
+	    leftover = left;
+	    return;
+	}
 	if(listed.isEmpty())
-	    throw(new IllegalStateException(left + " branch(es) couldn't be stored: no area has branches in its Put list (drop a branch there)"));
+	    throw(new IllegalStateException(left + " branch(es) couldn't be stored: no Fuel area is set to branches and no area has branches in its Put list"));
 	throw(new IllegalStateException(left + " branch(es) couldn't be stored in " + String.join(", ", listed) +
 					": the line above says why (to use stockpiles, click the box badge on the branch in that area's Put list)"));
     }
@@ -311,7 +359,7 @@ public class BranchBot extends Bot {
 	    store(ctx);
 	if(leftover >= 0) {
 	    filled = true;
-	    why = "the branch storage is full" + ((leftover > 0) ? ("; " + leftover + " stay in the inventory") : "");
+	    why = "the Fuel areas and the branch storage are full" + ((leftover > 0) ? ("; " + leftover + " stay in the inventory") : "");
 	    made = Math.max(0, made - leftover);
 	}
 	/* Blocks not split go back where blocks go; with no room they stay carried. */

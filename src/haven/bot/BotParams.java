@@ -184,7 +184,7 @@ public class BotParams {
 	    number("count", "Blocks to chop", "", true, "How many new blocks to chop and store this run"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, maple...): only those logs are chopped"),
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
-	bot("branches", "Split blocks into branches", "Takes wooden blocks from storage, splits them into branches and stores the branches where branches go.",
+	bot("branches", "Split blocks into branches", "Takes wooden blocks from storage, splits them into branches and stores the branches in the Fuel areas set to Branches, then where branches go.",
 	    number("count", "Branches to make", "", true, "How many new branches to make and store this run; a block gives several, so the last block may bring a few more"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, maple...): only blocks of it are split, taken from areas that name that block"));
 	bot("build", "Build signs", "Builds building signs: those found before, then the ones seen at each area named. Materials are fetched as chosen in the Scheduler's Orders tab, Construction groups.",
