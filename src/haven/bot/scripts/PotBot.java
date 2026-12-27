@@ -8,7 +8,8 @@ import java.util.function.*;
 
 /*
  * pots count=N dry=no
- * Garden pots: brings count garden pots to the Garden areas. One run never waits for a kiln:
+ * Garden pots: brings count garden pots to the Garden areas; with no count, as many as the Garden areas
+ * have free spots (counted at each area at the start of every run). One run never waits for a kiln:
  *  1. Every kiln of the Kiln areas is opened and read: finished pots, unfired pots, free room, fuel, fire.
  *  2. Finished pots are carried to a Garden area one at a time (taking one out of the kiln lifts it) and set
  *     down on a free spot of its grid; areas with pots ordered from their settings come first. With no free
@@ -54,6 +55,26 @@ public class PotBot extends Bot {
 	List<Areas.Area> kas = LightingBot.areas(ctx, Pottery.KILN);
 	if(kas.isEmpty())
 	    throw(new IllegalStateException("No area with the Kiln role. Draw one round the kilns (Bots > Areas)"));
+	/* No number given: as many as the Garden areas have free spots, counted at each of them. */
+	boolean auto = (count <= 0);
+	if(auto) {
+	    List<Areas.Area> gs = LightingBot.areas(ctx, Pottery.GARDEN);
+	    if(gs.isEmpty())
+		throw(new IllegalStateException("No area with the Garden role. Draw one where the pots go (Bots > Areas), or give the job a number"));
+	    List<Areas.Area> todo = new ArrayList<>(gs);
+	    while(!todo.isEmpty()) {
+		ctx.check();
+		Areas.Area a = ctx.areas.nearest(ctx.lc, todo);
+		todo.remove(a);
+		Construction.Plan p = Pottery.plan(a);
+		Area tiles = ctx.arrive(a);
+		int r = (p == null) ? 0 : Pottery.freespots(ctx, tiles, p, null).size();
+		room.put(a.id, r);
+		ctx.log("Pots: %s has %d free pot spot(s)", a.name, r);
+		count += r;
+	    }
+	    ctx.log("Pots: %d free spot(s) in %d Garden area(s): that many pots are wanted", count, gs.size());
+	}
 	List<Kiln> kilns = survey(ctx, kas);
 	if(kilns.isEmpty())
 	    throw(new IllegalStateException("No kiln found in the Kiln area" + ((kas.size() == 1) ? "" : "s")));
@@ -118,7 +139,7 @@ public class PotBot extends Bot {
 	    }
 	}
 	if(left <= 0) {
-	    notes.add("the order is complete");
+	    notes.add(auto ? "every Garden spot has its pot" : "the order is complete");
 	} else if(mins > 0) {
 	    boolean progress = (delivered > 0) || (lit > 0);
 	    if(!progress && (tries >= MAXTRIES)) {
@@ -126,7 +147,7 @@ public class PotBot extends Bot {
 		Notify.alert("pots-stuck", "The Garden pots job got nothing done in %d follow-up runs (%d pots still to bring); no more are set. Check the kilns and run it again", tries, left);
 	    } else {
 		notes.add(String.format("%d pot%s firing, %d still to bring", inkilns, (inkilns == 1) ? "" : "s", left));
-		followup(ctx, mins, left, progress ? 0 : (tries + 1));
+		followup(ctx, mins, auto ? 0 : left, progress ? 0 : (tries + 1));
 	    }
 	} else {
 	    notes.add(left + " pot" + ((left == 1) ? "" : "s") + " still to bring and no kiln is firing: no follow-up run is set");
@@ -827,7 +848,8 @@ public class PotBot extends Bot {
     /* Asks for another run in mins minutes for the pots still to bring: of the Scheduler when this run came from it (as the same order, so its pots count), else the bot menu's schedule. */
     private void followup(BotContext ctx, int mins, int left, int tries) {
 	Map<String, String> vals = new LinkedHashMap<>();
-	vals.put("count", Integer.toString(left));
+	if(left > 0)
+	    vals.put("count", Integer.toString(left));
 	if(tries > 0)
 	    vals.put("tries", Integer.toString(tries));
 	String job = BotParams.job("pots", vals);

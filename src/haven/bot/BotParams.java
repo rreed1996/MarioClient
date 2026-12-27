@@ -164,7 +164,7 @@ public class BotParams {
 	bot("mill", "Flour mill", "Keeps the granary's flour at the amounts set on the Granary area: carries finished flour from the mill to the granary by barrel, then puts just the missing seed from the mill's queue barrels into the mill, 50 seeds at a time. It never waits at the mill; it asks for its own follow-up run when the load should be ground.",
 	    yesno("dry", "Only show the plan", "no", "Read the mill and the granary and say what would be done, without carrying anything"));
 	bot("pots", "Garden pots", "Brings garden pots to the Garden areas: finished pots from the kilns first, then new ones are shaped, loaded, fuelled and lit. It asks for its own follow-up run after each firing until the number is reached.",
-	    number("count", "Pots to bring", "", true, "How many garden pots are still to be set down in the Garden areas. Pots already in the kilns, finished or firing, count toward it"),
+	    number("count", "Pots to bring", "", false, "Empty: as many as the Garden areas have free spots, counted at the start of each run. A number: that many are still to be set down in the Garden areas. Pots already in the kilns, finished or firing, count toward it either way"),
 	    yesno("dry", "Only show the plan", "no", "Open the kilns and say what would be carried and made, without doing it"));
 	bot("lighting", "Brazier refill", "Fills the brazier of every Lighting area with coal until it takes no more and puts the leftover back. A brazier found out is lit again with a firebrand.",
 	    yesno("relight", "Light braziers that are out", "yes", "A brazier found out gets coal and is lit with a firebrand made from 2 branches. No: it is only filled and reported"),
