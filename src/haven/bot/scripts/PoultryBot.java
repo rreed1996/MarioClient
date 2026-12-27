@@ -900,22 +900,24 @@ public class PoultryBot extends Bot {
 	return(!startnames.contains(nm));
     }
 
-    /* Storage was full: the products are dropped at the feet for the rest of this run, as the herd jobs do. */
-    private boolean dropping = false;
+    /* Products storage had no room for in this run (item names): these are dropped, the rest is still stored. */
+    private final Set<String> noroom = new HashSet<>();
 
     /*
-     * The eggs and bird products carried are stored. When storing can't place them (the Storage areas
-     * and the Overflow are full), what is left is dropped at the feet instead, for the rest of the run,
-     * so the coops are still looked after (owner, 2026-12-27). The next run stores again.
+     * The eggs and bird products carried are stored. What storing can't place (its Storage areas and
+     * the Overflow are full) is dropped at the feet, and that kind of product is dropped without another
+     * storage trip for the rest of the run; every other kind is still stored, so full chicken egg
+     * cabinets don't cost the duck eggs (owner, 2026-12-27). The next run tries storing everything again.
      */
     private void putaway(BotContext ctx) {
 	if(Inv.units(ctx, this::product) == 0)
 	    return;
 	close(ctx);
-	if(!dropping) {
+	Predicate<WItem> storable = w -> product(w) && !noroom.contains(BotContext.itemname(w));
+	if(Inv.units(ctx, storable) > 0) {
 	    arrived = null;
 	    try {
-		Storing.away(ctx, this::product, true);
+		Storing.away(ctx, storable, true);
 	    } catch(BotContext.Stopped e) {
 		throw(e);
 	    } catch(RuntimeException e) {
@@ -923,11 +925,14 @@ public class PoultryBot extends Bot {
 		    throw(e);
 		ctx.log("Poultry: %s", e.getMessage());
 	    }
-	    if(Inv.units(ctx, this::product) == 0)
-		return;
-	    dropping = true;
-	    problem(ctx, "Storage full: chicken and duck products are dropped on the ground for the rest of the run");
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		String nm = BotContext.itemname(w);
+		if(storable.test(w) && (nm != null) && noroom.add(nm))
+		    problem(ctx, String.format("Storage full for %s: dropped on the ground for the rest of the run", nm.substring(nm.lastIndexOf('/') + 1)));
+	    }
 	}
+	if(Inv.units(ctx, this::product) == 0)
+	    return;
 	for(WItem w : ctx.items(ctx.maininv())) {
 	    if(product(w))
 		ctx.drop(w);
