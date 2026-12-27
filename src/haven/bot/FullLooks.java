@@ -143,9 +143,16 @@ public class FullLooks {
     /* Seen with room with this look, not known whether empty or partly full. */
     public static synchronized void learnroom(String res, long marker) {learn(room, res, marker);}
 
-    /* The look has been seen in this state often enough, and never in another. */
+    /*
+     * The look has been seen full often enough, and never in another state; or at least ten times as
+     * often full as anything else. The game shows a container's fullest look a little before the last
+     * square is taken (a metal cabinet's look 66: 50 times full, 3 times with a square or two left), and
+     * such a look was never relied on, so a row of full cabinets was opened one by one (owner, 2026-12-27).
+     */
     private static boolean onlyfull(String k) {
-	return((full.getOrDefault(k, 0) >= need) && !part.containsKey(k) && !empty.containsKey(k) && !room.containsKey(k));
+	int f = full.getOrDefault(k, 0);
+	int other = part.getOrDefault(k, 0) + empty.getOrDefault(k, 0) + room.getOrDefault(k, 0);
+	return((f >= need) && ((other == 0) || (f >= 10 * other)));
     }
 
     private static boolean onlypart(String k) {
