@@ -821,6 +821,12 @@ public class AreaWindow extends Window {
 	    Button cb = p.add(new Button(cw, "Set coop types..." + ((nc > 0) ? (" (" + nc + " set)") : ""), false), 0, y);
 	    cb.action(() -> Coops.TypeWindow.open(this, mgr, a));
 	    cb.settip("For the Chickens and ducks job: say which chicken coops in this area are Egg laying, Breeding or Growing coops. Pick a type, then Shift+left-click each coop. Set once; scheduled runs use it. Coops with no type are left alone by that job");
+	    y += UI.scale(30);
+	    CheckBox sc = new CheckBox("Show coop types on the map");
+	    sc.a = Coops.show;
+	    sc.changed(on -> Coops.setshow(on));
+	    p.add(sc, 0, y);
+	    sc.settip("A label over every chicken coop in sight: the bird it is set for and whether it is an Egg laying, Breeding or Growing coop (Not set: the Chickens and ducks job leaves it alone). Also shown while Set coop types is open");
 	    return(y + UI.scale(30));
 	}
 

@@ -145,6 +145,82 @@ public class Coops {
 	return(null);
     }
 
+    /* Labels over the coops on the map: bird and type. Shown while switched on in the role settings, or while types are being set. */
+    public static boolean show = Utils.getprefb("mc-showcoops", false);
+    private static final java.awt.Color CLAY = new java.awt.Color(255, 225, 90), CBREED = new java.awt.Color(255, 140, 170), CGROW = new java.awt.Color(140, 230, 140),
+	CNONE = new java.awt.Color(200, 200, 200), BACK = new java.awt.Color(0, 0, 0, 170);
+    private static final Map<String, Tex> labels = new HashMap<>();
+    /* Coops in sight and what each is set to (null: nothing), looked up again every second. */
+    private static volatile List<Object[]> seen = Collections.emptyList();
+    private static double seenat = 0;
+
+    public static void setshow(boolean on) {
+	show = on;
+	Utils.setprefb("mc-showcoops", on);
+    }
+
+    private static boolean setting() {
+	return((TypeWindow.open != null) && (TypeWindow.open.parent != null));
+    }
+
+    /* Called from MapView.draw. */
+    public static void draw(MapView map, GOut g) {
+	if(!show && !setting())
+	    return;
+	try {
+	    GameUI gui = map.getparent(GameUI.class);
+	    if(gui == null)
+		return;
+	    double now = Utils.rtime();
+	    if(now - seenat > 1.0) {
+		seenat = now;
+		BotManager m = BotManager.get(gui);
+		List<Coop> all = all(m.areas);
+		List<Gob> gobs = new ArrayList<>();
+		OCache oc = map.ui.sess.glob.oc;
+		synchronized(oc) {
+		    for(Gob gob : oc) {
+			if(iscoop(gob))
+			    gobs.add(gob);
+		    }
+		}
+		List<Object[]> ns = new ArrayList<>();
+		for(Gob gob : gobs) {
+		    Coop mine = null;
+		    for(Coop c : all) {
+			if(c.is(m.lc, gob)) {
+			    mine = c;
+			    break;
+			}
+		    }
+		    ns.add(new Object[] {gob, mine});
+		}
+		seen = ns;
+	    }
+	    for(Object[] e : seen) {
+		Gob gob = (Gob)e[0];
+		Coop c = (Coop)e[1];
+		Coord3f sc = map.screenxf(gob.rc);
+		if(sc == null)
+		    continue;
+		String text = (c == null) ? "Not set" : ((DUCK.equals(c.bird) ? "Duck" : "Chicken") + ": " + pretty(c.type));
+		Tex t = labels.get(text);
+		if(t == null) {
+		    java.awt.Color col = (c == null) ? CNONE : (c.type.equals(LAY) ? CLAY : (c.type.equals(BREED) ? CBREED : CGROW));
+		    labels.put(text, t = Text.std.render(text, col).tex());
+		}
+		Coord at = sc.round2().sub(t.sz().x / 2, UI.scale(40) + t.sz().y);
+		g.chcolor(BACK);
+		g.frect(at.sub(UI.scale(4), UI.scale(2)), t.sz().add(UI.scale(8), UI.scale(4)));
+		g.chcolor();
+		g.image(t, at);
+	    }
+	} catch(Loading l) {
+	} catch(RuntimeException e) {
+	    /* Never let a label break the map. */
+	}
+    }
+
     /*
      * The window behind "Set coop types" in an area's role settings: pick a type, then Shift+click
      * each coop of that type inside the area. Saved at once with the area.
