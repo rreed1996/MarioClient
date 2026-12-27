@@ -339,15 +339,24 @@ public class PressBot extends Bot {
     }
 
     private Window presswnd(BotContext ctx) {
-	Window w = Swill.openwnd(ctx, press(ctx), GameFacts.s("win.winepress"));
+	if(ctx.holding() && !ctx.emptyhand(null))
+	    return(null);
+	Gob p = press(ctx);
+	Window w = Reach.openwnd(ctx, p, GameFacts.s("win.winepress"));
 	if(w == null)
 	    return(null);
+	ctx.waitfor(() -> pressinv(ctx, w) != null, 2000);
 	Inventory inv = pressinv(ctx, w);
 	if(inv == null) {
 	    ctx.closewait(w);
 	    return(null);
 	}
-	Storing.waitloaded(ctx, inv);
+	/* A press showing items inside: until they have come. One showing none has nothing to wait for. */
+	long mk = BotContext.marker(p);
+	if((mk > 0) && ((mk & GameFacts.i("mark.winepress.items", 4)) != 0))
+	    Storing.waitloaded(ctx, inv);
+	else
+	    ctx.sleep(250);
 	return(w);
     }
 
@@ -452,6 +461,7 @@ public class PressBot extends Bot {
 		/* Anything else that went along comes back out. */
 		seedsout(ctx, inv);
 		there = count(ctx, inv, PressBot::grape);
+		ctx.log("Press: %d grape(s) in the press; pressing", there);
 	    }
 	    if(there == 0) {
 		ctx.closewait(w);
