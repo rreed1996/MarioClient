@@ -314,6 +314,18 @@ public class WaypointWindow extends Window {
 	open = Fit.place(mgr.gui.add(new WaypointWindow(mgr), Utils.getprefc("wndc-waypoints", UI.scale(300, 160))));
     }
 
+    public static boolean isopen(GameUI gui) {
+	return((open != null) && (open.parent != null) && (open.mgr.gui == gui));
+    }
+
+    /* The map button: opens the window, or closes it as its own X does. */
+    public static void toggle(BotManager mgr) {
+	if(isopen(mgr.gui))
+	    open.wdgmsg(open, "close");
+	else
+	    open(mgr);
+    }
+
     public void wdgmsg(Widget sender, String msg, Object... args) {
 	if((sender == this) && (msg == "close")) {
 	    Utils.setprefc("wndc-waypoints", this.c);
