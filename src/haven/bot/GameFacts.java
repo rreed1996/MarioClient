@@ -60,6 +60,7 @@ public class GameFacts {
 	f("num.gardenpot.half", Kind.NUMBER, "2.75", null, null, "Half the width of the square a garden pot gets on a Garden area's grid, in placement units (half a tile wide in all; the pot's own hitbox is only 1.8 units)");
 	f("num.kiln.fuel", Kind.NUMBER, "0.75", null, null, "How full (0-1) a kiln's fuel bar is made before a firing of garden pots (23 branches gave 0.77)");
 	f("num.kiln.minutes", Kind.NUMBER, "110", null, null, "Minutes a kiln takes to fire garden pots (seen: about 107)");
+	f("num.bucket.litres", Kind.NUMBER, "10", null, null, "Litres a bucket holds");
 	f("num.brazier.coal", Kind.NUMBER, "8", null, null, "Coal a brazier holds");
 	obj("obj.winepress", "gfx/terobjs/winepress", "Wine presses (grapes pressed into grape juice)");
 	obj("obj.granary", "gfx/terobjs/granary", "Granaries (flour and seed, ten slots)");
@@ -197,6 +198,8 @@ public class GameFacts {
 	f("mark.winepress.items", Kind.MARKER, "4", null, "obj.winepress", "Bit set on a wine press with grapes or seeds in its inventory");
 	f("mark.winepress.juice", Kind.MARKER, "2", null, "obj.winepress", "Bit set on a wine press holding juice to draw off");
 	f("item.grapes", Kind.OBJECT, "gfx/invobjs/grapes", null, null, "Grapes (1x1, stack of 3)");
+	f("item.bucket", Kind.OBJECT, "gfx/invobjs/bucket", null, null, "An empty bucket; filled, its name gains the liquid (bucket-grapejuice)");
+	f("item.bucket.vinegar", Kind.OBJECT, "gfx/invobjs/bucket-vinegar", null, null, "A bucket of vinegar");
 	f("item.grapeseed", Kind.OBJECT, "gfx/invobjs/seed-grape", null, null, "Grape seeds, 5 left in the press by each grape");
 	f("win.granary", Kind.WINDOW, "Granary", null, "obj.granary", "A granary's window");
 	f("mark.beehive.honey", Kind.MARKER, "33", null, "obj.beehive", "Bits set on a beehive holding honey to take");

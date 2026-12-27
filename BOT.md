@@ -236,6 +236,14 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - It stops when every barrel is full or the feed areas give no grapes. Seeds go to Storage, swill or the dump as usual; what nothing takes is dropped.
 - The press's state number: 4 items inside, 2 juice to draw, 1 pressing.
 
+### Make vinegar (`vinegar dry=yes`)
+- Areas: the Vinegar fermentation role round the containers the buckets are kept in (with a free tile for a barrel), a liquids Storage area whose Holds is Vinegar, and the one whose Holds is Grapejuice.
+- Every container of the fermentation areas is opened and its buckets read: empty (`bucket`), vinegar (`bucket-vinegar`), anything else is still aging. A filled bucket's info names its litres.
+- Vinegar: a vinegar barrel with room (fullest first) is carried over and set down two tiles or more from the container. Each bucket of vinegar is taken on the cursor and used on the barrel; the bucket turning empty is the cue. A bucket holding more than the barrel has room for is not poured into it.
+- Juice: buckets are filled only for the room the vinegar barrels have beyond the vinegar and juice already in buckets, 10 l a bucket. The least full juice barrel holding 10 l or more is carried over; an empty bucket used on it fills up, and is laid back to age.
+- A filled bucket can't lie in the character's inventory. After its use on the barrel the bucket goes into a hand slot, the container is opened, and it is laid back in the square it came from. Both hands are emptied into the belt before the first bucket.
+- Barrels go back where they stood. Never uses an empty bucket on a vinegar barrel (it would take vinegar out).
+
 ### Fill liquid storage (`liquids area=NAME dry=yes`)
 - Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk and water so far.
 - Water: each empty barrel is carried to the well of the nearest Water source area, held to it until the well is ready again, and set down where it stood. The Water source's own barrel is left alone.

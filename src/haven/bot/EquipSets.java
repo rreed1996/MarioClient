@@ -476,6 +476,33 @@ public class EquipSets {
 	return(null);
     }
 
+    /* Both hands emptied into the belt, else the inventory. Null when done, else why not. */
+    public static String freehands(BotContext ctx) {
+	if(own(ctx.gui) == null)
+	    return("the equipment is not loaded yet");
+	if(ctx.holding() && !ctx.putback())
+	    return("something is held on the cursor and can't be put down");
+	return(emptyhands(ctx, r -> false));
+    }
+
+    /* The item in a hand slot whose resource isit takes, or null. */
+    public static GItem inhand(BotContext ctx, java.util.function.Predicate<String> isit) {
+	Equipory equ = own(ctx.gui);
+	if(equ == null)
+	    return(null);
+	synchronized(ctx.ui) {
+	    for(WItem w : equ.children(WItem.class)) {
+		int ep = equ.epat(w.c);
+		if((ep != HANDS[0]) && (ep != HANDS[1]))
+		    continue;
+		String r = resname(w);
+		if((r != null) && isit.test(r))
+		    return(w.item);
+	    }
+	}
+	return(null);
+    }
+
     private static String wear0(BotContext ctx, java.util.function.Predicate<String> isit, String title) {
 	Equipory equ = own(ctx.gui);
 	if(equ == null)
