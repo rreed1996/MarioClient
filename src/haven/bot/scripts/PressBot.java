@@ -308,23 +308,34 @@ public class PressBot extends Bot {
 	    throw(new IllegalStateException("Couldn't lift the juice barrel by the press"));
 	Gob p = press(ctx);
 	int jb = GameFacts.i("mark.winepress.juice", 2);
-	final long mk0 = BotContext.marker(p);
 	ctx.approach(p, 2 * MCache.tilesz.x);
-	ctx.rclick(p);
-	/* Still walking there means the click is on its way. Standing still with the press unchanged: nothing more goes in. */
-	Coord2d last = ctx.mypos();
-	long still = System.currentTimeMillis();
-	while(BotContext.marker(p) == mk0) {
-	    ctx.check();
-	    ctx.waitfor(() -> BotContext.marker(p) != mk0, 250);
-	    Coord2d me = ctx.mypos();
-	    long now = System.currentTimeMillis();
-	    if((me != null) && ((last == null) || (me.dist(last) > 0.5))) {
-		last = me;
-		still = now;
+	/*
+	 * A press that isn't full takes juice from a barrel holding some instead of giving its own; full, or
+	 * with the barrel empty, it gives. So a click that leaves juice in the press is followed by another,
+	 * as long as the barrel has room for all the press can hold.
+	 */
+	boolean room = (BARREL_L - cur.l) >= Math.max(inpress, PRESS_GRAPES) * GRAPE_L - 0.001;
+	for(int tries = 0; tries < 3; tries++) {
+	    final long mk0 = BotContext.marker(p);
+	    ctx.rclick(p);
+	    /* Still walking there means the click is on its way. Standing still with the press unchanged: nothing more goes in. */
+	    Coord2d last = ctx.mypos();
+	    long still = System.currentTimeMillis();
+	    while(BotContext.marker(p) == mk0) {
+		ctx.check();
+		ctx.waitfor(() -> BotContext.marker(p) != mk0, 250);
+		Coord2d me = ctx.mypos();
+		long now = System.currentTimeMillis();
+		if((me != null) && ((last == null) || (me.dist(last) > 0.5))) {
+		    last = me;
+		    still = now;
+		}
+		if(now - still > 3000)
+		    break;
 	    }
-	    if(now - still > 3000)
+	    if(((BotContext.marker(p) & jb) == 0) || !room)
 		break;
+	    ctx.log("Press: juice is still in the press after the barrel was used on it; using it again");
 	}
 	boolean all = (BotContext.marker(p) & jb) == 0;
 	if(all)
