@@ -61,6 +61,7 @@ public class GameFacts {
 	f("num.kiln.fuel", Kind.NUMBER, "0.75", null, null, "How full (0-1) a kiln's fuel bar is made before a firing of garden pots (23 branches gave 0.77)");
 	f("num.kiln.minutes", Kind.NUMBER, "110", null, null, "Minutes a kiln takes to fire garden pots (seen: about 107)");
 	f("num.brazier.coal", Kind.NUMBER, "8", null, null, "Coal a brazier holds");
+	obj("obj.winepress", "gfx/terobjs/winepress", "Wine presses (grapes pressed into grape juice)");
 	obj("obj.granary", "gfx/terobjs/granary", "Granaries (flour and seed, ten slots)");
 	obj("obj.trough", "gfx/terobjs/trough", "Swill and feeding troughs");
 	obj("obj.compostbin", "gfx/terobjs/compostbin", "Compost bins");
@@ -191,6 +192,12 @@ public class GameFacts {
 	f("win.barrel", Kind.WINDOW, "Barrel", null, "obj.barrel", "A barrel's window");
 	f("win.stockpile", Kind.WINDOW, "", null, null, "A stockpile's window. Empty until a bot opens a pile and learns it");
 	f("win.cistern", Kind.WINDOW, "Cistern", null, "obj.cistern", "A cistern's window");
+	f("win.winepress", Kind.WINDOW, "Extraction Press", null, "obj.winepress", "A wine press's window: an inventory of 25, the Pressed bar and the Press button");
+	f("btn.press", Kind.BUTTON, "Press", null, "obj.winepress", "The wine press window's button that starts pressing");
+	f("mark.winepress.items", Kind.MARKER, "4", null, "obj.winepress", "Bit set on a wine press with grapes or seeds in its inventory");
+	f("mark.winepress.juice", Kind.MARKER, "2", null, "obj.winepress", "Bit set on a wine press holding juice to draw off");
+	f("item.grapes", Kind.OBJECT, "gfx/invobjs/grapes", null, null, "Grapes (1x1, stack of 3)");
+	f("item.grapeseed", Kind.OBJECT, "gfx/invobjs/seed-grape", null, null, "Grape seeds, 5 left in the press by each grape");
 	f("win.granary", Kind.WINDOW, "Granary", null, "obj.granary", "A granary's window");
 	f("mark.beehive.honey", Kind.MARKER, "33", null, "obj.beehive", "Bits set on a beehive holding honey to take");
 	f("mark.mill.flour", Kind.MARKER, "4", null, "obj.mill", "Bit set on a milling machine holding flour to take");

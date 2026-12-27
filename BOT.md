@@ -226,6 +226,16 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - The barrel comes from a liquids Storage area whose Holds names honey: one part full of honey first, then empty ones. It is carried, each hive right-clicked (5 l), the hive's look changing is the cue, waited for as long as the character is still walking to it. Standing still with the hive unchanged means the barrel is full: it goes back where it stood and the next is fetched.
 - Wax is left in the hives.
 
+### Press grapes (`press dry=yes`)
+- Areas: the Wine press role round the press (with a free tile for a barrel), a liquids Storage area whose Holds is Grapejuice, and the Grape juice feed role on each Storage area the grapes come from (Grapes under Take).
+- A barrel with room is carried from the juice storage to the press and set down beside it: one part full of juice first (fullest first), then empty ones. A barrel within 0.2 l of 100 l is never lifted.
+- Grapes are taken only from Grape juice feed areas, nearest first, leaving inventory squares for a load's seeds.
+- A load is up to 25 grapes, moved into the press window one at a time, then the Press button. Each grape takes about 2 s and leaves "5 seeds of Grape" in the press; everything but grapes is taken out before the next load.
+- After two loads (50 grapes, 10 l) the barrel is lifted, the press right-clicked with it and the barrel set down and read. Only as many grapes are pressed as the barrel has room for, at 0.2 l a grape.
+- At 100 l the barrel goes back where it stood and the next is fetched. Juice the press keeps because the barrel filled up goes into the next barrel first.
+- It stops when every barrel is full or the feed areas give no grapes. Seeds go to Storage, swill or the dump as usual; what nothing takes is dropped.
+- The press's state number: 4 items inside, 2 juice to draw, 1 pressing.
+
 ### Fill liquid storage (`liquids area=NAME dry=yes`)
 - Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk and water so far.
 - Water: each empty barrel is carried to the well of the nearest Water source area, held to it until the well is ready again, and set down where it stood. The Water source's own barrel is left alone.

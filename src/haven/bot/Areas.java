@@ -13,7 +13,7 @@ import java.util.*;
  */
 public class Areas {
     /* Every role an area can have, in the order the Areas window offers them. */
-    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "landscape", "heightref", "paving", "tools", "ballclay", "construction", "liftdump", "swilltrough", "mill", "granary", "coops", "kiln", "potter", "lighting", "fuel", "garden"};
+    public static final String[] ROLES = {"crop", "seed", "trough", "storage", "water", "overflow", "dump", "filler", "pilecal", "milk", "drinkhub", "swill", "consumer", "compost", "excess", "seedsort", "qseeds", "bulkseed", "pathtest", "piletest", "conttest", "selftest", "logs", "stonedig", "lowtraffic", "sheeppen", "milkbarrel", "butcher", "goatpen", "cattlepen", "pigpen", "horsepen", "hitbox", "treefarm", "treepots", "treesoil", "treewater", "htable", "logrecovery", "clearing", "thingwall", "bed", "landscape", "heightref", "paving", "tools", "ballclay", "construction", "liftdump", "swilltrough", "mill", "granary", "coops", "kiln", "potter", "lighting", "fuel", "garden", "winepress", "pressfeed"};
     public static final List<String> KNOWNSPECS = Arrays.asList(ROLES);
 
     /* A role's name as shown to players. */
@@ -42,6 +42,10 @@ public class Areas {
 	    return("Fuel");
 	if(s.equals("garden"))
 	    return("Garden");
+	if(s.equals("winepress"))
+	    return("Wine press");
+	if(s.equals("pressfeed"))
+	    return("Grape juice feed");
 	if(s.equals("drinkhub"))
 	    return("Drinking hub");
 	if(s.equals("swill"))
@@ -176,6 +180,8 @@ public class Areas {
 	"Lighting: a brazier and a torch post. Jobs that light a fire take the torch here, light it on the brazier and hang it back put out. The Brazier refill job keeps every Lighting area's brazier full of coal",
 	"Fuel: stockpiles of one fuel for kilns; its settings say which (branches, coal, blocks). Give the area the Storage role too (stockpiles, the fuel on Put) for bots to store that fuel here",
 	"Garden: where garden pots stand. Its settings give the plant grown here and the grid the pots are set down on, and place an order for pots",
+	"Wine press: the wine press. The Press grapes job presses grapes here and sets the juice barrel it is filling down in this area, so leave a free tile or two",
+	"Grape juice feed: give this to a Storage area listing Grapes under Take; the Press grapes job takes its grapes only from such areas",
     };
 
     /* What a role is for; "" for one without a text. */
@@ -492,7 +498,7 @@ public class Areas {
     /* The contents offered for a liquids area: the usual ones, those the storage walk has read from barrels, and those areas already name. */
     public List<String> liquidnames() {
 	Set<String> ret = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-	ret.addAll(Arrays.asList("Water", "Domestic Honey", "Honey", "Milk", "Cowsmilk", "Goatsmilk", "Sheepsmilk", "Wheat Flour", "Barley Flour", "Millet Flour"));
+	ret.addAll(Arrays.asList("Water", "Domestic Honey", "Honey", "Grapejuice", "Milk", "Cowsmilk", "Goatsmilk", "Sheepsmilk", "Wheat Flour", "Barley Flour", "Millet Flour"));
 	ret.addAll(Recipes.liquids());
 	for(Area a : all()) {
 	    if(!liquid(a).isEmpty())

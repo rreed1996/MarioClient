@@ -1,0 +1,617 @@
+package haven.bot.scripts;
+
+import haven.*;
+import haven.bot.*;
+import haven.bot.Locator.Loc;
+import java.util.*;
+import java.util.function.*;
+
+/*
+ * press dry=yes
+ * Fills the barrels of the liquids Storage areas holding grape juice. A barrel with room (one part
+ * full of juice first, then empty ones) is carried to the Wine press area and set down there. Grapes
+ * come from Storage areas with the Grape juice feed role. Up to 25 go into the press at a time and
+ * are pressed with its Press button; each leaves a seed item, taken out before the next load. After
+ * two loads (10 l, all the press holds) the barrel is lifted and the press right-clicked with it,
+ * which draws the juice off. Only as many grapes are pressed as the barrel has room for (0.2 l each).
+ * A barrel at 100 l goes back where it stood and the next one is fetched, until every barrel is full
+ * or the feed areas give no more grapes. Seeds go to storage, swill or the ground.
+ */
+public class PressBot extends Bot {
+    public static final String ROLE = "winepress", FEED = "pressfeed";
+    static final double BARREL_L = 100, GRAPE_L = 0.2;
+    static final int LOAD = 25, PRESS_GRAPES = 50;
+
+    static class Bar {
+	final Areas.Area area;
+	final long id;
+	final Loc at;
+	final double a;
+	double l;
+	Bar(Areas.Area area, Gob g, Loc at, double l) {this.area = area; this.id = g.id; this.at = at; this.a = g.a; this.l = l;}
+    }
+
+    private final List<Bar> bars = new ArrayList<>();
+    private final List<String> notes = new ArrayList<>();
+    private Areas.Area parea;
+    private List<Areas.Area> feeds;
+    private long pid;
+    private Bar cur = null;
+    private Coord2d spot = null;
+    private boolean nograpes = false, stuck = false;
+    private int pressed = 0, full = 0;
+    /* Grapes pressed since the juice was last drawn off. */
+    private int inpress = 0;
+
+    private static boolean isjuice(String s) {
+	return((s != null) && s.toLowerCase().replaceAll("[^a-z]", "").contains("grapejuice"));
+    }
+
+    private static boolean grape(WItem w) {
+	String nm = BotContext.itemname(w);
+	return((nm != null) && nm.equals(GameFacts.s("item.grapes")));
+    }
+
+    private static boolean seed(WItem w) {
+	String nm = BotContext.itemname(w);
+	return((nm != null) && nm.equals(GameFacts.s("item.grapeseed")));
+    }
+
+    public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
+	if(ctx.holding())
+	    ctx.putback();
+	List<Areas.Area> presses = new ArrayList<>(), stores = new ArrayList<>();
+	feeds = new ArrayList<>();
+	for(Areas.Area a : ctx.areas.all()) {
+	    if(a.has(ROLE, null))
+		presses.add(a);
+	    if(a.has(FEED, null))
+		feeds.add(a);
+	    if(Areas.KLIQ.equals(Areas.storagekind(a)) && isjuice(Areas.liquid(a)))
+		stores.add(a);
+	}
+	if(presses.isEmpty())
+	    throw(new IllegalStateException("No area with the Wine press role. Draw one round the wine press (Bots > Areas)"));
+	if(stores.isEmpty())
+	    throw(new IllegalStateException("No liquids Storage area holds Grapejuice (its \"Holds\" setting)"));
+	if(feeds.isEmpty())
+	    throw(new IllegalStateException("No area has the Grape juice feed role. Give it to the Storage area the grapes are kept in"));
+	parea = ctx.areas.nearest(ctx.lc, presses);
+	findbarrels(ctx, stores);
+	double room = 0;
+	for(Bar b : bars)
+	    room += BARREL_L - b.l;
+	if(bars.isEmpty()) {
+	    ctx.log("Press: every juice barrel is full; nothing to do");
+	    return;
+	}
+	Gob p = pressgob(ctx, ctx.arrive(parea));
+	if(p == null)
+	    throw(new IllegalStateException("No wine press in " + parea.name));
+	pid = p.id;
+	long mk = BotContext.marker(p);
+	ctx.log("Press: %d barrel(s) with room for %.1f l (%d grapes); the press in %s shows state %d", bars.size(), room, grapesfor(room), parea.name, mk);
+	if(dry) {
+	    ctx.log("Press: plan only; would press up to %d grapes from %s", grapesfor(room), names(feeds));
+	    return;
+	}
+	try {
+	    while(!bars.isEmpty() && !stuck) {
+		ctx.check();
+		if(!fetch(ctx))
+		    break;
+		fillcur(ctx);
+		boolean more = !nograpes || hasjuice(ctx);
+		putback(ctx);
+		if(!more)
+		    break;
+	    }
+	} finally {
+	    if(cur != null)
+		putback(ctx);
+	}
+	try {
+	    seedsaway(ctx);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    ctx.log("Press: the seeds couldn't be sent away: %s", e.getMessage());
+	}
+	if(hasjuice(ctx))
+	    notes.add("juice is left in the press: no barrel had room for it");
+	if(nograpes && !bars.isEmpty())
+	    notes.add("the feed areas (" + names(feeds) + ") have no more grapes");
+	ctx.log("Press: done; %d grapes pressed (%.1f l), %d barrel(s) filled to the top", pressed, pressed * GRAPE_L, full);
+	for(String n : notes)
+	    ctx.log("Press: %s", n);
+	if((pressed > 0) || !notes.isEmpty()) {
+	    List<String> lines = new ArrayList<>();
+	    lines.add(String.format("🍇 **Grape juice**: %d grapes pressed (%.1f l), %d barrel%s full", pressed, pressed * GRAPE_L, full, (full == 1) ? "" : "s"));
+	    lines.addAll(notes);
+	    Notify.post("press", lines);
+	}
+    }
+
+    private static int grapesfor(double room) {
+	return((int)Math.floor((room + 0.001) / GRAPE_L));
+    }
+
+    private static String names(List<Areas.Area> as) {
+	List<String> n = new ArrayList<>();
+	for(Areas.Area a : as)
+	    n.add(a.name);
+	return(String.join(", ", n));
+    }
+
+    private static Gob pressgob(BotContext ctx, Area tiles) {
+	return(ctx.nearest(ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(GameFacts.s("obj.winepress"))))));
+    }
+
+    private Gob press(BotContext ctx) {
+	Gob p = Animals.byid(ctx, pid);
+	if(p == null)
+	    throw(new IllegalStateException("The wine press is no longer in sight"));
+	return(p);
+    }
+
+    private boolean hasjuice(BotContext ctx) {
+	Gob p = Animals.byid(ctx, pid);
+	long mk = (p == null) ? -1 : BotContext.marker(p);
+	return((mk > 0) && ((mk & GameFacts.i("mark.winepress.juice", 2)) != 0));
+    }
+
+    /* The juice storage's barrels with room: part full of juice (fullest first), then empty. */
+    private void findbarrels(BotContext ctx, List<Areas.Area> stores) {
+	for(Areas.Area s : stores) {
+	    ctx.check();
+	    Area tiles = ctx.arrive(s);
+	    for(Gob b : Barrels.inarea(ctx, tiles)) {
+		ctx.waitfor(() -> Barrels.loaded(b), 2000);
+		double l = 0;
+		if(Barrels.filled(b)) {
+		    if(!isjuice(Barrels.contents(b)))
+			continue;
+		    l = HubFill.readbarrel(ctx, b);
+		    if((l < 0) || (l > BARREL_L - GRAPE_L + 0.001))
+			continue;
+		}
+		bars.add(new Bar(s, b, ctx.lc.loc(b.rc), l));
+	    }
+	}
+	bars.sort((x, y) -> Double.compare(y.l, x.l));
+    }
+
+    /* Lifts the next barrel with room, carries it to the press, draws off juice waiting there and sets it down. */
+    private boolean fetch(BotContext ctx) {
+	while(!bars.isEmpty()) {
+	    ctx.check();
+	    Bar b = bars.remove(0);
+	    ctx.arrive(b.area);
+	    Gob g = Animals.byid(ctx, b.id);
+	    if((g == null) || !Swill.lift(ctx, g)) {
+		ctx.log("Press: couldn't lift a barrel in %s; trying the next", b.area.name);
+		continue;
+	    }
+	    cur = b;
+	    ctx.log("Press: carrying a barrel from %s (%.1f l in it)", b.area.name, b.l);
+	    Area pt = ctx.arrive(parea);
+	    if(hasjuice(ctx))
+		draw(ctx);
+	    spot = freespot(ctx, pt);
+	    setdown(ctx);
+	    return(true);
+	}
+	return(false);
+    }
+
+    /* A tile of the press area with nothing on it, two tiles or more from the press and nearest to it. */
+    private Coord2d freespot(BotContext ctx, Area tiles) {
+	Gob p = press(ctx);
+	Gob me = ctx.player();
+	List<Gob> all = ctx.gobs(g -> (g.id != cur.id) && ((me == null) || (g.id != me.id)));
+	Coord2d best = null;
+	double bd = Double.MAX_VALUE;
+	for(Coord tc : tiles) {
+	    Coord2d c = BotContext.tilecenter(tc);
+	    double d = c.dist(p.rc);
+	    if((d < 2 * MCache.tilesz.x) || (d >= bd))
+		continue;
+	    boolean free = true;
+	    for(Gob g : all) {
+		if(c.dist(g.rc) - BotContext.radius(g) < MCache.tilesz.x * 0.75) {
+		    free = false;
+		    break;
+		}
+	    }
+	    if(free) {
+		best = c;
+		bd = d;
+	    }
+	}
+	return(best);
+    }
+
+    /* Sets the carried barrel down at the spot by the press, else where the character stands. */
+    private void setdown(BotContext ctx) {
+	Gob g = Animals.byid(ctx, cur.id);
+	if((g == null) || !BotContext.carried(g))
+	    return;
+	if((spot == null) || !Swill.putdown(ctx, g, spot, cur.a)) {
+	    LiftDump.downhere(ctx, cur.id);
+	    spot = null;
+	}
+	Gob d = Animals.byid(ctx, cur.id);
+	if((d != null) && BotContext.carried(d))
+	    throw(new IllegalStateException("The juice barrel couldn't be set down by the press"));
+    }
+
+    /*
+     * Right-clicks the press with the barrel (lifted first if it stands). True when the press gave up
+     * all its juice; false when it kept some (the barrel is full) or couldn't be reached.
+     */
+    private boolean draw(BotContext ctx) {
+	Gob g = Animals.byid(ctx, cur.id);
+	if(g == null)
+	    throw(new IllegalStateException("The juice barrel is gone"));
+	if(!BotContext.carried(g) && !Swill.lift(ctx, g))
+	    throw(new IllegalStateException("Couldn't lift the juice barrel by the press"));
+	Gob p = press(ctx);
+	int jb = GameFacts.i("mark.winepress.juice", 2);
+	final long mk0 = BotContext.marker(p);
+	ctx.approach(p, 2 * MCache.tilesz.x);
+	ctx.rclick(p);
+	/* Still walking there means the click is on its way. Standing still with the press unchanged: nothing more goes in. */
+	Coord2d last = ctx.mypos();
+	long still = System.currentTimeMillis();
+	while(BotContext.marker(p) == mk0) {
+	    ctx.check();
+	    ctx.waitfor(() -> BotContext.marker(p) != mk0, 250);
+	    Coord2d me = ctx.mypos();
+	    long now = System.currentTimeMillis();
+	    if((me != null) && ((last == null) || (me.dist(last) > 0.5))) {
+		last = me;
+		still = now;
+	    }
+	    if(now - still > 3000)
+		break;
+	}
+	boolean all = (BotContext.marker(p) & jb) == 0;
+	if(all)
+	    inpress = 0;
+	return(all);
+    }
+
+    /* Presses and draws until the barrel standing by the press is full or the grapes are gone. */
+    private void fillcur(BotContext ctx) {
+	Gob g = Animals.byid(ctx, cur.id);
+	if(g == null)
+	    throw(new IllegalStateException("The juice barrel is gone"));
+	double l = HubFill.readbarrel(ctx, g);
+	if(l >= 0)
+	    cur.l = l;
+	while(true) {
+	    ctx.check();
+	    g = Animals.byid(ctx, cur.id);
+	    if((g != null) && Barrels.filled(g) && !isjuice(Barrels.contents(g))) {
+		notes.add("a barrel from " + cur.area.name + " holds " + Barrels.contents(g) + ", not grape juice; the job stopped");
+		stuck = true;
+		return;
+	    }
+	    if(grapesfor(BARREL_L - cur.l) <= 0) {
+		full++;
+		ctx.log("Press: the barrel holds %.1f l; it goes back", cur.l);
+		return;
+	    }
+	    int want = Math.min(PRESS_GRAPES, grapesfor(BARREL_L - cur.l)) - inpress;
+	    if(want > 0)
+		pressloads(ctx, want);
+	    /* Nothing pressed and nothing waiting: out of grapes, or the press won't work. */
+	    if((inpress == 0) && !hasjuice(ctx))
+		return;
+	    double before = cur.l;
+	    int had = inpress;
+	    boolean all = draw(ctx);
+	    setdown(ctx);
+	    Gob b = Animals.byid(ctx, cur.id);
+	    double now = (b == null) ? -1 : HubFill.readbarrel(ctx, b);
+	    if(now >= 0)
+		cur.l = now;
+	    ctx.log("Press: juice drawn off; the barrel holds %.1f l", cur.l);
+	    if((had > 0) && (now >= 0) && (now < before + 0.05)) {
+		notes.add("the barrel took no juice from the press; the job stopped");
+		stuck = true;
+		return;
+	    }
+	    if(!all) {
+		if(grapesfor(BARREL_L - cur.l) > 0) {
+		    notes.add("the press kept its juice though the barrel had room; the job stopped");
+		    stuck = true;
+		} else {
+		    full++;
+		    ctx.log("Press: the barrel is full and the press keeps the rest for the next one");
+		}
+		return;
+	    }
+	    if(stuck || nograpes)
+		return;
+	}
+    }
+
+    private Window presswnd(BotContext ctx) {
+	Window w = Swill.openwnd(ctx, press(ctx), GameFacts.s("win.winepress"));
+	if(w == null)
+	    return(null);
+	Inventory inv = pressinv(ctx, w);
+	if(inv == null) {
+	    ctx.closewait(w);
+	    return(null);
+	}
+	Storing.waitloaded(ctx, inv);
+	return(w);
+    }
+
+    private static Inventory pressinv(BotContext ctx, Window w) {
+	synchronized(ctx.ui) {
+	    for(Inventory inv : w.children(Inventory.class))
+		return(inv);
+	}
+	return(null);
+    }
+
+    /* Items of inv matching what; grapes are counted one by one should they lie stacked. */
+    private static int count(BotContext ctx, Inventory inv, Predicate<WItem> what) {
+	int n = 0;
+	for(WItem w : ctx.items(inv)) {
+	    if(what.test(w))
+		n += grape(w) ? Math.max(1, BotContext.units(w)) : 1;
+	}
+	return(n);
+    }
+
+    /* Moves everything but grapes out of the press. False when some is left because the inventory is full. */
+    private boolean seedsout(BotContext ctx, Inventory inv) {
+	Predicate<WItem> other = w -> !grape(w);
+	for(int round = 0; round < 3; round++) {
+	    if(count(ctx, inv, other) == 0)
+		return(true);
+	    for(WItem w : ctx.items(inv)) {
+		ctx.check();
+		if(!other.test(w))
+		    continue;
+		if(ctx.freeslots(ctx.maininv()) == 0)
+		    break;
+		ctx.transfer(w);
+		ctx.sleep(100);
+	    }
+	    final int before = count(ctx, inv, other);
+	    ctx.waitfor(() -> count(ctx, inv, other) == 0, 3000);
+	    if((count(ctx, inv, other) >= before) && (ctx.freeslots(ctx.maininv()) == 0))
+		return(false);
+	}
+	return(count(ctx, inv, other) == 0);
+    }
+
+    /*
+     * Presses up to want grapes, at most 25 a load, fetching grapes and sending seeds away as needed.
+     * Returns the grapes pressed.
+     */
+    private int pressloads(BotContext ctx, int want) {
+	int done = 0, idle = 0;
+	while((done < want) && !stuck) {
+	    ctx.check();
+	    /* Room for a load's seeds before it is pressed. */
+	    if((Inv.units(ctx, PressBot::seed) > 0) && (ctx.freeslots(ctx.maininv()) < LOAD + 1)) {
+		seedsaway(ctx);
+		ctx.arrive(parea);
+	    }
+	    Window w = presswnd(ctx);
+	    if(w == null) {
+		notes.add("the wine press in " + parea.name + " didn't open");
+		stuck = true;
+		break;
+	    }
+	    Inventory inv = pressinv(ctx, w);
+	    if(!seedsout(ctx, inv)) {
+		ctx.closewait(w);
+		if(Inv.units(ctx, PressBot::seed) == 0) {
+		    notes.add("the inventory is full: the seeds couldn't be taken out of the press");
+		    stuck = true;
+		    break;
+		}
+		seedsaway(ctx);
+		ctx.arrive(parea);
+		continue;
+	    }
+	    int there = count(ctx, inv, PressBot::grape);
+	    int n = Math.min(LOAD, want - done) - there;
+	    if((n > 0) && (Inv.units(ctx, PressBot::grape) == 0) && !nograpes) {
+		ctx.closewait(w);
+		fetchgrapes(ctx, grapesneeded(want - done));
+		ctx.arrive(parea);
+		continue;
+	    }
+	    n = Math.min(n, Inv.units(ctx, PressBot::grape));
+	    if(n > 0) {
+		/* One grape for each message, as the game's own Shift+scroll sends them. */
+		Inventory main = ctx.maininv();
+		final int target = there + n;
+		for(int i = 0; i < n; i++) {
+		    ctx.check();
+		    ctx.touch();
+		    synchronized(ctx.ui) {main.wdgmsg("invxf", inv.wdgid(), 1);}
+		    ctx.sleep(60);
+		}
+		ctx.waitfor(() -> count(ctx, inv, PressBot::grape) >= target, 4000);
+		ctx.sleep(300);
+		/* Anything else that went along comes back out. */
+		seedsout(ctx, inv);
+		there = count(ctx, inv, PressBot::grape);
+	    }
+	    if(there == 0) {
+		ctx.closewait(w);
+		if(nograpes || (++idle >= 2)) {
+		    if(!nograpes) {
+			notes.add("the press took no grapes");
+			stuck = true;
+		    }
+		    break;
+		}
+		continue;
+	    }
+	    int got = pressnow(ctx, w, inv, there);
+	    done += got;
+	    inpress += got;
+	    pressed += got;
+	    double bar = Swill.fill(ctx, w);
+	    ctx.log("Press: %d grape(s) pressed; %d in the press since the last draw%s", got, inpress, (bar >= 0) ? String.format(", Pressed bar at %.0f%%", bar * 100) : "");
+	    boolean clear = seedsout(ctx, inv);
+	    ctx.closewait(w);
+	    /* Pressing cut short (a drink, a full press): the grapes left count toward the next load. */
+	    if(got == 0) {
+		if(++idle >= 2) {
+		    notes.add(there + " grape(s) in the press wouldn't press");
+		    stuck = true;
+		    break;
+		}
+	    } else {
+		idle = 0;
+	    }
+	    if(!clear) {
+		seedsaway(ctx);
+		ctx.arrive(parea);
+	    }
+	    if(inpress >= PRESS_GRAPES)
+		break;
+	}
+	return(done);
+    }
+
+    /* Clicks Press and waits until the grapes are gone from the press. Returns how many were pressed. */
+    private int pressnow(BotContext ctx, Window w, Inventory inv, int there) {
+	Button b = ctx.button(w, GameFacts.s("btn.press"));
+	if(b == null) {
+	    notes.add("the press window has no Press button");
+	    stuck = true;
+	    return(0);
+	}
+	ctx.touch();
+	synchronized(ctx.ui) {b.click();}
+	/* One hourglass round a grape, with a gap between rounds: over when no grape is left, or no hourglass for 4 s. */
+	long quiet = System.currentTimeMillis(), end = quiet + (there * 4000L) + 20000;
+	int last = there;
+	while(System.currentTimeMillis() < end) {
+	    ctx.check();
+	    int left = count(ctx, inv, PressBot::grape);
+	    if(left == 0)
+		break;
+	    long now = System.currentTimeMillis();
+	    if((ctx.gui.prog != null) || (left != last)) {
+		quiet = now;
+		last = left;
+		ctx.touch();
+	    } else if(now - quiet > 4000) {
+		break;
+	    }
+	    ctx.sleep(150);
+	}
+	ctx.waitfor(() -> ctx.gui.prog == null, 3000);
+	return(there - count(ctx, inv, PressBot::grape));
+    }
+
+    /* Grapes worth fetching in one trip: what all the barrels still have room for, leaving squares for a load's seeds. */
+    private int grapesneeded(int now) {
+	double room = BARREL_L - cur.l - (inpress * GRAPE_L);
+	for(Bar b : bars)
+	    room += BARREL_L - b.l;
+	return(Math.max(now, grapesfor(room)));
+    }
+
+    /* Takes grapes from the feed areas, nearest first. Sets nograpes when none could be had. */
+    private void fetchgrapes(BotContext ctx, int n) {
+	String it = GameFacts.s("item.grapes");
+	/* Squares kept free for the seeds of one load (grapes come three to a square). */
+	int free = ctx.freeslots(ctx.maininv());
+	int cap = Math.max(LOAD, (free - LOAD - 1) * 3);
+	final int goal = Math.min(n, cap);
+	IntSupplier need = () -> goal - Inv.units(ctx, PressBot::grape);
+	List<Areas.Area> left = new ArrayList<>(feeds);
+	while(!left.isEmpty() && (need.getAsInt() > 0) && (ctx.freeslots(ctx.maininv()) > 0)) {
+	    ctx.check();
+	    Areas.Area f = ctx.areas.nearest(ctx.lc, left);
+	    left.remove(f);
+	    if(!f.takes(it)) {
+		ctx.log("Press: %s has the Grape juice feed role but no Grapes under Take; skipped", f.name);
+		continue;
+	    }
+	    Area tiles;
+	    try {
+		tiles = ctx.arrive(f);
+	    } catch(BotContext.Stopped e) {
+		throw(e);
+	    } catch(RuntimeException e) {
+		ctx.log("Press: can't reach %s: %s", f.name, e.getMessage());
+		continue;
+	    }
+	    String kind = Areas.storagekind(f);
+	    if(!Areas.KPILES.equals(kind))
+		Taking.fromcontainers(ctx, tiles, PressBot::grape, need, 0);
+	    if((need.getAsInt() > 0) && ((kind == null) || Areas.KPILES.equals(kind)))
+		Taking.frompiles(ctx, tiles, nm -> it.equals(nm), need, it);
+	    Taking.settle(ctx, nm -> it.equals(nm));
+	}
+	int got = Inv.units(ctx, PressBot::grape);
+	ctx.log("Press: %d grape(s) carried from the feed areas", got);
+	if(got == 0)
+	    nograpes = true;
+    }
+
+    /* Carried grape seeds: storage, swill, the dump; what nothing takes is dropped. */
+    private void seedsaway(BotContext ctx) {
+	if(Inv.units(ctx, PressBot::seed) == 0)
+	    return;
+	try {
+	    Storing.away(ctx, PressBot::seed, true);
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    ctx.log("Press: %s", e.getMessage());
+	}
+	int n = 0;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(seed(w)) {
+		ctx.drop(w);
+		n++;
+		ctx.sleep(60);
+	    }
+	}
+	if(n > 0) {
+	    ctx.waitfor(() -> Inv.units(ctx, PressBot::seed) == 0, 3000);
+	    ctx.log("Press: %d pile(s) of grape seed that nothing takes dropped on the ground", n);
+	}
+    }
+
+    /* Carries the barrel by the press back to where it stood in its storage area. */
+    private void putback(BotContext ctx) {
+	Bar b = cur;
+	if(b == null)
+	    return;
+	Gob g = Animals.byid(ctx, b.id);
+	if((g != null) && !BotContext.carried(g) && !Swill.lift(ctx, g)) {
+	    cur = null;
+	    notes.add("couldn't lift the juice barrel by the press; it stays in " + parea.name);
+	    return;
+	}
+	cur = null;
+	ctx.arrive(b.area);
+	g = Animals.byid(ctx, b.id);
+	if((g == null) || !BotContext.carried(g))
+	    return;
+	Coord2d at = ctx.lc.resolve(b.at);
+	if((at == null) || !Swill.putdown(ctx, g, at, b.a)) {
+	    ctx.log("Press: couldn't put the barrel back where it stood in %s; setting it down here", b.area.name);
+	    LiftDump.downhere(ctx, b.id);
+	}
+	ctx.log("Press: barrel back in %s with %.1f l", b.area.name, b.l);
+    }
+}
