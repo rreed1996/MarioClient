@@ -343,7 +343,7 @@ public class AreaWindow extends Window {
 	    areas.save();
 	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Mill.GRANARY) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
-	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE) || role.equals(Swill.FTROUGH))
+	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE) || role.equals(Swill.FTROUGH) || role.equals(Coops.ROLE))
 		rebuild();	/* show its settings row */
 	}
     }
@@ -698,12 +698,12 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Swill.CONSUMER)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.CONSUMER, y);
-		    /* Chicken coops here: what each one is for (Poultry job). */
-		    int nc = Coops.of(a).size();
-		    Button cb = p.add(new Button(cw, "Set coop types..." + ((nc > 0) ? (" (" + nc + " set)") : ""), false), 0, y);
-		    cb.action(() -> Coops.TypeWindow.open(this, mgr, a));
-		    cb.settip("For the Poultry job: say which chicken coops in this area are Egg laying, Breeding or Growing coops. Pick a type, then Shift+left-click each coop. Set once; scheduled runs use it. Coops with no type are only fed and watered");
-		    y += UI.scale(30);
+		    /* Chicken coops here without the Chicken coops role: what each one is for (Poultry job). */
+		    if(!a.has(Coops.ROLE, null))
+			y = coopbtn(p, cw, y);
+		} else if(r.equals(Coops.ROLE)) {
+		    y = head(p, pretty(r), y);
+		    y = coopbtn(p, cw, y);
 		} else if(r.equals(Swill.FTROUGH)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.FTROUGH, y);
@@ -814,6 +814,14 @@ public class AreaWindow extends Window {
 	    if(!any)
 		hint(p, "None of this area's roles has settings.", 0, y);
 	    sp.cont.update();
+	}
+
+	private int coopbtn(Widget p, int cw, int y) {
+	    int nc = Coops.of(a).size();
+	    Button cb = p.add(new Button(cw, "Set coop types..." + ((nc > 0) ? (" (" + nc + " set)") : ""), false), 0, y);
+	    cb.action(() -> Coops.TypeWindow.open(this, mgr, a));
+	    cb.settip("For the Chickens and ducks job: say which chicken coops in this area are Egg laying, Breeding or Growing coops. Pick a type, then Shift+left-click each coop. Set once; scheduled runs use it. Coops with no type are left alone by that job");
+	    return(y + UI.scale(30));
 	}
 
 	private int head(Widget p, String title, int y) {

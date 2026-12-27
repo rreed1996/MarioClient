@@ -17,7 +17,7 @@ import java.util.function.Predicate;
  *     a Breeding coop's male. Coops short of birds are filled first.
  *  4. What is left over is processed: butchered (Wring neck, Pluck, Clean, Butcher) and every part
  *     stored, or only killed and the body stored or dropped.
- * Chickens and ducks are never mixed: a coop's kind is what is in it. Menus and items as the owner
+ * Chickens and ducks are never mixed: each coop is set for one of them. Menus and items as the owner
  * recorded them by hand on 2026-12-27.
  */
 public class PoultryBot extends Bot {
@@ -47,15 +47,16 @@ public class PoultryBot extends Bot {
     /* One coop as read this run. */
     static class State {
 	final Coops.Coop coop;
-	Kind kind = null;
+	/* The bird the coop is set for. */
+	final Kind kind;
 	boolean read = false;
 	final List<Bird> hens = new ArrayList<>(), cocks = new ArrayList<>();
 	int babies = 0, eggs = 0, free = 0;
 	/* Females and males this coop is to hold once the plan is carried out. */
 	final List<Bird> fem = new ArrayList<>(), mal = new ArrayList<>();
-	State(Coops.Coop coop) {this.coop = coop;}
+	State(Coops.Coop coop, Kind kind) {this.coop = coop; this.kind = kind;}
 	boolean is(String type) {return(coop.type.equals(type));}
-	String name() {return(Coops.pretty(coop.type) + " coop in " + coop.area.name);}
+	String name() {return(kind.label + " " + Coops.pretty(coop.type) + " coop in " + coop.area.name);}
     }
 
     private final List<Kind> kinds = new ArrayList<>();
@@ -81,10 +82,11 @@ public class PoultryBot extends Bot {
 	clean = (steps.size() > 1) ? steps.get(1) : "Clean";
 	butcher = (steps.size() > 2) ? steps.get(2) : "Butcher";
 
+	/* A coop is for the bird set on it; what it holds of the other kind is left alone. */
 	for(Coops.Coop c : Coops.all(ctx.areas))
-	    coops.add(new State(c));
+	    coops.add(new State(c, kinds.get(Coops.DUCK.equals(c.bird) ? 1 : 0)));
 	if(coops.isEmpty())
-	    throw(new IllegalStateException("No chicken coop has a type yet: open the Areas window, the role settings of the Swill consumers area your coops stand in, and use \"Set coop types...\""));
+	    throw(new IllegalStateException("No chicken coop has a type yet: open the Areas window, the role settings of the area your coops stand in (role Coop), and use \"Set coop types...\""));
 	/* Growing coops first, so the Breeding coops' young know where to go; Breeding last. */
 	coops.sort(Comparator.comparingInt(s -> s.is(Coops.GROW) ? 0 : (s.is(Coops.LAY) ? 1 : 2)));
 	if(ctx.holding())
@@ -219,18 +221,15 @@ public class PoultryBot extends Bot {
 	s.hens.clear();
 	s.cocks.clear();
 	s.babies = s.eggs = 0;
-	s.kind = null;
 	for(WItem w : ctx.items(inv)) {
 	    String nm = BotContext.itemname(w);
 	    Kind k = (nm == null) ? null : kindof(nm);
 	    if(k == null)
 		continue;
-	    if(s.kind == null)
-		s.kind = k;
-	    else if(s.kind != k)
-		problem(ctx, "The " + s.name() + " holds chickens and ducks together; only its " + s.kind.label + "s are handled");
-	    if(k != s.kind)
+	    if(k != s.kind) {
+		problem(ctx, "The " + s.name() + " also holds " + k.label + "s; they are left alone (set the coop's bird under Set coop types)");
 		continue;
+	    }
 	    if(nm.equals(k.hen))
 		s.hens.add(new Bird(k, false, BotContext.q(w), s));
 	    else if(nm.equals(k.cock))
@@ -250,8 +249,8 @@ public class PoultryBot extends Bot {
 	if(inv == null)
 	    return;
 	read(ctx, s, inv);
-	ctx.log("Poultry: %s: %s%d hen(s), %d male(s), %d young, %d egg(s)", s.name(), (s.kind == null) ? "" : (s.kind.label + "s, "), s.hens.size(), s.cocks.size(), s.babies, s.eggs);
-	if(dry || (s.kind == null))
+	ctx.log("Poultry: %s: %d hen(s), %d male(s), %d young, %d egg(s)", s.name(), s.hens.size(), s.cocks.size(), s.babies, s.eggs);
+	if(dry)
 	    return;
 	if(!s.is(Coops.BREED) && (s.eggs > 0))
 	    takeeggs(ctx, s);
@@ -330,18 +329,13 @@ public class PoultryBot extends Bot {
 	}
     }
 
-    /* A Growing coop for kind k with a free square: one already holding the kind first, then an empty one. */
+    /* A Growing coop for kind k with a free square. */
     private State growfor(Kind k) {
-	State empty = null;
 	for(State g : coops) {
-	    if(!g.is(Coops.GROW) || !g.read || (g.free <= 0))
-		continue;
-	    if(g.kind == k)
+	    if(g.is(Coops.GROW) && g.read && (g.free > 0) && (g.kind == k))
 		return(g);
-	    if((g.kind == null) && (empty == null))
-		empty = g;
 	}
-	return(empty);
+	return(null);
     }
 
     /* A Breeding coop's chicks or ducklings go to a Growing coop, as many a trip as the inventory and that coop hold. */
@@ -380,7 +374,6 @@ public class PoultryBot extends Bot {
 		    put++;
 	    }
 	    babiesmoved += put;
-	    g.kind = s.kind;
 	    read(ctx, g, ginv);
 	    if(Inv.items(ctx, isbaby) > 0) {
 		/* The coop took fewer than it seemed to have room for: the rest go back. */
@@ -413,17 +406,11 @@ public class PoultryBot extends Bot {
 	return(w);
     }
 
-    /* A coop of cs with fewer than cap females assigned: one of the kind first, then an empty one (which becomes the kind's). */
+    /* A coop of cs with fewer than cap females assigned. */
     private static State vacancy(List<State> cs, Kind k, int cap) {
 	for(State c : cs) {
 	    if((c.kind == k) && (c.fem.size() < cap))
 		return(c);
-	}
-	for(State c : cs) {
-	    if((c.kind == null) && (c.fem.size() < cap)) {
-		c.kind = k;
-		return(c);
-	    }
 	}
 	return(null);
     }
@@ -458,10 +445,8 @@ public class PoultryBot extends Bot {
 	    mal.sort(Comparator.comparingDouble((Bird b) -> -b.q));
 	    /* Nothing is killed for a kind that has no Breeding coop: a setup still half done. */
 	    boolean hasbreed = !ofkind(breed, k).isEmpty();
-	    for(State b : breed)
-		hasbreed |= (b.kind == null);
 	    if(!hasbreed && (!fem.isEmpty() || !mal.isEmpty())) {
-		problem(ctx, "No Breeding coop for " + k.label + "s is set: the grown " + k.label + "s in the Growing coop are left alone");
+		problem(ctx, "No Breeding coop is set for " + k.label + "s: the grown " + k.label + "s in the Growing coop are left alone");
 		continue;
 	    }
 	    for(Bird f : fem) {
@@ -513,16 +498,6 @@ public class PoultryBot extends Bot {
 		    if(b.mal.isEmpty()) {
 			to = b;
 			break;
-		    }
-		}
-		if((to == null) && ofkind(breed, k).isEmpty()) {
-		    /* Only an empty Breeding coop so far: it becomes this kind's. */
-		    for(State b : breed) {
-			if(b.kind == null) {
-			    b.kind = k;
-			    to = b;
-			    break;
-			}
 		    }
 		}
 		if(to == null) {

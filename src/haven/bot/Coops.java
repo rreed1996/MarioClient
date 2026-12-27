@@ -12,8 +12,10 @@ import java.util.*;
  * live in the same coops; which a coop holds is read from what is in it.
  */
 public class Coops {
-    public static final String SPEC = "cooptype", LAY = "lay", BREED = "breed", GROW = "grow";
+    public static final String ROLE = "coops", SPEC = "cooptype", LAY = "lay", BREED = "breed", GROW = "grow";
     public static final String[] TYPES = {LAY, BREED, GROW};
+    /* Which bird a coop is for. */
+    public static final String CHICKEN = "chicken", DUCK = "duck";
     /* How far apart (map units, 11 a tile) a saved place and a coop may be and still be the same coop. */
     private static final double SAME = 4;
 
@@ -34,10 +36,10 @@ public class Coops {
 
     public static class Coop {
 	public final Areas.Area area;
-	public final String type;
+	public final String type, bird;
 	public final Loc loc;
 
-	Coop(Areas.Area area, String type, Loc loc) {this.area = area; this.type = type; this.loc = loc;}
+	Coop(Areas.Area area, String type, String bird, Loc loc) {this.area = area; this.type = type; this.bird = bird; this.loc = loc;}
 
 	/* Is g this coop? */
 	public boolean is(Locator lc, Gob g) {
@@ -59,21 +61,27 @@ public class Coops {
 	int at = v.indexOf('@');
 	if(at <= 0)
 	    return(null);
-	String type = v.substring(0, at).toLowerCase(Locale.ROOT);
+	/* "breed.duck"; one saved without a bird is for chickens. */
+	String type = v.substring(0, at).toLowerCase(Locale.ROOT), bird = CHICKEN;
+	int dot = type.indexOf('.');
+	if(dot > 0) {
+	    bird = type.substring(dot + 1).equals(DUCK) ? DUCK : CHICKEN;
+	    type = type.substring(0, dot);
+	}
 	if(!Arrays.asList(TYPES).contains(type))
 	    return(null);
 	try {
 	    /* The grid id may be negative; the two offsets are the last two parts. */
 	    String p = v.substring(at + 1);
 	    int b = p.lastIndexOf('_'), m = p.lastIndexOf('_', b - 1);
-	    return(new Coop(a, type, new Loc(Long.parseLong(p.substring(0, m)), Coord2d.of(Double.parseDouble(p.substring(m + 1, b)), Double.parseDouble(p.substring(b + 1))))));
+	    return(new Coop(a, type, bird, new Loc(Long.parseLong(p.substring(0, m)), Coord2d.of(Double.parseDouble(p.substring(m + 1, b)), Double.parseDouble(p.substring(b + 1))))));
 	} catch(RuntimeException e) {
 	    return(null);
 	}
     }
 
-    private static String spec(String type, Loc l) {
-	return(String.format(Locale.ROOT, "%s:%s@%d_%.2f_%.2f", SPEC, type, l.grid, l.off.x, l.off.y));
+    private static String spec(String type, String bird, Loc l) {
+	return(String.format(Locale.ROOT, "%s:%s.%s@%d_%.2f_%.2f", SPEC, type, DUCK.equals(bird) ? DUCK : CHICKEN, l.grid, l.off.x, l.off.y));
     }
 
     /* The coops of area a that have a type. */
@@ -110,7 +118,7 @@ public class Coops {
     }
 
     /* a's specs with coop g set to type (null or "": the coop's setting removed). */
-    public static List<String> with(Areas.Area a, Locator lc, Gob g, String type) {
+    public static List<String> with(Areas.Area a, Locator lc, Gob g, String type, String bird) {
 	List<String> ret = new ArrayList<>();
 	for(String s : a.specs) {
 	    Coop c = parse(a, s);
@@ -118,7 +126,7 @@ public class Coops {
 		ret.add(s);
 	}
 	if((type != null) && !type.isEmpty())
-	    ret.add(spec(type, lc.loc(g.rc)));
+	    ret.add(spec(type, bird, lc.loc(g.rc)));
 	return(ret);
     }
 
@@ -130,7 +138,7 @@ public class Coops {
 	    BotManager m = BotManager.get(gui);
 	    for(Coop c : all(m.areas)) {
 		if(c.is(m.lc, g))
-		    return("Coop type: " + pretty(c.type) + " (area " + c.area.name + ")");
+		    return("Coop: " + c.bird + "s, " + pretty(c.type) + " (area " + c.area.name + ")");
 	    }
 	} catch(RuntimeException e) {
 	}
@@ -147,7 +155,8 @@ public class Coops {
 	private final Areas.Area a;
 	private final Label picking, counts, msg;
 	private final Map<String, Button> btns = new LinkedHashMap<>();
-	private String cur = LAY;
+	private String cur = LAY, bird = CHICKEN;
+	private Button chick, duck;
 	private String shown = null;
 
 	public static void open(Widget from, BotManager m, Areas.Area a) {
@@ -165,6 +174,12 @@ public class Coops {
 	    Widget prev = add(new Label("Pick what the coops you click are for, then Shift+left-click"), 0, 0);
 	    prev = add(new Label("each coop of that kind inside this area. It is saved at once."), prev.pos("bl").adds(0, 2));
 	    int y = prev.pos("bl").adds(0, 10).y, x = 0, bw = UI.scale(92);
+	    add(new Label("Birds:"), 0, y + UI.scale(4));
+	    chick = add(new Button(bw, "Chickens", false).action(() -> bird(CHICKEN)), bw + UI.scale(4), y);
+	    duck = add(new Button(bw, "Ducks", false).action(() -> bird(DUCK)), 2 * (bw + UI.scale(4)), y);
+	    chick.settip("The coops you click next are for chickens");
+	    duck.settip("The coops you click next are for ducks");
+	    y += UI.scale(30);
 	    String[] keys = {LAY, BREED, GROW, ""};
 	    String[] tips = {
 		"Egg laying: hens (or duck hens) only. The Poultry job takes every egg and stores it",
@@ -189,8 +204,18 @@ public class Coops {
 
 	private void pick(String type) {
 	    cur = type;
-	    picking.settext("Clicked coops become: " + pretty(type));
+	    showpick();
 	    ClickPick.arm();
+	}
+
+	private void bird(String b) {
+	    bird = b;
+	    showpick();
+	    ClickPick.arm();
+	}
+
+	private void showpick() {
+	    picking.settext("Clicked coops become: " + (cur.isEmpty() ? "Not set" : (pretty(cur) + ", " + bird + "s")));
 	}
 
 	private String countstext() {
@@ -199,7 +224,12 @@ public class Coops {
 		n.put(t, 0);
 	    for(Coop c : of(a))
 		n.merge(c.type, 1, Integer::sum);
-	    return(String.format("This area: %d egg laying, %d breeding, %d growing", n.get(LAY), n.get(BREED), n.get(GROW)));
+	    int ducks = 0;
+	    for(Coop c : of(a)) {
+		if(DUCK.equals(c.bird))
+		    ducks++;
+	    }
+	    return(String.format("This area: %d egg laying, %d breeding, %d growing (%d of them for ducks)", n.get(LAY), n.get(BREED), n.get(GROW), ducks));
 	}
 
 	public void tick(double dt) {
@@ -232,10 +262,10 @@ public class Coops {
 		msg.settext("That coop is not inside " + a.name + ".");
 		return;
 	    }
-	    a.setspecs(with(a, m.lc, g, cur));
+	    a.setspecs(with(a, m.lc, g, cur, bird));
 	    m.areas.save();
-	    msg.settext(cur.isEmpty() ? "Coop cleared: the Poultry job leaves it alone." : ("Coop set to " + pretty(cur) + "."));
-	    m.log("Coop types: the coop at " + m.lc.loc(g.rc).encode() + " in " + a.name + " is now " + pretty(cur));
+	    msg.settext(cur.isEmpty() ? "Coop cleared: the Poultry job leaves it alone." : ("Coop set to " + pretty(cur) + ", " + bird + "s."));
+	    m.log("Coop types: the coop at " + m.lc.loc(g.rc).encode() + " in " + a.name + " is now " + pretty(cur) + (cur.isEmpty() ? "" : (", " + bird + "s")));
 	}
 
 	public void wdgmsg(Widget sender, String msg, Object... args) {
