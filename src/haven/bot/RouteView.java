@@ -10,7 +10,10 @@ import java.util.*;
  * white line per link (only links join waypoints), the waypoint picked by Link or Unlink from here
  * in blue, and for each area a yellow line to the waypoint its
  * routes end at, or a red cross when none is near enough. Drawn over the map
- * view each frame from positions worked out once a second (areas: every 10 s).
+ * view each frame from positions worked out once a second (areas: every 10 s), on a thread of
+ * their own so the picture never waits for them. An area's route end is worked out again only
+ * when the area or the waypoints changed (and one area per round every few minutes, for a wall
+ * built since): asking the pathfinder for every area every 10 s made the game stutter.
  * Waypoints not joined to the routes both ways (NavCheck, worked out every 10 s) have a ring under
  * their icon: red when cut off or with no links, orange when joined one way only.
  * Only the network chosen in the Waypoints window, or with "all" (pref mc-showallnets) the others dimmer.
@@ -39,11 +42,11 @@ public class RouteView {
     }
 
     private static double last = 0;
-    private static List<Coord3f> dots = new ArrayList<>();
-    private static List<Coord3f> portals = new ArrayList<>();
-    private static List<Coord3f[]> lines = new ArrayList<>();
-    private static List<Coord3f> dimdots = new ArrayList<>(), dimportals = new ArrayList<>();
-    private static List<Coord3f[]> dimlines = new ArrayList<>();
+    private static volatile List<Coord3f> dots = new ArrayList<>();
+    private static volatile List<Coord3f> portals = new ArrayList<>();
+    private static volatile List<Coord3f[]> lines = new ArrayList<>();
+    private static volatile List<Coord3f> dimdots = new ArrayList<>(), dimportals = new ArrayList<>();
+    private static volatile List<Coord3f[]> dimlines = new ArrayList<>();
     private static volatile Coord3f pick = null;
     private static Tex walkicon, dooricon;
 
@@ -65,6 +68,10 @@ public class RouteView {
     public static void recheck() {
 	clast = 0;
 	last = 0;
+	alast = 0;
+	synchronized(ends) {
+	    ends.clear();
+	}
     }
 
     /* Called from MapView.draw. */
@@ -75,13 +82,30 @@ public class RouteView {
 	if(gui == null)
 	    return;
 	double now = Utils.rtime();
-	if(now - last > 1.0) {
+	if((now - last > 1.0) && !working) {
 	    last = now;
-	    try {
-		refresh(BotManager.get(gui), map);
-	    } catch(RuntimeException e) {
-		/* Map or graph not ready: try again next second. */
-	    }
+	    boolean areas = (now - alast > 10.0);
+	    if(areas)
+		alast = now;
+	    working = true;
+	    BotManager mgr = BotManager.get(gui);
+	    new HackThread(() -> {
+		    try {
+			try {
+			    refresh(mgr, map);
+			} catch(RuntimeException e) {
+			    /* Map or graph not ready: try again next second. */
+			}
+			if(areas) {
+			    try {
+				arealinks(mgr, map, gui);
+			    } catch(RuntimeException e) {
+			    }
+			}
+		    } finally {
+			working = false;
+		    }
+	    }, "Route view").start();
 	}
 	/* The other networks first, faint, so the chosen one draws over them. */
 	g.chcolor(DIM);
@@ -168,19 +192,6 @@ public class RouteView {
 	    Coord p = s.round2();
 	    g.line(p.add(-cr, -cr), p.add(cr, cr), 3);
 	    g.line(p.add(-cr, cr), p.add(cr, -cr), 3);
-	}
-	if((now - alast > 10.0) && !working) {
-	    alast = now;
-	    working = true;
-	    BotManager mgr = BotManager.get(gui);
-	    new HackThread(() -> {
-		    try {
-			arealinks(mgr, map, gui);
-		    } catch(RuntimeException e) {
-		    } finally {
-			working = false;
-		    }
-	    }, "Route view").start();
 	}
 	g.chcolor();
     }
@@ -271,10 +282,21 @@ public class RouteView {
     private static volatile List<Boolean> asaved = new ArrayList<>();
     private static Pathfinder vpf = null;
 
+    /* An area's route end as last worked out: what it was worked out from, the waypoint (-1: none), and when. */
+    private static class End {
+	String from;
+	int best;
+	double at;
+    }
+    private static final Map<Integer, End> ends = new HashMap<>();
+    /* Worked out again unchanged after this long (one area per round), in case of a wall or gate built since. */
+    private static final double ENDAGE = 300;
+
     /*
      * For each area near the character: the waypoint its routes end at (as the
      * planner picks it, Navigator.ends), or a cross when none is near enough.
-     * Runs off the render thread every 10 s: it asks the pathfinder.
+     * Runs off the render thread every 10 s. The pathfinder is asked only for an area not worked
+     * out yet, or whose tiles or the waypoints changed since (see End).
      */
     private static void arealinks(BotManager mgr, MapView map, GameUI gui) {
 	if(vpf == null)
@@ -285,6 +307,12 @@ public class RouteView {
 	if(pl == null)
 	    return;
 	Collection<NavGraph.Node> nodes = mgr.graph.nodes();
+	/* The waypoints as they are now: an edit works every area out again. */
+	long gsig = nodes.size();
+	for(NavGraph.Node n : nodes)
+	    gsig = (gsig * 31) + n.id + (17L * n.loc.encode().hashCode());
+	double now = Utils.rtime();
+	boolean aged = false;
 	List<Coord3f[]> ls = new ArrayList<>();
 	List<Coord3f> cs = new ArrayList<>();
 	List<Boolean> sv = new ArrayList<>();
@@ -311,13 +339,33 @@ public class RouteView {
 	    } catch(RuntimeException e) {
 		at = null;
 	    }
-	    Map<Integer, Double> ends = Navigator.ends(lc, nodes, a.center(), vpf, null, BotContext.reach(at), at);
+	    String from = gsig + "|" + a.center().encode() + "|" + ((at == null) ? "-" : (at.ul + ":" + at.br));
+	    End known;
+	    synchronized(ends) {
+		known = ends.get(a.id);
+	    }
 	    int best = -1;
-	    double bd = Double.MAX_VALUE;
-	    for(Map.Entry<Integer, Double> e : ends.entrySet()) {
-		if(e.getValue() < bd) {
-		    bd = e.getValue();
-		    best = e.getKey();
+	    /* None found is asked again sooner: the map around it may not have been loaded yet. */
+	    boolean old = (known != null) && known.from.equals(from) && (now - known.at > ((known.best < 0) ? ENDAGE / 5 : ENDAGE)) && !aged;
+	    if((known != null) && known.from.equals(from) && !old) {
+		best = known.best;
+	    } else {
+		if(old)
+		    aged = true;
+		Map<Integer, Double> found = Navigator.ends(lc, nodes, a.center(), vpf, null, BotContext.reach(at), at);
+		double bd = Double.MAX_VALUE;
+		for(Map.Entry<Integer, Double> e : found.entrySet()) {
+		    if(e.getValue() < bd) {
+			bd = e.getValue();
+			best = e.getKey();
+		    }
+		}
+		End ne = new End();
+		ne.from = from;
+		ne.best = best;
+		ne.at = now;
+		synchronized(ends) {
+		    ends.put(a.id, ne);
 		}
 	    }
 	    /* Worked out with the area loaded: kept as its arrival waypoint (Arrival), unless set by hand. */
