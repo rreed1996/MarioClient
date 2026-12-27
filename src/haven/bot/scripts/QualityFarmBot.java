@@ -51,6 +51,7 @@ public class QualityFarmBot extends Bot {
     }
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	Mill.quality(true);
 	Farming.dropped.clear();
 	Areas.Area field = area(ctx, arg(args, "field", arg(args, "area", "")), "field");
 	String seedname = arg(args, "seeds", "");

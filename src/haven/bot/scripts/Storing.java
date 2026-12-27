@@ -413,9 +413,8 @@ public class Storing {
      * poured or there is no Dumping zone.
      */
     public static void away(BotContext ctx, Predicate<WItem> want, boolean tostorage) {
-	/* A Swill field's surplus skips the Storage areas. */
-	if(tostorage && FieldLinks.toswill())
-	    tostorage = false;
+	/* A Swill field's surplus skips the Storage areas, except the mill's queues: grain is ground before it is swilled. */
+	boolean feedonly = tostorage && FieldLinks.toswill();
 	if(tostorage) {
 	    Set<String> names = new LinkedHashSet<>();
 	    for(WItem w : ctx.items(ctx.maininv())) {
@@ -425,6 +424,11 @@ public class Storing {
 	    for(String nm : names) {
 		for(Areas.Area s : ctx.areas.storageareas(ctx.lc, nm, -1)) {
 		    ctx.check();
+		    /* Quality seeds are never ground: they pass the mill's queues by. */
+		    if(Mill.quality() && Mill.feed(s))
+			continue;
+		    if(feedonly && !Mill.feed(s))
+			continue;
 		    Predicate<WItem> here = w -> want.test(w) && nm.equals(BotContext.itemname(w)) && s.putsq(nm, BotContext.q(w));
 		    int n0 = Inv.units(ctx, here);
 		    if(n0 == 0)

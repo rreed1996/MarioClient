@@ -93,6 +93,12 @@ class PhoneAreas {
 	}
 	add("liquid", "Holds", "choice", "liquid", "The one liquid or flour this area's barrels and cisterns hold. The list is what the Learn recipes job has read from barrels so far", Areas.STORAGE,
 	    a -> Areas.liquid(a), (a, v) -> Areas.withliquid(a.specs, v)).when(Areas.KLIQ);
+	add("millfeed", "Feeds the mill", "check", "", "A queue of wheat, barley or millet seed for the Flour mill job (the Put item says which); quality seed runs never store here", Areas.STORAGE,
+	    a -> Mill.feed(a) ? "1" : "", (a, v) -> Mill.withfeed(a.specs, !v.isEmpty())).when(Areas.KBARRELS);
+	for(Mill.Grain mg : Mill.GRAINS) {
+	    add("flour" + mg.key, mg.flour + " (barrels)", "number", "", "How many barrels (100 kg each) of " + mg.flour + " the Flour mill job keeps in this granary; " + Mill.TOTAL + " barrels in all. Empty: none is made", Mill.GRANARY,
+		a -> text(Mill.amount(a, mg)), (a, v) -> Mill.withamount(a, mg, num(v))).max(Mill.TOTAL);
+	}
 	add("milk", "Milk", "choice", "milk", "Which milk this Milk source holds; the herd bot pours each kind only where it belongs", Areas.MILK,
 	    a -> Areas.milkkind(a.specs), (a, v) -> Areas.withmilk(a.specs, v));
 	add("tree", "Tree", "choice", "tree", "The kind of tree or bush grown here", FARM, a -> Trees.farm(a).kind, (a, v) -> farm(a, f -> new Trees.Farm(v, f.ew, f.ns, f.from, f.logs)));

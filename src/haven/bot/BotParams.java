@@ -161,6 +161,8 @@ public class BotParams {
 	bot("liquids", "Fill liquid storage", "Fills the empty barrels of the liquids Storage areas. Milk only so far: each empty barrel is carried to a Milk source cistern holding exactly what the area holds, filled and set back. A barrel holding anything is never topped up, and kinds are never mixed.",
 	    text("area", "Area", "", false, "Name of one liquids Storage area (empty: every one)"),
 	    yesno("dry", "Only show the plan", "no", "Read the areas and cisterns and say what would be filled, without lifting anything"));
+	bot("mill", "Flour mill", "Keeps the granary's flour at the amounts set on the Granary area: carries finished flour from the mill to the granary by barrel, then puts just the missing seed from the mill's queue barrels into the mill, 50 seeds at a time. It never waits at the mill; it asks for its own follow-up run when the load should be ground.",
+	    yesno("dry", "Only show the plan", "no", "Read the mill and the granary and say what would be done, without carrying anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, cherry...): only those logs are sawn"),

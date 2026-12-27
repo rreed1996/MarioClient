@@ -341,7 +341,7 @@ public class AreaWindow extends Window {
 	if(!hasrole(a, role)) {
 	    a.setspecs(Areas.withrole(a.specs, role));
 	    areas.save();
-	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
+	    if(role.equals(Areas.STORAGE) || role.equals(Areas.MILK) || role.equals(Mill.GRANARY) || role.equals(Trees.FARM) || Trees.WOODROLES.contains(role) || OpenSide.ROLES.contains(role) ||
 	       role.equals(Swill.ROLE) || role.equals(Swill.CONSUMER) || role.equals(Trees.COMPOST) || role.equals(Trees.CLEARING) ||
 	       role.equals(Landscape.ROLE) || role.equals(Paving.ROLE) || role.equals(STONEDIG) || role.equals(Bed.ROLE) || role.equals(Construction.ROLE) || role.equals(Swill.FTROUGH))
 		rebuild();	/* show its settings row */
@@ -571,6 +571,40 @@ public class AreaWindow extends Window {
 				    });
 			    });
 			lb.settip("The one liquid or flour this area's barrels and cisterns hold. Bots trust it. The list grows with what the Learn recipes job reads from barrels");
+			y += UI.scale(30);
+		    } else if(Areas.KBARRELS.equals(Areas.storagekind(a))) {
+			CheckBox fb = new CheckBox("Feeds the mill");
+			fb.a = Mill.feed(a);
+			fb.changed(on -> {
+				List<String> nsp = Mill.withfeed(a.specs, on);
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				touch();
+			    });
+			fb.settip("A queue of wheat, barley or millet seed for the Flour mill job (the Put item says which). Surplus seed is poured in while there is room; quality seed runs never store here");
+			p.add(fb, 0, y);
+			y += UI.scale(30);
+		    }
+		} else if(r.equals(Mill.GRANARY)) {
+		    y = head(p, pretty(r), y);
+		    p.add(new Label("Barrels of flour to hold (" + Mill.TOTAL + " in all):"), 0, y + UI.scale(3));
+		    y += UI.scale(24);
+		    for(Mill.Grain mg : Mill.GRAINS) {
+			p.add(new Label(mg.flour + ":"), 0, y + UI.scale(3));
+			int k = Mill.amount(a, mg);
+			p.add(new TextEntry(UI.scale(60), (k > 0) ? Integer.toString(k) : "") {
+				protected void changed() {
+				    super.changed();
+				    String v = text().trim().replaceAll("[^0-9]", "");
+				    int want = v.isEmpty() ? 0 : Integer.parseInt(v.substring(0, Math.min(v.length(), 3)));
+				    List<String> nsp = Mill.withamount(a, mg, want);
+				    a.specs.clear();
+				    a.specs.addAll(nsp);
+				    if(Mill.amount(a, mg) < want)
+					ui.error("A granary holds " + Mill.TOTAL + " barrels in all: " + mg.flour + " is set to " + Mill.amount(a, mg) + ".");
+				    touch();
+				}
+			    }, LX, y).settip("How many barrels (100 kg each) of " + mg.flour + " the Flour mill job keeps in this granary. It grinds only the seed that is missing, 50 seeds at a time. Empty: none is made");
 			y += UI.scale(30);
 		    }
 		} else if(r.equals(Areas.MILK)) {

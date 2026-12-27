@@ -331,6 +331,7 @@ public class TrellisQualityBot extends Bot {
     static String q(double q) {return((q < 0) ? "?" : String.format(Locale.ROOT, "q%.1f", q));}
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
+	Mill.quality(true);
 	Areas.Area field = QualityFarmBot.area(ctx, arg(args, "field", arg(args, "area", "")), "field");
 	Kind k = kind(arg(args, "crop", ""));
 	if(k == null) {

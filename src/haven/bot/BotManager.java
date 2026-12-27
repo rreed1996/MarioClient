@@ -32,6 +32,7 @@ public class BotManager {
 	registry.put("manage", ManageBot::new);
 	registry.put("tidy", TidyBot::new);
 	registry.put("liquids", LiquidBot::new);
+	registry.put("mill", MillBot::new);
 	registry.put("boards", SawBot::new);
 	registry.put("blocks", BlockBot::new);
 	registry.put("build", BuildBot::new);
@@ -423,6 +424,7 @@ public class BotManager {
 	    Timing.start();
 	log("Started " + st.bot);
 	try {
+	    Mill.quality(false);
 	    bot.run(ctx, st.args);
 	    log("Finished " + st.bot);
 	} catch(BotContext.Stopped e) {
