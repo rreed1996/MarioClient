@@ -98,9 +98,8 @@ public class MillBot extends Bot {
 	    post(ctx);
 	    return;
 	}
-	Mill.Grain pick = null;
-	Areas.Area from = null;
-	int stacks = 0;
+	/* Flours short of their amount, furthest short first; the first whose queue holds seed is ground. */
+	List<Object[]> cand = new ArrayList<>();
 	for(Mill.Grain g : Mill.GRAINS) {
 	    int want = Mill.amount(gran, g);
 	    if(want == 0)
@@ -115,26 +114,45 @@ public class MillBot extends Bot {
 		notes.add(g.flour + " is short but no barrels Storage area with \"Feeds the mill\" holds " + g.key + " seed");
 		continue;
 	    }
-	    if(n > stacks) {
-		pick = g; from = q; stacks = n;
-	    }
+	    cand.add(new Object[] {g, q, n});
 	}
-	if(pick == null) {
+	cand.sort((x, y) -> ((Integer)y[2]) - ((Integer)x[2]));
+	if(cand.isEmpty()) {
 	    notes.add("every flour is at its amount, or its queue is missing: nothing to grind");
 	    post(ctx);
 	    return;
 	}
-	if(dry) {
-	    ctx.log("Mill: would put %d stack(s) of %s seed from %s into the mill (%.0f kg of %s)", stacks, pick.key, from.name, stacks * Mill.STACK * Mill.KGPERSEED, pick.flour);
-	    return;
-	}
-	int seeds = load(ctx, mill, from, pick, stacks);
-	if(seeds > 0) {
-	    double kg = seeds * Mill.KGPERSEED;
-	    notes.add(String.format("%d %s seeds into the mill for %.0f kg of %s", seeds, pick.key, kg, pick.flour));
-	    followup(ctx, (int)Math.ceil(kg / Mill.BARRELKG * Mill.MINPER100) + 5, 0);
-	} else {
+	boolean loaded = false;
+	for(Object[] c : cand) {
+	    ctx.check();
+	    Mill.Grain pick = (Mill.Grain)c[0];
+	    Areas.Area from = (Areas.Area)c[1];
+	    int stacks = (Integer)c[2];
+	    if(!hasseed(ctx, from)) {
+		notes.add("no " + pick.key + " seed in " + from.name + ": " + pick.flour + " waits");
+		continue;
+	    }
+	    if(dry) {
+		ctx.log("Mill: would put %d stack(s) of %s seed from %s into the mill (%.0f kg of %s)", stacks, pick.key, from.name, stacks * Mill.STACK * Mill.KGPERSEED, pick.flour);
+		loaded = true;
+		break;
+	    }
+	    int seeds = load(ctx, mill, from, pick, stacks);
+	    if(seeds > 0) {
+		double kg = seeds * Mill.KGPERSEED;
+		notes.add(String.format("%d %s seeds into the mill for %.0f kg of %s", seeds, pick.key, kg, pick.flour));
+		followup(ctx, (int)Math.ceil(kg / Mill.BARRELKG * Mill.MINPER100) + 5, 0);
+		loaded = true;
+		break;
+	    }
 	    notes.add("no " + pick.key + " seed could be taken from " + from.name);
+	}
+	if(dry) {
+	    for(String n : notes)
+		ctx.log("Mill: %s", n);
+	    if(!loaded)
+		ctx.log("Mill: no queue holds seed for a flour that is short: nothing to grind");
+	    return;
 	}
 	post(ctx);
     }
@@ -168,6 +186,17 @@ public class MillBot extends Bot {
 		return(a);
 	}
 	return(null);
+    }
+
+    /* Whether a barrel of queue area q holds anything. */
+    private static boolean hasseed(BotContext ctx, Areas.Area q) {
+	Area tiles = ctx.arrive(q);
+	for(Gob b : Barrels.inarea(ctx, tiles)) {
+	    ctx.waitfor(() -> Barrels.loaded(b), 2000);
+	    if(Barrels.filled(b))
+		return(true);
+	}
+	return(false);
     }
 
     private static Gob millgob(BotContext ctx, Area tiles) {
