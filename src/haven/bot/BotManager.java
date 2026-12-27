@@ -717,6 +717,20 @@ public class BotManager {
 	}
     }
 
+    public boolean areasopen() {
+	return((awnd != null) && (awnd.parent != null));
+    }
+
+    /* The map button: opens the Areas window, or closes it as its own X does. */
+    public void toggleareas() {
+	synchronized(gui.ui) {
+	    if(areasopen())
+		awnd.wdgmsg(awnd, "close");
+	    else
+		openareas();
+	}
+    }
+
     /* Saves the player's current position as a named place in the route graph. */
     public void saveplace(String name) {
 	if(name.isEmpty()) {

@@ -556,12 +556,21 @@ public class MarioHud {
 			gui.mcwnd("icon").reqclose();
 		    }
 		});
+	    /* Our own windows: areas and waypoints, a click opens and a second click closes. */
+	    push(new HudCheck(iconbtns("bot-areas", bsz), kb_areas, "Areas"))
+		.state(() -> haven.bot.BotManager.get(gui).areasopen())
+		.click(() -> haven.bot.BotManager.get(gui).toggleareas());
+	    push(new HudCheck(iconbtns("wp-walk", bsz), kb_waypoints, "Waypoints"))
+		.state(() -> haven.bot.WaypointWindow.isopen(gui))
+		.click(() -> haven.bot.WaypointWindow.toggle(haven.bot.BotManager.get(gui)));
 	}
     }
 
     /* Key bindings */
 
     public static final KeyBinding kb_hudedit = KeyBinding.get("hud-edit", KeyMatch.forcode(KeyEvent.VK_H, KeyMatch.C | KeyMatch.S));
+    public static final KeyBinding kb_areas = KeyBinding.get("mc-areas", KeyMatch.nil);
+    public static final KeyBinding kb_waypoints = KeyBinding.get("mc-waypoints", KeyMatch.nil);
     public static final KeyBinding kb_bot = KeyBinding.get("bot-menu", KeyMatch.forcode(KeyEvent.VK_B, KeyMatch.C | KeyMatch.S));
     /* Display toggles (see GobView). */
     public static final KeyBinding kb_night = KeyBinding.get("mc-night", KeyMatch.forcode(KeyEvent.VK_N, KeyMatch.C | KeyMatch.S));
