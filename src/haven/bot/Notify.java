@@ -75,6 +75,7 @@ public class Notify {
 	{"milk", "Milk left in the Drinking hubs after a refill"},
 	{"recipes", "Recipes read and storage walked for ingredients"},
 	{"liquids", "Liquid storage barrels filled"},
+	{"honey", "Honey collected from the beehives"},
 	{"mill", "Flour carried to the granary and seed put into the mill"},
 	{"tests", "Tests and setup tools (game check, self test, footprint, pathing, storage)"},
     };

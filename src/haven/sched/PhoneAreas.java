@@ -74,6 +74,8 @@ class PhoneAreas {
 	add("seedsfrom", "Seeds from", "choice", "seedarea", "The seed area this field replants from", CROP, a -> text(link(a, FieldLinks.LINK)), (a, v) -> FieldLinks.withsource(a.specs, num(v)));
 	add("swillfield", "Swill field", "check", "", "A field grown for swill: what its seed area doesn't keep, and its other harvest, go to swill instead of Storage areas", CROP,
 	    a -> FieldLinks.swill(a) ? "1" : "", (a, v) -> FieldLinks.withswill(a.specs, !v.isEmpty()));
+	add("beehives", "Beehives here", "check", "", "Beehives stand in or right beside this field: the Collect honey job comes here for their honey", CROP,
+	    a -> FieldLinks.hives(a) ? "1" : "", (a, v) -> FieldLinks.withhives(a.specs, !v.isEmpty()));
 	add("troughat", "Swill trough", "choice", "swilltrough", "Troughs next to this field, where the farm bot pours its swill instead of walking to the Swill area", CROP,
 	    a -> text(link(a, FieldLinks.TROUGH)), (a, v) -> FieldLinks.withtrough(a.specs, num(v)));
 	add("storagekind", "Storage kind", "choice", "storagekind", "Which kind of storage this area uses. Barrels and stockpiles hold one item, the same in Put and Take", Areas.STORAGE,

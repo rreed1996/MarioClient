@@ -508,6 +508,17 @@ public class AreaWindow extends Window {
 			y = troughfor(p, cw, y + UI.scale(30)) - UI.scale(30);
 			sw.settip("A field grown for swill: what its seed area doesn't keep, and its produce and other harvest, go to swill (the Dumping zone below every Swill area's Min q) instead of Storage areas. It never takes excess quality seeds");
 			y += UI.scale(30);
+			CheckBox hv = new CheckBox("Beehives here");
+			hv.a = FieldLinks.hives(a);
+			hv.changed(on -> {
+				List<String> nsp = FieldLinks.withhives(a.specs, on);
+				a.specs.clear();
+				a.specs.addAll(nsp);
+				touch();
+			    });
+			p.add(hv, 0, y);
+			hv.settip("Beehives stand in or right beside this field: the Collect honey job comes here and takes the honey of every hive that has some");
+			y += UI.scale(30);
 		    }
 		} else if(r.equals(Areas.STORAGE)) {
 		    y = head(p, pretty(r), y);
