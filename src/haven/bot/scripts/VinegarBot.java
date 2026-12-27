@@ -566,49 +566,17 @@ public class VinegarBot extends Bot {
 	ctx.log("Vinegar: carrying a barrel from %s (%.1f l in it) to %s", b.area.name, b.l, to.name);
 	Area tiles = ctx.arrive(to);
 	Gob cab = Animals.byid(ctx, cabid);
-	spot = freespot(ctx, tiles, (cab != null) ? cab.rc : ctx.mypos());
+	Coord2d near = (cab != null) ? cab.rc : ctx.mypos();
+	spot = (near == null) ? null : PressBot.freespot(ctx, tiles, near, b.id);
 	setdown(ctx);
 	return(true);
-    }
-
-    /* A tile of the area with nothing on it, two tiles or more from near and nearest to it. */
-    private Coord2d freespot(BotContext ctx, Area tiles, Coord2d near) {
-	if(near == null)
-	    return(null);
-	Gob me = ctx.player();
-	List<Gob> all = ctx.gobs(g -> (g.id != cur.id) && ((me == null) || (g.id != me.id)));
-	Coord2d best = null;
-	double bd = Double.MAX_VALUE;
-	for(Coord tc : tiles) {
-	    Coord2d c = BotContext.tilecenter(tc);
-	    double d = c.dist(near);
-	    if((d < 2 * MCache.tilesz.x) || (d >= bd))
-		continue;
-	    boolean free = true;
-	    for(Gob g : all) {
-		if(c.dist(g.rc) - BotContext.radius(g) < MCache.tilesz.x * 0.75) {
-		    free = false;
-		    break;
-		}
-	    }
-	    if(free) {
-		best = c;
-		bd = d;
-	    }
-	}
-	return(best);
     }
 
     private void setdown(BotContext ctx) {
 	Gob g = Animals.byid(ctx, cur.id);
 	if((g == null) || !BotContext.carried(g))
 	    return;
-	if((spot == null) || !Swill.putdown(ctx, g, spot, cur.a)) {
-	    LiftDump.downhere(ctx, cur.id);
-	    spot = null;
-	}
-	Gob d = Animals.byid(ctx, cur.id);
-	if((d != null) && BotContext.carried(d))
+	if(PressBot.down(ctx, cur.id, spot, cur.a) == null)
 	    throw(new IllegalStateException("The barrel couldn't be set down by the buckets"));
     }
 

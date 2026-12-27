@@ -205,31 +205,83 @@ public class PressBot extends Bot {
 	return(false);
     }
 
-    /* A tile of the press area with nothing on it, two tiles or more from the press and nearest to it. */
     private Coord2d freespot(BotContext ctx, Area tiles) {
-	Gob p = press(ctx);
+	return(freespot(ctx, tiles, press(ctx).rc, cur.id));
+    }
+
+    /*
+     * A tile with nothing on it for the carried object id, nearest to near: one of the area two tiles
+     * or more from near, else any tile within five tiles of near.
+     */
+    static Coord2d freespot(BotContext ctx, Area tiles, Coord2d near, long id) {
 	Gob me = ctx.player();
-	List<Gob> all = ctx.gobs(g -> (g.id != cur.id) && ((me == null) || (g.id != me.id)));
-	Coord2d best = null;
-	double bd = Double.MAX_VALUE;
-	for(Coord tc : tiles) {
-	    Coord2d c = BotContext.tilecenter(tc);
-	    double d = c.dist(p.rc);
-	    if((d < 2 * MCache.tilesz.x) || (d >= bd))
-		continue;
-	    boolean free = true;
-	    for(Gob g : all) {
-		if(c.dist(g.rc) - BotContext.radius(g) < MCache.tilesz.x * 0.75) {
-		    free = false;
-		    break;
+	List<Gob> all = ctx.gobs(g -> (g.id != id) && ((me == null) || (g.id != me.id)));
+	List<Coord> inside = new ArrayList<>(), round = new ArrayList<>();
+	for(Coord tc : tiles)
+	    inside.add(tc);
+	Coord nt = near.floor(MCache.tilesz);
+	for(int dx = -5; dx <= 5; dx++) {
+	    for(int dy = -5; dy <= 5; dy++)
+		round.add(nt.add(dx, dy));
+	}
+	for(List<Coord> cands : Arrays.asList(inside, round)) {
+	    Coord2d best = null;
+	    double bd = Double.MAX_VALUE;
+	    for(Coord tc : cands) {
+		Coord2d c = BotContext.tilecenter(tc);
+		double d = c.dist(near);
+		if((d < 2 * MCache.tilesz.x) || (d >= bd))
+		    continue;
+		boolean free = true;
+		for(Gob g : all) {
+		    if(c.dist(g.rc) - BotContext.radius(g) < MCache.tilesz.x * 0.75) {
+			free = false;
+			break;
+		    }
+		}
+		if(free) {
+		    best = c;
+		    bd = d;
 		}
 	    }
-	    if(free) {
-		best = c;
-		bd = d;
+	    if(best != null)
+		return(best);
+	}
+	return(null);
+    }
+
+    /*
+     * Sets carried object id down at spot facing a, else where the character stands. The character is
+     * stopped first: a walk the game still has under way (to the press just clicked) keeps the
+     * placing from coming up. Returns where it stands now, null while still carried.
+     */
+    static Coord2d down(BotContext ctx, long id, Coord2d spot, double a) {
+	Gob g = Animals.byid(ctx, id);
+	if(g == null)
+	    return(null);
+	if(!BotContext.carried(g))
+	    return(g.rc);
+	if(ctx.moving()) {
+	    ctx.stopaction();
+	    ctx.waitfor(() -> !ctx.moving(), 2000);
+	}
+	if((spot == null) || !Swill.putdown(ctx, g, spot, a)) {
+	    for(int i = 0; i < 2; i++) {
+		Gob x = Animals.byid(ctx, id);
+		if((x == null) || !BotContext.carried(x))
+		    break;
+		if(ctx.placing())
+		    ctx.cancelplace();
+		ctx.stopaction();
+		ctx.waitfor(() -> !ctx.moving(), 2000);
+		LiftDump.downhere(ctx, id);
 	    }
 	}
-	return(best);
+	/* A placing left up would set the object down at the next click on the ground. */
+	if(ctx.placing())
+	    ctx.cancelplace();
+	Gob d = Animals.byid(ctx, id);
+	return(((d == null) || BotContext.carried(d)) ? null : d.rc);
     }
 
     /* Sets the carried barrel down at the spot by the press, else where the character stands. */
@@ -237,13 +289,11 @@ public class PressBot extends Bot {
 	Gob g = Animals.byid(ctx, cur.id);
 	if((g == null) || !BotContext.carried(g))
 	    return;
-	if((spot == null) || !Swill.putdown(ctx, g, spot, cur.a)) {
-	    LiftDump.downhere(ctx, cur.id);
-	    spot = null;
-	}
-	Gob d = Animals.byid(ctx, cur.id);
-	if((d != null) && BotContext.carried(d))
+	Coord2d at = down(ctx, cur.id, spot, cur.a);
+	if(at == null)
 	    throw(new IllegalStateException("The juice barrel couldn't be set down by the press"));
+	/* Where it stood once it can stand again. */
+	spot = at;
     }
 
     /*
@@ -342,7 +392,19 @@ public class PressBot extends Bot {
 	if(ctx.holding() && !ctx.emptyhand(null))
 	    return(null);
 	Gob p = press(ctx);
-	Window w = Reach.openwnd(ctx, p, GameFacts.s("win.winepress"));
+	/*
+	 * A right-click and the window, the game walking the last step: the character can go on reading
+	 * as walking beside the press, which the usual opening waits out.
+	 */
+	String cap = GameFacts.s("win.winepress");
+	Window ow = ctx.window(cap);
+	if(ow == null) {
+	    ctx.approach(p, 2 * MCache.tilesz.x);
+	    ctx.rclick(p);
+	    ctx.waitfor(() -> ctx.window(cap) != null, 8000);
+	    ow = ctx.window(cap);
+	}
+	Window w = (ow != null) ? ow : Reach.openwnd(ctx, p, cap);
 	if(w == null)
 	    return(null);
 	ctx.waitfor(() -> pressinv(ctx, w) != null, 2000);
