@@ -36,7 +36,8 @@ public class PoultryBot extends Bot {
      * free square right under it for its egg, and the male at the bottom.
      */
     static final Coord[] BREEDSPOTS = {Coord.of(0, 0), Coord.of(2, 0), Coord.of(4, 0), Coord.of(6, 0), Coord.of(1, 2), Coord.of(5, 2), Coord.of(0, 4), Coord.of(3, 4), Coord.of(6, 4)};
-    static final Coord[] MALESPOT = {Coord.of(4, 6)};
+    /* The male: bottom rows, right of the middle (4,6 in the chicken picture, 5,6 in the duck one; either counts as in place). */
+    static final Coord[] MALESPOT = {Coord.of(4, 6), Coord.of(5, 6)};
 
     /* The layout spots of coop s for a female or a male; none for a Growing coop. */
     private static Coord[] spots(State s, boolean male) {
