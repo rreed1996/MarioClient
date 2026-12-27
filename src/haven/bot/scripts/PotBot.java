@@ -36,6 +36,8 @@ public class PotBot extends Bot {
 	Loc at;
 	int done, raw, other, free;
 	boolean burning, read;
+	/* Loaded by this run: its pots start their firing now. */
+	boolean fresh;
 	double fuel = -1, dry = -1;
     }
 
@@ -81,7 +83,7 @@ public class PotBot extends Bot {
 	    int firing = 0, slots = 0;
 	    for(Kiln k : kilns) {
 		firing += k.raw;
-		if(!k.burning)
+		if(!k.burning || (k.raw == 0))
 		    slots += k.free;
 	    }
 	    int need = Math.max(0, count - finished - firing);
@@ -114,7 +116,16 @@ public class PotBot extends Bot {
 	List<Kiln> ready = new ArrayList<>();
 	for(Kiln k : kilns) {
 	    ctx.check();
-	    if(!k.burning && (k.raw > 0) && fuel(ctx, k))
+	    if((k.raw <= 0) || (k.burning && !k.fresh))
+		continue;
+	    if(!fuel(ctx, k))
+		continue;
+	    /* A kiln still burning the last of its old fuel needs no torch once it is fed; one that went out meanwhile does. */
+	    Gob kg = gob(ctx, k);
+	    k.burning = (kg != null) && kburning(kg);
+	    if(k.burning)
+		ctx.log("Pots: a kiln in %s was still burning: fed and left burning", k.area.name);
+	    else
 		ready.add(k);
 	}
 	int lit = ready.isEmpty() ? 0 : light(ctx, ready);
@@ -528,7 +539,8 @@ public class PotBot extends Bot {
 	}
 	List<Kiln> use = new ArrayList<>();
 	for(Kiln k : kilns) {
-	    if(!k.burning && k.read && (k.free > 0))
+	    /* Not one whose pots are part-way through a firing; an emptied kiln still burning its last fuel is fine. */
+	    if(k.read && (k.free > 0) && (!k.burning || (k.raw == 0)))
 		use.add(k);
 	}
 	/* Kilns already holding unfired pots are topped up first. */
@@ -653,6 +665,10 @@ public class PotBot extends Bot {
 	    in++;
 	}
 	k.raw += in;
+	if(in > 0) {
+	    k.fresh = true;
+	    k.dry = 0;
+	}
 	k.free = ctx.fitcount(inv, POTSZ);
 	ctx.closewait(inv);
 	return(in);
@@ -706,7 +722,7 @@ public class PotBot extends Bot {
 		break;
 	    }
 	    /* A hair under a whole number is that number: the bar's reading is rounded (23 branches read back as 22.99 branches' worth). */
-	    int want = Math.max(1, (int)Math.ceil(((target + 0.02 - level) / f.share()) - 0.1));
+	    int want = Math.max(1, (int)Math.ceil(((target + 0.02 - level) / f.share()) - 0.3));
 	    want = Math.min(want, 60);
 	    if(Taking.carried(ctx, is) < want) {
 		Areas.Area from = LightingBot.fetch(ctx, fa, is, "gfx/invobjs" + f.item, want);
