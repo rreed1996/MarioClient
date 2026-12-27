@@ -6,7 +6,7 @@ import java.util.*;
 import java.util.function.Predicate;
 
 /*
- * poultry process=butcher breedhens=10 layhens=8 dry=no
+ * poultry process=butcher breedhens=9 layhens=8 dry=no
  * Looks after the chickens and ducks in the coops given a type (Coops; set from the Swill consumers
  * area's role settings). Each run:
  *  1. Egg laying and Growing coops: every egg is taken and stored.
@@ -31,6 +31,21 @@ public class PoultryBot extends Bot {
      * for Egg laying coops.
      */
     static final Coord[] SPOTS = {Coord.of(0, 0), Coord.of(2, 0), Coord.of(4, 0), Coord.of(6, 0), Coord.of(0, 4), Coord.of(2, 4), Coord.of(4, 4), Coord.of(6, 4)};
+    /*
+     * The layout of a Breeding coop (owner's picture, 2026-12-27): nine hens staggered so each has a
+     * free square right under it for its egg, and the male at the bottom.
+     */
+    static final Coord[] BREEDSPOTS = {Coord.of(0, 0), Coord.of(2, 0), Coord.of(4, 0), Coord.of(6, 0), Coord.of(1, 2), Coord.of(5, 2), Coord.of(0, 4), Coord.of(3, 4), Coord.of(6, 4)};
+    static final Coord[] MALESPOT = {Coord.of(4, 6)};
+
+    /* The layout spots of coop s for a female or a male; none for a Growing coop. */
+    private static Coord[] spots(State s, boolean male) {
+	if(s.is(Coops.LAY))
+	    return(male ? new Coord[0] : SPOTS);
+	if(s.is(Coops.BREED))
+	    return(male ? MALESPOT : BREEDSPOTS);
+	return(new Coord[0]);
+    }
 
     static class Kind {
 	final String label, hen, cock, baby, egg;
@@ -79,7 +94,7 @@ public class PoultryBot extends Bot {
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
 	String mode = arg(args, "process", "butcher").toLowerCase();
-	int breedhens = num(args, "breedhens", 10), layhens = num(args, "layhens", 8);
+	int breedhens = num(args, "breedhens", 9), layhens = num(args, "layhens", 8);
 	kinds.add(new Kind("chicken", GameFacts.s("item.hen"), GameFacts.s("item.rooster"), GameFacts.s("item.chick"), GameFacts.s("item.egg.chicken")));
 	kinds.add(new Kind("duck", GameFacts.s("item.duckhen"), GameFacts.s("item.duckdrake"), GameFacts.s("item.duckling"), GameFacts.s("item.egg.duck")));
 	wring = GameFacts.s("menu.wringneck");
@@ -271,17 +286,17 @@ public class PoultryBot extends Bot {
 	return(w.c.sub(1, 1).div(Inventory.sqsz));
     }
 
-    private static boolean onspot(WItem w) {
+    private static boolean onspot(WItem w, Coord[] spots) {
 	Coord c = slotof(w);
-	for(Coord sp : SPOTS) {
+	for(Coord sp : spots) {
 	    if(sp.equals(c))
 		return(true);
 	}
 	return(false);
     }
 
-    /* The first layout spot of inv whose 2x2 squares are free (not counting item but). null: none, or not an 8x8 coop. */
-    private Coord freespot(BotContext ctx, Inventory inv, WItem but) {
+    /* The first of spots in inv whose 2x2 squares are free (not counting item but). null: none, or not an 8x8 coop. */
+    private Coord freespot(BotContext ctx, Inventory inv, WItem but, Coord[] spots) {
 	if((inv.isz.x < 8) || (inv.isz.y < 8))
 	    return(null);
 	boolean[][] used = new boolean[inv.isz.x][inv.isz.y];
@@ -294,7 +309,7 @@ public class PoultryBot extends Bot {
 		    used[x][y] = true;
 	    }
 	}
-	for(Coord sp : SPOTS) {
+	for(Coord sp : spots) {
 	    if(!used[sp.x][sp.y] && !used[sp.x + 1][sp.y] && !used[sp.x][sp.y + 1] && !used[sp.x + 1][sp.y + 1])
 		return(sp);
 	}
@@ -313,10 +328,10 @@ public class PoultryBot extends Bot {
 	return(false);
     }
 
-    /* A carried bird into a coop: onto a free layout spot of an Egg laying coop, else wherever the game puts it. */
-    private boolean putin(BotContext ctx, State s, Inventory inv, WItem w) {
-	if(s.is(Coops.LAY)) {
-	    Coord sp = freespot(ctx, inv, null);
+    /* A carried bird into a coop: onto a free spot of the coop's layout, else wherever the game puts it. */
+    private boolean putin(BotContext ctx, State s, Inventory inv, WItem w, boolean male) {
+	if(!s.is(Coops.GROW)) {
+	    Coord sp = freespot(ctx, inv, null, spots(s, male));
 	    if((sp != null) && setdown(ctx, inv, w, sp))
 		return(true);
 	    if(w.parent == null)
@@ -325,31 +340,45 @@ public class PoultryBot extends Bot {
 	return(xfer(ctx, ctx.maininv(), w));
     }
 
-    /* The hens of an Egg laying coop that sit off the layout are moved onto its free spots (after its eggs were taken). */
+    /*
+     * The birds of an Egg laying or Breeding coop that sit off its layout are moved onto its free spots.
+     * A laying coop after its eggs were taken; a Breeding coop only while it holds no egg at all, as an
+     * egg has to keep its hen over it to hatch.
+     */
     private void arrange(BotContext ctx, State s) {
-	if(!s.is(Coops.LAY))
+	if(s.is(Coops.GROW))
 	    return;
 	Inventory inv = open(ctx, s);
 	if(inv == null)
 	    return;
+	if(s.is(Coops.BREED) && !named(ctx, inv, s.kind.egg).isEmpty()) {
+	    ctx.note("The %s holds eggs: its birds are not rearranged", s.name());
+	    return;
+	}
 	int n = 0;
-	for(int i = 0; i < SPOTS.length; i++) {
+	Set<WItem> skip = Collections.newSetFromMap(new IdentityHashMap<>());
+	for(int i = 0; i < 12; i++) {
 	    ctx.check();
 	    WItem off = null;
+	    Coord sp = null;
 	    for(WItem w : ctx.items(inv)) {
 		String nm = BotContext.itemname(w);
-		if((nm != null) && (nm.equals(s.kind.hen) || nm.equals(s.kind.cock)) && !onspot(w)) {
-		    off = w;
-		    break;
+		if((nm == null) || skip.contains(w) || !(nm.equals(s.kind.hen) || nm.equals(s.kind.cock)))
+		    continue;
+		Coord[] sps = spots(s, nm.equals(s.kind.cock));
+		if((sps.length == 0) || onspot(w, sps))
+		    continue;
+		sp = freespot(ctx, inv, w, sps);
+		if(sp == null) {
+		    /* No free spot for this one (something in the way, or more birds than spots). */
+		    skip.add(w);
+		    continue;
 		}
+		off = w;
+		break;
 	    }
 	    if(off == null)
 		break;
-	    Coord sp = freespot(ctx, inv, off);
-	    if(sp == null) {
-		ctx.log("Poultry: the %s has a bird off the layout and no free spot for it (eggs in the way, or more than %d birds); left as it is", s.name(), SPOTS.length);
-		break;
-	    }
 	    WItem w = off;
 	    if(!setdown(ctx, inv, w, sp))
 		break;
@@ -357,7 +386,7 @@ public class PoultryBot extends Bot {
 	    n++;
 	}
 	if(n > 0)
-	    ctx.log("Poultry: %d bird(s) of the %s moved onto the laying layout", n, s.name());
+	    ctx.log("Poultry: %d bird(s) of the %s moved onto its layout", n, s.name());
     }
 
     /* Moving things between a coop and the inventory */
@@ -824,7 +853,7 @@ public class PoultryBot extends Bot {
 		List<Bird> stuck = new ArrayList<>();
 		for(Bird b : held) {
 		    WItem w = (dinv == null) ? null : itemof(ctx, ctx.maininv(), b);
-		    if((w != null) && putin(ctx, first.dest, dinv, w)) {
+		    if((w != null) && putin(ctx, first.dest, dinv, w, b.male)) {
 			moved++;
 			ctx.log("Poultry: %s q%.1f moved from the %s to the %s", name(b), b.q, b.from.name(), b.dest.name());
 		    } else {

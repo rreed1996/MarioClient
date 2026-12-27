@@ -167,7 +167,7 @@ public class BotParams {
 	    yesno("dry", "Only show the plan", "no", "Walk the fields and say how many hives have honey, without lifting a barrel"));
 	bot("poultry", "Chickens and ducks", "Stores the eggs of the Egg laying and Growing coops, moves a Breeding coop's young to a Growing coop, swaps better grown birds into the Breeding and Egg laying coops and processes the rest. Coop types are set in the role settings of the area with the Coop role.",
 	    choice("process", "Birds left over", "butcher", "butcher: wring neck, pluck, clean and butcher, every part stored. body: killed and the whole body stored. drop: killed and the body dropped. leave: no bird is swapped or killed (eggs and young only)", "butcher", "body", "drop", "leave"),
-	    number("breedhens", "Hens a Breeding coop", "10", false, "A Breeding coop with fewer hens than this is filled from the Growing coops before any hen is swapped"),
+	    number("breedhens", "Hens a Breeding coop", "9", false, "A Breeding coop with fewer hens than this is filled from the Growing coops before any hen is swapped (the breeding layout: nine hens staggered so each has a free square under it, and the male at the bottom)"),
 	    number("layhens", "Hens an Egg laying coop", "8", false, "An Egg laying coop with fewer hens than this is filled before any hen is swapped (the laying layout: two rows of four hens, each with a 2x2 space for its eggs under it; hens off it are moved onto it)"),
 	    yesno("dry", "Only show the plan", "no", "Open every coop and say which birds would move and which would be processed, without taking or moving anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
