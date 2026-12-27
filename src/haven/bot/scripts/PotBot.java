@@ -15,7 +15,8 @@ import java.util.function.*;
  *     spot anywhere they stay in the kiln and the owner is told.
  *  3. What is still missing after the pots already in the kilns is shaped at the Potter area's wheel (10 clay
  *     each) and put into kilns that aren't burning, 4 to a kiln.
- *  4. Each loaded kiln is fuelled from the Fuel area and lit with the Lighting area's torch, lit on its
+ *  4. Each loaded kiln is fuelled from the Fuel area (with no branches left, blocks are fetched and split
+ *     into the missing branches by the branches job) and lit with the Lighting area's torch, lit on its
  *     brazier (a firebrand only when the brazier is out). The torch is put out in the inventory, then hung back.
  *  5. A follow-up run is asked for when the firing should be over; it brings those pots and fills the kilns
  *     again, until count pots stand in the gardens. count is always the pots still to bring.
@@ -74,6 +75,7 @@ public class PotBot extends Bot {
 	/* 2. Finished pots to the gardens. */
 	int delivered = (finished > 0) ? deliver(ctx, kilns) : 0;
 	AutoRun.setmade(delivered);
+	brought = delivered;
 	if(delivered > 0)
 	    notes.add(String.format("%d garden pot%s carried to the garden", delivered, (delivered == 1) ? "" : "s"));
 	int left = count - delivered, stuck = 0, firing = 0;
@@ -567,6 +569,9 @@ public class PotBot extends Bot {
 
     /* Fuel */
 
+    private boolean splittried = false;
+    private int brought = 0;
+
     private double fuelbar(BotContext ctx, Kiln k) {
 	Gob g = gob(ctx, k);
 	if(g == null)
@@ -612,6 +617,28 @@ public class PotBot extends Bot {
 	    int want = Math.max(1, (int)Math.ceil((target + 0.02 - level) / f.share()));
 	    want = Math.min(want, 60);
 	    if(Taking.carried(ctx, is) < want) {
+		Areas.Area from = LightingBot.fetch(ctx, fa, is, "gfx/invobjs" + f.item, want);
+		if(from != null)
+		    src = from;
+	    }
+	    /* No branches left anywhere: blocks are fetched and split into what is missing (the branches job), once a run. */
+	    if((Taking.carried(ctx, is) < want) && f.key.equals("branch") && !splittried) {
+		splittried = true;
+		int miss = want - Taking.carried(ctx, is);
+		ctx.log("Pots: %d branches short; making them from blocks", miss);
+		try {
+		    for(BotManager.Step st : ctx.mgr().parsejob("branches count=" + miss))
+			ctx.mgr().runstep(st);
+		    notes.add("branches were short: blocks were split into more");
+		} catch(BotContext.Stopped e) {
+		    throw(e);
+		} catch(InterruptedException e) {
+		    throw(new BotContext.Stopped());
+		} catch(Exception e) {
+		    notes.add("branches were short and making them from blocks stopped: " + e.getMessage());
+		}
+		/* The branches job counted its branches as this run's; the pots brought are what counts. */
+		AutoRun.setmade(brought);
 		Areas.Area from = LightingBot.fetch(ctx, fa, is, "gfx/invobjs" + f.item, want);
 		if(from != null)
 		    src = from;
