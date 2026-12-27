@@ -211,6 +211,11 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - Mill empty: the granary is read; for the flour furthest below its amount whose queue exists, the missing seed is taken from the queue barrel and put into the mill one stack at a time (50 seeds make 5 kg), rounded down so the amount is never passed. A follow-up run is asked for when the load should be ground (7 minutes per 100 kg, plus 5).
 - A different grain never goes in while the mill holds flour or grain.
 
+### Collect honey (`honey dry=yes`)
+- Fields with "Beehives here" ticked are visited; hives inside the field or within 3 tiles of it count. A hive has honey when its marker has the honey bits (39 full, 6 taken).
+- The barrel comes from a liquids Storage area whose Holds names honey: one part full of honey first, then empty ones. It is carried, each hive right-clicked (5 l), the hive's look changing is the cue. A hive that doesn't change means the barrel is full: it goes back where it stood and the next is fetched.
+- Wax is left in the hives.
+
 ### Fill liquid storage (`liquids area=NAME dry=yes`)
 - Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk only so far.
 - Each completely empty barrel is lifted, carried to a Milk source cistern whose window names exactly the area's content, filled with a right-click while carried, and set down where it stood.

@@ -50,6 +50,7 @@ public class GameFacts {
 	obj("obj.chest", "gfx/terobjs/chest", "Chests");
 	obj("obj.cupboard", "gfx/terobjs/cupboard", "Cupboards");
 	obj("obj.cistern", "gfx/terobjs/cistern", "Swill cisterns");
+	obj("obj.beehive", "gfx/terobjs/beehive", "Beehives");
 	obj("obj.mill", "gfx/terobjs/arch/machinemill", "The milling machine inside a windmill");
 	obj("obj.granary", "gfx/terobjs/granary", "Granaries (flour and seed, ten slots)");
 	obj("obj.trough", "gfx/terobjs/trough", "Swill and feeding troughs");
@@ -179,6 +180,7 @@ public class GameFacts {
 	f("win.stockpile", Kind.WINDOW, "", null, null, "A stockpile's window. Empty until a bot opens a pile and learns it");
 	f("win.cistern", Kind.WINDOW, "Cistern", null, "obj.cistern", "A cistern's window");
 	f("win.granary", Kind.WINDOW, "Granary", null, "obj.granary", "A granary's window");
+	f("mark.beehive.honey", Kind.MARKER, "33", null, "obj.beehive", "Bits set on a beehive holding honey to take");
 	f("mark.mill.flour", Kind.MARKER, "4", null, "obj.mill", "Bit set on a milling machine holding flour to take");
 	f("mark.mill.grain", Kind.MARKER, "3", null, "obj.mill", "Bits set on a milling machine with grain still to grind");
 	f("win.roster", Kind.WINDOW, "Cattle Roster", null, null, "The animal roster (menu action croster), one tab per kind of animal");

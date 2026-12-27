@@ -9,13 +9,13 @@ import java.util.*;
  * seeds area's fill percentage rides on its role ("qseeds:60").
  */
 public class FieldLinks {
-    public static final String LINK = "seedsfrom", PLOWED = "plowed", SWILL = "swillfield", TROUGH = "troughat";
+    public static final String LINK = "seedsfrom", PLOWED = "plowed", SWILL = "swillfield", TROUGH = "troughat", HIVES = "beehives";
     public static final int QPCT = 50;
 
     /* Specs that are settings, not roles. */
     public static boolean hidden(String spec) {
 	String r = name(spec);
-	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(SWILL) || r.equalsIgnoreCase(TROUGH) || r.equalsIgnoreCase(Areas.STOREFILL) || r.equalsIgnoreCase(Areas.LIQUID) || Mill.isspec(spec) || Liftables.isspec(spec) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec));
+	return(r.equalsIgnoreCase(LINK) || r.equalsIgnoreCase(PLOWED) || r.equalsIgnoreCase(SWILL) || r.equalsIgnoreCase(HIVES) || r.equalsIgnoreCase(TROUGH) || r.equalsIgnoreCase(Areas.STOREFILL) || r.equalsIgnoreCase(Areas.LIQUID) || Mill.isspec(spec) || Liftables.isspec(spec) || OpenSide.isspec(spec) || Arrival.isspec(spec) || Landscape.isspec(spec));
     }
 
     private static String name(String spec) {
@@ -155,6 +155,15 @@ public class FieldLinks {
 
     public static List<String> withswill(List<String> specs, boolean on) {
 	return(withnum(specs, SWILL, on ? 1 : 0));
+    }
+
+    /* A field with beehives standing in or beside it: the honey job visits it. */
+    public static boolean hives(Areas.Area f) {
+	return(num(f, HIVES) > 0);
+    }
+
+    public static List<String> withhives(List<String> specs, boolean on) {
+	return(withnum(specs, HIVES, on ? 1 : 0));
     }
 
     /* The Swill trough area field f pours its swill into, or null if none or gone. */

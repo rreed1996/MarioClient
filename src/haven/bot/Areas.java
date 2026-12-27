@@ -437,7 +437,7 @@ public class Areas {
     /* The contents offered for a liquids area: the usual ones, those the storage walk has read from barrels, and those areas already name. */
     public List<String> liquidnames() {
 	Set<String> ret = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-	ret.addAll(Arrays.asList("Water", "Honey", "Milk", "Cowsmilk", "Goatsmilk", "Sheepsmilk", "Wheat Flour", "Barley Flour", "Millet Flour"));
+	ret.addAll(Arrays.asList("Water", "Domestic Honey", "Honey", "Milk", "Cowsmilk", "Goatsmilk", "Sheepsmilk", "Wheat Flour", "Barley Flour", "Millet Flour"));
 	ret.addAll(Recipes.liquids());
 	for(Area a : all()) {
 	    if(!liquid(a).isEmpty())
