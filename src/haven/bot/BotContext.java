@@ -1543,6 +1543,10 @@ public class BotContext {
     public boolean itemmenu(WItem w, String opt) {
 	for(int a = 0; a < 3; a++) {
 	    waitquiet(300, 8000);
+	    /* A menu still showing from the option picked just before (it takes a moment to go) would be
+	     * taken for this item's and lack opt: dead ducks went unplucked that way (2026-12-27). */
+	    if(!waitfor(() -> flowermenu() == null, 1500))
+		closemenu();
 	    iact(w);
 	    if(waitfor(() -> {FlowerMenu m = flowermenu(); return((m != null) && (m.opts != null));}, 250))
 		return(choose(opt, 500));

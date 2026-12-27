@@ -440,6 +440,7 @@ public class PoultryBot extends Bot {
 	    }
 	    putaway(ctx);
 	}
+	shed(ctx);
 	Inventory inv = open(ctx, s);
 	if(inv != null)
 	    read(ctx, s, inv);
@@ -716,6 +717,7 @@ public class PoultryBot extends Bot {
 	    }
 	    for(Bird b : todo) {
 		ctx.check();
+		shed(ctx);
 		if((ctx.fitslot(ctx.maininv(), BODY) == null) || (cut && (ctx.freeslots(ctx.maininv()) < ROOM))) {
 		    putaway(ctx);
 		    if((ctx.fitslot(ctx.maininv(), BODY) == null) || (cut && (ctx.freeslots(ctx.maininv()) < ROOM)))
@@ -909,6 +911,20 @@ public class PoultryBot extends Bot {
      * storage trip for the rest of the run; every other kind is still stored, so full chicken egg
      * cabinets don't cost the duck eggs (owner, 2026-12-27). The next run tries storing everything again.
      */
+    /* Products of a kind storage had no room for are dropped as soon as they are carried, not kept until the next storage trip. */
+    private void shed(BotContext ctx) {
+	if(noroom.isEmpty())
+	    return;
+	Predicate<WItem> known = w -> product(w) && noroom.contains(BotContext.itemname(w));
+	if(Inv.units(ctx, known) == 0)
+	    return;
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(known.test(w))
+		ctx.drop(w);
+	}
+	ctx.waitfor(() -> Inv.units(ctx, known) == 0, 5000);
+    }
+
     private void putaway(BotContext ctx) {
 	if(Inv.units(ctx, this::product) == 0)
 	    return;
