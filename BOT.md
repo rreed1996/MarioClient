@@ -203,6 +203,14 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - Then liftable objects: an empty one of a known kind standing outside every area is carried to the nearest Storage area of the kind "liftable objects" that lists it, and set down as tightly as it fits (from the side away from the open side). The first kind is Empty barrels; a barrel holding anything is never moved. The kinds an area keeps are tick boxes under its Storage kind.
 - Storage areas of the kind "liquids" (barrels and cisterns of one liquid or flour, named in the area's "Holds" setting) are left alone: nothing is stored in them and their barrels are not reported.
 
+### Flour mill (`mill dry=yes`)
+- Areas: Flour mill role (the milling machine and one empty barrel), Granary role (the granary; its settings hold the barrels of Wheat, Barley and Millet Flour to keep, 20 in all), and one barrels Storage area per grain with "Feeds the mill" ticked (the queue; its Put item is the seed).
+- Surplus seed goes into a queue like into any Storage area while its barrels have room. Quality seed jobs and the quality chest trimming never store in a queue.
+- A run never waits. Mill still grinding: nothing is touched and a follow-up run is asked for in 15 minutes (8 in a row at most, then an alert).
+- Mill with finished flour: the Mill area's barrel is filled at the mill (right-click while carried), carried to the granary and put into the slot naming that flour, else the first empty slot, until the mill is empty; the barrel goes back where it stood. A slot's Empty button is never pressed.
+- Mill empty: the granary is read; for the flour furthest below its amount whose queue exists, the missing seed is taken from the queue barrel and put into the mill one stack at a time (50 seeds make 5 kg), rounded down so the amount is never passed. A follow-up run is asked for when the load should be ground (7 minutes per 100 kg, plus 5).
+- A different grain never goes in while the mill holds flour or grain.
+
 ### Fill liquid storage (`liquids area=NAME dry=yes`)
 - Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk only so far.
 - Each completely empty barrel is lifted, carried to a Milk source cistern whose window names exactly the area's content, filled with a right-click while carried, and set down where it stood.

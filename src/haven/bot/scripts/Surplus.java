@@ -521,6 +521,15 @@ public class Surplus {
      * Swill-list items out until the area's fill percentage (half by default). Returns how many went.
      */
     static int halve(BotContext ctx, Areas.Area a, boolean dry) {
+	boolean was = Mill.quality(true);
+	try {
+	    return(halve0(ctx, a, dry));
+	} finally {
+	    Mill.quality(was);
+	}
+    }
+
+    private static int halve0(BotContext ctx, Areas.Area a, boolean dry) {
 	SwillList sl = SwillList.get();
 	/* Swill-listed, or kept in an Excess quality seeds area (those
 	 * go to the bulk fields instead of swill). */
