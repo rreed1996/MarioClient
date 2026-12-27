@@ -9,7 +9,7 @@ import java.util.*;
  * honey dry=yes
  * Takes the honey of the beehives into barrels. Fields with "Beehives here" set are visited; a hive
  * in the field or within a few tiles of it that shows honey is right-clicked with a barrel carried
- * (5 l a hive; the hive's look changing is the cue). The barrel comes from a liquids Storage area
+ * (up to 5 l a hive; the hive's look changing is the cue). The barrel comes from a liquids Storage area
  * whose content names honey: one part full of honey first, then empty ones. A hive that doesn't
  * change means the barrel is full: it goes back where it stood and the next one is fetched.
  * Hives still filling are passed over. Wax is left alone.
@@ -24,6 +24,7 @@ public class HoneyBot extends Bot {
 	final Loc at;
 	final double a;
 	double l;
+	int got = 0;
 	Bar(Areas.Area area, Gob g, Loc at, double l) {this.area = area; this.id = g.id; this.at = at; this.a = g.a; this.l = l;}
     }
 
@@ -73,7 +74,7 @@ public class HoneyBot extends Bot {
 		    int r = take(ctx, hid, mask);
 		    if(r == 0) {
 			/* Nothing came: the barrel is full. The next one gets one try at this hive. */
-			boolean fresh = cur.l < 0.5;
+			boolean fresh = cur.got == 0;
 			putback(ctx);
 			if(fresh) {
 			    skipped++;
@@ -93,8 +94,6 @@ public class HoneyBot extends Bot {
 			skipped++;
 			continue;
 		    }
-		    if(cur.l >= BARREL_L - 0.5)
-			putback(ctx);
 		}
 	    }
 	} finally {
@@ -102,12 +101,12 @@ public class HoneyBot extends Bot {
 		putback(ctx);
 	}
 	if(dry) {
-	    ctx.log("Honey: plan only; %d hive(s) have honey, about %.0f l", ready, ready * HIVE_L);
+	    ctx.log("Honey: plan only; %d hive(s) have honey, up to %.0f l", ready, ready * HIVE_L);
 	    return;
 	}
-	ctx.log("Honey: done; %d hive(s) emptied, about %.0f l", taken, taken * HIVE_L);
+	ctx.log("Honey: done; %d hive(s) emptied", taken);
 	List<String> lines = new ArrayList<>();
-	lines.add(String.format("🍯 **Honey**: %d hive%s emptied, about %.0f l", taken, (taken == 1) ? "" : "s", taken * HIVE_L));
+	lines.add(String.format("🍯 **Honey**: %d hive%s emptied", taken, (taken == 1) ? "" : "s"));
 	if(out)
 	    lines.add("No barrel with room is left in the honey storage: " + Math.max(0, ready - taken - skipped) + " hive(s) keep their honey. Add empty barrels there");
 	if(skipped > 0)
@@ -202,6 +201,7 @@ public class HoneyBot extends Bot {
 		return(0);
 	}
 	cur.l += HIVE_L;
+	cur.got++;
 	taken++;
 	return(1);
     }
@@ -222,6 +222,6 @@ public class HoneyBot extends Bot {
 	    LiftDump.downhere(ctx, b.id);
 	}
 	back++;
-	ctx.log("Honey: barrel back in %s with about %.0f l", b.area.name, b.l);
+	ctx.log("Honey: barrel back in %s after %d hive(s)", b.area.name, b.got);
     }
 }
