@@ -405,6 +405,11 @@ public class PressBot extends Bot {
 		seedsaway(ctx);
 		ctx.arrive(parea);
 	    }
+	    /* Grapes first: the press is only opened with some to put in, or to press what it still holds. */
+	    if((Inv.units(ctx, PressBot::grape) == 0) && !nograpes) {
+		fetchgrapes(ctx, grapesneeded(want - done));
+		ctx.arrive(parea);
+	    }
 	    Window w = presswnd(ctx);
 	    if(w == null) {
 		notes.add("the wine press in " + parea.name + " didn't open");
