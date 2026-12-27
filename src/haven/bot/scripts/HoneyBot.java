@@ -182,12 +182,25 @@ public class HoneyBot extends Bot {
 	final long mk0 = BotContext.marker(h);
 	if((mk0 & mask) == 0)
 	    return(-1);
-	if(!ctx.approach(h, 2 * MCache.tilesz.x))
-	    return(-1);
+	/* The click walks the character there itself; a failed approach only means a longer walk from here. */
+	ctx.approach(h, 2 * MCache.tilesz.x);
 	ctx.rclick(h);
 	final Gob fh = h;
-	if(!Animals.began(ctx, () -> BotContext.marker(fh) != mk0, 6000))
-	    return(0);
+	/* Walking to the hive means it will give honey. Standing still with the hive unchanged means the barrel is full. */
+	Coord2d last = ctx.mypos();
+	long still = System.currentTimeMillis();
+	while(BotContext.marker(fh) == mk0) {
+	    ctx.check();
+	    ctx.waitfor(() -> BotContext.marker(fh) != mk0, 250);
+	    Coord2d me = ctx.mypos();
+	    long now = System.currentTimeMillis();
+	    if((me != null) && ((last == null) || (me.dist(last) > 0.5))) {
+		last = me;
+		still = now;
+	    }
+	    if(now - still > 3000)
+		return(0);
+	}
 	cur.l += HIVE_L;
 	taken++;
 	return(1);
