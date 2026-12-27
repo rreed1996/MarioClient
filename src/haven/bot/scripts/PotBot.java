@@ -705,7 +705,8 @@ public class PotBot extends Bot {
 		ok = true;
 		break;
 	    }
-	    int want = Math.max(1, (int)Math.ceil((target + 0.02 - level) / f.share()));
+	    /* A hair under a whole number is that number: the bar's reading is rounded (23 branches read back as 22.99 branches' worth). */
+	    int want = Math.max(1, (int)Math.ceil(((target + 0.02 - level) / f.share()) - 0.1));
 	    want = Math.min(want, 60);
 	    if(Taking.carried(ctx, is) < want) {
 		Areas.Area from = LightingBot.fetch(ctx, fa, is, "gfx/invobjs" + f.item, want);
