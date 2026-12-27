@@ -163,6 +163,22 @@ public class Coops {
 	return((TypeWindow.open != null) && (TypeWindow.open.parent != null));
     }
 
+    private static final Map<String, Tex> pics = new HashMap<>();
+
+    /* An item's inventory picture; null while it is still loading. */
+    private static Tex pic(String res) {
+	Tex t = pics.get(res);
+	if(t == null) {
+	    try {
+		Resource.Image img = Resource.remote().load(res).get().layer(Resource.imgc);
+		if(img != null)
+		    pics.put(res, t = img.tex());
+	    } catch(Loading l) {
+	    }
+	}
+	return(t);
+    }
+
     /* Called from MapView.draw. */
     public static void draw(MapView map, GOut g) {
 	if(!show && !setting())
@@ -203,17 +219,32 @@ public class Coops {
 		Coord3f sc = map.screenxf(gob.rc);
 		if(sc == null)
 		    continue;
-		String text = (c == null) ? "Not set" : ((DUCK.equals(c.bird) ? "Duck" : "Chicken") + ": " + pretty(c.type));
-		Tex t = labels.get(text);
-		if(t == null) {
-		    java.awt.Color col = (c == null) ? CNONE : (c.type.equals(LAY) ? CLAY : (c.type.equals(BREED) ? CBREED : CGROW));
-		    labels.put(text, t = Text.std.render(text, col).tex());
+		/* Small pictures from the game: the bird, then what the coop is for (an egg, the male, the young). */
+		if(c == null) {
+		    Tex t = labels.get("Not set");
+		    if(t == null)
+			labels.put("Not set", t = Text.std.render("Not set", CNONE).tex());
+		    Coord at = sc.round2().sub(t.sz().x / 2, UI.scale(40) + t.sz().y);
+		    g.chcolor(BACK);
+		    g.frect(at.sub(UI.scale(4), UI.scale(2)), t.sz().add(UI.scale(8), UI.scale(4)));
+		    g.chcolor();
+		    g.image(t, at);
+		    continue;
 		}
-		Coord at = sc.round2().sub(t.sz().x / 2, UI.scale(40) + t.sz().y);
+		boolean dk = DUCK.equals(c.bird);
+		Tex bird = pic(GameFacts.s(dk ? "item.duckhen" : "item.hen"));
+		Tex what = pic(GameFacts.s(c.type.equals(LAY) ? (dk ? "item.egg.duck" : "item.egg.chicken") : (c.type.equals(BREED) ? (dk ? "item.duckdrake" : "item.rooster") : (dk ? "item.duckling" : "item.chick"))));
+		if((bird == null) || (what == null))
+		    continue;
+		int ps = UI.scale(26), pad = UI.scale(3);
+		Coord at = sc.round2().sub(ps + pad, UI.scale(40) + ps);
 		g.chcolor(BACK);
-		g.frect(at.sub(UI.scale(4), UI.scale(2)), t.sz().add(UI.scale(8), UI.scale(4)));
+		g.frect(at.sub(pad, pad), Coord.of(2 * ps + 3 * pad, ps + 2 * pad));
+		g.chcolor(c.type.equals(LAY) ? CLAY : (c.type.equals(BREED) ? CBREED : CGROW));
+		g.frect(at.add(-pad, ps + pad), Coord.of(2 * ps + 3 * pad, UI.scale(3)));
 		g.chcolor();
-		g.image(t, at);
+		g.image(bird, at, Coord.of(ps, ps));
+		g.image(what, at.add(ps + pad, 0), Coord.of(ps, ps));
 	    }
 	} catch(Loading l) {
 	} catch(RuntimeException e) {

@@ -826,7 +826,7 @@ public class AreaWindow extends Window {
 	    sc.a = Coops.show;
 	    sc.changed(on -> Coops.setshow(on));
 	    p.add(sc, 0, y);
-	    sc.settip("A label over every chicken coop in sight: the bird it is set for and whether it is an Egg laying, Breeding or Growing coop (Not set: the Chickens and ducks job leaves it alone). Also shown while Set coop types is open");
+	    sc.settip("Two small pictures over every chicken coop in sight: the bird it is set for (a hen or a duck), then what the coop is for: an egg for Egg laying, the male for Breeding, a chick or duckling for Growing. Coops with no type say Not set. Also shown while Set coop types is open");
 	    return(y + UI.scale(30));
 	}
 
