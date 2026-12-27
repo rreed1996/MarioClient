@@ -165,6 +165,11 @@ public class BotParams {
 	    yesno("dry", "Only show the plan", "no", "Read the mill and the granary and say what would be done, without carrying anything"));
 	bot("honey", "Collect honey", "Carries a barrel from the liquids Storage area that holds Domestic Honey to every field with \"Beehives here\" ticked, takes the honey of each hive that has some, and puts the barrel back where it stood when it is full or the hives are done.",
 	    yesno("dry", "Only show the plan", "no", "Walk the fields and say how many hives have honey, without lifting a barrel"));
+	bot("poultry", "Chickens and ducks", "Stores the eggs of the Egg laying and Growing coops, moves a Breeding coop's young to a Growing coop, swaps better grown birds into the Breeding and Egg laying coops and processes the rest. Coop types are set in the Swill consumers area's role settings.",
+	    choice("process", "Birds left over", "butcher", "butcher: wring neck, pluck, clean and butcher, every part stored. body: killed and the whole body stored. drop: killed and the body dropped. leave: no bird is swapped or killed (eggs and young only)", "butcher", "body", "drop", "leave"),
+	    number("breedhens", "Hens a Breeding coop", "10", false, "A Breeding coop with fewer hens than this is filled from the Growing coops before any hen is swapped"),
+	    number("layhens", "Hens an Egg laying coop", "8", false, "An Egg laying coop with fewer hens than this is filled before any hen is swapped (8 hens leave room for their eggs)"),
+	    yesno("dry", "Only show the plan", "no", "Open every coop and say which birds would move and which would be processed, without taking or moving anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, cherry...): only those logs are sawn"),

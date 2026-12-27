@@ -34,6 +34,7 @@ public class BotManager {
 	registry.put("liquids", LiquidBot::new);
 	registry.put("mill", MillBot::new);
 	registry.put("honey", HoneyBot::new);
+	registry.put("poultry", PoultryBot::new);
 	registry.put("boards", SawBot::new);
 	registry.put("blocks", BlockBot::new);
 	registry.put("build", BuildBot::new);

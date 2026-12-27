@@ -698,6 +698,12 @@ public class AreaWindow extends Window {
 		} else if(r.equals(Swill.CONSUMER)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.CONSUMER, y);
+		    /* Chicken coops here: what each one is for (Poultry job). */
+		    int nc = Coops.of(a).size();
+		    Button cb = p.add(new Button(cw, "Set coop types..." + ((nc > 0) ? (" (" + nc + " set)") : ""), false), 0, y);
+		    cb.action(() -> Coops.TypeWindow.open(this, mgr, a));
+		    cb.settip("For the Poultry job: say which chicken coops in this area are Egg laying, Breeding or Growing coops. Pick a type, then Shift+left-click each coop. Set once; scheduled runs use it. Coops with no type are only fed and watered");
+		    y += UI.scale(30);
 		} else if(r.equals(Swill.FTROUGH)) {
 		    y = head(p, pretty(r), y);
 		    y = swillfrom(p, cw, Swill.FTROUGH, y);

@@ -285,6 +285,17 @@ public class GameFacts {
 	f("act.roster", Kind.ACTION, "croster", null, null, "Opens the Cattle Roster");
 	f("roster.sheep.tab", Kind.ROSTER, "SheepRoster", null, "win.roster", "The sheep tab of the roster");
 	f("roster.rm", Kind.ROSTER, "rm", null, "win.roster", "Message to a roster tab removing an animal by its id");
+	f("item.hen", Kind.OBJECT, "gfx/invobjs/hen", null, null, "A live hen as an item (2x2), in a coop or carried");
+	f("item.rooster", Kind.OBJECT, "gfx/invobjs/rooster", null, null, "A live cock as an item (2x2)");
+	f("item.chick", Kind.OBJECT, "gfx/invobjs/chick", null, null, "A chick (1x1); it grows into a hen or a cock in the coop");
+	f("item.egg.chicken", Kind.OBJECT, "gfx/invobjs/egg-chicken", null, null, "A chicken egg");
+	f("item.duckhen", Kind.OBJECT, "gfx/invobjs/duckhen", null, null, "A live duck hen as an item (2x2)");
+	f("item.duckdrake", Kind.OBJECT, "gfx/invobjs/duckdrake", null, null, "A live duck drake as an item (2x2)");
+	f("item.duckling", Kind.OBJECT, "gfx/invobjs/duckling", null, null, "A duckling (1x1)");
+	f("item.egg.duck", Kind.OBJECT, "gfx/invobjs/egg-duck", null, null, "A duck egg");
+	f("menu.wringneck", Kind.MENU, "Wring neck", null, null, "Right-clicking a live hen, cock or duck as an item (also inside a coop): gives its dead body, named with -dead (owner's recording, 2026-12-27)");
+	f("menu.poultry", Kind.MENU, "Pluck,Clean,Butcher", null, null, "Butchering a dead bird in the inventory, in this order: Pluck gives feathers and a -plucked body, Clean entrails (now and then a tiny brain) and a -cleaned body, Butcher bone and meat (rarely a wishbone)");
+	f("item.poultry.parts", Kind.INFO, "-dead,-plucked,-cleaned,feather-chicken,feather-duck,entrails,bone,brain-tiny,wishbone,meat-chicken-,meat-duck-", null, null, "What the Poultry job stores besides eggs, by short item name: -x how it ends, x- how it begins, else the whole name");
 	f("menu.memorize", Kind.MENU, "Memorize", null, null, "Right-clicking a tamed animal not in the roster");
 	f("menu.slaughter", Kind.MENU, "Slaughter", null, null, "Right-clicking a tamed animal");
 	f("menu.shear", Kind.MENU, "Shear wool", null, null, "Right-clicking a sheep with wool");

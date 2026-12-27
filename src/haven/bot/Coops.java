@@ -1,0 +1,252 @@
+package haven.bot;
+
+import haven.*;
+import haven.bot.Locator.Loc;
+import java.util.*;
+
+/*
+ * What each chicken coop is for, set by the player (the game knows no such thing): egg laying
+ * (hens only, every egg is taken), breeding (hens and one male; the eggs stay to hatch) and growing
+ * (the young, and the grown ones waiting to be judged). Kept with the roles of the area the coop
+ * stands in, one setting a coop ("cooptype:breed@GRID_X_Y"), not shown as a role. Chickens and ducks
+ * live in the same coops; which a coop holds is read from what is in it.
+ */
+public class Coops {
+    public static final String SPEC = "cooptype", LAY = "lay", BREED = "breed", GROW = "grow";
+    public static final String[] TYPES = {LAY, BREED, GROW};
+    /* How far apart (map units, 11 a tile) a saved place and a coop may be and still be the same coop. */
+    private static final double SAME = 4;
+
+    public static String pretty(String type) {
+	if(LAY.equals(type))
+	    return("Egg laying");
+	if(BREED.equals(type))
+	    return("Breeding");
+	if(GROW.equals(type))
+	    return("Growing");
+	return("Not set");
+    }
+
+    public static boolean isspec(String spec) {
+	int c = spec.indexOf(':');
+	return(((c < 0) ? spec : spec.substring(0, c)).equalsIgnoreCase(SPEC));
+    }
+
+    public static class Coop {
+	public final Areas.Area area;
+	public final String type;
+	public final Loc loc;
+
+	Coop(Areas.Area area, String type, Loc loc) {this.area = area; this.type = type; this.loc = loc;}
+
+	/* Is g this coop? */
+	public boolean is(Locator lc, Gob g) {
+	    try {
+		Loc gl = lc.loc(g.rc);
+		if(gl.grid == loc.grid)
+		    return(gl.off.dist(loc.off) < SAME);
+	    } catch(Loading l) {
+	    }
+	    Coord2d c = lc.resolve(loc);
+	    return((c != null) && (c.dist(g.rc) < SAME));
+	}
+    }
+
+    private static Coop parse(Areas.Area a, String spec) {
+	if(!isspec(spec))
+	    return(null);
+	String v = spec.substring(spec.indexOf(':') + 1);
+	int at = v.indexOf('@');
+	if(at <= 0)
+	    return(null);
+	String type = v.substring(0, at).toLowerCase(Locale.ROOT);
+	if(!Arrays.asList(TYPES).contains(type))
+	    return(null);
+	try {
+	    /* The grid id may be negative; the two offsets are the last two parts. */
+	    String p = v.substring(at + 1);
+	    int b = p.lastIndexOf('_'), m = p.lastIndexOf('_', b - 1);
+	    return(new Coop(a, type, new Loc(Long.parseLong(p.substring(0, m)), Coord2d.of(Double.parseDouble(p.substring(m + 1, b)), Double.parseDouble(p.substring(b + 1))))));
+	} catch(RuntimeException e) {
+	    return(null);
+	}
+    }
+
+    private static String spec(String type, Loc l) {
+	return(String.format(Locale.ROOT, "%s:%s@%d_%.2f_%.2f", SPEC, type, l.grid, l.off.x, l.off.y));
+    }
+
+    /* The coops of area a that have a type. */
+    public static List<Coop> of(Areas.Area a) {
+	List<Coop> ret = new ArrayList<>();
+	for(String s : a.specs) {
+	    Coop c = parse(a, s);
+	    if(c != null)
+		ret.add(c);
+	}
+	return(ret);
+    }
+
+    /* Every coop with a type, in every area. */
+    public static List<Coop> all(Areas areas) {
+	List<Coop> ret = new ArrayList<>();
+	for(Areas.Area a : areas.all())
+	    ret.addAll(of(a));
+	return(ret);
+    }
+
+    public static boolean iscoop(Gob g) {
+	String nm = BotContext.resname(g);
+	return((nm != null) && nm.startsWith(GameFacts.s("obj.chickencoop")));
+    }
+
+    /* The type set for coop g in area a; "" for none. */
+    public static String typeof(Areas.Area a, Locator lc, Gob g) {
+	for(Coop c : of(a)) {
+	    if(c.is(lc, g))
+		return(c.type);
+	}
+	return("");
+    }
+
+    /* a's specs with coop g set to type (null or "": the coop's setting removed). */
+    public static List<String> with(Areas.Area a, Locator lc, Gob g, String type) {
+	List<String> ret = new ArrayList<>();
+	for(String s : a.specs) {
+	    Coop c = parse(a, s);
+	    if((c == null) || !c.is(lc, g))
+		ret.add(s);
+	}
+	if((type != null) && !type.isEmpty())
+	    ret.add(spec(type, lc.loc(g.rc)));
+	return(ret);
+    }
+
+    /* For the map's hover text: "Coop type: Breeding (area Chicken Coops)", or null when g is no coop with a type. */
+    public static String hover(GameUI gui, Gob g) {
+	try {
+	    if((gui == null) || !iscoop(g))
+		return(null);
+	    BotManager m = BotManager.get(gui);
+	    for(Coop c : all(m.areas)) {
+		if(c.is(m.lc, g))
+		    return("Coop type: " + pretty(c.type) + " (area " + c.area.name + ")");
+	    }
+	} catch(RuntimeException e) {
+	}
+	return(null);
+    }
+
+    /*
+     * The window behind "Set coop types" in an area's role settings: pick a type, then Shift+click
+     * each coop of that type inside the area. Saved at once with the area.
+     */
+    public static class TypeWindow extends Window {
+	private static TypeWindow open = null;
+	private final BotManager m;
+	private final Areas.Area a;
+	private final Label picking, counts, msg;
+	private final Map<String, Button> btns = new LinkedHashMap<>();
+	private String cur = LAY;
+	private String shown = null;
+
+	public static void open(Widget from, BotManager m, Areas.Area a) {
+	    if((open != null) && (open.parent != null)) {
+		ClickPick.disarm();
+		open.reqdestroy();
+	    }
+	    open = Fit.fit(from.ui.root.add(new TypeWindow(m, a), Utils.getprefc("wndc-cooptypes", UI.scale(360, 160))));
+	}
+
+	private TypeWindow(BotManager m, Areas.Area a) {
+	    super(Coord.z, "Coop types: " + a.name, true);
+	    this.m = m;
+	    this.a = a;
+	    Widget prev = add(new Label("Pick what the coops you click are for, then Shift+left-click"), 0, 0);
+	    prev = add(new Label("each coop of that kind inside this area. It is saved at once."), prev.pos("bl").adds(0, 2));
+	    int y = prev.pos("bl").adds(0, 10).y, x = 0, bw = UI.scale(92);
+	    String[] keys = {LAY, BREED, GROW, ""};
+	    String[] tips = {
+		"Egg laying: hens (or duck hens) only. The Poultry job takes every egg and stores it",
+		"Breeding: hens and one male. The eggs are left to hatch; chicks and ducklings are moved to a Growing coop",
+		"Growing: the young grow up here. Grown birds better than those in the other coops take their place, the rest are processed; eggs laid here are stored",
+		"Not set: the Poultry job leaves the coop alone (it is still fed and watered)"};
+	    for(int i = 0; i < keys.length; i++) {
+		final String k = keys[i];
+		Button b = add(new Button(bw, pretty(k), false).action(() -> pick(k)), x, y);
+		b.settip(tips[i]);
+		btns.put(k, b);
+		x += bw + UI.scale(4);
+	    }
+	    y += UI.scale(34);
+	    picking = add(new Label(""), 0, y);
+	    counts = add(new Label(""), 0, y + UI.scale(18));
+	    msg = add(new Label(""), 0, y + UI.scale(36));
+	    msg.setcolor(Theme.TEXTDIM);
+	    pick(LAY);
+	    resize(Coord.of(Math.max(contentsz().x, 4 * bw + UI.scale(12)), y + UI.scale(56)));
+	}
+
+	private void pick(String type) {
+	    cur = type;
+	    picking.settext("Clicked coops become: " + pretty(type));
+	    ClickPick.arm();
+	}
+
+	private String countstext() {
+	    Map<String, Integer> n = new LinkedHashMap<>();
+	    for(String t : TYPES)
+		n.put(t, 0);
+	    for(Coop c : of(a))
+		n.merge(c.type, 1, Integer::sum);
+	    return(String.format("This area: %d egg laying, %d breeding, %d growing", n.get(LAY), n.get(BREED), n.get(GROW)));
+	}
+
+	public void tick(double dt) {
+	    super.tick(dt);
+	    Gob g = ClickPick.take();
+	    if(g != null) {
+		try {
+		    picked(g);
+		} catch(Loading l) {
+		    msg.settext("The map there isn't loaded yet; click it again.");
+		}
+		ClickPick.arm();
+	    } else if(!ClickPick.armed()) {
+		ClickPick.arm();
+	    }
+	    String ct = countstext();
+	    if(!ct.equals(shown)) {
+		shown = ct;
+		counts.settext(ct);
+	    }
+	}
+
+	private void picked(Gob g) {
+	    if(!iscoop(g)) {
+		msg.settext("That is not a chicken coop.");
+		return;
+	    }
+	    haven.Area tiles = a.tiles(m.lc);
+	    if((tiles == null) || !tiles.contains(BotContext.tileof(g.rc))) {
+		msg.settext("That coop is not inside " + a.name + ".");
+		return;
+	    }
+	    a.setspecs(with(a, m.lc, g, cur));
+	    m.areas.save();
+	    msg.settext(cur.isEmpty() ? "Coop cleared: the Poultry job leaves it alone." : ("Coop set to " + pretty(cur) + "."));
+	    m.log("Coop types: the coop at " + m.lc.loc(g.rc).encode() + " in " + a.name + " is now " + pretty(cur));
+	}
+
+	public void wdgmsg(Widget sender, String msg, Object... args) {
+	    if((sender == this) && (msg == "close")) {
+		ClickPick.disarm();
+		Utils.setprefc("wndc-cooptypes", this.c);
+		reqdestroy();
+		open = null;
+		return;
+	    }
+	    super.wdgmsg(sender, msg, args);
+	}
+    }
+}

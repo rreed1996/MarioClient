@@ -2219,7 +2219,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 			    g = ((Gob.GobClick)inf.ci).gob;
 			else if((inf != null) && (inf.ci instanceof Composited.CompositeClick))
 			    g = ((Composited.CompositeClick)inf.ci).gi.gob;	/* animals and people */
-			devtip = (g == null) ? null : devtext(g);
+			devtip = (g == null) ? null : devtext(g, MapView.this.getparent(GameUI.class));
 		    }
 		    protected void nohit(Coord pc) {devtip = null;}
 		}.run();
@@ -2234,7 +2234,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
     private Coord devtc = null;
     private volatile Object devtip = null;
 
-    private static Object devtext(Gob g) {
+    private static Object devtext(Gob g, GameUI gui) {
 	String res = GobView.resname(g);
 	if(res == null)
 	    return(null);
@@ -2250,6 +2250,10 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    if(!l.startsWith("marker "))
 		sb.append("\n").append(l);
 	}
+	/* MarioClient: what a chicken coop is set to be for (Poultry job). */
+	String cooptype = haven.bot.Coops.hover(gui, g);
+	if(cooptype != null)
+	    sb.append("\n").append(cooptype);
 	return(RichText.render(RichText.Parser.quote(sb.toString()), UI.scale(400), java.awt.font.TextAttribute.FOREGROUND, new java.awt.Color(170, 200, 255)).tex());
     }
 
