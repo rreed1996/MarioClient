@@ -394,6 +394,31 @@ public class Areas {
 	return(Double.isNaN(v) ? 0 : Math.max(0, (int)v));
     }
 
+    /* "|pct20" on a house Storage area's Put entry: the item's share, in percent of all the house's container squares; 0 if none. */
+    public static int share(String entry) {
+	double v = optnum(entry, "pct");
+	return(Double.isNaN(v) ? 0 : Math.max(0, Math.min(100, (int)v)));
+    }
+
+    /* The entry with share n percent (0 removes it). */
+    public static String withshare(String entry, int n) {
+	List<String> o = opts(entry);
+	o.removeIf(s -> s.startsWith("pct"));
+	if(n > 0)
+	    o.add("pct" + Math.min(100, n));
+	return(join(entry, o));
+    }
+
+    /* The shares of a Put list added up, leaving out the entry for item pattern except (null: none left out). */
+    public static int shares(List<String> put, String except) {
+	int sum = 0;
+	for(String e : put) {
+	    if((except == null) || !itempat(e).equalsIgnoreCase(except))
+		sum += share(e);
+	}
+	return(sum);
+    }
+
     /* The entry with limit n (0 removes it). */
     public static String withlimit(String entry, int n) {
 	List<String> o = opts(entry);
@@ -419,6 +444,8 @@ public class Areas {
 	    l.add("limit " + limit(entry));
 	if(maxpiles(entry) > 0)
 	    l.add("at most " + maxpiles(entry) + " piles");
+	if(share(entry) > 0)
+	    l.add(share(entry) + "% of the house");
 	return(String.join(", ", l));
     }
 
@@ -438,10 +465,18 @@ public class Areas {
      * moves by carrying the whole barrel, so items are never stored in it and it has no Put or Take list.
      */
     public static final String KLIQ = "liquids";
-    public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES, KLIFT, KLIQ);
+    /*
+     * A house: the area is drawn outside around it, and every container on every floor of the house standing in
+     * it (cellar included) belongs to the area. Each Put item can have a share, in percent of all the
+     * house's container squares; Manage inventory takes the lowest quality out of what is over its share.
+     * Bots work in it through its floors (floors, below), which they see as containers Storage areas.
+     */
+    public static final String KHOUSE = "house";
+    public static final List<String> KINDS = Arrays.asList(KCONTAINERS, KBARRELS, KPILES, KLIFT, KLIQ, KHOUSE);
     public static final List<String> KINDTIPS = Arrays.asList("Chests, cupboards and the like; any number of items", "Barrels; one item, the same in Put and Take",
 							      "Stockpiles; one item, the same in Put and Take", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here",
-							      "Barrels and cisterns of one liquid or flour (water, honey, milk, flour); moved by carrying the barrel");
+							      "Barrels and cisterns of one liquid or flour (water, honey, milk, flour); moved by carrying the barrel",
+							      "A house: draw the area outside around it; every container on every floor (and the cellar) is this area's. Each Put item can have a share of all its squares");
 
     /* The content a liquids Storage area holds, as its barrels' windows name it ("Water"); "" if not set. A setting, not a role. */
     public static final String LIQUID = "liquid";
@@ -481,9 +516,11 @@ public class Areas {
     }
 
     /* A Storage area's kind of storage (containers if not set); null if it isn't a Storage area. */
-    public static String storagekind(Area a) {
+    public static String storagekind(Area a) {return(storagekind0(a.specs));}
+
+    public static String storagekind0(List<String> specs) {
 	String ret = null;
-	for(String s : a.specs) {
+	for(String s : specs) {
 	    int c = s.indexOf(':');
 	    String sn = (c < 0) ? s : s.substring(0, c);
 	    if(!sn.equalsIgnoreCase(STORAGE))
@@ -818,6 +855,8 @@ public class Areas {
 	public String folder = "";
 	/* Painted tiles (row-major over ul/sz), or null for the whole rectangle. */
 	public boolean[] mask = null;
+	/* A floor of a house Storage area: that area's number (0: an ordinary area), and which floor (0 ground, -1 the cellar). */
+	public int parent = 0, floor = 0;
 
 	Area(int id, String name, Loc ul, Coord sz, Color color) {
 	    this.id = id; this.name = name; this.ul = ul; this.sz = sz; this.color = color;
@@ -956,6 +995,8 @@ public class Areas {
     public Areas(String chrid) {
 	read();
 	migrate(chrid);
+	readfloors();
+	floorssaved = floorstext();
     }
 
     /* Time the file was last read or written here. */
@@ -993,6 +1034,7 @@ public class Areas {
 	    areas.put(o.id, o);
 	}
 	version++;
+	floorsver = -1;
     }
 
     private void read() {
@@ -1069,6 +1111,9 @@ public class Areas {
 	Store.write(FILE, out);
 	filetime = mtime();
 	version++;
+	/* A house area removed, or no longer a house, loses its floors; a floor's arrival waypoint is kept with it. */
+	syncfloors();
+	savefloors();
     }
 
     /* A list holding a group never also holds the group's own items: those lines are removed. True if any was. */
@@ -1171,6 +1216,8 @@ public class Areas {
 
     public synchronized List<Area> all() {
 	List<Area> ret = new ArrayList<>(areas.values());
+	if(working())
+	    ret = worklist(ret);
 	java.util.function.Predicate<Area> sc = scope;
 	if((sc != null) && (Thread.currentThread() == scopet))
 	    ret.removeIf(x -> !sc.test(x));
@@ -1190,7 +1237,201 @@ public class Areas {
 
     /* Every area, whatever network the job keeps to (finding a thingwall to leave by). */
     public synchronized List<Area> allunscoped() {return(new ArrayList<>(areas.values()));}
-    public synchronized Area get(int id) {return(areas.get(id));}
+    public synchronized Area get(int id) {
+	if(id < 0) {
+	    for(List<Area> l : floors.values()) {
+		for(Area f : l) {
+		    if(f.id == id) {
+			syncfloors();
+			return(f);
+		    }
+		}
+	    }
+	    return(null);
+	}
+	return(areas.get(id));
+    }
+
+    /*
+     * House Storage areas (KHOUSE). The area itself lies outside, around the house; what bots work in is its
+     * floors: one rectangle per floor inside the house, found by walking through it once (HouseStore.learn)
+     * and kept in housefloors.txt on this computer. A job's own thread sees each floor in place of the house
+     * area, as a containers Storage area with the house area's Put and Take lists, so storing and taking need
+     * to know nothing about houses; windows and editors see only the house area. A floor's number is negative
+     * and made from its house area's.
+     */
+    private static final String FLOORFILE = "housefloors.txt";
+    private final Map<Integer, List<Area>> floors = new LinkedHashMap<>();
+    private int floorsver = -1;
+
+    /* Is this a job's own thread (BotManager names them "Bot: ...")? */
+    public static boolean working() {
+	return(Thread.currentThread().getName().startsWith("Bot: "));
+    }
+
+    public static boolean ishouse(Area a) {
+	return((a.parent == 0) && KHOUSE.equals(storagekind(a)));
+    }
+
+    private static int floorid(Area house, int floor) {
+	return(-((house.id * 10) + (floor + 2)));
+    }
+
+    public static String floorname(int f) {
+	return((f < 0) ? "cellar" : (f == 0) ? "ground floor" : ("floor " + (f + 1)));
+    }
+
+    /* The areas a job sees: each house area gives way to its floors (none when it hasn't been walked through yet). */
+    private List<Area> worklist(List<Area> in) {
+	syncfloors();
+	List<Area> ret = new ArrayList<>();
+	for(Area a : in) {
+	    if(!ishouse(a))
+		ret.add(a);
+	    else
+		ret.addAll(floors.getOrDefault(a.id, Collections.emptyList()));
+	}
+	return(ret);
+    }
+
+    /* Every house Storage area a job may work in (its networks' only, like all()). */
+    public synchronized List<Area> houses() {
+	List<Area> ret = new ArrayList<>();
+	java.util.function.Predicate<Area> sc = scope;
+	boolean scoped = (sc != null) && (Thread.currentThread() == scopet);
+	for(Area a : areas.values()) {
+	    if(ishouse(a) && (!scoped || sc.test(a)))
+		ret.add(a);
+	}
+	return(ret);
+    }
+
+    /* A house area's floors, ground floor first, then up, the cellar last; empty until it has been walked through. */
+    public synchronized List<Area> floors(Area house) {
+	syncfloors();
+	return(new ArrayList<>(floors.getOrDefault(house.id, Collections.emptyList())));
+    }
+
+    /* The house area a floor belongs to, or null. */
+    public synchronized Area house(Area floor) {
+	return((floor.parent == 0) ? null : areas.get(floor.parent));
+    }
+
+    /* Sets a house area's floors as just found: floor numbers with each one's corner and size. Their arrival waypoints are kept. */
+    public synchronized void setfloors(Area house, List<Integer> nums, List<Loc> uls, List<Coord> szs) {
+	List<Area> old = floors.getOrDefault(house.id, Collections.emptyList()), now = new ArrayList<>();
+	for(int i = 0; i < nums.size(); i++) {
+	    Area f = null;
+	    for(Area o : old) {
+		if(o.floor == nums.get(i))
+		    f = o;
+	    }
+	    if(f == null) {
+		f = new Area(floorid(house, nums.get(i)), house.name, uls.get(i), szs.get(i), house.color);
+		f.parent = house.id;
+		f.floor = nums.get(i);
+	    } else {
+		f.ul = uls.get(i);
+		f.sz = szs.get(i);
+	    }
+	    now.add(f);
+	}
+	now.sort(Comparator.comparingInt(f -> (f.floor < 0) ? 100 : f.floor));
+	floors.put(house.id, now);
+	floorsver = -1;
+	save();
+    }
+
+    /* Forgets a house area's floors: the next job that needs them walks through the house again. */
+    public synchronized void clearfloors(Area house) {
+	if(floors.remove(house.id) != null)
+	    save();
+    }
+
+    /* Floors follow their house area: its name, colour, folder and lists (shares and limits are the whole house's, not a floor's). */
+    private void syncfloors() {
+	if(floorsver == version)
+	    return;
+	floorsver = version;
+	for(Iterator<Map.Entry<Integer, List<Area>>> it = floors.entrySet().iterator(); it.hasNext();) {
+	    Map.Entry<Integer, List<Area>> en = it.next();
+	    Area h = areas.get(en.getKey());
+	    if((h == null) || !ishouse(h)) {
+		it.remove();
+		continue;
+	    }
+	    for(Area f : en.getValue()) {
+		f.name = h.name + " (" + floorname(f.floor) + ")";
+		f.color = h.color;
+		f.folder = h.folder;
+		f.hidden = true;
+		List<String> sp = new ArrayList<>();
+		sp.add(STORAGE + ":" + KCONTAINERS);
+		for(String x : h.specs) {
+		    int c = x.indexOf(':');
+		    String n = (c < 0) ? x : x.substring(0, c);
+		    if(!n.equalsIgnoreCase(STORAGE) && !n.equalsIgnoreCase(STOREFILL) && !Arrival.isspec(x) && !OpenSide.isspec(x))
+			sp.add(x);
+		}
+		for(String x : f.specs) {
+		    if(Arrival.isspec(x))
+			sp.add(x);
+		}
+		f.specs.clear();
+		f.specs.addAll(sp);
+		f.put.clear();
+		for(String e : h.put)
+		    f.put.add(withlimit(withshare(e, 0), 0));
+		f.take.clear();
+		f.take.addAll(h.take);
+	    }
+	}
+    }
+
+    private void readfloors() {
+	floors.clear();
+	for(String ln : Store.read(FLOORFILE)) {
+	    String[] p = ln.split("\t", -1);
+	    try {
+		Area h = areas.get(Integer.parseInt(p[0]));
+		if(h == null)
+		    continue;
+		int fl = Integer.parseInt(p[1]);
+		Area f = new Area(floorid(h, fl), h.name, Loc.decode(p[2]), Coord.of(Integer.parseInt(p[3]), Integer.parseInt(p[4])), h.color);
+		f.parent = h.id;
+		f.floor = fl;
+		if(p.length > 5)
+		    list(f.specs, p[5]);
+		floors.computeIfAbsent(h.id, k -> new ArrayList<>()).add(f);
+	    } catch(RuntimeException e) {
+	    }
+	}
+	floorsver = -1;
+    }
+
+    private String floorstext() {
+	StringBuilder sb = new StringBuilder();
+	for(List<Area> l : floors.values()) {
+	    for(Area f : l) {
+		List<String> arr = new ArrayList<>();
+		for(String x : f.specs) {
+		    if(Arrival.isspec(x))
+			arr.add(x);
+		}
+		sb.append(String.join("\t", String.valueOf(f.parent), String.valueOf(f.floor), f.ul.encode(), String.valueOf(f.sz.x), String.valueOf(f.sz.y), String.join(";", arr))).append('\n');
+	    }
+	}
+	return(sb.toString());
+    }
+    private String floorssaved = "";
+
+    private void savefloors() {
+	String t = floorstext();
+	if(t.equals(floorssaved))
+	    return;
+	floorssaved = t;
+	Store.write(FLOORFILE, t.isEmpty() ? new ArrayList<>() : Arrays.asList(t.split("\n")));
+    }
 
     public synchronized Area byname(String name) {
 	for(Area a : areas.values()) {

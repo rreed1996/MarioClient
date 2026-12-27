@@ -23,6 +23,22 @@ public class DepositBot extends Bot {
 	/* only=a,b: store just these (e.g. what a farming bot harvested), keep the rest. */
 	List<String> only = Arrays.asList(Storing.split(arg(args, "only", "")));
 
+	/* A house Storage area that takes something carried is walked through first, once, to find its floors. */
+	{
+	    Set<String> carried = new HashSet<>();
+	    for(WItem w : ctx.items(ctx.maininv())) {
+		String nm = BotContext.itemname(w);
+		if(nm != null)
+		    carried.add(nm);
+	    }
+	    HouseStore.ensure(ctx, h -> {
+		    for(String nm : carried) {
+			if(h.puts(nm))
+			    return(true);
+		    }
+		    return(false);
+		});
+	}
 	Areas.Area fown = FieldLinks.cursource(ctx.areas);
 	boolean fswill = FieldLinks.toswill();
 	Set<String> fswillset = new LinkedHashSet<>();	/* a Swill field's items with no seed area: to swill */

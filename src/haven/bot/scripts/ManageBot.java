@@ -65,6 +65,8 @@ public class ManageBot extends Bot {
     private void run0(BotContext ctx, Map<String, String> args) throws Exception {
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
 	int moved = 0, trimmed = 0, barrels = 0, piles = 0;
+	/* House Storage areas not walked through yet: once now, to find their floors. */
+	HouseStore.ensure(ctx, null);
 
 	/* 1: above keep amounts, into Storage. */
 	for(Areas.Area a : ctx.areas.all()) {
@@ -104,6 +106,12 @@ public class ManageBot extends Bot {
 		moved += Surplus.takeout(ctx, a, isit, pat, extra, seen, w -> Storing.away(ctx, w, true));
 	    }
 	    }
+	}
+
+	/* House Storage areas: every item brought down to its share of the house's squares. */
+	for(Areas.Area h : ctx.areas.houses()) {
+	    ctx.check();
+	    trimmed += HouseStore.trim(ctx, h, dry);
 	}
 
 	/* 2: Storage areas over their limits. */
@@ -189,23 +197,11 @@ public class ManageBot extends Bot {
     }
 
     /*
-     * A containers Storage area over its Fill %: the squares of all its
-     * containers are counted, and the lowest-quality stacks of its Put items,
-     * across the whole area, go out (swill, Dumping zone or Overflow) until
-     * it is at or just below. Returns how many units went.
+     * Opens every container in area s and counts: {squares in all, squares used, containers that couldn't be
+     * opened}. Each stack of the items pats is added to stacks as {quality, units, squares, which item, tag},
+     * and to seen (per item: container, its stacks) for taking out afterwards.
      */
-    static int fill(BotContext ctx, Areas.Area s, int pct, boolean dry) {
-	List<String> pats = new ArrayList<>();
-	for(String e : s.put) {
-	    String p = Areas.itempat(e);
-	    if(!pats.contains(p))
-		pats.add(p);
-	}
-	List<Map<Long, List<double[]>>> seen = new ArrayList<>();
-	for(int i = 0; i < pats.size(); i++)
-	    seen.add(new HashMap<>());
-	/* Each stack of a Put item: {quality, units, squares, which Put item}. */
-	List<double[]> stacks = new ArrayList<>();
+    static int[] scan(BotContext ctx, Areas.Area s, List<String> pats, List<Map<Long, List<double[]>>> seen, List<double[]> stacks, int tag, boolean dry) {
 	int total = 0, used = 0, missed = 0;
 	Area tiles = ctx.arrive(s);
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)))) {
@@ -233,7 +229,7 @@ public class ManageBot extends Bot {
 		for(int i = 0; i < pats.size(); i++) {
 		    if(Areas.matchpat(pats.get(i), nm)) {
 			double[] st = {BotContext.q(w), BotContext.units(w)};
-			stacks.add(new double[] {st[0], st[1], sq, i});
+			stacks.add(new double[] {st[0], st[1], sq, i, tag});
 			seen.get(i).computeIfAbsent(c.id, k -> new ArrayList<>()).add(st);
 			break;
 		    }
@@ -241,6 +237,29 @@ public class ManageBot extends Bot {
 	    }
 	    ctx.closewait(inv);
 	}
+	return(new int[] {total, used, missed});
+    }
+
+    /*
+     * A containers Storage area over its Fill %: the squares of all its
+     * containers are counted, and the lowest-quality stacks of its Put items,
+     * across the whole area, go out (swill, Dumping zone or Overflow) until
+     * it is at or just below. Returns how many units went.
+     */
+    static int fill(BotContext ctx, Areas.Area s, int pct, boolean dry) {
+	List<String> pats = new ArrayList<>();
+	for(String e : s.put) {
+	    String p = Areas.itempat(e);
+	    if(!pats.contains(p))
+		pats.add(p);
+	}
+	List<Map<Long, List<double[]>>> seen = new ArrayList<>();
+	for(int i = 0; i < pats.size(); i++)
+	    seen.add(new HashMap<>());
+	/* Each stack of a Put item: {quality, units, squares, which Put item}. */
+	List<double[]> stacks = new ArrayList<>();
+	int[] r = scan(ctx, s, pats, seen, stacks, 0, dry);
+	int total = r[0], used = r[1], missed = r[2];
 	if(total == 0) {
 	    ctx.log("InvMan: %s has no containers that could be read; Fill %% not checked", s.name);
 	    return(0);
@@ -278,7 +297,7 @@ public class ManageBot extends Bot {
     }
 
     /* Destination after Storage: swill, Dumping zone or Overflow. */
-    private static String rest(String pat) {
+    static String rest(String pat) {
 	if(SwillList.get().listed(pat))
 	    return("swill (the Dumping zone below every Swill area's cut-off)");
 	if(DumpList.get().dumps(pat))

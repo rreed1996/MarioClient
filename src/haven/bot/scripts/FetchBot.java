@@ -32,6 +32,20 @@ public class FetchBot extends Bot {
 	}
 	/* Areas listing it under Take first; if none, the area it is stored in
 	 * (Put), e.g. farming fetches its seed crop from storage. */
+	/* A house Storage area that lists it is walked through first, once, to find its floors. */
+	HouseStore.ensure(ctx, h -> {
+		for(String e : h.take) {
+		    String p = Areas.itempat(e).toLowerCase();
+		    if(!p.isEmpty() && (p.contains(q) || q.contains(p.substring(p.lastIndexOf('/') + 1))))
+			return(true);
+		}
+		for(String e : h.put) {
+		    String p = Areas.itempat(e).toLowerCase();
+		    if(!p.isEmpty() && (p.contains(q) || q.contains(p.substring(p.lastIndexOf('/') + 1))))
+			return(true);
+		}
+		return(false);
+	    });
 	for(int pass = 0; (pass < 2) && (from == null); pass++) {
 	    for(Areas.Area a : ctx.areas.all()) {
 		if(a.has(Areas.EXCESS, null) || a.has(Areas.QSEEDS, null))

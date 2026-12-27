@@ -392,6 +392,8 @@ public class AreaWindow extends Window {
 	    return("fill " + FieldLinks.qpct(a) + "%");
 	if(r.equals(Areas.STORAGE) && Areas.KCONTAINERS.equals(Areas.storagekind(a)) && (Areas.storefill(a) > 0))
 	    return("fill " + Areas.storefill(a) + "%");
+	if(r.equals(Areas.STORAGE) && Areas.KHOUSE.equals(Areas.storagekind(a)))
+	    return("house, " + (100 - Math.min(100, Areas.shares(a.put, null))) + "% free");
 	if(r.equals("crop") && (FieldLinks.source(areas, a) != null)) {
 	    int c = spec.indexOf(':');
 	    return(((c < 0) ? "" : spec.substring(c + 1) + ", ") + "seeds from " + FieldLinks.source(areas, a).name + (FieldLinks.swill(a) ? ", swill" : ""));
@@ -550,6 +552,21 @@ public class AreaWindow extends Window {
 				    touch();
 				}
 			    }, LX, y).settip("How full Manage inventory keeps this area's containers, in percent of all their squares: over it, the lowest quality of the Put items goes out (to swill, the Dumping zone or Overflow) until it is at or just below. Empty: no fill limit");
+			y += UI.scale(30);
+		    } else if(Areas.KHOUSE.equals(Areas.storagekind(a))) {
+			/* The house's shares at a glance, and a way to have it walked through again. */
+			int sum = Areas.shares(a.put, null), nfl = areas.floors(a).size();
+			Label sl = p.add(new Label("Shares: " + sum + "% set, " + Math.max(0, 100 - sum) + "% free room"), 0, y + UI.scale(3));
+			sl.settip("Draw this area outside, around the house. Every container on every floor and in the cellar belongs to it. Click a Put item to set its share: a percentage of all the house's container squares. Manage inventory takes the lowest quality of an item out when it is over its share; what the shares leave over stays free for new harvest");
+			y += UI.scale(24);
+			p.add(new Label((nfl > 0) ? ("Floors found: " + nfl) : "Floors: found the first time a bot comes here"), 0, y + UI.scale(3));
+			if(nfl > 0) {
+			    Button wb = p.add(new Button(UI.scale(110), "Walk through again", () -> {
+					areas.clearfloors(a);
+					rebuild();
+			    }), cw - UI.scale(110), y - UI.scale(2));
+			    wb.settip("Forget the floors found: the next job that stores, takes or manages here walks through the house again (after a floor or a cellar was added)");
+			}
 			y += UI.scale(30);
 		    } else if(Areas.KLIFT.equals(Areas.storagekind(a))) {
 			/* Which liftable objects are kept here: one tick box per kind the bots know. */
@@ -2000,6 +2017,15 @@ public class AreaWindow extends Window {
 	    String kind = Areas.storagekind(a);
 	    TextEntry lim = null, mp = null;
 	    Widget last = pr;
+	    TextEntry shf = null;
+	    if(Areas.KHOUSE.equals(kind)) {
+		prev = w.add(new Label("Share: percent of all the house's container squares (empty: none):"), pr.pos("bl").adds(0, 12));
+		int s0 = Areas.share(e);
+		shf = w.add(new TextEntry(UI.scale(70), (s0 > 0) ? Integer.toString(s0) : ""), prev.pos("bl").adds(0, 6));
+		Label other = w.add(new Label("Other items here have " + Areas.shares(a.put, Areas.itempat(e)) + "% between them."), shf.pos("bl").adds(0, 4));
+		other.setcolor(Theme.TEXTDIM);
+		last = other;
+	    } else
 	    if(kind != null) {
 		if(Areas.KPILES.equals(kind)) {
 		    prev = w.add(new Label("Most stockpiles of it here (more are cleared; empty: no limit):"), pr.pos("bl").adds(0, 12));
@@ -2013,13 +2039,15 @@ public class AreaWindow extends Window {
 		    last = lim;
 		}
 	    }
-	    final TextEntry flim = lim, fmp = mp;
+	    final TextEntry flim = lim, fmp = mp, fsh = shf;
 	    Label err = w.add(new Label(" "), last.pos("bl").adds(0, 6));
 	    err.setcolor(new Color(240, 120, 110));
 	    Runnable set = () -> {
-		int n, p, l, m;
+		int n, p, l, m, sh = Areas.share(e);
 		double qlo, qhi;
 		try {
+		    if(fsh != null)
+			sh = fsh.text().trim().isEmpty() ? 0 : Math.max(0, Integer.parseInt(fsh.text().trim().replace("%", "").trim()));
 		    n = in.text().trim().isEmpty() ? 0 : Math.max(0, Integer.parseInt(in.text().trim()));
 		    qlo = lo.text().trim().isEmpty() ? Double.NaN : Double.parseDouble(lo.text().trim());
 		    qhi = hi.text().trim().isEmpty() ? Double.NaN : Double.parseDouble(hi.text().trim());
@@ -2036,9 +2064,13 @@ public class AreaWindow extends Window {
 		    err.settext("\"From\" is above \"to\".");
 		    return;
 		}
+		if((fsh != null) && (sh + Areas.shares(a.put, Areas.itempat(e)) > 100)) {
+		    err.settext("The shares would add up to " + (sh + Areas.shares(a.put, Areas.itempat(e))) + "%: at most " + (100 - Areas.shares(a.put, Areas.itempat(e))) + "% is left.");
+		    return;
+		}
 		int j = items.indexOf(e);
 		if(j >= 0) {
-		    items.set(j, Areas.withmaxpiles(Areas.withlimit(Areas.withpri(Areas.withrange(Areas.withkeep(e, n), qlo, qhi), p), l), m));
+		    items.set(j, Areas.withshare(Areas.withmaxpiles(Areas.withlimit(Areas.withpri(Areas.withrange(Areas.withkeep(e, n), qlo, qhi), p), l), m), sh));
 		    areas.save();
 		}
 		w.reqdestroy();

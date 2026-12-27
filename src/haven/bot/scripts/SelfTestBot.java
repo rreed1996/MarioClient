@@ -889,6 +889,12 @@ public class SelfTestBot extends Bot {
 	List<String> sf = Areas.withstorefill(new ArrayList<>(Arrays.asList("storage:containers")), 80);
 	if(!sf.contains("storefill:80") || !FieldLinks.hidden("storefill:80") || (Areas.withstorefill(sf, 0).size() != 1))
 	    throw(new Fail("Storage fill % not set or cleared: " + sf));
+	/* A house Storage area's shares: kept beside the other options, added up, cleared by 0; a pile entry stays one. */
+	String she = Areas.withshare("gfx/invobjs/chives|pile|keep5", 20);
+	if((Areas.share(she) != 20) || (Areas.keep(she) != 5) || !Areas.STOCKPILE.equals(Areas.storemode(she)) || (Areas.share(Areas.withshare(she, 0)) != 0)
+	   || (Areas.shares(Arrays.asList(she, "gfx/invobjs/blueberry|pct30", "gfx/invobjs/x"), null) != 50) || (Areas.shares(Arrays.asList(she, "gfx/invobjs/blueberry|pct30"), "gfx/invobjs/chives") != 30)
+	   || (Areas.pri(she) != 0) || (Areas.maxpiles(she) != 0) || !"house".equals(Areas.storagekind0(Arrays.asList("storage:house"))))
+	    throw(new Fail("house share not set, added up or cleared: " + she));
 	List<String> sw = FieldLinks.withswill(new ArrayList<>(Arrays.asList("crop:Pumpkin")), true);
 	if(!sw.contains("swillfield:1") || !FieldLinks.hidden("swillfield:1") || FieldLinks.withswill(sw, false).contains("swillfield:1"))
 	    throw(new Fail("Swill field not set or cleared: " + sw));
