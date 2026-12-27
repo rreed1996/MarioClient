@@ -11,6 +11,7 @@ import java.util.function.*;
  * Garden pots: brings count garden pots to the Garden areas; with no count, as many as the Garden areas
  * have free spots (counted at each area at the start of every run). One run never waits for a kiln:
  *  1. Every kiln of the Kiln areas is opened and read: finished pots, unfired pots, free room, fuel, fire.
+ *     At each Garden area walked to, pots standing off its pattern are first moved onto free spots.
  *  2. Finished pots are carried to a Garden area one at a time (taking one out of the kiln lifts it) and set
  *     down on a free spot of its grid; areas with pots ordered from their settings come first. With no free
  *     spot anywhere they stay in the kiln and the owner is told.
@@ -66,12 +67,7 @@ public class PotBot extends Bot {
 		ctx.check();
 		Areas.Area a = ctx.areas.nearest(ctx.lc, todo);
 		todo.remove(a);
-		Construction.Plan p = Pottery.plan(a);
-		Area tiles = ctx.arrive(a);
-		int r = (p == null) ? 0 : Pottery.freespots(ctx, tiles, p, null).size();
-		room.put(a.id, r);
-		ctx.log("Pots: %s has %d free pot spot(s)", a.name, r);
-		count += r;
+		count += scout(ctx, a, dry);
 	    }
 	    ctx.log("Pots: %d free spot(s) in %d Garden area(s): that many pots are wanted", count, gs.size());
 	}
@@ -272,6 +268,90 @@ public class PotBot extends Bot {
 	return(best);
     }
 
+    /* Walks to a Garden area, puts the pots standing off its pattern onto free spots, and counts the spots still free. */
+    private int scout(BotContext ctx, Areas.Area a, boolean dry) {
+	Construction.Plan p = Pottery.plan(a);
+	Area tiles = ctx.arrive(a);
+	if(p == null)
+	    return(0);
+	int moved = tidy(ctx, a, tiles, p, dry);
+	if(moved > 0)
+	    notes.add(String.format("%d pot%s in %s moved onto the pattern", moved, (moved == 1) ? "" : "s", a.name));
+	int r = Pottery.freespots(ctx, tiles, p, null).size();
+	room.put(a.id, r);
+	ctx.log("Pots: %s has %d free pot spot(s)", a.name, r);
+	return(r);
+    }
+
+    /* How far a pot may stand from a spot's middle and still count as on it, in placement units. */
+    static final double ONSPOT = 1.0;
+
+    private static boolean onspot(Gob g, List<Coord2d> spots) {
+	for(Coord2d c : spots) {
+	    if(g.rc.dist(c) <= ONSPOT)
+		return(true);
+	}
+	return(false);
+    }
+
+    /*
+     * Pots standing in the area but not on a spot of its pattern are lifted and set down on the nearest
+     * free spot. A pot whose every free spot is still covered by other stray pots waits for a later pass.
+     * Returns how many were moved.
+     */
+    private int tidy(BotContext ctx, Areas.Area a, Area tiles, Construction.Plan p, boolean dry) {
+	List<Coord2d> spots = Construction.spots(tiles, p);
+	if(spots.isEmpty())
+	    return(0);
+	int moved = 0;
+	Set<Long> gaveup = new HashSet<>();
+	for(int pass = 0; pass < 50; pass++) {
+	    ctx.check();
+	    List<Gob> stray = ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Pottery.POTOBJ)).and(g -> !BotContext.carried(g) && !gaveup.contains(g.id) && !onspot(g, spots)));
+	    if(stray.isEmpty())
+		break;
+	    if(dry) {
+		ctx.log("Pots: %d pot(s) in %s stand off the pattern and would be moved onto it", stray.size(), a.name);
+		break;
+	    }
+	    Coord2d me = ctx.mypos();
+	    if(me != null)
+		stray.sort(Comparator.comparingDouble(g -> g.rc.dist(me)));
+	    boolean any = false;
+	    for(Gob g : stray) {
+		ctx.check();
+		List<Coord2d> free = Pottery.freespots(ctx, tiles, p, g);
+		if(free.isEmpty())
+		    continue;
+		final Coord2d from = g.rc;
+		free.sort(Comparator.comparingDouble(c -> c.dist(from)));
+		final long id = g.id;
+		if(!Swill.lift(ctx, g)) {
+		    ctx.log("Pots: a pot off the pattern in %s couldn't be lifted; it is left", a.name);
+		    gaveup.add(id);
+		    continue;
+		}
+		boolean down = false;
+		for(int i = 0; (i < free.size()) && (i < 3) && !down; i++)
+		    down = setdown(ctx, id, free.get(i));
+		if(!down) {
+		    Gob o = Animals.byid(ctx, id);
+		    if((o != null) && BotContext.carried(o))
+			LiftDump.downhere(ctx, id);
+		    gaveup.add(id);
+		    notes.add("a pot off the pattern in " + a.name + " couldn't be set down on a spot");
+		    continue;
+		}
+		moved++;
+		any = true;
+		break;	/* the free spots have changed: look again */
+	    }
+	    if(!any)
+		break;
+	}
+	return(moved);
+    }
+
     /* The Garden area to bring the next pot to: one known to have a free spot, else the next one walked to and counted. Null: none has room. */
     private Areas.Area garden(BotContext ctx, List<Areas.Area> gardens) {
 	List<Areas.Area> c = new ArrayList<>(gardens);
@@ -287,11 +367,7 @@ public class PotBot extends Bot {
 	    c.remove(a);
 	    Integer r = room.get(a.id);
 	    if(r == null) {
-		Construction.Plan p = Pottery.plan(a);
-		Area tiles = ctx.arrive(a);
-		r = (p == null) ? 0 : Pottery.freespots(ctx, tiles, p, null).size();
-		room.put(a.id, r);
-		ctx.log("Pots: %s has %d free pot spot(s)", a.name, r);
+		r = scout(ctx, a, false);
 	    }
 	    if(r > 0)
 		return(a);
