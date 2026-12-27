@@ -317,13 +317,18 @@ public class PressBot extends Bot {
 	boolean room = (BARREL_L - cur.l) >= Math.max(inpress, PRESS_GRAPES) * GRAPE_L - 0.001;
 	for(int tries = 0; tries < 3; tries++) {
 	    final long mk0 = BotContext.marker(p);
+	    final long t0 = System.currentTimeMillis();
+	    final String snd = GameFacts.s("sfx.liquid");
 	    ctx.rclick(p);
-	    /* Still walking there means the click is on its way. Standing still with the press unchanged: nothing more goes in. */
+	    /*
+	     * The pouring sound says juice moved. Still walking there means the click is on its way; standing
+	     * still with no sound and the press unchanged, the barrel is full.
+	     */
 	    Coord2d last = ctx.mypos();
 	    long still = System.currentTimeMillis();
-	    while(BotContext.marker(p) == mk0) {
+	    while((BotContext.marker(p) == mk0) && !Sounds.heard(t0, snd)) {
 		ctx.check();
-		ctx.waitfor(() -> BotContext.marker(p) != mk0, 250);
+		ctx.waitfor(() -> (BotContext.marker(p) != mk0) || Sounds.heard(t0, snd), 250);
 		Coord2d me = ctx.mypos();
 		long now = System.currentTimeMillis();
 		if((me != null) && ((last == null) || (me.dist(last) > 0.5))) {
@@ -333,8 +338,16 @@ public class PressBot extends Bot {
 		if(now - still > 3000)
 		    break;
 	    }
+	    boolean poured = Sounds.heard(t0, snd);
+	    /* The press's look follows the sound. */
+	    if(poured)
+		ctx.waitfor(() -> (BotContext.marker(p) & jb) == 0, 1000);
 	    if(((BotContext.marker(p) & jb) == 0) || !room)
 		break;
+	    if(!poured && (BotContext.marker(p) == mk0)) {
+		ctx.log("Press: no pouring sound; the barrel takes no more");
+		break;
+	    }
 	    ctx.log("Press: juice is still in the press after the barrel was used on it; using it again");
 	}
 	boolean all = (BotContext.marker(p) & jb) == 0;
