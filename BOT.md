@@ -60,6 +60,8 @@ Source is in `src/haven/bot/`, scripts in `src/haven/bot/scripts/`.
 
 A column of buttons at the left edge, one per category (Storage, Farming, Travel, Tools). A category opens a row of its bots.
 
+Every bot and category has its own pixel art icon (`src/haven/boticons/NAME.png`, made with PixelLab). An icon name with no picture there is drawn in code.
+
 - Bots without settings start at once. Others open a Run box with the job line; replace the words in capitals or click an area name, then Run.
 - Right-click a bot for its settings form.
 - "Add to bar" in the Run box saves the job as a button of its own.
