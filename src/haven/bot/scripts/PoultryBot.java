@@ -25,6 +25,12 @@ public class PoultryBot extends Bot {
     static final Coord BIRD = Coord.of(2, 2), BODY = Coord.of(1, 2);
     /* Free inventory squares wanted before a bird is butchered (feathers, entrails, brain, bone, meat, wishbone). */
     static final int ROOM = 6;
+    /*
+     * The layout of an Egg laying coop (owner's picture, 2026-12-27): a hen on each of these squares of
+     * the 8x8 grid, two rows of four, each with the 2x2 squares under it left free for its eggs. Only
+     * for Egg laying coops.
+     */
+    static final Coord[] SPOTS = {Coord.of(0, 0), Coord.of(2, 0), Coord.of(4, 0), Coord.of(6, 0), Coord.of(0, 4), Coord.of(2, 4), Coord.of(4, 4), Coord.of(6, 4)};
 
     static class Kind {
 	final String label, hen, cock, baby, egg;
@@ -256,6 +262,102 @@ public class PoultryBot extends Bot {
 	    takeeggs(ctx, s);
 	if(s.is(Coops.BREED) && (s.babies > 0))
 	    sendyoung(ctx, s);
+	arrange(ctx, s);
+    }
+
+    /* The default layout */
+
+    private static Coord slotof(WItem w) {
+	return(w.c.sub(1, 1).div(Inventory.sqsz));
+    }
+
+    private static boolean onspot(WItem w) {
+	Coord c = slotof(w);
+	for(Coord sp : SPOTS) {
+	    if(sp.equals(c))
+		return(true);
+	}
+	return(false);
+    }
+
+    /* The first layout spot of inv whose 2x2 squares are free (not counting item but). null: none, or not an 8x8 coop. */
+    private Coord freespot(BotContext ctx, Inventory inv, WItem but) {
+	if((inv.isz.x < 8) || (inv.isz.y < 8))
+	    return(null);
+	boolean[][] used = new boolean[inv.isz.x][inv.isz.y];
+	for(WItem w : ctx.items(inv)) {
+	    if(w == but)
+		continue;
+	    Coord ul = slotof(w), sz = BotContext.itemsize(w);
+	    for(int x = Math.max(0, ul.x); (x < ul.x + sz.x) && (x < inv.isz.x); x++) {
+		for(int y = Math.max(0, ul.y); (y < ul.y + sz.y) && (y < inv.isz.y); y++)
+		    used[x][y] = true;
+	    }
+	}
+	for(Coord sp : SPOTS) {
+	    if(!used[sp.x][sp.y] && !used[sp.x + 1][sp.y] && !used[sp.x][sp.y + 1] && !used[sp.x + 1][sp.y + 1])
+		return(sp);
+	}
+	return(null);
+    }
+
+    /* Picks w up and sets it down on square sp of inv; true once it lies there. */
+    private boolean setdown(BotContext ctx, Inventory inv, WItem w, Coord sp) {
+	ctx.take(w);
+	if(!ctx.waitfor(ctx::holding, 3000))
+	    return(false);
+	ctx.putheld(inv, sp);
+	if(ctx.waitfor(() -> !ctx.holding(), 3000))
+	    return(true);
+	ctx.putback();
+	return(false);
+    }
+
+    /* A carried bird into a coop: onto a free layout spot of an Egg laying coop, else wherever the game puts it. */
+    private boolean putin(BotContext ctx, State s, Inventory inv, WItem w) {
+	if(s.is(Coops.LAY)) {
+	    Coord sp = freespot(ctx, inv, null);
+	    if((sp != null) && setdown(ctx, inv, w, sp))
+		return(true);
+	    if(w.parent == null)
+		return(false);
+	}
+	return(xfer(ctx, ctx.maininv(), w));
+    }
+
+    /* The hens of an Egg laying coop that sit off the layout are moved onto its free spots (after its eggs were taken). */
+    private void arrange(BotContext ctx, State s) {
+	if(!s.is(Coops.LAY))
+	    return;
+	Inventory inv = open(ctx, s);
+	if(inv == null)
+	    return;
+	int n = 0;
+	for(int i = 0; i < SPOTS.length; i++) {
+	    ctx.check();
+	    WItem off = null;
+	    for(WItem w : ctx.items(inv)) {
+		String nm = BotContext.itemname(w);
+		if((nm != null) && (nm.equals(s.kind.hen) || nm.equals(s.kind.cock)) && !onspot(w)) {
+		    off = w;
+		    break;
+		}
+	    }
+	    if(off == null)
+		break;
+	    Coord sp = freespot(ctx, inv, off);
+	    if(sp == null) {
+		ctx.log("Poultry: the %s has a bird off the layout and no free spot for it (eggs in the way, or more than %d birds); left as it is", s.name(), SPOTS.length);
+		break;
+	    }
+	    WItem w = off;
+	    if(!setdown(ctx, inv, w, sp))
+		break;
+	    ctx.waitfor(() -> w.parent == null, 2000);
+	    n++;
+	}
+	if(n > 0)
+	    ctx.log("Poultry: %d bird(s) of the %s moved onto the laying layout", n, s.name());
     }
 
     /* Moving things between a coop and the inventory */
@@ -722,7 +824,7 @@ public class PoultryBot extends Bot {
 		List<Bird> stuck = new ArrayList<>();
 		for(Bird b : held) {
 		    WItem w = (dinv == null) ? null : itemof(ctx, ctx.maininv(), b);
-		    if((w != null) && xfer(ctx, ctx.maininv(), w)) {
+		    if((w != null) && putin(ctx, first.dest, dinv, w)) {
 			moved++;
 			ctx.log("Poultry: %s q%.1f moved from the %s to the %s", name(b), b.q, b.from.name(), b.dest.name());
 		    } else {
