@@ -454,6 +454,7 @@ public class DepositBot extends Bot {
 	if(!overflow.isEmpty() && any(ctx, spare)) {
 	    Comparator<WItem> order = quality ? Comparator.comparingDouble(BotContext::q) : null;
 	    Set<Integer> ovl = new LinkedHashSet<>(overflow);
+	    boolean full = false;
 	    while(!ovl.isEmpty() && any(ctx, spare)) {
 		ctx.check();
 		Areas.Area a = nearest(ctx, ovl);
@@ -471,13 +472,18 @@ public class DepositBot extends Bot {
 		boolean obarrels = !quality && !Barrels.inarea(ctx, tiles).isEmpty();
 		if(!obarrels && ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS))).isEmpty()) {
 		    ctx.log("Overflow area %s has no containers; trying the next one", a.name);
+		    full = true;
 		    continue;
 		}
 		if(obarrels)
 		    Barrels.put(ctx, tiles, spare);
 		Storing.deposit(ctx, tiles, spare, Storing.DEFCONTAINERS, order);
 		ctx.log(any(ctx, spare) ? "Overflow area %s is full; trying the next one" : "Overflow area %s: done", a.name);
+		full |= any(ctx, spare);
 	    }
+	    /* No room in any Overflow area reached: the rest is dumped, whatever the item (tools and gear stay). */
+	    if(full)
+		Storing.overflowfull(ctx, spare);
 	}
 	/* What's still here from the plan. */
 	Set<String> still = new TreeSet<>();
@@ -489,7 +495,7 @@ public class DepositBot extends Bot {
 	    ctx.log("Inventory deposited.");
 	else
 	    ctx.log("Deposit finished; still in the inventory: %s%s", String.join(", ", still),
-		    noaway ? " (no room in their areas)" : nooverflow ? " (an order run: Overflow is not used)" : overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left)");
+		    noaway ? " (no room in their areas)" : nooverflow ? " (an order run: Overflow is not used)" : overflow.isEmpty() ? " (give an area the Overflow role to take what doesn't fit)" : " (no overflow room left, and not dumped: no Dumping zone in reach, or tools)");
     }
 
     private static boolean kept(String nm, List<String> keep) {
