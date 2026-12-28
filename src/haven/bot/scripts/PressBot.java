@@ -39,7 +39,7 @@ public class PressBot extends Bot {
     private Bar cur = null;
     private Coord2d spot = null;
     private boolean nograpes = false, stuck = false, lastgrapes = false, seedhome = true;
-    private int pressed = 0, full = 0;
+    private int pressed = 0, full = 0, nodraw = 0;
     /* Grapes pressed since the juice was last drawn off. */
     private int inpress = 0;
 
@@ -398,10 +398,16 @@ public class PressBot extends Bot {
 		cur.l = now;
 	    ctx.log("Press: juice drawn off; the barrel holds %.1f l", cur.l);
 	    if((had > 0) && (now >= 0) && (now < before + 0.05)) {
+		/* The juice stays in the press for the next barrel, which takes it first; twice in a row ends the job. */
+		if(hasjuice(ctx) && !bars.isEmpty() && (++nodraw < 2)) {
+		    ctx.log("Press: this barrel took no juice from the press; it goes back and the next one is fetched");
+		    return;
+		}
 		notes.add("the barrel took no juice from the press; the job stopped");
 		stuck = true;
 		return;
 	    }
+	    nodraw = 0;
 	    if(!all) {
 		if(grapesfor(BARREL_L - cur.l) > 0) {
 		    notes.add("the press kept its juice though the barrel had room; the job stopped");
