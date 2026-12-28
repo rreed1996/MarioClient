@@ -162,6 +162,7 @@ public class ManageBot extends Bot {
 	    for(Areas.Area a : ctx.areas.all())
 		if(a.has(Areas.QSEEDS, null)) qnames.add(a.name);
 	}
+	Surplus.forgetcarried();
 	for(String qn : qnames) {
 	    ctx.check();
 	    Areas.Area a = ctx.areas.byname(qn);
@@ -171,6 +172,8 @@ public class ManageBot extends Bot {
 	    }
 	    qchest += Surplus.halve(ctx, a, dry);
 	}
+	/* What the chests gave up is carried along the row and delivered in one round. */
+	Surplus.delivered(ctx);
 
 	/* 4: troughs in the Swill trough areas by the fields: carried to their Swill area, emptied, put back. */
 	int ftr = Swill.collect(ctx, dry);
@@ -202,10 +205,18 @@ public class ManageBot extends Bot {
      * and to seen (per item: container, its stacks) for taking out afterwards.
      */
     static int[] scan(BotContext ctx, Areas.Area s, List<String> pats, List<Map<Long, List<double[]>>> seen, List<double[]> stacks, int tag, boolean dry) {
-	int total = 0, used = 0, missed = 0;
+	int total = 0, used = 0, missed = 0, unopened = 0;
 	Area tiles = ctx.arrive(s);
 	for(Gob c : ctx.gobs(BotContext.inarea(tiles).and(BotContext.named(Storing.DEFCONTAINERS)))) {
 	    ctx.check();
+	    /* Empty by its look and of a known size: counted as that many free squares without opening it
+	     * (about 200 empty cupboards were opened each night, 3.5 s apiece; owner, 2026-12-28). */
+	    int known = FullLooks.looksempty(c) ? FullLooks.squares(BotContext.resname(c)) : 0;
+	    if(known > 0) {
+		total += known;
+		unopened++;
+		continue;
+	    }
 	    if(!ctx.approach(c, 1.5 * MCache.tilesz.x)) {
 		missed++;
 		continue;
@@ -237,6 +248,8 @@ public class ManageBot extends Bot {
 	    }
 	    ctx.closewait(inv);
 	}
+	if(unopened > 0)
+	    ctx.log("InvMan: %d container(s) in %s look empty and were counted without opening", unopened, s.name);
 	return(new int[] {total, used, missed});
     }
 
