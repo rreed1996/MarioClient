@@ -111,6 +111,7 @@ public class PressBot extends Bot {
 	    if(cur != null)
 		putback(ctx);
 	}
+	grapesback(ctx);
 	try {
 	    seedsaway(ctx);
 	} catch(BotContext.Stopped e) {
@@ -311,10 +312,14 @@ public class PressBot extends Bot {
 	ctx.approach(p, 2 * MCache.tilesz.x);
 	/*
 	 * A press that isn't full takes juice from a barrel holding some instead of giving its own; full, or
-	 * with the barrel empty, it gives. So a click that leaves juice in the press is followed by another,
-	 * as long as the barrel has room for all the press can hold.
+	 * with the barrel empty, it gives. So a click that leaves juice in the press is followed by another.
 	 */
-	boolean room = (BARREL_L - cur.l) >= Math.max(inpress, PRESS_GRAPES) * GRAPE_L - 0.001;
+	/*
+	 * Seen: 94 l in the barrel and 6 l in the press; the barrel gave 4 l to fill the press, and a second
+	 * use would have taken all 10. So what counts is the juice of both fitting the barrel; with the
+	 * press's amount unknown (juice found waiting), a full press must fit.
+	 */
+	boolean room = (BARREL_L - cur.l) >= ((inpress > 0) ? inpress : PRESS_GRAPES) * GRAPE_L - 0.001;
 	for(int tries = 0; tries < 3; tries++) {
 	    final long mk0 = BotContext.marker(p);
 	    final long t0 = System.currentTimeMillis();
@@ -675,6 +680,32 @@ public class PressBot extends Bot {
 	}
 	if(got == 0)
 	    nograpes = true;
+    }
+
+    /* Grapes still carried when the job ends go back to the Storage areas that take them; never to swill or the ground. */
+    private void grapesback(BotContext ctx) {
+	String nm = GameFacts.s("item.grapes");
+	if(Inv.units(ctx, PressBot::grape) == 0)
+	    return;
+	try {
+	    for(Areas.Area s : ctx.areas.storageareas(ctx.lc, nm, -1)) {
+		ctx.check();
+		Predicate<WItem> here = w -> grape(w) && s.putsq(nm, BotContext.q(w));
+		int n0 = Inv.units(ctx, here);
+		if(n0 == 0)
+		    continue;
+		Area tiles = ctx.arrive(s);
+		Storing.storein(ctx, s, tiles, here, Areas.storagekind(s), false, null);
+		ctx.log("Press: %d grape(s) left over put back in %s", n0 - Inv.units(ctx, here), s.name);
+	    }
+	} catch(BotContext.Stopped e) {
+	    throw(e);
+	} catch(RuntimeException e) {
+	    ctx.log("Press: the grapes left over couldn't be put back: %s", e.getMessage());
+	}
+	int left = Inv.units(ctx, PressBot::grape);
+	if(left > 0)
+	    notes.add(left + " grape(s) left over stay in the inventory: no Storage area took them");
     }
 
     /* Carried grape seeds: storage, swill, the dump; what nothing takes is dropped. */
