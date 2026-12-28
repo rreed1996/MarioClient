@@ -951,7 +951,10 @@ public class SelfTestBot extends Bot {
 	    if(StackUp.gains((int[])c[0], (Integer)c[1], (Integer)c[2]) != (Boolean)c[3])
 		throw(new Fail(Arrays.toString((int[])c[0]) + ", limit " + c[1] + ", largest " + c[2] + ": expected " + c[3]));
 	}
-	return(cases.length + " cases");
+	Map<String, Integer> m = StackUp.parse(Arrays.asList("gfx/invobjs/leek\t3", "gfx/invobjs/suckmaw\t1", "bad line", "gfx/invobjs/bone\tx"));
+	if((m.size() != 2) || (m.get("gfx/invobjs/leek") != 3) || (m.get("gfx/invobjs/suckmaw") != 1))
+	    throw(new Fail("stack sizes file read as " + m));
+	return(cases.length + " cases, sizes file read");
     }
 
     /* wood=plane from the menu takes planetree logs and boards, not other woods; "Any wood" is any. */

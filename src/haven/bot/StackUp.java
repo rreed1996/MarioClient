@@ -1,15 +1,70 @@
 package haven.bot;
 
 import haven.*;
+import java.nio.file.*;
 import java.util.*;
 
 /*
  * Combines the loose items and part stacks in an open inventory into as few squares as the game
  * allows. Items in a stack keep their own quality. Seeds are left alone: their amounts average.
+ * File stacksizes.txt: item<TAB>most a stack of it holds (1: doesn't stack).
  */
 public class StackUp {
-    /* The most a stack of each item holds, once an attempt showed it (1: doesn't stack). Kept while the client runs. */
+    public static final String FILE = "stacksizes.txt";
+    /* The most a stack of each item holds, once an attempt showed it (1: doesn't stack). As in the file. */
     private static final Map<String, Integer> limits = new HashMap<>();
+    private static long stamp = -1;
+
+    /* The file's lines as item -> size. Lines that don't read are left out. */
+    public static Map<String, Integer> parse(List<String> lines) {
+	Map<String, Integer> ret = new TreeMap<>();
+	for(String ln : lines) {
+	    String[] p = ln.split("\t");
+	    if(p.length < 2)
+		continue;
+	    try {
+		int n = Integer.parseInt(p[1].trim());
+		if(!p[0].isEmpty() && (n > 0))
+		    ret.put(p[0], n);
+	    } catch(NumberFormatException e) {
+	    }
+	}
+	return(ret);
+    }
+
+    private static long filetime() {
+	try {
+	    return(Files.getLastModifiedTime(Store.dir().resolve(FILE)).toMillis());
+	} catch(Exception e) {
+	    return(0);
+	}
+    }
+
+    /* Reads the file again when it changed: every client on the computer writes what it learns there. */
+    private static void load() {
+	long t = filetime();
+	if(t == stamp)
+	    return;
+	stamp = t;
+	limits.clear();
+	limits.putAll(parse(Store.read(FILE)));
+    }
+
+    /* Sets (n > 0) or forgets an item's size, in the file too. */
+    private static void learn(String nm, int n) {
+	synchronized(limits) {
+	    load();
+	    if(n > 0)
+		limits.put(nm, n);
+	    else
+		limits.remove(nm);
+	    List<String> out = new ArrayList<>();
+	    for(Map.Entry<String, Integer> e : new TreeMap<>(limits).entrySet())
+		out.add(e.getKey() + "\t" + e.getValue());
+	    Store.write(FILE, out);
+	    stamp = filetime();
+	}
+    }
     /* The largest stack of each item seen so far. */
     private static final Map<String, Integer> seen = new HashMap<>();
     /* Attempts in a row that should have joined an item's stacks and didn't. At 3 it is left alone. */
@@ -76,11 +131,18 @@ public class StackUp {
     private static boolean gains(String nm, List<WItem> l) {
 	int[] n = sizes(l);
 	synchronized(limits) {
+	    load();
 	    for(int s : n)
 		seen.merge(nm, s, Math::max);
+	    /* A larger stack than the size remembered: that size was wrong, and is learned again. */
+	    int lim = limits.getOrDefault(nm, 0);
+	    if((lim > 0) && (seen.get(nm) > lim)) {
+		learn(nm, 0);
+		lim = 0;
+	    }
 	    if(misses.getOrDefault(nm, 0) >= 3)
 		return(false);
-	    return(gains(n, limits.getOrDefault(nm, 0), seen.getOrDefault(nm, 1)));
+	    return(gains(n, lim, seen.getOrDefault(nm, 1)));
 	}
     }
 
@@ -146,10 +208,13 @@ public class StackUp {
 	    last = after.length;
 	    if(Arrays.equals(before, after)) {
 		/* Nothing joined: they are as large as they get. */
+		int most;
 		synchronized(limits) {
-		    limits.put(nm, seen.getOrDefault(nm, 1));
+		    most = seen.getOrDefault(nm, 1);
+		    learn(nm, most);
 		    misses.merge(nm, 1, Integer::sum);
 		}
+		ctx.note((most > 1) ? "A stack of %s holds %d at most; remembered, not tried again" : "%s doesn't stack; remembered, not tried again", Inv.shortname(nm), most);
 		break;
 	    }
 	    synchronized(limits) {misses.remove(nm);}
