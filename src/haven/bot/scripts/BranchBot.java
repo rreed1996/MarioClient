@@ -76,6 +76,47 @@ public class BranchBot extends Bot {
 	return(ret);
     }
 
+    /*
+     * Puts an axe in one hand: the one worn, on the belt or in the inventory (or the one picked with Choose
+     * tools); with none on the character, an axe kind of the tool library is borrowed from a Tool storage
+     * area and goes back there when the job ends. Only one hand is freed, so a traveller's sack in the
+     * other stays on. A sack never comes off over items standing in the squares it adds: when they have
+     * no room elsewhere, the inventory is stored first and the axe tried again (owner), so nothing is
+     * dropped. Null when an axe is on, else why not.
+     */
+    private String axe(BotContext ctx) throws Exception {
+	if(EquipSets.worn(ctx, Felling::isaxe) != null)
+	    return(null);
+	String err = wearaxe(ctx);
+	if((err != null) && (Tools.sacksworn(ctx) > 0) && (ctx.freeslots(ctx.maininv()) < ctx.maininv().isz.x * ctx.maininv().isz.y)) {
+	    ctx.log("%s: %s; storing what is carried before a sack comes off, then trying again", TITLE, err);
+	    Set<String> vessels = new HashSet<>(Arrays.asList(Needs.VESSELS));
+	    deposit(ctx, nm -> (nm != null) && !Felling.isaxe(nm) && !Tools.issack(nm) && !vessels.contains(Inv.shortname(nm).toLowerCase()));
+	    err = wearaxe(ctx);
+	}
+	return(err);
+    }
+
+    private static String wearaxe(BotContext ctx) {
+	String pick = ctx.toolpicks.get("axe");
+	if((pick != null) && !pick.trim().isEmpty())
+	    return(Tools.put(ctx, Felling::isaxe, "axe"));
+	String err = EquipSets.wearone(ctx, Felling::isaxe, Tools::issack, "axe");
+	if((err == null) || !err.startsWith("no axe"))
+	    return(err);
+	/* None on the character: borrowed from Tool storage. */
+	for(String nm : ToolLib.names()) {
+	    ToolLib.Tool t = ToolLib.byname(nm);
+	    if((t == null) || !Felling.isaxe(t.res))
+		continue;
+	    ctx.toolpicks.put("axe", t.name);
+	    if(Tools.put(ctx, Felling::isaxe, "axe") == null)
+		return(null);
+	}
+	ctx.toolpicks.remove("axe");
+	return(err + ", and none could be taken from a Tool storage area");
+    }
+
     private static int branches(BotContext ctx) {
 	return(Inv.units(ctx, w -> isbranch(BotContext.itemname(w))));
     }
@@ -234,6 +275,13 @@ public class BranchBot extends Bot {
 	    want = Integer.MAX_VALUE / 2;
 	String wood = LogWork.woodname(arg(args, "wood", "any"));
 	int per = (int)GameFacts.i("branch.perblock");
+	/* Splitting a block takes an axe in the hand (owner: a run without one split nothing). */
+	int sacks0 = Tools.sacksworn(ctx);
+	String terr = axe(ctx);
+	if(terr != null) {
+	    AutoRun.setmade(0);
+	    throw(new IllegalStateException("can't split blocks into branches: " + terr + ". Give the character an axe (hands, belt or inventory) or keep one in a Tool storage area"));
+	}
 	/* Order runs: enough milk in the Drinking hubs first, or the order waits. */
 	String mc = Milk.ordercheck(ctx);
 	if(mc != null) {
@@ -321,6 +369,15 @@ public class BranchBot extends Bot {
 	    int kept = deposit(ctx, nm -> isblock(nm, wood));
 	    if(kept > 0)
 		ctx.log("%s: %d block(s) not split found no room in storage and stay in the inventory", TITLE, kept);
+	}
+	/* A sack that made way for the axe goes back on (the axe to the belt or the inventory). */
+	while(Tools.sacksworn(ctx) < sacks0) {
+	    int n0 = Tools.sacksworn(ctx);
+	    String serr = EquipSets.wearone(ctx, Tools::issack, Tools::issack, "traveller's sack", true);
+	    if((serr != null) || (Tools.sacksworn(ctx) <= n0)) {
+		ctx.log("%s: the traveller's sack didn't go back on%s", TITLE, (serr != null) ? (": " + serr) : "");
+		break;
+	    }
 	}
 	AutoRun.setmade(made);
 	if(windowend)
