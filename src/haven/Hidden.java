@@ -95,7 +95,7 @@ public class Hidden {
 
 	/* When the frame being drawn was handed to the graphics card (0 when none is), and frames drawn so far. */
 	private volatile long drawing = 0;
-	private long frames = 0;
+	private long frames = 0, lasthung = 0;
 
 	/*
 	 * A frame that fails to draw is reported and the next one drawn: with this thread gone the
@@ -121,7 +121,14 @@ public class Hidden {
 			note("frame " + frames + " failed to draw (" + row + " in a row): " + cause(e));
 			if(failed++ < 5)
 			    new Warning(e, "hidden run: a frame failed to draw; going on").issue();
-			if(contextlost(e) || (row >= 200)) {
+			/*
+			 * After a driver reset not every game is told its context is lost (seen: one of three got
+			 * GL error 1282 from the buffer tracking instead, drew no more and worked on blind). A frame
+			 * that fails right after the card held one for seconds is taken as the same loss.
+			 */
+			long fnow = System.currentTimeMillis();
+			boolean hung = ((fnow - t0) >= HUNG) || ((fnow - lasthung) < 30000);
+			if(contextlost(e) || hung || (row >= 200)) {
 			    lost("the graphics were lost (the graphics driver was reset): the game can't draw any more");
 			    return;
 			}
@@ -130,6 +137,8 @@ public class Hidden {
 			frames++;
 		    }
 		    long took = System.currentTimeMillis() - t0;
+		    if(took >= HUNG)
+			lasthung = System.currentTimeMillis();
 		    if(took >= SLOW)
 			note("frame " + frames + " took " + took + " ms to draw");
 		}
@@ -154,6 +163,8 @@ public class Hidden {
 	}
     }
 
+    /* A frame the card held this long (milliseconds) and a failed frame within half a minute of it: the driver was reset. Loading frames reach about 8 s but don't fail. */
+    private static final long HUNG = 5000;
     /* A frame slower than this is noted in the client's error file (milliseconds). */
     private static final long SLOW = 1000;
     /* A frame still drawing after this long means the graphics card isn't coming back (milliseconds). */
