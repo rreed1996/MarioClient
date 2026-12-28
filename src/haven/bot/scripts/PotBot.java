@@ -626,19 +626,38 @@ public class PotBot extends Bot {
 	    notes.add("the Garden Pot craft didn't open (is it in this character's craft menu?)");
 	    return;
 	}
-	int got = 0;
-	for(int i = 0; i < can; i++) {
+	int got = 0, fails = 0;
+	while(got < can) {
+	    /* Drinking happens here, between pots: a drink in the middle of a round ends it without a pot. */
 	    ctx.check();
 	    Makewindow m = RecipeBot.craftwnd(ctx);
-	    if(m == null)
-		break;
+	    if(m == null) {
+		ctx.act("craft", "gpotdough");
+		if(!ctx.waitfor(() -> RecipeBot.craftwnd(ctx) != null, 5000))
+		    break;
+		m = RecipeBot.craftwnd(ctx);
+	    }
 	    final int c0 = Taking.carried(ctx, PotBot::unfired);
-	    synchronized(ctx.ui) {m.wdgmsg("make", 0);}
-	    if(!LightingBot.until(ctx, () -> Taking.carried(ctx, PotBot::unfired) > c0, 60000)) {
+	    boolean ok;
+	    try(AutoCloseable h = Needs.hold()) {
+		synchronized(ctx.ui) {m.wdgmsg("make", 0);}
+		ok = LightingBot.until(ctx, () -> Taking.carried(ctx, PotBot::unfired) > c0, 60000);
+	    } catch(RuntimeException e) {
+		throw(e);
+	    } catch(Exception e) {
+		throw(new RuntimeException(e));
+	    }
+	    if(ok) {
+		got++;
+		fails = 0;
+		continue;
+	    }
+	    /* A round cut short is tried again while there is clay for it. */
+	    if((++fails >= 3) || (Taking.carried(ctx, clay) < 10)) {
 		notes.add("the wheel gave no pot (clay, the wheel, or room in the inventory)");
 		break;
 	    }
-	    got++;
+	    ctx.log("Pots: no pot came from that round; trying again");
 	}
 	RecipeBot.closecraft(ctx);
 	ctx.log("Pots: %d of %d pot(s) shaped at the wheel in %s", got, can, potter.name);
