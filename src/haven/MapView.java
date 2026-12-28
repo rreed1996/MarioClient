@@ -1540,6 +1540,19 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	}
     }
 
+    /* True while the next drawn frame has work that can't wait: a click being worked out, or something being placed. */
+    public boolean drawpending() {
+	if(placing != null)
+	    return(true);
+	synchronized(delayed) {
+	    if(!delayed.isEmpty())
+		return(true);
+	}
+	synchronized(delayed2) {
+	    return(!delayed2.isEmpty());
+	}
+    }
+
     protected void undelay(Collection<Delayed> list, GOut g) {
 	synchronized(list) {
 	    for(Delayed d : list)

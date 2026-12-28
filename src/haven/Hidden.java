@@ -3,12 +3,26 @@ package haven;
 import haven.render.*;
 import haven.iosys.tk.*;
 
-/* Hidden scheduled runs (mario.hidden=1): no window and no sound. The game still draws, offscreen,
- * so run videos and screenshots keep their pictures. */
+/* Hidden scheduled runs (mario.hidden=1): no window and no sound. The game ticks HZ times a second but
+ * draws its picture, offscreen, only DRAWHZ times a second, or at once when a picture is asked for (a
+ * screenshot, a still, the run video) or a click or a placement is waiting on the next frame. */
 public class Hidden {
     public static final boolean on = AutoRun.on && "1".equals(Utils.getprop("mario.hidden", "0"));
-    /* Frames a second when hidden: enough for the run video (AutoRun.RECFPS). */
+    /* Ticks a second when hidden: enough for the run video (AutoRun.RECFPS) when one is recorded. */
     private static final double HZ = 20;
+    /*
+     * Pictures drawn a second when nothing asks for one (mario.hiddenhz). Drawing also sends the map
+     * requests and loads the view, so it never stops altogether; 20 draws as before.
+     */
+    private static final double DRAWHZ = drawhz();
+
+    private static double drawhz() {
+	try {
+	    return(Math.max(0.2, Math.min(HZ, Double.parseDouble(Utils.getprop("mario.hiddenhz", "2")))));
+	} catch(NumberFormatException e) {
+	    return(2);
+	}
+    }
 
     private static class Loop extends UILoop {
 	private final FragColor<Texture.Image<Texture2D>> col;
@@ -32,6 +46,28 @@ public class Hidden {
 
 	protected double framedur() {
 	    return(Math.max(super.framedur(), 1.0 / HZ));
+	}
+
+	private double lastdraw = 0;
+	private long drawn = 0, skipped = 0;
+
+	/* Before the game itself is up (login, character list) every frame is drawn, as that is short. */
+	protected boolean drawframe(UI ui) {
+	    double now = Utils.rtime();
+	    boolean want = (now - lastdraw >= (1.0 / DRAWHZ)) || ui.drawpending();
+	    if(!want) {
+		GameUI gui = ui.root.findchild(GameUI.class);
+		want = (gui == null) || (gui.map == null) || gui.map.drawpending();
+	    }
+	    if(want) {
+		lastdraw = now;
+		drawn++;
+	    } else {
+		skipped++;
+	    }
+	    if(((drawn + skipped) % 72000) == 0)
+		note("pictures drawn " + drawn + ", frames left undrawn " + skipped);
+	    return(want);
 	}
     }
 

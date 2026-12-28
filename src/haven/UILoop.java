@@ -262,7 +262,14 @@ public abstract class UILoop implements Console.Directory {
 	return(base);
     }
 
+    /* False skips the picture for this frame: the game still ticks, only nothing is drawn (hidden runs). */
+    protected boolean drawframe(UI ui) {
+	return(true);
+    }
+
     private void display(UI ui, Render buf) {
+	if(!drawframe(ui))
+	    return;
 	Pipe base = basestate();
 	base.prep(FragColor.blend(new BlendMode()));
 	Area wnd = Area.sized(ui.root.sz);

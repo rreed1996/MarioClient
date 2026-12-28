@@ -401,6 +401,9 @@ public class AutoRun {
 	recstart = System.currentTimeMillis();
 	if(!record || (result == null) || ffmpeg.isEmpty())
 	    return;
+	/* Hidden runs keep their stills and screenshots but make no video (owner): its 20 pictures a second were most of a bot's drawing. */
+	if(Hidden.on)
+	    return;
 	/* The first picture gives the size; ffmpeg's raw input has one fixed size. */
 	java.awt.image.BufferedImage first = image(g.ui, 5000);
 	if((first == null) || !(first.getRaster().getDataBuffer() instanceof java.awt.image.DataBufferByte))
