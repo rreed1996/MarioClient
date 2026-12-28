@@ -102,6 +102,36 @@ public class Launcher {
 	}
     }
 
+    /*
+     * A test of drawing through Direct3D (Mesa) instead of the graphics card's OpenGL driver: the file
+     * gldir.txt in the Scheduler's folder names the folder holding Mesa's opengl32.dll on its first line;
+     * a second line may list the schedule numbers it is for (commas), else every scheduled run. Read at
+     * each start, so removing the file ends the test. Games played by hand never use it.
+     */
+    static String gldir(SchedData.Schedule s) {
+	try {
+	    Path f = SchedData.dir().resolve("gldir.txt");
+	    if(!Files.exists(f))
+		return(null);
+	    List<String> ls = Files.readAllLines(f);
+	    if(ls.isEmpty() || ls.get(0).trim().isEmpty())
+		return(null);
+	    Path dir = Paths.get(ls.get(0).trim());
+	    if(!Files.exists(dir.resolve("opengl32.dll")))
+		return(null);
+	    if((ls.size() > 1) && !ls.get(1).trim().isEmpty()) {
+		boolean mine = false;
+		for(String id : ls.get(1).split(","))
+		    mine |= id.trim().equals(Integer.toString(s.id));
+		if(!mine)
+		    return(null);
+	    }
+	    return(dir.toAbsolutePath().toString());
+	} catch(Exception e) {
+	    return(null);
+	}
+    }
+
     public static Result run(SchedData d, SchedData.Schedule s) {
 	SchedData.Account a = d.account(s.account);
 	if(a == null)
@@ -155,7 +185,12 @@ public class Launcher {
 							     /* Recorded runs: the client records its window with ffmpeg (AutoRun.startrec). */
 							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),
 							     "-jar", jar.toString()));
+	    String gl = gldir(s);
+	    if(gl != null)
+		cmd.add(1, "-Dmario.gldir=" + gl);
 	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+	    if(gl != null)
+		pb.environment().put("GALLIUM_DRIVER", "d3d12");
 	    pb.redirectOutput(runs.resolve("client-out-" + s.id + ".txt").toFile());
 	    pb.redirectError(runs.resolve("client-err-" + s.id + ".txt").toFile());
 	    Process p = pb.start();

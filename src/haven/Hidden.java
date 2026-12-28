@@ -215,6 +215,11 @@ public class Hidden {
 	}
 	Coord sz = Utils.getprefc("mainwnd/size", Coord.of(1024, 768));
 	Environment env = (ac instanceof JOGLOffscreen) ? new Pump((JOGLOffscreen)ac) : ac.env();
+	try {
+	    Environment.Caps caps = env.caps();
+	    note("drawing with " + caps.vendor() + ", " + caps.device() + ", " + caps.driver());
+	} catch(Throwable e) {
+	}
 	UILoop loop = new Loop(sz, env);
 	loop.start();
 	try {
