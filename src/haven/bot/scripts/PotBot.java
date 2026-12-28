@@ -701,7 +701,14 @@ public class PotBot extends Bot {
 
     /* Brings the kiln's fuel up to what a firing needs, from the nearest Fuel area. True when it has enough. */
     private boolean fuel(BotContext ctx, Kiln k) {
-	double target = GameFacts.d("num.kiln.fuel"), enough = target - 0.03;
+	/* Read now, not at the start of the run: the last of the old fuel burns away while pots are carried and shaped. */
+	double seen = fuelbar(ctx, k);
+	if(seen >= 0)
+	    k.fuel = seen;
+	double full = GameFacts.d("num.kiln.fuel");
+	/* Pots part-way through a firing (a kiln that ran out early) only need the rest of it, with a little over. */
+	double target = ((k.dry > 0) && !k.fresh) ? Math.min(full, Math.max(0.10, (full * Math.max(0, 100 - k.dry) / 100.0) + 0.05)) : full;
+	double enough = target - 0.01;
 	if(k.fuel >= enough)
 	    return(true);
 	Areas.Area fa = LightingBot.nearest(ctx, Pottery.FUEL);
@@ -722,7 +729,7 @@ public class PotBot extends Bot {
 		break;
 	    }
 	    /* A hair under a whole number is that number: the bar's reading is rounded (23 branches read back as 22.99 branches' worth). */
-	    int want = Math.max(1, (int)Math.ceil(((target + 0.02 - level) / f.share()) - 0.3));
+	    int want = Math.max(1, (int)Math.ceil(((target + 0.005 - level) / f.share()) - 0.3));
 	    want = Math.min(want, 60);
 	    if(Taking.carried(ctx, is) < want) {
 		Areas.Area from = LightingBot.fetch(ctx, fa, is, "gfx/invobjs" + f.item, want);
@@ -883,7 +890,6 @@ public class PotBot extends Bot {
 		final Gob fg = g;
 		if(LightingBot.until(ctx, () -> kburning(fg), 20000)) {
 		    k.burning = true;
-		    k.dry = 0;
 		    lit++;
 		} else {
 		    notes.add("a kiln in " + k.area.name + " didn't catch fire");

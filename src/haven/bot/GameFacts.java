@@ -58,7 +58,7 @@ public class GameFacts {
 	obj("obj.torchpost", "gfx/terobjs/torchpost", "A torch post; a right-click takes the torch it holds onto the cursor");
 	obj("obj.gardenpot", "gfx/terobjs/gardenpot", "A garden pot standing on the ground (lifted and put down like a barrel)");
 	f("num.gardenpot.half", Kind.NUMBER, "2.75", null, null, "Half the width of the square a garden pot gets on a Garden area's grid, in placement units (half a tile wide in all; the pot's own hitbox is only 1.8 units)");
-	f("num.kiln.fuel", Kind.NUMBER, "0.75", null, null, "How full (0-1) a kiln's fuel bar is made before a firing of garden pots (23 branches gave 0.77)");
+	f("num.kiln.fuel", Kind.NUMBER, "0.77", null, null, "How full (0-1) a kiln's fuel bar is made before a firing of garden pots: 23 branches gave 0.77 and finished the pots; 22 (0.73) left them a little short");
 	f("num.kiln.minutes", Kind.NUMBER, "110", null, null, "Minutes a kiln takes to fire garden pots (seen: about 107)");
 	f("num.bucket.litres", Kind.NUMBER, "10", null, null, "Litres a bucket holds");
 	f("num.brazier.coal", Kind.NUMBER, "8", null, null, "Coal a brazier holds");
