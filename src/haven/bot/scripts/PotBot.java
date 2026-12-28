@@ -55,6 +55,17 @@ public class PotBot extends Bot {
 	}
 	if(ctx.holding())
 	    ctx.putback();
+	/* What the character starts with, for the run log: things of other jobs take room pots and clay need. */
+	try {
+	    Map<String, Integer> have = Inv.unitsbyname(ctx);
+	    List<String> hl = new ArrayList<>();
+	    for(Map.Entry<String, Integer> e : have.entrySet())
+		hl.add(e.getValue() + " " + Inv.shortname(e.getKey()));
+	    ctx.log("Pots: starting with %d free inventory square(s); carrying %s", ctx.freeslots(ctx.maininv()), hl.isEmpty() ? "nothing" : String.join(", ", hl));
+	} catch(RuntimeException e) {
+	    if(e instanceof BotContext.Stopped)
+		throw(e);
+	}
 	List<Areas.Area> kas = LightingBot.areas(ctx, Pottery.KILN);
 	if(kas.isEmpty())
 	    throw(new IllegalStateException("No area with the Kiln role. Draw one round the kilns (Bots > Areas)"));
