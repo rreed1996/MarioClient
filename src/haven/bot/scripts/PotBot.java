@@ -113,11 +113,15 @@ public class PotBot extends Bot {
 	else if(need > 0)
 	    notes.add("no new pots are made while finished ones wait for room");
 	/* 4. Fuel and fire for every kiln holding unfired pots. */
-	List<Kiln> ready = new ArrayList<>();
+	List<Kiln> ready = new ArrayList<>(), tofeed = new ArrayList<>();
 	for(Kiln k : kilns) {
+	    if((k.raw > 0) && (!k.burning || k.fresh))
+		tofeed.add(k);
+	}
+	for(int ki = 0; ki < tofeed.size(); ki++) {
 	    ctx.check();
-	    if((k.raw <= 0) || (k.burning && !k.fresh))
-		continue;
+	    Kiln k = tofeed.get(ki);
+	    kilnsafter = tofeed.size() - ki - 1;
 	    if(!fuel(ctx, k))
 		continue;
 	    /* A kiln still burning the last of its old fuel needs no torch once it is fed; one that went out meanwhile does. */
@@ -676,7 +680,9 @@ public class PotBot extends Bot {
 
     /* Fuel */
 
-    private boolean splittried = false;
+    private boolean splitfailed = false;
+    /* Kilns still to be fed after the one being fed. */
+    private int kilnsafter = 0;
     private int brought = 0;
 
     private double fuelbar(BotContext ctx, Kiln k) {
@@ -736,15 +742,20 @@ public class PotBot extends Bot {
 		if(from != null)
 		    src = from;
 	    }
-	    /* No branches left anywhere: blocks are fetched and split into what is missing (the branches job), once a run. */
-	    if((Taking.carried(ctx, is) < want) && f.key.equals("branch") && !splittried) {
-		splittried = true;
-		int miss = want - Taking.carried(ctx, is);
-		ctx.log("Pots: %d branches short; making them from blocks", miss);
+	    /*
+	     * No branches left anywhere: blocks are fetched and split into what is missing (the branches job),
+	     * for this kiln and the ones still to be fed, so no loaded kiln is left unlit (owner). Not tried
+	     * again once a try brought nothing.
+	     */
+	    if((Taking.carried(ctx, is) < want) && f.key.equals("branch") && !splitfailed) {
+		int before = Taking.carried(ctx, is);
+		int miss = (want - before) + (kilnsafter * (int)Math.ceil(GameFacts.d("num.kiln.fuel") / f.share()));
+		ctx.log("Pots: %d branches short for this kiln and the %d still to feed; making them from blocks", miss, kilnsafter);
 		try {
 		    for(BotManager.Step st : ctx.mgr().parsejob("branches count=" + miss))
 			ctx.mgr().runstep(st);
-		    notes.add("branches were short: blocks were split into more");
+		    if(!notes.contains("branches were short: blocks were split into more"))
+			notes.add("branches were short: blocks were split into more");
 		} catch(BotContext.Stopped e) {
 		    throw(e);
 		} catch(InterruptedException e) {
@@ -757,6 +768,8 @@ public class PotBot extends Bot {
 		Areas.Area from = LightingBot.fetch(ctx, fa, is, "gfx/invobjs" + f.item, want);
 		if(from != null)
 		    src = from;
+		if(Taking.carried(ctx, is) <= before)
+		    splitfailed = true;
 	    }
 	    int have = Taking.carried(ctx, is);
 	    if(have <= 0)
