@@ -103,12 +103,35 @@ public class Ledger {
 	List<WItem> all = new ArrayList<>();
 	for(Widget w = gui.child; w != null; w = w.next)
 	    collect(w, all);
+	/*
+	 * Two items showing under one internal name but differing in name, size or amount took turns
+	 * being "changed" on every look, so both files (megabytes, with the pictures) were written
+	 * again every 3 s. Only what is different once every item has been looked at is saved.
+	 */
+	Map<String, String> before;
+	int iconsbefore;
+	synchronized(Ledger.class) {
+	    before = new HashMap<>(items);
+	    iconsbefore = icons.size();
+	}
 	for(WItem wi : all)
 	    itemschanged |= catalog(wi);
 	if(itemschanged) {
 	    synchronized(Ledger.class) {
-		save(ITEMS, items);
-		save(ICONS, icons);
+		boolean itemsdiff = (items.size() != before.size());
+		for(Map.Entry<String, String> e : items.entrySet()) {
+		    String was = before.get(e.getKey());
+		    if((was == null) || was.equals(e.getValue()))
+			continue;
+		    if(sameitem(was, e.getValue()))
+			e.setValue(was);	/* Only "seen" moved: the saved line stands. */
+		    else
+			itemsdiff = true;
+		}
+		if(itemsdiff)
+		    save(ITEMS, items);
+		if(icons.size() != iconsbefore)
+		    save(ICONS, icons);
 	    }
 	}
 	/* The character, at most once a minute when something changed. */
@@ -116,6 +139,14 @@ public class Ledger {
 	    charat = t;
 	    snapshot(m, false);
 	}
+    }
+
+    /* Two catalog lines saying the same but for when the item was seen. */
+    private static boolean sameitem(String a, String b) {
+	Map<String, Object> x = new LinkedHashMap<>(Json.obj(Json.parse(a))), y = new LinkedHashMap<>(Json.obj(Json.parse(b)));
+	x.remove("seen");
+	y.remove("seen");
+	return(x.equals(y));
     }
 
     /* The object clicked just before a window opened, or null. */

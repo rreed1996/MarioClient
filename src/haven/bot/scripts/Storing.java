@@ -463,9 +463,10 @@ public class Storing {
 	    if(Inv.units(ctx, stuck) > 0)
 		throw(new IllegalStateException(Inv.units(ctx, stuck) + " item(s) on the Swill list couldn't be poured (swill full or missing?); stopping rather than dump them"));
 	}
-	/* Only what is on the Dump list is dumped (also
+	/* What is on the Dump list is dumped (also
 	 * copies below a Dump list cut-off); the rest goes to the Overflow
-	 * areas' containers ("unhoused items"), nearest first. */
+	 * areas' containers ("unhoused items"), nearest first, and is dumped
+	 * too when those are full (overflowfull). */
 	DumpList dl = DumpList.get();
 	Predicate<WItem> todump = w -> want.test(w) && (dl.dumps(BotContext.itemname(w)) || dl.dumpslow(BotContext.itemname(w), BotContext.q(w)));
 	if(Inv.units(ctx, todump) > 0) {
@@ -484,6 +485,7 @@ public class Storing {
 		if(o.has("overflow", null))
 		    ovl.add(o.id);
 	    }
+	    boolean full = false;
 	    while(!ovl.isEmpty() && (Inv.units(ctx, want) > 0)) {
 		ctx.check();
 		Areas.Area o = Storing.nearest(ctx, ovl);
@@ -500,15 +502,57 @@ public class Storing {
 		int n0 = Inv.units(ctx, want);
 		Storing.deposit(ctx, tiles, want, Storing.DEFCONTAINERS, null);
 		ctx.log("%d item(s) into the Overflow area %s%s", n0 - Inv.units(ctx, want), o.name, (Inv.units(ctx, want) > 0) ? " (full)" : "");
+		full |= Inv.units(ctx, want) > 0;
 	    }
+	    if(full)
+		Storing.overflowfull(ctx, want);
 	    if(Inv.units(ctx, want) > 0) {
 		Set<String> left = new TreeSet<>();
 		for(WItem w : ctx.items(ctx.maininv())) {
 		    if(want.test(w))
 			left.add(Inv.shortname(BotContext.itemname(w)));
 		}
-		throw(new IllegalStateException("Nowhere for " + Inv.units(ctx, want) + " item(s) (" + String.join(", ", left) + "): no Storage area, not on the Swill or Dump list, and no Overflow area with room; they stay in the inventory"));
+		throw(new IllegalStateException("Nowhere for " + Inv.units(ctx, want) + " item(s) (" + String.join(", ", left) + "): no Storage area, not on the Swill or Dump list, no Overflow area with room, and nothing dumped them (no Dumping zone in reach, or tools); they stay in the inventory"));
 	    }
 	}
+    }
+
+    /* Tools and gear (every kind the tool library has seen in the hands, and sacks) are never dumped for want of room. */
+    public static boolean nodump(String res) {
+	return((res == null) || (ToolLib.byres(res) != null) || Tools.issack(res));
+    }
+
+    /*
+     * The Overflow areas reached were full: what is still carried of want is dropped in the nearest
+     * Dumping zone, whatever the item, on the Dump list or not (owner, 2026-12-28). Only in a Dumping
+     * zone, never on the ground elsewhere; tools and gear stay carried. Returns how many units went.
+     */
+    public static int overflowfull(BotContext ctx, Predicate<WItem> want) {
+	Predicate<WItem> out = w -> want.test(w) && !nodump(BotContext.itemname(w));
+	int n0 = Inv.units(ctx, out);
+	if(n0 == 0)
+	    return(0);
+	Set<Integer> dz = new LinkedHashSet<>();
+	for(Areas.Area z : ctx.areas.all()) {
+	    if(z.has("dump", null))
+		dz.add(z.id);
+	}
+	if(dz.isEmpty()) {
+	    ctx.log("Overflow is full and there is no Dumping zone: %d item(s) stay in the inventory (give an area the Dumping zone role in Areas)", n0);
+	    return(0);
+	}
+	Set<String> kinds = new TreeSet<>();
+	for(WItem w : ctx.items(ctx.maininv())) {
+	    if(out.test(w))
+		kinds.add(Inv.shortname(BotContext.itemname(w)));
+	}
+	ctx.log("Overflow is full: %d item(s) (%s) go to the Dumping zone instead", n0, String.join(", ", kinds));
+	while(!dz.isEmpty() && (Inv.units(ctx, out) > 0)) {
+	    ctx.check();
+	    Areas.Area z = Storing.nearest(ctx, dz);
+	    dz.remove(z.id);
+	    Storing.dump(ctx, z, out);
+	}
+	return(n0 - Inv.units(ctx, out));
     }
 }

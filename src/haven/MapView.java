@@ -855,6 +855,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
     private final Map<String, Integer> oltags = new HashMap<>();
     private final Map<OverlayInfo, Overlay> ols = new HashMap<>();
     {oltags.put("show", 1);}
+    private int oltickn = 0;
     private void oltick() {
 	try {
 	    for(Overlay ol : ols.values())
@@ -1540,6 +1541,19 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	}
     }
 
+    /* True while the next drawn frame has work that can't wait: a click being worked out, or something being placed. */
+    public boolean drawpending() {
+	if(placing != null)
+	    return(true);
+	synchronized(delayed) {
+	    if(!delayed.isEmpty())
+		return(true);
+	}
+	synchronized(delayed2) {
+	    return(!delayed2.isEmpty());
+	}
+    }
+
     protected void undelay(Collection<Delayed> list, GOut g) {
 	synchronized(list) {
 	    for(Delayed d : list)
@@ -1694,6 +1708,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    haven.bot.OpenSideView.draw(this, g);
 	    haven.bot.FallPreview.draw(this, g);
 	    haven.bot.Construction.draw(this, g);
+	    haven.bot.Coops.draw(this, g);	/* MarioClient: what each chicken coop is set for */
 	    glob.map.reqarea(cc.floor(tilesz).sub(MCache.cutsz.mul(view + 1)),
 			     cc.floor(tilesz).add(MCache.cutsz.mul(view + 1)));
 	} catch(Loading e) {
@@ -1755,7 +1770,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	updweather();
 	synchronized(glob.map) {
 	    terrain.tick();
-	    oltick();
+	    /* The overlays (claims and the like) are only pictures: a hidden run looks them over twice a second, not every tick. */
+	    if(!Hidden.on || ((oltickn++ % 10) == 0))
+		oltick();
 	    if(gridlines != null)
 		gridlines.tick();
 	    clickmap.tick();
@@ -2219,7 +2236,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
 			    g = ((Gob.GobClick)inf.ci).gob;
 			else if((inf != null) && (inf.ci instanceof Composited.CompositeClick))
 			    g = ((Composited.CompositeClick)inf.ci).gi.gob;	/* animals and people */
-			devtip = (g == null) ? null : devtext(g);
+			devtip = (g == null) ? null : devtext(g, MapView.this.getparent(GameUI.class));
 		    }
 		    protected void nohit(Coord pc) {devtip = null;}
 		}.run();
@@ -2234,7 +2251,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
     private Coord devtc = null;
     private volatile Object devtip = null;
 
-    private static Object devtext(Gob g) {
+    private static Object devtext(Gob g, GameUI gui) {
 	String res = GobView.resname(g);
 	if(res == null)
 	    return(null);
@@ -2250,6 +2267,10 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	    if(!l.startsWith("marker "))
 		sb.append("\n").append(l);
 	}
+	/* MarioClient: what a chicken coop is set to be for (Poultry job). */
+	String cooptype = haven.bot.Coops.hover(gui, g);
+	if(cooptype != null)
+	    sb.append("\n").append(cooptype);
 	return(RichText.render(RichText.Parser.quote(sb.toString()), UI.scale(400), java.awt.font.TextAttribute.FOREGROUND, new java.awt.Color(170, 200, 255)).tex());
     }
 

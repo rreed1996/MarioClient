@@ -60,6 +60,8 @@ Source is in `src/haven/bot/`, scripts in `src/haven/bot/scripts/`.
 
 A column of buttons at the left edge, one per category (Storage, Farming, Travel, Tools). A category opens a row of its bots.
 
+Every bot and category has its own pixel art icon (`src/haven/boticons/NAME.png`, made with PixelLab). An icon name with no picture there is drawn in code.
+
 - Bots without settings start at once. Others open a Run box with the job line; replace the words in capitals or click an area name, then Run.
 - Right-click a bot for its settings form.
 - "Add to bar" in the Run box saves the job as a button of its own.
@@ -126,7 +128,7 @@ Add `continue` to a step to go on if it fails.
 Empties the inventory into the areas whose Put list matches each item.
 
 - Order in an area: barrels (bulk items), containers, then stockpiles if the badge allows.
-- Every container opened to store in has its loose items and part stacks combined into full stacks, before and after storing. Each item keeps its quality. Seeds are never combined. `manage` does the same in every container it opens, and `tidy` in every container of the area once the strays are out.
+- Every container opened to store in has its loose items and part stacks combined into full stacks, before and after storing. Each item keeps its quality. Seeds are never combined. How many of an item fit in a stack is learned by one try and kept in `stacksizes.txt`, so no later run tries that item again. `manage` does the same in every container it opens, and `tidy` in every container of the area once the strays are out.
 - No area, or area full: nearest Overflow area.
 - Items on the dump list (Custom settings > Bots) go to the nearest Dumping zone. A dump entry can have a quality cut-off; copies below it are always dumped.
 - Swill-list items that don't fit go to the swill trough before overflow.
@@ -203,6 +205,14 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - Then liftable objects: an empty one of a known kind standing outside every area is carried to the nearest Storage area of the kind "liftable objects" that lists it, and set down as tightly as it fits (from the side away from the open side). The first kind is Empty barrels; a barrel holding anything is never moved. The kinds an area keeps are tick boxes under its Storage kind.
 - Storage areas of the kind "liquids" (barrels and cisterns of one liquid or flour, named in the area's "Holds" setting) are left alone: nothing is stored in them and their barrels are not reported.
 
+### Garden pots (`pots count=N`) and Brazier refill (`lighting`)
+- Areas: Kiln (the kilns), Potter (the potter's wheel; clay stockpiles in it are used first, else areas listing clay under Take), Fuel (stockpiles of one fuel, chosen in its settings: Branches, Coal, Blocks of wood; only branches are tested), Lighting (a brazier and a torch post), Garden (plant, gaps and offsets like a Construction area, drawn on the map while its settings are open).
+- `pots count=N`: N is the pots still to set down in the Garden areas; with no count the job walks to every Garden area first and wants as many pots as they have free spots (recounted every run, follow-ups too). A run opens every kiln; finished pots are carried to a Garden area one at a time (a click on a pot in the Kiln window lifts it) and set down on a free grid spot, far side first; areas pots were ordered for come first. No free spot: they stay in the kiln and an alert is sent. What is still missing after the pots in the kilns is shaped at the wheel (10 clay each, one craft at a time) and loaded 4 to a kiln that isn't burning. Each loaded kiln is fuelled to 75% (23 branches; with too few branches in storage the `branches` job is run inside the pot job for what this kiln and the kilns still to feed are missing; no more tries once one brought nothing) and lit with the torch: off its post, lit on the brazier (firebrand from 2 branches only if the brazier is out), used on each kiln, put out in the inventory, hung back.
+- On arriving at a Garden area, pots standing in it more than 1 unit off a grid spot are lifted and set down on the nearest free spot (planted ones too).
+- It never waits for a kiln. With pots firing it asks for a follow-up run when the firing should be over (read off the pots' progress, else 110 minutes); the follow-up brings them and refills the kilns, until the count is reached. A follow-up of an order run runs as the same order (recheck.req sixth column), so its pots count.
+- Orders: the Garden area's settings have "Produce N garden pots" (item Garden pots, `gfx/invobjs/gardenpot`). The Scheduler needs an order script for Garden pots with job `pots`.
+- `lighting relight=yes`: every Lighting area's brazier gets coal until it takes no more (8 carried, leftover back on its pile); one found out is lit with a firebrand. A plain job for a daily scenario.
+
 ### Flour mill (`mill dry=yes`)
 - Areas: Flour mill role (the milling machine and one empty barrel), Granary role (the granary; its settings hold the barrels of Wheat, Barley and Millet Flour to keep, 20 in all), and one barrels Storage area per grain with "Feeds the mill" ticked (the queue; its Put item is the seed).
 - Surplus seed goes into a queue like into any Storage area while its barrels have room. Quality seed jobs and the quality chest trimming never store in a queue.
@@ -215,6 +225,24 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - Fields with "Beehives here" ticked are visited; hives inside the field or within 3 tiles of it count. A hive has honey when its marker has the honey bits (39 full, 6 taken).
 - The barrel comes from a liquids Storage area whose Holds names honey: one part full of honey first, then empty ones. It is carried, each hive right-clicked (5 l), the hive's look changing is the cue, waited for as long as the character is still walking to it. Standing still with the hive unchanged means the barrel is full: it goes back where it stood and the next is fetched.
 - Wax is left in the hives.
+
+### Press grapes (`press dry=yes`)
+- Areas: the Wine press role round the press (with a free tile for a barrel), a liquids Storage area whose Holds is Grapejuice, and the Grape juice feed role on each Storage area the grapes come from (Grapes under Take).
+- A barrel with room is carried from the juice storage to the press and set down beside it: one part full of juice first (fullest first), then empty ones. A barrel within 0.2 l of 100 l is never lifted.
+- Grapes are taken only from Grape juice feed areas, nearest first, leaving inventory squares for a load's seeds.
+- A load is up to 25 grapes, moved into the press window one at a time, then the Press button. Each grape takes about 2 s and leaves "5 seeds of Grape" in the press; everything but grapes is taken out before the next load.
+- After two loads (50 grapes, 10 l) the barrel is lifted, the press right-clicked with it and the barrel set down and read. Only as many grapes are pressed as the barrel has room for, at 0.2 l a grape.
+- At 100 l the barrel goes back where it stood and the next is fetched. Juice the press keeps because the barrel filled up goes into the next barrel first.
+- It stops when every barrel is full or the feed areas give no grapes. Seeds go to Storage, swill or the dump as usual; what nothing takes is dropped.
+- The press's state number: 4 items inside, 2 juice to draw, 1 pressing.
+
+### Make vinegar (`vinegar dry=yes`)
+- Areas: the Vinegar fermentation role round the containers the buckets are kept in (with a free tile for a barrel), a liquids Storage area whose Holds is Vinegar, and the one whose Holds is Grapejuice.
+- Every container of the fermentation areas is opened and its buckets read: empty (`bucket`), vinegar (`bucket-vinegar`), anything else is still aging. A filled bucket's info names its litres.
+- Vinegar: a vinegar barrel with room (fullest first) is carried over and set down two tiles or more from the container. Each bucket of vinegar is taken on the cursor and used on the barrel; the bucket turning empty is the cue. A bucket holding more than the barrel has room for is not poured into it.
+- Juice: buckets are filled only for the room the vinegar barrels have beyond the vinegar and juice already in buckets, 10 l a bucket. The least full juice barrel holding 10 l or more is carried over; an empty bucket used on it fills up, and is laid back to age.
+- A filled bucket can't lie in the character's inventory. After its use on the barrel the bucket goes into a hand slot, the container is opened, and it is laid back in the square it came from. Both hands are emptied into the belt before the first bucket.
+- Barrels go back where they stood. Never uses an empty bucket on a vinegar barrel (it would take vinegar out).
 
 ### Fill liquid storage (`liquids area=NAME dry=yes`)
 - Works through every Storage area of the kind "liquids" whose "Holds" is set (one area with `area=`). Milk and water so far.
@@ -338,6 +366,19 @@ Chops `count` new wooden blocks from the logs in a Logs area (the nearest, or `l
 - In an order run it never chops more than the block storage takes, the same way as `boards`. Order "Any block" or one wood ("Block of Maple") and set the order's job to `blocks`.
 - A Cruel Splinter or anything else that comes in while chopping is stored like `deposit`, Overflow included, and dropped only if nothing takes it.
 - Stops at `count`, or when the logs run out; a summary goes to #information with the logs left.
+
+### branches
+
+Makes `count` new branches from wooden blocks and stores them.
+
+- Blocks are taken from the areas that list them under Take, nearest first, then from those that list them under Put: containers first, then stockpiles.
+- `wood=any` takes any block. `wood=maple` takes only maple blocks, and only from areas whose list names that block itself, never from an "Any block" area.
+- Each block is split from its item menu (Split) in the inventory. No tool is put on.
+- Each trip takes only as many blocks as their branches have room for (5 squares a block, one kept free), then stores the branches like `deposit`.
+- A block gives several branches, so the run may end a few over `count`.
+- Blocks that were fetched but not split are put back where blocks go at the end.
+- In an order run it never makes more than the branch storage takes, the same way as `boards`. Order "Branch" and set the order's job to `branches`. An order to fill the storage works too.
+- Stops at `count`, when storage has no more blocks, or when no branches came from a block three times in a row; a summary goes to #information.
 
 ### build
 
@@ -651,7 +692,7 @@ An order is an item (or item group) and an amount, e.g. 50 Any board. The Orders
 Orders to fill a storage have no amount: tick "No amount: until its Storage area is full" in "New order...", or `!order fill any board, any block`. An area's name works too (`!order fill granite storage`).
 
 - Full is the Most stockpiles or Limit on the area's Put entry. With neither set, it is when no more piles fit on the ground.
-- It needs a Storage area for stockpiles with the item in its Put list, and an order script running the boards, blocks, stone or clay bot.
+- It needs a Storage area for stockpiles with the item in its Put list, and an order script running the boards, blocks, branches, stone or clay bot.
 - The orders list shows how much room the storage had when the bot last looked.
 - Orders with an amount go first. When the logs or stone run out, the order stays open and goes on in the next window.
 

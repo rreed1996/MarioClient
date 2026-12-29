@@ -52,6 +52,17 @@ public class GameFacts {
 	obj("obj.cistern", "gfx/terobjs/cistern", "Swill cisterns");
 	obj("obj.beehive", "gfx/terobjs/beehive", "Beehives");
 	obj("obj.mill", "gfx/terobjs/arch/machinemill", "The milling machine inside a windmill");
+	obj("obj.kiln", "gfx/terobjs/kiln", "A kiln: window Kiln with an inventory and a Fuel bar; state 1 and smoke while burning, 0 unlit and when done");
+	obj("obj.potterswheel", "gfx/terobjs/potterswheel", "A potter's wheel: garden pots are shaped beside it");
+	obj("obj.brazier", "gfx/terobjs/brazier", "A brazier: holds 8 coal and burns for days; state 0 empty, 7 with coal unlit, 56 and a flame while burning");
+	obj("obj.torchpost", "gfx/terobjs/torchpost", "A torch post; a right-click takes the torch it holds onto the cursor");
+	obj("obj.gardenpot", "gfx/terobjs/gardenpot", "A garden pot standing on the ground (lifted and put down like a barrel)");
+	f("num.gardenpot.half", Kind.NUMBER, "2.75", null, null, "Half the width of the square a garden pot gets on a Garden area's grid, in placement units (half a tile wide in all; the pot's own hitbox is only 1.8 units)");
+	f("num.kiln.fuel", Kind.NUMBER, "0.77", null, null, "How full (0-1) a kiln's fuel bar is made before a firing of garden pots: 23 branches gave 0.77 and finished the pots; 22 (0.73) left them a little short");
+	f("num.kiln.minutes", Kind.NUMBER, "110", null, null, "Minutes a kiln takes to fire garden pots (seen: about 107)");
+	f("num.bucket.litres", Kind.NUMBER, "10", null, null, "Litres a bucket holds");
+	f("num.brazier.coal", Kind.NUMBER, "8", null, null, "Coal a brazier holds");
+	obj("obj.winepress", "gfx/terobjs/winepress", "Wine presses (grapes pressed into grape juice)");
 	obj("obj.granary", "gfx/terobjs/granary", "Granaries (flour and seed, ten slots)");
 	obj("obj.trough", "gfx/terobjs/trough", "Swill and feeding troughs");
 	obj("obj.compostbin", "gfx/terobjs/compostbin", "Compost bins");
@@ -69,6 +80,9 @@ public class GameFacts {
 	obj("obj.boardpile", "gfx/terobjs/stockpile-board", "A pile of boards (every wood shares it)");
 	f("item.wblock", Kind.OBJECT, "/wblock-", null, null, "Part of every wooden block's name; the wood comes after the dash (wblock-maple, 2x1)");
 	obj("obj.blockpile", "gfx/terobjs/stockpile-wblock", "A pile of wooden blocks, 80 a pile (every wood shares it)");
+	obj("item.branch", "gfx/invobjs/branch", "A branch (1x1): taken off trees, and what a wooden block splits into");
+	obj("obj.branchpile", "gfx/terobjs/stockpile-branch", "A pile of branches, 60 a pile");
+	f("branch.perblock", Kind.NUMBER, "5", null, null, "Branches one wooden block is planned to give when split; the job counts what really comes");
 	f("item.layered", Kind.INFO, "gfx/invobjs/meat", null, null, "Items the game sends as one item whose kind is in its picture's layers (every meat); each kind is named and listed by itself");
 	f("group.names", Kind.INFO, "wblock=block", null, null, "Item groups shown by another word: Any wblock reads Any block");
 	obj("obj.stonepile", "gfx/terobjs/stockpile-stone", "A pile of stone (every kind of stone shares it)");
@@ -146,7 +160,7 @@ public class GameFacts {
 	f("dir.grounditems", Kind.FOLDER, "gfx/terobjs/items/", "gfx/terobjs/items/tobacco-fresh", null, "Items lying on the ground (straw, fibres...)");
 	f("dir.arch", Kind.FOLDER, "gfx/terobjs/arch/", "gfx/terobjs/arch/stonemansion-door", null, "Buildings, walls, gates, doors (a house is KIND here; its door seen from inside is KIND and name.housedoor)");
 	f("dir.players", Kind.FOLDER, "gfx/borka/", null, null, "Players");
-	f("walk.nohitbox", Kind.OBJECT, "gfx/kritter/earthworm,gfx/terobjs/arch/cellardoor", null, null, "Objects walked over though the game gives them a shape (comma separated): a dropped earthworm, a house's cellar door");
+	f("walk.nohitbox", Kind.OBJECT, "gfx/kritter/earthworm,gfx/terobjs/arch/cellardoor,gfx/kritter/chicken,gfx/kritter/duck", null, null, "Objects walked over though the game gives them a shape (comma separated): a dropped earthworm, a house's cellar door, chickens and ducks on the ground (dead or alive)");
 	f("dir.animals", Kind.FOLDER, "gfx/kritter/", null, null, "Animals");
 	/* The dangerous animal list's defaults (Danger), until it is changed in its window. */
 	obj("danger.bat", "gfx/kritter/bat/bat", "A dangerous animal: bat");
@@ -179,6 +193,14 @@ public class GameFacts {
 	f("win.barrel", Kind.WINDOW, "Barrel", null, "obj.barrel", "A barrel's window");
 	f("win.stockpile", Kind.WINDOW, "", null, null, "A stockpile's window. Empty until a bot opens a pile and learns it");
 	f("win.cistern", Kind.WINDOW, "Cistern", null, "obj.cistern", "A cistern's window");
+	f("win.winepress", Kind.WINDOW, "Extraction Press", null, "obj.winepress", "A wine press's window: an inventory of 25, the Pressed bar and the Press button");
+	f("btn.press", Kind.BUTTON, "Press", null, "obj.winepress", "The wine press window's button that starts pressing");
+	f("mark.winepress.items", Kind.MARKER, "4", null, "obj.winepress", "Bit set on a wine press with grapes or seeds in its inventory");
+	f("mark.winepress.juice", Kind.MARKER, "2", null, "obj.winepress", "Bit set on a wine press holding juice to draw off");
+	f("item.grapes", Kind.OBJECT, "gfx/invobjs/grapes", null, null, "Grapes (1x1, stack of 3)");
+	f("item.bucket", Kind.OBJECT, "gfx/invobjs/bucket", null, null, "An empty bucket; filled, its name gains the liquid (bucket-grapejuice)");
+	f("item.bucket.vinegar", Kind.OBJECT, "gfx/invobjs/bucket-vinegar", null, null, "A bucket of vinegar");
+	f("item.grapeseed", Kind.OBJECT, "gfx/invobjs/seed-grape", null, null, "Grape seeds, 5 left in the press by each grape");
 	f("win.granary", Kind.WINDOW, "Granary", null, "obj.granary", "A granary's window");
 	f("mark.beehive.honey", Kind.MARKER, "33", null, "obj.beehive", "Bits set on a beehive holding honey to take");
 	f("mark.mill.flour", Kind.MARKER, "4", null, "obj.mill", "Bit set on a milling machine holding flour to take");
@@ -195,7 +217,7 @@ public class GameFacts {
 	f("menu.drink", Kind.MENU, "Drink", null, null, "Right-clicking a drink container");
 	f("menu.emptydrink", Kind.MENU, "Empty", null, null, "Right-clicking a drink container with anything in it: pours it out");
 	f("menu.sip", Kind.MENU, "Sip", null, null, "Right-clicking a drink: one mouthful; chosen while drinking it ends the drink without stopping other work");
-	f("menu.split", Kind.MENU, "Split", null, null, "Right-clicking a head of lettuce");
+	f("menu.split", Kind.MENU, "Split", null, null, "Right-clicking a head of lettuce; on a wooden block it makes branches");
 	f("menu.slice", Kind.MENU, "Slice", null, null, "Right-clicking a watermelon or pumpkin");
 	/* Window bars (part of the bar's name). */
 	f("bar.fodder", Kind.BAR, "fodder", null, "obj.chickencoop", "A coop window's food bar");
@@ -285,6 +307,17 @@ public class GameFacts {
 	f("act.roster", Kind.ACTION, "croster", null, null, "Opens the Cattle Roster");
 	f("roster.sheep.tab", Kind.ROSTER, "SheepRoster", null, "win.roster", "The sheep tab of the roster");
 	f("roster.rm", Kind.ROSTER, "rm", null, "win.roster", "Message to a roster tab removing an animal by its id");
+	f("item.hen", Kind.OBJECT, "gfx/invobjs/hen", null, null, "A live hen as an item (2x2), in a coop or carried");
+	f("item.rooster", Kind.OBJECT, "gfx/invobjs/rooster", null, null, "A live cock as an item (2x2)");
+	f("item.chick", Kind.OBJECT, "gfx/invobjs/chick", null, null, "A chick (1x1); it grows into a hen or a cock in the coop");
+	f("item.egg.chicken", Kind.OBJECT, "gfx/invobjs/egg-chicken", null, null, "A chicken egg");
+	f("item.duckhen", Kind.OBJECT, "gfx/invobjs/duckhen", null, null, "A live duck hen as an item (2x2)");
+	f("item.duckdrake", Kind.OBJECT, "gfx/invobjs/duckdrake", null, null, "A live duck drake as an item (2x2)");
+	f("item.duckling", Kind.OBJECT, "gfx/invobjs/duckling", null, null, "A duckling (1x1)");
+	f("item.egg.duck", Kind.OBJECT, "gfx/invobjs/egg-duck", null, null, "A duck egg");
+	f("menu.wringneck", Kind.MENU, "Wring neck", null, null, "Right-clicking a live hen, cock or duck as an item (also inside a coop): gives its dead body, named with -dead (owner's recording, 2026-12-27)");
+	f("menu.poultry", Kind.MENU, "Pluck,Clean,Butcher", null, null, "Butchering a dead bird in the inventory, in this order: Pluck gives feathers and a -plucked body, Clean entrails (now and then a tiny brain) and a -cleaned body, Butcher bone and meat (rarely a wishbone)");
+	f("item.poultry.parts", Kind.INFO, "-dead,-plucked,-cleaned,feather-chicken,feather-duck,entrails,bone,brain-tiny,wishbone,meat-chicken-,meat-duck-", null, null, "What the Poultry job stores besides eggs, by short item name: -x how it ends, x- how it begins, else the whole name");
 	f("menu.memorize", Kind.MENU, "Memorize", null, null, "Right-clicking a tamed animal not in the roster");
 	f("menu.slaughter", Kind.MENU, "Slaughter", null, null, "Right-clicking a tamed animal");
 	f("menu.shear", Kind.MENU, "Shear wool", null, null, "Right-clicking a sheep with wool");

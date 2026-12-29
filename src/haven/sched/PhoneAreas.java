@@ -227,7 +227,8 @@ class PhoneAreas {
 	ret.put("storagekind", Arrays.asList(opt(Areas.KCONTAINERS, "Containers", "Chests, cupboards and the like; any number of items"),
 					     opt(Areas.KBARRELS, "Barrels", "One item, the same in Put and Take"), opt(Areas.KPILES, "Stockpiles", "One item, the same in Put and Take"),
 					     opt(Areas.KLIFT, "Liftable objects", "Liftable objects themselves, such as empty barrels; the Tidy job brings them here"),
-					     opt(Areas.KLIQ, "Liquids", "Barrels and cisterns of one liquid or flour; moved by carrying the barrel")));
+					     opt(Areas.KLIQ, "Liquids", "Barrels and cisterns of one liquid or flour; moved by carrying the barrel"),
+					     opt(Areas.KHOUSE, "House", "Drawn outside around a house; every container on every floor and in the cellar is this area's. Each Put item can have a share of all its squares")));
 	ret.put("liquid", opts("Not set", ar.liquidnames()));
 	ret.put("milk", opts("Any kind", GameFacts.list("milk.kinds")));
 	Trees.reload();
@@ -335,7 +336,7 @@ class PhoneAreas {
 	    ret.add(Json.map("entry", e, "res", res, "name", LedgerTabs.itemname(res), "icon", ((icon == null) || !icon.contains("/")) ? "" : icon, "any", Areas.isgroup(e),
 			     "flip", (flip == null) ? "" : LedgerTabs.itemname(Areas.itempat(flip)), "pile", Areas.storemode(e).equals(Areas.STOCKPILE),
 			     "keep", text(Areas.keep(e)), "qmin", text(Areas.qmin(e)), "qmax", text(Areas.qmax(e)), "pri", (Areas.pri(e) == 0) ? "" : Integer.toString(Areas.pri(e)),
-			     "limit", text(Areas.limit(e)), "maxpiles", text(Areas.maxpiles(e))));
+			     "limit", text(Areas.limit(e)), "maxpiles", text(Areas.maxpiles(e)), "share", text(Areas.share(e))));
 	}
 	return(ret);
     }
@@ -542,6 +543,8 @@ class PhoneAreas {
 	    e = Areas.withlimit(e, num(number(str(m, "limit"), name + ": the limit", 1000000, false)));
 	if(m.containsKey("maxpiles"))
 	    e = Areas.withmaxpiles(e, num(number(str(m, "maxpiles"), name + ": the most stockpiles", 1000, false)));
+	if(m.containsKey("share"))
+	    e = Areas.withshare(e, num(number(str(m, "share"), name + ": the share", 100, false)));
 	return(e);
     }
 

@@ -382,6 +382,13 @@ public class UI {
 	}
     }
 
+    /* True while something waits for the next drawn frame (a screenshot or video picture). */
+    public boolean drawpending() {
+	synchronized(afterdraws) {
+	    return(!afterdraws.isEmpty());
+	}
+    }
+
     public void tick() {
 	double now = Utils.rtime();
 	double delta = now - lasttick;

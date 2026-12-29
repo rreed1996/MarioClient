@@ -18,10 +18,49 @@ public class HudIcons {
 	"newfolder", "newarea",
     };
 
+    /*
+     * Pixel art pictures for icons, in boticons/NAME.png beside this class
+     * (made with PixelLab, cut to their outline). An icon with no picture
+     * is drawn in code as before.
+     */
+    private static final java.util.Map<String, BufferedImage> pictures = new java.util.HashMap<>();
+    private static final BufferedImage NONE = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+
+    private static synchronized BufferedImage picture(String name) {
+	BufferedImage ret = pictures.get(name);
+	if(ret == null) {
+	    ret = NONE;
+	    if(name.matches("[a-z0-9-]+")) {
+		try(java.io.InputStream in = HudIcons.class.getResourceAsStream("boticons/" + name + ".png")) {
+		    if(in != null) {
+			BufferedImage im = javax.imageio.ImageIO.read(in);
+			if(im != null)
+			    ret = im;
+		    }
+		} catch(java.io.IOException e) {
+		}
+	    }
+	    pictures.put(name, ret);
+	}
+	return((ret == NONE) ? null : ret);
+    }
+
     /* The icon called name, sz pixels square. */
     public static BufferedImage get(String name, int sz) {
 	BufferedImage img = new BufferedImage(sz, sz, BufferedImage.TYPE_INT_ARGB);
 	Graphics2D g = img.createGraphics();
+	BufferedImage pic = picture(name);
+	if(pic != null) {
+	    /* Scaled to fit, keeping its shape, in the middle. */
+	    double f = Math.min((double)sz / pic.getWidth(), (double)sz / pic.getHeight());
+	    int w = Math.max(1, (int)Math.round(pic.getWidth() * f)), h = Math.max(1, (int)Math.round(pic.getHeight() * f));
+	    boolean whole = (f >= 1) && (Math.abs(f - Math.rint(f)) < 0.01);
+	    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, whole ? RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR : RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+	    g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+	    g.drawImage(pic, (sz - w) / 2, (sz - h) / 2, w, h, null);
+	    g.dispose();
+	    return(img);
+	}
 	g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 	g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
 	g.scale(sz / 32.0, sz / 32.0);

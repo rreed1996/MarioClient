@@ -64,6 +64,7 @@ public class Notify {
 	{"cellar", "Cellar digging"},
 	{"boards", "Boards sawn"},
 	{"blocks", "Blocks chopped"},
+	{"branches", "Branches made"},
 	{"feed", "Feeding"},
 	{"manage", "Manage inventory"},
 	{"herd", "Herd run"},
@@ -76,7 +77,12 @@ public class Notify {
 	{"recipes", "Recipes read and storage walked for ingredients"},
 	{"liquids", "Liquid storage barrels filled"},
 	{"honey", "Honey collected from the beehives"},
+	{"press", "Grapes pressed into grape juice"},
+	{"vinegar", "Vinegar poured into storage and juice set to age"},
+	{"poultry", "Chicken and duck coops (eggs stored, birds swapped and processed)"},
 	{"mill", "Flour carried to the granary and seed put into the mill"},
+	{"pots", "Garden pots brought to the garden, shaped, and kilns lit"},
+	{"lighting", "Braziers checked and refilled with coal"},
 	{"tests", "Tests and setup tools (game check, self test, footprint, pathing, storage)"},
     };
     public static final String KIND = "@kind:", MUTE = "postmute.txt";

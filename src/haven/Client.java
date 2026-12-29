@@ -352,9 +352,32 @@ public class Client implements Console.Directory {
 	}
     }
 
+    /*
+     * MarioClient, mario.gldir=FOLDER (set by the Scheduler for a test): the OpenGL library in that folder
+     * (Mesa, drawing through Direct3D) is loaded by its full path before anything draws, so Windows
+     * hands the game that one instead of the graphics card maker's OpenGL driver. Its helpers first.
+     */
+    private static void altgl() {
+	String dir = Utils.getprop("mario.gldir", "");
+	if(dir.isEmpty())
+	    return;
+	for(String nm : new String[] {"dxil.dll", "libglapi.dll", "libgallium_wgl.dll", "opengl32.dll"}) {
+	    java.io.File f = new java.io.File(dir, nm);
+	    if(!f.isFile())
+		continue;
+	    try {
+		System.load(f.getAbsolutePath());
+		System.err.println("graphics: loaded " + f.getAbsolutePath());
+	    } catch(Throwable e) {
+		System.err.println("graphics: could not load " + f.getAbsolutePath() + ": " + e);
+	    }
+	}
+    }
+
     private static void main2(String[] args) {
 	Utils.initlocale();
 	Config.cmdline(args);
+	altgl();
 	/* MarioClient: the same setup on every computer: fetch and merge before anything reads the bot files or options. */
 	haven.bot.Sync.start();
 	/* MarioClient: unattended scheduler runs (token, character, job). */

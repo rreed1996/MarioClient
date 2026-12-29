@@ -77,6 +77,49 @@ public class ActionLog {
     }
 
     /*
+     * An item's progress for a window line: its meter and the info entries that hold only numbers
+     * (a firing pot's "ui/tt/drying 0.55"), the quality line left out. Empty if it has none.
+     */
+    static String progress(GItem it) {
+	StringBuilder sb = new StringBuilder();
+	if(it.meter > 0)
+	    sb.append(" meter ").append(it.meter).append("%");
+	try {
+	    java.lang.reflect.Field f = GItem.class.getDeclaredField("rawinfo");
+	    f.setAccessible(true);
+	    ItemInfo.Raw r = (ItemInfo.Raw)f.get(it);
+	    Session sess = (it.ui == null) ? null : it.ui.sess;
+	    if((r == null) || (sess == null))
+		return(sb.toString());
+	    String skip = GameFacts.s("info.qline");
+	    int n = 0;
+	    for(Object o : r.data) {
+		if(!(o instanceof Object[]))
+		    continue;
+		Object[] a = (Object[])o;
+		if((a.length < 2) || !(a[0] instanceof Integer))
+		    continue;
+		boolean nums = true;
+		for(int j = 1; j < a.length; j++)
+		    nums &= (a[j] instanceof Number);
+		String nm = resname(sess, (Integer)a[0]);
+		if(!nums || (nm == null) || nm.equals(skip))
+		    continue;
+		sb.append(" [").append(nm);
+		for(int j = 1; j < a.length; j++) {
+		    sb.append(" ");
+		    rawtext(a[j], sb);
+		}
+		sb.append("]");
+		if(++n >= 4)
+		    break;
+	    }
+	} catch(Exception e) {
+	}
+	return(sb.toString());
+    }
+
+    /*
      * The info the game sent for the item, texts and numbers only (a pot's "Sprouted ..."), cut at 500 characters.
      * Each entry starts with the name of its resource, as the numbers change every session.
      */

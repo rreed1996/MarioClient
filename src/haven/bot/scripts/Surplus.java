@@ -529,6 +529,61 @@ public class Surplus {
 	}
     }
 
+    /*
+     * What came out of the quality chests and is still carried: item name -> the area it came from.
+     * A chest's few lowest piles were walked to their excess area and back one chest at a time (four
+     * round trips of about 2.4 minutes in a nightly run); now the whole row is gone through first and
+     * everything is delivered in one round (owner, 2026-12-28), or sooner when the inventory fills.
+     */
+    private static final Map<String, Areas.Area> carriedout = new LinkedHashMap<>();
+
+    /* The run's quality chests are done (or a new run starts): what is still carried from them is delivered. */
+    static void delivered(BotContext ctx) {
+	boolean was = Mill.quality(true);
+	try {
+	    deliver(ctx);
+	} finally {
+	    Mill.quality(was);
+	}
+    }
+
+    /* A new run: nothing is carried from an earlier one's chests. */
+    static void forgetcarried() {
+	carriedout.clear();
+    }
+
+    /*
+     * Delivers what was taken out of the quality chests: excess areas first, then swill; what has
+     * neither goes back to the area it came from. Returns the areas that got items back.
+     */
+    private static Set<Areas.Area> deliver(BotContext ctx) {
+	Set<Areas.Area> back = new LinkedHashSet<>();
+	if(carriedout.isEmpty())
+	    return(back);
+	Map<String, Areas.Area> from = new LinkedHashMap<>(carriedout);
+	carriedout.clear();
+	SwillList sl = SwillList.get();
+	Predicate<WItem> these = w -> from.containsKey(BotContext.itemname(w));
+	if(Inv.units(ctx, these) == 0)
+	    return(back);
+	toexcess(ctx, these);
+	Predicate<WItem> swillable = w -> these.test(w) && sl.listed(BotContext.itemname(w));
+	if(Inv.units(ctx, swillable) > 0)
+	    send(ctx, swillable);
+	/* Neither excess room nor swill: back to the quality chests. */
+	if(Inv.units(ctx, these) > 0) {
+	    for(Areas.Area a : new LinkedHashSet<>(from.values())) {
+		Predicate<WItem> its = w -> (from.get(BotContext.itemname(w)) == a);
+		if(Inv.units(ctx, its) == 0)
+		    continue;
+		ctx.log("InvMan: %d item(s) had nowhere to go; back to %s", Inv.units(ctx, its), a.name);
+		Storing.deposit(ctx, ctx.arrive(a), its, Storing.DEFCONTAINERS, null);
+		back.add(a);
+	    }
+	}
+	return(back);
+    }
+
     private static int halve0(BotContext ctx, Areas.Area a, boolean dry) {
 	SwillList sl = SwillList.get();
 	/* Swill-listed, or kept in an Excess quality seeds area (those
@@ -576,20 +631,29 @@ public class Surplus {
 			cand.add(w);
 		}
 		cand.sort(Comparator.comparingDouble(BotContext::q));
+		/* No room left for this chest's piles beside what earlier chests gave: those are delivered first. */
+		if(!cand.isEmpty() && !carriedout.isEmpty() && (ctx.freeslots(ctx.maininv()) < Math.min(over, cand.size()))) {
+		    ctx.closewait(inv);
+		    if(deliver(ctx).contains(a))
+			break;
+		    continue;
+		}
 		int moved = 0;
-		Set<String> names = new HashSet<>();
 		for(WItem w : cand) {
 		    if((moved >= over) || (ctx.freeslots(ctx.maininv()) == 0))
 			break;
-		    names.add(BotContext.itemname(w));
+		    String nm = BotContext.itemname(w);
 		    /* Judged by the chest losing it, not the inventory gaining a square:
 		     * seeds moved out can join a carried stack (as straw did from piles). */
 		    ctx.transfer(w);
-		    if(ctx.waitfor(() -> !ctx.items(inv).contains(w), 2000))
+		    if(ctx.waitfor(() -> !ctx.items(inv).contains(w), 2000)) {
 			moved++;
+			carriedout.put(nm, a);
+		    }
 		}
 		ctx.sleep(300);
-		if(moved == 0)
+		/* Down to its share (or nothing could go): packed now, while it is open. */
+		if((moved == 0) || (moved >= over))
 		    repack(ctx, inv, c);
 		ctx.closewait(inv);
 		if(moved == 0) {
@@ -597,18 +661,13 @@ public class Surplus {
 			ctx.log("InvMan: nothing in the quality chest at %s is on the Swill list or has an Excess quality seeds area", c.rc);
 		    break;
 		}
-		Predicate<WItem> these = w -> names.contains(BotContext.itemname(w));
 		sent += moved;
-		toexcess(ctx, these);
-		Predicate<WItem> swillable = w -> these.test(w) && sl.listed(BotContext.itemname(w));
-		if(Inv.units(ctx, swillable) > 0)
-		    send(ctx, swillable);
-		/* Neither excess room nor swill: back to the quality chests. */
-		if(Inv.units(ctx, these) > 0) {
-		    ctx.log("InvMan: %d item(s) had nowhere to go; back to %s", Inv.units(ctx, these), a.name);
-		    Storing.deposit(ctx, ctx.arrive(a), these, Storing.DEFCONTAINERS, null);
+		/* Its share is reached: what came out is carried along to the next chest and delivered with the rest. */
+		if(moved >= over)
 		    break;
-		}
+		/* More has to come out than could be carried: delivered now, then this chest again. */
+		if(deliver(ctx).contains(a))
+		    break;
 	    }
 	}
 	return(sent);

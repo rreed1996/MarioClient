@@ -62,6 +62,48 @@ public class Launcher {
 	return(!"off".equals(d.settings.getProperty("hidden", "on").trim()));
     }
 
+    /*
+     * Hidden runs get Windows' "below normal" priority: a game being played, or anything else in use, gets
+     * the processor first and the bots take what is left. Setting "priority" = normal turns it off.
+     */
+    static void lowprio(SchedData d, Process p) {
+	if(!hidden(d) || "normal".equals(d.settings.getProperty("priority", "low").trim()))
+	    return;
+	if(!System.getProperty("os.name", "").toLowerCase().contains("win"))
+	    return;
+	try {
+	    new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
+			       "(Get-Process -Id " + p.pid() + ").PriorityClass = 'BelowNormal'")
+		.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+	} catch(IOException | RuntimeException e) {
+	}
+    }
+
+    private static long laststart = 0;
+
+    /*
+     * A client works the processor hard for its first minute (logging in, loading the map). Runs due at the
+     * same moment are started one after the other, "startgap" seconds apart (setting, 60; 0 for none), so
+     * those bursts don't pile up; each waits its turn in the order it asked.
+     */
+    static void stagger(SchedData d) throws InterruptedException {
+	long gap;
+	try {
+	    gap = Math.max(0, Math.min(600, Long.parseLong(d.settings.getProperty("startgap", "60").trim()))) * 1000;
+	} catch(NumberFormatException e) {
+	    gap = 60000;
+	}
+	long wait;
+	synchronized(Launcher.class) {
+	    long now = System.currentTimeMillis();
+	    long at = Math.max(now, laststart + gap);
+	    laststart = at;
+	    wait = at - now;
+	}
+	if(wait > 0)
+	    Thread.sleep(wait);
+    }
+
     /* The Java to start the client with: setting "java", else the one running the Scheduler. */
     public static String java(SchedData d) {
 	String s = d.settings.getProperty("java", "");
@@ -102,6 +144,36 @@ public class Launcher {
 	}
     }
 
+    /*
+     * A test of drawing through Direct3D (Mesa) instead of the graphics card's OpenGL driver: the file
+     * gldir.txt in the Scheduler's folder names the folder holding Mesa's opengl32.dll on its first line;
+     * a second line may list the schedule numbers it is for (commas), else every scheduled run. Read at
+     * each start, so removing the file ends the test. Games played by hand never use it.
+     */
+    static String gldir(SchedData.Schedule s) {
+	try {
+	    Path f = SchedData.dir().resolve("gldir.txt");
+	    if(!Files.exists(f))
+		return(null);
+	    List<String> ls = Files.readAllLines(f);
+	    if(ls.isEmpty() || ls.get(0).trim().isEmpty())
+		return(null);
+	    Path dir = Paths.get(ls.get(0).trim());
+	    if(!Files.exists(dir.resolve("opengl32.dll")))
+		return(null);
+	    if((ls.size() > 1) && !ls.get(1).trim().isEmpty()) {
+		boolean mine = false;
+		for(String id : ls.get(1).split(","))
+		    mine |= id.trim().equals(Integer.toString(s.id));
+		if(!mine)
+		    return(null);
+	    }
+	    return(dir.toAbsolutePath().toString());
+	} catch(Exception e) {
+	    return(null);
+	}
+    }
+
     public static Result run(SchedData d, SchedData.Schedule s) {
 	SchedData.Account a = d.account(s.account);
 	if(a == null)
@@ -128,9 +200,17 @@ public class Launcher {
 	Path result = runs.resolve("run-" + System.currentTimeMillis() + ".txt");
 	Path tok = null;
 	try {
+	    stagger(d);
 	    tok = Files.createTempFile(runs, "t", ".tmp");
 	    Files.write(tok, Arrays.asList(a.user, a.token));
-	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx2g", "-Dsun.java2d.uiScale.enabled=false",
+	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx2g",
+							     /* Java sizes its memory-cleaning threads for every processor thread (13 on a 16-thread PC);
+							      * a bot's 2 GB needs two. Fewer short bursts on all cores while several bots and a game run. */
+							     "-XX:+IgnoreUnrecognizedVMOptions", "-XX:ParallelGCThreads=2", "-XX:ConcGCThreads=1",
+							     /* The game's tick hands its work out to a pool of one thread per processor thread; measured on a
+							      * bot, waking those 14 cost more than the work itself (a quarter of the bot's processor time). */
+							     "-Djava.util.concurrent.ForkJoinPool.common.parallelism=2",
+							     "-Dsun.java2d.uiScale.enabled=false",
 							     "-Dmario.autorun=1",
 							     "-Dmario.tokenfile=" + tok,
 							     "-Dmario.char=" + s.chr,
@@ -155,10 +235,19 @@ public class Launcher {
 							     /* Recorded runs: the client records its window with ffmpeg (AutoRun.startrec). */
 							     "-Dmario.ffmpeg=" + ((s.record && (Video.ffmpeg(d) != null)) ? Video.ffmpeg(d) : ""),
 							     "-jar", jar.toString()));
+	    String gl = gldir(s);
+	    if(gl != null)
+		cmd.add(1, "-Dmario.gldir=" + gl);
+	    /* A file gldebug.txt in the Scheduler's folder: the runs also ask the graphics driver for its own messages. */
+	    if(Files.exists(SchedData.dir().resolve("gldebug.txt")))
+		cmd.add(1, "-Dmario.gldebug=1");
 	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
+	    if(gl != null)
+		pb.environment().put("GALLIUM_DRIVER", "d3d12");
 	    pb.redirectOutput(runs.resolve("client-out-" + s.id + ".txt").toFile());
 	    pb.redirectError(runs.resolve("client-err-" + s.id + ".txt").toFile());
 	    Process p = pb.start();
+	    lowprio(d, p);
 	    /* The client ends itself; give it the limit plus a margin. */
 	    if(!p.waitFor(s.limit + 10, TimeUnit.MINUTES)) {
 		p.destroyForcibly();

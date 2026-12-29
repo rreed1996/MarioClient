@@ -50,6 +50,8 @@ public class LedgerTabs {
     static String itemname(String res) {
 	if(res.equals(haven.bot.scripts.BuildBot.ORDER))
 	    return("Buildings (building signs)");
+	if(res.equals(haven.bot.Pottery.ORDER))
+	    return(haven.bot.Pottery.ORDERLABEL);
 	if(Areas.isgroup(res))
 	    return(Areas.grouplabel(res));
 	Map<String, Object> e = cat().get(res);
@@ -473,6 +475,7 @@ public class LedgerTabs {
 		JTextField pri = new JTextField((Areas.pri(en) != 0) ? String.valueOf(Areas.pri(en)) : "", 8);
 		JTextField lim = new JTextField((Areas.limit(en) > 0) ? String.valueOf(Areas.limit(en)) : "", 8);
 		JTextField mpl = new JTextField((Areas.maxpiles(en) > 0) ? String.valueOf(Areas.maxpiles(en)) : "", 8);
+		JTextField shr = new JTextField((Areas.share(en) > 0) ? String.valueOf(Areas.share(en)) : "", 8);
 		JPanel p = new JPanel(new GridLayout(0, 1, 4, 4));
 		p.add(new JLabel(entrytext(en)));
 		p.add(pile);
@@ -491,6 +494,8 @@ public class LedgerTabs {
 		    p.add(lim);
 		    p.add(new JLabel("Storage areas of stockpiles: most piles of it (more are cleared; empty: none):"));
 		    p.add(mpl);
+		    p.add(new JLabel("House Storage areas: share, percent of all the house's container squares (Manage inventory trims the lowest over it; empty: none):"));
+		    p.add(shr);
 		}
 		if(JOptionPane.showConfirmDialog(owner, p, "Item options", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != 0)
 		    return;
@@ -513,6 +518,12 @@ public class LedgerTabs {
 			ne = Areas.withpri(ne, pri.getText().trim().isEmpty() ? 0 : Integer.parseInt(pri.getText().trim()));
 			ne = Areas.withlimit(ne, lim.getText().trim().isEmpty() ? 0 : Integer.parseInt(lim.getText().trim()));
 			ne = Areas.withmaxpiles(ne, mpl.getText().trim().isEmpty() ? 0 : Integer.parseInt(mpl.getText().trim()));
+			int sh = shr.getText().trim().isEmpty() ? 0 : Integer.parseInt(shr.getText().trim().replace("%", "").trim());
+			int others = Areas.shares(Collections.list(m.elements()), Areas.itempat(en));
+			if(sh + others > 100)
+			    JOptionPane.showMessageDialog(owner, "The shares would add up to " + (sh + others) + "%; share not changed (at most " + (100 - others) + "% is left).");
+			else
+			    ne = Areas.withshare(ne, sh);
 		    } catch(NumberFormatException ex) {
 			JOptionPane.showMessageDialog(owner, "Quality, priority and limits take numbers only; those were not changed.");
 		    }
@@ -558,6 +569,8 @@ public class LedgerTabs {
 		    gs.add(haven.bot.RecipeGroups.PREFIX + rg.res);
 	    }
 	    gs.add(haven.bot.scripts.BuildBot.ORDER);
+	    res.remove(haven.bot.Pottery.ORDER);
+	    gs.add(haven.bot.Pottery.ORDER);
 	    res.addAll(0, gs);
 	}
 	return(res);

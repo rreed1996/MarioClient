@@ -143,17 +143,32 @@ public class FullLooks {
     /* Seen with room with this look, not known whether empty or partly full. */
     public static synchronized void learnroom(String res, long marker) {learn(room, res, marker);}
 
-    /* The look has been seen in this state often enough, and never in another. */
+    /*
+     * The look has been seen full often enough, and never in another state; or at least ten times as
+     * often full as anything else. The game shows a container's fullest look a little before the last
+     * square is taken (a metal cabinet's look 66: 50 times full, 3 times with a square or two left), and
+     * such a look was never relied on, so a row of full cabinets was opened one by one (owner, 2026-12-27).
+     */
     private static boolean onlyfull(String k) {
-	return((full.getOrDefault(k, 0) >= need) && !part.containsKey(k) && !empty.containsKey(k) && !room.containsKey(k));
+	int f = full.getOrDefault(k, 0);
+	int other = part.getOrDefault(k, 0) + empty.getOrDefault(k, 0) + room.getOrDefault(k, 0);
+	return((f >= need) && ((other == 0) || (f >= 10 * other)));
     }
 
     private static boolean onlypart(String k) {
 	return((part.getOrDefault(k, 0) >= need) && !full.containsKey(k) && !empty.containsKey(k));
     }
 
+    /*
+     * The same for empty: seen empty often enough, and never in another state or at least ten times as
+     * often empty. A cupboard's look 2 (empty 45 times, twice noted with something in it) was never
+     * relied on, so Manage opened about 200 empty cupboards a night; in four nights' run records that
+     * look was empty all 777 times it was opened (owner, 2026-12-28).
+     */
     private static boolean onlyempty(String k) {
-	return((empty.getOrDefault(k, 0) >= need) && !part.containsKey(k) && !full.containsKey(k) && !room.containsKey(k));
+	int e = empty.getOrDefault(k, 0);
+	int other = part.getOrDefault(k, 0) + full.getOrDefault(k, 0) + room.getOrDefault(k, 0);
+	return((e >= need) && ((other == 0) || (e >= 10 * other)));
     }
 
     private static boolean any(Map<String, Integer> set, String res, java.util.function.Predicate<String> ok) {
@@ -333,6 +348,20 @@ public class FullLooks {
     public static synchronized String grid(String res) {
 	load();
 	return(grids.get(res));
+    }
+
+    /* How many squares a container of this kind has, from its learned window grid; 0 when not known. */
+    public static synchronized int squares(String res) {
+	load();
+	String wh = (res == null) ? null : grids.get(res);
+	if(wh == null)
+	    return(0);
+	try {
+	    String[] p = wh.toLowerCase().split("x");
+	    return(Integer.parseInt(p[0].trim()) * Integer.parseInt(p[1].trim()));
+	} catch(RuntimeException e) {
+	    return(0);
+	}
     }
 
     public static synchronized void learngrid(String res, String wh) {

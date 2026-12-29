@@ -163,8 +163,23 @@ public class BotParams {
 	    yesno("dry", "Only show the plan", "no", "Read the areas and cisterns and say what would be filled, without lifting anything"));
 	bot("mill", "Flour mill", "Keeps the granary's flour at the amounts set on the Granary area: carries finished flour from the mill to the granary by barrel, then puts just the missing seed from the mill's queue barrels into the mill, 50 seeds at a time. It never waits at the mill; it asks for its own follow-up run when the load should be ground.",
 	    yesno("dry", "Only show the plan", "no", "Read the mill and the granary and say what would be done, without carrying anything"));
+	bot("pots", "Garden pots", "Brings garden pots to the Garden areas: finished pots from the kilns first, then new ones are shaped, loaded, fuelled and lit. It asks for its own follow-up run after each firing until the number is reached.",
+	    number("count", "Pots to bring", "", false, "Empty: as many as the Garden areas have free spots, counted at the start of each run. A number: that many are still to be set down in the Garden areas. Pots already in the kilns, finished or firing, count toward it either way"),
+	    yesno("dry", "Only show the plan", "no", "Open the kilns and say what would be carried and made, without doing it"));
+	bot("lighting", "Brazier refill", "Fills the brazier of every Lighting area with coal until it takes no more and puts the leftover back. A brazier found out is lit again with a firebrand.",
+	    yesno("relight", "Light braziers that are out", "yes", "A brazier found out gets coal and is lit with a firebrand made from 2 branches. No: it is only filled and reported"),
+	    yesno("dry", "Only show the plan", "no", "Look at the braziers and say what would be done, without carrying anything"));
 	bot("honey", "Collect honey", "Carries a barrel from the liquids Storage area that holds Domestic Honey to every field with \"Beehives here\" ticked, takes the honey of each hive that has some, and puts the barrel back where it stood when it is full or the hives are done.",
 	    yesno("dry", "Only show the plan", "no", "Walk the fields and say how many hives have honey, without lifting a barrel"));
+	bot("press", "Press grapes", "Fills the barrels of the liquids Storage area that holds Grapejuice: carries a barrel to the Wine press area, presses grapes taken from the Grape juice feed areas (25 a load, two loads before the juice is drawn off) and puts the barrel back when it holds 100 l. Stops when every barrel is full or the grapes are gone.",
+	    yesno("dry", "Only show the plan", "no", "Read the juice barrels and the press and say what would be done, without lifting or pressing anything"));
+	bot("vinegar", "Make vinegar", "Looks through the buckets in the Vinegar fermentation area. Buckets that have turned to vinegar are poured into the barrels of the liquids Storage area that holds Vinegar. Then, while those barrels have room for more than is already aging, empty buckets are filled with grape juice (10 l each) and put back to age. Run it on a schedule.",
+	    yesno("dry", "Only show the plan", "no", "Read the buckets and the barrels and say what would be done, without lifting or pouring anything"));
+	bot("poultry", "Chickens and ducks", "Stores the eggs of the Egg laying and Growing coops, moves a Breeding coop's young to a Growing coop, swaps better grown birds into the Breeding and Egg laying coops and processes the rest. Coop types are set in the role settings of the area with the Coop role.",
+	    choice("process", "Birds left over", "butcher", "butcher: wring neck, pluck, clean and butcher, every part stored. body: killed and the whole body stored. drop: killed and the body dropped. leave: no bird is swapped or killed (eggs and young only)", "butcher", "body", "drop", "leave"),
+	    number("breedhens", "Hens a Breeding coop", "9", false, "A Breeding coop with fewer hens than this is filled from the Growing coops before any hen is swapped (the breeding layout: nine hens staggered so each has a free square under it, and the male at the bottom)"),
+	    number("layhens", "Hens an Egg laying coop", "8", false, "An Egg laying coop with fewer hens than this is filled before any hen is swapped (the laying layout: two rows of four hens, each with a 2x2 space for its eggs under it; hens off it are moved onto it)"),
+	    yesno("dry", "Only show the plan", "no", "Open every coop and say which birds would move and which would be processed, without taking or moving anything"));
 	bot("boards", "Saw boards", "Saws boards from the logs in a Logs area and stores them where boards go.",
 	    number("count", "Boards to saw", "", true, "How many new boards to saw and store this run"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, cherry...): only those logs are sawn"),
@@ -173,6 +188,9 @@ public class BotParams {
 	    number("count", "Blocks to chop", "", true, "How many new blocks to chop and store this run"),
 	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, maple...): only those logs are chopped"),
 	    area("logs", "Logs area", "logs", false, "The area with the logs. Empty: the nearest area with the Logs role"));
+	bot("branches", "Split blocks into branches", "Takes wooden blocks from storage, splits them into branches and stores the branches where branches go.",
+	    number("count", "Branches to make", "", true, "How many new branches to make and store this run; a block gives several, so the last block may bring a few more"),
+	    wood("wood", "Wood", "any", "any, or one kind of wood (larch, maple...): only blocks of it are split, taken from areas that name that block"));
 	bot("build", "Build signs", "Builds building signs: those found before, then the ones seen at each area named. Materials are fetched as chosen in the Scheduler's Orders tab, Construction groups.",
 	    number("count", "Buildings to finish", "", false, "Empty or 0: every sign found"),
 	    text("stops", "Areas to visit", "", false, "Area names separated by ; (signs seen on arriving are built)"),

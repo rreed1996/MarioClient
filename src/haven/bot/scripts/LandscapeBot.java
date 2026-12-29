@@ -16,7 +16,7 @@ public class LandscapeBot extends Bot {
     static final int TRIES = 3;
 
     private final List<String> notes = new ArrayList<>();
-    private int dumped = 0, fills = 0;
+    private int dumped = 0, fills = 0, emptytrips = 0;
     private float gran = Float.NaN;
     private int target;
     private double[] refz;
@@ -60,6 +60,13 @@ public class LandscapeBot extends Bot {
 	}
 	String what = (group.size() == 1) ? group.get(0).name : (ref.name + " (" + group.size() + " areas)");
 	area = group.get(0);
+	/*
+	 * Soil is never kept (owner): a run that was stopped leaves the character holding a load of it, and kept
+	 * as "carried at the start" it could never be dumped, leaving no room to dig. Everything else carried
+	 * at the start stays protected.
+	 */
+	if(ctx.protect.remove(Inv.shortname(GameFacts.s("item.soil"))) != null)
+	    ctx.note("Soil carried from before this run will be used or dumped like dug soil");
 	/* The reference's heights first: far off, its map isn't loaded. */
 	haven.Area rt = ctx.arrive(ref);
 	ctx.sleep(1000);
@@ -786,7 +793,15 @@ public class LandscapeBot extends Bot {
 	    throw(new IllegalStateException("Soil left over, no low ground left, and no Dumping zone ticked For soil from landscaping"));
 	int n = soil(ctx);
 	Storing.dump(ctx, dz, w -> issoil(BotContext.itemname(w)));
-	dumped += n - soil(ctx);
+	int gone = n - soil(ctx);
+	dumped += gone;
+	/* A trip that dropped nothing leaves no room to dig: twice running, the job stops and says so, never looping. */
+	if(gone > 0)
+	    emptytrips = 0;
+	else if(++emptytrips >= 2)
+	    throw(new IllegalStateException("Two trips to dumping zone " + dz.name + " dropped no soil (" + n + " still carried); stopping so the character doesn't walk back and forth. Check that the zone can be reached and has free ground"));
+	else
+	    ctx.note("The trip to dumping zone %s dropped no soil (%d still carried); trying once more", dz.name, n);
     }
 
     /*

@@ -82,6 +82,7 @@ public class SelfTestBot extends Bot {
 	test("Paving: rectangles of tiles to do", this::paverects);
 	test("Boards wood from the menu", this::boardwood);
 	test("Blocks: names and group", this::blocknames);
+	test("Branches: blocks taken on a trip", this::branchload);
 	test("Open side and logs across", this::openside);
 	test("Arrival waypoint kept with the area", this::arrival);
 	test("Best in chests plan", this::keepbest);
@@ -888,6 +889,12 @@ public class SelfTestBot extends Bot {
 	List<String> sf = Areas.withstorefill(new ArrayList<>(Arrays.asList("storage:containers")), 80);
 	if(!sf.contains("storefill:80") || !FieldLinks.hidden("storefill:80") || (Areas.withstorefill(sf, 0).size() != 1))
 	    throw(new Fail("Storage fill % not set or cleared: " + sf));
+	/* A house Storage area's shares: kept beside the other options, added up, cleared by 0; a pile entry stays one. */
+	String she = Areas.withshare("gfx/invobjs/chives|pile|keep5", 20);
+	if((Areas.share(she) != 20) || (Areas.keep(she) != 5) || !Areas.STOCKPILE.equals(Areas.storemode(she)) || (Areas.share(Areas.withshare(she, 0)) != 0)
+	   || (Areas.shares(Arrays.asList(she, "gfx/invobjs/blueberry|pct30", "gfx/invobjs/x"), null) != 50) || (Areas.shares(Arrays.asList(she, "gfx/invobjs/blueberry|pct30"), "gfx/invobjs/chives") != 30)
+	   || (Areas.pri(she) != 0) || (Areas.maxpiles(she) != 0) || !"house".equals(Areas.storagekind0(Arrays.asList("storage:house"))))
+	    throw(new Fail("house share not set, added up or cleared: " + she));
 	List<String> sw = FieldLinks.withswill(new ArrayList<>(Arrays.asList("crop:Pumpkin")), true);
 	if(!sw.contains("swillfield:1") || !FieldLinks.hidden("swillfield:1") || FieldLinks.withswill(sw, false).contains("swillfield:1"))
 	    throw(new Fail("Swill field not set or cleared: " + sw));
@@ -944,7 +951,10 @@ public class SelfTestBot extends Bot {
 	    if(StackUp.gains((int[])c[0], (Integer)c[1], (Integer)c[2]) != (Boolean)c[3])
 		throw(new Fail(Arrays.toString((int[])c[0]) + ", limit " + c[1] + ", largest " + c[2] + ": expected " + c[3]));
 	}
-	return(cases.length + " cases");
+	Map<String, Integer> m = StackUp.parse(Arrays.asList("gfx/invobjs/leek\t3", "gfx/invobjs/suckmaw\t1", "bad line", "gfx/invobjs/bone\tx"));
+	if((m.size() != 2) || (m.get("gfx/invobjs/leek") != 3) || (m.get("gfx/invobjs/suckmaw") != 1))
+	    throw(new Fail("stack sizes file read as " + m));
+	return(cases.length + " cases, sizes file read");
     }
 
     /* wood=plane from the menu takes planetree logs and boards, not other woods; "Any wood" is any. */
@@ -959,6 +969,30 @@ public class SelfTestBot extends Bot {
 	if(!LogWork.woodname("Any wood").isEmpty() || !LogWork.woodname("any").isEmpty())
 	    throw(new Fail("\"Any wood\" isn't read as any"));
 	return("plane takes planetree logs and boards, not pine");
+    }
+
+    /* A trip's blocks: by inventory room for the branches, the count wanted and the storage room. */
+    private String branchload() {
+	int[][] cases = {
+	    /* free, fit, wanted, room, per -> blocks */
+	    {64, 32, 1000, 100000, 5, 12},
+	    {64, 32, 7, 100000, 5, 2},
+	    {64, 32, 1000, 23, 5, 4},
+	    {5, 2, 1000, 100000, 5, 0},
+	    {6, 1, 1000, 100000, 5, 1},
+	    {64, 32, 1000, 4, 5, 0},
+	    {64, 32, 0, 100000, 5, 0},
+	};
+	for(int[] c : cases) {
+	    int n = BranchBot.load(c[0], c[1], c[2], c[3], c[4]);
+	    if(n != c[5])
+		throw(new Fail(Arrays.toString(c) + ": got " + n));
+	}
+	if(!BranchBot.isbranch("gfx/invobjs/branch") || BranchBot.isbranch("gfx/invobjs/wblock-maple"))
+	    throw(new Fail("a branch and a block aren't told apart"));
+	if(!BranchBot.isblock("gfx/invobjs/wblock-maple", "maple") || BranchBot.isblock("gfx/invobjs/wblock-pine", "maple") || !BranchBot.isblock("gfx/invobjs/wblock-pine", ""))
+	    throw(new Fail("wood=maple doesn't pick only maple blocks"));
+	return(cases.length + " cases");
     }
 
     /* Blocks are told from boards, their wood read after the dash, and their group reads Any block. */

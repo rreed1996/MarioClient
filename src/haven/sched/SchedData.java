@@ -426,7 +426,7 @@ public class SchedData {
 
     /* Can this job's bot go on until the storage is full? */
     public static boolean canfill(String job) {
-	return(job.trim().matches("(?s)(boards|blocks|stone|clay)(\\s.*)?"));
+	return(job.trim().matches("(?s)(boards|blocks|branches|stone|clay)(\\s.*)?"));
     }
 
     /* Cancels open order id; what was gathered stays on it. */

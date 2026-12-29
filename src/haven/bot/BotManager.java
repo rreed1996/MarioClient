@@ -33,9 +33,15 @@ public class BotManager {
 	registry.put("tidy", TidyBot::new);
 	registry.put("liquids", LiquidBot::new);
 	registry.put("mill", MillBot::new);
+	registry.put("pots", PotBot::new);
+	registry.put("lighting", LightingBot::new);
 	registry.put("honey", HoneyBot::new);
+	registry.put("press", PressBot::new);
+	registry.put("vinegar", VinegarBot::new);
+	registry.put("poultry", PoultryBot::new);
 	registry.put("boards", SawBot::new);
 	registry.put("blocks", BlockBot::new);
+	registry.put("branches", BranchBot::new);
 	registry.put("build", BuildBot::new);
 	registry.put("construct", ConstructBot::new);
 	registry.put("market", MarketBot::new);
@@ -710,6 +716,20 @@ public class BotManager {
 		awnd = Fit.place(gui.add(new AreaWindow(this), Utils.getprefc("wndc-botareas", UI.scale(250, 150))));
 	    else
 		awnd.raise();
+	}
+    }
+
+    public boolean areasopen() {
+	return((awnd != null) && (awnd.parent != null));
+    }
+
+    /* The map button: opens the Areas window, or closes it as its own X does. */
+    public void toggleareas() {
+	synchronized(gui.ui) {
+	    if(areasopen())
+		awnd.wdgmsg(awnd, "close");
+	    else
+		openareas();
 	}
     }
 

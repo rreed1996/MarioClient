@@ -105,6 +105,8 @@ public class WindowLog {
 		    q = x;
 	    }
 	    String vals = roster ? fieldvals(c) : shop(c);
+	    if(c instanceof GItem)
+		vals += ActionLog.progress((GItem)c);
 	    parts.add(cn + (tx.isEmpty() ? "" : (" " + tx)) + ((q >= 0) ? String.format(" (quality %.1f)", q) : "") + vals + slot(c));
 	}
 	sb.append(": parts ").append(parts);

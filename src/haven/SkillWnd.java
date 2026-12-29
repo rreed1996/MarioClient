@@ -401,19 +401,6 @@ public class SkillWnd extends Widget {
 	super.attached();
     }
 
-    /* Records experience from encounters (haven.bot.ExpWatch). */
-    public final haven.bot.ExpWatch expwatch = new haven.bot.ExpWatch();
-
-    public void tick(double dt) {
-	super.tick(dt);
-	expwatch.tick(dt, getparent(GameUI.class));
-    }
-
-    public void dispose() {
-	expwatch.done();
-	super.dispose();
-    }
-
     public SkillWnd() {
 	Widget prev;
 
@@ -573,7 +560,8 @@ public class SkillWnd extends Widget {
 		mt[i] = l.get(i).mtime;
 		sc[i] = l.get(i).score;
 	    }
-	    expwatch.lore(res, mt, sc);
+	    if(chr != null)
+		chr.expwatch.lore(res, mt, sc);
 	} else {
 	    super.uimsg(nm, args);
 	}
