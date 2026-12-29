@@ -181,6 +181,9 @@ public class Launcher {
 							     /* Java sizes its memory-cleaning threads for every processor thread (13 on a 16-thread PC);
 							      * a bot's 2 GB needs two. Fewer short bursts on all cores while several bots and a game run. */
 							     "-XX:+IgnoreUnrecognizedVMOptions", "-XX:ParallelGCThreads=2", "-XX:ConcGCThreads=1",
+							     /* The game's tick hands its work out to a pool of one thread per processor thread; measured on a
+							      * bot, waking those 14 cost more than the work itself (a quarter of the bot's processor time). */
+							     "-Djava.util.concurrent.ForkJoinPool.common.parallelism=2",
 							     "-Dsun.java2d.uiScale.enabled=false",
 							     "-Dmario.autorun=1",
 							     "-Dmario.tokenfile=" + tok,
