@@ -220,6 +220,7 @@ Walks every waypoint of one route network (`net=NAME`, else the network the char
 - Mill with finished flour: the Mill area's barrel is filled at the mill (right-click while carried), carried to the granary and put into the slot naming that flour, else the first empty slot, until the mill is empty; the barrel goes back where it stood. A slot's Empty button is never pressed.
 - Mill empty: the granary is read; for the flour furthest below its amount whose queue exists, the missing seed is taken from the queue barrel and put into the mill one stack at a time (50 seeds make 5 kg), rounded down so the amount is never passed. A follow-up run is asked for when the load should be ground (7 minutes per 100 kg, plus 5).
 - A different grain never goes in while the mill holds flour or grain.
+- After a click on the mill or the granary the answer is waited for while the character walks and 6 s more once it stands still. A flour run that stops with flour still in the mill asks for a follow-up in 15 minutes, unless the granary had no room.
 
 ### Collect honey (`honey dry=yes`)
 - Fields with "Beehives here" ticked are visited; hives inside the field or within 3 tiles of it count. A hive has honey when its marker has the honey bits (39 full, 6 taken).

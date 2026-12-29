@@ -24,6 +24,29 @@ public class MillBot extends Bot {
     static final int RETRY = 15, MAXTRIES = 8;
 
     private final List<String> notes = new ArrayList<>();
+    private boolean granfull = false;
+
+    /*
+     * After a click: true once done() holds. It is waited for as long as the character walks, and for
+     * 6 s more once it stands still: the mill and the granary answer a second or so after the click.
+     */
+    static boolean cue(BotContext ctx, java.util.function.BooleanSupplier done) {
+	long at = System.currentTimeMillis(), still = -1;
+	while(System.currentTimeMillis() < at + 120000) {
+	    ctx.check();
+	    if(done.getAsBoolean())
+		return(true);
+	    long now = System.currentTimeMillis();
+	    if(ctx.moving())
+		still = -1;
+	    else if(still < 0)
+		still = now;
+	    else if(now - still >= 6000)
+		break;
+	    ctx.sleep(100);
+	}
+	return(done.getAsBoolean());
+    }
 
     static class Slot {
 	final Widget w;
@@ -87,6 +110,15 @@ public class MillBot extends Bot {
 		return;
 	    }
 	    if(!carryflour(ctx, mill, gran)) {
+		/* Flour left behind is come back for, unless the granary has no room for it. */
+		if(!granfull) {
+		    if(tries >= MAXTRIES) {
+			Notify.alert("mill-stuck", "The flour in the mill in %s couldn't be carried to the granary in %d follow-up runs; no more are set. Check it and run the Flour mill job again", mill.name, tries);
+			notes.add("the flour couldn't be carried in " + tries + " follow-up runs: no more are set");
+		    } else {
+			followup(ctx, RETRY, tries + 1);
+		    }
+		}
 		post(ctx);
 		return;
 	    }
@@ -256,7 +288,7 @@ public class MillBot extends Bot {
 	    if(!ctx.approach(g, 2 * MCache.tilesz.x))
 		continue;
 	    ctx.rclick(g);
-	    if(!Animals.began(ctx, () -> granwnd(ctx) != null, 8000))
+	    if(!cue(ctx, () -> granwnd(ctx) != null))
 		continue;
 	    Window w = granwnd(ctx);
 	    ctx.waitfor(() -> {
@@ -339,7 +371,7 @@ public class MillBot extends Bot {
 		    final Gob fcb = cb;
 		    final Gob fm = m;
 		    final long mk0 = BotContext.marker(m);
-		    if(!Animals.began(ctx, () -> (Mill.flourin(Barrels.contents(fcb)) != null) || (BotContext.marker(fm) != mk0), 8000)) {
+		    if(!cue(ctx, () -> (Mill.flourin(Barrels.contents(fcb)) != null) || (BotContext.marker(fm) != mk0))) {
 			notes.add("the mill gave the barrel nothing");
 			ok = false;
 			break;
@@ -411,6 +443,7 @@ public class MillBot extends Bot {
 		    moved += after - before;
 		if(!poured) {
 		    notes.add("the granary took no more " + g.flour + " (it holds " + Mill.TOTAL + " barrels in all); the rest stays in the barrel");
+		    granfull = true;
 		    Notify.alert("mill-granary-full", "The granary in %s took no more %s. Lower the flour amounts or make room; the Flour mill job stopped", gran.name, g.flour);
 		    ok = false;
 		    break;
@@ -486,7 +519,7 @@ public class MillBot extends Bot {
 		if(!ctx.waitfor(ctx::holding, 3000))
 		    continue;
 		ctx.itemactgob(m, 0);
-		if(!Animals.began(ctx, () -> !ctx.holding(), 8000)) {
+		if(!cue(ctx, () -> !ctx.holding())) {
 		    ctx.putback();
 		    notes.add("the mill took no more seed");
 		    more = false;
