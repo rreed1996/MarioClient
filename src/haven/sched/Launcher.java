@@ -188,6 +188,9 @@ public class Launcher {
 	    String gl = gldir(s);
 	    if(gl != null)
 		cmd.add(1, "-Dmario.gldir=" + gl);
+	    /* A file gldebug.txt in the Scheduler's folder: the runs also ask the graphics driver for its own messages. */
+	    if(Files.exists(SchedData.dir().resolve("gldebug.txt")))
+		cmd.add(1, "-Dmario.gldebug=1");
 	    ProcessBuilder pb = new ProcessBuilder(cmd).directory(dir.toFile());
 	    if(gl != null)
 		pb.environment().put("GALLIUM_DRIVER", "d3d12");

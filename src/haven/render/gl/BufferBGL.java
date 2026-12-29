@@ -70,6 +70,9 @@ public class BufferBGL extends BGL {
 	}
     }
 
+    /* How many commands the list holds. */
+    public int size() {return(n);}
+
     public void abort() {
 	for(int i = 0; i < n; i++)
 	    list[i].abort();

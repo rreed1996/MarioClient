@@ -35,7 +35,9 @@ import haven.render.sl.*;
 import static haven.render.DataBuffer.Usage.*;
 
 public abstract class GLEnvironment implements Environment {
-    public static final boolean debuglog = Utils.nonconst(false), labels = Utils.nonconst(false);
+    /* debuglog: the graphics driver's own messages are asked for (mario.gldebug=1; the Scheduler sets it for
+     * its runs while a file gldebug.txt is in its folder). Off otherwise: it changes how the driver is spoken to. */
+    public static final boolean debuglog = Utils.nonconst("1".equals(Utils.getprop("mario.gldebug", "0"))), labels = Utils.nonconst(false);
     public final Caps caps;
     public int nilfbo_id = 0, nilfbo_db = 0;
     final Object drawmon = new Object();
@@ -294,11 +296,21 @@ public abstract class GLEnvironment implements Environment {
 	return(ret);
     }
 
+    private int dbgshown = 0;
+
     private void checkdebuglog(GL gl) {
 	boolean f = false;
 	for(DebugMessage msg : getdebuglog(gl)) {
 	    if(msg.src == GL.GL_DEBUG_SOURCE_APPLICATION)
 		continue;
+	    if(FrameTrace.active()) {
+		/* A hidden run keeps the latest ones for its graphics record, and writes the serious ones (a few) at once. */
+		String line = String.format("source %x, type %x, id %d, severity %x: %s", msg.src, msg.type, msg.id, msg.sev, msg.msg);
+		FrameTrace.message(line);
+		if((msg.sev == 0x9146) && (dbgshown++ < 30))
+		    System.err.println(java.time.LocalTime.now().withNano(0) + " graphics driver: " + line);
+		continue;
+	    }
 	    System.err.printf("%d %d %d %d -- %s\n", msg.src, msg.type, msg.id, msg.sev, msg.msg);
 	    f = true;
 	}
@@ -330,8 +342,12 @@ public abstract class GLEnvironment implements Environment {
 	    }
 	    try {
 		synchronized(drawmon) {
+		    /* The FrameTrace lines only note which stage a hidden run's frame is in (see FrameTrace). */
+		    FrameTrace.stage(FrameTrace.QUERIES);
 		    process(gl, cmd, env::checkqueries);
 		    if(prep != null) {
+			FrameTrace.stage(FrameTrace.PREP);
+			FrameTrace.loads(prep.gl.size());
 			BufferBGL xf = new BufferBGL(16);
 			env.curstate.apply(xf, prep.init);
 			process(gl, cmd, xf::run);
@@ -344,18 +360,24 @@ public abstract class GLEnvironment implements Environment {
 			}
 			prep.dispose();
 		    }
+		    FrameTrace.stage(FrameTrace.STATE);
+		    FrameTrace.cmds(cmd.gl.size());
 		    BufferBGL xf = new BufferBGL(16);
 		    env.curstate.apply(xf, cmd.init);
 		    process(gl, cmd, xf::run);
+		    FrameTrace.stage(FrameTrace.DRAW);
 		    process(gl, cmd, cmd.gl::run);
 		    env.curstate = cmd.state;
+		    FrameTrace.stage(FrameTrace.ERRCHECK);
 		    try {
 			process(gl, cmd, x -> GLException.checkfor(x, env));
 		    } catch(Exception exc) {
 			throw(new BGL.BGLException(cmd.gl, null, exc));
 		    }
 		    cmd.dispose();
+		    FrameTrace.stage(FrameTrace.ANSWERS);
 		    process(gl, cmd, env::checkqueries);
+		    FrameTrace.stage(FrameTrace.DISPOSE);
 		    process(gl, cmd, disposeall()::run);
 		    clean();
 		    if(debuglog)
@@ -394,9 +416,12 @@ public abstract class GLEnvironment implements Environment {
 
     public void finish(GL gl) throws InterruptedException {
 	synchronized(drawmon) {
+	    FrameTrace.stage(FrameTrace.FINISH);
 	    gl.glFinish();
+	    FrameTrace.stage(FrameTrace.ANSWERS);
 	    checkqueries(gl);
 	    if(!queries.isEmpty()) {
+		FrameTrace.stage(FrameTrace.LATE);
 		/* glFinish doesn't promise that a query's answer can be read the moment it returns: now
 		 * and then a driver hands it over a little later. That is waited for (it is asked again
 		 * until it is there) instead of failing the frame; only an answer that never comes is an error. */

@@ -52,6 +52,8 @@ public class JOGLOffscreen implements Acephal {
 	this.buf = df.createOffscreenAutoDrawable(null, caps(prof), null, 1, 1);
 	buf.addGLEventListener(new GLEventListener() {
 		public void display(GLAutoDrawable d) {
+		    if(asking)
+			return;
 		    process(d.getGL().getGL3());
 		}
 
@@ -72,6 +74,19 @@ public class JOGLOffscreen implements Acephal {
 	if(benv == null)
 	    throw(new AssertionError("offscreen display call was not honored"));
 	penv = new ProxyEnv();
+    }
+
+    private volatile boolean asking = false;
+
+    /* Runs a question to the graphics driver with the context current and nothing drawn (a hidden run asks
+     * about driver resets this way, also when drawing itself fails). Not while a frame is being drawn. */
+    public void ask(GLRunnable q) {
+	asking = true;
+	try {
+	    buf.invoke(true, q);
+	} finally {
+	    asking = false;
+	}
     }
 
     private class ProxyEnv extends Environment.Proxy {
