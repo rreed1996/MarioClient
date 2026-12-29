@@ -363,6 +363,52 @@ public class Audio {
 	}
     }
 
+    /* Silence as long as a clip, for runs with no one listening (see Resource.Audio.stream). */
+    public static class Silence implements CS {
+	private long left;
+
+	public Silence(long samples) {
+	    this.left = samples;
+	}
+
+	public int get(double[][] dst, int ns) {
+	    if(left <= 0)
+		return(-1);
+	    int n = (int)Math.min(ns, left);
+	    for(int ch = 0; ch < dst.length; ch++)
+		Arrays.fill(dst[ch], 0, n, 0.0);
+	    left -= n;
+	    return(n);
+	}
+
+	/*
+	 * How many samples an Ogg Vorbis clip decodes to, without decoding it: the position written on its
+	 * last page. -1 when that can't be read (the clip is then decoded as usual).
+	 */
+	public static long length(byte[] ogg) {
+	    if(ogg == null)
+		return(-1);
+	    for(int i = ogg.length - 27; i >= 0; i--) {
+		if((ogg[i] != 'O') || (ogg[i + 1] != 'g') || (ogg[i + 2] != 'g') || (ogg[i + 3] != 'S') || (ogg[i + 4] != 0))
+		    continue;
+		long pos = 0;
+		for(int b = 7; b >= 0; b--)
+		    pos = (pos << 8) | (ogg[i + 6 + b] & 0xffL);
+		if(pos < 0)
+		    continue;
+		/* Only a file that is one stream from its first byte: the first page must carry the same serial number. */
+		if((ogg.length < 27) || (ogg[0] != 'O') || (ogg[1] != 'g') || (ogg[2] != 'g') || (ogg[3] != 'S'))
+		    return(-1);
+		for(int b = 0; b < 4; b++) {
+		    if(ogg[14 + b] != ogg[i + 14 + b])
+			return(-1);
+		}
+		return(pos);
+	    }
+	    return(-1);
+	}
+    }
+
     public static class VolAdjust implements CS {
 	public final CS bk;
 	public double vol = 1.0, bal = 0.0;

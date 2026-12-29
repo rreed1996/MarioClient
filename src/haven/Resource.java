@@ -1857,7 +1857,21 @@ public class Resource implements Serializable {
 
 	public void init() {}
 
+	/* The clip's length in samples for a hidden run: -2 not looked for yet, -1 not found. */
+	transient private long silent = -2;
+
 	public haven.Audio.CS stream() {
+	    /*
+	     * A hidden run plays to no one, but decoding its sounds was an eighth of a bot's processor time.
+	     * It gets silence of exactly the clip's length instead, so whatever waits for a sound to end
+	     * (a sound's sprite, the next round of an ambient loop) still does at the same moment.
+	     */
+	    if(Hidden.on) {
+		if(silent == -2)
+		    silent = haven.Audio.Silence.length(coded);
+		if(silent >= 0)
+		    return(new haven.Audio.Silence(silent));
+	    }
 	    try {
 		return(new haven.Audio.VorbisClip(new ByteArrayInputStream(coded)));
 	    } catch(IOException e) {

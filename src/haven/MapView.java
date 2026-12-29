@@ -855,6 +855,7 @@ public class MapView extends PView implements DTarget, Console.Directory {
     private final Map<String, Integer> oltags = new HashMap<>();
     private final Map<OverlayInfo, Overlay> ols = new HashMap<>();
     {oltags.put("show", 1);}
+    private int oltickn = 0;
     private void oltick() {
 	try {
 	    for(Overlay ol : ols.values())
@@ -1769,7 +1770,9 @@ public class MapView extends PView implements DTarget, Console.Directory {
 	updweather();
 	synchronized(glob.map) {
 	    terrain.tick();
-	    oltick();
+	    /* The overlays (claims and the like) are only pictures: a hidden run looks them over twice a second, not every tick. */
+	    if(!Hidden.on || ((oltickn++ % 10) == 0))
+		oltick();
 	    if(gridlines != null)
 		gridlines.tick();
 	    clickmap.tick();
