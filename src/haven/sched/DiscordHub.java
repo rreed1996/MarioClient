@@ -1319,7 +1319,7 @@ public class DiscordHub {
 	{"add", "!add CHARACTER | WHEN | JOB", "Adds a schedule. WHEN: daily 06:00 / days Mon,Wed 06:00 / every 3 (hours) / once 2026-12-24 06:30. "
 	 + "JOB: a bot and its settings, as in the Scheduler, e.g. farmq field=\"Flax Q\" seeds=\"Q seeds\". CHARACTER may be ACCOUNT/CHARACTER. "
 	 + "Example: !add Mario | every 3 | farmq field=\"Flax Q\" seeds=\"Q seeds\""},
-	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char,busy (wait or skip: when its account is already running something, wait for that run to end or skip until the next time), long (on/off: a long job steps aside when another job is due for its character and starts again after). Example: !edit 3 when=every 4 | limit=90 | busy=skip. A report schedule: when, report (KIND WHAT DAYS), what, days, channel, e.g. !edit 7 days=90 | channel=information"},
+	{"edit", "!edit N what=value | what=value", "Changes schedule N. what: when, job, limit (minutes), record (on/off), char,busy (wait or skip: when its account is already running something, wait for that run to end or skip until the next time),default (on/off: a default job runs whenever its character is free, gets clear before the character's scheduled jobs and starts again after). Example: !edit 3 when=every 4 | limit=90 | busy=skip. A report schedule: when, report (KIND WHAT DAYS), what, days, channel, e.g. !edit 7 days=90 | channel=information"},
 	{"report", "!report [KIND] [WHAT] [DAYS]", "A report as a picture, here and now. KIND: quality (quality farming: best in storage per crop), bulk (bulk farming harvest quality), compare (how fast quality rises on the bulk field and the quality field of a crop, as the change since each one's first run), swill (cisterns and swill used), exp (experience and learning points gained per day, per character and per hour logged in), items (items owned), runs (scheduled runs). WHAT: a crop or item, several with commas, or all (the default: a small chart each). DAYS: how far back, default 30. Examples: `!report quality flax`, `!report compare grapes 60`, `!report quality all 90`, `!report items straw, flax fibres`, `!report runs 7`. `!report` alone lists the kinds and the scheduled reports."},
 	{"addreport", "!addreport WHEN | KIND [WHAT] [DAYS] [| CHANNEL]", "Schedules a report. WHEN as for !add. CHANNEL: information (default), commands or scheduler-notifications. Example: `!addreport daily 20:00 | quality all 30`. `!schedules` lists it; !edit, !pause, !resume, !delete and !run (post now) work on it by its number."},
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order fill any board, any block` has no amount: it goes on until their Storage areas are full (an area's name works too). `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
@@ -1576,8 +1576,8 @@ public class DiscordHub {
 		}
 		case "record": c.record = v.toLowerCase().matches("on|yes|1|true"); break;
 		case "busy": c.waitbusy = busy(v); break;
-		case "long": c.longjob = v.toLowerCase().matches("on|yes|1|true"); break;
-		default: throw(new IllegalArgumentException("Can't change \"" + k + "\": use when, job, limit, record, busy, long or char"));
+		case "long": case "default": c.longjob = v.toLowerCase().matches("on|yes|1|true"); break;
+		default: throw(new IllegalArgumentException("Can't change \"" + k + "\":use when, job, limit, record, busy, default or char"));
 		}
 	    }
 	    change(s, c);
@@ -2603,7 +2603,7 @@ public class DiscordHub {
 	    nx = "?";
 	}
 	return(String.format("**#%d** %s · %s / %s · %s · `%s` · limit %d min · record %s · if its account is busy: %s · next %s", s.id, s.on ? "on" : "paused",
-			     s.account, s.chr, s.when, s.job, s.limit,s.record ? "on" : "off", s.waitbusy ? "wait" : "skip", nx) + (s.longjob ? " · long job: steps aside for other jobs" : "") + (s.temp ? " · re-check, deletes itself after running" : ""));
+			     s.account, s.chr, s.when, s.job, s.limit,s.record ? "on" : "off", s.waitbusy ? "wait" : "skip", nx) +(s.longjob ? " · default job: runs whenever the character is free" : "") + (s.temp ? " · re-check, deletes itself after running" : ""));
     }
 
     SchedData.Schedule byid(String n) {

@@ -22,7 +22,7 @@ public class SchedDialog extends JDialog {
     /* What to do when its account is already running something. */
     private final JComboBox<String> busy = new JComboBox<>(new String[] {"Wait until the current run on that account is done", "Skip until the next scheduled time"});
     /* A long job makes way for the other jobs of its characters and starts again after them. */
-    private final JCheckBox longjob = new JCheckBox("Steps aside when another job is due, then starts again", false);
+    private final JCheckBox longjob = new JCheckBox("Runs whenever this character is free, and gets clear for its scheduled jobs (When isn't used)", false);
     /* Other characters running the same job at the same time. */
     private final JPanel helpers = new JPanel(new GridLayout(0, 3, 8, 0));
     /* One tick box per Account/Character the Scheduler knows. */
@@ -67,9 +67,10 @@ public class SchedDialog extends JDialog {
 	row(top, c, y++, "Time limit:", lim);
 	row(top, c, y++, "Recording:", record);
 	row(top, c, y++, "If its account is busy:", busy);
-	longjob.setToolTipText("<html>For a job that runs for hours, such as landscaping. When another job comes due for its character (or for one of the<br>" +
-			       "characters ticked under Also run by), that character dumps its soil, ends its run, the other job runs, and this one starts again after.</html>");
-	row(top, c, y++, "Long job:", longjob);
+	longjob.setToolTipText("<html>What the character does when it has nothing else to do, such as landscaping or a scenario. The characters ticked under<br>" +
+			       "Also run by get the same default job. Ten minutes before one of a character's scheduled jobs it gets clear (a landscaper dumps<br>" +
+			       "its soil, a scenario ends after the step it is on) and logs out; when that job is over it starts again.</html>");
+	row(top, c, y++, "Default job:", longjob);
 	for(SchedData.Account a : data.accounts) {
 	    for(String n : a.chars)
 		helperbox(a.name, n);

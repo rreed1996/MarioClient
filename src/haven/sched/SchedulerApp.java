@@ -110,7 +110,7 @@ public class SchedulerApp extends JFrame {
 	    aside.remove(lng.id);
 	    return;
 	}
-	hub.servernote(String.format("⏸ #%d: %s (%s / %s) is asked to step aside for %s; it starts again after.", lng.id, lng.job, lng.account, lng.chr, forwhat));
+	hub.servernote(String.format("⏸ #%d: %s (%s / %s) is asked to get clear for %s.", lng.id, lng.job, lng.account, lng.chr, forwhat));
     }
 
     /* The long job to end for a run that has no slot: the one started last that isn't stepping aside already. */
@@ -400,31 +400,44 @@ public class SchedulerApp extends JFrame {
 		rechecks();
 		reportsdue();
 		syncdue();
-		if(hub.updating())
+		if(hub.updating()) {
+		    /* The update waits for the runs to end: default jobs would never end by themselves. */
+		    for(SchedData.Schedule r : runs())
+			if(r.longjob)
+			    askaside(r, "the update");
 		    continue;
+		}
 		ordersdue();
 		orderprogress();
 		long now = System.currentTimeMillis();
 		List<SchedData.Schedule> due = new ArrayList<>();
 		Map<SchedData.Schedule, Long> at = new HashMap<>();
+		/* Default jobs free to start, the jobs coming up within the lead time, and the accounts with something due or near. */
+		List<SchedData.Schedule> defaults = new ArrayList<>(), soon = new ArrayList<>();
+		Set<String> near = new HashSet<>();
+		long lead = minutes("asidelead", 10) * 60000L;
 		synchronized(data) {
+		    if(defaulthelpers())
+			data.save();
 		    for(SchedData.Schedule s : data.schedules) {
 			long n = nextof(s);
-			/* A long job that stepped aside is due again, after everything else. */
-			if(s.on && s.longjob && (s.resume > 0) && (n > now) && !runs.containsKey(s.id)) {
-			    due.add(s);
-			    at.put(s, Long.MAX_VALUE);
+			/* A default job has no time of its own: it starts whenever its character is free (below). */
+			if(s.longjob) {
+			    if(s.on && !runs.containsKey(s.id) && (s.resume <= now))
+				defaults.add(s);
 			    continue;
 			}
-			/*
-			 * A character's order window is kept for orders: its other schedules wait until it ends.
-			 * A long job goes on meanwhile, and steps aside when an order is to be run.
-			 */
-			if(!s.tag.startsWith("order:") && !s.longjob && (data.windowof(s.account, s.chr, now) != null))
+			/* A character's order window is kept for orders: its other schedules wait until it ends. */
+			if(!s.tag.startsWith("order:") && (data.windowof(s.account, s.chr, now) != null))
 			    continue;
+			/* What is due or coming up for an account keeps its default job from starting just before. */
+			if(s.on && (n <= now + 2 * lead))
+			    near.add(s.account);
 			if(s.on && (n <= now) && !runs.containsKey(s.id)) {
 			    due.add(s);
 			    at.put(s, n);
+			} else if(s.on && (n <= now + lead) && !runs.containsKey(s.id)) {
+			    soon.add(s);
 			}
 		    }
 		}
@@ -455,6 +468,22 @@ public class SchedulerApp extends JFrame {
 			    askaside(l, named(s));
 		    }
 		}
+		/* A job coming up for a character on its default job: that one gets clear ahead of time. */
+		for(SchedData.Schedule s : soon) {
+		    SchedData.Schedule b = runningon(s.account);
+		    if((b != null) && b.longjob)
+			askaside(b, named(s) + ", due " + DF.format(new Date(at(s))));
+		}
+		/* A default job near its time limit ends the clean way and starts again, instead of being cut off. */
+		for(SchedData.Schedule r : runs()) {
+		    if(r.longjob && (now - r.last > (r.limit - 15) * 60000L))
+			askaside(r, "its time limit");
+		}
+		/* Last, the default jobs of the characters with nothing else to do. */
+		for(SchedData.Schedule s : defaults) {
+		    if(!held(s) && !near.contains(s.account) && (runningon(s.account) == null))
+			start(s);
+		}
 		if(changed)
 		    SwingUtilities.invokeLater(this::refresh);
 	    } catch(InterruptedException e) {
@@ -463,6 +492,74 @@ public class SchedulerApp extends JFrame {
 		e.printStackTrace();
 	    }
 	}
+    }
+
+    private static long at(SchedData.Schedule s) {return(nextof(s));}
+
+    /* A setting in minutes. */
+    private long minutes(String key, long def) {
+	try {
+	    return(Math.max(0, Long.parseLong(data.settings.getProperty(key, Long.toString(def)).trim())));
+	} catch(NumberFormatException e) {
+	    return(def);
+	}
+    }
+
+    /*
+     * The characters ticked under "Also run by" of a default job get the same default job: a schedule of
+     * their own (tagged helper:ID) kept for as long as the job lists them. True when something changed.
+     */
+    private boolean defaulthelpers() {
+	boolean changed = false;
+	Map<String, SchedData.Schedule> want = new LinkedHashMap<>();
+	for(SchedData.Schedule s : data.schedules) {
+	    if(!s.longjob || !s.on || s.temp)
+		continue;
+	    for(String[] h : SchedData.helpers(s.helpers)) {
+		if((data.account(h[0]) != null) && !h[1].isEmpty())
+		    want.put(s.id + "\t" + h[0] + "\t" + h[1], s);
+	    }
+	}
+	Set<String> have = new HashSet<>();
+	for(Iterator<SchedData.Schedule> i = data.schedules.iterator(); i.hasNext();) {
+	    SchedData.Schedule x = i.next();
+	    if(!x.temp || !x.longjob || !x.tag.startsWith("helper:"))
+		continue;
+	    String key = x.tag.substring(7) + "\t" + x.account + "\t" + x.chr;
+	    SchedData.Schedule p = want.get(key);
+	    if((p != null) && have.add(key)) {
+		if(!x.job.equals(p.job) || (x.limit != p.limit) || (x.record != p.record)) {
+		    x.job = p.job; x.limit = p.limit; x.record = p.record;
+		    changed = true;
+		}
+	    } else if(!runs.containsKey(x.id)) {
+		i.remove();
+		changed = true;
+	    }
+	}
+	long now = System.currentTimeMillis();
+	for(Map.Entry<String, SchedData.Schedule> e : want.entrySet()) {
+	    if(have.contains(e.getKey()))
+		continue;
+	    String[] k = e.getKey().split("\t");
+	    SchedData.Schedule p = e.getValue(), c = new SchedData.Schedule();
+	    c.id = data.newid();
+	    c.account = k[1];
+	    c.chr = k[2];
+	    c.job = p.job;
+	    c.limit = p.limit;
+	    c.record = p.record;
+	    c.temp = true;
+	    c.tag = "helper:" + p.id;
+	    c.longjob = true;
+	    c.when = p.when;
+	    c.last = now;
+	    data.schedules.add(c);
+	    changed = true;
+	}
+	if(changed)
+	    SwingUtilities.invokeLater(this::refresh);
+	return(changed);
     }
 
     /* How many of the due schedules wait only for a run slot (their account is free). */
@@ -561,7 +658,7 @@ public class SchedulerApp extends JFrame {
 		} catch(RuntimeException e) {
 		}
 	    }
-	    if(data.schedules.removeIf(x -> x.temp && !runs.containsKey(x.id) && (x.resume == 0) && (nextof(x) == Long.MAX_VALUE)))
+	    if(data.schedules.removeIf(x -> x.temp && !x.longjob && !runs.containsKey(x.id) && (nextof(x) == Long.MAX_VALUE)))
 		changed = true;
 	    if(changed)
 		data.save();
@@ -856,12 +953,10 @@ public class SchedulerApp extends JFrame {
 	try {
 	    long start = System.currentTimeMillis();
 	    synchronized(data) {
-		/* Starting again after stepping aside: its helpers went on, or start again by themselves. */
-		boolean again = (s.resume > 0) && (nextof(s) > start);
 		s.last = start;
-		if(!again)
+		/* A default job's helpers have the default job themselves (defaulthelpers). */
+		if(!s.longjob)
 		    addhelpers(s, start);
-		s.resume = 0;
 		data.save();
 	    }
 	    SwingUtilities.invokeLater(this::refresh);
@@ -869,11 +964,16 @@ public class SchedulerApp extends JFrame {
 	    Launcher.Result r = Launcher.run(data, s);
 	    long end = System.currentTimeMillis();
 	    String forwhat = aside.remove(s.id);
-	    if(r.yielded) {
-		r.msg = "stepped aside" + ((forwhat == null) ? "" : (" for " + forwhat)) + "; starts again after";
+	    if(r.yielded)
+		r.msg = "stepped aside" + ((forwhat == null) ? "" : (" for " + forwhat)) + "; starts again when the character is free";
+	    /*
+	     * A default job starts again as soon as its character is free after stepping aside. Ended any other
+	     * way (finished, failed, stopped, the graphics lost), it waits "defaultgap" minutes (30) first, so a
+	     * job with nothing left to do, or one that can't work, isn't started over and over.
+	     */
+	    if(s.longjob) {
 		synchronized(data) {
-		    if(data.schedules.contains(s))
-			s.resume = end;
+		    s.resume = r.yielded ? 0 : (end + minutes("defaultgap", 30) * 60000L);
 		    data.save();
 		}
 	    }
@@ -948,7 +1048,7 @@ public class SchedulerApp extends JFrame {
 	long best = Long.MAX_VALUE;
 	for(SchedData.Schedule s : data.schedules) {
 	    long n = nextof(s);
-	    if(s.on && (n < best)) {
+	    if(s.on && !s.longjob && (n < best)) {
 		best = n;
 		nx = s;
 	    }
@@ -1025,12 +1125,12 @@ public class SchedulerApp extends JFrame {
 	    case 1: return(s.account);
 	    case 2: return(s.chr);
 	    case 3: return(s.job);
-	    case 4: return(s.when);
+	    case 4: return(s.longjob ? "default job" : s.when);
 	    case 5: {
 		if(isrunning(s))
 		    return(aside.containsKey(s.id) ? "running now, stepping aside" : "running now");
-		if(s.on && s.longjob && (s.resume > 0))
-		    return("starts again after the other job");
+		if(s.longjob)
+		    return(!s.on ? "-" : (s.resume > System.currentTimeMillis()) ? ("when free, from " + DF.format(new Date(s.resume))) : "when the character is free");
 		long n = nextof(s);
 		if(s.on && (n <= System.currentTimeMillis()) && (runningon(s.account) != null))
 		    return(s.waitbusy ? ("waiting for #" + runningon(s.account).id) : "skipped: account busy");

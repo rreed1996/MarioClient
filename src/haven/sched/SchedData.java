@@ -53,10 +53,11 @@ public class SchedData {
 	 */
 	public String helpers = "";
 	/*
-	 * A long job (owner, 2026-12-28: landscaping): when another job comes due for its character, or no run
-	 * slot is free for one, the running game is asked to get to a stopping point (its soil dumped) and ends;
-	 * the due job runs, and this one starts again after. resume: when it stepped aside (0: it didn't), kept
-	 * until it has started again.
+	 * A default job (owner, 2026-12-28: landscaping or a scenario): what its character does whenever nothing
+	 * else is going on with it; "when" isn't used. When a scheduled job of the character is coming up (setting
+	 * asidelead, minutes), an order is to be run, or no run slot is free, the running game is asked to get clear
+	 * (a landscaper dumps its soil, a scenario ends after its step) and ends; it starts again once the character
+	 * is free. resume: not started again before this time (after an end that wasn't a step aside).
 	 */
 	public boolean longjob = false;
 	public long resume = 0;

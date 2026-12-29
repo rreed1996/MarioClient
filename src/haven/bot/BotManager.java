@@ -523,6 +523,12 @@ public class BotManager {
 	beforebed.clear();
 	try {
 	    for(Step st : steps) {
+		/* A default job asked to get clear for another job: its next step isn't started. */
+		if(yieldasked) {
+		    log("Stepping aside for another job before " + st.bot);
+		    yielded = true;
+		    break;
+		}
 		try {
 		    runstep(st);
 		} catch(BotContext.Stopped e) {

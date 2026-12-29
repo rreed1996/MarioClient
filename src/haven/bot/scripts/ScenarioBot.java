@@ -38,6 +38,12 @@ public class ScenarioBot extends Bot {
 	int failed = 0;
 	for(int i = 0; i < sc.steps.size(); i++) {
 	    ctx.check();
+	    /* A default job asked to get clear for another job: the scenario ends between two steps. */
+	    if(mgr.yieldasked || mgr.yielded) {
+		ctx.log("Scenario \"%s\": stepping aside for another job before step %d", sc.name, i + 1);
+		mgr.yielded = true;
+		return;
+	    }
 	    String line = fill(sc.steps.get(i), vars);
 	    List<BotManager.Step> steps = mgr.parsejob(line);
 	    for(BotManager.Step st : steps) {
