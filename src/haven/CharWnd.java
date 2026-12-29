@@ -412,6 +412,19 @@ public class CharWnd extends Window {
 	}
     }
 
+    /* Records experience and learning points and the encounters behind them (haven.bot.ExpWatch). */
+    public final haven.bot.ExpWatch expwatch = new haven.bot.ExpWatch();
+
+    public void tick(double dt) {
+	super.tick(dt);
+	expwatch.tick(dt, getparent(GameUI.class));
+    }
+
+    public void dispose() {
+	expwatch.done();
+	super.dispose();
+    }
+
     public void uimsg(String nm, Object... args) {
 	if(nm == "attr") {
 	    int a = 0;
@@ -426,10 +439,10 @@ public class CharWnd extends Window {
 	    }
 	} else if(nm == "exp") {
 	    exp = Utils.iv(args[0]);
-	    if(skill != null)
-		skill.expwatch.points(exp);
+	    expwatch.points(haven.bot.ExpWatch.LP, exp);
 	} else if(nm == "enc") {
 	    enc = Utils.iv(args[0]);
+	    expwatch.points(haven.bot.ExpWatch.EXP, enc);
 	} else {
 	    super.uimsg(nm, args);
 	}

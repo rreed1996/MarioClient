@@ -9,18 +9,27 @@ import java.util.*;
 import java.util.List;
 
 /*
- * Experience from encounters (haven.bot.ExpWatch): how much each character
- * got, and per hour logged in, from hist-exp.txt and hist-online.txt.
+ * Experience and learning points (haven.bot.ExpWatch): how much each
+ * character gained, and per hour logged in, from every recorded change of
+ * the totals (hist-points.txt) and the time logged in (hist-online.txt);
+ * the encounters behind the experience from hist-exp.txt. A character with
+ * no total recorded in the span (records from before totals were kept)
+ * counts its encounters' experience instead.
  */
 public class ExpReports {
     private static final Font MED = new Font(Font.SANS_SERIF, Font.BOLD, 12), SMALL = new Font(Font.SANS_SERIF, Font.PLAIN, 12);
 
     static class Char {
 	final String name;
-	long exp = 0, online = 0;
+	/* Gained while logged in, gained between sessions, spent; the latest total (-1: none). */
+	long exp = 0, lp = 0, awayexp = 0, awaylp = 0, spentexp = 0, spentlp = 0, online = 0;
+	long totexp = -1, totlp = -1;
+	long lore = 0;
 	int events = 0;
+	boolean points = false;
 	Char(String name) {this.name = name;}
-	double perhour() {return((online <= 0) ? Double.NaN : exp / (online / 3600000.0));}
+	long exp() {return(points ? exp : lore);}
+	double perhour(long v) {return((online <= 0) ? Double.NaN : v / (online / 3600000.0));}
     }
 
     static class Event {
@@ -33,11 +42,11 @@ public class ExpReports {
     static class Data {
 	final Map<String, Char> chars = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 	final Map<String, Event> events = new HashMap<>();
-	final Map<LocalDate, Long> days = new TreeMap<>();
+	final Map<LocalDate, long[]> days = new TreeMap<>();	/* experience, learning points */
 	final List<String[]> recent = new ArrayList<>();
-	long exp = 0, online = 0;
+	long exp = 0, lp = 0, online = 0;
 	int count = 0;
-	double perhour() {return((online <= 0) ? Double.NaN : exp / (online / 3600000.0));}
+	double perhour(long v) {return((online <= 0) ? Double.NaN : v / (online / 3600000.0));}
     }
 
     /* Does a character name match what (empty or "all": every one; else names separated by commas, or parts of them)? */
@@ -63,6 +72,27 @@ public class ExpReports {
     static Data data(String what, long from, long to) {
 	Data d = new Data();
 	ZoneId z = ZoneId.systemDefault();
+	/* time, character, kind, event, total, change */
+	for(String[] r : History.read(ExpWatch.POINTS)) {
+	    long t = num(r, 0);
+	    if((t < from) || (t > to) || (r.length < 5) || !wanted(r[1], what))
+		continue;
+	    Char c = d.chars.computeIfAbsent(r[1], Char::new);
+	    boolean lp = r[2].equals(ExpWatch.LP);
+	    long ch = num(r, 5);
+	    c.points = true;
+	    if(lp) c.totlp = num(r, 4); else c.totexp = num(r, 4);
+	    if(r[3].equals("login")) {
+		if(ch > 0) {
+		    if(lp) c.awaylp += ch; else c.awayexp += ch;
+		}
+	    } else if(ch > 0) {
+		if(lp) c.lp += ch; else c.exp += ch;
+		d.days.computeIfAbsent(Instant.ofEpochMilli(t).atZone(z).toLocalDate(), k -> new long[2])[lp ? 1 : 0] += ch;
+	    } else if(ch < 0) {
+		if(lp) c.spentlp -= ch; else c.spentexp -= ch;
+	    }
+	}
 	/* time, character, resource, name, gain, score, how */
 	for(String[] r : History.read(ExpWatch.FILE)) {
 	    long t = num(r, 0);
@@ -70,11 +100,12 @@ public class ExpReports {
 		continue;
 	    long g = Math.max(0, num(r, 4));
 	    Char c = d.chars.computeIfAbsent(r[1], Char::new);
-	    c.exp += g; c.events++;
+	    c.lore += g; c.events++;
 	    Event e = d.events.computeIfAbsent(r[3], Event::new);
 	    e.exp += g; e.times++;
-	    d.exp += g; d.count++;
-	    d.days.merge(Instant.ofEpochMilli(t).atZone(z).toLocalDate(), g, Long::sum);
+	    d.count++;
+	    if(!c.points)
+		d.days.computeIfAbsent(Instant.ofEpochMilli(t).atZone(z).toLocalDate(), k -> new long[2])[0] += g;
 	    d.recent.add(r);
 	}
 	/* login, character, last seen online */
@@ -86,6 +117,10 @@ public class ExpReports {
 		continue;
 	    d.chars.computeIfAbsent(r[1], Char::new).online += b - a;
 	    d.online += b - a;
+	}
+	for(Char c : d.chars.values()) {
+	    d.exp += c.exp();
+	    d.lp += c.lp;
 	}
 	return(d);
     }
@@ -100,24 +135,37 @@ public class ExpReports {
 	return(ev);
     }
 
+    private static String extra(long away, long spent) {
+	List<String> l = new ArrayList<>();
+	if(away > 0) l.add("+" + n(away) + " between sessions");
+	if(spent > 0) l.add(n(spent) + " spent");
+	return(l.isEmpty() ? "" : (" (" + String.join(", ", l) + ")"));
+    }
+
     /* !exp: the text report. */
     public static String text(String what, int days) {
 	long to = System.currentTimeMillis(), from = to - days * 86400000L;
 	Data d = data(what, from, to);
 	String span = "last " + ((days == 1) ? "day" : (days + " days"));
 	if(d.chars.isEmpty())
-	    return("No experience from encounters recorded in the " + span + (wanted("", what) ? "" : (" for \"" + what.trim() + "\""))
-		   + ". Games record it from now on while a character is logged in (the Lore list in the Character sheet).");
+	    return("No experience or learning points recorded in the " + span + (wanted("", what) ? "" : (" for \"" + what.trim() + "\""))
+		   + ". Games record both totals at every login and logout and every change in between.");
 	StringBuilder b = new StringBuilder();
-	b.append("✨ **Experience from encounters**, ").append(span).append(": ").append(n(d.exp)).append(" from ")
-	    .append(d.count).append(" encounter").append((d.count == 1) ? "" : "s").append(", ")
-	    .append(rate(d.perhour())).append(" an hour over ").append(hours(d.online)).append(" logged in\n");
-	for(Char c : d.chars.values())
-	    b.append("• **").append(c.name).append("**: ").append(n(c.exp)).append(" (").append(c.events).append(" encounters), ")
-		.append(rate(c.perhour())).append("/h over ").append(hours(c.online)).append("\n");
+	b.append("✨ **Experience and learning points**, ").append(span).append(", over ").append(hours(d.online)).append(" logged in: ")
+	    .append(n(d.exp)).append(" experience (").append(rate(d.perhour(d.exp))).append("/h), ")
+	    .append(n(d.lp)).append(" learning points (").append(rate(d.perhour(d.lp))).append("/h)\n");
+	for(Char c : d.chars.values()) {
+	    b.append("• **").append(c.name).append("**, ").append(hours(c.online)).append(" logged in\n");
+	    b.append("　Experience: +").append(n(c.exp())).append(", ").append(rate(c.perhour(c.exp()))).append("/h")
+		.append(extra(c.awayexp, c.spentexp)).append((c.totexp >= 0) ? (", now " + n(c.totexp)) : "")
+		.append(c.points ? "" : " (from encounters only; no total recorded yet)").append("\n");
+	    if(c.points)
+		b.append("　Learning points: +").append(n(c.lp)).append(", ").append(rate(c.perhour(c.lp))).append("/h")
+		    .append(extra(c.awaylp, c.spentlp)).append((c.totlp >= 0) ? (", now " + n(c.totlp)) : "").append("\n");
+	}
 	List<Event> ev = top(d);
 	if(!ev.isEmpty()) {
-	    b.append("Most from: ");
+	    b.append("Experience events (" + d.count + "), most from: ");
 	    List<String> l = new ArrayList<>();
 	    for(Event e : ev.subList(0, Math.min(8, ev.size())))
 		l.add(e.name + " " + n(e.exp) + ((e.times > 1) ? (" (" + e.times + "×)") : ""));
@@ -135,55 +183,67 @@ public class ExpReports {
 	    b.append(String.join("; ", l)).append("\n");
 	}
 	b.append("`!report exp` charts it per day.");
-	return(b.toString());
+	String ret = b.toString();
+	return((ret.length() > 1900) ? (ret.substring(0, 1900) + "…") : ret);
     }
 
-    /* !report exp: experience per day, per character, and what gave the most. */
+    /* !report exp: experience and learning points per day, per character, and the encounters seen. */
     static BufferedImage chart(String what, long from, long to, String span) {
 	Data d = data(what, from, to);
 	if(d.chars.isEmpty())
 	    throw(new IllegalArgumentException("Experience: nothing recorded in the " + span
-					       + "; games record it from now on while a character is logged in"));
-	Reports.Series s = new Reports.Series();
-	s.name = "Experience"; s.pre = ""; s.dec = 0; s.bars = true; s.per = "";
-	s.ptitle = "Experience from encounters per day";
-	s.keys.add(new Reports.Key(Reports.BAR, Reports.BLUE, "Experience points"));
+					       + "; games record the totals at every login and logout and every change in between"));
+	Reports.Series s = series("Experience gained per day", "Experience points", Reports.BLUE, d, 0);
+	Reports.Series l = series("Learning points gained per day", "Learning points", Reports.AMBER, d, 1);
 	ZoneId z = ZoneId.systemDefault();
-	for(Map.Entry<LocalDate, Long> e : d.days.entrySet()) {
-	    Reports.Pt p = new Reports.Pt(e.getKey().atTime(12, 0).atZone(z).toInstant().toEpochMilli());
-	    p.v = e.getValue();
-	    s.pts.add(p);
-	}
 	List<Event> ev = top(d);
 	int crows = Math.min(d.chars.size(), 10), erows = Math.min(ev.size(), 12);
-	int ph = 280, ch = 40 + 22 * (crows + 1), eh = 40 + 22 * (erows + 1);
-	int H = 16 + 80 + ph + 10 + ch + 10 + eh + 8;
+	int ph = 220, ch = 40 + 22 * (crows + 1), eh = ev.isEmpty() ? 0 : (40 + 22 * (erows + 1) + 10);
+	int H = 16 + 80 + 2 * (ph + 10) + ch + 10 + eh + 8;
 	BufferedImage img = new BufferedImage(Reports.W, H, BufferedImage.TYPE_INT_RGB);
 	Graphics2D g = Reports.start(img);
 	int x = 18, w = Reports.W - 36, y = 16;
-	Reports.header(g, "Experience from encounters", span + "  ·  " + d.count + " encounter" + ((d.count == 1) ? "" : "s") + "  ·  " + hours(d.online) + " logged in",
-		       n(d.exp), new Object[] {rate(d.perhour()) + " an hour logged in", Reports.UP}, x, y, w);
+	Reports.header(g, "Experience and learning", span + "  ·  " + hours(d.online) + " logged in  ·  " + n(d.lp) + " learning points, " + rate(d.perhour(d.lp)) + " an hour",
+		       n(d.exp), new Object[] {rate(d.perhour(d.exp)) + " experience an hour", Reports.UP}, x, y, w);
 	y += 80;
-	int cy = CharCard.panel(g, s.ptitle, x, y, w, ph);
-	Reports.plot(g, s, x + 4, cy + 4, w - 8, ph - (cy - y) - 40, from, to, false);
-	Reports.legend(g, s.keys, x + 66, y + ph - 14);
-	y += ph + 10;
+	for(Reports.Series p : new Reports.Series[] {s, l}) {
+	    int cy = CharCard.panel(g, p.ptitle, x, y, w, ph);
+	    Reports.plot(g, p, x + 4, cy + 4, w - 8, ph - (cy - y) - 40, from, to, false);
+	    Reports.legend(g, p.keys, x + 66, y + ph - 14);
+	    y += ph + 10;
+	}
 	List<String[]> rows = new ArrayList<>();
 	for(Char c : d.chars.values())
-	    rows.add(new String[] {c.name, Integer.toString(c.events), n(c.exp), hours(c.online), rate(c.perhour())});
-	table(g, "Per character", new String[] {"Character", "Encounters", "Experience", "Logged in", "Per hour"}, rows, x, y, w, ch);
+	    rows.add(new String[] {c.name, hours(c.online), n(c.exp()), rate(c.perhour(c.exp())), n(c.lp), rate(c.perhour(c.lp))});
+	table(g, "Per character, gained while logged in", new String[] {"Character", "Logged in", "Experience", "Per hour", "Learning pts", "Per hour"}, rows, x, y, w, ch);
 	y += ch + 10;
-	rows = new ArrayList<>();
-	for(Event e : ev)
-	    rows.add(new String[] {e.name, Integer.toString(e.times), n(e.exp)});
-	table(g, "What gave it", new String[] {"Encounter", "Times", "Experience"}, rows, x, y, w, eh);
+	if(!ev.isEmpty()) {
+	    rows = new ArrayList<>();
+	    for(Event e : ev)
+		rows.add(new String[] {e.name, Integer.toString(e.times), n(e.exp)});
+	    table(g, "Experience events (the window that popped up)", new String[] {"Event", "Times", "Experience"}, rows, x, y, w, eh - 10);
+	}
 	g.dispose();
 	return(img);
     }
 
+    private static Reports.Series series(String title, String key, Color col, Data d, int i) {
+	Reports.Series s = new Reports.Series();
+	s.name = key; s.pre = ""; s.dec = 0; s.bars = true; s.per = "";
+	s.ptitle = title;
+	s.keys.add(new Reports.Key(Reports.BAR, col, key));
+	ZoneId z = ZoneId.systemDefault();
+	for(Map.Entry<LocalDate, long[]> e : d.days.entrySet()) {
+	    Reports.Pt p = new Reports.Pt(e.getKey().atTime(12, 0).atZone(z).toInstant().toEpochMilli());
+	    p.v = e.getValue()[i];
+	    s.pts.add(p);
+	}
+	return(s);
+    }
+
     private static void table(Graphics2D g, String title, String[] cols, List<String[]> rows, int x, int y, int w, int h) {
 	int sy = CharCard.panel(g, title, x, y, w, h);
-	int[] cx = (cols.length == 5) ? new int[] {x + 14, x + 260, x + 370, x + 490, x + 600} : new int[] {x + 14, x + 420, x + 520};
+	int[] cx = (cols.length == 6) ? new int[] {x + 14, x + 200, x + 300, x + 410, x + 510, x + 630} : new int[] {x + 14, x + 420, x + 520};
 	g.setFont(MED);
 	g.setColor(SteelLaf.TEXTDIM);
 	for(int i = 0; i < cols.length; i++)
