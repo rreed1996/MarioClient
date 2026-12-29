@@ -135,10 +135,10 @@ public class ExpReports {
 	return(ev);
     }
 
-    private static String extra(long away, long spent) {
+    private static String extra(long away, long spent, String how) {
 	List<String> l = new ArrayList<>();
 	if(away > 0) l.add("+" + n(away) + " between sessions");
-	if(spent > 0) l.add(n(spent) + " spent");
+	if(spent > 0) l.add(n(spent) + " " + how);
 	return(l.isEmpty() ? "" : (" (" + String.join(", ", l) + ")"));
     }
 
@@ -157,11 +157,11 @@ public class ExpReports {
 	for(Char c : d.chars.values()) {
 	    b.append("• **").append(c.name).append("**, ").append(hours(c.online)).append(" logged in\n");
 	    b.append("　Experience: +").append(n(c.exp())).append(", ").append(rate(c.perhour(c.exp()))).append("/h")
-		.append(extra(c.awayexp, c.spentexp)).append((c.totexp >= 0) ? (", now " + n(c.totexp)) : "")
+		.append(extra(c.awayexp, c.spentexp, "used (curiosities finishing)")).append((c.totexp >= 0) ? (", now " + n(c.totexp)) : "")
 		.append(c.points ? "" : " (from encounters only; no total recorded yet)").append("\n");
 	    if(c.points)
 		b.append("　Learning points: +").append(n(c.lp)).append(", ").append(rate(c.perhour(c.lp))).append("/h")
-		    .append(extra(c.awaylp, c.spentlp)).append((c.totlp >= 0) ? (", now " + n(c.totlp)) : "").append("\n");
+		    .append(extra(c.awaylp, c.spentlp, "spent")).append((c.totlp >= 0) ? (", now " + n(c.totlp)) : "").append("\n");
 	}
 	List<Event> ev = top(d);
 	if(!ev.isEmpty()) {

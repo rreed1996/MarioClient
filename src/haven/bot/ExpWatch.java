@@ -188,6 +188,23 @@ public class ExpWatch {
 	return((ret.length() > 600) ? (ret.substring(0, 600) + "...") : ret);
     }
 
+    private static final java.util.regex.Pattern AMOUNT1 = java.util.regex.Pattern.compile("(?i)experience(?: points?)?[^0-9]{0,20}?\\+?(\\d[\\d,. ]*\\d|\\d)");
+    private static final java.util.regex.Pattern AMOUNT2 = java.util.regex.Pattern.compile("(?i)\\+?(\\d[\\d,. ]*\\d|\\d)[^0-9|]{0,20}?experience");
+
+    /* The experience a window's text tells of, or 0. */
+    static int amount(String text) {
+	for(java.util.regex.Pattern p : new java.util.regex.Pattern[] {AMOUNT1, AMOUNT2}) {
+	    java.util.regex.Matcher m = p.matcher(text);
+	    if(m.find()) {
+		try {
+		    return(Integer.parseInt(m.group(1).replaceAll("[^0-9]", "")));
+		} catch(NumberFormatException e) {
+		}
+	    }
+	}
+	return(0);
+    }
+
     /* Notes the windows that appeared since the last look, and reads their text once it has come. */
     private void look() {
 	Set<Window> cur = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -257,6 +274,17 @@ public class ExpWatch {
 			  (own != null) ? "window" : ((lres != null) ? "lore" : "none"),
 			  String.join(" || ", wins), lname, r.job, r.state, r.place);
 	    i.remove();
+	}
+	/* A window that tells of experience with no rise seen near it is an event too, with the amount it tells. */
+	for(Popup p : popups) {
+	    if(p.used || (p.text == null) || (!all && (now - p.at < MATCH * 2)))
+		continue;
+	    p.used = true;
+	    if(!p.text.toLowerCase().contains("experience") || !p.wnd.children(Inventory.class).isEmpty() || (p.wnd instanceof CharWnd))
+		continue;
+	    Integer told = this.told.get(EXP);
+	    History.add(FILE, chr, "", ((p.cap == null) || p.cap.trim().isEmpty()) ? "?" : p.cap, Integer.toString(amount(p.text)),
+			(told == null) ? "" : Integer.toString(told), "text", ((p.cap == null) ? "(untitled)" : p.cap) + ": " + p.text, "", "", "", "");
 	}
 	popups.removeIf(p -> now - p.at > MATCH * 3);
 	lores.removeIf(l -> now - l.at > MATCH * 3);
