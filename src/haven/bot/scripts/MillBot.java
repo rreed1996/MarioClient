@@ -321,6 +321,16 @@ public class MillBot extends Bot {
 
     /* Flour from the mill to the granary */
 
+    /*
+     * What the barrel with this id holds now, by its look; null if nothing. The object is looked up
+     * each time: a carried barrel is a new object after a walk through a door, and the old one's look
+     * never changes again.
+     */
+    private static String holds(BotContext ctx, long id) {
+	Gob b = Animals.byid(ctx, id);
+	return((b == null) ? null : Barrels.contents(b));
+    }
+
     /* Carries every barrel of finished flour to the granary. False if the mill couldn't be emptied. */
     private boolean carryflour(BotContext ctx, Areas.Area mill, Areas.Area gran) {
 	Area mt = ctx.arrive(mill);
@@ -368,20 +378,19 @@ public class MillBot extends Bot {
 			break;
 		    }
 		    ctx.rclick(m);
-		    final Gob fcb = cb;
 		    final Gob fm = m;
 		    final long mk0 = BotContext.marker(m);
-		    if(!cue(ctx, () -> (Mill.flourin(Barrels.contents(fcb)) != null) || (BotContext.marker(fm) != mk0))) {
+		    if(!cue(ctx, () -> (Mill.flourin(holds(ctx, id)) != null) || (BotContext.marker(fm) != mk0))) {
 			notes.add("the mill gave the barrel nothing");
 			ok = false;
 			break;
 		    }
-		    ctx.waitfor(() -> Barrels.loaded(fcb) && (Mill.flourin(Barrels.contents(fcb)) != null), 3000);
+		    ctx.waitfor(() -> Mill.flourin(holds(ctx, id)) != null, 3000);
 		    full = true;
 		}
-		Mill.Grain g = Mill.flourin(Barrels.contents(cb));
+		Mill.Grain g = Mill.flourin(holds(ctx, id));
 		if(g == null) {
-		    notes.add("the barrel holds " + Barrels.contents(cb) + ", not a flour; it isn't put in the granary");
+		    notes.add("the barrel holds " + holds(ctx, id) + ", not a flour; it isn't put in the granary");
 		    ok = false;
 		    break;
 		}
@@ -417,14 +426,13 @@ public class MillBot extends Bot {
 		    break;
 		}
 		final Slot fto = to;
-		final Gob pcb = cb;
 		synchronized(ctx.ui) {fto.w.wdgmsg("put");}
 		/* The slot's amount rising is the sign that the flour went in; the barrel's look may follow later. */
 		final double fbefore = before;
 		final Window fw = w;
 		final Mill.Grain fg = g;
 		ctx.waitfor(() -> {
-			if(!Barrels.filled(pcb))
+			if(holds(ctx, id) == null)
 			    return(true);
 			for(Slot s : slots(ctx, fw)) {
 			    if((Mill.flourin(s.label) == fg) && (s.kg() > fbefore + 0.001))
@@ -437,7 +445,7 @@ public class MillBot extends Bot {
 		    if(Mill.flourin(s.label) == g)
 			after = Math.max(after, s.kg());
 		}
-		boolean poured = (after > before + 0.001) || !Barrels.filled(pcb);
+		boolean poured = (after > before + 0.001) || (holds(ctx, id) == null);
 		ctx.closewait(w);
 		if(after > before)
 		    moved += after - before;
