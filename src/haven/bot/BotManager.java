@@ -510,9 +510,13 @@ public class BotManager {
     public volatile Boolean lastok = null;
     public final List<java.util.function.Consumer<Boolean>> onjobend = new java.util.concurrent.CopyOnWriteArrayList<>();
 
+    /* Asked by the Scheduler to make way for another job (Notify), and a bot has ended its work for it. */
+    public volatile boolean yieldasked = false, yielded = false;
+
     private void runsteps(List<Step> steps) {
 	boolean ok = true, stopped = false;
 	lastok = null;
+	yielded = false;
 	bedwanted = false;
 	weary = false;
 	homeat = null;
@@ -533,6 +537,9 @@ public class BotManager {
 		/* Gone to bed (a bed step): logged out, nothing more can run. */
 		if(gone)
 		    break;
+		/* Stepped aside for another job: the rest of the steps wait for the next start. */
+		if(yielded)
+		    break;
 		if(Thread.currentThread().isInterrupted()) {
 		    ok = false;
 		    stopped = true;
@@ -540,7 +547,7 @@ public class BotManager {
 		}
 	    }
 	    /* Not after a stop by hand or a logout: the character goes to bed once the work is over. */
-	    if(!stopped && !gone && (bedwanted || weary)) {
+	    if(!stopped && !gone && !yielded && (bedwanted || weary)) {
 		if(weary && !bedwanted)
 		    log("Not enough Travel Weariness left: going to bed to clear it");
 		if(!ok) {
@@ -566,7 +573,7 @@ public class BotManager {
 	    }
 	} finally {
 	    lastok = ok;
-	    note("Job " + (ok ? "finished" : "ended with a failure or stop") + ": " + current);
+	    note("Job " + (yielded ? "stepped aside for another job" : ok ? "finished" : "ended with a failure or stop") + ": " + current);
 	    for(java.util.function.Consumer<Boolean> cb : onjobend) {
 		try {
 		    cb.accept(ok);

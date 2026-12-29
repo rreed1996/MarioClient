@@ -79,6 +79,8 @@ public class LandscapeBot extends Bot {
 	 */
 	team = Team.join(ctx, "landscape-" + (rn.isEmpty() ? ("area-" + group.get(0).id) : ("ref-" + ref.id)));
 	boolean[] finished = {false};
+	/* A long job: asked to make way for another job, it ends at the next safe point with its soil dumped. */
+	ctx.yieldable = true;
 	try {
 	    /* Each area in turn: where it lies next to the others, and its clearing area made. */
 	    List<Areas.Area> copies = new ArrayList<>();
@@ -134,6 +136,7 @@ public class LandscapeBot extends Bot {
 	    allpieces = lv;
 	    while(true) {
 		ctx.check();
+		ctx.yieldpoint();
 		/* Clearing first, every section of every area. */
 		if(cb != null) {
 		    String id = team.take(cids, dist(ctx, cl), null, ClearBot.ROUNDS);
@@ -228,6 +231,25 @@ public class LandscapeBot extends Bot {
 	    }
 	    unload(ctx, true);
 	    finished[0] = true;
+	} catch(BotContext.Yield e) {
+	    /*
+	     * Stepping aside: the piece held goes back on the list as it is (Team.leave), the survey is
+	     * removed, and the soil carried goes to the Dumping zone so the next job starts with an empty
+	     * inventory. Asked again meanwhile changes nothing.
+	     */
+	    ctx.yieldable = false;
+	    ctx.note("Landscaping %s: stepping aside for another job; dumping %d soil first", what, soil(ctx));
+	    mine = null;
+	    Window sw = Landscape.window(ctx);
+	    if(sw != null)
+		Landscape.remove(ctx, sw);
+	    try {
+		if(soil(ctx) > 0)
+		    dumpsoil(ctx);
+	    } catch(IllegalStateException de) {
+		notes.add("stepping aside, the soil couldn't be dumped: " + de.getMessage());
+	    }
+	    ctx.mgr().yielded = true;
 	} finally {
 	    Window w = Landscape.window(ctx);
 	    if(w != null)
@@ -555,6 +577,7 @@ public class LandscapeBot extends Bot {
 	try {
 	    while(true) {
 		ctx.check();
+		ctx.yieldpoint();
 		w = reopen(ctx, piece, flag);
 		if(w == null) {
 		    notes.add("the survey at " + piece.ul + " couldn't be opened again");
@@ -562,6 +585,7 @@ public class LandscapeBot extends Bot {
 		}
 		Landscape.dig(ctx, w);
 		Stop st = watch(ctx);
+		ctx.yieldpoint();
 		if(st == Stop.FULL) {
 		    unload(ctx, false);
 		    Sections.enter(ctx, area, piece);
@@ -660,7 +684,8 @@ public class LandscapeBot extends Bot {
 	    while(true) {
 		ctx.check();
 		dropextras(ctx);
-		if(full[0] || (ctx.freeslots(ctx.maininv()) <= free)) {
+		/* Asked to step aside: the digging is stopped as when full, and the piece's loop ends the work. */
+		if(full[0] || ctx.yieldasked() || (ctx.freeslots(ctx.maininv()) <= free)) {
 		    ctx.stopaction();
 		    ctx.waitstopped(600);
 		    return(Stop.FULL);
@@ -784,6 +809,11 @@ public class LandscapeBot extends Bot {
 	    return;
 	if(!all && (ctx.freeslots(ctx.maininv()) > (int)GameFacts.i("num.land.free")))
 	    return;
+	dumpsoil(ctx);
+    }
+
+    /* The soil carried goes to the Dumping zone for soil. */
+    private void dumpsoil(BotContext ctx) {
 	Areas.Area dz = null;
 	for(Areas.Area a : ctx.areas.all()) {
 	    if(Landscape.soildump(a))
@@ -844,6 +874,8 @@ public class LandscapeBot extends Bot {
 
     /* A survey over r at the target height, dug until it is full or the soil carried runs out, then removed. */
     private void fill(BotContext ctx, haven.Area r) {
+	/* Asked to step aside: no new fill survey; the soil carried goes to the Dumping zone instead. */
+	ctx.yieldpoint();
 	Coord2d mid = BotContext.tilecenter(r.ul.add(r.sz().div(2)));
 	ctx.walk(mid, 2 * MCache.tilesz.x);
 	Window w = Landscape.place(ctx, r);

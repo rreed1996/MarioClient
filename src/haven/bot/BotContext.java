@@ -546,6 +546,24 @@ public class BotContext {
 	public Stopped() {super("bot stopped");}
     }
 
+    /*
+     * Stepping aside (owner, 2026-12-28): the Scheduler asks a long job to make way for another job that is
+     * due. A bot that can (yieldable) looks at its safe points, where it carries nothing half done, and
+     * ends there after putting away what is its own; the Scheduler starts it again once the other job is over.
+     */
+    public static class Yield extends RuntimeException {
+	public Yield() {super("stepping aside for another job");}
+    }
+    public boolean yieldable = false;
+
+    public boolean yieldasked() {return(yieldable && mgr.yieldasked);}
+
+    /* A safe point of a bot that can step aside: ends its work here when asked to. */
+    public void yieldpoint() {
+	if(yieldasked())
+	    throw(new Yield());
+    }
+
     public void check() {
 	if(Thread.currentThread().isInterrupted())
 	    throw(new Stopped());

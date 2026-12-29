@@ -21,6 +21,8 @@ public class SchedDialog extends JDialog {
     private final JCheckBox record = new JCheckBox("Record runs (whole log and a screenshot; failures are always recorded)", true);
     /* What to do when its account is already running something. */
     private final JComboBox<String> busy = new JComboBox<>(new String[] {"Wait until the current run on that account is done", "Skip until the next scheduled time"});
+    /* A long job makes way for the other jobs of its characters and starts again after them. */
+    private final JCheckBox longjob = new JCheckBox("Steps aside when another job is due, then starts again", false);
     /* Other characters running the same job at the same time. */
     private final JPanel helpers = new JPanel(new GridLayout(0, 3, 8, 0));
     /* One tick box per Account/Character the Scheduler knows. */
@@ -65,6 +67,9 @@ public class SchedDialog extends JDialog {
 	row(top, c, y++, "Time limit:", lim);
 	row(top, c, y++, "Recording:", record);
 	row(top, c, y++, "If its account is busy:", busy);
+	longjob.setToolTipText("<html>For a job that runs for hours, such as landscaping. When another job comes due for its character (or for one of the<br>" +
+			       "characters ticked under Also run by), that character dumps its soil, ends its run, the other job runs, and this one starts again after.</html>");
+	row(top, c, y++, "Long job:", longjob);
 	for(SchedData.Account a : data.accounts) {
 	    for(String n : a.chars)
 		helperbox(a.name, n);
@@ -210,6 +215,7 @@ public class SchedDialog extends JDialog {
 	on.setSelected(s.on);
 	record.setSelected(s.record);
 	busy.setSelectedIndex(s.waitbusy ? 0 : 1);
+	longjob.setSelected(s.longjob);
 	for(String[] h : SchedData.helpers(s.helpers)) {
 	    if(!h[1].isEmpty())
 		helperbox(h[0], h[1]).setSelected(true);
@@ -242,6 +248,7 @@ public class SchedDialog extends JDialog {
 	r.on = on.isSelected();
 	r.record = record.isSelected();
 	r.waitbusy = (busy.getSelectedIndex() == 0);
+	r.longjob = longjob.isSelected();
 	r.helpers = helpertext();
 	SchedData.Account acc = data.account(a);
 	if((acc != null) && !acc.chars.contains(ch))

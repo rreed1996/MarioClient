@@ -33,6 +33,8 @@ public class AutoRun {
     public static final long until = Long.parseLong(Utils.getprop("mario.until", "0"));
     /* Why the bot asks for its schedule to be paused until looked into (any failure on the market's way); null if not. */
     public static volatile String pause = null;
+    /* The job ended early to make way for another job; the Scheduler starts it again after ("YIELD:" in the result). */
+    public static volatile boolean yielded = false;
 
     /* How many items the run gathered and stored, for an order; -1 if the bot doesn't say. */
     public static volatile int made = -1;
@@ -262,7 +264,10 @@ public class AutoRun {
 			    }
 			    asleep = true;
 			});
-		    m.onjobend.add(ok -> finish(ok, ok ? "finished" : "the job failed or was stopped"));
+		    m.onjobend.add(ok -> {
+			    yielded = m.yielded;
+			    finish(ok, m.yielded ? "stepped aside for another job" : ok ? "finished" : "the job failed or was stopped");
+			});
 		    if(!m.startjob(job))
 			finish(false, "couldn't start the job: " + job);
 		} catch(InterruptedException e) {
@@ -611,6 +616,8 @@ public class AutoRun {
 		    sb.append("ROOM: ").append(room).append('\n');
 		if(!used.isEmpty())
 		    sb.append("USED: ").append(usedtext()).append('\n');
+		if(yielded)
+		    sb.append("YIELD: 1\n");
 		if(pause != null)
 		    sb.append("PAUSE: ").append(pause.replace('\n', ' ')).append('\n');
 		if((gui != null) && (!ok || record || beta)) {

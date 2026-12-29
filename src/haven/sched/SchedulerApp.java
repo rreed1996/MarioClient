@@ -94,6 +94,39 @@ public class SchedulerApp extends JFrame {
 	return(null);
     }
 
+    /*
+     * Long jobs (Schedule.longjob) asked to step aside, by run: what they make way for. The game gets
+     * yield-N.req (Notify), ends at its next stopping point, and the schedule starts again once nothing
+     * else is due for its account and a slot is free.
+     */
+    private final Map<Integer, String> aside = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void askaside(SchedData.Schedule lng, String forwhat) {
+	if(aside.putIfAbsent(lng.id, forwhat) != null)
+	    return;
+	try {
+	    java.nio.file.Files.write(haven.bot.Store.dir().resolve(haven.bot.Notify.forrun(haven.bot.Notify.YIELDREQ, Integer.toString(lng.id))), new byte[0]);
+	} catch(java.io.IOException e) {
+	    aside.remove(lng.id);
+	    return;
+	}
+	hub.servernote(String.format("⏸ #%d: %s (%s / %s) is asked to step aside for %s; it starts again after.", lng.id, lng.job, lng.account, lng.chr, forwhat));
+    }
+
+    /* The long job to end for a run that has no slot: the one started last that isn't stepping aside already. */
+    private SchedData.Schedule asidefor() {
+	SchedData.Schedule best = null;
+	for(SchedData.Schedule r : runs.values()) {
+	    if(r.longjob && !aside.containsKey(r.id) && ((best == null) || (r.last > best.last)))
+		best = r;
+	}
+	return(best);
+    }
+
+    private static String named(SchedData.Schedule s) {
+	return(String.format("#%d: %s (%s / %s)", s.id, s.job, s.account, s.chr));
+    }
+
     /* Starts s now on a thread of its own if it can; null, or why not. */
     synchronized String start(SchedData.Schedule s) {
 	String why = cantstart(s);
@@ -377,8 +410,17 @@ public class SchedulerApp extends JFrame {
 		synchronized(data) {
 		    for(SchedData.Schedule s : data.schedules) {
 			long n = nextof(s);
-			/* A character's order window is kept for orders: its other schedules wait until it ends. */
-			if(!s.tag.startsWith("order:") && (data.windowof(s.account, s.chr, now) != null))
+			/* A long job that stepped aside is due again, after everything else. */
+			if(s.on && s.longjob && (s.resume > 0) && (n > now) && !runs.containsKey(s.id)) {
+			    due.add(s);
+			    at.put(s, Long.MAX_VALUE);
+			    continue;
+			}
+			/*
+			 * A character's order window is kept for orders: its other schedules wait until it ends.
+			 * A long job goes on meanwhile, and steps aside when an order is to be run.
+			 */
+			if(!s.tag.startsWith("order:") && !s.longjob && (data.windowof(s.account, s.chr, now) != null))
 			    continue;
 			if(s.on && (n <= now) && !runs.containsKey(s.id)) {
 			    due.add(s);
@@ -392,6 +434,11 @@ public class SchedulerApp extends JFrame {
 		boolean changed = false;
 		for(SchedData.Schedule s : due) {
 		    SchedData.Schedule b = runningon(s.account);
+		    /* Its account is busy with a long job: that one makes way, and this one waits for it. */
+		    if((b != null) && b.longjob && !s.longjob) {
+			askaside(b, named(s));
+			continue;
+		    }
 		    if((b != null) && !s.waitbusy) {
 			synchronized(data) {
 			    s.last = now;
@@ -401,7 +448,12 @@ public class SchedulerApp extends JFrame {
 			changed = true;
 			continue;
 		    }
-		    start(s);
+		    /* Every slot taken and long jobs among the runs: one of them makes way. */
+		    if((start(s) != null) && !s.longjob && (b == null) && !syncing && (runs.size() >= data.maxruns())) {
+			SchedData.Schedule l = asidefor();
+			if((l != null) && (aside.size() < slotwait(due)))
+			    askaside(l, named(s));
+		    }
 		}
 		if(changed)
 		    SwingUtilities.invokeLater(this::refresh);
@@ -411,6 +463,16 @@ public class SchedulerApp extends JFrame {
 		e.printStackTrace();
 	    }
 	}
+    }
+
+    /* How many of the due schedules wait only for a run slot (their account is free). */
+    private int slotwait(List<SchedData.Schedule> due) {
+	int n = 0;
+	for(SchedData.Schedule s : due) {
+	    if(!s.longjob && !runs.containsKey(s.id) && (runningon(s.account) == null))
+		n++;
+	}
+	return(n);
     }
 
     private String heldsaid = "";
@@ -499,7 +561,7 @@ public class SchedulerApp extends JFrame {
 		} catch(RuntimeException e) {
 		}
 	    }
-	    if(data.schedules.removeIf(x -> x.temp && !runs.containsKey(x.id) && (nextof(x) == Long.MAX_VALUE)))
+	    if(data.schedules.removeIf(x -> x.temp && !runs.containsKey(x.id) && (x.resume == 0) && (nextof(x) == Long.MAX_VALUE)))
 		changed = true;
 	    if(changed)
 		data.save();
@@ -517,10 +579,12 @@ public class SchedulerApp extends JFrame {
     private void ordersdue() {
 	long now = System.currentTimeMillis();
 	List<SchedData.Schedule> start = new ArrayList<>();
+	Map<SchedData.Schedule, String> asides = new LinkedHashMap<>();
 	synchronized(data) {
 	    for(SchedData.OrderWindow w : data.windows) {
 		long[] span = SchedData.windowat(w, now);
-		if((span == null) || (runningon(w.account) != null))
+		SchedData.Schedule busy = runningon(w.account);
+		if((span == null) || ((busy != null) && !busy.longjob))
 		    continue;
 		/* Not worth starting a game in the last 10 minutes. */
 		if(span[1] - now < 10 * 60000L)
@@ -543,6 +607,11 @@ public class SchedulerApp extends JFrame {
 		}
 		if(o == null)
 		    continue;
+		/* The account is on a long job: that one makes way, and the order starts at a later look. */
+		if(busy != null) {
+		    asides.put(busy, "order #" + o.id + " (" + o.item + ")");
+		    continue;
+		}
 		SchedData.Schedule s = orderrun(o, m, span[1]);
 		s.tag = "order:" + o.id + ":" + key;
 		start.add(s);
@@ -550,6 +619,8 @@ public class SchedulerApp extends JFrame {
 	    if(!start.isEmpty())
 		data.save();
 	}
+	for(Map.Entry<SchedData.Schedule, String> e : asides.entrySet())
+	    askaside(e.getKey(), e.getValue());
 	for(SchedData.Schedule s : start) {
 	    String why = start(s);
 	    if(why != null) {
@@ -785,14 +856,27 @@ public class SchedulerApp extends JFrame {
 	try {
 	    long start = System.currentTimeMillis();
 	    synchronized(data) {
+		/* Starting again after stepping aside: its helpers went on, or start again by themselves. */
+		boolean again = (s.resume > 0) && (nextof(s) > start);
 		s.last = start;
-		addhelpers(s, start);
+		if(!again)
+		    addhelpers(s, start);
+		s.resume = 0;
 		data.save();
 	    }
 	    SwingUtilities.invokeLater(this::refresh);
 	    hub.runstarted(s);
 	    Launcher.Result r = Launcher.run(data, s);
 	    long end = System.currentTimeMillis();
+	    String forwhat = aside.remove(s.id);
+	    if(r.yielded) {
+		r.msg = "stepped aside" + ((forwhat == null) ? "" : (" for " + forwhat)) + "; starts again after";
+		synchronized(data) {
+		    if(data.schedules.contains(s))
+			s.resume = end;
+		    data.save();
+		}
+	    }
 	    SchedData.history(start, end, s, r.ok, r.msg, r.file);
 	    hub.runended(s, start, end, r);
 	    /* The bot asked to be paused until looked into: the schedule is turned off. */
@@ -841,6 +925,7 @@ public class SchedulerApp extends JFrame {
 	    c.waitbusy = true;
 	    c.temp = true;
 	    c.tag = tag;
+	    c.longjob = s.longjob;
 	    c.when = "once " + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date(now));
 	    c.last = now - 60000;
 	    data.schedules.add(c);
@@ -943,7 +1028,9 @@ public class SchedulerApp extends JFrame {
 	    case 4: return(s.when);
 	    case 5: {
 		if(isrunning(s))
-		    return("running now");
+		    return(aside.containsKey(s.id) ? "running now, stepping aside" : "running now");
+		if(s.on && s.longjob && (s.resume > 0))
+		    return("starts again after the other job");
 		long n = nextof(s);
 		if(s.on && (n <= System.currentTimeMillis()) && (runningon(s.account) != null))
 		    return(s.waitbusy ? ("waiting for #" + runningon(s.account).id) : "skipped: account busy");

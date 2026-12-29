@@ -12,7 +12,8 @@ import java.util.concurrent.TimeUnit;
 public class Launcher {
     public static class Result {
 	public final boolean ok;
-	public final String msg, log;
+	public final String log;
+	public String msg;
 	public String file = "";
 	/* How many the run gathered for an order ("MADE: N" in the result), -1 if not said. */
 	public int made = -1;
@@ -22,6 +23,8 @@ public class Launcher {
 	public int room = -1;
 	/* The bot asked for its schedule to be paused ("PAUSE: why"), else null. */
 	public String pause = null;
+	/* A long job that ended early to make way for another job ("YIELD:"): it starts again after. */
+	public boolean yielded = false;
 	Result(boolean ok, String msg, String log) {this.ok = ok; this.msg = msg; this.log = log;}
     }
 
@@ -201,6 +204,8 @@ public class Launcher {
 	Path tok = null;
 	try {
 	    stagger(d);
+	    /* A request to step aside left from an earlier run of this number isn't for this one. */
+	    Files.deleteIfExists(haven.bot.Store.dir().resolve(haven.bot.Notify.forrun(haven.bot.Notify.YIELDREQ, Integer.toString(s.id))));
 	    tok = Files.createTempFile(runs, "t", ".tmp");
 	    Files.write(tok, Arrays.asList(a.user, a.token));
 	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx2g",
@@ -277,6 +282,7 @@ public class Launcher {
 	    java.util.regex.Matcher pm = java.util.regex.Pattern.compile("(?m)^PAUSE: (.*)$").matcher(log);
 	    if(pm.find())
 		r.pause = pm.group(1).trim();
+	    r.yielded = java.util.regex.Pattern.compile("(?m)^YIELD: ").matcher(log).find();
 	    java.util.regex.Matcher um = java.util.regex.Pattern.compile("(?m)^USED: (.*)$").matcher(log);
 	    if(um.find())
 		SchedData.Order.parseused(um.group(1), r.used);

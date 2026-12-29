@@ -52,6 +52,14 @@ public class SchedData {
 	 * schedule starts, each gets a one-time run of its own, and jobs that can be shared split the work.
 	 */
 	public String helpers = "";
+	/*
+	 * A long job (owner, 2026-12-28: landscaping): when another job comes due for its character, or no run
+	 * slot is free for one, the running game is asked to get to a stopping point (its soil dumped) and ends;
+	 * the due job runs, and this one starts again after. resume: when it stepped aside (0: it didn't), kept
+	 * until it has started again.
+	 */
+	public boolean longjob = false;
+	public long resume = 0;
     }
 
     /* A schedule's helpers as account and character pairs. */
@@ -252,6 +260,10 @@ public class SchedData {
 		    s.until = Long.parseLong(p[12]);
 		if(p.length > 13)
 		    s.helpers = p[13];
+		if(p.length > 14)
+		    s.longjob = p[14].equals("1");
+		if(p.length > 15)
+		    s.resume = Long.parseLong(p[15]);
 		schedules.add(s);
 	    } catch(RuntimeException e) {
 	    }
@@ -337,7 +349,7 @@ public class SchedData {
 	for(Schedule s : schedules)
 	    out.add(String.join("\t", Integer.toString(s.id), s.on ? "1" : "0", clean(s.account), clean(s.chr), clean(s.when), clean(s.job),
 				Long.toString(s.last), Integer.toString(s.limit), s.record ? "1" : "0", s.waitbusy ? "wait" : "skip", clean(s.tag), s.temp ? "1" : "0",
-				Long.toString(s.until), clean(s.helpers)));
+				Long.toString(s.until), clean(s.helpers), s.longjob ? "1" : "0", Long.toString(s.resume)));
 	write("schedules.txt", out);
 	out = new ArrayList<>();
 	for(Order o : orders)

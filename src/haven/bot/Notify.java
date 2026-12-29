@@ -11,6 +11,8 @@ import java.util.*;
  */
 public class Notify {
     public static final String INFO = "info.txt", ALERTS = "alerts.txt", SHOTREQ = "shot.req", SHOT = "shot.png", STOPREQ = "stop.req";
+    /* yield-N.req: the Scheduler asks run N, a long job, to make way for another job (BotContext.yieldpoint). */
+    public static final String YIELDREQ = "yield.req";
     /*
      * A scheduled run uses stop-N.req / shot-N.req / shot-N.png for schedule N
      * (mario.sched); a client started by hand uses the plain names.
@@ -324,6 +326,12 @@ public class Notify {
 		    m.log("Stopped from Discord");
 		    m.stop();
 		}
+	    }
+	    /* Kept until a job is running: asked for while the game was still logging in, it counts once the job starts. */
+	    if(!RUN.isEmpty() && m.running() && !m.yieldasked && Files.exists(dir.resolve(forrun(YIELDREQ, RUN)))) {
+		Files.deleteIfExists(dir.resolve(forrun(YIELDREQ, RUN)));
+		m.log("Asked by the Scheduler to step aside for another job");
+		m.yieldasked = true;
 	    }
 	    if(Files.exists(dir.resolve(forrun(SHOTREQ, RUN)))) {
 		Files.deleteIfExists(dir.resolve(forrun(SHOTREQ, RUN)));
