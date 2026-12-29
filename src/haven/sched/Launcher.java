@@ -79,6 +79,31 @@ public class Launcher {
 	}
     }
 
+    private static long laststart = 0;
+
+    /*
+     * A client works the processor hard for its first minute (logging in, loading the map). Runs due at the
+     * same moment are started one after the other, "startgap" seconds apart (setting, 60; 0 for none), so
+     * those bursts don't pile up; each waits its turn in the order it asked.
+     */
+    static void stagger(SchedData d) throws InterruptedException {
+	long gap;
+	try {
+	    gap = Math.max(0, Math.min(600, Long.parseLong(d.settings.getProperty("startgap", "60").trim()))) * 1000;
+	} catch(NumberFormatException e) {
+	    gap = 60000;
+	}
+	long wait;
+	synchronized(Launcher.class) {
+	    long now = System.currentTimeMillis();
+	    long at = Math.max(now, laststart + gap);
+	    laststart = at;
+	    wait = at - now;
+	}
+	if(wait > 0)
+	    Thread.sleep(wait);
+    }
+
     /* The Java to start the client with: setting "java", else the one running the Scheduler. */
     public static String java(SchedData d) {
 	String s = d.settings.getProperty("java", "");
@@ -175,6 +200,7 @@ public class Launcher {
 	Path result = runs.resolve("run-" + System.currentTimeMillis() + ".txt");
 	Path tok = null;
 	try {
+	    stagger(d);
 	    tok = Files.createTempFile(runs, "t", ".tmp");
 	    Files.write(tok, Arrays.asList(a.user, a.token));
 	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx2g",
