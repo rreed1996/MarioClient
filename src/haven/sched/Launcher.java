@@ -62,6 +62,23 @@ public class Launcher {
 	return(!"off".equals(d.settings.getProperty("hidden", "on").trim()));
     }
 
+    /*
+     * Hidden runs get Windows' "below normal" priority: a game being played, or anything else in use, gets
+     * the processor first and the bots take what is left. Setting "priority" = normal turns it off.
+     */
+    static void lowprio(SchedData d, Process p) {
+	if(!hidden(d) || "normal".equals(d.settings.getProperty("priority", "low").trim()))
+	    return;
+	if(!System.getProperty("os.name", "").toLowerCase().contains("win"))
+	    return;
+	try {
+	    new ProcessBuilder("powershell", "-NoProfile", "-NonInteractive", "-Command",
+			       "(Get-Process -Id " + p.pid() + ").PriorityClass = 'BelowNormal'")
+		.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+	} catch(IOException | RuntimeException e) {
+	}
+    }
+
     /* The Java to start the client with: setting "java", else the one running the Scheduler. */
     public static String java(SchedData d) {
 	String s = d.settings.getProperty("java", "");
@@ -160,7 +177,11 @@ public class Launcher {
 	try {
 	    tok = Files.createTempFile(runs, "t", ".tmp");
 	    Files.write(tok, Arrays.asList(a.user, a.token));
-	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx2g", "-Dsun.java2d.uiScale.enabled=false",
+	    List<String> cmd = new ArrayList<>(Arrays.asList(java(d), "-Xmx2g",
+							     /* Java sizes its memory-cleaning threads for every processor thread (13 on a 16-thread PC);
+							      * a bot's 2 GB needs two. Fewer short bursts on all cores while several bots and a game run. */
+							     "-XX:+IgnoreUnrecognizedVMOptions", "-XX:ParallelGCThreads=2", "-XX:ConcGCThreads=1",
+							     "-Dsun.java2d.uiScale.enabled=false",
 							     "-Dmario.autorun=1",
 							     "-Dmario.tokenfile=" + tok,
 							     "-Dmario.char=" + s.chr,
@@ -197,6 +218,7 @@ public class Launcher {
 	    pb.redirectOutput(runs.resolve("client-out-" + s.id + ".txt").toFile());
 	    pb.redirectError(runs.resolve("client-err-" + s.id + ".txt").toFile());
 	    Process p = pb.start();
+	    lowprio(d, p);
 	    /* The client ends itself; give it the limit plus a margin. */
 	    if(!p.waitFor(s.limit + 10, TimeUnit.MINUTES)) {
 		p.destroyForcibly();
