@@ -505,8 +505,6 @@ public class MillBot extends Bot {
 	    int got = Barrels.take(ctx, qt, fresh, ask);
 	    if(got <= 0)
 		break;
-	    if(got < ask)
-		more = false;
 	    Gob m = millgob(ctx, ctx.arrive(mill));
 	    /* Flour appearing in the meantime is this grain's own; anything else was ruled out before loading. */
 	    boolean go = (m != null) && !(((BotContext.marker(m) & fb) != 0) && (in == 0));
