@@ -212,6 +212,14 @@ public class Animals {
 	left.retainAll(counts(ctx).keySet());
 	if(left.isEmpty())
 	    return;
+	if(!h.dropping) {
+	    /* Items that reached the inventory after the trip was planned are not "no room": once more. */
+	    store(ctx, h);
+	    left = tostore(ctx, h);
+	    left.retainAll(counts(ctx).keySet());
+	    if(left.isEmpty())
+		return;
+	}
 	if(!h.dropping)
 	    startdropping(ctx, h);
 	dropproducts(ctx, h);
@@ -219,10 +227,14 @@ public class Animals {
 
     private static void startdropping(BotContext ctx, Herd h) {
 	h.dropping = true;
-	String s = String.format("%s: storage is full, so the animal products are dropped on the ground for the rest of"
-				 + " this run; the herd is still being looked after", h.pen.name);
+	/* What storing left in the inventory: the items that found no room. */
+	Set<String> left = tostore(ctx, h);
+	left.retainAll(counts(ctx).keySet());
+	String what = left.isEmpty() ? "the animal products" : String.join(", ", left);
+	String s = String.format("%s: no room in storage for %s, so the animal products are dropped on the ground for the rest of"
+				 + " this run; the herd is still being looked after", h.pen.name, what);
 	ctx.log("%s", s);
-	h.warns.add("⚠ Storage full: animal products dropped on the ground for the rest of the run");
+	h.warns.add("⚠ No room in storage for " + what + ": animal products dropped on the ground for the rest of the run");
     }
 
     /* Drops at the feet what storing would take. */
@@ -1218,11 +1230,15 @@ public class Animals {
 		    reachend = 0;
 		    continue;
 		}
-		ctx.choose(step, 1000);
 		if(step.equals(bones)) {
-		    ctx.waitfor(() -> byid(ctx, id) == null, 8000);
+		    /* The carcass goes before the bones arrive: wait for them too, so storing sees them. */
+		    int had = total(ctx);
+		    ctx.choose(step, 1000);
+		    if(ctx.waitfor(() -> byid(ctx, id) == null, 8000))
+			ctx.waitfor(() -> total(ctx) > had, 5000);
 		    continue;
 		}
+		ctx.choose(step, 1000);
 		/* Clean leaves the carcass looking the same: progress is then what came. */
 		int units = total(ctx);
 		if(!began(ctx, () -> (ctx.gui.prog != null) || (total(ctx) > units), 8000)) {
