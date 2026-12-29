@@ -212,11 +212,10 @@ public class ExpWatch {
 	    if(w.visible())
 		cur.add(w);
 	}
-	if(seen != null) {
-	    for(Window w : cur) {
-		if(!seen.contains(w))
-		    popups.add(new Popup(w, now));
-	    }
+	/* Windows already there at the first look count too: an experience window can come with the login. */
+	for(Window w : cur) {
+	    if((seen == null) || !seen.contains(w))
+		popups.add(new Popup(w, now));
 	}
 	seen = cur;
 	for(Popup p : popups) {
@@ -229,6 +228,20 @@ public class ExpWatch {
 		    p.text = "";
 		}
 	    }
+	}
+    }
+
+    /* Reads a window's text again while it is still open: what it tells can come well after it (at login above all). */
+    private void reread(Popup p) {
+	if(p.wnd.parent == null)
+	    return;
+	try {
+	    String t = text(p.wnd);
+	    if((p.text == null) || (t.length() > p.text.length()))
+		p.text = t;
+	    if(p.wnd.cap != null)
+		p.cap = p.wnd.cap;
+	} catch(RuntimeException e) {
 	}
     }
 
@@ -259,6 +272,7 @@ public class ExpWatch {
 	    for(Popup p : popups) {
 		if(p.used || (Math.abs(p.at - r.at) > MATCH))
 		    continue;
+		reread(p);
 		if(p.text == null)
 		    p.text = "";
 		wins.add(((p.cap == null) ? "(untitled)" : p.cap) + ": " + p.text);
@@ -279,6 +293,7 @@ public class ExpWatch {
 	for(Popup p : popups) {
 	    if(p.used || (p.text == null) || (!all && (now - p.at < MATCH * 2)))
 		continue;
+	    reread(p);
 	    p.used = true;
 	    if(!p.text.toLowerCase().contains("experience") || !p.wnd.children(Inventory.class).isEmpty() || (p.wnd instanceof CharWnd))
 		continue;

@@ -55,7 +55,32 @@ public class ExpReports {
 	final String name;
 	long exp = 0;
 	int times = 0;
+	/* When each character had it, for the time between repeats. */
+	final Map<String, List<Long>> at = new HashMap<>();
 	Event(String name) {this.name = name;}
+
+	/* The gaps between one character's repeats, shortest first (ms). */
+	List<Long> gaps() {
+	    List<Long> g = new ArrayList<>();
+	    for(List<Long> l : at.values()) {
+		Collections.sort(l);
+		for(int i = 1; i < l.size(); i++)
+		    g.add(l.get(i) - l.get(i - 1));
+	    }
+	    Collections.sort(g);
+	    return(g);
+	}
+
+	String shortest() {List<Long> g = gaps(); return(g.isEmpty() ? "-" : span(g.get(0)));}
+	String usual() {List<Long> g = gaps(); return(g.isEmpty() ? "-" : span(g.get(g.size() / 2)));}
+    }
+
+    /* A length of time in words: 45 s, 12 min, 3.5 h, 2.1 d. */
+    static String span(long ms) {
+	if(ms < 90000L) return(Math.round(ms / 1000.0) + " s");
+	if(ms < 90 * 60000L) return(Math.round(ms / 60000.0) + " min");
+	if(ms < 48 * 3600000L) return(String.format(Locale.ROOT, "%.1f h", ms / 3600000.0));
+	return(String.format(Locale.ROOT, "%.1f d", ms / 86400000.0));
     }
 
     static class Data {
@@ -127,10 +152,14 @@ public class ExpReports {
 	    if((t < from) || (t > to) || (r.length < 5) || !wanted(r[1], what))
 		continue;
 	    long g = Math.max(0, num(r, 4));
+	    /* Early records of a repeated event hold its amount as the Lore entry's score, with no gain. */
+	    if((g == 0) && (r.length > 6) && r[6].equals("points"))
+		g = Math.max(0, num(r, 5));
 	    Char c = d.chars.computeIfAbsent(r[1], Char::new);
 	    c.lore += g; c.events++;
 	    Event e = d.events.computeIfAbsent(r[3], Event::new);
 	    e.exp += g; e.times++;
+	    e.at.computeIfAbsent(r[1], k -> new ArrayList<>()).add(t);
 	    d.count++;
 	    if(!c.points)
 		d.days.computeIfAbsent(Instant.ofEpochMilli(t).atZone(z).toLocalDate(), k -> new long[2])[0] += g;
@@ -168,6 +197,27 @@ public class ExpReports {
 	if(away > 0) l.add("+" + n(away) + " between sessions");
 	if(spent > 0) l.add(n(spent) + " " + how);
 	return(l.isEmpty() ? "" : (" (" + String.join(", ", l) + ")"));
+    }
+
+    /* !exp events: every experience event with what it gives and the time between its repeats. */
+    public static String events(String what, int days) {
+	long to = System.currentTimeMillis(), from = to - days * 86400000L;
+	Data d = data(what, from, to);
+	String span = "last " + ((days == 1) ? "day" : (days + " days"));
+	List<Event> ev = top(d);
+	if(ev.isEmpty())
+	    return("No experience events recorded in the " + span + ". Games record one whenever the experience points rise or a window telling of experience pops up.");
+	StringBuilder b = new StringBuilder("✨ **Experience events**, " + span + " (gap: the time between one character getting the same event twice; the shortest seen is the most its cooldown can be)\n");
+	for(Event e : ev) {
+	    String ln = "• **" + e.name + "**: " + e.times + "×, " + n(e.exp) + " in all, " + n(Math.round(e.exp / (double)e.times)) + " each"
+		+ (e.gaps().isEmpty() ? "" : (", shortest gap " + e.shortest() + ", usual " + e.usual())) + "\n";
+	    if(b.length() + ln.length() > 1900) {
+		b.append("…");
+		break;
+	    }
+	    b.append(ln);
+	}
+	return(b.toString());
     }
 
     /* !exp: the text report. */
@@ -208,11 +258,14 @@ public class ExpReports {
 	    java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("EEE HH:mm");
 	    for(int i = rec.size() - 1; (i >= 0) && (i >= rec.size() - 5); i--) {
 		String[] r = rec.get(i);
-		l.add(f.format(new Date(num(r, 0))) + " " + r[1] + " " + r[3] + " +" + n(num(r, 4)));
+		long g = num(r, 4);
+		if((g == 0) && (r.length > 6) && r[6].equals("points"))
+		    g = num(r, 5);
+		l.add(f.format(new Date(num(r, 0))) + " " + r[1] + " " + r[3] + " +" + n(g));
 	    }
 	    b.append(String.join("; ", l)).append("\n");
 	}
-	b.append("`!report exp` charts it per day.");
+	b.append("`!exp events` lists every event with the time between repeats; `!report exp` charts it per day.");
 	String ret = b.toString();
 	return((ret.length() > 1900) ? (ret.substring(0, 1900) + "…") : ret);
     }
@@ -250,8 +303,8 @@ public class ExpReports {
 	if(!ev.isEmpty()) {
 	    rows = new ArrayList<>();
 	    for(Event e : ev)
-		rows.add(new String[] {e.name, Integer.toString(e.times), n(e.exp)});
-	    table(g, "Experience events (the window that popped up)", new String[] {"Event", "Times", "Experience"}, rows, x, y, w, eh - 10);
+		rows.add(new String[] {e.name, Integer.toString(e.times), n(e.exp), e.shortest(), e.usual()});
+	    table(g, "Experience events (the window that popped up) and the time between repeats", new String[] {"Event", "Times", "Experience", "Shortest gap", "Usual gap"}, rows, x, y, w, eh - 10);
 	}
 	g.dispose();
 	return(img);
@@ -273,7 +326,7 @@ public class ExpReports {
 
     private static void table(Graphics2D g, String title, String[] cols, List<String[]> rows, int x, int y, int w, int h) {
 	int sy = CharCard.panel(g, title, x, y, w, h);
-	int[] cx = (cols.length == 6) ? new int[] {x + 14, x + 200, x + 300, x + 410, x + 510, x + 630} : new int[] {x + 14, x + 420, x + 520};
+	int[] cx = (cols.length == 6) ? new int[] {x + 14, x + 200, x + 300, x + 410, x + 510, x + 630} : new int[] {x + 14, x + 330, x + 400, x + 500, x + 610};
 	g.setFont(MED);
 	g.setColor(SteelLaf.TEXTDIM);
 	for(int i = 0; i < cols.length; i++)

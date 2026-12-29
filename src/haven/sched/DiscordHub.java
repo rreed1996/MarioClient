@@ -1325,7 +1325,7 @@ public class DiscordHub {
 	{"order", "!order AMOUNT ITEM", "Places an order, e.g. `!order 50 any board`: in its order window the character with an order script for it gathers what is still needed. `!order fill any board, any block` has no amount: it goes on until their Storage areas are full (an area's name works too). `!order cancel N` cancels order N, `!order run N` runs it now, outside the window. Order scripts and windows are set on the Scheduler's Orders tab."},
 	{"milk", "!milk", "The milk in the Drinking hubs at the last reading (every order run starts with one, every refill makes one), per barrel and cistern, and what orders need; then each kind of milk stored outside the hubs (Milk source cisterns, as last read by milking or hub top-ups). `!report milk` charts it."},
 	{"connections", "!connections", "Checks that every waypoint and area is joined to the routes both ways, from the saved routes (no game needed): waypoints with no links, parts that are cut off, parts that can be reached with no way back (or left with no way in) and through which door, ladder, mine hole or road, and areas with no arrival waypoint. In the game: Waypoints window, Check connections; with Show routes on, cut-off waypoints have a red ring and one-way ones an orange ring."},
-	{"exp", "!exp [DAYS] [CHARACTER]", "Experience points and learning points per character: how much each gained while logged in and per hour (every change of the totals is recorded, and both totals at every login and logout), what changed between sessions, what was spent, the totals now, and the encounters seen (the Lore list: a clay pit and the like). DAYS: how far back, default 1. Examples: `!exp`, `!exp 7`, `!exp 7 Mario`. `!report exp` charts it per day."},
+	{"exp", "!exp [DAYS] [CHARACTER]", "Experience points and learning points per character: how much each gained while logged in and per hour (every change of the totals is recorded, and both totals at every login and logout), what changed between sessions, what was spent, the totals now, and the encounters seen (the Lore list: a clay pit and the like). DAYS: how far back, default 1. Examples: `!exp`, `!exp 7`, `!exp 7 Mario`. `!exp events [DAYS] [CHARACTER]` (default 30 days) lists every experience event with how often it came, what it gave, and the shortest and usual time between one character's repeats of it (its cooldown is at most the shortest). `!report exp` charts it per day."},
 	{"market", "!market ITEM", "Offers at the markets read by the market bot for items whose name holds ITEM, in stock first, cheapest first. `!market unreachable` lists the stands it couldn't get to."},
 	{"orders", "!orders", "Open orders with how many are gathered and still to go, and the last few finished ones."},
 	{"delete", "!delete N", "Deletes schedule N (asks you to confirm with !delete N yes)."},
@@ -1408,14 +1408,17 @@ public class DiscordHub {
 	    return(b.toString());
 	}
 	case "exp": case "xp": {
+	    boolean events = rest.trim().toLowerCase().matches("events?(\\s.*)?");
+	    if(events)
+		rest = rest.trim().replaceFirst("(?i)^events?\\s*", "");
 	    String[] w = rest.trim().split("\\s+", 2);
-	    int days = 1;
+	    int days = events ? 30 : 1;
 	    String who = rest.trim();
 	    if(w[0].matches("\\d+")) {
 		days = Math.max(1, Math.min(3650, Integer.parseInt(w[0])));
 		who = (w.length > 1) ? w[1] : "";
 	    }
-	    return(ExpReports.text(who, days));
+	    return(events ? ExpReports.events(who, days) : ExpReports.text(who, days));
 	}
 	case "market":
 	    return(marketlist(rest.trim()));
