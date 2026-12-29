@@ -102,6 +102,7 @@ public class Hidden {
 	}
 
 	private boolean tells = false;
+	private boolean closing = false;
 	private int asked = 0, dumps = 0;
 	private long lastdump = 0, lastpulse = System.currentTimeMillis();
 	private volatile Thread drawer = null;
@@ -195,6 +196,14 @@ public class Hidden {
 			row = 0;
 			ok = true;
 		    } catch(RuntimeException | AssertionError e) {
+			/* The client taking its drawing surface down at the end of a run fails the frame in hand: not a fault. */
+			if(AutoRun.ending()) {
+			    if(!closing) {
+				closing = true;
+				note("the client is closing; a frame that could no longer be drawn was left out (" + cause(e) + ")");
+			    }
+			    continue;
+			}
 			row++;
 			note("frame " + frames + " failed to draw (" + row + " in a row): " + cause(e) + "; it was " + FrameTrace.where());
 			FrameTrace.end(false);

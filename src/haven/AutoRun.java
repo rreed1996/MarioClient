@@ -563,6 +563,9 @@ public class AutoRun {
 	return((s != null) && s.isclosed());
     }
 
+    /* Has the run been ended (the client is on its way out)? */
+    public static boolean ending() {return(done);}
+
     /* Writes the result, logs out and closes the client. */
     public static synchronized void finish(boolean ok, String why) {
 	if(done)
