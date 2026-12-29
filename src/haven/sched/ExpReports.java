@@ -24,6 +24,25 @@ public class ExpReports {
 	/* Gained while logged in, gained between sessions, spent; the latest total (-1: none). */
 	long exp = 0, lp = 0, awayexp = 0, awaylp = 0, spentexp = 0, spentlp = 0, online = 0;
 	long totexp = -1, totlp = -1;
+	/* The experience total before the span's first record, and the first and last record's times. */
+	long firstexp = -1, firstt = 0, lastt = 0;
+
+	/* Experience points per day over the recorded time, used ones taken off; NaN when under six hours are recorded. */
+	double netday() {
+	    if((firstexp < 0) || (lastt - firstt < 6 * 3600000L))
+		return(Double.NaN);
+	    return((totexp - firstexp) / ((lastt - firstt) / 86400000.0));
+	}
+
+	/* How the experience is holding up, for the report. */
+	String outlook() {
+	    double nd = netday();
+	    if(Double.isNaN(nd))
+		return("");
+	    if(nd >= 0)
+		return(String.format(Locale.ROOT, "　Balance: gaining %,.0f a day more than curiosities use", nd));
+	    return(String.format(Locale.ROOT, "　⚠️ Balance: losing %,.0f a day; at this rate it runs out in %.1f days", -nd, totexp / -nd));
+	}
 	long lore = 0;
 	int events = 0;
 	boolean points = false;
@@ -81,7 +100,16 @@ public class ExpReports {
 	    boolean lp = r[2].equals(ExpWatch.LP);
 	    long ch = num(r, 5);
 	    c.points = true;
-	    if(lp) c.totlp = num(r, 4); else c.totexp = num(r, 4);
+	    if(lp) {
+		c.totlp = num(r, 4);
+	    } else {
+		c.totexp = num(r, 4);
+		if(c.firstexp < 0) {
+		    c.firstexp = c.totexp - ch;
+		    c.firstt = t;
+		}
+		c.lastt = t;
+	    }
 	    if(r[3].equals("login")) {
 		if(ch > 0) {
 		    if(lp) c.awaylp += ch; else c.awayexp += ch;
@@ -159,6 +187,8 @@ public class ExpReports {
 	    b.append("　Experience: +").append(n(c.exp())).append(", ").append(rate(c.perhour(c.exp()))).append("/h")
 		.append(extra(c.awayexp, c.spentexp, "used (curiosities finishing)")).append((c.totexp >= 0) ? (", now " + n(c.totexp)) : "")
 		.append(c.points ? "" : " (from encounters only; no total recorded yet)").append("\n");
+	    if(!c.outlook().isEmpty())
+		b.append(c.outlook()).append("\n");
 	    if(c.points)
 		b.append("　Learning points: +").append(n(c.lp)).append(", ").append(rate(c.perhour(c.lp))).append("/h")
 		    .append(extra(c.awaylp, c.spentlp, "spent")).append((c.totlp >= 0) ? (", now " + n(c.totlp)) : "").append("\n");
