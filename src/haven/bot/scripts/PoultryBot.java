@@ -11,11 +11,13 @@ import java.util.function.Predicate;
  * area's role settings). Each run:
  *  1. Egg laying and Growing coops: every egg is taken and stored.
  *  2. Breeding coops: the eggs stay to hatch; chicks and ducklings are moved to a Growing coop.
- *  3. Growing coops: each grown bird is compared with the birds of its kind in the other coops. A
+ *  3. An Egg laying coop's hens better than those of a Breeding coop (by SWAPGAIN or more) trade
+ *     places with its worst ones.
+ *  4. Growing coops: each grown bird is compared with the birds of its kind in the other coops. A
  *     better female takes the place of the worst female of a Breeding coop, the one pushed out (or
  *     the grown one) that of the worst layer of an Egg laying coop; a better male takes the place of
  *     a Breeding coop's male. Coops short of birds are filled first.
- *  4. What is left over is processed: butchered (Wring neck, Pluck, Clean, Butcher) and every part
+ *  5. What is left over is processed: butchered (Wring neck, Pluck, Clean, Butcher) and every part
  *     stored, or only killed and the body stored or dropped.
  * Chickens and ducks are never mixed: each coop is set for one of them. Menus and items as the owner
  * recorded them by hand on 2026-12-27.
@@ -25,6 +27,11 @@ public class PoultryBot extends Bot {
     static final Coord BIRD = Coord.of(2, 2), BODY = Coord.of(1, 2);
     /* Free inventory squares wanted before a bird is butchered (feathers, entrails, brain, bone, meat, wishbone). */
     static final int ROOM = 6;
+    /*
+     * How much better a layer must be than a breeding hen to trade places with it: hens' qualities
+     * drift a little from day to day, and they would trade back and forth every run otherwise.
+     */
+    static final double SWAPGAIN = 1.0;
     /*
      * The layout of an Egg laying coop (owner's picture, 2026-12-27): a hen on each of these squares of
      * the 8x8 grid, two rows of four, each with the 2x2 squares under it left free for its eggs. Only
@@ -90,7 +97,7 @@ public class PoultryBot extends Bot {
     private Inventory cinv = null;
     private State at = null;
     private Areas.Area arrived = null;
-    private int eggsout = 0, babiesmoved = 0, moved = 0, killed = 0;
+    private int eggsout = 0, babiesmoved = 0, moved = 0, killed = 0, traded = 0, tradesplanned = 0;
 
     public void run(BotContext ctx, Map<String, String> args) throws Exception {
 	boolean dry = arg(args, "dry", "no").toLowerCase().startsWith("y");
@@ -124,6 +131,8 @@ public class PoultryBot extends Bot {
 		ctx.check();
 		visit(ctx, s, dry);
 	    }
+	    if(!mode.equals("leave"))
+		promote(ctx, dry);
 	    close(ctx);
 	    plan(ctx, breedhens, layhens, mode);
 	    /* Leave them: nothing is killed, so nothing is swapped either (a swap needs the place of the one pushed out). */
@@ -557,6 +566,159 @@ public class PoultryBot extends Bot {
 	return(ret);
     }
 
+    /*
+     * The trades that bring the best hens of layers and breeders into the breeders' places: the best
+     * layer for the worst breeder, the next best for the next worst, while it is worth it. {layer, breeder} each.
+     */
+    static List<Bird[]> trades(List<Bird> layers, List<Bird> breeders) {
+	List<Bird> up = new ArrayList<>(layers), down = new ArrayList<>(breeders);
+	up.sort(Comparator.comparingDouble((Bird b) -> -b.q));
+	down.sort(Comparator.comparingDouble((Bird b) -> b.q));
+	List<Bird[]> ret = new ArrayList<>();
+	for(int i = 0; (i < up.size()) && (i < down.size()); i++) {
+	    if(up.get(i).q - down.get(i).q < SWAPGAIN - 0.001)
+		break;
+	    ret.add(new Bird[] {up.get(i), down.get(i)});
+	}
+	return(ret);
+    }
+
+    /*
+     * Layers better than the breeding hens trade places with them (owner, 2026-12-30: his best hens sat
+     * in the Egg laying coops, as only grown birds of the Growing coops were ever moved up). Done before
+     * the plan, which then goes by the coops as they are after it.
+     */
+    private void promote(BotContext ctx, boolean dry) {
+	for(Kind k : kinds) {
+	    List<Bird> lay = new ArrayList<>(), breed = new ArrayList<>();
+	    for(State s : coops) {
+		if(!s.read || (s.kind != k))
+		    continue;
+		if(s.is(Coops.LAY))
+		    lay.addAll(s.hens);
+		else if(s.is(Coops.BREED))
+		    breed.addAll(s.hens);
+	    }
+	    List<Bird[]> todo = trades(lay, breed);
+	    for(Bird[] t : todo)
+		ctx.log("Poultry plan: %s q%.1f from the %s trades places with q%.1f from the %s", name(t[0]), t[0].q, t[0].from.name(), t[1].q, t[1].from.name());
+	    tradesplanned += todo.size();
+	    if(dry) {
+		/* The plan goes on as if they had traded. */
+		for(Bird[] t : todo) {
+		    State l = t[0].from, b = t[1].from;
+		    l.hens.remove(t[0]);
+		    b.hens.remove(t[1]);
+		    b.hens.add(new Bird(k, false, t[0].q, b));
+		    l.hens.add(new Bird(k, false, t[1].q, l));
+		}
+		continue;
+	    }
+	    while(!todo.isEmpty()) {
+		Bird[] first = todo.get(0);
+		List<Bird[]> same = new ArrayList<>();
+		for(Bird[] t : todo) {
+		    if((t[0].from == first[0].from) && (t[1].from == first[1].from))
+			same.add(t);
+		}
+		todo.removeAll(same);
+		while(!same.isEmpty()) {
+		    ctx.check();
+		    if(ctx.fitcount(ctx.maininv(), BIRD) < 2)
+			putaway(ctx);
+		    /* One place is kept free for the breeding hen taken out before each layer goes in. */
+		    int n = Math.min(same.size(), ctx.fitcount(ctx.maininv(), BIRD) - 1);
+		    if(n < 1) {
+			problem(ctx, "The inventory has no room for two birds, so no layer was moved up to the Breeding coop");
+			return;
+		    }
+		    List<Bird[]> load = new ArrayList<>(same.subList(0, n));
+		    same.removeAll(load);
+		    if(!trade(ctx, first[0].from, first[1].from, load))
+			return;
+		}
+	    }
+	}
+    }
+
+    /* Bird b out of the open coop into the inventory. */
+    private boolean pickout(BotContext ctx, Inventory inv, Bird b) {
+	WItem w = itemof(ctx, inv, b);
+	if(w == null) {
+	    problem(ctx, "A " + name(b) + " of quality " + String.format("%.1f", b.q) + " was no longer in the " + b.from.name());
+	    return(false);
+	}
+	String nm = BotContext.itemname(w);
+	int n0 = named(ctx, ctx.maininv(), nm).size();
+	return(xfer(ctx, inv, w) && ctx.waitfor(() -> named(ctx, ctx.maininv(), nm).size() > n0, 3000));
+    }
+
+    /* The carried bird b into the open coop s. */
+    private boolean putback(BotContext ctx, State s, Inventory inv, Bird b) {
+	WItem w = itemof(ctx, ctx.maininv(), b);
+	return((w != null) && putin(ctx, s, inv, w, b.male));
+    }
+
+    /*
+     * One trip: the layers of load out of l, each into the place of its breeding hen in b, those hens
+     * into l. Both coops are read again. False when a bird couldn't be put anywhere (it is still carried)
+     * or a coop didn't open: no more trades this run.
+     */
+    private boolean trade(BotContext ctx, State l, State b, List<Bird[]> load) {
+	Inventory inv = open(ctx, l);
+	if(inv == null)
+	    return(false);
+	List<Bird[]> held = new ArrayList<>();
+	for(Bird[] t : load) {
+	    if(pickout(ctx, inv, t[0]))
+		held.add(t);
+	}
+	if(held.isEmpty()) {
+	    read(ctx, l, inv);
+	    return(true);
+	}
+	/* What goes into l at the end: the breeding hens, and layers that found no place. */
+	List<Bird> back = new ArrayList<>();
+	List<Bird[]> done = new ArrayList<>();
+	boolean ok = true;
+	Inventory binv = open(ctx, b);
+	if(binv == null)
+	    ok = false;
+	for(Bird[] t : held) {
+	    if((binv == null) || !pickout(ctx, binv, t[1])) {
+		back.add(t[0]);
+	    } else if(putback(ctx, b, binv, t[0])) {
+		back.add(t[1]);
+		done.add(t);
+	    } else {
+		problem(ctx, "A " + name(t[0]) + " didn't fit into the " + b.name());
+		back.add(t[0]);
+		if(!putback(ctx, b, binv, t[1]))
+		    back.add(t[1]);
+	    }
+	}
+	if(binv != null)
+	    read(ctx, b, binv);
+	inv = open(ctx, l);
+	if(inv == null)
+	    inv = open(ctx, l);
+	for(Bird x : back) {
+	    if((inv == null) || !putback(ctx, l, inv, x)) {
+		problem(ctx, "A live " + name(x) + " is left in the inventory");
+		ok = false;
+	    }
+	}
+	if(inv != null)
+	    read(ctx, l, inv);
+	else
+	    l.read = false;
+	for(Bird[] t : done) {
+	    traded++;
+	    ctx.log("Poultry: %s q%.1f moved up from the %s to the %s, in place of q%.1f", name(t[0]), t[0].q, l.name(), b.name(), t[1].q);
+	}
+	return(ok);
+    }
+
     private void plan(BotContext ctx, int breedhens, int layhens, String mode) {
 	List<State> breed = new ArrayList<>(), lay = new ArrayList<>(), grow = new ArrayList<>();
 	for(State s : coops) {
@@ -965,20 +1127,22 @@ public class PoultryBot extends Bot {
 	    if(b.process) toproc++;
 	    else if((b.dest != null) && (b.dest != b.from)) tomove++;
 	}
-	ctx.log("Poultry: %s; %d egg(s) taken, %d young moved to a Growing coop, %d bird(s) moved (%d planned), %d processed (%d planned)",
-		dry ? "plan only" : "done", eggsout, babiesmoved, moved, tomove, killed, toproc);
+	ctx.log("Poultry: %s; %d egg(s) taken, %d young moved to a Growing coop, %d layer(s) traded into Breeding (%d planned), %d bird(s) moved (%d planned), %d processed (%d planned)",
+		dry ? "plan only" : "done", eggsout, babiesmoved, traded, tradesplanned, moved, tomove, killed, toproc);
 	List<String> lines = new ArrayList<>();
 	if(dry) {
-	    lines.add(String.format("🐔 **Poultry** (plan only): %d egg laying, %d breeding, %d growing coop(s). %d bird(s) would move, %d would be processed", nl, nb, ng, tomove, toproc));
+	    lines.add(String.format("🐔 **Poultry** (plan only): %d egg laying, %d breeding, %d growing coop(s). %d layer(s) would trade places with breeding hens, %d bird(s) would move, %d would be processed", nl, nb, ng, tradesplanned, tomove, toproc));
 	} else {
 	    lines.add(String.format("🐔 **Poultry**: %d egg%s stored, %d young moved to a Growing coop", eggsout, (eggsout == 1) ? "" : "s", babiesmoved));
+	    if(traded > 0)
+		lines.add(String.format("%d better layer(s) moved up to Breeding, the weaker breeding hens to Egg laying", traded));
 	    if((moved > 0) || (killed > 0) || (toproc > 0))
 		lines.add(String.format("%d better bird(s) moved up, %d %s", moved, mode.equals("leave") ? toproc : killed,
 					mode.equals("leave") ? "left over (not processed: Leave them)" : (mode.equals("butcher") ? "butchered" : (mode.equals("drop") ? "killed and dropped" : "killed and stored whole"))));
 	}
 	for(int i = 0; i < Math.min(problems.size(), 6); i++)
 	    lines.add("⚠ " + problems.get(i));
-	if(dry || (eggsout > 0) || (babiesmoved > 0) || (moved > 0) || (killed > 0) || !problems.isEmpty())
+	if(dry || (eggsout > 0) || (babiesmoved > 0) || (traded > 0) || (moved > 0) || (killed > 0) || !problems.isEmpty())
 	    Notify.post("poultry", lines);
     }
 }
