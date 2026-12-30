@@ -515,8 +515,11 @@ public class Team implements AutoCloseable {
     /*
      * Waits for the list to change (another character took or finished a piece), REREAD at most,
      * so a quiet character's pieces are seen freed. The job counts as working meanwhile.
+     * A place in line at a storage area or dumping zone is given up first: the character it waits for
+     * may need that very area to finish its piece, and the two would wait for each other for good.
      */
     public void waitchange(BotContext ctx) {
+	checkout();
 	waitfile(ctx, file, REREAD);
     }
 
