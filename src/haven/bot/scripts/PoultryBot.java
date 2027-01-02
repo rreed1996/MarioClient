@@ -16,7 +16,7 @@ import java.util.function.Predicate;
  *  4. Growing coops: each grown bird is compared with the birds of its kind in the other coops. A
  *     better female takes the place of the worst female of a Breeding coop, the one pushed out (or
  *     the grown one) that of the worst layer of an Egg laying coop; a better male takes the place of
- *     a Breeding coop's male. Coops short of birds are filled first.
+ *     a Breeding coop's male, which is killed only once the better one is at the coop. Coops short of birds are filled first.
  *  5. What is left over is processed: butchered (Wring neck, Pluck, Clean, Butcher) and every part
  *     stored, or only killed and the body stored or dropped.
  * Chickens and ducks are never mixed: each coop is set for one of them. Menus and items as the owner
@@ -70,6 +70,9 @@ public class PoultryBot extends Bot {
 	/* Where it ends up (from: it stays), unless processed. */
 	State dest;
 	boolean process = false;
+	/* The Breeding coop's male this one takes the place of: killed only once this one stands ready at the coop. */
+	Bird replaces = null;
+	boolean replaced = false;
 	Bird(Kind k, boolean male, double q, State from) {this.k = k; this.male = male; this.q = q; this.from = from; this.dest = from;}
     }
 
@@ -138,7 +141,7 @@ public class PoultryBot extends Bot {
 	    /* Leave them: nothing is killed, so nothing is swapped either (a swap needs the place of the one pushed out). */
 	    if(!dry && !mode.equals("leave")) {
 		process(ctx, mode);
-		move(ctx);
+		move(ctx, breedhens, layhens, mode);
 	    }
 	} catch(BotContext.Stopped e) {
 	    throw(e);
@@ -201,7 +204,8 @@ public class PoultryBot extends Bot {
 	    problem(ctx, "The " + s.name() + " isn't where it was set (moved or destroyed?); set the coop types again");
 	    return(null);
 	}
-	Window w = Reach.openwnd(ctx, g, COOPWND);
+	Window first = Reach.openwnd(ctx, g, COOPWND);
+	Window w = ((first == null) && Reach.menuinstead) ? Reach.openwnd(ctx, g, COOPWND) : first;
 	if(w == null) {
 	    problem(ctx, "The " + s.name() + " couldn't be opened");
 	    return(null);
@@ -719,6 +723,27 @@ public class PoultryBot extends Bot {
 	return(ok);
     }
 
+    /* A hen with no place in a Breeding coop: into an Egg laying coop short of hens, else in place of the worst layer if better, else processed. */
+    private static void tolay(Bird cand, List<State> lay, Kind k, int layhens) {
+	State v = vacancy(lay, k, layhens);
+	if(v != null) {
+	    cand.dest = v;
+	    v.fem.add(cand);
+	    return;
+	}
+	Bird l = worst(ofkind(lay, k));
+	if((l != null) && (cand.q > l.q)) {
+	    cand.dest = l.dest;
+	    l.dest.fem.remove(l);
+	    l.dest.fem.add(cand);
+	    l.dest = null;
+	    l.process = true;
+	} else {
+	    cand.dest = null;
+	    cand.process = true;
+	}
+    }
+
     private void plan(BotContext ctx, int breedhens, int layhens, String mode) {
 	List<State> breed = new ArrayList<>(), lay = new ArrayList<>(), grow = new ArrayList<>();
 	for(State s : coops) {
@@ -744,6 +769,23 @@ public class PoultryBot extends Bot {
 		problem(ctx, "No Breeding coop is set for " + k.label + "s: the grown " + k.label + "s in the Growing coop are left alone");
 		continue;
 	    }
+	    /*
+	     * More hens than the layout holds leave no room for the male (owner's duck coop, 2027-01-01: ten
+	     * hens and no drake): the worst go to another Breeding coop short of hens, else to Egg laying.
+	     */
+	    for(State b : ofkind(breed, k)) {
+		while((breedhens > 0) && (b.fem.size() > breedhens)) {
+		    Bird x = worst(Collections.singletonList(b));
+		    b.fem.remove(x);
+		    State v = vacancy(breed, k, breedhens);
+		    if(v != null) {
+			x.dest = v;
+			v.fem.add(x);
+		    } else {
+			tolay(x, lay, k, layhens);
+		    }
+		}
+	    }
 	    for(Bird f : fem) {
 		Bird cand = f;
 		State v = vacancy(breed, k, breedhens);
@@ -760,23 +802,7 @@ public class PoultryBot extends Bot {
 		    w.dest = null;
 		    cand = w;
 		}
-		v = vacancy(lay, k, layhens);
-		if(v != null) {
-		    cand.dest = v;
-		    v.fem.add(cand);
-		    continue;
-		}
-		Bird l = worst(ofkind(lay, k));
-		if((l != null) && (cand.q > l.q)) {
-		    cand.dest = l.dest;
-		    l.dest.fem.remove(l);
-		    l.dest.fem.add(cand);
-		    l.dest = null;
-		    l.process = true;
-		} else {
-		    cand.dest = null;
-		    cand.process = true;
-		}
+		tolay(cand, lay, k, layhens);
 	    }
 	    /* One male a Breeding coop: the best. */
 	    for(State b : ofkind(breed, k)) {
@@ -807,6 +833,8 @@ public class PoultryBot extends Bot {
 			to.mal.remove(low);
 			low.dest = null;
 			low.process = true;
+			low.replaced = true;
+			m.replaces = low;
 		    }
 		}
 		if(to != null) {
@@ -874,7 +902,8 @@ public class PoultryBot extends Bot {
 	for(State s : coops) {
 	    List<Bird> todo = new ArrayList<>();
 	    for(Bird b : birds()) {
-		if(b.process && (b.from == s))
+		/* A Breeding coop's male goes only when the better one is there to take its place (move). */
+		if(b.process && !b.replaced && (b.from == s))
 		    todo.add(b);
 	    }
 	    for(Bird b : todo) {
@@ -888,88 +917,113 @@ public class PoultryBot extends Bot {
 		Inventory inv = open(ctx, s);
 		if(inv == null)
 		    break;
-		WItem w = itemof(ctx, inv, b);
-		if(w == null) {
-		    problem(ctx, "A " + name(b) + " of quality " + String.format("%.1f", b.q) + " was no longer in the " + s.name());
-		    continue;
-		}
-		/* Its neck is wrung where it sits: the body is half the size to carry. */
-		Set<WItem> had = Collections.newSetFromMap(new IdentityHashMap<>());
-		for(WItem x : ctx.items(inv)) {
-		    if(ends(x, "-dead"))
-			had.add(x);
-		}
-		if(!ctx.itemmenu(w, wring)) {
-		    problem(ctx, "The menu of a " + name(b) + " didn't offer \"" + wring + "\"");
-		    continue;
-		}
-		WItem[] dead = {null};
-		ctx.waitfor(() -> {
-			for(WItem x : ctx.items(inv)) {
-			    if(ends(x, "-dead") && !had.contains(x)) {
-				dead[0] = x;
-				return(true);
-			    }
-			}
-			return(false);
-		    }, 5000);
-		if(dead[0] == null) {
-		    problem(ctx, "A " + name(b) + " didn't die after \"" + wring + "\"");
-		    continue;
-		}
-		killed++;
-		Set<WItem> mine = Collections.newSetFromMap(new IdentityHashMap<>());
-		for(WItem x : ctx.items(ctx.maininv())) {
-		    if(ends(x, "-dead"))
-			mine.add(x);
-		}
-		if(!xfer(ctx, inv, dead[0])) {
-		    problem(ctx, "A dead " + name(b) + " couldn't be taken out of the " + s.name());
-		    continue;
-		}
-		ctx.waitfor(() -> carried(ctx, "-dead", mine) != null, 3000);
-		WItem body = carried(ctx, "-dead", mine);
-		if(body == null)
-		    continue;
-		if(mode.equals("drop")) {
-		    ctx.drop(body);
-		    WItem fb = body;
-		    ctx.waitfor(() -> gone(ctx, ctx.maininv(), fb), 3000);
-		    continue;
-		}
-		if(!cut)
-		    continue;
-		String[][] steps = {{pluck, "-plucked"}, {clean, "-cleaned"}, {butcher, null}};
-		for(String[] st : steps) {
-		    ctx.check();
-		    WItem cur = body;
-		    Set<WItem> pre = Collections.newSetFromMap(new IdentityHashMap<>());
-		    pre.addAll(ctx.items(ctx.maininv()));
-		    if(!ctx.itemmenu(cur, st[0])) {
-			problem(ctx, "The menu of " + Inv.shortname(BotContext.itemname(cur)) + " didn't offer \"" + st[0] + "\"; the body is stored as it is");
-			break;
-		    }
-		    if(!ctx.waitfor(() -> gone(ctx, ctx.maininv(), cur), 8000)) {
-			problem(ctx, "\"" + st[0] + "\" did nothing to " + Inv.shortname(BotContext.itemname(cur)) + "; the body is stored as it is");
-			break;
-		    }
-		    if(st[1] == null)
-			break;
-		    ctx.waitfor(() -> carried(ctx, st[1], pre) != null, 3000);
-		    body = carried(ctx, st[1], pre);
-		    if(body == null) {
-			problem(ctx, "After \"" + st[0] + "\" no " + st[1].substring(1) + " body showed in the inventory");
-			break;
-		    }
-		}
+		WItem body = kill(ctx, s, inv, b);
+		if(body != null)
+		    cutup(ctx, body, mode);
 	    }
 	}
 	close(ctx);
     }
 
+    /* Bird b of the open coop s is killed and its body taken into the inventory; the body, or null. */
+    private WItem kill(BotContext ctx, State s, Inventory inv, Bird b) {
+	WItem w = itemof(ctx, inv, b);
+	if(w == null) {
+	    problem(ctx, "A " + name(b) + " of quality " + String.format("%.1f", b.q) + " was no longer in the " + s.name());
+	    return(null);
+	}
+	/* Its neck is wrung where it sits: the body is half the size to carry. */
+	Set<WItem> had = Collections.newSetFromMap(new IdentityHashMap<>());
+	for(WItem x : ctx.items(inv)) {
+	    if(ends(x, "-dead"))
+		had.add(x);
+	}
+	if(!ctx.itemmenu(w, wring)) {
+	    problem(ctx, "The menu of a " + name(b) + " didn't offer \"" + wring + "\"");
+	    return(null);
+	}
+	WItem[] dead = {null};
+	ctx.waitfor(() -> {
+		for(WItem x : ctx.items(inv)) {
+		    if(ends(x, "-dead") && !had.contains(x)) {
+			dead[0] = x;
+			return(true);
+		    }
+		}
+		return(false);
+	    }, 5000);
+	if(dead[0] == null) {
+	    problem(ctx, "A " + name(b) + " didn't die after \"" + wring + "\"");
+	    return(null);
+	}
+	killed++;
+	Set<WItem> mine = Collections.newSetFromMap(new IdentityHashMap<>());
+	for(WItem x : ctx.items(ctx.maininv())) {
+	    if(ends(x, "-dead"))
+		mine.add(x);
+	}
+	if(!xfer(ctx, inv, dead[0])) {
+	    problem(ctx, "A dead " + name(b) + " couldn't be taken out of the " + s.name());
+	    return(null);
+	}
+	ctx.waitfor(() -> carried(ctx, "-dead", mine) != null, 3000);
+	WItem body = carried(ctx, "-dead", mine);
+	if(body == null)
+	    return(null);
+	return(body);
+    }
+
+    /* A carried body: dropped, kept whole, or plucked, cleaned and butchered. */
+    private void cutup(BotContext ctx, WItem body, String mode) {
+	if(mode.equals("drop")) {
+	    ctx.drop(body);
+	    WItem fb = body;
+	    ctx.waitfor(() -> gone(ctx, ctx.maininv(), fb), 3000);
+	    return;
+	}
+	if(!mode.equals("butcher"))
+	    return;
+	String[][] steps = {{pluck, "-plucked"}, {clean, "-cleaned"}, {butcher, null}};
+	for(String[] st : steps) {
+	    ctx.check();
+	    WItem cur = body;
+	    Set<WItem> pre = Collections.newSetFromMap(new IdentityHashMap<>());
+	    pre.addAll(ctx.items(ctx.maininv()));
+	    if(!ctx.itemmenu(cur, st[0])) {
+		problem(ctx, "The menu of " + Inv.shortname(BotContext.itemname(cur)) + " didn't offer \"" + st[0] + "\"; the body is stored as it is");
+		break;
+	    }
+	    if(!ctx.waitfor(() -> gone(ctx, ctx.maininv(), cur), 8000)) {
+		problem(ctx, "\"" + st[0] + "\" did nothing to " + Inv.shortname(BotContext.itemname(cur)) + "; the body is stored as it is");
+		break;
+	    }
+	    if(st[1] == null)
+		break;
+	    ctx.waitfor(() -> carried(ctx, st[1], pre) != null, 3000);
+	    body = carried(ctx, st[1], pre);
+	    if(body == null) {
+		problem(ctx, "After \"" + st[0] + "\" no " + st[1].substring(1) + " body showed in the inventory");
+		break;
+	    }
+	}
+    }
+
     /* Moving birds to their new coops */
 
-    private void move(BotContext ctx) {
+    /*
+     * Is there a place for carried bird b in the open coop s? Judged by the birds in it now, not by the
+     * plan: one that was to leave may still be there, and a hen too many takes the male's place.
+     */
+    private boolean hasplace(BotContext ctx, State s, Inventory inv, Bird b, int breedhens, int layhens) {
+	if(s.is(Coops.GROW))
+	    return(true);
+	if(b.male)
+	    return(named(ctx, inv, b.k.cock).isEmpty());
+	int cap = Math.max(s.is(Coops.BREED) ? breedhens : layhens, s.fem.size());
+	return(named(ctx, inv, b.k.hen).size() < cap);
+    }
+
+    private void move(BotContext ctx, int breedhens, int layhens, String mode) {
 	List<Bird> todo = new ArrayList<>();
 	for(Bird b : birds()) {
 	    if(!b.process && (b.dest != null) && (b.dest != b.from))
@@ -982,12 +1036,15 @@ public class PoultryBot extends Bot {
 	    Bird first = todo.get(0);
 	    List<Bird> load = new ArrayList<>();
 	    for(Bird b : todo) {
-		if((b.from == first.from) && (b.dest == first.dest))
+		if((b == first) || ((b.from == first.from) && (b.dest == first.dest) && (b.replaces == null) && (first.replaces == null)))
 		    load.add(b);
 	    }
 	    todo.removeAll(load);
 	    while(!load.isEmpty()) {
 		ctx.check();
+		/* Taking a male's place: also room for the old one's body and its parts. */
+		if((first.replaces != null) && ((ctx.fitcount(ctx.maininv(), BIRD) < 2) || (ctx.freeslots(ctx.maininv()) < 4 + ROOM)))
+		    putaway(ctx);
 		if(ctx.fitslot(ctx.maininv(), BIRD) == null) {
 		    putaway(ctx);
 		    if(ctx.fitslot(ctx.maininv(), BIRD) == null)
@@ -1016,9 +1073,12 @@ public class PoultryBot extends Bot {
 		    continue;
 		Inventory dinv = open(ctx, first.dest);
 		List<Bird> stuck = new ArrayList<>();
+		WItem body = null;
+		if((dinv != null) && (first.replaces != null))
+		    body = kill(ctx, first.dest, dinv, first.replaces);
 		for(Bird b : held) {
 		    WItem w = (dinv == null) ? null : itemof(ctx, ctx.maininv(), b);
-		    if((w != null) && putin(ctx, first.dest, dinv, w, b.male)) {
+		    if((w != null) && hasplace(ctx, first.dest, dinv, b, breedhens, layhens) && putin(ctx, first.dest, dinv, w, b.male)) {
 			moved++;
 			ctx.log("Poultry: %s q%.1f moved from the %s to the %s", name(b), b.q, b.from.name(), b.dest.name());
 		    } else {
@@ -1036,6 +1096,8 @@ public class PoultryBot extends Bot {
 		    }
 		    load.clear();
 		}
+		if(body != null)
+		    cutup(ctx, body, mode);
 	    }
 	}
 	close(ctx);

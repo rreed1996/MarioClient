@@ -552,6 +552,9 @@ public class Reach {
 	    ctx.check();
 	    if(!near(ctx, g, w, end, tried))
 		return(null);
+	    /* The menu of the last item worked on (Butcher) can still be showing for a moment: it isn't g's. */
+	    if(!ctx.waitfor(() -> ctx.flowermenu() == null, 1500))
+		ctx.closemenu();
 	    Set<Window> before = windows(ctx, which);
 	    ctx.rclick(g);
 	    settle(ctx, () -> (newwnd(ctx, which, before) != null) || (ctx.flowermenu() != null));
